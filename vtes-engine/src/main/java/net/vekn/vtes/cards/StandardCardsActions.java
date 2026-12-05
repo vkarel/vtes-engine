@@ -107,7 +107,8 @@ final class StandardCardsActions {
                                                                                                         card.set(Attributes.LOCKED,
                                                                                                                         false);
                                                                                                         card.moveTo(Region.IN_PLAY);
-                                                                                                        actor.attachView(card);
+                                                                                                        actor.attachView(
+                                                                                                                        card);
                                                                                                         actor.set(Attributes.LOCKED,
                                                                                                                         false);
                                                                                                         actor.reconcile();
@@ -262,8 +263,10 @@ final class StandardCardsActions {
                                                                                                         card.set(Attributes.LOCKED,
                                                                                                                         false);
                                                                                                         card.moveTo(Region.IN_PLAY);
-                                                                                                        player.attachView(card);
-                                                                                                        game.checkContest(card);
+                                                                                                        player.attachView(
+                                                                                                                        card);
+                                                                                                        game.checkContest(
+                                                                                                                        card);
                                                                                                         player.reconcile();
                                                                                                 }))))
                                                 .assignable(isMinion())
@@ -304,9 +307,12 @@ final class StandardCardsActions {
                                                         aranthebes.set(Attributes.LOCKED, true);
                                                         game.view().currentAction().ifPresent(action -> {
                                                                 action.set(Attributes.STEALTH,
-                                                                                action.optionalInteger(Attributes.STEALTH, 0) - 1);
+                                                                                action.optionalInteger(
+                                                                                                Attributes.STEALTH, 0)
+                                                                                                - 1);
                                                                 game.view().appendActionLogDetail(
-                                                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID)
+                                                                                                .orElse(null),
                                                                                 "-1 stealth from Aranthebes");
                                                         });
                                                 })))
@@ -319,13 +325,21 @@ final class StandardCardsActions {
                                                                                         card.optionalId(Attributes.ATTACHED_TO)
                                                                                                         .filter(game::hasView)
                                                                                                         .map(game::getView)
-                                                                                                        .ifPresent(host -> host.detachView(card));
-                                                                                        card.set(Attributes.ATTACHED_TO, (String) null);
-                                                                                        card.set(Attributes.LOCKED, false);
-                                                                                        card.set(Attributes.CONTESTED, false);
-                                                                                        PlayerView owner = game.view().player(card.ownerId());
-                                                                                        card.set(Attributes.CONTROLLER, owner.id());
-                                                                                        card.set(Attributes.INDEX, owner.library().size());
+                                                                                                        .ifPresent(host -> host
+                                                                                                                        .detachView(card));
+                                                                                        card.set(Attributes.ATTACHED_TO,
+                                                                                                        (String) null);
+                                                                                        card.set(Attributes.LOCKED,
+                                                                                                        false);
+                                                                                        card.set(Attributes.CONTESTED,
+                                                                                                        false);
+                                                                                        PlayerView owner = game.view()
+                                                                                                        .player(card.ownerId());
+                                                                                        card.set(Attributes.CONTROLLER,
+                                                                                                        owner.id());
+                                                                                        card.set(Attributes.INDEX, owner
+                                                                                                        .library()
+                                                                                                        .size());
                                                                                         card.moveTo(Region.LIBRARY);
                                                                                         game.reconcile();
                                                                                         owner.shuffle(owner.library());
@@ -2016,8 +2030,10 @@ final class StandardCardsActions {
                                                                                                         card.set(Attributes.COUNTERS,
                                                                                                                         4);
                                                                                                         card.moveTo(Region.IN_PLAY);
-                                                                                                        player.attachView(card);
-                                                                                                        game.checkContest(card);
+                                                                                                        player.attachView(
+                                                                                                                        card);
+                                                                                                        game.checkContest(
+                                                                                                                        card);
                                                                                                         player.reconcile();
                                                                                                 }))))
                                                 .assignable(allOf(isVampire(), hasPath("Death and the Soul")))
@@ -2041,23 +2057,28 @@ final class StandardCardsActions {
                                                                 isReady(),
                                                                 (game, subject) -> game != null && subject != null
                                                                                 && subject.optionalCard()
-                                                                                                .map(c -> c.isAlly() && StandardGameActions
-                                                                                                                .isWraithOrZombieCard(c))
+                                                                                                .map(c -> c.isAlly()
+                                                                                                                && StandardGameActions
+                                                                                                                                .isWraithOrZombieCard(
+                                                                                                                                                c))
                                                                                                 .orElse(false)
                                                                                 && game.view().currentCombat()
                                                                                                 .filter(c -> c.step() == net.vekn.vtes.enums.CombatStep.DETERMINE_RANGE
-                                                                                                                && c.isCombatant(subject.id()))
+                                                                                                                && c.isCombatant(
+                                                                                                                                subject.id()))
                                                                                                 .isPresent()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
-                                                                && provider.controllerId().equals(subject.controllerId())
+                                                                && provider.controllerId()
+                                                                                .equals(subject.controllerId())
                                                                 && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1
                                                                 && !provider.isUsedInCombat("102314"))
                                                 .evaluate((game, av) -> av.provider().ifPresent(card -> {
                                                         card.markUsedInCombat("102314");
-                                                        int remaining = card.optionalInteger(Attributes.COUNTERS, 0) - 1;
+                                                        int remaining = card.optionalInteger(Attributes.COUNTERS, 0)
+                                                                        - 1;
                                                         if (remaining <= 0) {
                                                                 card.set(Attributes.COUNTERS, 0);
                                                                 StandardGameActions.burnPermanentToAshHeap(game, card);
@@ -2083,23 +2104,28 @@ final class StandardCardsActions {
                                                                 isReady(),
                                                                 (game, subject) -> game != null && subject != null
                                                                                 && subject.optionalCard()
-                                                                                                .map(c -> c.isAlly() && StandardGameActions
-                                                                                                                .isWraithOrZombieCard(c))
+                                                                                                .map(c -> c.isAlly()
+                                                                                                                && StandardGameActions
+                                                                                                                                .isWraithOrZombieCard(
+                                                                                                                                                c))
                                                                                                 .orElse(false)
                                                                                 && game.view().currentCombat()
                                                                                                 .filter(c -> c.step() == net.vekn.vtes.enums.CombatStep.PRESS
-                                                                                                                && c.isCombatant(subject.id()))
+                                                                                                                && c.isCombatant(
+                                                                                                                                subject.id()))
                                                                                                 .isPresent()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
-                                                                && provider.controllerId().equals(subject.controllerId())
+                                                                && provider.controllerId()
+                                                                                .equals(subject.controllerId())
                                                                 && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1
                                                                 && !provider.isUsedInCombat("102314"))
                                                 .evaluate((game, av) -> av.provider().ifPresent(card -> {
                                                         card.markUsedInCombat("102314");
-                                                        int remaining = card.optionalInteger(Attributes.COUNTERS, 0) - 1;
+                                                        int remaining = card.optionalInteger(Attributes.COUNTERS, 0)
+                                                                        - 1;
                                                         if (remaining <= 0) {
                                                                 card.set(Attributes.COUNTERS, 0);
                                                                 StandardGameActions.burnPermanentToAshHeap(game, card);
@@ -3365,28 +3391,44 @@ final class StandardCardsActions {
                                                 .action(ActionDefinition.builder()
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> {
-                                                                        View target = action.targetMinion().orElse(null);
-                                                                        if (target == null || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
-                                                                                game.view().appendCurrentActionLogDetail("target no longer in torpor (fizzled)");
+                                                                        View target = action.targetMinion()
+                                                                                        .orElse(null);
+                                                                        if (target == null || target.optionalEnum(
+                                                                                        Attributes.REGION, Region.class,
+                                                                                        null) != Region.TORPOR) {
+                                                                                game.view().appendCurrentActionLogDetail(
+                                                                                                "target no longer in torpor (fizzled)");
                                                                                 return;
                                                                         }
                                                                         UUID newCtrlId = action.actingPlayerId();
                                                                         target.set(Attributes.CONTROLLER, newCtrlId);
-                                                                        for (View att : List.copyOf(target.attachedViews())) {
-                                                                                att.set(Attributes.CONTROLLER, newCtrlId);
+                                                                        for (View att : List.copyOf(
+                                                                                        target.attachedViews())) {
+                                                                                att.set(Attributes.CONTROLLER,
+                                                                                                newCtrlId);
                                                                         }
                                                                         game.checkContest(target);
                                                                         game.reconcile();
-                                                                        String vampName = target.optionalCard().map(Card::name).orElse("vampire");
-                                                                        game.view().appendCurrentActionLogDetail("stole " + vampName + " from torpor");
+                                                                        String vampName = target.optionalCard()
+                                                                                        .map(Card::name)
+                                                                                        .orElse("vampire");
+                                                                        game.view().appendCurrentActionLogDetail(
+                                                                                        "stole " + vampName
+                                                                                                        + " from torpor");
                                                                 }))
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                                                 .regions(Region.TORPOR)
                                                                 .candidates(av -> av.game().views()
-                                                                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
-                                                                                .filter(v -> isVampire().test(av.game(), v))
-                                                                                .filter(v -> !av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                                                                .filter(v -> v.optionalEnum(
+                                                                                                Attributes.REGION,
+                                                                                                Region.class,
+                                                                                                null) == Region.TORPOR)
+                                                                                .filter(v -> isVampire().test(av.game(),
+                                                                                                v))
+                                                                                .filter(v -> !av.controllerId().equals(v
+                                                                                                .optionalId(Attributes.CONTROLLER)
+                                                                                                .orElse(null)))
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
@@ -3395,50 +3437,81 @@ final class StandardCardsActions {
                                                                 inPhase(Phase.MINION),
                                                                 isReadyAndUnlocked(),
                                                                 (game, subject) -> game != null && subject != null
-                                                                                && game.views().anyMatch(v ->
-                                                                                                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
-                                                                                                                && isVampire().test(game, v)
-                                                                                                                && !subject.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))))
+                                                                                && game.views().anyMatch(v -> v
+                                                                                                .optionalEnum(Attributes.REGION,
+                                                                                                                Region.class,
+                                                                                                                null) == Region.TORPOR
+                                                                                                && isVampire().test(
+                                                                                                                game, v)
+                                                                                                && !subject.controllerId()
+                                                                                                                .equals(v.optionalId(
+                                                                                                                                Attributes.CONTROLLER)
+                                                                                                                                .orElse(null)))))
                                                 .usable(StandardGameActions.handProviderUsable()))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> {
-                                                                        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+                                                                        if (action.optionalBoolean(
+                                                                                        Attributes.FOLLOWUP_DONE,
+                                                                                        false)) {
                                                                                 return;
                                                                         }
-                                                                        View target = action.targetMinion().orElse(null);
-                                                                        if (target == null || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
-                                                                                game.view().appendCurrentActionLogDetail("target no longer in torpor (fizzled)");
+                                                                        View target = action.targetMinion()
+                                                                                        .orElse(null);
+                                                                        if (target == null || target.optionalEnum(
+                                                                                        Attributes.REGION, Region.class,
+                                                                                        null) != Region.TORPOR) {
+                                                                                game.view().appendCurrentActionLogDetail(
+                                                                                                "target no longer in torpor (fizzled)");
                                                                                 return;
                                                                         }
                                                                         UUID newCtrlId = action.actingPlayerId();
                                                                         target.set(Attributes.CONTROLLER, newCtrlId);
-                                                                        for (View att : List.copyOf(target.attachedViews())) {
-                                                                                att.set(Attributes.CONTROLLER, newCtrlId);
+                                                                        for (View att : List.copyOf(
+                                                                                        target.attachedViews())) {
+                                                                                att.set(Attributes.CONTROLLER,
+                                                                                                newCtrlId);
                                                                         }
                                                                         game.checkContest(target);
                                                                         game.reconcile();
-                                                                        String vampName = target.optionalCard().map(Card::name).orElse("vampire");
-                                                                        game.view().appendCurrentActionLogDetail("stole " + vampName + " from torpor");
+                                                                        String vampName = target.optionalCard()
+                                                                                        .map(Card::name)
+                                                                                        .orElse("vampire");
+                                                                        game.view().appendCurrentActionLogDetail(
+                                                                                        "stole " + vampName
+                                                                                                        + " from torpor");
                                                                         action.actingMinion()
-                                                                                        .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                                                                        && actor.optionalInteger(Attributes.BLOOD, 0) >= 2)
-                                                                                        .ifPresent(actor -> StandardGameActions.openFollowUpPrompt(
-                                                                                                        game,
-                                                                                                        StandardGameActions.GRAVEROBBING_READY,
-                                                                                                        newCtrlId,
-                                                                                                        actor.id(),
-                                                                                                        action.id(),
-                                                                                                        Map.of(Attributes.TARGET_MINION, target.id().toString())));
+                                                                                        .filter(actor -> actor
+                                                                                                        .optionalEnum(Attributes.REGION,
+                                                                                                                        Region.class,
+                                                                                                                        null) == Region.READY
+                                                                                                        && actor.optionalInteger(
+                                                                                                                        Attributes.BLOOD,
+                                                                                                                        0) >= 2)
+                                                                                        .ifPresent(actor -> StandardGameActions
+                                                                                                        .openFollowUpPrompt(
+                                                                                                                        game,
+                                                                                                                        StandardGameActions.GRAVEROBBING_READY,
+                                                                                                                        newCtrlId,
+                                                                                                                        actor.id(),
+                                                                                                                        action.id(),
+                                                                                                                        Map.of(Attributes.TARGET_MINION,
+                                                                                                                                        target.id().toString())));
                                                                 }))
                                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                                                 .regions(Region.TORPOR)
                                                                 .candidates(av -> av.game().views()
-                                                                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
-                                                                                .filter(v -> isVampire().test(av.game(), v))
-                                                                                .filter(v -> !av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                                                                .filter(v -> v.optionalEnum(
+                                                                                                Attributes.REGION,
+                                                                                                Region.class,
+                                                                                                null) == Region.TORPOR)
+                                                                                .filter(v -> isVampire().test(av.game(),
+                                                                                                v))
+                                                                                .filter(v -> !av.controllerId().equals(v
+                                                                                                .optionalId(Attributes.CONTROLLER)
+                                                                                                .orElse(null)))
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
@@ -3447,10 +3520,16 @@ final class StandardCardsActions {
                                                                 inPhase(Phase.MINION),
                                                                 isReadyAndUnlocked(),
                                                                 (game, subject) -> game != null && subject != null
-                                                                                && game.views().anyMatch(v ->
-                                                                                                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
-                                                                                                                && isVampire().test(game, v)
-                                                                                                                && !subject.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))))
+                                                                                && game.views().anyMatch(v -> v
+                                                                                                .optionalEnum(Attributes.REGION,
+                                                                                                                Region.class,
+                                                                                                                null) == Region.TORPOR
+                                                                                                && isVampire().test(
+                                                                                                                game, v)
+                                                                                                && !subject.controllerId()
+                                                                                                                .equals(v.optionalId(
+                                                                                                                                Attributes.CONTROLLER)
+                                                                                                                                .orElse(null)))))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("100854")
@@ -5673,17 +5752,33 @@ final class StandardCardsActions {
                                                                         action.actingMinion().ifPresent(actor -> {
                                                                                 actor.markUsedThisTurn("102302");
                                                                                 action.targetCard()
-                                                                                                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                                                                                                .filter(c -> c.optionalEnum(
+                                                                                                                Attributes.REGION,
+                                                                                                                Region.class,
+                                                                                                                null) == Region.ASH_HEAP)
                                                                                                 .ifPresent(ally -> {
                                                                                                         ally.moveTo(Region.REMOVED);
-                                                                                                        String mode = action.optionalString(Attributes.OPTION).orElse("GAIN_3");
-                                                                                                        if ("GAIN_2_UNLOCK".equalsIgnoreCase(mode)) {
-                                                                                                                StandardGameActions.gainBloodCapped(actor, 2);
-                                                                                                                actor.set(Attributes.LOCKED, false);
-                                                                                                                game.view().appendCurrentActionLogDetail("gained 2 blood and unlocked");
+                                                                                                        String mode = action
+                                                                                                                        .optionalString(Attributes.OPTION)
+                                                                                                                        .orElse("GAIN_3");
+                                                                                                        if ("GAIN_2_UNLOCK"
+                                                                                                                        .equalsIgnoreCase(
+                                                                                                                                        mode)) {
+                                                                                                                StandardGameActions
+                                                                                                                                .gainBloodCapped(
+                                                                                                                                                actor,
+                                                                                                                                                2);
+                                                                                                                actor.set(Attributes.LOCKED,
+                                                                                                                                false);
+                                                                                                                game.view().appendCurrentActionLogDetail(
+                                                                                                                                "gained 2 blood and unlocked");
                                                                                                         } else {
-                                                                                                                StandardGameActions.gainBloodCapped(actor, 3);
-                                                                                                                game.view().appendCurrentActionLogDetail("gained 3 blood");
+                                                                                                                StandardGameActions
+                                                                                                                                .gainBloodCapped(
+                                                                                                                                                actor,
+                                                                                                                                                3);
+                                                                                                                game.view().appendCurrentActionLogDetail(
+                                                                                                                                "gained 3 blood");
                                                                                                         }
                                                                                                         game.reconcile();
                                                                                                 });
@@ -5693,8 +5788,13 @@ final class StandardCardsActions {
                                                                 .entityTypes(EntityType.CARD)
                                                                 .regions(Region.ASH_HEAP)
                                                                 .candidates(av -> av.game().views()
-                                                                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
-                                                                                .filter(v -> v.optionalCard().map(Card::isAlly).orElse(false))
+                                                                                .filter(v -> v.optionalEnum(
+                                                                                                Attributes.REGION,
+                                                                                                Region.class,
+                                                                                                null) == Region.ASH_HEAP)
+                                                                                .filter(v -> v.optionalCard()
+                                                                                                .map(Card::isAlly)
+                                                                                                .orElse(false))
                                                                                 .map(View::id)
                                                                                 .toList())
                                                                 .build())
@@ -5702,8 +5802,12 @@ final class StandardCardsActions {
                                                                 Attributes.OPTION,
                                                                 net.vekn.vtes.client.ArgumentPromptSpec.OptionDomain.CUSTOM)
                                                                 .options(List.of(
-                                                                                new net.vekn.vtes.client.ArgumentPromptSpec.OptionItem("GAIN_3", "Gain 3 blood"),
-                                                                                new net.vekn.vtes.client.ArgumentPromptSpec.OptionItem("GAIN_2_UNLOCK", "Gain 2 blood and unlock")))
+                                                                                new net.vekn.vtes.client.ArgumentPromptSpec.OptionItem(
+                                                                                                "GAIN_3",
+                                                                                                "Gain 3 blood"),
+                                                                                new net.vekn.vtes.client.ArgumentPromptSpec.OptionItem(
+                                                                                                "GAIN_2_UNLOCK",
+                                                                                                "Gain 2 blood and unlock")))
                                                                 .build())
                                                 .assignable(allOf(isVampire(), hasClan("Hecata")))
                                                 .usable(allOf(
@@ -5712,9 +5816,13 @@ final class StandardCardsActions {
                                                                 (game, subject) -> game != null
                                                                                 && subject != null
                                                                                 && !subject.isUsedThisTurn("102302")
-                                                                                && game.views().anyMatch(v ->
-                                                                                                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
-                                                                                                                && v.optionalCard().map(Card::isAlly).orElse(false))))
+                                                                                && game.views().anyMatch(v -> v
+                                                                                                .optionalEnum(Attributes.REGION,
+                                                                                                                Region.class,
+                                                                                                                null) == Region.ASH_HEAP
+                                                                                                && v.optionalCard().map(
+                                                                                                                Card::isAlly)
+                                                                                                                .orElse(false))))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
                 add(cards, CardBuilder.create("101512")
@@ -6422,142 +6530,6 @@ final class StandardCardsActions {
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
-                                                                && subject != null
-                                                                && inPhase(Phase.MINION).test(game, subject)
-                                                                && isReadyAndUnlocked().test(game, subject))));
-
-                add(cards, CardBuilder.create("101632")
-                                .name("Rewilding")
-                                .type("Action")
-                                .clan("Gangrel")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .directed(true)
-                                                                .resolveAction(StandardGameActions::resolveRewildingAction))
-                                                .argumentValidator(Attributes.TARGET_CARD,
-                                                                StandardGameActions.stealLocationTargetValidator())
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                (game, subject) -> game != null && subject != null
-                                                                                && existsViewMatching(allOf(
-                                                                                                isLocationPermanent(),
-                                                                                                (g, v) -> !subject
-                                                                                                                .controllerId()
-                                                                                                                .equals(v.controllerId())))
-                                                                                                .test(game, subject)))));
-
-                add(cards, CardBuilder.create("101634")
-                                .name("Riddle Phantastique")
-                                .type("Action")
-                                .clan("Kiasyd")
-                                .bloodCost(2)
-                                .burnOption()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), hasClan("Kiasyd")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(2)))));
-
-                add(cards, CardBuilder.create("101638")
-                                .name("Rise of the Fallen")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isMinion(), isInfernal()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
-
-                add(cards, CardBuilder.create("101641")
-                                .name("Ritual Challenge")
-                                .type("Action")
-                                .clan("Gangrel")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), hasClan("Gangrel")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
-                                                                canPayBlood(1)))));
-
-                add(cards, CardBuilder.create("101652")
-                                .name("Root of Vitality")
-                                .type("Action")
-                                .disciplines("vic")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), hasDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("vic")))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
-
-                add(cards, CardBuilder.create("101657")
-                                .name("Rubicon")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), isTitled()))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
-
-                add(cards, CardBuilder.create("101661")
-                                .name("Rumble")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                                                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))));
-
-                add(cards, CardBuilder.create("101664")
-                                .name("Rutor's Hand")
-                                .type("Action")
-                                .disciplines("tha")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .name("Rutor's Hand [tha]")
-                                                .action(ActionDefinition.builder()
-                                                                .baseStealth(1)
-                                                                .directed(false)
-                                                                .resolveAction((game, action) -> StandardGameActions
-                                                                                .resolveRutorsHand(
-                                                                                                game, action, false)))
-                                                .assignable(allOf(isVampire(), hasDiscipline("tha")))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> !hasAttachedCardId(subject,
-                                                                                "101664")))
-                                                .usable(StandardGameActions.handProviderUsable()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .name("Rutor's Hand [THA]")
-                                                .action(ActionDefinition.builder()
-                                                                .baseStealth(1)
-                                                                .directed(false)
-                                                                .resolveAction((game, action) -> StandardGameActions
-                                                                                .resolveRutorsHand(
-                                                                                                game, action, true)))
-                                                .assignable(allOf(isVampire(), hasSuperiorDiscipline("tha")))
-                                                .usable(allOf(
-                                                                inPhase(Phase.MINION),
-                                                                isReadyAndUnlocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> !hasAttachedCardId(subject,
-                                                                                "101664")))
-                                                .usable(StandardGameActions.handProviderUsable()))
-                                .providedGameAction(GameActionDefinitionBuilder.create("101664:unlock")
-                                                .name("Rutor's Hand: Lock to Unlock Vampire")
-                                                .use()
-                                                .assignable(isVampire())
-                                                .usable((game, provider, subject) -> provider != null
-                                                                && provider.isInPlay()
-                                                                && !provider.isContested()
-                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
-                                                                && subject != null
-                                                                && subject.id().equals(
-                                                                                provider.attachedToId().orElse(null))
-                                                                && isReady().test(game, subject)
-                                                                && isLocked().test(game, subject)
                                                                 && inPhase(Phase.MINION).test(game, subject)
                                                                 && game.view().currentWindow() == net.vekn.vtes.enums.GameWindow.MINION_PHASE_ACTION
                                                                 && subject.controllerId()
@@ -7384,12 +7356,15 @@ final class StandardCardsActions {
                                                 .action(ActionDefinition.builder()
                                                                 .baseStealth(1)
                                                                 .directed(false)
-                                                                .resolveAction((game, action) -> action.sourceCard().ifPresent(card -> {
-                                                                        card.moveTo(Region.IN_PLAY);
-                                                                        card.set(Attributes.COUNTERS, 2);
-                                                                        game.reconcile();
-                                                                        game.view().appendCurrentActionLogDetail("entered play with 2 counters");
-                                                                })))
+                                                                .resolveAction((game, action) -> action.sourceCard()
+                                                                                .ifPresent(card -> {
+                                                                                        card.moveTo(Region.IN_PLAY);
+                                                                                        card.set(Attributes.COUNTERS,
+                                                                                                        2);
+                                                                                        game.reconcile();
+                                                                                        game.view().appendCurrentActionLogDetail(
+                                                                                                        "entered play with 2 counters");
+                                                                                })))
                                                 .assignable(allOf(isVampire(), hasClan("Hecata")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                                                 .usable(StandardGameActions.handProviderUsable()))
@@ -7397,7 +7372,8 @@ final class StandardCardsActions {
                                                 .name("Split the Veil: Burn 1 Counter")
                                                 .use()
                                                 .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                                                .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE),
+                                                                isActivePlayer()))
                                                 .usable((game, provider, subject) -> provider != null
                                                                 && subject instanceof PlayerView player
                                                                 && provider.isInPlay()
@@ -7414,14 +7390,19 @@ final class StandardCardsActions {
                                                         } else {
                                                                 player.markUsedInRound("102297:2");
                                                         }
-                                                        int remaining = Math.max(0, card.optionalInteger(Attributes.COUNTERS, 0) - 1);
+                                                        int remaining = Math.max(0,
+                                                                        card.optionalInteger(Attributes.COUNTERS, 0)
+                                                                                        - 1);
                                                         card.set(Attributes.COUNTERS, remaining);
                                                         if (remaining == 0) {
                                                                 card.burn(Region.ASH_HEAP);
                                                                 game.reconcile();
                                                                 boolean hasTarget = player.ashHeap().stream()
                                                                                 .anyMatch(v -> v.optionalCard()
-                                                                                                .map(c -> c.isAlly() && StandardGameActions.isWraithOrZombieCard(c))
+                                                                                                .map(c -> c.isAlly()
+                                                                                                                && StandardGameActions
+                                                                                                                                .isWraithOrZombieCard(
+                                                                                                                                                c))
                                                                                                 .orElse(false));
                                                                 if (hasTarget) {
                                                                         StandardGameActions.openFollowUpPrompt(
@@ -8321,8 +8302,10 @@ final class StandardCardsActions {
                                                                                                         card.set(Attributes.COUNTERS,
                                                                                                                         3);
                                                                                                         card.moveTo(Region.IN_PLAY);
-                                                                                                        player.attachView(card);
-                                                                                                        game.checkContest(card);
+                                                                                                        player.attachView(
+                                                                                                                        card);
+                                                                                                        game.checkContest(
+                                                                                                                        card);
                                                                                                         player.reconcile();
                                                                                                 }))))
                                                 .assignable(allOf(isVampire(), hasSect(Sect.SABBAT), isTitled()))
@@ -8345,10 +8328,12 @@ final class StandardCardsActions {
                                                                         if (game == null || subject == null) {
                                                                                 return false;
                                                                         }
-                                                                        net.vekn.vtes.views.ActionView action = game.view().currentAction()
+                                                                        net.vekn.vtes.views.ActionView action = game
+                                                                                        .view().currentAction()
                                                                                         .orElse(null);
                                                                         if (action == null
-                                                                                        || action.isUsedInAction("102063")) {
+                                                                                        || action.isUsedInAction(
+                                                                                                        "102063")) {
                                                                                 return false;
                                                                         }
                                                                         if (action.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT) {
@@ -8358,8 +8343,10 @@ final class StandardCardsActions {
                                                                         }
                                                                         UUID ctrlId = subject.controllerId();
                                                                         return !action.hasDeclinedBlocks(ctrlId)
-                                                                                        && !action.hasAttemptedBlock(subject.id())
-                                                                                        && !action.isBlockingForbidden(subject)
+                                                                                        && !action.hasAttemptedBlock(
+                                                                                                        subject.id())
+                                                                                        && !action.isBlockingForbidden(
+                                                                                                        subject)
                                                                                         && (action.currentBlockingPlayerId()
                                                                                                         .map(ctrlId::equals)
                                                                                                         .orElse(false)
@@ -8371,31 +8358,42 @@ final class StandardCardsActions {
                                                                 && subject != null
                                                                 && provider.isInPlay()
                                                                 && !provider.isContested()
-                                                                && provider.controllerId().equals(subject.controllerId())
-                                                                && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1)
+                                                                && provider.controllerId()
+                                                                                .equals(subject.controllerId())
+                                                                && provider.optionalInteger(Attributes.COUNTERS,
+                                                                                0) >= 1)
                                                 .evaluate((game, av) -> av.provider().ifPresent(card -> av.subject()
                                                                 .ifPresent(vamp -> game.view().currentAction()
                                                                                 .ifPresent(action -> {
-                                                                                        action.markUsedInAction("102063");
-                                                                                        int remaining = card.optionalInteger(
-                                                                                                        Attributes.COUNTERS, 0) - 1;
+                                                                                        action.markUsedInAction(
+                                                                                                        "102063");
+                                                                                        int remaining = card
+                                                                                                        .optionalInteger(
+                                                                                                                        Attributes.COUNTERS,
+                                                                                                                        0)
+                                                                                                        - 1;
                                                                                         if (remaining <= 0) {
-                                                                                                card.set(Attributes.COUNTERS, 0);
+                                                                                                card.set(Attributes.COUNTERS,
+                                                                                                                0);
                                                                                                 StandardGameActions
                                                                                                                 .burnPermanentToAshHeap(
-                                                                                                                                game, card);
+                                                                                                                                game,
+                                                                                                                                card);
                                                                                         } else {
                                                                                                 card.set(Attributes.COUNTERS,
                                                                                                                 remaining);
                                                                                         }
-                                                                                        vamp.set(Attributes.LOCKED, false);
+                                                                                        vamp.set(Attributes.LOCKED,
+                                                                                                        false);
                                                                                         if (action.state() == net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS) {
-                                                                                                action.declareBlockFromReaction(vamp);
+                                                                                                action.declareBlockFromReaction(
+                                                                                                                vamp);
                                                                                         }
                                                                                         action.set(Attributes.INTERCEPT,
                                                                                                         action.optionalInteger(
                                                                                                                         Attributes.INTERCEPT,
-                                                                                                                        0) + 1);
+                                                                                                                        0)
+                                                                                                                        + 1);
                                                                                         game.view().appendActionLogDetail(
                                                                                                         av.optionalId(Attributes.ACTION_LOG_ID)
                                                                                                                         .orElse(null),
