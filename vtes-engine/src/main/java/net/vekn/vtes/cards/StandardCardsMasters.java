@@ -6606,9 +6606,39 @@ final class StandardCardsMasters {
                                                 .usable(allOf(
                                                                 inPhase(Phase.MASTER),
                                                                 canPayPool(1),
-                                                                controlsMinionMatching(
-                                                                                allOf(isReady(), isVampire(), hasPath(
-                                                                                                "Cathari")))))));
+                                                                existsViewMatching(allOf(
+                                                                                isReady(),
+                                                                                isVampire(),
+                                                                                hasPath("Cathari"),
+                                                                                (game, v) -> v != null
+                                                                                                && v.attachedViews().stream()
+                                                                                                                .noneMatch(att -> att.isInPlay()
+                                                                                                                                && "102343".equals(att
+                                                                                                                                                .optionalString(Attributes.CARD_ID)
+                                                                                                                                                .orElse(null)))))))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY)
+                                                                .candidates(av -> av.game().views()
+                                                                                .filter(v -> isReady().test(av.game(), v)
+                                                                                                && isVampire().test(av.game(), v)
+                                                                                                && hasPath("Cathari").test(av.game(), v)
+                                                                                                && v.attachedViews().stream()
+                                                                                                                .noneMatch(att -> att.isInPlay()
+                                                                                                                                && "102343".equals(att
+                                                                                                                                                .optionalString(Attributes.CARD_ID)
+                                                                                                                                                .orElse(null))))
+                                                                                .map(View::id)
+                                                                                .toList())
+                                                                .build())
+                                                .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                                                        View target = game.getView(av.mandatoryId(Attributes.TARGET_MINION));
+                                                        card.set(Attributes.CONTROLLER, target.controllerId());
+                                                        card.moveTo(Region.IN_PLAY);
+                                                        target.attachView(card);
+                                                        target.reconcile();
+                                                        av.controller().as(PlayerView.class).reconcile();
+                                                }))));
 
                 add(cards, CardBuilder.create("101965")
                                 .name("Thaumaturgy")
@@ -6802,47 +6832,6 @@ final class StandardCardsMasters {
                                                                                 .ifPresent(coven -> ctrl.optionalId(
                                                                                                 Attributes.PREDATOR)
                                                                                                 .flatMap(predId -> game
-                                                                                                                .views()
-                                                                                                                .filter(v -> predId
-                                                                                                                                .equals(v.id()))
-                                                                                                                .filter(PlayerView.class::isInstance)
-                                                                                                                .map(PlayerView.class::cast)
-                                                                                                                .findFirst())
-                                                                                                .ifPresent(predator -> {
-                                                                                                        coven.set(Attributes.CONTROLLER,
-                                                                                                                        predator.id());
-                                                                                                        coven.set(Attributes.ATTACHED_TO,
-                                                                                                                        predator.id());
-                                                                                                        coven.syncProvidedGameActions();
-                                                                                                        ctrl.reconcile();
-                                                                                                        predator.reconcile();
-                                                                                                }))))));
-
-                add(cards, CardBuilder.create("100449")
-                                .name("The Crocodile Temple")
-                                .type("Master")
-                                .location()
-                                .clan("Ministry")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(
-                                                                inPhase(Phase.MASTER),
-                                                                controlsMinionMatching(allOf(isReady(),
-                                                                                hasClan("Ministry")))))));
-
-                add(cards, CardBuilder.create("100490")
-                                .name("The Damned")
-                                .type("Master")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
-
-                add(cards, CardBuilder.create("100543")
-                                .name("The Diamond Thunderbolt")
-                                .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()
                                                 .assignable(isPlayer())));
@@ -8101,12 +8090,81 @@ final class StandardCardsMasters {
                 add(cards, CardBuilder.create("102142")
                                 .name("Wall Street Night, Financial Newspaper")
                                 .type("Master")
+                                .unique()
                                 .location()
                                 .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .assignable(isPlayer())
-                                                .usable(allOf(inPhase(Phase.MASTER), canPayPool(1)))));
+                                .gameAction(StandardGameActions.locationPlay(1, null))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102142:intercept")
+                                                .name("Wall Street Night: Lock for +1 Intercept")
+                                                .reaction(ActionEffectDefinition.reaction()
+                                                                .delta(Attributes.INTERCEPT, 1,
+                                                                                "+1 intercept from Wall Street Night"))
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                isReady(),
+                                                                (game, subject) -> game != null
+                                                                                && game.view().currentAction()
+                                                                                                .filter(a -> !a.isDirected())
+                                                                                                .isPresent()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && provider.controllerId().equals(subject.controllerId()))
+                                                .evaluate((game, av) -> av.provider()
+                                                                .ifPresent(loc -> loc.set(Attributes.LOCKED, true))))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102142:steal_investment")
+                                                .name("Wall Street Night: Move 1 Counter from Investment Card to Pool")
+                                                .action(ActionDefinition.builder("102142:steal_investment")
+                                                                .baseStealth(1)
+                                                                .directed(true)
+                                                                .resolveAction((game, action) -> action.targetCard()
+                                                                                .filter(inv -> inv.isInPlay()
+                                                                                                && !inv.isContested()
+                                                                                                && inv.optionalInteger(Attributes.COUNTERS, 0) >= 1)
+                                                                                .ifPresent(inv -> action.actingPlayer()
+                                                                                                .ifPresent(player -> {
+                                                                                                        inv.set(Attributes.COUNTERS,
+                                                                                                                        inv.optionalInteger(Attributes.COUNTERS, 0) - 1);
+                                                                                                        player.set(Attributes.POOL, player.pool() + 1);
+                                                                                                        game.view().appendCurrentActionLogDetail(
+                                                                                                                        "moved 1 counter from investment to pool");
+                                                                                                }))))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                                                .entityTypes(EntityType.CARD)
+                                                                .regions(Region.IN_PLAY)
+                                                                .candidates(av -> av.game().views()
+                                                                                .filter(v -> v.isInPlay() && !v.isContested())
+                                                                                .filter(v -> v.optionalInteger(Attributes.COUNTERS, 0) >= 1)
+                                                                                .filter(v -> {
+                                                                                        String cid = v.optionalString(Attributes.CARD_ID).orElse("");
+                                                                                        return "101502".equals(cid)
+                                                                                                        || "101707".equals(cid)
+                                                                                                        || "101769".equals(cid)
+                                                                                                        || "101917".equals(cid)
+                                                                                                        || "102110".equals(cid);
+                                                                                })
+                                                                                .map(View::id)
+                                                                                .toList())
+                                                                .build())
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                inPhase(Phase.MINION),
+                                                                isReadyAndUnlocked(),
+                                                                (game, subject) -> game != null && game.views().anyMatch(v ->
+                                                                                v.isInPlay() && !v.isContested()
+                                                                                                && v.optionalInteger(Attributes.COUNTERS, 0) >= 1
+                                                                                                && java.util.Set.of("101502", "101707", "101769", "101917", "102110")
+                                                                                                                .contains(v.optionalString(Attributes.CARD_ID).orElse("")))))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && provider.controllerId().equals(subject.controllerId()))
+                                                .evaluate((game, av) -> av.provider()
+                                                                .ifPresent(loc -> loc.set(Attributes.LOCKED, true)))));
 
                 add(cards, CardBuilder.create("102147")
                                 .name("Warning Sirens")

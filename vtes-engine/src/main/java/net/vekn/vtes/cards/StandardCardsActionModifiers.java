@@ -1650,19 +1650,61 @@ final class StandardCardsActionModifiers {
                 .type("Action Modifier")
                 .disciplines("dom obl")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usableByNonActingMinion()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Gifts From Hereafter"))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("dom", "obl"),
                                 hasPath("Death and the Soul")))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                isBleedAction(),
+                                not(isActingMinion()),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentAction()
+                                                .flatMap(net.vekn.vtes.views.ActionView::actingMinion)
+                                                .filter(ally -> subject.controllerId().equals(ally.controllerId()))
+                                                .flatMap(View::optionalCard)
+                                                .map(c -> c.isAlly() && StandardGameActions.isWraithOrZombieCard(c))
+                                                .orElse(false)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
+                        .modifier(ActionEffectDefinition.modifier()
+                                .usableByNonActingMinion()
+                                .limitedBleed()
+                                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Gifts From Hereafter")
+                                .resolutionEffect(new net.vekn.vtes.effects.ActionResolutionEffect(
+                                        net.vekn.vtes.enums.ActionResolutionTiming.ALWAYS,
+                                        (game, action, effect) -> effect.subject()
+                                                .filter(vamp -> vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                        && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                                                .ifPresent(vamp -> action.actingMinion()
+                                                        .filter(ally -> ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                                        .ifPresent(ally -> StandardGameActions.openFollowUpPrompt(
+                                                                game,
+                                                                StandardGameActions.GIFTS_FROM_HEREAFTER_UNLOCK,
+                                                                vamp.controllerId(),
+                                                                vamp.id(),
+                                                                action.id(),
+                                                                java.util.Map.of(Attributes.TARGET_MINION, ally.id().toString())))))))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("dom", "obl"),
                                 hasPath("Death and the Soul")))
-                        .usable(isReadyAndUnlocked())));
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                isBleedAction(),
+                                not(isActingMinion()),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentAction()
+                                                .flatMap(net.vekn.vtes.views.ActionView::actingMinion)
+                                                .filter(ally -> subject.controllerId().equals(ally.controllerId()))
+                                                .flatMap(View::optionalCard)
+                                                .map(c -> c.isAlly() && StandardGameActions.isWraithOrZombieCard(c))
+                                                .orElse(false)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102355")
                 .name("Go-getter")

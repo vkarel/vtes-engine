@@ -1855,6 +1855,25 @@ public class ActionView extends View {
         UUID blockingPlayerId = blockingMinion()
                 .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
                 .orElse(actingPlayerId());
+        actingMinion().ifPresent(actor -> {
+            boolean hasTerrifyingVisage = actor.attachedViews().stream()
+                    .anyMatch(v -> v.isInPlay()
+                            && !v.isContested()
+                            && "102343".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (hasTerrifyingVisage) {
+                findPlayerView(game(), blockingPlayerId)
+                        .filter(bp -> !bp.isOusted())
+                        .ifPresent(bp -> {
+                            net.vekn.vtes.effects.StandardGameActions.payPool(game(), bp, 1);
+                            game().view().recordActionStatusLog(
+                                    blockingPlayerId,
+                                    actor.id(),
+                                    "102343:blocked",
+                                    "Terrifying Visage",
+                                    "blocking Methuselah burned 1 pool");
+                        });
+            }
+        });
         List<UUID> order = impulseOrder();
         if (order.size() <= 1 || blockingPlayerId.equals(actingPlayerId())) {
             enterResolving(ActionOutcome.BLOCKED);

@@ -824,6 +824,16 @@ public final class StandardGameActions {
      * burn-2-blood to move the stolen vampire from torpor to controller's ready region.
      */
     public static final String GRAVEROBBING_READY = "100852:ready";
+    /**
+     * Internal follow-up action ID for superior {@code Gifts From Hereafter} allowing
+     * the non-acting vampire to burn 1 blood to unlock the acting ally after resolution.
+     */
+    public static final String GIFTS_FROM_HEREAFTER_UNLOCK = "102325:unlock";
+    /**
+     * Built-in cancel action ID allowing the opposing player to discard 2 combat cards
+     * to cancel {@code Target Vitals} ({@code 101942}) as it is played.
+     */
+    public static final String TARGET_VITALS_CANCEL = "101942:cancel";
     /** Card ID for {@code Anarch Salon}. */
     public static final String CARD_ANARCH_SALON = "100056";
     /** Card ID for {@code Cardinal Benediction}. */
@@ -3107,6 +3117,137 @@ public final class StandardGameActions {
 
     /**
      * Creates the internal follow-up {@link GameActionDefinition} for superior
+     * {@code Gifts From Hereafter} allowing the playing vampire to burn 1 blood to
+     * unlock the acting wraith or zombie ally after action resolution.
+     *
+     * @return the {@code Gifts From Hereafter} optional unlock definition
+     */
+    public static GameActionDefinition giftsFromHereafterUnlock() {
+        return GameActionDefinitionBuilder.create(GIFTS_FROM_HEREAFTER_UNLOCK)
+                .name("Gifts From Hereafter: Burn 1 Blood to Unlock Acting Ally")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("UNLOCK", "Burn 1 blood to unlock acting ally"),
+                                new ArgumentPromptSpec.OptionItem("KEEP_LOCKED", "Keep acting ally locked")))
+                        .build())
+                .evaluate((game, av) -> {
+                    if ("UNLOCK".equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
+                        View vamp = av.subject().orElse(null);
+                        View ally = av.optionalId(Attributes.TARGET_MINION)
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .orElse(null);
+                        if (vamp != null && ally != null
+                                && vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1
+                                && ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                            payBlood(vamp, 1);
+                            ally.set(Attributes.LOCKED, false);
+                            game.view().appendActionLogDetail(
+                                    av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                    "burned 1 blood to unlock acting ally");
+                        }
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Creates the cancel-window {@link GameActionDefinition} allowing the opposing
+     * Methuselah to discard 2 combat cards from hand to cancel {@code Target Vitals}
+     * ({@code 101942}) as it is played.
+     *
+     * @return the {@code Target Vitals} discard-to-cancel definition
+     */
+    public static GameActionDefinition targetVitalsCancel() {
+        return GameActionDefinitionBuilder.create(TARGET_VITALS_CANCEL)
+                .name("Cancel Target Vitals (Discard 2 Combat Cards)")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inWindow(GameWindow.CANCEL_WINDOW),
+                        hasPriority(),
+                        (game, subject) -> {
+                            if (game == null || !(subject instanceof PlayerView player)) {
+                                return false;
+                            }
+                            GameActionView currentGa = game.view().currentGameAction().orElse(null);
+                            if (currentGa == null
+                                    || !"101942".equals(currentGa.definition().cardId().orElse(null))) {
+                                return false;
+                            }
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            if (combat == null) {
+                                return false;
+                            }
+                            UUID oppMinionId = currentGa.subjectId().orElse(null);
+                            if (oppMinionId == null || !combat.isCombatant(oppMinionId)) {
+                                return false;
+                            }
+                            UUID myMinionId = combat.opposingMinionId(oppMinionId);
+                            if (!game.hasView(myMinionId)
+                                    || !player.id().equals(game.getView(myMinionId).controllerId())) {
+                                return false;
+                            }
+                            long combatCards = player.hand().stream()
+                                    .filter(c -> c.optionalCard()
+                                            .map(card -> card.get(Card.TYPE) != null
+                                                    && card.get(Card.TYPE).contains("Combat"))
+                                            .orElse(false))
+                                    .count();
+                            return combatCards >= 2;
+                        }))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.HAND)
+                        .selections(2, 2)
+                        .candidates(av -> av.controller() instanceof PlayerView player
+                                ? player.hand().stream()
+                                        .filter(c -> c.optionalCard()
+                                                .map(card -> card.get(Card.TYPE) != null
+                                                        && card.get(Card.TYPE).contains("Combat"))
+                                                .orElse(false))
+                                        .map(View::id)
+                                        .toList()
+                                : List.of())
+                        .build())
+                .evaluate((game, av) -> {
+                    PlayerView player = av.controller().as(PlayerView.class);
+                    String raw = av.mandatoryString(Attributes.TARGET_CARD);
+                    for (String token : raw.split(",")) {
+                        String trimmed = token.trim();
+                        if (!trimmed.isEmpty()) {
+                            UUID id = UUID.fromString(trimmed);
+                            if (game.hasView(id)) {
+                                game.getView(id).moveTo(Region.ASH_HEAP);
+                            }
+                        }
+                    }
+                    player.reconcile();
+                    // Target Vitals ruling: any blood cost surcharge (e.g. Terror Frenzy [ANI]) is still paid
+                    if (av.parent() != null) {
+                        View sourceView = av.parent().provider().orElse(null);
+                        Card card = sourceView != null ? sourceView.optionalCard().orElse(null) : null;
+                        View payingMinion = av.parent().subject().orElse(null);
+                        PlayerView payingPlayer = av.parent().controller() instanceof PlayerView p ? p : null;
+                        CostModifier.CostContext ctx = new CostModifier.CostContext(
+                                game, card, sourceView, GameActionType.COMBAT,
+                                payingMinion, payingPlayer, null, 0, 0, 0, 0);
+                        CardCostCalculator.EffectiveCost cost = CardCostCalculator.effectiveCost(ctx);
+                        if (cost.bloodCost() > 0 && payingMinion != null) {
+                            payBlood(payingMinion, cost.bloodCost());
+                        }
+                    }
+                    av.cancelParent();
+                })
+                .build();
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for superior
      * {@code Graverobbing [DOM]} optionally burning 2 blood (unreduced by card cost
      * reducers) to move the stolen vampire from torpor to controller's ready region.
      *
@@ -5061,6 +5202,8 @@ public final class StandardGameActions {
                 splitTheVeilResurrect(),
                 cappadocianCryptBlood(),
                 graverobbingReady(),
+                giftsFromHereafterUnlock(),
+                targetVitalsCancel(),
                 payTitleContest(),
                 yieldTitleContest(),
                 payPermanentContest(),

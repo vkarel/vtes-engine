@@ -1300,6 +1300,9 @@ public class CombatView extends View {
         getEntity().set(Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON, null);
         getEntity().set(Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON, null);
         getEntity().set(Attributes.ANTICIPATION_WEAPON, null);
+        getEntity().set(Attributes.KISS_OF_CATHARI_STUN_TARGET, null);
+        set(Attributes.ACTING_CANNOT_PRESS_ROUND, false);
+        set(Attributes.DEFENDING_CANNOT_PRESS_ROUND, false);
         clearDeclaredStrikes();
     }
 
@@ -1913,6 +1916,8 @@ public class CombatView extends View {
         boolean continuing = pressContinues();
         context.require(() -> direction.appliesTo(continuing),
                 "Press direction does not alter current press state");
+        context.require(() -> !isCannotPressThisRound(minionId),
+                "Minion cannot press this round");
         context.require(() -> direction != PressDirection.CONTINUE || !isPressToContinueForbidden(minionId),
                 "Minion cannot press to continue combat");
 
@@ -2177,7 +2182,9 @@ public class CombatView extends View {
                 .argument("minionId", minionId)
                 .requireNonNull(minionId, "minionId is null");
         context.require(() -> isCombatant(minionId), "Minion '${minionId}' is not a participant in combat");
-        if (step() != CombatStep.PRESS || minionId.equals(lastPressMinionId().orElse(null))) {
+        if (step() != CombatStep.PRESS
+                || minionId.equals(lastPressMinionId().orElse(null))
+                || isCannotPressThisRound(minionId)) {
             return List.of();
         }
         View minion = game().getView(minionId);
@@ -3104,6 +3111,11 @@ public class CombatView extends View {
             applyTargetDamage(entry.getKey(), entry.getValue());
         }
         clearPendingDamagePackets();
+        for (CombatEffectView effect : List.copyOf(attachedEffects())) {
+            if ("101942:aim".equals(effect.definition().id())) {
+                game().removeEntity(effect.id());
+            }
+        }
         game().queue().push(Events.checkGameState());
     }
 
@@ -3114,12 +3126,34 @@ public class CombatView extends View {
         }
         int normalTotal = 0;
         int aggTotal = 0;
+        DamageType targetVitalsBonusType = null;
+        UUID strikerId = isCombatant(targetId) ? opposingMinionId(targetId) : null;
+        boolean strikerHasTargetVitals = strikerId != null && attachedEffects().stream()
+                .anyMatch(e -> "101942:aim".equals(e.definition().id())
+                        && strikerId.equals(e.subjectId().orElse(null)));
         for (DamagePacket packet : packets) {
             if (packet.damageType() == DamageType.NORMAL) {
                 normalTotal += packet.remaining();
             } else {
                 aggTotal += packet.remaining();
             }
+            if (strikerHasTargetVitals && packet.remaining() > 0
+                    && packet.sourceKind() == DamageSourceKind.MINION
+                    && strikerId.equals(packet.sourceEntityId())) {
+                if (targetVitalsBonusType == null || packet.damageType() == DamageType.AGGRAVATED) {
+                    targetVitalsBonusType = packet.damageType();
+                }
+            }
+        }
+        if (targetVitalsBonusType != null) {
+            if (targetVitalsBonusType == DamageType.AGGRAVATED) {
+                aggTotal += 2;
+            } else {
+                normalTotal += 2;
+            }
+            set(isActingMinion(targetId)
+                    ? Attributes.ACTING_CANNOT_PRESS_ROUND
+                    : Attributes.DEFENDING_CANNOT_PRESS_ROUND, true);
         }
         int totalDamage = normalTotal + aggTotal;
         if (totalDamage <= 0) {
@@ -3236,6 +3270,11 @@ public class CombatView extends View {
         int actingAdd = additionalStrikes(actingMinionId());
         int defendingAdd = additionalStrikes(defendingMinionId());
         if (actingAdd > 0 || defendingAdd > 0) {
+            for (CombatEffectView effect : List.copyOf(attachedEffects())) {
+                if ("101942:aim".equals(effect.definition().id())) {
+                    game().removeEntity(effect.id());
+                }
+            }
             clearDeclaredStrikes();
             set(Attributes.STRIKE_PASS, strikePass() + 1);
             set(Attributes.CONSECUTIVE_PASSES, 0);
@@ -3419,9 +3458,29 @@ public class CombatView extends View {
         if (minionId == null) {
             return false;
         }
+        if (game().hasView(minionId)
+                && "102326".equals(game().getView(minionId).optionalString(Attributes.CARD_ID).orElse(null))) {
+            return true;
+        }
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
                 .anyMatch(e -> e.definition().equipmentForbidden());
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId} is forbidden from pressing during this round
+     * (e.g. after taking damage from a strike modified by {@code Target Vitals}).
+     *
+     * @param minionId combatant minion UUID, may be null
+     * @return {@code true} when pressing is forbidden this round
+     */
+    public boolean isCannotPressThisRound(UUID minionId) {
+        if (minionId == null || !isCombatant(minionId)) {
+            return false;
+        }
+        return optionalBoolean(isActingMinion(minionId)
+                ? Attributes.ACTING_CANNOT_PRESS_ROUND
+                : Attributes.DEFENDING_CANNOT_PRESS_ROUND, false);
     }
 
     /**

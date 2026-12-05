@@ -725,6 +725,12 @@ public interface Attributes {
     String DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON = "defendingRestrictedAdditionalStrikeWeapon";
     /** Optional melee weapon UUID chosen when playing {@code Anticipation [aus]} ({@code 102350}). */
     String ANTICIPATION_WEAPON = "anticipationWeapon";
+    /** Optional opposing minion UUID queued to be stunned after combat ends by superior {@code Kiss of Cathari} ({@code 102330}). */
+    String KISS_OF_CATHARI_STUN_TARGET = "kissOfCathariStunTarget";
+    /** Boolean flag on {@code CombatView} forbidding the acting minion from pressing this round (e.g. {@code Target Vitals}). */
+    String ACTING_CANNOT_PRESS_ROUND = "actingCannotPressRound";
+    /** Boolean flag on {@code CombatView} forbidding the defending minion from pressing this round (e.g. {@code Target Vitals}). */
+    String DEFENDING_CANNOT_PRESS_ROUND = "defendingCannotPressRound";
     /** Minion UUID of the chosen ready Banu Haqim stored on an in-play {@code Priority Contract}. */
     String PRIORITY_CONTRACT_HUNTER = "priorityContractHunter";
     /** Generic comma-separated usage keys on any {@link View} enforcing once-per-turn limits (cleared at unlock phase begin). */

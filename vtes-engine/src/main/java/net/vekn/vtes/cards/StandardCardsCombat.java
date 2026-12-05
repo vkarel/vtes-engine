@@ -3463,19 +3463,53 @@ final class StandardCardsCombat {
                 .disciplines("obf pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102330:inf")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("102330:inf", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .build()))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnyDiscipline("obf", "pre"),
                                 hasPath("Cathari")))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("102330:sup")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("102330:sup", StrikeKind.COMBAT_ENDS)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .resolver((game, combat, striker, source, declared, opposing) -> {
+                                            if (opposing.kind() != StrikeKind.DODGE
+                                                    && combat.range() == CombatRange.CLOSE) {
+                                                combat.set(Attributes.KISS_OF_CATHARI_STUN_TARGET,
+                                                        combat.opposingMinionId(striker.id()));
+                                            }
+                                        })
+                                        .build())
+                                .onCombatEnd((game, combat, effect) -> {
+                                    if (game.view().optionalId(Attributes.QUEUED_COMBAT_PARENT_ACTION).isPresent()) {
+                                        return;
+                                    }
+                                    combat.optionalId(Attributes.KISS_OF_CATHARI_STUN_TARGET)
+                                            .filter(game::hasView)
+                                            .map(game::getView)
+                                            .ifPresent(opp -> {
+                                                opp.set(Attributes.LOCKED, true);
+                                                opp.set(Attributes.STUN_COUNTERS,
+                                                        opp.optionalInteger(Attributes.STUN_COUNTERS, 0) + 1);
+                                            });
+                                }))
                         .assignable(allOf(
                                 isVampire(),
                                 hasAnySuperiorDiscipline("obf", "pre"),
                                 hasPath("Cathari")))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101066")
                 .name("Kraken's Kiss")
@@ -5990,9 +6024,23 @@ final class StandardCardsCombat {
                 .name("Target Vitals")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
+                        .combat(CombatEffectDefinition.builder("101942:aim")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1))
                         .assignable(isMinion())
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentCombat()
+                                                .filter(c -> c.step() == CombatStep.CHOOSE_STRIKES
+                                                        && c.isCombatant(subject.id())
+                                                        && c.declaredStrike(subject.id()).isEmpty()
+                                                        && !subject.isUsedInCombatRound("aim_pass_" + c.strikePass()))
+                                                .isPresent()))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> av.subject().ifPresent(subject -> game.view().currentCombat()
+                                .ifPresent(c -> subject.markUsedInCombatRound("aim_pass_" + c.strikePass()))))));
 
         add(cards, CardBuilder.create("101944")
                 .name("Taste of Death")

@@ -1181,6 +1181,9 @@ public class GameActionDefinitionBuilder {
                 if (actionType == GameActionType.ACTION
                         && actionView.parent() == null
                         && actionView.optionalId(Attributes.ACTING_MINION).or(actionView::subjectId).isPresent()) {
+                    if (actionEvaluator != null) {
+                        actionEvaluator.accept(game, actionView);
+                    }
                     ActionView.createFrom(game, actionView, resolvedActionDef);
                     return;
                 }

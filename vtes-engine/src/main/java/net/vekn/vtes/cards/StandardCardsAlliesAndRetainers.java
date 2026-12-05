@@ -1170,6 +1170,7 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102322")
                                 .name("Fiorella, Empty One")
                                 .type("Ally")
+                                .subtype("Wraith")
                                 .life(1)
                                 .strength(1)
                                 .bleed(1)
@@ -1180,7 +1181,66 @@ final class StandardCardsAlliesAndRetainers {
                                                 .assignable(allOf(isVampire(), hasPath("Death and the Soul")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayPool(1)))
-                                                .usable(StandardGameActions.handProviderUsable())));
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102322:stealth")
+                                                .name("Fiorella, Empty One: Lock for +1 Stealth")
+                                                .use()
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                isActingMinion(),
+                                                                inActionState(
+                                                                                ActionState.DECLARED,
+                                                                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                                                                ActionState.MODIFY_ACTION,
+                                                                                ActionState.SELECT_BLOCKERS,
+                                                                                ActionState.BLOCK_ATTEMPT,
+                                                                                ActionState.BLOCKS_DECLINED),
+                                                                (game, subject) -> subject != null
+                                                                                && subject.optionalCard()
+                                                                                                .map(c -> c.isAlly()
+                                                                                                                && StandardGameActions
+                                                                                                                                .isWraithOrZombieCard(c))
+                                                                                                .orElse(false)))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && !provider.id().equals(subject.id())
+                                                                && provider.controllerId().equals(subject.controllerId()))
+                                                .evaluate((game, av) -> av.provider().ifPresent(fiorella -> {
+                                                        fiorella.set(Attributes.LOCKED, true);
+                                                        game.view().currentAction().ifPresent(action -> {
+                                                                action.set(Attributes.STEALTH,
+                                                                                action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                                                                game.view().appendActionLogDetail(
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                                                "+1 stealth from Fiorella");
+                                                        });
+                                                })))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102322:intercept")
+                                                .name("Fiorella, Empty One: Lock for +1 Intercept")
+                                                .reaction(ActionEffectDefinition.reaction()
+                                                                .delta(Attributes.INTERCEPT, 1,
+                                                                                "+1 intercept from Fiorella, Empty One"))
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                isReady(),
+                                                                (game, subject) -> subject != null
+                                                                                && subject.optionalCard()
+                                                                                                .map(c -> c.isAlly()
+                                                                                                                && StandardGameActions
+                                                                                                                                .isWraithOrZombieCard(c))
+                                                                                                .orElse(false)))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                                                && !provider.id().equals(subject.id())
+                                                                && provider.controllerId().equals(subject.controllerId()))
+                                                .evaluate((game, av) -> av.provider()
+                                                                .ifPresent(fiorella -> fiorella.set(Attributes.LOCKED, true)))));
 
                 add(cards, CardBuilder.create("100776")
                                 .name("Fortune Teller")
@@ -1196,6 +1256,7 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102324")
                                 .name("Freakish Conglomeration")
                                 .type("Ally")
+                                .subtype("Zombie")
                                 .life(3)
                                 .strength(3)
                                 .bleed(1)
@@ -1221,7 +1282,32 @@ final class StandardCardsAlliesAndRetainers {
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayBlood(2)))
                                                 .usable(StandardGameActions.handProviderUsable()))
-                                .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0)));
+                                .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102324:unlock_burn_life")
+                                                .name("Freakish Conglomeration: Burn 1 Life During Unlock Phase")
+                                                .use()
+                                                .mandatory((game, subject) -> true)
+                                                .assignable(isPlayer())
+                                                .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE),
+                                                                isActivePlayer()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject instanceof PlayerView player
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.isUsedThisTurn()
+                                                                && player.id().equals(provider.controllerId()))
+                                                .evaluate((game, av) -> av.provider().ifPresent(ally -> {
+                                                        ally.markUsedThisTurn();
+                                                        int remaining = ally.optionalInteger(Attributes.LIFE, 0) - 1;
+                                                        if (remaining > 0) {
+                                                                ally.set(Attributes.LIFE, remaining);
+                                                        } else {
+                                                                ally.set(Attributes.LIFE, 0);
+                                                                game.queue().pushFirst(Events.changeMinionRegion(
+                                                                                ally.id(), Region.ASH_HEAP,
+                                                                                RegionChangeCause.ZERO_LIFE));
+                                                        }
+                                                }))));
 
                 add(cards, CardBuilder.create("100808")
                                 .name("Gargoyle Slave")
@@ -1339,6 +1425,7 @@ final class StandardCardsAlliesAndRetainers {
                 add(cards, CardBuilder.create("102326")
                                 .name("Gravebound Drone")
                                 .type("Ally")
+                                .subtype("Zombie")
                                 .life(2)
                                 .strength(1)
                                 .bleed(1)
@@ -1363,7 +1450,100 @@ final class StandardCardsAlliesAndRetainers {
                                                                 hasPath("Death and the Soul")))
                                                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(),
                                                                 canPayBlood(2)))
-                                                .usable(StandardGameActions.handProviderUsable())));
+                                                .usable(StandardGameActions.handProviderUsable()))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102326:prevent")
+                                                .name("Gravebound Drone: Burn 1 Life to Prevent 1 Damage to Another Copy")
+                                                .combat(CombatEffectDefinition.builder("102326:prevent_eff")
+                                                                .duration(CombatEffectDuration.ROUND)
+                                                                .usableSteps(CombatStep.DAMAGE_RESOLUTION)
+                                                                .preventionSpec(DamagePreventionSpec.builder("prevent")
+                                                                                .amount(1)
+                                                                                .allowedTypes(DamageType.NORMAL,
+                                                                                                DamageType.AGGRAVATED)
+                                                                                .allowedSources(
+                                                                                                DamageSourceKind.MINION,
+                                                                                                DamageSourceKind.RETAINER,
+                                                                                                DamageSourceKind.CARD)
+                                                                                .usage(CombatGrantUsage.SINGLE_USE)
+                                                                                .build())
+                                                                .build())
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                isReady(),
+                                                                (game, subject) -> game != null && subject != null
+                                                                                && "102326".equals(subject
+                                                                                                .optionalString(Attributes.CARD_ID)
+                                                                                                .orElse(null))
+                                                                                && game.view().currentCombat()
+                                                                                                .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
+                                                                                                                && c.isCombatant(subject
+                                                                                                                                .id()))
+                                                                                                .isPresent()))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.id().equals(subject.id())
+                                                                && provider.controllerId().equals(subject.controllerId())
+                                                                && provider.optionalInteger(Attributes.LIFE, 0) >= 1)
+                                                .evaluate((game, av) -> av.provider().ifPresent(donor -> {
+                                                        int remaining = donor.optionalInteger(Attributes.LIFE, 0) - 1;
+                                                        if (remaining > 0) {
+                                                                donor.set(Attributes.LIFE, remaining);
+                                                        } else {
+                                                                donor.set(Attributes.LIFE, 0);
+                                                                game.queue().pushFirst(Events.changeMinionRegion(
+                                                                                donor.id(), Region.ASH_HEAP,
+                                                                                RegionChangeCause.ZERO_LIFE));
+                                                        }
+                                                })))
+                                .providedGameAction(GameActionDefinitionBuilder.create("102326:bleed")
+                                                .name("Gravebound Drone: Burn 1 Life from Another Copy for +1 Bleed")
+                                                .use()
+                                                .assignable(isMinion())
+                                                .usable(allOf(
+                                                                isActingMinion(),
+                                                                isBleedAction(),
+                                                                inActionState(
+                                                                                ActionState.DECLARED,
+                                                                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                                                                ActionState.MODIFY_ACTION,
+                                                                                ActionState.SELECT_BLOCKERS,
+                                                                                ActionState.BLOCK_ATTEMPT,
+                                                                                ActionState.BLOCKS_DECLINED),
+                                                                (game, subject) -> subject != null
+                                                                                && "102326".equals(subject
+                                                                                                .optionalString(Attributes.CARD_ID)
+                                                                                                .orElse(null))
+                                                                                && Attributes.EFFECT_LEVEL_SUPERIOR
+                                                                                                .equalsIgnoreCase(subject
+                                                                                                                .effectLevel()
+                                                                                                                .orElse(""))))
+                                                .usable((game, provider, subject) -> provider != null
+                                                                && subject != null
+                                                                && provider.isInPlay()
+                                                                && !provider.isContested()
+                                                                && !provider.id().equals(subject.id())
+                                                                && provider.controllerId().equals(subject.controllerId())
+                                                                && provider.optionalInteger(Attributes.LIFE, 0) >= 1)
+                                                .evaluate((game, av) -> av.provider().ifPresent(donor -> {
+                                                        int remaining = donor.optionalInteger(Attributes.LIFE, 0) - 1;
+                                                        if (remaining > 0) {
+                                                                donor.set(Attributes.LIFE, remaining);
+                                                        } else {
+                                                                donor.set(Attributes.LIFE, 0);
+                                                                game.queue().pushFirst(Events.changeMinionRegion(
+                                                                                donor.id(), Region.ASH_HEAP,
+                                                                                RegionChangeCause.ZERO_LIFE));
+                                                        }
+                                                        game.view().currentAction().ifPresent(action -> {
+                                                                action.set(Attributes.BLEED_AMOUNT,
+                                                                                action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
+                                                                game.view().appendActionLogDetail(
+                                                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                                                                "+1 bleed from Gravebound Drone");
+                                                        });
+                                                }))));
 
                 add(cards, CardBuilder.create("100855")
                                 .name("Gregory Winter")
