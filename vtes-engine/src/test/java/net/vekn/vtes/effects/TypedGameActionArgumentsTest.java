@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardTestHarness;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ArgumentPromptSpec;
@@ -31,6 +32,7 @@ import net.vekn.vtes.messages.GameMessage;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
@@ -460,5 +462,100 @@ class TypedGameActionArgumentsTest {
         assertThat(clanArg.validate(clanAction, new ArgumentValue.OptionsValue(List.of("TOREADOR")))).isTrue();
         assertThat(clanArg.isValid(clanAction, "Brujah")).isTrue();
         assertThat(clanArg.validate(clanAction, new ArgumentValue.OptionsValue(List.of("NOT_A_CLAN")))).isFalse();
+    }
+
+    @Test
+    void burnInPlayValidatorTargetActionsDeriveEntityChoiceSpecForArmyOfRatsAndTierOfSouls() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        CardView aliceVamp = t.spawnVampire(t.alice(), "200122", 5);
+        CardView bobVamp = t.spawnVampire(t.bob(), "200122", 5);
+        CardView armyOfRats = t.spawnInPlayCard(t.bob(), "100093");
+        CardView tierOfSouls = t.spawnInPlayCard(t.bob(), "101984");
+        tierOfSouls.set(Attributes.ATTACHED_TO, bobVamp.id());
+        t.game().reconcile();
+        ClientStateSerializer serializer = ClientStateSerializer.builder().build();
+
+        // Burn Army of Rats (100093) derives EntityChoiceSpec with Army of Rats as single candidate
+        t.chooseAction(t.alice(), "burn_in_play:100093", aliceVamp, armyOfRats);
+        GameActionView ratsGa = t.game().view().currentGameAction().orElseThrow();
+        ArgumentPromptSpec.EntityChoiceSpec ratsSpec = (ArgumentPromptSpec.EntityChoiceSpec)
+                ratsGa.argumentPromptSpec().orElseThrow();
+        assertThat(ratsSpec.entityTypes()).containsExactly(EntityType.CARD);
+        assertThat(ratsSpec.minSelections()).isEqualTo(1);
+        assertThat(ratsSpec.maxSelections()).isEqualTo(1);
+        assertThat(ratsSpec.candidateIds()).containsExactly(armyOfRats.id());
+
+        ClientGameUpdate ratsUpdate = serializer.project(
+                t.game(), t.alice(), ClientSerializationMode.ALL);
+        assertThat(ratsUpdate.prompts().argumentPrompt().spec()).isEqualTo(ratsSpec);
+
+        assertThat(ratsGa.handleArgument(
+                Attributes.TARGET_CARD,
+                new ArgumentValue.EntitiesValue(List.of(armyOfRats.id())))).isTrue();
+        t.passCancelWindow();
+        t.resolveCurrentActionUnblocked();
+        assertThat(armyOfRats.region()).isEqualTo(Region.ASH_HEAP);
+
+        // Burn Tier of Souls (101984) derives EntityChoiceSpec with attached Tier of Souls as candidate
+        aliceVamp.set(Attributes.LOCKED, false);
+        t.chooseAction(t.alice(), "burn_in_play:101984", aliceVamp, tierOfSouls);
+        GameActionView tierGa = t.game().view().currentGameAction().orElseThrow();
+        ArgumentPromptSpec.EntityChoiceSpec tierSpec = (ArgumentPromptSpec.EntityChoiceSpec)
+                tierGa.argumentPromptSpec().orElseThrow();
+        assertThat(tierSpec.entityTypes()).containsExactly(EntityType.CARD);
+        assertThat(tierSpec.minSelections()).isEqualTo(1);
+        assertThat(tierSpec.maxSelections()).isEqualTo(1);
+        assertThat(tierSpec.candidateIds()).containsExactly(tierOfSouls.id());
+
+        assertThat(tierGa.handleArgument(
+                Attributes.TARGET_CARD,
+                new ArgumentValue.EntitiesValue(List.of(tierOfSouls.id())))).isTrue();
+        t.passCancelWindow();
+        t.resolveCurrentActionUnblocked();
+        assertThat(tierOfSouls.region()).isEqualTo(Region.ASH_HEAP);
+    }
+
+    @Test
+    void minionTapAndAnarchFreePressEmitStructuredNumberRangeAndOptionChoiceSpecs() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        t.game().view().set(Attributes.PHASE, Phase.MASTER);
+        t.alice().set(Attributes.MASTER_ACTIONS, 1);
+        CardView aliceVamp = t.spawnVampire(t.alice(), "200122", 5);
+        CardView minionTap = t.spawnHandCard(t.alice(), "101217");
+
+        // Minion Tap step 1: EntityChoiceSpec (derived), step 2: NumberRangeSpec (1..5 blood)
+        t.chooseAction(t.alice(), "101217", t.alice(), minionTap);
+        GameActionView tapGa = t.game().view().currentGameAction().orElseThrow();
+        ArgumentPromptSpec.EntityChoiceSpec tapTargetSpec = (ArgumentPromptSpec.EntityChoiceSpec)
+                tapGa.argumentPromptSpec().orElseThrow();
+        assertThat(tapTargetSpec.candidateIds()).containsExactly(aliceVamp.id());
+
+        assertThat(tapGa.handleArgument(
+                Attributes.TARGET_MINION,
+                new ArgumentValue.EntitiesValue(List.of(aliceVamp.id())))).isTrue();
+        ArgumentPromptSpec.NumberRangeSpec tapAmountSpec = (ArgumentPromptSpec.NumberRangeSpec)
+                tapGa.argumentPromptSpec().orElseThrow();
+        assertThat(tapAmountSpec).isEqualTo(new ArgumentPromptSpec.NumberRangeSpec(1, 5, 1, "blood"));
+        assertThat(tapGa.handleArgument(Attributes.AMOUNT, new ArgumentValue.NumberValue(3))).isTrue();
+        t.passCancelWindow();
+        assertThat(aliceVamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
+        assertThat(t.alice().pool()).isEqualTo(23);
+
+        // The Anarch Free Press hunt follow-up emits OptionChoiceSpec (YES / NO)
+        GameActionView pressGa = GameActionView.builder(t.game())
+                .ownerId(t.alice().id())
+                .controllerId(t.alice().id())
+                .gameActionId(StandardGameActions.ANARCH_FREE_PRESS_HUNT)
+                .build();
+        pressGa.setState(GameActionState.GATHERING_ARGUMENTS);
+        pressGa.evaluateCurrentArgument();
+        ArgumentPromptSpec.OptionChoiceSpec pressSpec = (ArgumentPromptSpec.OptionChoiceSpec)
+                pressGa.argumentPromptSpec().orElseThrow();
+        assertThat(pressSpec.domain()).isEqualTo(ArgumentPromptSpec.OptionDomain.CUSTOM);
+        assertThat(pressSpec.options().stream().map(ArgumentPromptSpec.OptionItem::value).toList())
+                .containsExactly("YES", "NO");
+        assertThat(pressGa.handleArgument(
+                Attributes.ANARCH_FREE_PRESS_CHOICE,
+                new ArgumentValue.OptionsValue(List.of("NO")))).isTrue();
     }
 }

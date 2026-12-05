@@ -4262,8 +4262,19 @@ final class StandardCardsMasters {
                                                                 StandardGameActions.controlledVampireTargetValidator(
                                                                                 allOf(anyOf(isReady(), isInTorpor()),
                                                                                                 canPayBlood(1))))
-                                                .argumentValidator(Attributes.AMOUNT,
-                                                                StandardGameActions.minionTapAmountValidator())
+                                                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                                                                .min(1)
+                                                                .max(actionView -> actionView
+                                                                                .optionalId(Attributes.TARGET_MINION)
+                                                                                .flatMap(id -> actionView.game().views()
+                                                                                                .filter(v -> id.equals(
+                                                                                                                v.id()))
+                                                                                                .findFirst())
+                                                                                .map(target -> target.optionalInteger(
+                                                                                                Attributes.BLOOD, 0))
+                                                                                .orElse(0))
+                                                                .unit("blood")
+                                                                .build())
                                                 .evaluate((game, actionView) -> {
                                                         PlayerView player = actionView.controller()
                                                                         .as(PlayerView.class);

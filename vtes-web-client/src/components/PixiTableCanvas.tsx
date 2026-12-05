@@ -32,6 +32,7 @@ import {
   computeActionableHighlights,
   findPairedActions,
   formatPairedActionOptionLabel,
+  getDirectActivateActions,
   getUncontrolledEntityActions,
   INFLUENCE_FROM_ACTION_ID,
   INFLUENCE_TO_ACTION_ID,
@@ -283,6 +284,7 @@ type TableContextMenu =
       y: number;
       title: string;
       card?: KrcgCard;
+      sourceEntityId?: string;
       choices: ClientChooseAction[];
     }
   | {
@@ -826,6 +828,46 @@ export function PixiTableCanvas() {
               });
             }, BLOCKER_MENU_DELAY_MS);
             return;
+          }
+
+          if (
+            game &&
+            viewerPlayerId &&
+            !argumentPrompt &&
+            isDoubleTap(lastTapRef.current, entity.id, now)
+          ) {
+            const directActions = getDirectActivateActions(entity, entitiesById, viewerPlayer);
+            if (directActions.length === 1) {
+              lastTapRef.current = null;
+              const choice = directActions[0];
+              dispatch(
+                sendGameMessage({
+                  type: 'CHOOSE_GAME_ACTION',
+                  gameId: game.id,
+                  playerId: viewerPlayerId,
+                  actionId: choice.actionId,
+                  ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+                  ...(choice.providerId ? { providerId: choice.providerId } : {}),
+                }),
+              );
+              dispatch(selectEntity(null));
+              return;
+            }
+            if (directActions.length > 1) {
+              lastTapRef.current = null;
+              const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
+              const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+              setActionMenu({
+                kind: 'ACTION',
+                x: menuX,
+                y: menuY,
+                title: krcgCard?.name ?? entity.cardId ?? t('table.contextMenu.chooseAction'),
+                card: krcgCard,
+                sourceEntityId: entity.id,
+                choices: directActions,
+              });
+              return;
+            }
           }
 
           if (selectedEntityId === entity.id) {
@@ -1852,6 +1894,7 @@ export function PixiTableCanvas() {
     t,
     tableProjection,
     textureRevision,
+    viewerPlayer,
     viewerPlayerId,
     viewportSize,
   ]);
@@ -1927,13 +1970,29 @@ export function PixiTableCanvas() {
                       dispatch(selectEntity(null));
                     }}
                   >
-                    {formatPairedActionOptionLabel(
-                      choice,
-                      idx,
-                      actionMenu.choices,
-                      actionMenu.card,
-                      t,
-                    )}
+                    {(() => {
+                      const baseLabel = formatPairedActionOptionLabel(
+                        choice,
+                        idx,
+                        actionMenu.choices,
+                        actionMenu.card,
+                        t,
+                      );
+                      if (
+                        actionMenu.sourceEntityId &&
+                        choice.subjectId &&
+                        choice.subjectId !== actionMenu.sourceEntityId &&
+                        choice.subjectId !== viewerPlayerId
+                      ) {
+                        const subj = entitiesById[choice.subjectId];
+                        const subjCard = subj?.cardId ? cardsById[subj.cardId] : undefined;
+                        const subjName = subjCard?.name ?? subj?.cardId ?? null;
+                        if (subjName) {
+                          return `${subjName}: ${baseLabel}`;
+                        }
+                      }
+                      return baseLabel;
+                    })()}
                   </button>
                 ))
               ) : actionMenu.kind === 'UNCONTROLLED' ? (

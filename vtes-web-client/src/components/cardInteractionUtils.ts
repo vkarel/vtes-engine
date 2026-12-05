@@ -142,6 +142,23 @@ export function collectEntityInspectorActions(
 }
 
 /**
+ * Returns usable actions eligible for direct double-click activation on an {@code IN_PLAY}
+ * permanent/location (e.g. Warsaw Station, The Labyrinth, Hunting Grounds) or a {@code HAND} card.
+ * Excludes minions ({@code READY}, {@code TORPOR}, {@code UNCONTROLLED}) so inspecting or toggling
+ * selection on a minion does not accidentally fire an action.
+ */
+export function getDirectActivateActions(
+  entity: ClientEntity | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  viewer: ClientPlayer | null | undefined,
+): ClientChooseAction[] {
+  if (!entity || (entity.region !== 'IN_PLAY' && entity.region !== 'HAND')) {
+    return [];
+  }
+  return collectEntityInspectorActions(entity, entitiesById, viewer);
+}
+
+/**
  * Collects usable minion actions (reactions, action modifiers, wake/intercept abilities, etc.)
  * controlled by {@code viewerPlayerId} so they can be surfaced directly in the Action Window UI.
  * Actions belonging to {@code preferredMinionId} (e.g., the blocking or acting minion) appear first.

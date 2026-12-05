@@ -2,6 +2,7 @@ package net.vekn.vtes.views;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -10,8 +11,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.effects.AllocationArgument;
+import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.NumberRangeArgument;
+import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
@@ -487,10 +493,59 @@ public class GameActionView extends View {
     }
 
     /**
-     * Evaluates the currently active argument against this action.
+     * Evaluates the currently active argument against this action. When a legacy
+     * validator-only target argument does not explicitly populate an
+     * {@link ArgumentPromptSpec}, derives a single-selection
+     * {@link ArgumentPromptSpec.EntityChoiceSpec} from all matching entities that pass
+     * the argument validator so clients can highlight candidates and confirm targets
+     * directly on the table.
      */
     public void evaluateCurrentArgument() {
-        currentArgument().ifPresent(arg -> arg.evaluate(this));
+        currentArgument().ifPresent(arg -> {
+            arg.evaluate(this);
+            if (argumentPromptSpec().isEmpty()) {
+                deriveFallbackEntityChoiceSpec(arg).ifPresent(this::setArgumentPrompt);
+            }
+        });
+    }
+
+    private Optional<ArgumentPromptSpec.EntityChoiceSpec> deriveFallbackEntityChoiceSpec(GameActionArgument arg) {
+        GameActionArgument unwrapped = arg.unwrap();
+        if (unwrapped instanceof EntityChoiceArgument
+                || unwrapped instanceof NumberRangeArgument
+                || unwrapped instanceof AllocationArgument
+                || unwrapped instanceof OptionChoiceArgument) {
+            return Optional.empty();
+        }
+        String argName = arg.name();
+        List<EntityType> entityTypes = fallbackEntityTypesForArgument(argName);
+        if (entityTypes.isEmpty()) {
+            return Optional.empty();
+        }
+        boolean checkMinionImmunity = Attributes.TARGET_MINION.equals(argName)
+                || Attributes.TARGET_MINION_2.equals(argName);
+        List<UUID> candidateIds = List.copyOf(new LinkedHashSet<>(game().views()
+                .filter(v -> entityTypes.contains(v.type()))
+                .filter(v -> !checkMinionImmunity
+                        || !net.vekn.vtes.cards.CardRequirements.isBlockedByTargetingImmunity(this, v))
+                .filter(v -> arg.validate(this, v.id().toString()))
+                .map(View::id)
+                .toList()));
+        return Optional.of(new ArgumentPromptSpec.EntityChoiceSpec(entityTypes, null, candidateIds, 1, 1));
+    }
+
+    private static List<EntityType> fallbackEntityTypesForArgument(String argName) {
+        if (argName == null) {
+            return List.of();
+        }
+        return switch (argName) {
+            case Attributes.TARGET_PLAYER -> List.of(EntityType.PLAYER);
+            case Attributes.TARGET_MINION, Attributes.TARGET_MINION_2 -> List.of(EntityType.CARD, EntityType.MINION);
+            case Attributes.TARGET_CARD, Attributes.TARGET_CARD_2,
+                    Attributes.EQUIPMENT_CARD, Attributes.DISCIPLINE_CARD -> List.of(EntityType.CARD);
+            case Attributes.TARGET -> List.of(EntityType.PLAYER, EntityType.CARD, EntityType.MINION);
+            default -> List.of();
+        };
     }
 
     /**

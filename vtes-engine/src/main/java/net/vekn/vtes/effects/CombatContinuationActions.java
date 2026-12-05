@@ -623,13 +623,12 @@ public final class CombatContinuationActions {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.ANARCH_FREE_PRESS_CHOICE, (actionView, valueStr) -> {
-                    if (valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    String trimmed = valueStr.trim();
-                    return "YES".equalsIgnoreCase(trimmed) || "NO".equalsIgnoreCase(trimmed);
-                })
+                .argument(OptionChoiceArgument.builder(
+                        Attributes.ANARCH_FREE_PRESS_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(actionView -> List.of(
+                                new ArgumentPromptSpec.OptionItem("YES", "Lock The Anarch Free Press (+1 blood)"),
+                                new ArgumentPromptSpec.OptionItem("NO", "Decline")))
+                        .build())
                 .evaluate((game, actionView) -> {
                     String choice = actionView.optionalString(Attributes.ANARCH_FREE_PRESS_CHOICE).orElse("NO").trim();
                     if ("YES".equalsIgnoreCase(choice)) {

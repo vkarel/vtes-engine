@@ -9,6 +9,7 @@ import {
   computeActionableHighlights,
   findPairedActions,
   formatPairedActionOptionLabel,
+  getDirectActivateActions,
   getUncontrolledEntityActions,
   isDoubleTap,
   isEligibleBlocker,
@@ -544,5 +545,81 @@ describe('cardInteractionUtils', () => {
     expect(isDoubleTap({ targetId: 'vamp1', timestamp: 1000 }, 'vamp1', 1350, 280)).toBe(false);
     expect(isDoubleTap({ targetId: 'vamp1', timestamp: 1000 }, 'vamp2', 1100, 280)).toBe(false);
     expect(isDoubleTap(null, 'vamp1', 1100, 280)).toBe(false);
+  });
+
+  it('resolves direct double-click activation actions for in-play locations and hand cards only', () => {
+    const warsawStation: ClientEntity = {
+      id: 'warsaw1',
+      type: 'CARD',
+      cardId: '102149',
+      region: 'IN_PLAY',
+      controllerId: 'p1',
+    };
+    const labyrinth: ClientEntity = {
+      id: 'labyrinth1',
+      type: 'CARD',
+      cardId: '101070',
+      region: 'IN_PLAY',
+      controllerId: 'p1',
+    };
+    const actingNos: ClientEntity = {
+      id: 'nos1',
+      type: 'CARD',
+      cardId: '201529',
+      region: 'READY',
+      controllerId: 'p1',
+      usableGameActions: [
+        {
+          actionId: '101070:use',
+          subjectId: 'nos1',
+          providerId: 'labyrinth1',
+          label: 'The Labyrinth: +1 Stealth',
+        },
+      ],
+    };
+    const localEntities: Record<string, ClientEntity> = {
+      ...entitiesById,
+      warsaw1: warsawStation,
+      labyrinth1: labyrinth,
+      nos1: actingNos,
+    };
+    const localViewer: ClientPlayer = {
+      ...viewer,
+      possibleGameActions: [
+        ...(viewer.possibleGameActions ?? []),
+        {
+          actionId: '102149:unlock_nosferatu',
+          subjectId: 'p1',
+          providerId: 'warsaw1',
+          label: 'Warsaw Station: Unlock Acting Nosferatu',
+        },
+      ],
+    };
+
+    // Player-level in-play location (Warsaw Station)
+    expect(getDirectActivateActions(warsawStation, localEntities, localViewer)).toEqual([
+      {
+        actionId: '102149:unlock_nosferatu',
+        subjectId: 'p1',
+        providerId: 'warsaw1',
+        label: 'Warsaw Station: Unlock Acting Nosferatu',
+      },
+    ]);
+    // Minion-provided in-play location (The Labyrinth)
+    expect(getDirectActivateActions(labyrinth, localEntities, localViewer)).toEqual([
+      {
+        actionId: '101070:use',
+        subjectId: 'nos1',
+        providerId: 'labyrinth1',
+        label: 'The Labyrinth: +1 Stealth',
+      },
+    ]);
+    // Hand Master card
+    expect(getDirectActivateActions(localEntities.handMaster, localEntities, localViewer)).toEqual([
+      { actionId: '100104', subjectId: 'handMaster', providerId: 'handMaster' },
+    ]);
+    // Minions are excluded from direct double-click activation
+    expect(getDirectActivateActions(actingNos, localEntities, localViewer)).toEqual([]);
+    expect(getDirectActivateActions(localEntities.vamp1, localEntities, localViewer)).toEqual([]);
   });
 });
