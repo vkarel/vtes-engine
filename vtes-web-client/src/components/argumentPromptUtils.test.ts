@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildProvideArgumentCommand,
   canConfirmSingleEntityTarget,
+  computeNumberRangeSplit,
   extractPromptCandidateIds,
   resolveEntityLabel,
   validateAllocationDraft,
@@ -208,5 +209,68 @@ describe('argumentPromptUtils', () => {
     expect(canConfirmSingleEntityTarget(numberPrompt, m1)).toBe(false);
     expect(canConfirmSingleEntityTarget(null, m1)).toBe(false);
     expect(canConfirmSingleEntityTarget(undefined, m1)).toBe(false);
+  });
+
+  it('computes pool-to-cards split counts for split-slider NumberRangeSpec prompts', () => {
+    expect(
+      computeNumberRangeSplit({ kind: 'NUMBER_RANGE', min: 0, max: 3, step: 1, unit: 'blood' }, 2),
+    ).toBeNull();
+
+    const fullSpec = {
+      kind: 'NUMBER_RANGE' as const,
+      min: 0,
+      max: 3,
+      step: 1,
+      splitTotal: 3,
+      leftLabel: 'pool',
+      rightLabel: 'cards',
+    };
+    expect(computeNumberRangeSplit(fullSpec, 0)).toEqual({
+      total: 3,
+      value: 0,
+      leftCount: 3,
+      rightCount: 0,
+      leftLabel: 'pool',
+      rightLabel: 'cards',
+      capped: false,
+    });
+    expect(computeNumberRangeSplit(fullSpec, 2)).toEqual({
+      total: 3,
+      value: 2,
+      leftCount: 1,
+      rightCount: 2,
+      leftLabel: 'pool',
+      rightLabel: 'cards',
+      capped: false,
+    });
+    expect(computeNumberRangeSplit(fullSpec, 3)).toEqual({
+      total: 3,
+      value: 3,
+      leftCount: 0,
+      rightCount: 3,
+      leftLabel: 'pool',
+      rightLabel: 'cards',
+      capped: false,
+    });
+
+    // When available cards < counters on card, right side is capped while left absorbs remainder
+    const cappedSpec = {
+      kind: 'NUMBER_RANGE' as const,
+      min: 0,
+      max: 1,
+      step: 1,
+      splitTotal: 3,
+      leftLabel: 'pool',
+      rightLabel: 'cards',
+    };
+    expect(computeNumberRangeSplit(cappedSpec, 3)).toEqual({
+      total: 3,
+      value: 1,
+      leftCount: 2,
+      rightCount: 1,
+      leftLabel: 'pool',
+      rightLabel: 'cards',
+      capped: true,
+    });
   });
 });

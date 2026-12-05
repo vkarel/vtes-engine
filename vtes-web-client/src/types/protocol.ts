@@ -97,6 +97,9 @@ export interface NumberRangeSpec {
   max: number;
   step: number;
   unit?: string | null;
+  splitTotal?: number | null;
+  leftLabel?: string | null;
+  rightLabel?: string | null;
 }
 
 export interface EntityChoiceSpec {

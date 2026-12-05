@@ -146,6 +146,7 @@
     "submit": "Odeslat",
     "cancelAction": "Zrušit akci",
     "chooseRange": "Vyberte {{range}}{{unit}}",
+    "confirmSplit": "Potvrdit ({{leftCount}} {{leftLabel}}, {{rightCount}} {{rightLabel}})",
     "selectTarget": "Vyberte {{count}} cíl ({{types}}) — zvýrazněno na stole",
     "noEligibleTargets": "Nejsou dostupné žádné platné cíle.",
     "confirmTableSelection": "Potvrdit výběr ze stolu: {{label}}",

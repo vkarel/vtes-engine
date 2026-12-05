@@ -1682,6 +1682,14 @@ final class StandardCardsActions {
                                                                         return Math.min(counters,
                                                                                         activePlayer.hand().size());
                                                                 })
+                                                                .split(
+                                                                                av -> av.provider()
+                                                                                                .map(c -> c.optionalInteger(
+                                                                                                                Attributes.COUNTERS,
+                                                                                                                0))
+                                                                                                .orElse(0),
+                                                                                "pool",
+                                                                                "cards")
                                                                 .unit("random hand cards to burn")
                                                                 .build())
                                                 .evaluate((game, actionView) -> actionView.provider()
@@ -6653,19 +6661,6 @@ final class StandardCardsActions {
                                                 .usable(readyWithBlood(1)))
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
-                                                .assignable(vampireWithSuperior("chi"))
-                                                .usable(readyWithBlood(1))));
-
-                add(cards, CardBuilder.create("101731")
-                                .name("Set's Curse")
-                                .type("Action")
-                                .disciplines("ser")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("ser"))
-                                                .usable(readyWithBlood(2)))
-                                .gameAction(GameActionDefinitionBuilder.create()
                                                 .action()
                                                 .assignable(vampireWithSuperior("ser"))
                                                 .usable(readyWithBlood(2))));
@@ -7643,6 +7638,14 @@ final class StandardCardsActions {
                                                                                         .count();
                                                                         return Math.min(counters, libAshCount);
                                                                 })
+                                                                .split(
+                                                                                av -> av.provider()
+                                                                                                .map(c -> c.optionalInteger(
+                                                                                                                Attributes.COUNTERS,
+                                                                                                                0))
+                                                                                                .orElse(0),
+                                                                                "pool",
+                                                                                "cards")
                                                                 .unit("ash heap library cards to remove")
                                                                 .build())
                                                 .evaluate((game, actionView) -> actionView.provider()

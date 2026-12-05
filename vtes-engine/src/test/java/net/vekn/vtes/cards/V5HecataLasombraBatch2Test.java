@@ -327,6 +327,13 @@ class V5HecataLasombraBatch2Test {
                 .providerId(gate.id())
                 .build());
         t.game().handleAllEvents();
+        var gateSpec = (net.vekn.vtes.client.ArgumentPromptSpec.NumberRangeSpec) t.game().view()
+                .currentGameAction().orElseThrow().argumentPromptSpec().orElseThrow();
+        assertThat(gateSpec.min()).isEqualTo(0);
+        assertThat(gateSpec.max()).isEqualTo(2);
+        assertThat(gateSpec.splitTotal()).isEqualTo(2);
+        assertThat(gateSpec.leftLabel()).isEqualTo("pool");
+        assertThat(gateSpec.rightLabel()).isEqualTo("cards");
         t.game().input().receive(t.bobExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id())
                 .playerId(t.bob().id())
@@ -585,6 +592,13 @@ class V5HecataLasombraBatch2Test {
                 .providerId(revolution.id())
                 .build());
         t.game().handleAllEvents();
+        var revSpec2 = (net.vekn.vtes.client.ArgumentPromptSpec.NumberRangeSpec) t.game().view()
+                .currentGameAction().orElseThrow().argumentPromptSpec().orElseThrow();
+        assertThat(revSpec2.min()).isEqualTo(0);
+        assertThat(revSpec2.max()).isEqualTo(1);
+        assertThat(revSpec2.splitTotal()).isEqualTo(2);
+        assertThat(revSpec2.leftLabel()).isEqualTo("pool");
+        assertThat(revSpec2.rightLabel()).isEqualTo("cards");
         t.game().input().receive(t.bobExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id())
                 .playerId(t.bob().id())

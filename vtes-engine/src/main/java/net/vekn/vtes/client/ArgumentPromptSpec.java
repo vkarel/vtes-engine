@@ -72,17 +72,42 @@ public sealed interface ArgumentPromptSpec
 
     /**
      * Prompt specification requesting an integer within {@code [min, max]} aligned to {@code step}.
+     * When {@code splitTotal} is present, the client renders a split slider distributing {@code splitTotal}
+     * between {@code leftLabel} ({@code splitTotal - value}) on the {@code 0}-end and {@code rightLabel}
+     * ({@code value}) on the {@code X}-end.
      *
-     * @param min  inclusive minimum integer value
-     * @param max  inclusive maximum integer value ({@code >= min})
-     * @param step positive increment step between valid values ({@code > 0})
-     * @param unit optional counter/resource label such as {@code "transfers"}, {@code "blood"}, or {@code "pool"}
+     * @param min        inclusive minimum integer value
+     * @param max        inclusive maximum integer value ({@code >= min})
+     * @param step       positive increment step between valid values ({@code > 0})
+     * @param unit       optional counter/resource label such as {@code "transfers"}, {@code "blood"}, or {@code "pool"}
+     * @param splitTotal optional total split budget {@code X} ({@code >= max}) for two-way split sliders
+     * @param leftLabel  optional label for the left ({@code 0}-end) side receiving {@code splitTotal - value}
+     * @param rightLabel optional label for the right ({@code X}-end) side receiving {@code value}
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record NumberRangeSpec(int min, int max, int step, String unit) implements ArgumentPromptSpec {
+    record NumberRangeSpec(
+            int min,
+            int max,
+            int step,
+            String unit,
+            Integer splitTotal,
+            String leftLabel,
+            String rightLabel) implements ArgumentPromptSpec {
 
         /**
-         * Validates range bounds and positive step size.
+         * Creates a standard scalar {@link NumberRangeSpec} without split-slider metadata.
+         *
+         * @param min  inclusive minimum integer value
+         * @param max  inclusive maximum integer value ({@code >= min})
+         * @param step positive increment step between valid values ({@code > 0})
+         * @param unit optional counter/resource label
+         */
+        public NumberRangeSpec(int min, int max, int step, String unit) {
+            this(min, max, step, unit, null, null, null);
+        }
+
+        /**
+         * Validates range bounds, positive step size, and optional split budget.
          */
         public NumberRangeSpec {
             if (max < min) {
@@ -90,6 +115,10 @@ public sealed interface ArgumentPromptSpec
             }
             if (step <= 0) {
                 throw new IllegalArgumentException("step must be > 0");
+            }
+            if (splitTotal != null && splitTotal < max) {
+                throw new IllegalArgumentException(
+                        "splitTotal (" + splitTotal + ") must be >= max (" + max + ")");
             }
         }
     }

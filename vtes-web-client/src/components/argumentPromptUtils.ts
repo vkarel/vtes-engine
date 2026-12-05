@@ -5,8 +5,19 @@ import type {
   ClientEntity,
   ClientPlayer,
   KrcgCard,
+  NumberRangeSpec,
   ProvideGameActionArgumentCommand,
 } from '../types/protocol';
+
+export interface NumberRangeSplit {
+  total: number;
+  value: number;
+  leftCount: number;
+  rightCount: number;
+  leftLabel: string;
+  rightLabel: string;
+  capped: boolean;
+}
 
 export interface AllocationValidation {
   valid: boolean;
@@ -185,4 +196,31 @@ export function canConfirmSingleEntityTarget(
     prompt.spec.maxSelections === 1 &&
     prompt.spec.candidateIds.includes(entityId)
   );
+}
+
+/**
+ * Computes left/right split quantities for a {@link NumberRangeSpec} configured with
+ * {@code splitTotal} (e.g. Constant Revolution / The Gate of Acheron), where {@code 0} assigns
+ * all {@code splitTotal} to the left side ({@code pool}) and {@code value} assigns {@code value}
+ * to the right side ({@code cards}).
+ */
+export function computeNumberRangeSplit(
+  spec: NumberRangeSpec,
+  rawValue: number,
+): NumberRangeSplit | null {
+  if (spec.splitTotal == null) {
+    return null;
+  }
+  const total = Math.max(spec.max, spec.splitTotal);
+  const finite = Number.isFinite(rawValue) ? Math.trunc(rawValue) : spec.min;
+  const clamped = Math.max(spec.min, Math.min(spec.max, finite));
+  return {
+    total,
+    value: clamped,
+    leftCount: total - clamped,
+    rightCount: clamped,
+    leftLabel: spec.leftLabel ?? 'pool',
+    rightLabel: spec.rightLabel ?? 'cards',
+    capped: spec.max < total,
+  };
 }

@@ -24,6 +24,9 @@ public final class NumberRangeArgument implements GameActionArgument {
     private final ToIntFunction<GameActionView> maxSupplier;
     private final int step;
     private final String unit;
+    private final ToIntFunction<GameActionView> splitTotalSupplier;
+    private final String leftLabel;
+    private final String rightLabel;
     private final Function<GameActionView, UUID> promptedPlayerSupplier;
     private final BiPredicate<GameActionView, Integer> extraValidator;
 
@@ -36,6 +39,9 @@ public final class NumberRangeArgument implements GameActionArgument {
         }
         this.step = builder.step;
         this.unit = builder.unit;
+        this.splitTotalSupplier = builder.splitTotalSupplier;
+        this.leftLabel = builder.leftLabel;
+        this.rightLabel = builder.rightLabel;
         this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
         this.extraValidator = builder.extraValidator;
     }
@@ -113,7 +119,11 @@ public final class NumberRangeArgument implements GameActionArgument {
         if (max < min) {
             return null;
         }
-        return new ArgumentPromptSpec.NumberRangeSpec(min, max, step, unit);
+        Integer splitTotal = splitTotalSupplier != null
+                ? Math.max(max, splitTotalSupplier.applyAsInt(actionView))
+                : null;
+        return new ArgumentPromptSpec.NumberRangeSpec(
+                min, max, step, unit, splitTotal, leftLabel, rightLabel);
     }
 
     /**
@@ -125,6 +135,9 @@ public final class NumberRangeArgument implements GameActionArgument {
         private ToIntFunction<GameActionView> maxSupplier;
         private int step = 1;
         private String unit;
+        private ToIntFunction<GameActionView> splitTotalSupplier;
+        private String leftLabel;
+        private String rightLabel;
         private Function<GameActionView, UUID> promptedPlayerSupplier;
         private BiPredicate<GameActionView, Integer> extraValidator;
 
@@ -198,6 +211,26 @@ public final class NumberRangeArgument implements GameActionArgument {
          */
         public Builder unit(String unit) {
             this.unit = unit;
+            return this;
+        }
+
+        /**
+         * Configures split-slider presentation for a total budget distributed between
+         * {@code leftLabel} ({@code splitTotal - value}) on the {@code 0}-end and
+         * {@code rightLabel} ({@code value}) on the {@code X}-end.
+         *
+         * @param splitTotalSupplier supplier computing total split budget {@code X} from {@link GameActionView}
+         * @param leftLabel          label for the left ({@code 0}-end) side receiving {@code splitTotal - value}
+         * @param rightLabel         label for the right ({@code X}-end) side receiving {@code value}
+         * @return this builder
+         */
+        public Builder split(
+                ToIntFunction<GameActionView> splitTotalSupplier,
+                String leftLabel,
+                String rightLabel) {
+            this.splitTotalSupplier = Objects.requireNonNull(splitTotalSupplier, "splitTotalSupplier is null");
+            this.leftLabel = Objects.requireNonNull(leftLabel, "leftLabel is null");
+            this.rightLabel = Objects.requireNonNull(rightLabel, "rightLabel is null");
             return this;
         }
 

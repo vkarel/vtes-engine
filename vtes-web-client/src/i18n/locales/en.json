@@ -146,6 +146,7 @@
     "submit": "Submit",
     "cancelAction": "Cancel Action",
     "chooseRange": "Choose {{range}}{{unit}}",
+    "confirmSplit": "Confirm ({{leftCount}} {{leftLabel}}, {{rightCount}} {{rightLabel}})",
     "selectTarget": "Select {{count}} target ({{types}}) — highlighted on table",
     "noEligibleTargets": "No eligible targets available.",
     "confirmTableSelection": "Confirm Table Selection: {{label}}",

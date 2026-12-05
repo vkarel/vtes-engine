@@ -23,6 +23,7 @@ import type {
 } from '../types/protocol';
 import {
   buildProvideArgumentCommand,
+  computeNumberRangeSplit,
   effectiveTargetCap,
   resolveEntityLabel,
   validateAllocationDraft,
@@ -213,6 +214,69 @@ function NumberRangeInput({
     value >= spec.min &&
     value <= spec.max &&
     (value - spec.min) % spec.step === 0;
+  const split = computeNumberRangeSplit(spec, value);
+  if (split) {
+    const leftUnit = translateUnit(t, split.leftLabel) ?? split.leftLabel;
+    const rightUnit = translateUnit(t, split.rightLabel) ?? split.rightLabel;
+    const rightBoundLabel = split.capped ? `${spec.max}/${split.total}` : String(split.total);
+    return (
+      <form
+        className="prompt-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid) {
+            onSubmit({ kind: 'NUMBER', value: split.value });
+          }
+        }}
+      >
+        <div className="split-slider-summary">
+          <span className={split.leftCount > 0 ? 'split-slider-pill is-active' : 'split-slider-pill'}>
+            {split.leftCount} {leftUnit}
+          </span>
+          <span className={split.rightCount > 0 ? 'split-slider-pill is-active' : 'split-slider-pill'}>
+            {split.rightCount} {rightUnit}
+          </span>
+        </div>
+        <div className="split-slider-row">
+          <button
+            type="button"
+            className="secondary-btn split-slider-endpoint"
+            onClick={() => setValue(spec.min)}
+          >
+            {leftUnit} ({spec.min})
+          </button>
+          <input
+            type="range"
+            className="split-slider-input"
+            min={spec.min}
+            max={spec.max}
+            step={spec.step}
+            value={split.value}
+            disabled={spec.min === spec.max}
+            aria-label={`${leftUnit} (${spec.min}) - ${rightUnit} (${rightBoundLabel})`}
+            onChange={(e) => setValue(Number.parseInt(e.target.value, 10))}
+          />
+          <button
+            type="button"
+            className="secondary-btn split-slider-endpoint"
+            disabled={spec.min === spec.max}
+            onClick={() => setValue(spec.max)}
+          >
+            {rightUnit} ({rightBoundLabel})
+          </button>
+        </div>
+        <button type="submit" disabled={!valid}>
+          {t('argumentPrompt.confirmSplit', {
+            leftCount: split.leftCount,
+            leftLabel: leftUnit,
+            rightCount: split.rightCount,
+            rightLabel: rightUnit,
+          })}
+        </button>
+      </form>
+    );
+  }
+
   const translatedUnit = translateUnit(t, spec.unit);
   const unitSuffix = translatedUnit ? ` ${translatedUnit}` : '';
 

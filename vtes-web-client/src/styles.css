@@ -743,6 +743,48 @@ button:disabled {
   gap: 8px;
 }
 
+.split-slider-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.split-slider-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #1b1623;
+  border: 1px solid #352a45;
+  color: #9e91b3;
+}
+
+.split-slider-pill.is-active {
+  border-color: #c89b3c;
+  color: #f4e6c1;
+  background: #2b211a;
+}
+
+.split-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.split-slider-endpoint {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+.split-slider-input {
+  flex: 1;
+  min-width: 90px;
+  accent-color: #c89b3c;
+  cursor: pointer;
+}
+
 .allocation-list {
   display: flex;
   flex-direction: column;
