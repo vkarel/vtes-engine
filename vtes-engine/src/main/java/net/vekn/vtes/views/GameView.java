@@ -505,6 +505,12 @@ public class GameView extends View {
             context.require(() -> def.isMandatory(game(), resolvedProvider, usabilityTarget),
                     "GameAction '${actionId}' cannot be chosen while mandatory game actions remain in MINION phase");
         }
+        if (def.type() == GameActionType.ACTION
+                && net.vekn.vtes.effects.StandardGameActions.isElenMandatoryBleedCondition(game(), usabilityTarget)
+                && usabilityTarget.isUsedThisTurn("bleed_action")) {
+            throw context.invalidArgument(
+                    "Elen Kamjian must bleed but has already performed a bleed action this turn").build();
+        }
 
         Entity.Builder builder = Entity.builder()
                 .id(actionEntityId)

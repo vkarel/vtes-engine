@@ -8,7 +8,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiPredicate;
+import java.util.stream.Collectors;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.model.Entity;
@@ -1196,6 +1198,14 @@ public final class MinionActionResolvers {
             return;
         }
         View actor = actorOpt.get();
+        if (!actor.isContested()
+                && "201677".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+            int blood = actor.optionalInteger(Attributes.BLOOD, 0);
+            if (blood > 0) {
+                actor.set(Attributes.BLOOD, blood - 1);
+                game.view().appendCurrentActionLogDetail("Marialena burns 1 blood before block resolution");
+            }
+        }
         long count = actor.attachedViews().stream()
                 .filter(v -> v.isInPlay()
                         && !v.isContested()
@@ -2067,6 +2077,204 @@ public final class MinionActionResolvers {
                 .map(e -> e.getKey() + ":" + e.getValue())
                 .collect(java.util.stream.Collectors.joining(","));
         minion.set(Attributes.CORRUPTION_COUNTERS, serialized.isEmpty() ? null : serialized);
+        return true;
+    }
+
+    /** Internal follow-up prompt ID for {@code Eulogio Sánchez de los Reyes} library reordering. */
+    public static final String EULOGIO_REORDER_LIBRARY = "201750:reorder_prompt";
+    /** Internal follow-up prompt ID for {@code Ilonka} post-bleed hand reveal & random discard. */
+    public static final String ILONKA_BLEED_RESPONSE = "201673:bleed_response";
+
+    /**
+     * Returns {@code true} when {@code Elen Kamjian} ({@code 201585}) is subject to her mandatory
+     * {@code +1 bleed} action condition (ready, unlocked, not contested, in controller's minion phase,
+     * has blood so she does not have to hunt, has not yet performed her mandatory bleed this turn,
+     * and controller controls at least one locked ready minion).
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject candidate minion view, may be {@code null}
+     * @return {@code true} when Elen Kamjian's mandatory bleed condition applies
+     */
+    public static boolean isElenMandatoryBleedCondition(Game game, View subject) {
+        if (game == null || subject == null || subject.isContested()) {
+            return false;
+        }
+        if (!"201585".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return false;
+        }
+        if (game.view().phase() != Phase.MINION
+                || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || subject.optionalBoolean(Attributes.LOCKED, false)
+                || subject.optionalInteger(Attributes.BLOOD, 0) <= 0
+                || subject.isUsedThisTurn("201585:mandatory_bleed")) {
+            return false;
+        }
+        UUID ctrlId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null || !ctrlId.equals(game.view().activePlayerId())) {
+            return false;
+        }
+        return game.views().anyMatch(v -> !v.id().equals(subject.id())
+                && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isContested()
+                && v.optionalBoolean(Attributes.LOCKED, false)
+                && isMinion().test(game, v));
+    }
+
+    /**
+     * Creates the internal follow-up prompt allowing {@code Eulogio Sánchez de los Reyes} ({@code 201750})
+     * to reorder up to the top 5 cards of his controller's library.
+     *
+     * @return the {@code 201750:reorder_prompt} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition eulogioReorderLibraryPrompt() {
+        return GameActionDefinitionBuilder.create(EULOGIO_REORDER_LIBRARY)
+                .name("Eulogio: Reorder Top 5 Library Cards")
+                .use()
+                .assignable(isVampire())
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.LIBRARY)
+                        .selections(0, 5)
+                        .candidates(actionView -> {
+                            PlayerView ctrl = resolvePlayerView(actionView.game(), actionView.controllerId());
+                            if (ctrl == null) {
+                                return List.of();
+                            }
+                            List<CardView> lib = ctrl.library();
+                            int count = Math.min(5, lib.size());
+                            return lib.subList(0, count).stream().map(View::id).toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    PlayerView ctrl = resolvePlayerView(game, actionView.controllerId());
+                    if (ctrl != null) {
+                        List<CardView> lib = new ArrayList<>(ctrl.library());
+                        int count = Math.min(5, lib.size());
+                        if (count >= 2) {
+                            List<CardView> top = new ArrayList<>(lib.subList(0, count));
+                            String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("");
+                            if (!raw.isBlank()) {
+                                List<CardView> reordered = new ArrayList<>(count);
+                                for (String token : raw.split(",")) {
+                                    String trimmed = token.trim();
+                                    if (trimmed.isEmpty()) {
+                                        continue;
+                                    }
+                                    UUID id = UUID.fromString(trimmed);
+                                    top.stream()
+                                            .filter(c -> id.equals(c.id()) && !reordered.contains(c))
+                                            .findFirst()
+                                            .ifPresent(reordered::add);
+                                }
+                                for (CardView remaining : top) {
+                                    if (!reordered.contains(remaining)) {
+                                        reordered.add(remaining);
+                                    }
+                                }
+                                for (int i = 0; i < count; i++) {
+                                    reordered.get(i).set(Attributes.INDEX, i);
+                                }
+                                for (int i = count; i < lib.size(); i++) {
+                                    lib.get(i).set(Attributes.INDEX, i);
+                                }
+                                ctrl.reconcile();
+                            }
+                        }
+                    }
+                    ActionModifierReactionHelpers.resolveParentAction(game, actionView).ifPresent(parent -> {
+                        parent.set(Attributes.POST_ACTION_DONE, true);
+                        game.queue().push(Events.resolveAction(parent.id()));
+                    });
+                })
+                .build();
+    }
+
+    /**
+     * Creates the internal follow-up prompt for {@code Ilonka} ({@code 201673}): after a successful
+     * bleed against her controller, lets her controller look at the acting player's hand and
+     * optionally discard 1 card at random from it (once per turn).
+     *
+     * @return the {@code 201673:bleed_response} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition ilonkaBleedResponsePrompt() {
+        return GameActionDefinitionBuilder.create(ILONKA_BLEED_RESPONSE)
+                .name("Ilonka: Look at Hand and Discard 1 Random Card")
+                .use()
+                .assignable(isVampire())
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(
+                        Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(av -> List.of(
+                                new ArgumentPromptSpec.OptionItem(
+                                        "DISCARD", "Look at hand and discard 1 card at random"),
+                                new ArgumentPromptSpec.OptionItem("PASS", "Decline")))
+                        .build())
+                .evaluate((game, actionView) -> {
+                    String choice = actionView.optionalString(Attributes.OPTION).orElse("PASS");
+                    if (!"DISCARD".equalsIgnoreCase(choice)) {
+                        return;
+                    }
+                    View ilonka = actionView.subject().orElse(null);
+                    UUID targetPlayerId = actionView.optionalId(Attributes.TARGET_PLAYER).orElse(null);
+                    if (ilonka == null || targetPlayerId == null || ilonka.isUsedThisTurn("201673:discard")) {
+                        return;
+                    }
+                    PlayerView targetPlayer = resolvePlayerView(game, targetPlayerId);
+                    if (targetPlayer == null || targetPlayer.hand().isEmpty()) {
+                        return;
+                    }
+                    ilonka.markUsedThisTurn("201673:discard");
+                    List<CardView> hand = targetPlayer.hand();
+                    String seenNames = hand.stream()
+                            .map(c -> c.optionalCard().map(card -> card.get(Card.NAME)).orElse("card"))
+                            .collect(Collectors.joining(", "));
+                    CardView discarded = hand.get(ThreadLocalRandom.current().nextInt(hand.size()));
+                    String discardedName = discarded.optionalCard()
+                            .map(card -> card.get(Card.NAME))
+                            .orElse("card");
+                    CombatContinuationActions.discardCardFromHandWithoutDraw(game, targetPlayerId, discarded.id());
+                    actionView.optionalId(Attributes.ACTION_LOG_ID).ifPresent(logId ->
+                            game.view().appendActionLogDetail(logId,
+                                    "Ilonka saw [" + seenNames + "] and discarded " + discardedName));
+                })
+                .build();
+    }
+
+    /**
+     * Opens {@link #ILONKA_BLEED_RESPONSE} if {@code victimId} controls a ready, non-contested
+     * {@code Ilonka} ({@code 201673}) who has not yet used her once-per-turn post-bleed ability
+     * and {@code actingPlayerId} has at least one card in hand.
+     *
+     * @param game           the current game instance, may be {@code null}
+     * @param victimId       the bled Methuselah UUID, may be {@code null}
+     * @param actingPlayerId the acting Methuselah UUID, may be {@code null}
+     * @return {@code true} if the follow-up prompt was opened
+     */
+    public static boolean maybePromptIlonkaBleedResponse(Game game, UUID victimId, UUID actingPlayerId) {
+        if (game == null || victimId == null || actingPlayerId == null || victimId.equals(actingPlayerId)) {
+            return false;
+        }
+        PlayerView victim = resolvePlayerView(game, victimId);
+        PlayerView actorPlayer = resolvePlayerView(game, actingPlayerId);
+        if (victim == null || victim.isOusted() || actorPlayer == null || actorPlayer.isOusted()
+                || actorPlayer.hand().isEmpty()) {
+            return false;
+        }
+        View ilonka = game.views()
+                .filter(v -> victimId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "201673".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.isUsedThisTurn("201673:discard"))
+                .findFirst()
+                .orElse(null);
+        if (ilonka == null) {
+            return false;
+        }
+        openFollowUpPrompt(game, ILONKA_BLEED_RESPONSE, victimId, ilonka.id(), null,
+                Map.of(Attributes.TARGET_PLAYER, actingPlayerId.toString()));
         return true;
     }
 }

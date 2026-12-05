@@ -406,9 +406,10 @@ public final class StandardTriggers {
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
-                        .ifPresent(player -> player.set(
-                                Attributes.DISCARD_ACTIONS,
-                                Constants.DISCARD_PHASE_ACTIONS)))
+                        .ifPresent(player -> {
+                            player.set(Attributes.DISCARD_ACTIONS, Constants.DISCARD_PHASE_ACTIONS);
+                            lockUnlockedRoys(player);
+                        }))
                 .build();
     }
 
@@ -425,11 +426,26 @@ public final class StandardTriggers {
                 .onPhaseEnd(Phase.DISCARD)
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
-                .effect((game, trigger, context) -> game.views()
-                        .filter(v -> v.optionalBoolean(Attributes.FIENDISH_TONGUE_UNLOCK_READY, false))
-                        .toList()
-                        .forEach(v -> v.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, (String) null)))
+                .effect((game, trigger, context) -> {
+                    trigger.subject(game)
+                            .map(v -> v.as(PlayerView.class))
+                            .ifPresent(StandardTriggers::lockUnlockedRoys);
+                    game.views()
+                            .filter(v -> v.optionalBoolean(Attributes.FIENDISH_TONGUE_UNLOCK_READY, false))
+                            .toList()
+                            .forEach(v -> v.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, (String) null));
+                })
                 .build();
+    }
+
+    private static void lockUnlockedRoys(PlayerView player) {
+        player.controlledPermanents().stream()
+                .filter(v -> !v.isContested()
+                        && "201684".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                        && !v.optionalBoolean(Attributes.LOCKED, false))
+                .forEach(v -> v.set(Attributes.LOCKED, true));
     }
 
     /**

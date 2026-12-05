@@ -239,6 +239,9 @@ public class ActionView extends View {
             int count = game.view().optionalInteger(Attributes.ACTIONS_THIS_MINION_PHASE, 0) + 1;
             game.view().set(Attributes.ACTIONS_THIS_MINION_PHASE, count);
         }
+        if (actionView.actionKind() == ActionKind.BLEED) {
+            actingMinion.markUsedThisTurn("bleed_action");
+        }
         for (View att : List.copyOf(actingMinion.attachedViews())) {
             if (att.isInPlay()
                     && !att.isContested()

@@ -1284,6 +1284,11 @@ public class CombatView extends View {
                     delta += 1;
                 }
             }
+            if (!minion.isContested() && "201684".equals(minionCardId)
+                    && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), opponent)
+                    && net.vekn.vtes.cards.CardRequirements.isTitled().test(game(), opponent)) {
+                delta += 1;
+            }
         }
         return Math.max(0, baseStrength + delta);
     }

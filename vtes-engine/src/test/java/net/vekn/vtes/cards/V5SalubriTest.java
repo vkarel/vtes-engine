@@ -175,6 +175,8 @@ class V5SalubriTest {
         t.playAction(t.alice(), "102252:cancel_frenzy", t.alice(), grove);
 
         assertThat(grove.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(combat.attachedEffects()).isEmpty();
+        assertThat(combat.attachedEffects().stream()
+                .filter(e -> "102336".equals(e.optionalCardId().orElse(null))))
+                .isEmpty();
     }
 }

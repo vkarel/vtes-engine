@@ -10,23 +10,30 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePacket;
+import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
+import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionView;
@@ -64,7 +71,17 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(8)
                 .group(7)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel pot AUS DOM FOR"));
+                .disciplines("cel pot AUS DOM FOR")
+                .combatEffect(CombatEffectDefinition.builder("201663:combat")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .maneuverGrant(ManeuverGrant.builder("201663:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build())
+                        .pressGrant(PressGrant.builder("201663:press")
+                                .direction(PressDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build())));
 
         add(cards, CardBuilder.create("200076")
                 .name("Anarch Convert (ANY)")
@@ -196,7 +213,21 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(6)
                 .group(7)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel dom AUS FOR"));
+                .disciplines("cel dom AUS FOR")
+                .attributeEffect(StandardCardsVampiresGroup6.intDeltaEffect(
+                        Attributes.INTERCEPT, 1, "Castellan (+1 directed)",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .filter(ActionView::isDirected)
+                                        .isPresent()))
+                .attributeEffect(StandardCardsVampiresGroup6.intDeltaEffect(
+                        Attributes.INTERCEPT, -1, "Castellan (-1 undirected)",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .filter(a -> !a.isDirected())
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("201694")
                 .name("Diana Iadanza (G7)")
@@ -236,7 +267,62 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(3)
                 .group(7)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus for"));
+                .disciplines("aus for")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("201671:search_archetype")
+                        .name("Dominica: Search Library for Master Archetype Card")
+                        .action(ActionDefinition.builder("201671:search_archetype")
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    PlayerView actorPlayer = action.actingPlayer().orElse(null);
+                                    if (actorPlayer == null) {
+                                        return;
+                                    }
+                                    action.optionalId(Attributes.TARGET_CARD)
+                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY)
+                                            .filter(v -> actorPlayer.id().equals(v.ownerId()))
+                                            .ifPresent(card -> {
+                                                card.set(Attributes.INDEX, actorPlayer.hand().size());
+                                                card.moveTo(Region.HAND);
+                                                actorPlayer.reconcile();
+                                                actorPlayer.shuffle(actorPlayer.library());
+                                                game.reconcile();
+                                                String name = card.optionalCard()
+                                                        .map(c -> c.get(Card.NAME))
+                                                        .orElse("archetype");
+                                                game.view().appendCurrentActionLogDetail(
+                                                        "Dominica reveals " + name + " and moves it to hand");
+                                            });
+                                }))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.LIBRARY)
+                                .candidates(av -> {
+                                    UUID ctrlId = av.controllerId();
+                                    return av.game().views()
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
+                                                    && ctrlId.equals(v.ownerId())
+                                                    && v.optionalCard()
+                                                            .filter(c -> "Master".equals(c.get(Card.TYPE))
+                                                                    && c.isArchetype())
+                                                            .isPresent())
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isReadyAndUnlocked(),
+                                (game, subject) -> subject != null && game.views().anyMatch(v ->
+                                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
+                                                && subject.controllerId().equals(v.ownerId())
+                                                && v.optionalCard()
+                                                        .filter(c -> "Master".equals(c.get(Card.TYPE))
+                                                                && c.isArchetype())
+                                                        .isPresent())))));
 
         add(cards, CardBuilder.create("201672")
                 .name("Gathii (G7)")
@@ -601,7 +687,35 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(5)
                 .group(7)
                 .sect(Sect.ANARCH)
-                .disciplines("ani OBF PRE"));
+                .disciplines("ani OBF PRE")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("201681:dodge")
+                        .name("Phaibun: Discard 1 Card at Random to Strike: Dodge")
+                        .combat(CombatEffectDefinition.builder("201681:dodge")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.builder("201681:dodge", StrikeKind.DODGE)
+                                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                        .build()))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> game != null && subject != null
+                                        && !subject.isContested()
+                                        && !subject.isUsedInCombat("201681:dodge")
+                                        && !game.view().player(subject.controllerId()).hand().isEmpty()))
+                        .evaluate((game, av) -> av.subject().ifPresent(phaibun -> {
+                            phaibun.markUsedInCombat("201681:dodge");
+                            PlayerView ctrl = game.view().player(phaibun.controllerId());
+                            List<CardView> hand = ctrl.hand();
+                            if (!hand.isEmpty()) {
+                                CardView discarded = hand.get(ThreadLocalRandom.current().nextInt(hand.size()));
+                                discarded.set(Attributes.INDEX, ctrl.ashHeap().size());
+                                discarded.moveTo(Region.ASH_HEAP);
+                                ctrl.reconcile();
+                            }
+                        }))));
 
         add(cards, CardBuilder.create("201683")
                 .name("Roberto Rivamonte (G7)")

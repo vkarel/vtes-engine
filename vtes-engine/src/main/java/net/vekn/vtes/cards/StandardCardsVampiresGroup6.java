@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
+import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.utils.Conversions;
@@ -30,6 +31,7 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -903,7 +905,32 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
                 .disciplines("ANI OBF POT THA")
-                .path("Caine"));
+                .path("Caine")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("201745:agg_hands")
+                        .name("Crossbreaker: Burn 1 Blood for Aggravated Hand Strikes")
+                        .combat(CombatEffectDefinition.builder("201745:agg_hands")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(
+                                        CombatStep.BEFORE_RANGE,
+                                        CombatStep.DETERMINE_RANGE,
+                                        CombatStep.BEFORE_STRIKES,
+                                        CombatStep.CHOOSE_STRIKES,
+                                        CombatStep.RESOLVE_STRIKES,
+                                        CombatStep.DAMAGE_RESOLUTION)
+                                .aggravatedHandDamage(true)
+                                .onAttach((game, combat, effect) ->
+                                        effect.subjectId().ifPresent(combat::upgradePendingHandDamageToAggravated)))
+                        .variableBloodCost((game, av) -> 1)
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReady(),
+                                canPayBlood(1),
+                                (game, subject) -> subject != null
+                                        && !subject.isContested()
+                                        && !subject.isUsedInCombatRound("201745:agg_hands")))
+                        .evaluate((game, av) -> av.subject()
+                                .ifPresent(s -> s.markUsedInCombatRound("201745:agg_hands")))));
 
         add(cards, CardBuilder.create("201582")
                 .name("Crystal Lynn (G6)")
@@ -1102,7 +1129,31 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("CEL POT"));
+                .disciplines("CEL POT")
+                .attributeEffect(intDeltaEffect(Attributes.BLEED_AMOUNT, 1, "Elen Kamjian",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .filter(a -> host.id().equals(a.actingMinionId())
+                                                && "201585:mandatory_bleed".equals(a.definition().id()))
+                                        .isPresent()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("201585:mandatory_bleed")
+                        .name("Elen Kamjian: Mandatory Bleed (+1 Bleed)")
+                        .action(ActionDefinition.builder("201585:mandatory_bleed")
+                                .bleed()
+                                .directed(true)
+                                .resolveAction(StandardGameActions::resolveBleedAction))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                inPhase(Phase.MINION),
+                                (game, subject) -> StandardGameActions.isElenMandatoryBleedCondition(game, subject)
+                                        && !subject.isUsedThisTurn("bleed_action")))
+                        .mandatory((game, subject) -> StandardGameActions.isElenMandatoryBleedCondition(game, subject)
+                                && !subject.isUsedThisTurn("bleed_action"))
+                        .evaluate((game, av) -> av.subject()
+                                .ifPresent(s -> s.markUsedThisTurn("201585:mandatory_bleed")))));
 
         add(cards, CardBuilder.create("201586")
                 .name("Elisha Tucker (G6)")
@@ -1123,7 +1174,32 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .disciplines("AUS DOM OBL THA")
-                .path("Death and the Soul"));
+                .path("Death and the Soul")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("201750:reorder_library")
+                        .name("Eulogio: Reorder Top 5 Library Cards and Unlock (1 Blood)")
+                        .action(ActionDefinition.builder("201750:reorder_library")
+                                .baseStealth(1)
+                                .directed(false)
+                                .variableBloodCost((game, action) -> 1)
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion().orElse(null);
+                                    if (actor != null) {
+                                        actor.set(Attributes.LOCKED, false);
+                                    }
+                                    PlayerView actorPlayer = action.actingPlayer().orElse(null);
+                                    if (actor != null && actorPlayer != null && actorPlayer.library().size() >= 2) {
+                                        StandardGameActions.openFollowUpPrompt(
+                                                game,
+                                                StandardGameActions.EULOGIO_REORDER_LIBRARY,
+                                                actorPlayer.id(),
+                                                actor.id(),
+                                                action.id(),
+                                                Map.of());
+                                    }
+                                }))
+                        .assignable(isVampire())
+                        .usable(allOf(isReadyAndUnlocked(), inPhase(Phase.MINION), canPayBlood(1)))));
 
         add(cards, CardBuilder.create("201627")
                 .name("Evan Klein (G6)")
@@ -2330,7 +2406,13 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(6)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("ani FOR PRO"));
+                .disciplines("ani FOR PRO")
+                .attributeEffect(intDeltaEffect(Attributes.INTERCEPT, 1, "Martina Srnankova",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .filter(a -> a.actionKind() == ActionKind.BLEED)
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("200944")
                 .name("Martino della Passaglia (G6)")
@@ -3155,7 +3237,43 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .disciplines("aus pot DOM OBL THA")
-                .path("Death and the Soul"));
+                .path("Death and the Soul")
+                .providedGameAction(GameActionDefinitionBuilder.create("201771:unlock")
+                        .name("Sakura: Burn 1 Blood to Unlock")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !provider.optionalBoolean(Attributes.LOCKED, false)
+                                    || provider.optionalInteger(Attributes.BLOOD, 0) < 1
+                                    || subject == null
+                                    || !subject.id().equals(provider.controllerId())
+                                    || !subject.id().equals(game.view().activePlayerId())) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL
+                                    || !provider.id().equals(action.actingMinionId())) {
+                                return false;
+                            }
+                            if (action.state() != ActionState.POST_ACTION
+                                    && game.view().currentWindow() != GameWindow.POST_ACTION) {
+                                return false;
+                            }
+                            return action.optionalCardId()
+                                    .map(id -> game.cards().byId(id))
+                                    .map(c -> "Death and the Soul".equalsIgnoreCase(c.get(Card.PATH))
+                                            || Set.of("102314", "102322", "102324", "102326", "102327", "102335")
+                                                    .contains(c.id()))
+                                    .orElse(false);
+                        })
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(sakura -> {
+                            StandardGameActions.payBlood(sakura, 1);
+                            sakura.set(Attributes.LOCKED, false);
+                            game.reconcile();
+                        }))));
 
         add(cards, CardBuilder.create("201227")
                 .name("Salvatore Giovanni (G6)")
@@ -3213,7 +3331,13 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .disciplines("for tha ANI OBF POT")
-                .path("Caine"));
+                .path("Caine")
+                .combatEffect(CombatEffectDefinition.builder("201772:combat")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .pressGrant(PressGrant.builder("201772:press")
+                                .direction(PressDirection.EITHER)
+                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                .build())));
 
         add(cards, CardBuilder.create("201272")
                 .name("Shahara al-Rashwa (G6)")
@@ -3479,7 +3603,14 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
                 .disciplines("cel obf pro AUS PRE")
-                .path("Cathari"));
+                .path("Cathari")
+                .attributeEffect(intDeltaEffect(Attributes.STEALTH, 1, "Verrix, Naughty Boy",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .filter(a -> host.id().equals(a.actingMinionId())
+                                                && a.actionKind() == ActionKind.BLEED)
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("201437")
                 .name("Vestgeir (G6)")
@@ -4232,7 +4363,7 @@ final class StandardCardsVampiresGroup6 {
                 });
     }
 
-    private static AttributeEffect intDeltaEffect(
+    static AttributeEffect intDeltaEffect(
             String attr,
             int delta,
             String reason,

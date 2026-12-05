@@ -24,7 +24,6 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
@@ -349,7 +348,14 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(3)
                 .group(5)
                 .sect(Sect.ANARCH)
-                .disciplines("cel pot pre"));
+                .disciplines("cel pot pre")
+                .attributeEffect(StandardCardsVampiresGroup6.intDeltaEffect(
+                        Attributes.STEALTH, -1, "Ariane",
+                        host -> host.isInPlay() && !host.isContested()
+                                && host.game() != null
+                                && host.game().view().currentAction()
+                                        .filter(a -> host.id().equals(a.actingMinionId()) && !a.isDirected())
+                                        .isPresent())));
 
         add(cards, CardBuilder.create("200133")
                 .name("Arianne, The Conqueror (G5)")

@@ -18,6 +18,7 @@ import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumEffectConsumer;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -1270,6 +1271,11 @@ public class GameEventHandler {
         StandardGameActions.applyPostActionArchetypes(game, action);
         StandardGameActions.applyPostActionForwardMomentum(game, action, outcome);
         StandardGameActions.applyPostActionCappadocianCrypt(game, action, outcome);
+        boolean ilonkaEligibleBleed = outcome == ActionOutcome.SUCCESSFUL
+                && action.actionKind() == ActionKind.BLEED
+                && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1;
+        UUID ilonkaVictimId = ilonkaEligibleBleed ? action.targetPlayerId().orElse(null) : null;
+        UUID ilonkaActorPlayerId = ilonkaEligibleBleed ? action.actingPlayerId() : null;
         if (game.views().anyMatch(v -> actionId.equals(v.id()))) {
             action.set(Attributes.ACTION_STEP, ActionState.RESOLVED);
             game.removeEntity(actionId);
@@ -1291,6 +1297,9 @@ public class GameEventHandler {
             gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
         }
         StandardGameActions.launchQueuedCombatIfPresent(game);
+        if (ilonkaEligibleBleed && game.view().currentGameAction().isEmpty()) {
+            StandardGameActions.maybePromptIlonkaBleedResponse(game, ilonkaVictimId, ilonkaActorPlayerId);
+        }
         releaseDelayedActionReplacements(game);
         enqueueCheckGameState(game);
         context.leave();
@@ -1983,6 +1992,7 @@ public class GameEventHandler {
         boolean hasPlayableAnjaUnlock = actingPlayer.gameActionEntries().stream()
                 .filter(e -> "201725:unlock_hecata".equals(e.definition().id())
                         || "201788:unlock".equals(e.definition().id())
+                        || "201771:unlock".equals(e.definition().id())
                         || "201811:corruption".equals(e.definition().id()))
                 .anyMatch(e -> e.definition().isUsable(
                         game, e.providerId() != null ? game.getView(e.providerId()) : null, actingPlayer));

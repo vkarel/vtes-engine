@@ -724,6 +724,10 @@ public final class StandardGameActions {
      * after a successful bleed.
      */
     public static final String FEVER_PITCH_ATTACH_DECISION = "102321:attach_decision";
+    /** Internal follow-up prompt ID for {@code Eulogio Sánchez de los Reyes} library reordering. */
+    public static final String EULOGIO_REORDER_LIBRARY = MinionActionResolvers.EULOGIO_REORDER_LIBRARY;
+    /** Internal follow-up prompt ID for {@code Ilonka} post-bleed hand reveal and random discard. */
+    public static final String ILONKA_BLEED_RESPONSE = MinionActionResolvers.ILONKA_BLEED_RESPONSE;
     /**
      * Internal follow-up decision ID for {@code Rutor's Hand [THA]} allowing the
      * acting vampire to burn 3 blood to be immune to the 1 aggravated damage.
@@ -5730,6 +5734,8 @@ public final class StandardGameActions {
                 dawnOperationDecision(),
                 trueLovesFaceCancel(),
                 feverPitchAttachDecision(),
+                MinionActionResolvers.eulogioReorderLibraryPrompt(),
+                MinionActionResolvers.ilonkaBleedResponsePrompt(),
                 gnaeusUnlockDamageDecision(),
                 ActionModifierReactionHelpers.eyesOfTheWildIntercept(),
                 ActionModifierReactionHelpers.truthInDarknessUnlock(),
@@ -7900,6 +7906,31 @@ public final class StandardGameActions {
      */
     public static boolean maybePromptFeverPitchAttach(Game game, ActionView action, List<ActionEffectView> effects) {
         return ActionModifierReactionHelpers.maybePromptFeverPitchAttach(game, action, effects);
+    }
+
+    /**
+     * Returns {@code true} when {@code Elen Kamjian} ({@code 201585}) is subject to her mandatory
+     * {@code +1 bleed} condition.
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject candidate minion view, may be {@code null}
+     * @return {@code true} when Elen Kamjian's mandatory bleed condition applies
+     */
+    public static boolean isElenMandatoryBleedCondition(Game game, View subject) {
+        return MinionActionResolvers.isElenMandatoryBleedCondition(game, subject);
+    }
+
+    /**
+     * Opens {@link #ILONKA_BLEED_RESPONSE} if {@code victimId} controls a ready {@code Ilonka}
+     * ({@code 201673}) after a successful bleed against {@code victimId}.
+     *
+     * @param game           the current game instance, may be {@code null}
+     * @param victimId       the bled Methuselah UUID, may be {@code null}
+     * @param actingPlayerId the acting Methuselah UUID, may be {@code null}
+     * @return {@code true} if the follow-up prompt was opened
+     */
+    public static boolean maybePromptIlonkaBleedResponse(Game game, UUID victimId, UUID actingPlayerId) {
+        return MinionActionResolvers.maybePromptIlonkaBleedResponse(game, victimId, actingPlayerId);
     }
 
     /**
