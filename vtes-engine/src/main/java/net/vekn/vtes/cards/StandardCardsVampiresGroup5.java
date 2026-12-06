@@ -195,7 +195,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(2)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("obf"));
+                .disciplines("obf")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200067")
                 .name("Amber (G5)")
@@ -442,7 +443,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(8)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("dem pro CEL OBF QUI"));
+                .disciplines("dem pro CEL OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200169")
                 .name("Baroque (G5)")
@@ -524,6 +526,7 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .disciplines("pot pre AUS DOM FOR")
+                .advanced()
                 .strength(2));
 
         add(cards, CardBuilder.create("200226")
@@ -613,7 +616,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(9)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel obf AUS DOM THA"));
+                .disciplines("cel obf AUS DOM THA")
+                .advanced());
 
         add(cards, CardBuilder.create("200278")
                 .name("Claudio Severino (G5)")
@@ -909,7 +913,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(6)
                 .group(5)
                 .sect(Sect.SABBAT)
-                .disciplines("obt pot FOR VIS"));
+                .disciplines("obt pot FOR VIS")
+                .slave("Tremere antitribu"));
 
         add(cards, CardBuilder.create("200489")
                 .name("Gabrielle di Righetti (G5)")
@@ -1064,7 +1069,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(6)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus cel OBF QUI"));
+                .disciplines("aus cel OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200560")
                 .name("Hagar Stone (G5)")
@@ -1159,6 +1165,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.VOTES_2)
                 .disciplines("pot CEL OBF PRE PRO QUI")
+                .bloodCursed()
                 .redList()
                 .bleed(2));
 
@@ -1619,6 +1626,7 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("AUS DAI FOR OBF PRE THA")
+                .advanced()
                 .infernal());
 
         add(cards, CardBuilder.create("201048")
@@ -1920,7 +1928,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(4)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for VIS"));
+                .disciplines("for VIS")
+                .slave("Tremere"));
 
         add(cards, CardBuilder.create("201213")
                 .name("Rutor (G5)")
@@ -1947,7 +1956,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(4)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("QUI"));
+                .disciplines("QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201235")
                 .name("Santaleous (G5)")
@@ -2004,7 +2014,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(2)
                 .group(5)
                 .sect(Sect.SABBAT)
-                .disciplines("vis"));
+                .disciplines("vis")
+                .slave("Tremere antitribu"));
 
         add(cards, CardBuilder.create("201282")
                 .name("Shemti (G5)")
@@ -2108,7 +2119,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(3)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus qui"));
+                .disciplines("aus qui")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201332")
                 .name("Synner-G (G5)")
@@ -2222,7 +2234,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(2)
                 .group(5)
                 .sect(Sect.SABBAT)
-                .disciplines("for obf DEM POT THN"));
+                .disciplines("for obf DEM POT THN")
+                .slave("Malkavian antitribu"));
     }
 
     private static void registerPart4(Map<String, Card> cards) {
@@ -2292,7 +2305,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(5)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for POT VIS"));
+                .disciplines("for POT VIS")
+                .slave("Tremere"));
 
         add(cards, CardBuilder.create("201438")
                 .name("Victor Donaldson (G5)")

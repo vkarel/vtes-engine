@@ -226,7 +226,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(8)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani chi DOM OBF QUI"));
+                .disciplines("ani chi DOM OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200066")
                 .name("Amavi (G4)")
@@ -293,7 +294,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(8)
                 .group(4)
                 .sect(Sect.SABBAT)
-                .disciplines("aus obf pre CEL FOR QUI"));
+                .disciplines("aus obf pre CEL FOR QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200109")
                 .name("Antoine, The Lost (G4)")
@@ -456,7 +458,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(1)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("qui"));
+                .disciplines("qui")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200177")
                 .name("Batsheva (G4 ADV)")
@@ -465,7 +468,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(6)
                 .group(4)
                 .sect(Sect.LAIBON)
-                .disciplines("obt pot ANI PRE"));
+                .disciplines("obt pot ANI PRE")
+                .advanced());
 
         add(cards, CardBuilder.create("200176")
                 .name("Batsheva (G4)")
@@ -537,7 +541,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(4)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus cel qui"));
+                .disciplines("aus cel qui")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200197")
                 .name("Bill Butler (G4)")
@@ -687,7 +692,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(6)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("obf pot vis FOR"));
+                .disciplines("obf pot vis FOR")
+                .slave("Tremere"));
 
         add(cards, CardBuilder.create("200263")
                 .name("Cesewayo (G4 ADV)")
@@ -697,7 +703,8 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.LAIBON)
                 .title(Title.MAGAJI)
-                .disciplines("ani AUS CEL DOM POT THA"));
+                .disciplines("ani AUS CEL DOM POT THA")
+                .advanced());
 
         add(cards, CardBuilder.create("200262")
                 .name("Cesewayo (G4)")
@@ -727,7 +734,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(8)
                 .group(4)
                 .sect(Sect.SABBAT)
-                .disciplines("vic FOR POT VIS"));
+                .disciplines("vic FOR POT VIS")
+                .slave("Tremere antitribu"));
 
         add(cards, CardBuilder.create("200283")
                 .name("Clifton Derrik (G4)")
@@ -755,6 +763,7 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.ANARCH)
                 .disciplines("obf CEL FOR POT PRE")
+                .advanced()
                 .redList());
 
         add(cards, CardBuilder.create("200292")
@@ -903,7 +912,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(10)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("obf AUS CEL NEC QUI"));
+                .disciplines("obf AUS CEL NEC QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200353")
                 .name("Dolie (G4)")
@@ -1155,7 +1165,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(3)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel qui"));
+                .disciplines("cel qui")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200447")
                 .name("Evil Jensen (G4)")
@@ -1839,7 +1850,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(5)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel for obf qui"));
+                .disciplines("cel for obf qui")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200683")
                 .name("Jayne Jonestown (G4)")
@@ -1924,7 +1936,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(9)
                 .group(4)
                 .sect(Sect.LAIBON)
-                .disciplines("aus CEL DEM FOR PRE"));
+                .disciplines("aus CEL DEM FOR PRE")
+                .advanced());
 
         add(cards, CardBuilder.create("200703")
                 .name("Jibade el-Bahrawi (G4)")
@@ -2069,7 +2082,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(10)
                 .group(4)
                 .sect(Sect.LAIBON)
-                .disciplines("pot qui ABO ANI FOR OBF"));
+                .disciplines("pot qui ABO ANI FOR OBF")
+                .advanced());
 
         add(cards, CardBuilder.create("200749")
                 .name("Kamiri wa Itherero (G4)")
@@ -2088,7 +2102,8 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_1)
-                .disciplines("obt pre CEL OBF QUI"));
+                .disciplines("obt pre CEL OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200763")
                 .name("Kateline Nadasdy (G4)")
@@ -2275,7 +2290,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(5)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("qui CEL OBF"));
+                .disciplines("qui CEL OBF")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("200822")
                 .name("Lazarus James (G4)")
@@ -2408,7 +2424,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(5)
                 .group(4)
                 .sect(Sect.ANARCH)
-                .disciplines("aus dom for obf pre"));
+                .disciplines("aus dom for obf pre")
+                .advanced());
 
         add(cards, CardBuilder.create("200862")
                 .name("Louis Fortier (G4)")
@@ -2601,7 +2618,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(6)
                 .group(4)
                 .sect(Sect.ANARCH)
-                .disciplines("aus pot CEL PRE"));
+                .disciplines("aus pot CEL PRE")
+                .advanced());
 
         add(cards, CardBuilder.create("200920")
                 .name("Marguerite Foccart (G4)")
@@ -2714,7 +2732,8 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
-                .disciplines("obt AUS CEL DOM POT PRE"));
+                .disciplines("obt AUS CEL DOM POT PRE")
+                .advanced());
 
         add(cards, CardBuilder.create("200970")
                 .name("Melinda Galbraith (G4)")
@@ -3214,6 +3233,7 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("chi AUS DAI DEM OBF THA")
+                .advanced()
                 .infernal()
                 .redList()
                 .strength(2));
@@ -3440,7 +3460,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(4)
                 .group(4)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus PRE"));
+                .disciplines("aus PRE")
+                .advanced());
 
         add(cards, CardBuilder.create("201180")
                 .name("Reverend Adams (G4)")
@@ -3904,7 +3925,8 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_1)
-                .disciplines("for pro CEL DEM OBF QUI"));
+                .disciplines("for pro CEL DEM OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201374")
                 .name("Titus Camille (G4)")
@@ -4092,6 +4114,7 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.SABBAT)
                 .disciplines("nec pre AUS DAI DOM THA")
+                .advanced()
                 .infernal()
                 .redList());
 
@@ -4113,7 +4136,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(6)
                 .group(4)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel pre OBF QUI"));
+                .disciplines("cel pre OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201431")
                 .name("Vassily Taltos (G4)")

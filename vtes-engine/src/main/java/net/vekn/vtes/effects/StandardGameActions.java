@@ -311,6 +311,19 @@ public final class StandardGameActions {
     public static final String SLAVE_INTERCEPT_COMBAT = "standard_slave_intercept_combat";
 
     /**
+     * Internal follow-up action identifier opened when a vampire burns a Red List
+     * minion in combat or diablerie, allowing its controller to search library,
+     * ash heap, or hand for a Master {@code Trophy} card to attach to that vampire.
+     */
+    public static final String RED_LIST_SEARCH_TROPHY = "standard_red_list_search_trophy";
+
+    /**
+     * Standard influence-phase game action identifier for merging a base and an
+     * {@code Advanced} version of the same vampire at a cost of 4 transfers and 1 pool.
+     */
+    public static final String MERGE_VAMPIRE = "standard_merge_vampire";
+
+    /**
      * Standard game action identifier for ending the active player's current turn
      * phase
      * once no mandatory game actions remain unresolved.
@@ -1717,6 +1730,327 @@ public final class StandardGameActions {
     }
 
     /**
+     * Returns {@code true} if an Event card with {@code cardId} has already been
+     * played earlier in this game (enforcing the once-per-game Event rule).
+     *
+     * @param game   the current game instance, may be null
+     * @param cardId the Event card ID, may be null
+     * @return {@code true} if already played this game
+     */
+    public static boolean hasEventBeenPlayedThisGame(Game game, String cardId) {
+        if (game == null || cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        String raw = game.view().optionalString(Attributes.EVENTS_PLAYED_THIS_GAME).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        for (String token : raw.split(",")) {
+            if (cardId.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Records {@code cardId} as having been played as an Event card in this game.
+     *
+     * @param game   the current game instance, may be null
+     * @param cardId the Event card ID, may be null
+     */
+    public static void recordEventPlayedThisGame(Game game, String cardId) {
+        if (game == null || cardId == null || cardId.isBlank() || hasEventBeenPlayedThisGame(game, cardId)) {
+            return;
+        }
+        String existing = game.view().optionalString(Attributes.EVENTS_PLAYED_THIS_GAME).orElse("");
+        game.view().set(Attributes.EVENTS_PLAYED_THIS_GAME, existing.isBlank() ? cardId : existing + "," + cardId);
+    }
+
+    /**
+     * Returns the number of {@code Gehenna} Event cards currently in play.
+     *
+     * @param game the current game instance, may be null
+     * @return count of in-play Gehenna Event cards
+     */
+    public static int gehennaEventsInPlayCount(Game game) {
+        if (game == null) {
+            return 0;
+        }
+        return (int) game.views()
+                .filter(v -> v.isInPlay() && v.optionalCard().map(Card::isGehenna).orElse(false))
+                .count();
+    }
+
+    /**
+     * Applies a {@code Master: Discipline} skill card to {@code vampire}, granting
+     * {@link DisciplineLevel#INFERIOR} if absent or upgrading {@code INFERIOR} to
+     * {@link DisciplineLevel#SUPERIOR}, and attaching {@code masterCard} to {@code vampire}.
+     * Returns {@code false} without modifying state if {@code vampire} already possesses
+     * {@code discipline} at {@code SUPERIOR}.
+     *
+     * @param game       the current game instance, may be null
+     * @param vampire    the target vampire view, may be null
+     * @param masterCard the Master: Discipline card view to attach, may be null
+     * @param discipline 3-letter code or full discipline name, may be null
+     * @return {@code true} if the skill card was applied, {@code false} if rejected
+     */
+    public static boolean applyDisciplineMaster(Game game, View vampire, View masterCard, String discipline) {
+        if (game == null || vampire == null || masterCard == null || discipline == null || discipline.isBlank()) {
+            return false;
+        }
+        if (!CardRequirements.canReceiveDisciplineMaster(discipline).test(game, vampire)) {
+            return false;
+        }
+        String normalized = discipline.length() == 3 ? DisciplineHelper.toDiscipline(discipline) : discipline;
+        DisciplineLevel current = vampire.enumValue(normalized, DisciplineLevel.class).value();
+        DisciplineLevel next = current == DisciplineLevel.INFERIOR
+                ? DisciplineLevel.SUPERIOR
+                : DisciplineLevel.INFERIOR;
+        vampire.set(normalized, next.toString());
+        masterCard.moveTo(Region.IN_PLAY);
+        vampire.attachView(masterCard);
+        vampire.reconcile();
+        masterCard.optionalId(Attributes.CONTROLLER)
+                .map(game.view()::player)
+                .ifPresent(PlayerView::reconcile);
+        return true;
+    }
+
+    /**
+     * Opens the optional {@link #RED_LIST_SEARCH_TROPHY} follow-up prompt when
+     * {@code killer} (an in-play vampire) burns a {@code Red List} minion
+     * {@code victim} and {@code killer}'s controller has at least one Master
+     * {@code Trophy} card in their library, ash heap, or hand.
+     *
+     * @param game   the current game instance, may be null
+     * @param killer the vampire that burned the Red List minion, may be null
+     * @param victim the burned Red List minion, may be null
+     * @return {@code true} if the Trophy search prompt was opened
+     */
+    public static boolean openRedListTrophySearchIfApplicable(Game game, View killer, View victim) {
+        if (game == null || killer == null || victim == null
+                || game.view().currentGameAction().isPresent()
+                || !isVampire().test(game, killer)
+                || !killer.isInPlay()
+                || !CardRequirements.isRedList().test(game, victim)) {
+            return false;
+        }
+        UUID ctrlId = killer.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null) {
+            return false;
+        }
+        PlayerView controller = game.view().player(ctrlId);
+        if (controller.isOusted()) {
+            return false;
+        }
+        boolean hasTrophy = game.views().anyMatch(v -> isEligibleRedListTrophyCard(v, ctrlId));
+        if (!hasTrophy) {
+            return false;
+        }
+        UUID promptId = UUID.randomUUID();
+        Entity.Builder builder = Entity.builder()
+                .id(promptId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, ctrlId)
+                .attribute(Attributes.CONTROLLER, ctrlId)
+                .attribute(Attributes.GAME_ACTION_ID, RED_LIST_SEARCH_TROPHY)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                .attribute(Attributes.RED_LIST_TROPHY_TARGET, killer.id());
+        game.registerEntity(builder.build());
+        game.view().set(Attributes.GAME_ACTION, promptId);
+        GameActionView promptView = game.getView(promptId, GameActionView.class);
+        promptView.initGameAction();
+        game.view().recordActionLog(promptView);
+        return true;
+    }
+
+    private static boolean isEligibleRedListTrophyCard(View v, UUID controllerId) {
+        if (v == null || controllerId == null || !controllerId.equals(v.optionalId(Attributes.OWNER).orElse(null))) {
+            return false;
+        }
+        Region region = v.optionalEnum(Attributes.REGION, Region.class, null);
+        return (region == Region.LIBRARY || region == Region.ASH_HEAP || region == Region.HAND)
+                && (v.optionalCard().map(Card::isTrophy).orElse(false)
+                        || v.booleanValue(Card.TROPHY, false).value());
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for searching
+     * library, ash heap, or hand for a Master {@code Trophy} card after burning a
+     * Red List minion (accepting a Trophy card UUID or {@code "none"}/{@code "skip"}).
+     *
+     * @return the Red List Trophy search {@link GameActionDefinition}
+     */
+    public static GameActionDefinition redListSearchTrophy() {
+        return GameActionDefinitionBuilder.create(RED_LIST_SEARCH_TROPHY)
+                .name("Red List: Search for Trophy")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
+                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                        return false;
+                    }
+                    String trimmed = valueStr.trim();
+                    if ("none".equalsIgnoreCase(trimmed) || "skip".equalsIgnoreCase(trimmed)) {
+                        return true;
+                    }
+                    try {
+                        UUID cardId = UUID.fromString(trimmed);
+                        UUID ctrlId = actionView.controllerId();
+                        return actionView.game().views()
+                                .filter(v -> cardId.equals(v.id()))
+                                .findFirst()
+                                .map(v -> isEligibleRedListTrophyCard(v, ctrlId))
+                                .orElse(false);
+                    } catch (IllegalArgumentException e) {
+                        return false;
+                    }
+                })
+                .evaluate((game, actionView) -> {
+                    String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("none").trim();
+                    if ("none".equalsIgnoreCase(raw) || "skip".equalsIgnoreCase(raw)) {
+                        return;
+                    }
+                    UUID cardId = UUID.fromString(raw);
+                    UUID killerId = actionView.optionalId(Attributes.RED_LIST_TROPHY_TARGET).orElse(null);
+                    View trophy = game.views().filter(v -> cardId.equals(v.id())).findFirst().orElse(null);
+                    View killer = killerId == null ? null
+                            : game.views().filter(v -> killerId.equals(v.id())).findFirst().orElse(null);
+                    if (trophy == null || killer == null || !killer.isInPlay()) {
+                        return;
+                    }
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    Region sourceRegion = trophy.optionalEnum(Attributes.REGION, Region.class, null);
+                    trophy.set(Attributes.CONTROLLER, player.id());
+                    trophy.moveTo(Region.IN_PLAY);
+                    killer.attachView(trophy);
+                    killer.reconcile();
+                    player.reconcile();
+                    if (sourceRegion == Region.LIBRARY) {
+                        shuffleLibrary(player);
+                    } else if (sourceRegion == Region.HAND) {
+                        GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                    }
+                    String trophyName = trophy.optionalCard().map(Card::name).orElse("Trophy");
+                    String killerName = killer.optionalCard().map(Card::name).orElse("Vampire");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Attached Trophy " + trophyName + " to " + killerName);
+                })
+                .build();
+    }
+
+    private static String normalizedVampireBaseName(View vampire) {
+        if (vampire == null) {
+            return "";
+        }
+        String name = vampire.optionalCard().map(Card::name).orElse("");
+        return name.replaceAll("\\s*\\(G\\d+(?:\\s+ADV)?\\)\\s*$", "")
+                .replaceAll("\\s*\\(ADV\\)\\s*$", "")
+                .trim();
+    }
+
+    private static boolean isMergePartnerPair(Game game, View uncontrolled, View inPlay) {
+        if (game == null || uncontrolled == null || inPlay == null || uncontrolled.id().equals(inPlay.id())) {
+            return false;
+        }
+        if (uncontrolled.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
+            return false;
+        }
+        Region inPlayRegion = inPlay.optionalEnum(Attributes.REGION, Region.class, null);
+        if ((inPlayRegion != Region.READY && inPlayRegion != Region.TORPOR)
+                || inPlay.isContested()
+                || inPlay.optionalBoolean(Attributes.MERGED, false)) {
+            return false;
+        }
+        UUID ctrlId = uncontrolled.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null || !ctrlId.equals(inPlay.optionalId(Attributes.CONTROLLER).orElse(null))) {
+            return false;
+        }
+        if (!isVampire().test(game, uncontrolled) || !isVampire().test(game, inPlay)) {
+            return false;
+        }
+        boolean uncAdv = uncontrolled.optionalCard().map(Card::isAdvanced).orElse(false)
+                || uncontrolled.booleanValue(Card.ADVANCED, false).value();
+        boolean inPlayAdv = inPlay.optionalCard().map(Card::isAdvanced).orElse(false)
+                || inPlay.booleanValue(Card.ADVANCED, false).value();
+        if (uncAdv == inPlayAdv) {
+            return false;
+        }
+        String base1 = normalizedVampireBaseName(uncontrolled);
+        String base2 = normalizedVampireBaseName(inPlay);
+        return !base1.isEmpty() && base1.equalsIgnoreCase(base2);
+    }
+
+    /**
+     * Creates the standard influence-phase {@link GameActionDefinition} for merging
+     * a base and an {@code Advanced} version of the same vampire (one in play, one
+     * in the uncontrolled region) at a cost of 4 transfers and 1 pool, burning any
+     * blood on the uncontrolled copy and combining disciplines at the higher level.
+     *
+     * @return the vampire merge {@link GameActionDefinition}
+     */
+    public static GameActionDefinition mergeVampire() {
+        return GameActionDefinitionBuilder.create(MERGE_VAMPIRE)
+                .name("Merge Advanced Vampire")
+                .use()
+                .assignable(isVampire())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
+                        inRegion(Region.UNCONTROLLED),
+                        hasTransfers(4),
+                        canPayPool(1),
+                        (game, subject) -> game != null && subject != null
+                                && game.views().anyMatch(v -> isMergePartnerPair(game, subject, v))))
+                .evaluate((game, actionView) -> {
+                    View uncontrolled = requireUncontrolledSubject(actionView, "mergeVampire");
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    View inPlay = game.views()
+                            .filter(v -> isMergePartnerPair(game, uncontrolled, v))
+                            .findFirst()
+                            .orElseThrow(() -> TraceContext.of(uncontrolled, "mergeVampire")
+                                    .noSuchElement("No matching in-play vampire to merge with").build());
+                    TraceContext.of(uncontrolled, "mergeVampire")
+                            .require(() -> player.transfers() >= 4, "Need 4 transfers to merge")
+                            .require(() -> player.pool() >= 1, "Need 1 pool to merge");
+                    player.set(Attributes.TRANSFERS, player.transfers() - 4);
+                    payPool(game, player, 1);
+                    // Blood counters on the uncontrolled card being merged are burned
+                    uncontrolled.set(Attributes.BLOOD, 0);
+                    // Merge disciplines: keep the higher proficiency level for every discipline
+                    Card uncCard = uncontrolled.optionalCard().orElse(null);
+                    if (uncCard != null) {
+                        for (String disc : Disciplines.ALL) {
+                            String rawLevel = uncCard.get(disc);
+                            if (rawLevel != null && !rawLevel.isBlank()) {
+                                DisciplineLevel incoming = DisciplineLevel.valueOf(rawLevel);
+                                DisciplineLevel current = inPlay.enumValue(disc, DisciplineLevel.class).value();
+                                if (current == null || (current == DisciplineLevel.INFERIOR
+                                        && incoming == DisciplineLevel.SUPERIOR)) {
+                                    inPlay.set(disc, incoming.toString());
+                                }
+                            }
+                        }
+                        inPlay.set(Attributes.MERGED_CARD_ID, uncCard.id());
+                    }
+                    inPlay.set(Attributes.MERGED, true);
+                    inPlay.set(Attributes.MERGED_ENTITY_ID, uncontrolled.id());
+                    uncontrolled.moveTo(Region.REMOVED);
+                    inPlay.reconcile();
+                    player.reconcile();
+                    String name = inPlay.optionalCard().map(Card::name).orElse("Vampire");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Merged " + name + " (spent 4 transfers and 1 pool)");
+                })
+                .build();
+    }
+
+    /**
      * Creates the definition for the standard influence-phase crypt draw action,
      * allowing the
      * active player to spend 4 transfers and 1 pool to draw one card from their
@@ -2263,6 +2597,7 @@ public final class StandardGameActions {
                 startBloodHuntReferendum(game, diablerist, diableristCtrlId);
             }
         }
+        openRedListTrophySearchIfApplicable(game, diablerist, victim);
     }
 
     private static void resolveDiablerieAction(Game game, ActionView action) {
@@ -6179,7 +6514,9 @@ public final class StandardGameActions {
                 burnOptionDiscard(),
                 redListMark(),
                 redListEnterCombat(),
+                redListSearchTrophy(),
                 slaveInterceptCombat(),
+                mergeVampire(),
                 endPhase(),
                 passCancelPriority(),
                 castVotes(),

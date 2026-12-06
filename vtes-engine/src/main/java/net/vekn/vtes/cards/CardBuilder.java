@@ -1135,6 +1135,7 @@ public final class CardBuilder {
     public CardBuilder withDisciplineMasterEffects(String discipline) {
         Objects.requireNonNull(discipline, "discipline is null");
         this.attributes.put(net.vekn.vtes.views.Attributes.DISCIPLINE_CARD, "true");
+        disciplineMaster(discipline);
         for (AttributeEffect effect : StandardGameActions.disciplineMasterEffects(discipline, attributes.get(Card.NAME))) {
             withAttributeEffect(effect);
         }
@@ -1867,6 +1868,30 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this Master card as a {@code Discipline} skill card granting the given discipline.
+     *
+     * @param discipline the 3-letter code or full discipline name
+     * @return this builder
+     */
+    public CardBuilder disciplineMaster(String discipline) {
+        attributes.put(Card.DISCIPLINE_MASTER, Boolean.TRUE.toString());
+        if (discipline != null && !discipline.isBlank()) {
+            attributes.put(Card.DISCIPLINE_GRANTED, discipline.trim());
+        }
+        return this;
+    }
+
+    /**
+     * Marks this card as having the {@code Reflex} cancel-window keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder reflex() {
+        attributes.put(Card.REFLEX, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
      * Marks this crypt card as an {@code Advanced} vampire.
      *
      * @return this builder
@@ -2134,6 +2159,10 @@ public final class CardBuilder {
         String slaveClan = attributes.get(Card.SLAVE_CLAN);
         if (slaveClan != null && !slaveClan.isBlank()) {
             addUnique(resolvedGameActions, StandardGameActions.SLAVE_INTERCEPT_COMBAT);
+        }
+        if (Boolean.parseBoolean(attributes.get(Card.ADVANCED))) {
+            addUnique(resolvedGameActions, StandardGameActions.MERGE_VAMPIRE);
+            addUnique(resolvedProvidedActions, StandardGameActions.MERGE_VAMPIRE);
         }
         boolean implemented = implementedOverride != null
                 ? implementedOverride

@@ -461,6 +461,7 @@ public final class StandardTriggers {
                             .filter(v -> v.optionalBoolean(Attributes.FIENDISH_TONGUE_UNLOCK_READY, false))
                             .toList()
                             .forEach(v -> v.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, (String) null));
+                    game.view().set(Attributes.EVENT_PLAYED_THIS_TURN, (String) null);
                     game.views()
                             .filter(v -> v.optionalId(Attributes.RED_LIST_MARKED_BY).isPresent())
                             .toList()

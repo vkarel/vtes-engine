@@ -1021,6 +1021,62 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the subject card/entity to have the {@code Trophy} keyword.
+     *
+     * @return trophy predicate
+     */
+    public static BiPredicate<Game, View> isTrophy() {
+        return (game, subject) -> subject != null && subject.optionalCard().map(Card::isTrophy).orElse(false);
+    }
+
+    /**
+     * Requires the subject card/entity to have the {@code Gehenna} keyword.
+     *
+     * @return Gehenna predicate
+     */
+    public static BiPredicate<Game, View> isGehenna() {
+        return (game, subject) -> subject != null && subject.optionalCard().map(Card::isGehenna).orElse(false);
+    }
+
+    /**
+     * Requires at least one {@code Gehenna} Event card to currently be in play.
+     *
+     * @return Gehenna-in-play predicate
+     */
+    public static BiPredicate<Game, View> hasGehennaEventInPlay() {
+        return (game, subject) -> game != null && game.views()
+                .anyMatch(v -> v.isInPlay() && v.optionalCard().map(Card::isGehenna).orElse(false));
+    }
+
+    /**
+     * Requires the subject to be a {@code Merged} vampire.
+     *
+     * @return merged vampire predicate
+     */
+    public static BiPredicate<Game, View> isMerged() {
+        return (game, subject) -> subject != null && subject.optionalBoolean(Attributes.MERGED, false);
+    }
+
+    /**
+     * Requires {@code subject} to be a vampire eligible to receive a {@code Master: Discipline}
+     * skill card for {@code discipline} (i.e. does not already possess that discipline at
+     * {@link DisciplineLevel#SUPERIOR}).
+     *
+     * @param discipline 3-letter discipline code or full name
+     * @return discipline-master eligibility predicate
+     */
+    public static BiPredicate<Game, View> canReceiveDisciplineMaster(String discipline) {
+        String normalized = discipline != null && discipline.length() == 3
+                ? DisciplineHelper.toDiscipline(discipline)
+                : discipline;
+        return (game, subject) -> game != null
+                && subject != null
+                && normalized != null
+                && isVampire().test(game, subject)
+                && subject.enumValue(normalized, DisciplineLevel.class).value() != DisciplineLevel.SUPERIOR;
+    }
+
+    /**
      * Requires the current game phase to match {@code phase}.
      *
      * @param phase required turn phase, must not be null

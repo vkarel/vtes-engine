@@ -134,6 +134,7 @@ final class StandardCardsMastersPart1 {
                 add(cards, CardBuilder.create("100025")
                                 .name("Agent of Power")
                                 .type("Master")
+                                .disciplineMaster()
                                 .trifle()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
@@ -2545,6 +2546,7 @@ final class StandardCardsMastersPart1 {
                 add(cards, CardBuilder.create("100676")
                                 .name("Extremis Boon")
                                 .type("Master")
+                                .boon()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()));
 

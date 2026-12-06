@@ -210,6 +210,7 @@ final class StandardCardsMastersPart3 {
                 add(cards, CardBuilder.create("101769")
                                 .name("Short-Term Investment")
                                 .type("Master")
+                                .investment()
                                 .poolCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
@@ -1601,54 +1602,63 @@ final class StandardCardsMastersPart3 {
                 add(cards, CardBuilder.create("102027")
                                 .name("Trophy: Chosen")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102028")
                                 .name("Trophy: Clan Respect")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102029")
                                 .name("Trophy: Diablerie")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102030")
                                 .name("Trophy: Discipline")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102031")
                                 .name("Trophy: Domain")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102032")
                                 .name("Trophy: Hunting Ground")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102033")
                                 .name("Trophy: Library")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102034")
                                 .name("Trophy: No Questions")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102035")
                                 .name("Trophy: Progeny")
                                 .type("Master")
+                                .trophy()
                                 .capacity(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
@@ -1656,24 +1666,28 @@ final class StandardCardsMastersPart3 {
                 add(cards, CardBuilder.create("102036")
                                 .name("Trophy: Retainers")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102037")
                                 .name("Trophy: Revered")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102038")
                                 .name("Trophy: Safe Passage")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
                 add(cards, CardBuilder.create("102039")
                                 .name("Trophy: Wealth")
                                 .type("Master")
+                                .trophy()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
@@ -1928,6 +1942,7 @@ final class StandardCardsMastersPart3 {
                 add(cards, CardBuilder.create("102110")
                                 .name("Ventrue Investment")
                                 .type("Master")
+                                .investment()
                                 .clan("Ventrue antitribu")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
@@ -2332,6 +2347,7 @@ final class StandardCardsMastersPart3 {
                 add(cards, CardBuilder.create("102155")
                                 .name("Watchtower: Chosen are Called")
                                 .type("Master")
+                                .watchtower()
                                 .poolCost(1)
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2344,6 +2360,7 @@ final class StandardCardsMastersPart3 {
                 add(cards, CardBuilder.create("102156")
                                 .name("Watchtower: Four Ride Forth")
                                 .type("Master")
+                                .watchtower()
                                 .poolCost(1)
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2356,6 +2373,7 @@ final class StandardCardsMastersPart3 {
                 add(cards, CardBuilder.create("102158")
                                 .name("Watchtower: The Wolves Feed")
                                 .type("Master")
+                                .watchtower()
                                 .poolCost(1)
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()

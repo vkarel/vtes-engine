@@ -519,6 +519,16 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks this combat, modifier, or reaction action as a {@code Reflex} card playable
+     * during {@link GameWindow#CANCEL_WINDOW} to cancel a specified card as it is played.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder reflex() {
+        return cancelWindow();
+    }
+
+    /**
      * Configures the action type as {@link GameActionType#EVENT}.
      *
      * @return this builder
@@ -1505,6 +1515,32 @@ public class GameActionDefinitionBuilder {
                 }
                 yield base;
             }
+            case EVENT -> (cardId == null || cardId.isBlank())
+                    ? null
+                    : (game, subject) -> {
+                        if (game == null || subject == null) {
+                            return false;
+                        }
+                        boolean isEventCard = false;
+                        try {
+                            net.vekn.vtes.cards.Card c = game.cards().byId(cardId);
+                            isEventCard = c != null && "Event".equals(c.get(net.vekn.vtes.cards.Card.TYPE));
+                        } catch (RuntimeException ignored) {
+                            isEventCard = false;
+                        }
+                        if (!isEventCard) {
+                            return true;
+                        }
+                        return CardRequirements.isPlayer().test(game, subject)
+                                && CardRequirements.inPhase(Phase.DISCARD).test(game, subject)
+                                && CardRequirements.inWindow(GameWindow.DISCARD_PHASE).test(game, subject)
+                                && CardRequirements.isActivePlayer().test(game, subject)
+                                && subject instanceof net.vekn.vtes.views.PlayerView p
+                                && p.discardActions() >= 1
+                                && game.view().currentGameAction().isEmpty()
+                                && !game.view().optionalBoolean(Attributes.EVENT_PLAYED_THIS_TURN, false)
+                                && !StandardGameActions.hasEventBeenPlayedThisGame(game, cardId);
+                    };
             default -> null;
         };
     }

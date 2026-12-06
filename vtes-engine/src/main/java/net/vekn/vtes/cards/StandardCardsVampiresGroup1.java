@@ -135,7 +135,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(10)
                 .group(1)
                 .sect(Sect.ANARCH)
-                .disciplines("dom CEL FOR POT PRE"));
+                .disciplines("dom CEL FOR POT PRE")
+                .advanced());
 
         add(cards, CardBuilder.create("200125")
                 .name("Appolonius (G1)")
@@ -300,7 +301,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.ANARCH)
-                .disciplines("dom obf AUS CEL"));
+                .disciplines("dom obf AUS CEL")
+                .advanced());
 
         add(cards, CardBuilder.create("200313")
                 .name("Dancin' Dana (G1)")
@@ -640,7 +642,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("cel pot AUS DOM THA"));
+                .disciplines("cel pot AUS DOM THA")
+                .advanced());
 
         add(cards, CardBuilder.create("200820")
                 .name("Lazarus (G1)")
@@ -740,7 +743,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("AUS CEL PRE"));
+                .disciplines("AUS CEL PRE")
+                .advanced());
 
         add(cards, CardBuilder.create("200950")
                 .name("Masika (G1)")
@@ -1069,7 +1073,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani pot OBF"));
+                .disciplines("ani pot OBF")
+                .advanced());
 
         add(cards, CardBuilder.create("201395")
                 .name("Tusk, The Talebearer (G1)")
@@ -1152,7 +1157,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(6)
                 .group(1)
                 .sect(Sect.ANARCH)
-                .disciplines("for pot ANI PRO"));
+                .disciplines("for pot ANI PRO")
+                .advanced());
 
         add(cards, CardBuilder.create("201498")
                 .name("Zack North (G1)")

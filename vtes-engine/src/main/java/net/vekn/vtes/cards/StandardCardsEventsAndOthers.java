@@ -2,7 +2,6 @@ package net.vekn.vtes.cards;
 
 import java.util.Map;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
-import net.vekn.vtes.enums.Phase;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -36,59 +35,58 @@ final class StandardCardsEventsAndOthers {
         add(cards, CardBuilder.create("100011")
                 .name("Absimiliard's Army")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100074")
                 .name("Anthelios, The Red Star")
                 .type("Event")
+                .gehenna()
                 .banned()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100148")
                 .name("Becoming of Ennoia")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100198")
                 .name("Blood Cult Awareness Network")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100215")
                 .name("Blood Trade")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100217")
                 .name("Blood Weakens")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100248")
                 .name("Break the Code")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100322")
                 .name("Champion")
@@ -102,10 +100,10 @@ final class StandardCardsEventsAndOthers {
         add(cards, CardBuilder.create("100409")
                 .name("Conquest of Humanity")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100551")
                 .name("Discern")
@@ -138,49 +136,47 @@ final class StandardCardsEventsAndOthers {
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100581")
                 .name("Dragonbound")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100612")
                 .name("Edge Explosion")
                 .type("Event")
+                .gehenna()
                 .banned()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100709")
                 .name("FBI Special Affairs Division")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100695")
                 .name("Fall of the Camarilla")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100696")
                 .name("Fall of the Sabbat")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100764")
                 .name("Foresee")
@@ -194,10 +190,10 @@ final class StandardCardsEventsAndOthers {
         add(cards, CardBuilder.create("100796")
                 .name("Fueled by Heart's Blood")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100919")
                 .name("Hide")
@@ -217,8 +213,7 @@ final class StandardCardsEventsAndOthers {
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100953")
                 .name("Illuminate")
@@ -234,8 +229,7 @@ final class StandardCardsEventsAndOthers {
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100991")
                 .name("Inspire")
@@ -251,40 +245,36 @@ final class StandardCardsEventsAndOthers {
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101306")
                 .name("NSA Trio")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101265")
                 .name("Narrow Minds")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101285")
                 .name("Nightmares upon Nightmares")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101420")
                 .name("Port Authority")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101492")
                 .name("Project")
@@ -306,10 +296,10 @@ final class StandardCardsEventsAndOthers {
         add(cards, CardBuilder.create("101566")
                 .name("Recalled to the Founder")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101592")
                 .name("Rejuvenate")
@@ -336,26 +326,25 @@ final class StandardCardsEventsAndOthers {
         add(cards, CardBuilder.create("101614")
                 .name("Restricted Vitae")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101639")
                 .name("Rise of the Nephtali")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101697")
                 .name("Scourge of the Enochians")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101705")
                 .name("Second Sight")
@@ -402,88 +391,84 @@ final class StandardCardsEventsAndOthers {
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("100781")
                 .name("The Fourth Cycle")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101279")
                 .name("The New Inquisition")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101640")
                 .name("The Rising")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101807")
                 .name("The Slow Withering")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102057")
                 .name("The Uncoiling")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102079")
                 .name("The Unmasking")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101974")
                 .name("Thirst")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("101994")
                 .name("Torpid Blood")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102085")
                 .name("Urban Jungle")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102095")
                 .name("Veil of Darkness")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102120")
                 .name("Vigilance")
@@ -503,24 +488,22 @@ final class StandardCardsEventsAndOthers {
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102178")
                 .name("White Nights Massacre")
                 .type("Event")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
 
         add(cards, CardBuilder.create("102194")
                 .name("Wormwood")
                 .type("Event")
+                .gehenna()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
-                        .assignable(isPlayer())
-                        .usable(inPhase(Phase.MASTER))));
+                        .assignable(isPlayer())));
     }
 
     private static void add(Map<String, Card> cards, CardBuilder builder) {

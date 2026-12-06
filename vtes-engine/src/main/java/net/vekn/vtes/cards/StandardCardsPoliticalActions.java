@@ -359,6 +359,7 @@ final class StandardCardsPoliticalActions {
         add(cards, CardBuilder.create("100410")
                 .name("Consanguineous Boon")
                 .type("Political Action")
+                .boon()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .termValidator(Attributes.CLAN, (actionView, clanStr) -> {

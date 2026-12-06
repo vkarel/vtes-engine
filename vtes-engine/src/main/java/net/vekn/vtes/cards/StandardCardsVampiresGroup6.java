@@ -170,7 +170,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("AUS CEL OBF QUI"));
+                .disciplines("AUS CEL OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201623")
                 .name("Abraham DuSable (G6)")
@@ -815,7 +816,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("FOR POT THA VIS"));
+                .disciplines("FOR POT THA VIS")
+                .slave("Tremere"));
 
         add(cards, CardBuilder.create("201541")
                 .name("Chelsea Blake (G6)")
@@ -1248,7 +1250,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(6)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("CEL OBF QUI"));
+                .disciplines("CEL OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201547")
                 .name("Fl\u00e1vio Gon\u00e7alves (G6)")
@@ -1447,6 +1450,7 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .disciplines("for pot vis")
+                .slave("Tremere")
                 .nonUnique());
 
         add(cards, CardBuilder.create("201642")
@@ -1675,7 +1679,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_1)
-                .disciplines("cel for pre OBF QUI"));
+                .disciplines("cel for pre OBF QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201592")
                 .name("Indira (G6)")
@@ -2893,7 +2898,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("obf CEL QUI"));
+                .disciplines("obf CEL QUI")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201766")
                 .name("Onkabetse, Arriviste (G6)")
@@ -2968,7 +2974,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("vis POT"));
+                .disciplines("vis POT")
+                .slave("Tremere"));
 
         add(cards, CardBuilder.create("201682")
                 .name("Prentis Derby (G6)")
@@ -3710,7 +3717,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus cel qui OBF"));
+                .disciplines("aus cel qui OBF")
+                .bloodCursed());
 
         add(cards, CardBuilder.create("201480")
                 .name("Xeper, Sultan of Lepers (G6)")

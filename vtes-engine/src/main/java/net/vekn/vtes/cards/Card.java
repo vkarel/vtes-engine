@@ -81,6 +81,10 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String DISCIPLINE_MASTER = "disciplineMaster";
     /** Advanced crypt vampire flag attribute key. */
     String ADVANCED = "advanced";
+    /** Reflex cancel-window keyword attribute key. */
+    String REFLEX = "reflex";
+    /** Discipline code granted by a {@code Master: Discipline} skill card (e.g. {@code "dom"}). */
+    String DISCIPLINE_GRANTED = "disciplineGranted";
     /** Vampire capacity attribute key. */
     String CAPACITY = "capacity";
     /** Ally/retainer life attribute key. */
@@ -385,6 +389,25 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isAdvanced() {
         return Boolean.parseBoolean(get(ADVANCED));
+    }
+
+    /**
+     * Checks whether this card has the {@code Reflex} cancel-window keyword.
+     *
+     * @return {@code true} if reflex, {@code false} otherwise
+     */
+    default boolean isReflex() {
+        return Boolean.parseBoolean(get(REFLEX));
+    }
+
+    /**
+     * Returns the discipline code granted by a {@code Master: Discipline} skill card, if declared.
+     *
+     * @return optional discipline code or name
+     */
+    default Optional<String> disciplineGranted() {
+        String disc = get(DISCIPLINE_GRANTED);
+        return disc == null || disc.isBlank() ? Optional.empty() : Optional.of(disc);
     }
 
     @Override

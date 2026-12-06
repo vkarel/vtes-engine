@@ -1015,6 +1015,7 @@ final class StandardCardsMastersPart2 {
                 add(cards, CardBuilder.create("101095")
                                 .name("Lesser Boon")
                                 .type("Master")
+                                .boon()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()));
 
@@ -1058,6 +1059,7 @@ final class StandardCardsMastersPart2 {
                 add(cards, CardBuilder.create("101103")
                                 .name("Life Boon")
                                 .type("Master")
+                                .boon()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()));
 
@@ -1137,6 +1139,7 @@ final class StandardCardsMastersPart2 {
                 add(cards, CardBuilder.create("101145")
                                 .name("Major Boon")
                                 .type("Master")
+                                .boon()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()));
 
@@ -1352,6 +1355,7 @@ final class StandardCardsMastersPart2 {
                 add(cards, CardBuilder.create("101219")
                                 .name("Minor Boon")
                                 .type("Master")
+                                .boon()
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()));
 
@@ -2547,6 +2551,7 @@ final class StandardCardsMastersPart2 {
                 add(cards, CardBuilder.create("101502")
                                 .name("Protracted Investment")
                                 .type("Master")
+                                .investment()
                                 .poolCost(2)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()

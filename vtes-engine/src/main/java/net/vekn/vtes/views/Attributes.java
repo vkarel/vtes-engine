@@ -817,4 +817,16 @@ public interface Attributes {
     String RED_LIST_MARKED_BY = "redListMarkedBy";
     /** Optional UUID of a ready unlocked Slave minion locked during {@code ACTION_BLOCKED} to intercept combat on behalf of its master clan. */
     String SLAVE_INTERCEPTOR = "slaveInterceptor";
+    /** Boolean flag on {@code GameView} enforcing at most one Event card played per discard phase. */
+    String EVENT_PLAYED_THIS_TURN = "eventPlayedThisTurn";
+    /** Comma-separated card IDs on {@code GameView} enforcing that each Event card can be played at most once per game. */
+    String EVENTS_PLAYED_THIS_GAME = "eventsPlayedThisGame";
+    /** Boolean flag on an in-play vampire indicating it has merged its base and advanced versions. */
+    String MERGED = "merged";
+    /** Card ID of the companion crypt card merged into this vampire. */
+    String MERGED_CARD_ID = "mergedCardId";
+    /** Entity UUID of the companion crypt card merged into this vampire. */
+    String MERGED_ENTITY_ID = "mergedEntityId";
+    /** Optional UUID on {@code GameActionView} referencing the vampire eligible to receive a Red List Trophy card. */
+    String RED_LIST_TROPHY_TARGET = "redListTrophyTarget";
 }

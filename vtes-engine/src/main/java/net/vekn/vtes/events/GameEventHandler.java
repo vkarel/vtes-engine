@@ -513,6 +513,30 @@ public class GameEventHandler {
                         combat.recordCardPlayedInCombat(playedCardId);
                     });
                 }
+                if (actionType == GameActionType.EVENT
+                        && controllerView instanceof PlayerView player) {
+                    View eventCard = actionView.provider()
+                            .filter(c -> c.type() == EntityType.CARD)
+                            .or(() -> actionView.subject().filter(c -> c.type() == EntityType.CARD))
+                            .orElse(null);
+                    boolean isEventLibraryCard = eventCard != null
+                            && eventCard.optionalCard()
+                                    .map(c -> "Event".equals(c.get(Card.TYPE)))
+                                    .orElse(false);
+                    if (isEventLibraryCard) {
+                        if (player.discardActions() > 0) {
+                            player.set(Attributes.DISCARD_ACTIONS, player.discardActions() - 1);
+                        }
+                        game.view().set(Attributes.EVENT_PLAYED_THIS_TURN, true);
+                        eventCard.optionalString(Attributes.CARD_ID)
+                                .ifPresent(cid -> StandardGameActions.recordEventPlayedThisGame(game, cid));
+                        if (eventCard.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED) {
+                            eventCard.moveTo(Region.IN_PLAY);
+                            player.reconcile();
+                        }
+                        enqueueDrawToHandSize(game, player.id());
+                    }
+                }
                 if (actionType == GameActionType.MASTER
                         && controllerView instanceof PlayerView player) {
                     boolean isTrifle = actionView.subject()
@@ -1672,6 +1696,7 @@ public class GameEventHandler {
 
         if (optionalAction.isEmpty()) {
             StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, null);
+            checkRedListTrophyAfterCombat(game, actingMinionId, defendingMinionId);
             if (gameView.currentWindow().isCombatWindow()) {
                 gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
             }
@@ -1684,6 +1709,7 @@ public class GameEventHandler {
 
         ActionView action = optionalAction.get();
         StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, action);
+        checkRedListTrophyAfterCombat(game, actingMinionId, defendingMinionId);
         if (StandardGameActions.launchQueuedCombatForActionIfPresent(game, action)) {
             context.leave();
             return;
@@ -1834,6 +1860,24 @@ public class GameEventHandler {
         TraceContext context = TraceContext.of(game, operation);
         return game.view().currentReferendum()
                 .orElseThrow(() -> context.noSuchElement("No active referendum in game").build());
+    }
+
+    private static void checkRedListTrophyAfterCombat(Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (game == null || actingMinionId == null || defendingMinionId == null) {
+            return;
+        }
+        View acting = game.views().filter(v -> actingMinionId.equals(v.id())).findFirst().orElse(null);
+        View defending = game.views().filter(v -> defendingMinionId.equals(v.id())).findFirst().orElse(null);
+        if (acting == null || defending == null) {
+            return;
+        }
+        if (defending.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                && acting.isInPlay()) {
+            StandardGameActions.openRedListTrophySearchIfApplicable(game, acting, defending);
+        } else if (acting.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                && defending.isInPlay()) {
+            StandardGameActions.openRedListTrophySearchIfApplicable(game, defending, acting);
+        }
     }
 
     private static boolean openActionBlockedModifierWindowIfApplicable(Game game, ActionView action) {

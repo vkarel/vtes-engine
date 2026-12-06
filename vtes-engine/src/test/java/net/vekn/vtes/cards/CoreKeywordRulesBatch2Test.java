@@ -25,7 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class CoreKeywordRulesBatch2Test {
 
-    private static final String AMBROGINO_RED_LIST = "200069"; // Giovanni, cap 9, Red List
+    private static final String AMBROGINO_RED_LIST = "200069"; // Giovanni, cap 9, Red List, ADV
+    private static final String ABD_AL_RASHID_BLOOD_CURSED = "200004"; // Banu Haqim, Blood Cursed
+    private static final String CEDRIC_TREMERE_SLAVE = "200257"; // Gargoyle, Tremere slave
     private static final String AMBROSIO = "200070"; // Lasombra, cap 10
     private static final String ANATOLE = "200079"; // Malkavian, cap 8
     private static final String ANASTASIA = "200077"; // Gangrel, cap 3
@@ -36,8 +38,9 @@ class CoreKeywordRulesBatch2Test {
     @Test
     void bloodCursedVampireCannotCommitDiablerieAsActionOrInCombat() {
         CardTestHarness t = CardTestHarness.threePlayer();
-        CardView cursed = t.spawnVampire(t.alice(), AMBROSIO, 6);
-        cursed.set(Card.BLOOD_CURSED, true);
+        assertThat(t.env().cards().byId(ABD_AL_RASHID_BLOOD_CURSED).isBloodCursed()).isTrue();
+        assertThat(t.env().cards().byId(ANATOLE).isBloodCursed()).isFalse();
+        CardView cursed = t.spawnVampire(t.alice(), ABD_AL_RASHID_BLOOD_CURSED, 5);
         CardView normal = t.spawnVampire(t.alice(), ANATOLE, 6);
         CardView torporVictim = t.spawnTorporVampire(t.bob(), ANASTASIA, 0);
 
@@ -99,8 +102,8 @@ class CoreKeywordRulesBatch2Test {
     @Test
     void slaveCannotTakeDirectedActionsWithoutReadyMasterClanAndCanInterceptBlockedMasterCombat() {
         CardTestHarness t = CardTestHarness.threePlayer();
-        CardView slave = t.spawnVampire(t.alice(), ANASTASIA, 3);
-        slave.set(Card.SLAVE_CLAN, "Tremere");
+        assertThat(t.env().cards().byId(CEDRIC_TREMERE_SLAVE).slaveClan()).contains("Tremere");
+        CardView slave = t.spawnVampire(t.alice(), CEDRIC_TREMERE_SLAVE, 6);
         CardView blocker = t.spawnVampire(t.bob(), ANATOLE, 6);
 
         t.enterMinionPhase(t.alice());
