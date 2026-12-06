@@ -2134,7 +2134,23 @@ public class GameEventHandler {
                                         .orElse(false))
                                 .anyMatch(def -> def.isAssignable(game, actor) && def.isUsable(game, att, actor)))
                         .orElse(false));
-        if (hasPlayablePostAction || hasPlayableAttachedPostAction || hasPlayableAnjaUnlock) {
+        boolean hasPlayableControlledPostAction = game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> actingPlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .anyMatch(v -> v.optionalCard()
+                        .map(card -> card.providedGameActionIds().stream()
+                                .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                                .filter(Objects::nonNull)
+                                .filter(def -> def.type() == GameActionType.MODIFIER)
+                                .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                        .map(ActionEffectDefinition::isUsablePostAction)
+                                        .orElse(false))
+                                .anyMatch(def -> (def.isAssignable(game, actor) && def.isUsable(game, v, actor))
+                                        || (def.isAssignable(game, actingPlayer)
+                                                && def.isUsable(game, v, actingPlayer))))
+                        .orElse(false));
+        if (hasPlayablePostAction || hasPlayableAttachedPostAction
+                || hasPlayableControlledPostAction || hasPlayableAnjaUnlock) {
             return true;
         }
         for (UUID candidate : action.impulseOrder()) {

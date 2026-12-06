@@ -7,6 +7,7 @@ import net.vekn.vtes.effects.AllocationArgument;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.PoliticalCardFactories;
+import net.vekn.vtes.effects.PoliticalWave13Factories;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
@@ -155,13 +156,7 @@ final class StandardCardsPoliticalActions {
                         .usable(isReadyAndUnlocked())
                         .usable(providerInPlay())));
 
-        add(cards, CardBuilder.create("100115")
-                .name("Autarkis Persecution")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.autarkisPersecution("100115"));
 
         add(cards, CardBuilder.create("100116")
                 .name("Auto-da-f\u00e9")
@@ -189,14 +184,7 @@ final class StandardCardsPoliticalActions {
 
         add(cards, PoliticalCardFactories.clanJusticar("102268", "Banu Haqim"));
 
-        add(cards, CardBuilder.create("100151")
-                .name("Benefit Performance")
-                .type("Political Action")
-                .clan("Daughter of Cacophony")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfClan("Daughter of Cacophony"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.benefitPerformance("100151"));
 
         add(cards, CardBuilder.create("100158")
                 .name("Beyond Reproach")
@@ -282,13 +270,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(allOf(vampireOfSect(Sect.CAMARILLA), isTitled()))
                         .usable(allOf(readyWithBlood(1), hasAtLeastActivePlayers(3)))));
 
-        add(cards, CardBuilder.create("100289")
-                .name("Can't Take it with You")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.cantTakeItWithYou("100289"));
 
         add(cards, CardBuilder.create("100294")
                 .name("Cardinal Benediction")
@@ -310,13 +292,7 @@ final class StandardCardsPoliticalActions {
                                                 && hasSect(Sect.SABBAT).test(game, v)
                                                 && v.integerValue(Attributes.CAPACITY, 0).value() >= 7)))));
 
-        add(cards, CardBuilder.create("100371")
-                .name("Code of Milan Suspended")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.codeOfMilanSuspended("100371"));
 
         add(cards, CardBuilder.create("102312")
                 .name("Cold War")
@@ -329,21 +305,9 @@ final class StandardCardsPoliticalActions {
                         .assignable(allOf(vampireOfSect(Sect.SABBAT), isTitled()))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100382")
-                .name("Command of the Harpies")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.commandOfTheHarpies("100382"));
 
-        add(cards, CardBuilder.create("102271")
-                .name("Confiscation")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(allOf(isVampire(), isTitled()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.confiscation("102271"));
 
         add(cards, CardBuilder.create("100410")
                 .name("Consanguineous Boon")
@@ -386,13 +350,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100411")
-                .name("Consanguineous Condemnation")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.consanguineousCondemnation("100411"));
 
         add(cards, CardBuilder.create("100414")
                 .name("Conservative Agitation")
@@ -407,13 +365,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(), hasAtLeastActivePlayers(2)))));
 
-        add(cards, CardBuilder.create("100431")
-                .name("Corruption's Purge")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR, Title.PRINCE))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.corruptionsPurge("100431"));
 
         add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100451", "Amsterdam", "Ventrue antitribu"));
         add(cards, PoliticalCardFactories.crusadeAragon("100452"));
@@ -470,13 +422,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(), existsViewMatching(isLocationPermanent())))));
 
-        add(cards, CardBuilder.create("100564")
-                .name("Diversity")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.diversity("100564"));
 
         add(cards, CardBuilder.create("100569")
                 .name("Dogs of War")
@@ -523,21 +469,9 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireOfSect(Sect.SABBAT))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100671")
-                .name("Exclusion Principle")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.exclusionPrinciple("100671"));
 
-        add(cards, CardBuilder.create("100672")
-                .name("Excommunication")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.excommunication("100672"));
 
         add(cards, CardBuilder.create("102276")
                 .name("Expulsion")
@@ -575,34 +509,11 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireWithTitle(Title.PRIMOGEN, Title.PRINCE))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100700")
-                .name("Fanfare for Elysium")
-                .type("Political Action")
-                .disciplines("mel")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWith("mel"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWithSuperior("mel"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.fanfareForElysium("100700"));
 
-        add(cards, CardBuilder.create("100732")
-                .name("Finding the Path")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.findingThePath("100732"));
 
-        add(cards, CardBuilder.create("100736")
-                .name("Firebrand")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.ANARCH))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.firebrand("100736"));
 
         add(cards, CardBuilder.create("100737")
                 .name("First Tradition: The Masquerade")
@@ -630,13 +541,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100881")
-                .name("Hand Intervention")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(allOf(vampireOfSect(Sect.SABBAT), isTitled()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.handIntervention("100881"));
 
         add(cards, CardBuilder.create("100922")
                 .name("Hiding in the Open")
@@ -665,13 +570,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireOfClan("Ventrue"))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100933")
-                .name("Honor the Elders")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.honorTheElders("100933"));
 
         add(cards, CardBuilder.create("100960")
                 .name("Imperator")
@@ -707,13 +606,7 @@ final class StandardCardsPoliticalActions {
     }
 
     private static void registerPart3(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("101031")
-                .name("Justicar Retribution")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.justicarRetribution("101031"));
 
         add(cards, CardBuilder.create("101052")
                 .name("Kindred Restructure")
@@ -768,29 +661,11 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101109")
-                .name("Lily Prelude")
-                .type("Political Action")
-                .disciplines("mel")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWith("mel"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWithSuperior("mel"))
-                        .usable(readyWithBlood(1))));
+        add(cards, PoliticalWave13Factories.lilyPrelude("101109"));
 
         add(cards, PoliticalCardFactories.clanJusticar("101154", "Malkavian"));
 
-        add(cards, CardBuilder.create("101167")
-                .name("Mark of the Damned")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.markOfTheDamned("101167"));
 
         add(cards, CardBuilder.create("101184")
                 .name("Masquerade Enforcement")
@@ -808,14 +683,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101260")
-                .name("My Kin Against the World")
-                .type("Political Action")
-                .bloodCost("X")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.myKinAgainstTheWorld("101260"));
 
         add(cards, CardBuilder.create("101266")
                 .name("National Guard Support")
@@ -894,13 +762,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
                         .usable(allOf(isReadyAndUnlocked(), existsOtherPlayerWithMorePool()))));
 
-        add(cards, CardBuilder.create("101377")
-                .name("Patsy")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWithTitle(Title.BARON))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.patsy("101377"));
 
         add(cards, CardBuilder.create("101380")
                 .name("Peace Treaty")
@@ -910,21 +772,9 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101390")
-                .name("Permanent Vacation")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.permanentVacation("101390"));
 
-        add(cards, CardBuilder.create("101391")
-                .name("Perpetual Care")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.perpetualCare("101391"));
 
         add(cards, CardBuilder.create("101393")
                 .name("Persona Non Grata")
@@ -942,13 +792,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101417")
-                .name("Political Stranglehold")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.politicalStranglehold("101417"));
 
         add(cards, PoliticalCardFactories.praxisSeizure("101447", "Amsterdam"));
         add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101448", "Athens", "Tremere"));
@@ -989,15 +833,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101499")
-                .name("Protect Thine Own")
-                .type("Political Action")
-                .bloodCost(1)
-                .banned()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR))
-                        .usable(readyWithBlood(1))));
+        add(cards, PoliticalWave13Factories.protectThineOwn("101499"));
 
         add(cards, CardBuilder.create("101514")
                 .name("Public Vilification")
@@ -1007,13 +843,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(allOf(vampireOfSect(Sect.SABBAT), isTitled()))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101535")
-                .name("Rabble Razing")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.rabbleRazing("101535"));
 
         add(cards, CardBuilder.create("102303")
                 .name("Raising the Portcullis")
@@ -1080,13 +910,7 @@ final class StandardCardsPoliticalActions {
                         .usable(allOf(readyWithBlood(2), hasAtLeastActivePlayers(3)))
                         .usable(StandardGameActions.handProviderUsable())));
 
-        add(cards, CardBuilder.create("101583")
-                .name("Regaining the Upper Hand")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.regainingTheUpperHand("101583"));
 
         add(cards, CardBuilder.create("101590")
                 .name("Reinforcements")
@@ -1163,29 +987,11 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101671")
-                .name("Sacrifice")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(allOf(vampireOfSect(Sect.SABBAT), hasMinCapacity(8)))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.sacrifice("101671"));
 
-        add(cards, CardBuilder.create("101695")
-                .name("Scourge")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(allOf(isVampire(), isTitled()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.scourge("101695"));
 
-        add(cards, CardBuilder.create("101699")
-                .name("Screw the Masquerade!")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.screwTheMasquerade("101699"));
 
         add(cards, CardBuilder.create("101723")
                 .name("Seraph")
@@ -1211,13 +1017,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireWithTitle(Title.BARON))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101952")
-                .name("Templar")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(allOf(vampireOfSect(Sect.SABBAT), isTitled()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.templar("101952"));
 
         add(cards, CardBuilder.create("100623")
                 .name("The Eldest Command Undeath")
@@ -1228,13 +1028,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireOfSect(Sect.LAIBON))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100731")
-                .name("The Final Nights")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.theFinalNights("100731"));
 
         add(cards, CardBuilder.create("101192")
                 .name("The Meddling of Semsith")
@@ -1246,55 +1040,19 @@ final class StandardCardsPoliticalActions {
     }
 
     private static void registerPart5(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("101379")
-                .name("The Peace of Khetamon")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.thePeaceOfKhetamon("101379"));
 
-        add(cards, CardBuilder.create("101709")
-                .name("The Secret Must Be Kept")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.LAIBON))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.theSecretMustBeKept("101709"));
 
-        add(cards, CardBuilder.create("101986")
-                .name("Tithings")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(allOf(vampireOfSect(Sect.SABBAT), hasMinCapacity(7)))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.tithings("101986"));
 
         add(cards, PoliticalCardFactories.clanJusticar("101990", "Toreador"));
 
-        add(cards, CardBuilder.create("102004")
-                .name("Tradition Upheld")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR, Title.PRINCE))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.traditionUpheld("102004"));
 
-        add(cards, CardBuilder.create("102010")
-                .name("Transfer of Power")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.transferOfPower("102010"));
 
-        add(cards, CardBuilder.create("102019")
-                .name("Treaty of Tyre Enforced")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.treatyOfTyreEnforced("102019"));
 
         add(cards, PoliticalCardFactories.clanJusticar("102021", "Tremere"));
 
@@ -1314,15 +1072,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(allOf(isVampire(), isTitled(), not(isRedList())))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("102099")
-                .name("Veles' Hunt")
-                .type("Political Action")
-                .clan("Gangrel")
-                .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfClan("Gangrel"))
-                        .usable(readyWithPool(3))));
+        add(cards, PoliticalWave13Factories.velesHunt("102099"));
 
         add(cards, PoliticalCardFactories.clanJusticar("102111", "Ventrue"));
 
@@ -1385,30 +1135,11 @@ final class StandardCardsPoliticalActions {
                         .usable(readyWithPool(1))
                         .usable(providerInPlay())));
 
-        add(cards, CardBuilder.create("102148")
-                .name("Warrant")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.warrant("102148"));
 
-        add(cards, CardBuilder.create("102157")
-                .name("Watchtower: Greatest Fall")
-                .type("Political Action")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(allOf(isVampire(), isSeraph()))
-                        .usable(readyWithPool(1))));
+        add(cards, PoliticalWave13Factories.watchtowerGreatestFall("102157"));
 
-        add(cards, CardBuilder.create("102195")
-                .name("Wrath of the Inner Circle")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireWithTitle(Title.INNER_CIRCLE))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalWave13Factories.wrathOfTheInnerCircle("102195"));
 
         add(cards, CardBuilder.create("102200")
                 .name("Year of Fortune")

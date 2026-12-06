@@ -12,6 +12,7 @@ import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.MasterCardFactories;
+import net.vekn.vtes.effects.MasterWave12Factories;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.ReferendumDefinition;
@@ -124,23 +125,11 @@ final class StandardCardsMastersPart1 {
                                                                                 game.getView(actionView.mandatoryId(
                                                                                                 Attributes.TARGET_MINION))))));
 
-                add(cards, CardBuilder.create("100019")
-                                .name("Acquired Ventrue Assets")
-                                .type("Master")
-                                .clan("Giovanni")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Giovanni"))));
+                add(cards, MasterWave12Factories.acquiredVentrueAssets("100019"));
 
                 add(cards, MasterCardFactories.agentOfPower("100025"));
 
-                add(cards, CardBuilder.create("100026")
-                                .name("Aggressive Tactics")
-                                .type("Master")
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
+                add(cards, MasterWave12Factories.aggressiveTactics("100026"));
 
                 add(cards, CardBuilder.create("100035")
                                 .name("Al's Army Apparatus")
@@ -572,12 +561,7 @@ final class StandardCardsMastersPart1 {
                                                                         StandardGameActions.gainBloodCapped(target, 1);
                                                                 }))));
 
-                add(cards, CardBuilder.create("100082")
-                                .name("Arcanum Chapterhouse, Alexandria")
-                                .type("Master")
-                                .location()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave12Factories.arcanumChapterhouseAlexandria("100082"));
 
                 add(cards, CardBuilder.create("100085")
                                 .name("Archon Investigation")
@@ -969,11 +953,7 @@ final class StandardCardsMastersPart1 {
                                                 .masterOutOfTurn()
                                                 .usable(canPayPool(1))));
 
-                add(cards, CardBuilder.create("100181")
-                                .name("Blessed Resilience")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave12Factories.blessedResilience("100181"));
 
                 add(cards, CardBuilder.create("100184")
                                 .name("Blessing of the Beast")
@@ -1096,16 +1076,7 @@ final class StandardCardsMastersPart1 {
                                                 .master()
                                                 .usable(controlsReadyVampireOfSect(Sect.ANARCH))));
 
-                add(cards, CardBuilder.create("100221")
-                                .name("Blooding by the Code")
-                                .type("Master")
-                                .clan("Salubri antitribu")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(
-                                                                canPayPool(1),
-                                                                controlsReadyClan("Salubri antitribu")))));
+                add(cards, MasterWave12Factories.bloodingByTheCode("100221"));
 
                 add(cards, CardBuilder.create("100242")
                                 .name("Bounty")
@@ -1655,13 +1626,7 @@ final class StandardCardsMastersPart1 {
         }
 
         private static void registerPart3(Map<String, Card> cards) {
-                add(cards, CardBuilder.create("100347")
-                                .name("Church of the Order of St. Blaise")
-                                .type("Master")
-                                .location()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyVampireOfSect(Sect.SABBAT))));
+                add(cards, MasterWave12Factories.churchOfTheOrderOfStBlaise("100347"));
 
                 add(cards, CardBuilder.create("100351")
                                 .name("City Gangrel Connections")
@@ -1730,17 +1695,7 @@ final class StandardCardsMastersPart1 {
                                                                 canPayPool(2),
                                                                 controlsReadyClan("Salubri antitribu")))));
 
-                add(cards, CardBuilder.create("100383")
-                                .name("Command Performance")
-                                .type("Master")
-                                .clan("Daughter of Cacophony")
-                                .poolCost(2)
-                                .burnOption()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(
-                                                                canPayPool(2),
-                                                                controlsReadyClan("Daughter of Cacophony")))));
+                add(cards, MasterWave12Factories.commandPerformance("100383"));
 
                 add(cards, CardBuilder.create("100385")
                                 .name("Communal Haven: Cathedral")
@@ -2477,16 +2432,7 @@ final class StandardCardsMastersPart1 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()));
 
-                add(cards, CardBuilder.create("100646")
-                                .name("Ennoia's Theater")
-                                .type("Master")
-                                .location()
-                                .clan("Gangrel / Gangrel antitribu")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsMinionMatching(
-                                                                allOf(isReady(), hasAnyClan("Gangrel",
-                                                                                "Gangrel antitribu"))))));
+                add(cards, MasterWave12Factories.ennoiasTheater("100646"));
 
                 add(cards, CardBuilder.create("100654")
                                 .name("Ephor")
@@ -2497,12 +2443,7 @@ final class StandardCardsMastersPart1 {
                                                 .master()
                                                 .usable(allOf(canPayPool(1), controlsReadyClan("Ventrue")))));
 
-                add(cards, CardBuilder.create("100662")
-                                .name("Esgrima")
-                                .type("Master")
-                                .trifle()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave12Factories.esgrima("100662"));
 
                 add(cards, CardBuilder.create("100676")
                                 .name("Extremis Boon")
@@ -2855,13 +2796,7 @@ final class StandardCardsMastersPart1 {
                                                                                         game.reconcile();
                                                                                 })))));
 
-                add(cards, CardBuilder.create("100793")
-                                .name("From a Sinking Ship")
-                                .type("Master")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(1))));
+                add(cards, MasterWave12Factories.fromASinkingShip("100793"));
 
                 add(cards, CardBuilder.create("100794")
                                 .name("Frontal Assault")

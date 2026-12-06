@@ -179,7 +179,8 @@ class P2CardsBatch1Test {
         MinionView alicePol = addVampire(t, t.alice(), 5, 5, Map.of(), "Toreador", Region.READY);
         t.playCardAction(t.alice(), polCard, 0, alicePol)
                 .playCardAction(t.alice(), scorn, 0, alicePol)
-                .resolveCurrentActionUnblocked();
+                .resolveCurrentActionUnblocked()
+                .provideArg(t.alice(), Attributes.CLAN, "Brujah");
 
         ReferendumView ref = t.advanceReferendumTo(ReferendumState.POLLING);
         t.passReferendumImpulse(t.alice());
@@ -312,7 +313,8 @@ class P2CardsBatch1Test {
         CardView polCard = t.spawnHandCard(t.alice(), "100411");
         t.enterMinionPhase(t.alice())
                 .playCardAction(t.alice(), polCard, 0, caller)
-                .resolveCurrentActionUnblocked();
+                .resolveCurrentActionUnblocked()
+                .provideArg(t.alice(), Attributes.CLAN, "Brujah");
 
         ReferendumView ref = t.advanceReferendumTo(ReferendumState.POLLING);
         t.playAction(t.alice(), "102109:use", t.alice(), hq, Arg.of(Attributes.VOTE_SIDE, VoteSide.FOR.name()));
