@@ -40,7 +40,7 @@
 
         <!-- Test Library Versions -->
         <junit.version>5.13.4</junit.version>
-        <mockito.version>5.21.0</mockito.version>
+        <mockito.version>5.25.0</mockito.version>
         <assertj.version>3.27.7</assertj.version>
 
         <!-- Maven Plugin Versions -->
