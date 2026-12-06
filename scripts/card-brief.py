@@ -199,6 +199,7 @@ def _load_vanilla_crypt_ids() -> set[str]:
         r"Seraph\.?",
         r"Blood Cursed\.?",
         r"Flight\s*\[FLIGHT\]\.?",
+        r"[+-]\d+\s+(?:bleed|strength|stealth|intercept)\.?",
         r"Merged\.?",
         r"Advanced,[^.]*cannot be played[^.]*\.",
         r"Once per game[^.]*merge[^.]*\.",
@@ -209,7 +210,7 @@ def _load_vanilla_crypt_ids() -> set[str]:
         txt = re.sub(r"\s+", " ", (card.get("text") or "").strip())
         rem = re.sub(
             r"^(Camarilla|Sabbat|Independent|Anarch|Laibon)"
-            r"(\s+(prince|archbishop|justicar|cardinal|primogen|priscus|baron|magaji|regent|inner circle|bishop|templar)(\s+of\s+[^.:]+)?)?[:.]\s*",
+            r"(\s+(?:[A-Za-z' ]{2,20}\s+)?(prince|archbishop|justicar|cardinal|primogen|priscus|baron|magaji|regent|inner circle|bishop|templar)(\s+of\s+[^.:]+)?)?[:.]\s*",
             "",
             txt,
             flags=re.I,

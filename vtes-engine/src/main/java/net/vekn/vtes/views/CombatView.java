@@ -1805,6 +1805,11 @@ public class CombatView extends View {
                 return DamageType.AGGRAVATED;
             }
         }
+        View minion = game().views().filter(v -> minionId.equals(v.id())).findFirst().orElse(null);
+        if (minion != null && !minion.isContested()
+                && minion.booleanValue(Attributes.AGGRAVATED_HAND_DAMAGE, false).value()) {
+            return DamageType.AGGRAVATED;
+        }
         return DamageType.NORMAL;
     }
 

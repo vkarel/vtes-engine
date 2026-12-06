@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -194,7 +195,10 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(7)
                 .group(7)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani AUS DOM FOR"));
+                .disciplines("ani AUS DOM FOR")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "201781", "Barachiel: Enter Combat with Minion", 0, 0,
+                        (actor, target) -> isMinion().test(actor.game(), target))));
 
         add(cards, CardBuilder.create("201625")
                 .name("Carmelita Neillson (G7)")

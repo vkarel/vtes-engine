@@ -6,6 +6,8 @@ import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.VampireAbilityFactories;
+import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.ReferendumState;
@@ -714,7 +716,9 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.LAIBON)
                 .title(Title.MAGAJI)
-                .disciplines("ani AUS CEL DOM POT THA"));
+                .disciplines("ani AUS CEL DOM POT THA")
+                .gameAction(VampireAbilityFactories.burnBloodForIntercept(
+                        "200262", "Cesewayo", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("200267")
                 .name("Charlie Tyne (G4)")
@@ -2609,7 +2613,9 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(1)
                 .group(4)
                 .sect(Sect.SABBAT)
-                .disciplines("obt"));
+                .disciplines("obt")
+                .providedGameAction(VampireAbilityFactories.othersCanEnterCombatAction(
+                        "200918", "Margarite", "Tzimisce")));
 
         add(cards, CardBuilder.create("200921")
                 .name("Marguerite Foccart (G4 ADV)")
@@ -2790,7 +2796,8 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(8)
                 .group(4)
                 .sect(Sect.SABBAT)
-                .disciplines("ani for CEL OBF PRO"));
+                .disciplines("ani for CEL OBF PRO")
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("201002", "cel", false)));
 
         add(cards, CardBuilder.create("201005")
                 .name("Monique Kim (G4)")
@@ -2828,7 +2835,9 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(6)
                 .group(4)
                 .sect(Sect.SABBAT)
-                .disciplines("cel vic OBF PRO"));
+                .disciplines("cel vic OBF PRO")
+                .gameAction(VampireAbilityFactories.burnBloodForStealth(
+                        "201012", "Morrow the Sage", 2, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("201013")
                 .name("Mosfair (G4)")
@@ -3138,7 +3147,8 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("cel dom MYT OBT"));
+                .disciplines("cel dom MYT OBT")
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("201081", "myt", false)));
 
         add(cards, CardBuilder.create("201082")
                 .name("Onaedo (G4)")
@@ -4165,7 +4175,9 @@ final class StandardCardsVampiresGroup4 {
                 .group(4)
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
-                .disciplines("obt DOM POT"));
+                .disciplines("obt DOM POT")
+                .gameAction(VampireAbilityFactories.burnBloodForBleed(
+                        "201452", "Virginie, Prodigy", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("201463")
                 .name("Wamukota (G4)")

@@ -12,6 +12,8 @@ import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.VampireAbilityFactories;
+import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatStep;
@@ -1031,7 +1033,11 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(8)
                 .group(3)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel for OBF POT SER"));
+                .disciplines("cel for OBF POT SER")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "200526", "Glycon: Enter Combat with Locked Minion", 0, 0,
+                        (actor, target) -> isMinion().test(actor.game(), target)
+                                && isLocked().test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200532")
                 .name("Gracis Nostinus (G3)")
@@ -1146,7 +1152,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(6)
                 .group(3)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("vic ANI PRO"));
+                .disciplines("vic ANI PRO")
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("200606", "pro", false)));
 
         add(cards, CardBuilder.create("200608")
                 .name("Hrothulf (G3)")
@@ -2062,7 +2069,9 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(5)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus obf DEM"));
+                .disciplines("aus obf DEM")
+                .gameAction(VampireAbilityFactories.burnBloodForIntercept(
+                        "201111", "Persia", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("201125")
                 .name("Pieter van Dorn (G3)")
@@ -2540,7 +2549,8 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("Dublin")
-                .disciplines("dem ANI FOR PRE PRO"));
+                .disciplines("dem ANI FOR PRE PRO")
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("201407", "for", true)));
 
         add(cards, CardBuilder.create("201408")
                 .name("Uncle George (G3)")

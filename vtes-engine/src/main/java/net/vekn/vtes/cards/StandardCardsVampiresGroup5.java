@@ -11,6 +11,8 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.VampireAbilityFactories;
+import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -29,9 +31,12 @@ import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.allOf;
+import static net.vekn.vtes.cards.CardRequirements.hasClan;
+import static net.vekn.vtes.cards.CardRequirements.hasSect;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
 import static net.vekn.vtes.cards.CardRequirements.inWindow;
 import static net.vekn.vtes.cards.CardRequirements.isLocked;
+import static net.vekn.vtes.cards.CardRequirements.isMinion;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReady;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
@@ -155,7 +160,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(5)
                 .group(5)
                 .sect(Sect.SABBAT)
-                .disciplines("cel for obf PRO"));
+                .disciplines("cel for obf PRO")
+                .gameAction(VampireAbilityFactories.burnBloodForIntercept(
+                        "200047", "Alex Camille", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("200048")
                 .name("Alex Wilkins (G5)")
@@ -434,7 +441,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("DOM OBT POT"));
+                .disciplines("DOM OBT POT")
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("200160", "obt", false)));
 
         add(cards, CardBuilder.create("200163")
                 .name("Bakr (G5)")
@@ -444,7 +452,10 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("dem pro CEL OBF QUI")
-                .bloodCursed());
+                .bloodCursed()
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "200163", "Bakr: Enter Combat (+1 Stealth, Cost 1 Blood)", 1, 1,
+                        (actor, target) -> isMinion().test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200169")
                 .name("Baroque (G5)")
@@ -453,7 +464,14 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus for obf NEC THN"));
+                .disciplines("aus for obf NEC THN")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "200169", "Baroque: Enter Combat with Younger Non-Giovanni/Nosferatu", 0, 0,
+                        (actor, target) -> isVampire().test(actor.game(), target)
+                                && target.integerValue(Attributes.CAPACITY, 0).value()
+                                        < actor.integerValue(Attributes.CAPACITY, 0).value()
+                                && !hasClan("Giovanni").test(actor.game(), target)
+                                && !hasClan("Nosferatu").test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200186")
                 .name("Bela (G5)")
@@ -895,7 +913,12 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(3)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("pot pro"));
+                .disciplines("pot pro")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "200463", "Fergus Alexander: Enter Combat with Locked Sabbat Vampire", 0, 0,
+                        (actor, target) -> isVampire().test(actor.game(), target)
+                                && isLocked().test(actor.game(), target)
+                                && hasSect(Sect.SABBAT).test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200482")
                 .name("Freddy Gage (G5)")
@@ -1667,7 +1690,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .disciplines("dem ANI CEL OBF QUI")
-                .blackHand());
+                .blackHand()
+                .attributeEffect(VampireAbilityFactories.aggravatedHandDamage()));
 
         add(cards, CardBuilder.create("201070")
                 .name("Obaluaye (G5)")
@@ -1765,7 +1789,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(5)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani chi for obt"));
+                .disciplines("ani chi for obt")
+                .gameAction(VampireAbilityFactories.burnBloodForBleed(
+                        "201093", "Papa Legba", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("201099")
                 .name("Paul Calderone (G5)")

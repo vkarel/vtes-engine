@@ -833,4 +833,6 @@ public interface Attributes {
     String MERGED_ENTITY_ID = "mergedEntityId";
     /** Optional UUID on {@code GameActionView} referencing the vampire eligible to receive a Red List Trophy card. */
     String RED_LIST_TROPHY_TARGET = "redListTrophyTarget";
+    /** Boolean attribute effect indicating that a minion's innate hand strikes deal aggravated damage. */
+    String AGGRAVATED_HAND_DAMAGE = "aggravatedHandDamage";
 }

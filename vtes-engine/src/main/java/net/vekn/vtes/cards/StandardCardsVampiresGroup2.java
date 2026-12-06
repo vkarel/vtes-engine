@@ -9,6 +9,8 @@ import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.VampireAbilityFactories;
+import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
@@ -110,7 +112,9 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(6)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani aus ser PRE"));
+                .disciplines("ani aus ser PRE")
+                .gameAction(VampireAbilityFactories.burnBloodForIntercept(
+                        "200029", "Aisha", 1, 1, UsageLimit.ONCE_PER_TURN)));
 
         add(cards, CardBuilder.create("200031")
                 .name("Aisling Sturbridge (G2)")
@@ -227,7 +231,11 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
-                .disciplines("CEL POT PRE"));
+                .disciplines("CEL POT PRE")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "200071", "Amelia: Enter Combat with Cap <= 3 Vampire (+1 Stealth)", 1, 0,
+                        (actor, target) -> isVampire().test(actor.game(), target)
+                                && target.integerValue(Attributes.CAPACITY, 0).value() <= 3)));
 
         add(cards, CardBuilder.create("200074")
                 .name("Amisa (G2)")
@@ -311,7 +319,11 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(4)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("ani chi pro"));
+                .disciplines("ani chi pro")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "200098", "Anka: Enter Combat with Lasombra", 0, 0,
+                        (actor, target) -> isVampire().test(actor.game(), target)
+                                && hasClan("Lasombra").test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200100")
                 .name("Ankla Hotep (G2)")
@@ -1028,7 +1040,12 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
-                .disciplines("aus CEL OBF PRO"));
+                .disciplines("aus CEL OBF PRO")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "200416", "Ellen Fence: Enter Combat with Locked Predator/Prey Minion", 0, 0,
+                        (actor, target) -> isMinion().test(actor.game(), target)
+                                && isLocked().test(actor.game(), target)
+                                && VampireAbilityFactories.isControlledByPredatorOrPrey(actor, target))));
 
         add(cards, CardBuilder.create("200426")
                 .name("Enzo Giovanni, Pentex Board of Directors (G2 ADV)")
@@ -1209,7 +1226,9 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("New York")
-                .disciplines("pro DOM OBT POT PRE"));
+                .disciplines("pro DOM OBT POT PRE")
+                .gameAction(VampireAbilityFactories.burnBloodForBleed(
+                        "200476", "Francisco Domingo de Polonia", 1, 1, UsageLimit.ONCE_PER_TURN)));
 
         add(cards, CardBuilder.create("200477")
                 .name("Franciscus (G2)")
@@ -1562,7 +1581,9 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(1)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("pro"));
+                .disciplines("pro")
+                .providedGameAction(VampireAbilityFactories.othersCanEnterCombatAction(
+                        "200609", "Huang, Blood Cultist", "Gangrel antitribu")));
 
         add(cards, CardBuilder.create("200610")
                 .name("Hugo (G2)")
@@ -2260,7 +2281,9 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("dem for pot SAN")
-                .sterile());
+                .sterile()
+                .gameAction(VampireAbilityFactories.burnBloodForIntercept(
+                        "200814", "Larry", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("200817")
                 .name("Laurent de Valois (G2)")
@@ -3537,7 +3560,9 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(6)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("nec pot pre DOM"));
+                .disciplines("nec pot pre DOM")
+                .gameAction(VampireAbilityFactories.burnBloodForVote(
+                        "201314", "Stefano Giovanni", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("201319")
                 .name("Stravinsky (G2)")
@@ -3746,7 +3771,8 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
                 .disciplines("dom pot CEL OBF QUI")
-                .bloodCursed());
+                .bloodCursed()
+                .attributeEffect(VampireAbilityFactories.aggravatedHandDamage()));
 
         add(cards, CardBuilder.create("201367")
                 .name("Thomas Steed, The Angry (G2)")

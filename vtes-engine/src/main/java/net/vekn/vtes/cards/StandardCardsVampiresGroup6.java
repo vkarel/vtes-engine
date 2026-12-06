@@ -19,6 +19,8 @@ import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.effects.VampireAbilityFactories;
+import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.enums.ActionKind;
@@ -436,7 +438,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("AUS FOR NEC SER THA"));
+                .disciplines("AUS FOR NEC SER THA")
+                .costModifier(VampireAbilityFactories.clanAuraDisciplineCostMinusOne(
+                        "200093", "Harbinger of Skulls", "nec")));
 
         add(cards, CardBuilder.create("201657")
                 .name("Anita Wainwright (G6)")
@@ -963,7 +967,10 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Constanza")
-                .disciplines("for DOM OBL POT"));
+                .disciplines("for DOM OBL POT")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "201729", "Dafina Hanganu: Enter Combat with Minion", 0, 0,
+                        (actor, target) -> isMinion().test(actor.game(), target))));
 
         add(cards, CardBuilder.create("201747")
                 .name("Damian (G6)")
@@ -1770,7 +1777,13 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("nec")
-                .scarce());
+                .scarce()
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "200728", "Jozz: Enter Combat with Ally or Cap <= 2x Vampire", 0, 0,
+                        (actor, target) -> isAlly().test(actor.game(), target)
+                                || (isVampire().test(actor.game(), target)
+                                        && target.integerValue(Attributes.CAPACITY, 0).value()
+                                                <= 2 * actor.integerValue(Attributes.CAPACITY, 0).value()))));
 
         add(cards, CardBuilder.create("201758")
                 .name("J\u00fcrgen, The Libertine (G6)")
@@ -2748,7 +2761,11 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani DOM OBF POT"));
+                .disciplines("ani DOM OBF POT")
+                .gameAction(VampireAbilityFactories.enterCombatAction(
+                        "201632", "Nathaniel Bordruff: Enter Combat with Locked Vampire", 0, 0,
+                        (actor, target) -> isVampire().test(actor.game(), target)
+                                && isLocked().test(actor.game(), target))));
 
         add(cards, CardBuilder.create("201607")
                 .name("Nayarana (G6)")
@@ -3606,7 +3623,9 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("AUS")
-                .scarce());
+                .scarce()
+                .gameAction(VampireAbilityFactories.burnBloodForStealth(
+                        "201433", "Veejay Vinod", 2, 1, UsageLimit.ONCE_PER_ACTION)));
     }
 
     private static void registerPart5(Map<String, Card> cards) {

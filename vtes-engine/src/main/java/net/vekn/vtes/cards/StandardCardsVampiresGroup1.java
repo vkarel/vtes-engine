@@ -1,6 +1,8 @@
 package net.vekn.vtes.cards;
 
 import java.util.Map;
+import net.vekn.vtes.effects.VampireAbilityFactories;
+import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
@@ -69,7 +71,9 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("dom pro AUS CEL PRE"));
+                .disciplines("dom pro AUS CEL PRE")
+                .gameAction(VampireAbilityFactories.burnBloodForIntercept(
+                        "200083", "Andreas", 1, 1, UsageLimit.ONCE_PER_TURN)));
 
         add(cards, CardBuilder.create("200088")
                 .name("Angel (G1)")
@@ -176,7 +180,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("obf pot ANI FOR PRO"));
+                .disciplines("obf pot ANI FOR PRO")
+                .attributeEffect(VampireAbilityFactories.aggravatedHandDamage()));
 
         add(cards, CardBuilder.create("200178")
                 .name("Bear Paw (G1)")
@@ -387,7 +392,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("ani dom pro CEL POT PRE"));
+                .disciplines("ani dom pro CEL POT PRE")
+                .combatEffect(VampireAbilityFactories.oncePerCombatBloodManeuver("200362", 1)));
 
         add(cards, CardBuilder.create("200368")
                 .name("Dorian Strack (G1)")
@@ -530,7 +536,8 @@ final class StandardCardsVampiresGroup1 {
                 .capacity(7)
                 .group(1)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus for pro ANI"));
+                .disciplines("aus for pro ANI")
+                .gameAction(VampireAbilityFactories.discardPhaseBurnBloodToUnlock("200548", "Gunther", 1)));
 
         add(cards, CardBuilder.create("200577")
                 .name("Hasina Kesi (G1)")
@@ -733,7 +740,8 @@ final class StandardCardsVampiresGroup1 {
                 .group(1)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("ani for DOM OBF POT"));
+                .disciplines("ani for DOM OBF POT")
+                .gameAction(VampireAbilityFactories.oncePerCombatBloodPress("200945", "Marty Lechtansi", 1)));
 
         add(cards, CardBuilder.create("200951")
                 .name("Masika (G1 ADV)")
