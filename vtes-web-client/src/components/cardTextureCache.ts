@@ -64,7 +64,7 @@ export function loadCardTexture(url: string): Promise<Texture | null> {
   const promise = (async (): Promise<Texture | null> => {
     let resolved: Texture | null = null;
     try {
-      const loaded = await Assets.load<Texture>({ src: url, loadParser: 'loadTextures' });
+      const loaded = await Assets.load<Texture>({ src: url, parser: 'loadTextures' });
       if (loaded instanceof Texture && !loaded.destroyed) {
         resolved = loaded;
       }
