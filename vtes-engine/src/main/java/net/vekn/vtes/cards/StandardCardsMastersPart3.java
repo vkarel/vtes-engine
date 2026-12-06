@@ -9,6 +9,7 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.MasterCardFactories;
 import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
@@ -140,12 +141,7 @@ final class StandardCardsMastersPart3 {
                                                                         }
                                                                 }))));
 
-                add(cards, CardBuilder.create("101719")
-                                .name("Sense Vibrations")
-                                .type("Master")
-                                .trifle()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.senseVibrations("101719"));
 
                 add(cards, CardBuilder.create("101726")
                                 .name("Sermon of Caine")
@@ -207,14 +203,7 @@ final class StandardCardsMastersPart3 {
                                                                                                 Title.CARDINAL,
                                                                                                 Title.REGENT))))));
 
-                add(cards, CardBuilder.create("101769")
-                                .name("Short-Term Investment")
-                                .type("Master")
-                                .investment()
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(1))));
+                add(cards, MasterCardFactories.shortTermInvestment("101769"));
 
                 add(cards, CardBuilder.create("101780")
                                 .name("Sight Beyond Sight")
@@ -495,13 +484,7 @@ final class StandardCardsMastersPart3 {
                                                                 canPayPool(2),
                                                                 controlsReadyClan("Tremere antitribu")))));
 
-                add(cards, CardBuilder.create("101855")
-                                .name("Spontaneous Power")
-                                .type("Master")
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
+                add(cards, MasterCardFactories.spontaneousPower("101855"));
 
                 add(cards, CardBuilder.create("101862")
                                 .name("Static Virtue")
@@ -585,13 +568,7 @@ final class StandardCardsMastersPart3 {
                                                 .master()
                                                 .usable(controlsReadyClan("Ravnos"))));
 
-                add(cards, CardBuilder.create("101917")
-                                .name("Swiss Cut")
-                                .type("Master")
-                                .clan("Giovanni")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Giovanni"))));
+                add(cards, MasterCardFactories.swissCut("101917"));
 
                 add(cards, CardBuilder.create("101924")
                                 .name("Tabriz Assembly")
@@ -1135,32 +1112,14 @@ final class StandardCardsMastersPart3 {
                                 .gameAction(StandardGameActions.locationPlay(2, null))
                                 .providedGameAction(StandardGameActions.parthenonExtraMaster()));
 
-                add(cards, CardBuilder.create("101358")
-                                .name("The Path of Blood")
-                                .type("Master")
-                                .clan("Banu Haqim")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Banu Haqim")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101358", "The Path of Blood", "Banu Haqim", "qui", false));
 
-                add(cards, CardBuilder.create("101359")
-                                .name("The Path of Bone")
-                                .type("Master")
-                                .clan("Giovanni")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Giovanni")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101359", "The Path of Bone", "Giovanni", "nec", false));
 
-                add(cards, CardBuilder.create("101362")
-                                .name("The Path of Harmony")
-                                .type("Master")
-                                .clan("Ahrimane")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ahrimane")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101362", "The Path of Harmony", "Ahrimane", "spi", false));
 
                 add(cards, CardBuilder.create("101363")
                                 .name("The Path of Lilith")
@@ -1168,52 +1127,20 @@ final class StandardCardsMastersPart3 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("101364")
-                                .name("The Path of Metamorphosis")
-                                .type("Master")
-                                .clan("Tzimisce")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Tzimisce")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101364", "The Path of Metamorphosis", "Tzimisce", "vic", false));
 
-                add(cards, CardBuilder.create("101365")
-                                .name("The Path of Night")
-                                .type("Master")
-                                .clan("Lasombra")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Lasombra")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101365", "The Path of Night", "Lasombra", "obt", false));
 
-                add(cards, CardBuilder.create("101366")
-                                .name("The Path of Paradox")
-                                .type("Master")
-                                .clan("Ravnos")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ravnos")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101366", "The Path of Paradox", "Ravnos", "chi", false));
 
-                add(cards, CardBuilder.create("101367")
-                                .name("The Path of Retribution")
-                                .type("Master")
-                                .clan("Salubri antitribu")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(
-                                                        canPayPool(1),
-                                                        controlsReadyClan("Salubri antitribu")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101367", "The Path of Retribution", "Salubri antitribu", "val", false));
 
-                add(cards, CardBuilder.create("101368")
-                                .name("The Path of Service")
-                                .type("Master")
-                                .clan("Gargoyle")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Gargoyle")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101368", "The Path of Service", "Gargoyle", "vis", true));
 
                 add(cards, CardBuilder.create("101369")
                                 .name("The Path of Tears")
@@ -1224,27 +1151,13 @@ final class StandardCardsMastersPart3 {
                                                 .masterOutOfTurn()
                                                 .usable(allOf(canPayPool(1), controlsReadyClan("Salubri")))));
 
-                add(cards, CardBuilder.create("101373")
-                                .name("The Path of Typhon")
-                                .type("Master")
-                                .clan("Ministry")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Ministry")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101373", "The Path of Typhon", "Ministry", "ser", false));
         }
 
         private static void registerPart12(Map<String, Card> cards) {
-                add(cards, CardBuilder.create("101370")
-                                .name("The Path of the Feral Heart")
-                                .type("Master")
-                                .clan("Gangrel antitribu")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(
-                                                        canPayPool(1),
-                                                        controlsReadyClan("Gangrel antitribu")))));
+                add(cards, MasterCardFactories.pathCostReductionMaster(
+                                "101370", "The Path of the Feral Heart", "Gangrel antitribu", "pro", false));
 
                 add(cards, CardBuilder.create("101536")
                                 .name("The Rack")
@@ -1627,33 +1540,13 @@ final class StandardCardsMastersPart3 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("102031")
-                                .name("Trophy: Domain")
-                                .type("Master")
-                                .trophy()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.trophyDomain("102031"));
 
-                add(cards, CardBuilder.create("102032")
-                                .name("Trophy: Hunting Ground")
-                                .type("Master")
-                                .trophy()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.trophyHuntingGround("102032"));
 
-                add(cards, CardBuilder.create("102033")
-                                .name("Trophy: Library")
-                                .type("Master")
-                                .trophy()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.trophyLibrary("102033"));
 
-                add(cards, CardBuilder.create("102034")
-                                .name("Trophy: No Questions")
-                                .type("Master")
-                                .trophy()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.trophyNoQuestions("102034"));
 
                 add(cards, CardBuilder.create("102035")
                                 .name("Trophy: Progeny")
@@ -1670,19 +1563,9 @@ final class StandardCardsMastersPart3 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("102037")
-                                .name("Trophy: Revered")
-                                .type("Master")
-                                .trophy()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.trophyRevered("102037"));
 
-                add(cards, CardBuilder.create("102038")
-                                .name("Trophy: Safe Passage")
-                                .type("Master")
-                                .trophy()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.trophySafePassage("102038"));
 
                 add(cards, CardBuilder.create("102039")
                                 .name("Trophy: Wealth")
@@ -1939,14 +1822,7 @@ final class StandardCardsMastersPart3 {
                                                                                                         side, 3));
                                                                 }))));
 
-                add(cards, CardBuilder.create("102110")
-                                .name("Ventrue Investment")
-                                .type("Master")
-                                .investment()
-                                .clan("Ventrue antitribu")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Ventrue antitribu"))));
+                add(cards, MasterCardFactories.ventrueInvestment("102110"));
 
                 add(cards, CardBuilder.create("102113")
                                 .name("Vessel")

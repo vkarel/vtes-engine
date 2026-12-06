@@ -631,10 +631,16 @@ public class ReferendumView extends View {
                 newCarthageDelta -= 1;
             }
         }
+        int ancestorSpiritBonus = callingMinionId().map(minion.id()::equals).orElse(false)
+                && minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "100061".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                ? 1
+                : 0;
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
-                        + versaillesBonus + carterBonus + newCarthageDelta - nonPathPenalty);
+                        + versaillesBonus + carterBonus + newCarthageDelta + ancestorSpiritBonus - nonPathPenalty);
     }
 
     /**
@@ -993,6 +999,11 @@ public class ReferendumView extends View {
         }
         if (!CardRequirements.isVampire().test(game(), minion)) {
             return true;
+        }
+        if (minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isContested()
+                && "100976".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            return false;
         }
         String allowedRaw = optionalString(Attributes.ALLOWED_VOTER_SECTS).orElse("");
         if (!allowedRaw.isBlank()) {

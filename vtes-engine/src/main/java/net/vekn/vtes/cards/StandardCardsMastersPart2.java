@@ -10,6 +10,7 @@ import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.MasterCardFactories;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
@@ -468,21 +469,7 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("100871")
-                                .name("Gurchon Hall")
-                                .type("Master")
-                                .location()
-                                .poolCost(3)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(
-                                                                canPayPool(3),
-                                                                controlsMinionMatching(
-                                                                                allOf(
-                                                                                                isReady(),
-                                                                                                isVampire(),
-                                                                                                hasAnyTitle(Title.CARDINAL,
-                                                                                                                Title.REGENT)))))));
+                add(cards, MasterCardFactories.gurchonHall("100871"));
 
                 add(cards, CardBuilder.create("100872")
                                 .name("Guru")
@@ -784,11 +771,7 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("100976")
-                                .name("Infamous Warlock")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.infamousWarlock("100976"));
 
                 add(cards, CardBuilder.create("100979")
                                 .name("Infernal Pact")
@@ -849,12 +832,7 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("101000")
-                                .name("Into the Fire")
-                                .type("Master")
-                                .trifle()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.intoTheFire("101000"));
 
                 add(cards, CardBuilder.create("101012")
                                 .name("Ishtarri Warlord")
@@ -941,15 +919,7 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("101060")
-                                .name("Kingston Penitentiary, Ontario")
-                                .type("Master")
-                                .location()
-                                .huntingGround()
-                                .poolCost(4)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(4))));
+                add(cards, MasterCardFactories.kingstonPenitentiary("101060"));
 
                 add(cards, CardBuilder.create("101068")
                                 .name("Kumpania")
@@ -1636,12 +1606,7 @@ final class StandardCardsMastersPart2 {
                                                 .master()
                                                 .usable(canPayPool(2))));
 
-                add(cards, CardBuilder.create("101336")
-                                .name("Out of the Frying Pan")
-                                .type("Master")
-                                .trifle()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.outOfTheFryingPan("101336"));
 
                 add(cards, CardBuilder.create("101341")
                                 .name("Oxford University, England")
@@ -2556,14 +2521,7 @@ final class StandardCardsMastersPart2 {
                                                 .master()
                                                 .usable(canPayPool(2))));
 
-                add(cards, CardBuilder.create("101502")
-                                .name("Protracted Investment")
-                                .type("Master")
-                                .investment()
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
+                add(cards, MasterCardFactories.protractedInvestment("101502"));
 
                 add(cards, CardBuilder.create("101504")
                                 .name("Proxy Kissed")
@@ -2883,8 +2841,14 @@ final class StandardCardsMastersPart2 {
                                                                 StandardGameActions.putPlayedMasterInPlay(game, av,
                                                                                 player);
                                                                 av.provider().ifPresent(
-                                                                                card -> card.set(Attributes.BLOOD,
-                                                                                                2 * x));
+                                                                                card -> {
+                                                                                        card.set(Attributes.BLOOD,
+                                                                                                        2 * x);
+                                                                                        MasterCardFactories
+                                                                                                        .onInvestmentPlayed(
+                                                                                                                        game,
+                                                                                                                        card);
+                                                                                });
                                                                 game.view().appendActionLogDetail(
                                                                                 av.optionalId(Attributes.ACTION_LOG_ID)
                                                                                                 .orElse(null),

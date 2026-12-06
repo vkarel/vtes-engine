@@ -11,6 +11,7 @@ import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.MasterCardFactories;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.ReferendumDefinition;
@@ -131,13 +132,7 @@ final class StandardCardsMastersPart1 {
                                                 .master()
                                                 .usable(controlsReadyClan("Giovanni"))));
 
-                add(cards, CardBuilder.create("100025")
-                                .name("Agent of Power")
-                                .type("Master")
-                                .disciplineMaster()
-                                .trifle()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.agentOfPower("100025"));
 
                 add(cards, CardBuilder.create("100026")
                                 .name("Aggressive Tactics")
@@ -508,11 +503,7 @@ final class StandardCardsMastersPart1 {
                                                                         game.reconcile();
                                                                 }))));
 
-                add(cards, CardBuilder.create("100061")
-                                .name("Ancestor Spirit")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.ancestorSpirit("100061"));
 
                 add(cards, CardBuilder.create("100067")
                                 .name("Angel of Berlin")
@@ -758,13 +749,8 @@ final class StandardCardsMastersPart1 {
                                                 .masterOutOfTurn()
                                                 .usable(controlsReadyClan("Osebo"))));
 
-                add(cards, CardBuilder.create("100143")
-                                .name("Bay and Howl")
-                                .type("Master")
-                                .clan("Gangrel antitribu")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Gangrel antitribu"))));
+                add(cards, MasterCardFactories.clanBloodToUncontrolledMaster(
+                                "100143", "Bay and Howl", "Gangrel antitribu"));
 
                 add(cards, CardBuilder.create("100154")
                                 .name("Bestial Visage")
@@ -1013,14 +999,7 @@ final class StandardCardsMastersPart1 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("100196")
-                                .name("Blood Buff")
-                                .type("Master")
-                                .trifle()
-                                .clan("Blood Brother")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Blood Brother"))));
+                add(cards, MasterCardFactories.bloodBuff("100196"));
 
                 add(cards, CardBuilder.create("100199")
                                 .name("Blood Doll")
@@ -1245,12 +1224,7 @@ final class StandardCardsMastersPart1 {
                                                                 hasPath("Death and the Soul")))))
                                 .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
-                add(cards, CardBuilder.create("100275")
-                                .name("Cadet")
-                                .type("Master")
-                                .trifle()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.cadet("100275"));
 
                 add(cards, CardBuilder.create("100277")
                                 .name("Cairo Int'l Airport")
@@ -1313,11 +1287,7 @@ final class StandardCardsMastersPart1 {
                                                                 allOf(isReady(), isVampire(), hasSect(Sect.ANARCH)))))
                                 .providedGameAction(StandardGameActions.carfaxAbbeyGainBlood()));
 
-                add(cards, CardBuilder.create("100299")
-                                .name("Carnivale")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.carnivale("100299"));
 
                 add(cards, CardBuilder.create("100302")
                                 .name("Carthage Remembered")
@@ -1824,13 +1794,8 @@ final class StandardCardsMastersPart1 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("100421")
-                                .name("Convergence")
-                                .type("Master")
-                                .clan("Pander")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Pander"))));
+                add(cards, MasterCardFactories.clanBloodToUncontrolledMaster(
+                                "100421", "Convergence", "Pander"));
 
                 add(cards, CardBuilder.create("100424")
                                 .name("Coroner's Contact")
@@ -2109,11 +2074,7 @@ final class StandardCardsMastersPart1 {
                                                                                                         2));
                                                                 })))));
 
-                add(cards, CardBuilder.create("100506")
-                                .name("Deal with the Devil")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.dealWithTheDevil("100506"));
 
                 add(cards, CardBuilder.create("100521")
                                 .name("Dementation")
@@ -2645,11 +2606,7 @@ final class StandardCardsMastersPart1 {
                                                 .master()
                                                 .usable(canPayPool(2))));
 
-                add(cards, CardBuilder.create("100721")
-                                .name("Feral Spirit")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterCardFactories.feralSpirit("100721"));
 
                 add(cards, CardBuilder.create("100722")
                                 .name("Ferraille")
@@ -2826,13 +2783,7 @@ final class StandardCardsMastersPart1 {
                                                 isVampire(),
                                                 null)));
 
-                add(cards, CardBuilder.create("100787")
-                                .name("Framing an Ancient Grudge")
-                                .type("Master")
-                                .clan("Ventrue antitribu")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Ventrue antitribu"))));
+                add(cards, MasterCardFactories.framingAnAncientGrudge("100787"));
 
                 add(cards, CardBuilder.create("100791")
                                 .name("Frenzy")

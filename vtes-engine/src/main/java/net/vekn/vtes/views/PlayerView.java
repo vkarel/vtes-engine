@@ -201,10 +201,20 @@ public class PlayerView extends View {
                 .filter(v -> "102126".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .mapToInt(v -> v.optionalInteger(Attributes.COUNTERS, 0))
                 .sum();
+        int trophyLibraryBonus = (int) game().views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> "102033".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.optionalId(Attributes.ATTACHED_TO)
+                        .flatMap(hostId -> game().views().filter(h -> hostId.equals(h.id())).findFirst())
+                        .filter(h -> h.isInPlay() && !h.isContested())
+                        .map(h -> id().equals(h.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .orElse(false))
+                .count() * 2;
         return integerValue(Attributes.HAND_SIZE, 0).value()
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0)
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0)
-                + capuchinBonus;
+                + capuchinBonus
+                + trophyLibraryBonus;
     }
 
     /**

@@ -100,7 +100,9 @@ public final class CardRequirements {
                 && !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
                 && target.attachedViews().stream().anyMatch(att -> att.isInPlay()
                         && !att.isContested()
-                        && "101711".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        && ("101711".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                                || ("102038".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                                        && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)))) {
             return true;
         }
         String immuneRaw = target.get(Attributes.UNTARGETABLE_BY_DIRECTED_DISCIPLINES);
