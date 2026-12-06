@@ -158,6 +158,21 @@ button:disabled {
   overflow-x: hidden;
 }
 
+.pixi-renderer-error {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid #c73e52;
+  background: rgba(58, 18, 28, 0.94);
+  color: #ffd7dc;
+  font-size: 0.9rem;
+  z-index: 20;
+}
+
 .as-is-played-strip {
   position: absolute;
   top: 14px;

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { useTranslation } from 'react-i18next';
 
@@ -331,6 +332,7 @@ export function PixiTableCanvas() {
   const appRef = useRef<Application | null>(null);
   const [textureRevision, setTextureRevision] = useState(0);
   const [appReady, setAppReady] = useState(false);
+  const [rendererError, setRendererError] = useState<string | null>(null);
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({
     width: 960,
     height: 640,
@@ -647,6 +649,7 @@ export function PixiTableCanvas() {
 
     let cancelled = false;
     let initialized = false;
+    setRendererError(null);
     const app = new Application();
 
     void app
@@ -667,6 +670,14 @@ export function PixiTableCanvas() {
         host.replaceChildren(app.canvas);
         appRef.current = app;
         setAppReady(true);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('Failed to initialize PixiJS table renderer:', err);
+        setRendererError(message);
       });
 
     return () => {
@@ -1922,6 +1933,12 @@ export function PixiTableCanvas() {
       onMouseLeave={() => setHoveredEntityId(null)}
     >
       <div ref={containerRef} className="pixi-table-host" />
+
+      {rendererError && (
+        <div className="pixi-renderer-error" role="alert">
+          Table renderer failed to initialize: {rendererError}
+        </div>
+      )}
 
       <ContextOverlay
         asIsPlayed={tableProjection.asIsPlayed}
