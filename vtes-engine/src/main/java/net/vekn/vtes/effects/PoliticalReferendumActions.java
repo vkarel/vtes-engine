@@ -1176,6 +1176,7 @@ public final class PoliticalReferendumActions {
                 && hasClan(clan).test(game, v);
         return GameActionDefinitionBuilder.create()
                 .political(ReferendumDefinition.builder()
+                        .bonusVoteClan(clan)
                         .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
@@ -1193,8 +1194,9 @@ public final class PoliticalReferendumActions {
                             if (target != null && card != null) {
                                 card.moveTo(Region.IN_PLAY);
                                 target.attachView(card);
-                                game.checkContest(card);
                                 game.reconcile();
+                                game.checkContest(card);
+                                game.checkTitleContest(target);
                             }
                         }))
                 .assignable(isVampire())

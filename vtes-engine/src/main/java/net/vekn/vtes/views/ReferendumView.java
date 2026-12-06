@@ -581,14 +581,9 @@ public class ReferendumView extends View {
                 ? minion.optionalInteger(Attributes.BONUS_VOTES_AFTER_EDGE_BURNED, 0)
                 : 0;
         int nonPathPenalty = nonPathVotePenaltyForMinion(minion);
-        String refCardId = optionalCardId().orElse(referendumDefinitionId());
-        String justicarClan = switch (refCardId != null ? refCardId : "") {
-            case "101154" -> "Malkavian";
-            case "101990" -> "Toreador";
-            default -> null;
-        };
-        int clanJusticarBonus = justicarClan != null
-                && CardRequirements.hasClan(justicarClan).test(game(), minion)
+        String bonusClan = definition().bonusVoteClan();
+        int clanJusticarBonus = bonusClan != null
+                && CardRequirements.hasClan(bonusClan).test(game(), minion)
                 ? 1
                 : 0;
         int versaillesBonus = 0;

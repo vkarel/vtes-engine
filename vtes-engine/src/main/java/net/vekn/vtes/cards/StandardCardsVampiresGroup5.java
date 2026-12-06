@@ -105,7 +105,7 @@ final class StandardCardsVampiresGroup5 {
                 .clan("Ventrue antitribu")
                 .capacity(7)
                 .group(5)
-                .sect(Sect.CAMARILLA)
+                .sect(Sect.SABBAT)
                 .disciplines("ani pot AUS DOM FOR"));
 
         add(cards, CardBuilder.create("200028")

@@ -58,6 +58,17 @@ public interface ReferendumDefinition {
     }
 
     /**
+     * Returns the optional clan name whose ready vampires each gain {@code +1} vote during this
+     * referendum (e.g. {@code <Clan> Justicar}, {@code Praxis Seizure: Istanbul},
+     * {@code Praxis Seizure: Venice}), or {@code null} if none.
+     *
+     * @return clan name receiving {@code +1} vote during this referendum, or {@code null}
+     */
+    default String bonusVoteClan() {
+        return null;
+    }
+
+    /**
      * Returns {@code true} if this definition registers a callback for when the referendum passes.
      *
      * @return {@code true} if a passed resolver is present
@@ -145,6 +156,7 @@ public interface ReferendumDefinition {
         private BiConsumer<Game, ReferendumView> startHandler;
         private BiConsumer<Game, ReferendumView> passedResolver;
         private BiConsumer<Game, ReferendumView> failedResolver;
+        private String bonusVoteClan;
 
         private Builder() {
         }
@@ -259,6 +271,17 @@ public interface ReferendumDefinition {
         }
 
         /**
+         * Grants every ready vampire of {@code clan} {@code +1} vote during this referendum.
+         *
+         * @param clan the clan name receiving {@code +1} vote, may be {@code null} to clear
+         * @return this builder
+         */
+        public Builder bonusVoteClan(String clan) {
+            this.bonusVoteClan = clan;
+            return this;
+        }
+
+        /**
          * Configures a callback executed when the referendum is initialized and enters
          * {@link net.vekn.vtes.enums.ReferendumState#PRE_POLLING}.
          *
@@ -349,6 +372,7 @@ public interface ReferendumDefinition {
             final BiConsumer<Game, ReferendumView> onStart = this.startHandler;
             final BiConsumer<Game, ReferendumView> passed = this.passedResolver;
             final BiConsumer<Game, ReferendumView> failed = this.failedResolver;
+            final String voteClan = this.bonusVoteClan;
 
             return new ReferendumDefinition() {
                 @Override
@@ -364,6 +388,11 @@ public interface ReferendumDefinition {
                 @Override
                 public List<GameActionArgument> terms() {
                     return termArgs;
+                }
+
+                @Override
+                public String bonusVoteClan() {
+                    return voteClan;
                 }
 
                 @Override

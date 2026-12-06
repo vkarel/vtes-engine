@@ -772,6 +772,15 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         return view.optionalString(Attributes.CITY)
                 .filter(s -> !s.isBlank())
                 .or(() -> view.optionalCard().map(c -> c.get(Card.CITY)).filter(s -> !s.isBlank()))
+                .or(() -> view.attachedViews().stream()
+                        .map(attached -> attached.optionalString(Attributes.CITY)
+                                .filter(s -> !s.isBlank())
+                                .or(() -> attached.optionalCard()
+                                        .map(c -> c.get(Card.CITY))
+                                        .filter(s -> !s.isBlank()))
+                                .orElse(null))
+                        .filter(Objects::nonNull)
+                        .findFirst())
                 .orElse(null);
     }
 

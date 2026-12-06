@@ -2385,7 +2385,7 @@ final class StandardCardsVampiresGroup2 {
                 .clan("Lasombra")
                 .capacity(8)
                 .group(2)
-                .sect(Sect.SABBAT)
+                .sect(Sect.INDEPENDENT)
                 .disciplines("cel pot DOM FOR OBT"));
 
         add(cards, CardBuilder.create("200883")

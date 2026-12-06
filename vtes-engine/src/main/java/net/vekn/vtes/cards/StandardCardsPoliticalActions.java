@@ -6,6 +6,7 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.AllocationArgument;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.PoliticalCardFactories;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
@@ -186,13 +187,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(), hasYoungerReadyVampire()))));
 
-        add(cards, CardBuilder.create("102268")
-                .name("Banu Haqim Justicar")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.clanJusticar("102268", "Banu Haqim"));
 
         add(cards, CardBuilder.create("100151")
                 .name("Benefit Performance")
@@ -228,13 +223,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(readyWithPool(1))));
 
-        add(cards, CardBuilder.create("100262")
-                .name("Brujah Justicar")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.clanJusticar("100262", "Brujah"));
 
         add(cards, CardBuilder.create("100284")
                 .name("Camarilla Exemplary")
@@ -426,191 +415,32 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR, Title.PRINCE))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100451")
-                .name("Crusade: Amsterdam")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100452")
-                .name("Crusade: Aragon")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100453")
-                .name("Crusade: Atlanta")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100454")
-                .name("Crusade: Barcelona")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100455")
-                .name("Crusade: Berlin")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100456")
-                .name("Crusade: Brussels")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100457")
-                .name("Crusade: Chicago")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100458")
-                .name("Crusade: Detroit")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100459")
-                .name("Crusade: Dublin")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100460")
-                .name("Crusade: Frankfurt")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100461")
-                .name("Crusade: Geneva")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100451", "Amsterdam", "Ventrue antitribu"));
+        add(cards, PoliticalCardFactories.crusadeAragon("100452"));
+        add(cards, PoliticalCardFactories.crusade("100453", "Atlanta"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100454", "Barcelona", "Tremere antitribu"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100455", "Berlin", "Lasombra"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100456", "Brussels", "Toreador antitribu"));
+        add(cards, PoliticalCardFactories.crusade("100457", "Chicago"));
+        add(cards, PoliticalCardFactories.crusade("100458", "Detroit"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100459", "Dublin", "Gangrel antitribu"));
+        add(cards, PoliticalCardFactories.crusade("100460", "Frankfurt"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100461", "Geneva", "Malkavian antitribu"));
     }
 
     private static void registerPart2(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("100462")
-                .name("Crusade: Houston")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100463")
-                .name("Crusade: Istanbul")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100464")
-                .name("Crusade: London")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100465")
-                .name("Crusade: Mexico City")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100466")
-                .name("Crusade: Miami")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100467")
-                .name("Crusade: New York")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100468")
-                .name("Crusade: Paris")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100469")
-                .name("Crusade: Philadelphia")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100470")
-                .name("Crusade: Pittsburgh")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100471")
-                .name("Crusade: Rome")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100472")
-                .name("Crusade: Toronto")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("100473")
-                .name("Crusade: Washington, D.C.")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.crusade("100462", "Houston"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100463", "Istanbul", "Tzimisce"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100464", "London", "Nosferatu antitribu"));
+        add(cards, PoliticalCardFactories.crusade("100465", "Mexico City"));
+        add(cards, PoliticalCardFactories.crusade("100466", "Miami"));
+        add(cards, PoliticalCardFactories.crusade("100467", "New York"));
+        add(cards, PoliticalCardFactories.crusade("100468", "Paris"));
+        add(cards, PoliticalCardFactories.crusade("100469", "Philadelphia"));
+        add(cards, PoliticalCardFactories.crusade("100470", "Pittsburgh"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100471", "Rome", "Brujah antitribu"));
+        add(cards, PoliticalCardFactories.crusade("100472", "Toronto"));
+        add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100473", "Washington, D.C.", "Ventrue antitribu"));
 
         add(cards, CardBuilder.create("100481")
                 .name("Cunctator Motion")
@@ -790,13 +620,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(allOf(isVampire(), hasAnySect(Sect.INDEPENDENT, Sect.ANARCH)))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100806")
-                .name("Gangrel Justicar")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.clanJusticar("100806", "Gangrel"));
 
         add(cards, CardBuilder.create("100829")
                 .name("Giovanni Acceptance")
@@ -926,13 +750,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireOfSect(Sect.LAIBON))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("102272")
-                .name("Lasombra Justicar")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.clanJusticar("102272", "Lasombra"));
 
         add(cards, CardBuilder.create("101087")
                 .name("Legacy of Pander")
@@ -964,12 +782,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireWithSuperior("mel"))
                         .usable(readyWithBlood(1))));
 
-        add(cards, CardBuilder.create("101154")
-                .name("Malkavian Justicar")
-                .type("Political Action")
-                .unique()
-                .attributeEffect(Attributes.TITLE, Title.JUSTICAR)
-                .gameAction(StandardGameActions.clanJusticarAction("Malkavian")));
+        add(cards, PoliticalCardFactories.clanJusticar("101154", "Malkavian"));
 
         add(cards, CardBuilder.create("101167")
                 .name("Mark of the Damned")
@@ -1060,13 +873,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101299")
-                .name("Nosferatu Justicar")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.clanJusticar("101299", "Nosferatu"));
 
         add(cards, CardBuilder.create("101339")
                 .name("Overseer")
@@ -1143,223 +950,36 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101447")
-                .name("Praxis Seizure: Amsterdam")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101448")
-                .name("Praxis Seizure: Athens")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101449")
-                .name("Praxis Seizure: Atlanta")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101450")
-                .name("Praxis Seizure: Barcelona")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101451")
-                .name("Praxis Seizure: Berlin")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101452")
-                .name("Praxis Seizure: Boston")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101453")
-                .name("Praxis Seizure: Brussels")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101454")
-                .name("Praxis Seizure: Cairo")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101455")
-                .name("Praxis Seizure: Chicago")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101456")
-                .name("Praxis Seizure: Cleveland")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101457")
-                .name("Praxis Seizure: Dallas")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101458")
-                .name("Praxis Seizure: Dublin")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101459")
-                .name("Praxis Seizure: Frankfurt")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101460")
-                .name("Praxis Seizure: Geneva")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.praxisSeizure("101447", "Amsterdam"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101448", "Athens", "Tremere"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101449", "Atlanta"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101450", "Barcelona", "Tremere"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101451", "Berlin", "Ventrue"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101452", "Boston"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101453", "Brussels", "Nosferatu"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101454", "Cairo", "Ventrue"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101455", "Chicago"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101456", "Cleveland"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101457", "Dallas"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101458", "Dublin"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101459", "Frankfurt"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101460", "Geneva", "Ventrue"));
     }
 
     private static void registerPart4(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("101461")
-                .name("Praxis Seizure: Glasgow")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101462")
-                .name("Praxis Seizure: Houston")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101463")
-                .name("Praxis Seizure: Istanbul")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101464")
-                .name("Praxis Seizure: London")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101465")
-                .name("Praxis Seizure: Miami")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101466")
-                .name("Praxis Seizure: Monaco")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101467")
-                .name("Praxis Seizure: Paris")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101468")
-                .name("Praxis Seizure: Rome")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101469")
-                .name("Praxis Seizure: Seattle")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101470")
-                .name("Praxis Seizure: Stockholm")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101471")
-                .name("Praxis Seizure: Venice")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("101472")
-                .name("Praxis Seizure: Washington, D.C.")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
-
-        add(cards, CardBuilder.create("102307")
-                .name("Praxis Seizure: York")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(vampireOfSect(Sect.CAMARILLA))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101461", "Glasgow", "Gangrel"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101462", "Houston"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanLockAndVotes("101463", "Istanbul", "Banu Haqim"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101464", "London"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101465", "Miami"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101466", "Monaco", "Toreador"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101467", "Paris", "Toreador"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101468", "Rome", "Brujah"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101469", "Seattle"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101470", "Stockholm", "Malkavian"));
+        add(cards, PoliticalCardFactories.praxisSeizureWithClanLockAndVotes("101471", "Venice", "Giovanni"));
+        add(cards, PoliticalCardFactories.praxisSeizure("101472", "Washington, D.C."));
+        add(cards, PoliticalCardFactories.praxisSeizure("102307", "York"));
 
         add(cards, CardBuilder.create("101473")
                 .name("Praxis Solomon")
@@ -1650,12 +1270,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(allOf(vampireOfSect(Sect.SABBAT), hasMinCapacity(7)))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101990")
-                .name("Toreador Justicar")
-                .type("Political Action")
-                .unique()
-                .attributeEffect(Attributes.TITLE, Title.JUSTICAR)
-                .gameAction(StandardGameActions.clanJusticarAction("Toreador")));
+        add(cards, PoliticalCardFactories.clanJusticar("101990", "Toreador"));
 
         add(cards, CardBuilder.create("102004")
                 .name("Tradition Upheld")
@@ -1681,13 +1296,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("102021")
-                .name("Tremere Justicar")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.clanJusticar("102021", "Tremere"));
 
         add(cards, CardBuilder.create("102022")
                 .name("Tribunal Judgment")
@@ -1715,13 +1324,7 @@ final class StandardCardsPoliticalActions {
                         .assignable(vampireOfClan("Gangrel"))
                         .usable(readyWithPool(3))));
 
-        add(cards, CardBuilder.create("102111")
-                .name("Ventrue Justicar")
-                .type("Political Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .political()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, PoliticalCardFactories.clanJusticar("102111", "Ventrue"));
 
         add(cards, CardBuilder.create("102348")
                 .name("War of Ages")

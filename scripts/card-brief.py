@@ -184,11 +184,50 @@ def load_krcg() -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     return by_id, by_name
 
 
+def _load_vanilla_crypt_ids() -> set[str]:
+    """Identify crypt vampires whose KRCG text has no rules beyond sect, title, and implemented keywords."""
+    if not CACHE_FILE.exists():
+        return set()
+    by_id, _ = load_krcg()
+    vanilla: set[str] = set()
+    kw_patterns = (
+        r"Scarce\.?",
+        r"Sterile\.?",
+        r"Infernal\.?",
+        r"Red List\.?",
+        r"Black Hand\.?",
+        r"Seraph\.?",
+        r"Blood Cursed\.?",
+        r"Flight\s*\[FLIGHT\]\.?",
+        r"Merged\.?",
+        r"Advanced,[^.]*cannot be played[^.]*\.",
+        r"Once per game[^.]*merge[^.]*\.",
+    )
+    for cid, card in by_id.items():
+        if "Vampire" not in card.get("types", []):
+            continue
+        txt = re.sub(r"\s+", " ", (card.get("text") or "").strip())
+        rem = re.sub(
+            r"^(Camarilla|Sabbat|Independent|Anarch|Laibon)"
+            r"(\s+(prince|archbishop|justicar|cardinal|primogen|priscus|baron|magaji|regent|inner circle|bishop|templar)(\s+of\s+[^.:]+)?)?[:.]\s*",
+            "",
+            txt,
+            flags=re.I,
+        )
+        for pat in kw_patterns:
+            rem = re.sub(pat, "", rem, flags=re.I)
+        rem = re.sub(r"\s+", " ", rem).strip()
+        if not rem or rem == ".":
+            vanilla.add(cid)
+    return vanilla
+
+
 def parse_java_cards() -> dict[str, dict[str, Any]]:
     """Parse all StandardCards*.java files to locate each card's file, line, snippet, and status."""
     partial_doc_ids = _load_partial_allies_from_docs()
+    vanilla_crypt_ids = _load_vanilla_crypt_ids()
     cards: dict[str, dict[str, Any]] = {}
-    pattern = re.compile(r'add\(cards,\s*CardBuilder\.create\("(\d+)"\)')
+    pattern = re.compile(r'add\(cards,\s*(?:CardBuilder\.create|[A-Z]\w*Factories\.\w+)\("(\d+)"')
 
     for path in sorted(glob.glob(str(CARDS_DIR / "StandardCards*.java"))):
         p = Path(path)
@@ -218,7 +257,7 @@ def parse_java_cards() -> dict[str, dict[str, Any]]:
             sect_m = re.search(r'\.sect\(Sect\.([A-Z_]+)\)', snippet)
             sect = sect_m.group(1) if sect_m else ""
 
-            status = _classify_card(cid, fname, is_crypt, snippet, partial_doc_ids)
+            status = _classify_card(cid, fname, is_crypt, snippet, partial_doc_ids, vanilla_crypt_ids)
             cards[cid] = {
                 "id": cid,
                 "name": java_name,
@@ -279,10 +318,21 @@ def _load_partial_allies_from_docs() -> set[str]:
     return partials
 
 
-def _classify_card(cid: str, fname: str, is_crypt: bool, snippet: str, partial_doc_ids: set[str]) -> str:
+def _classify_card(
+    cid: str,
+    fname: str,
+    is_crypt: bool,
+    snippet: str,
+    partial_doc_ids: set[str],
+    vanilla_crypt_ids: set[str],
+) -> str:
     if is_crypt:
         has_special = any(sig in snippet for sig in CRYPT_SPECIAL_SIGNALS)
-        return "Crypt (Special)" if has_special else "Crypt (Base Only)"
+        if has_special:
+            return "Crypt (Special)"
+        if cid in vanilla_crypt_ids:
+            return "Crypt (Vanilla)"
+        return "Crypt (Base Only)"
     if cid in partial_doc_ids and fname == "StandardCardsAlliesAndRetainers.java":
         # If bespoke providedGameAction/trigger/combatEffect was added later, consider it Finished
         if ".providedGameAction(" in snippet or ".combatEffect(" in snippet or ".weapon(" in snippet:
@@ -291,6 +341,8 @@ def _classify_card(cid: str, fname: str, is_crypt: bool, snippet: str, partial_d
     if any(sig in snippet for sig in LIB_IMPLEMENTED_SIGNALS):
         return "Finished"
     if re.search(r"\.(?:combat|action|modifier|reaction|political)\([^)]", snippet):
+        return "Finished"
+    if re.search(r"\b[A-Z]\w*Factories\.", snippet):
         return "Finished"
     return "Unfinished (Stub)"
 
@@ -541,7 +593,14 @@ def cmd_status(args: argparse.Namespace) -> None:
     crypt_tot = sum(1 for jc in java_cards.values() if jc["is_crypt"])
 
     print(f"Total registered cards: {len(java_cards)} ({lib_tot} Library, {crypt_tot} Crypt)")
-    for st in ("Finished", "Partial", "Unfinished (Stub)", "Crypt (Special)", "Crypt (Base Only)"):
+    for st in (
+        "Finished",
+        "Partial",
+        "Unfinished (Stub)",
+        "Crypt (Special)",
+        "Crypt (Vanilla)",
+        "Crypt (Base Only)",
+    ):
         print(f"  {st:20s}: {counts[st]:4d}")
 
     if args.decks:
