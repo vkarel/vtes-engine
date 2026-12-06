@@ -33,7 +33,7 @@
 
         <!-- Library Versions -->
         <lombok.version>1.18.48</lombok.version>
-        <jackson.version>2.21.2</jackson.version>
+        <jackson.version>2.23.0</jackson.version>
         <guava.version>33.7.2-jre</guava.version>
         <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.5.18</logback.version>
