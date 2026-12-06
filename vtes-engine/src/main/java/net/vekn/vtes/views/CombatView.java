@@ -1339,8 +1339,8 @@ public class CombatView extends View {
             if (subjectId == null || minionId.equals(subjectId)) {
                 for (AttributeEffect effect : effectView.definition().attributeEffects()) {
                     if (Attributes.STRENGTH.equals(effect.attribute())
-                            && effect.matchesEffectLevel(effectView)) {
-                        String applied = effect.alter(Value.of(String.valueOf(delta))).value();
+                            && effect.test(effectView, minion)) {
+                        String applied = effect.alter(effectView, Value.of(String.valueOf(delta))).value();
                         delta = Integer.parseInt(applied);
                     }
                 }
@@ -1617,7 +1617,9 @@ public class CombatView extends View {
      */
     public boolean canGainLimitedAdditionalStrike(UUID minionId) {
         Objects.requireNonNull(minionId, "minionId is null");
-        return additionalStrikesGainedRound(minionId) == 0 && !limitedAdditionalStrikeUsed(minionId);
+        return !isAdditionalStrikesForbidden(minionId)
+                && additionalStrikesGainedRound(minionId) == 0
+                && !limitedAdditionalStrikeUsed(minionId);
     }
 
     /**
@@ -1631,7 +1633,23 @@ public class CombatView extends View {
      */
     public boolean canGainAdditionalStrike(UUID minionId) {
         Objects.requireNonNull(minionId, "minionId is null");
-        return !limitedAdditionalStrikeUsed(minionId);
+        return !isAdditionalStrikesForbidden(minionId) && !limitedAdditionalStrikeUsed(minionId);
+    }
+
+    /**
+     * Returns {@code true} if an active combat effect forbids {@code minionId} from gaining or
+     * using additional strikes.
+     *
+     * @param minionId combatant minion UUID, may be null
+     * @return {@code true} when additional strikes are forbidden
+     */
+    public boolean isAdditionalStrikesForbidden(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        return attachedEffects().stream()
+                .filter(e -> minionId.equals(e.subjectId().orElse(null)))
+                .anyMatch(e -> e.definition().additionalStrikesForbidden());
     }
 
     /**
@@ -2129,8 +2147,15 @@ public class CombatView extends View {
                 "Press grant does not permit direction " + direction);
         context.require(() -> grant.isUsable(game(), this, minion, sourceView),
                 "Press grant is not currently usable");
+        if (grant.bloodCost() > 0) {
+            context.require(() -> minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost(),
+                    "Minion lacks blood required to activate press grant");
+        }
 
         consumeGrant(grant.usage(), token, sourceView);
+        if (grant.bloodCost() > 0) {
+            net.vekn.vtes.effects.StandardGameActions.payBlood(minion, grant.bloodCost());
+        }
         setPressContinues(targetContinues);
         if (direction == PressDirection.CONTINUE
                 && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), minion)) {
@@ -2401,6 +2426,7 @@ public class CombatView extends View {
             String token = usageToken(minionId, sourceView.id(), grant.grantId());
             if (grant.appliesTo(continuing)
                     && isGrantUsageAvailable(grant.usage(), token)
+                    && (grant.bloodCost() <= 0 || minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost())
                     && grant.isUsable(game(), this, minion, sourceView)) {
                 PressDirection targetDir = grant.direction().resultingContinues(continuing)
                         ? PressDirection.CONTINUE
@@ -2517,6 +2543,7 @@ public class CombatView extends View {
         List<StrikeCandidate> candidates = new ArrayList<>();
 
         StrikeCandidate hand = StrikeCandidate.builder(StrikeKind.HAND_STRIKE)
+                .firstStrike(hasEffectFirstStrike(minionId, StrikeKind.HAND_STRIKE, null, null))
                 .allowedRanges(CombatRange.CLOSE)
                 .build();
         if (hand.usableAt(currentRange) && strikeRestrictionReason(minionId, hand).isEmpty()) {
@@ -2549,7 +2576,8 @@ public class CombatView extends View {
                         }
                         StrikeDefinition strikeDef = weapon.strike();
                         boolean effectiveWeaponFirstStrike = strikeDef.firstStrike()
-                                || hasInnateGunFirstStrike(striker, attached, weapon);
+                                || hasInnateGunFirstStrike(striker, attached, weapon)
+                                || hasEffectFirstStrike(minionId, StrikeKind.WEAPON_STRIKE, weapon, strikeDef);
                         StrikeKind candidateKind = strikeDef.kind() == StrikeKind.COMBAT_ENDS
                                 ? StrikeKind.COMBAT_ENDS
                                 : StrikeKind.WEAPON_STRIKE;
@@ -2575,7 +2603,8 @@ public class CombatView extends View {
                     StrikeCandidate candidate = StrikeCandidate.builder(strikeDef.kind())
                             .strikeDefinitionId(effect.definitionId())
                             .sourceCardId(effect.id())
-                            .firstStrike(strikeDef.firstStrike())
+                            .firstStrike(strikeDef.firstStrike()
+                                    || hasEffectFirstStrike(minionId, strikeDef.kind(), null, strikeDef))
                             .allowedRanges(strikeDef.allowedRanges())
                             .build();
                     if (candidate.usableAt(currentRange) && strikeRestrictionReason(minionId, candidate).isEmpty()) {
@@ -2680,11 +2709,13 @@ public class CombatView extends View {
             case HAND_STRIKE -> {
                 context.require(() -> currentRange == CombatRange.CLOSE,
                         "Hand strike is only allowed at CLOSE range");
+                effectiveFirstStrike = firstStrike
+                        || hasEffectFirstStrike(minionId, StrikeKind.HAND_STRIKE, null, null);
                 candidate = StrikeCandidate.builder(StrikeKind.HAND_STRIKE)
                         .weaponCardId(weaponCardId)
                         .sourceCardId(sourceCardId)
                         .strikeDefinitionId(normalizedDefId)
-                        .firstStrike(firstStrike)
+                        .firstStrike(effectiveFirstStrike)
                         .allowedRanges(CombatRange.CLOSE)
                         .build();
             }
@@ -2728,7 +2759,8 @@ public class CombatView extends View {
                 usedWeapon = weaponDef;
                 effectiveFirstStrike = strikeDef.firstStrike()
                         || hasInnateGunFirstStrike(striker, weaponView, weaponDef)
-                        || firstStrike;
+                        || firstStrike
+                        || hasEffectFirstStrike(minionId, StrikeKind.WEAPON_STRIKE, weaponDef, strikeDef);
                 normalizedDefId = normalizedDefId != null ? normalizedDefId : strikeDef.id();
                 candidate = StrikeCandidate.builder(StrikeKind.WEAPON_STRIKE)
                         .weaponCardId(weaponCardId)
@@ -2746,7 +2778,9 @@ public class CombatView extends View {
                         "StrikeDefinition kind mismatch for SPECIAL strike");
                 context.require(() -> strikeDef.usableAt(currentRange),
                         "Special strike is not usable at " + currentRange + " range");
-                effectiveFirstStrike = strikeDef.firstStrike() || firstStrike;
+                effectiveFirstStrike = strikeDef.firstStrike()
+                        || firstStrike
+                        || hasEffectFirstStrike(minionId, StrikeKind.SPECIAL, null, strikeDef);
                 normalizedDefId = normalizedDefId != null ? normalizedDefId : strikeDef.id();
                 candidate = StrikeCandidate.builder(StrikeKind.SPECIAL)
                         .sourceCardId(sourceCardId)
@@ -2784,7 +2818,9 @@ public class CombatView extends View {
                     context.require(() -> strikeDef.usableAt(currentRange),
                             "Weapon strike is not usable at " + currentRange + " range");
                     usedWeapon = weaponDef;
-                    effectiveFirstStrike = strikeDef.firstStrike() || firstStrike;
+                    effectiveFirstStrike = strikeDef.firstStrike()
+                            || firstStrike
+                            || hasEffectFirstStrike(minionId, kind, weaponDef, strikeDef);
                     normalizedDefId = normalizedDefId != null ? normalizedDefId : strikeDef.id();
                     candidate = StrikeCandidate.builder(StrikeKind.COMBAT_ENDS)
                             .weaponCardId(weaponCardId)
@@ -2801,7 +2837,9 @@ public class CombatView extends View {
                                 "StrikeDefinition kind mismatch for " + kind);
                         context.require(() -> strikeDef.usableAt(currentRange),
                                 kind + " strike is not usable at " + currentRange + " range");
-                        effectiveFirstStrike = strikeDef.firstStrike() || firstStrike;
+                        effectiveFirstStrike = strikeDef.firstStrike()
+                                || firstStrike
+                                || hasEffectFirstStrike(minionId, kind, null, strikeDef);
                         normalizedDefId = normalizedDefId != null ? normalizedDefId : strikeDef.id();
                         candidate = StrikeCandidate.builder(kind)
                                 .sourceCardId(sourceCardId)
@@ -2993,6 +3031,11 @@ public class CombatView extends View {
                 setStep(CombatStep.DAMAGE_RESOLUTION);
                 return;
             }
+            if (hasResolvedEndCombatAfterStrike()) {
+                cleanupStrikePassState();
+                enterEndOfCombat();
+                return;
+            }
             if (!isCombatantReadyAndStaying(actingMinionId()) || !isCombatantReadyAndStaying(defendingMinionId())) {
                 cleanupStrikePassState();
                 setPressContinues(false);
@@ -3007,6 +3050,11 @@ public class CombatView extends View {
 
     private void resumeNormalStrikesAfterFirstStrike() {
         setStep(CombatStep.RESOLVE_STRIKES);
+        if (hasResolvedEndCombatAfterStrike()) {
+            cleanupStrikePassState();
+            enterEndOfCombat();
+            return;
+        }
         if (!isCombatantReadyAndStaying(actingMinionId()) || !isCombatantReadyAndStaying(defendingMinionId())) {
             set(Attributes.TORPOR_INTERRUPTED_STEP, CombatStep.RESOLVE_STRIKES);
             setPressContinues(false);
@@ -3087,6 +3135,10 @@ public class CombatView extends View {
             set(Attributes.CONSECUTIVE_PASSES, 0);
             setImpulsePlayer(actingPlayerId());
             setStep(CombatStep.DAMAGE_RESOLUTION);
+            return;
+        }
+        if (hasResolvedEndCombatAfterStrike()) {
+            enterEndOfCombat();
             return;
         }
         if (!isCombatantReadyAndStaying(actingMinionId()) || !isCombatantReadyAndStaying(defendingMinionId())) {
@@ -3493,6 +3545,8 @@ public class CombatView extends View {
         markDirty();
         if (returnStep == CombatStep.RESOLVE_STRIKES) {
             resumeNormalStrikesAfterFirstStrike();
+        } else if (returnStep == CombatStep.GAIN_ADDITIONAL_STRIKE && hasResolvedEndCombatAfterStrike()) {
+            enterEndOfCombat();
         } else if (!isCombatantReadyAndStaying(actingMinionId())
                 || !isCombatantReadyAndStaying(defendingMinionId())) {
             set(Attributes.TORPOR_INTERRUPTED_STEP, returnStep);
@@ -3634,6 +3688,76 @@ public class CombatView extends View {
         }
 
         applyVampireDamageAndMending(targetView, normalTotal, aggTotal);
+    }
+
+    /**
+     * Inflicts unpreventable normal damage on {@code targetId} after combat ends (for cards such
+     * as {@code Loving Agony} or {@code Riposte}), routing vampires through normal mending and
+     * allies through life deduction.
+     *
+     * @param targetId target minion UUID, may be null
+     * @param amount   positive damage amount to inflict
+     */
+    public void applyPostCombatUnpreventableDamage(UUID targetId, int amount) {
+        if (targetId == null || amount <= 0 || !game().hasView(targetId)) {
+            return;
+        }
+        View targetView = game().getView(targetId);
+        if (targetView.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+            return;
+        }
+        Optional<Card> optCard = targetView.optionalCard();
+        boolean isImbued = optCard.map(Card::isImbued).orElse(false);
+        boolean isAlly = optCard.map(card -> "Ally".equals(card.get(Card.TYPE))).orElse(false);
+        if (isImbued || isAlly) {
+            int currentLife = targetView.optionalInteger(Attributes.LIFE, 0);
+            int nextLife = Math.max(0, currentLife - amount);
+            targetView.set(Attributes.LIFE, nextLife);
+            if (nextLife <= 0) {
+                Region targetRegion = isImbued ? Region.INCAPACITATED : Region.ASH_HEAP;
+                recordPendingRegionChangeIfNotBurned(targetId, targetRegion, RegionChangeCause.ZERO_LIFE);
+            }
+            return;
+        }
+        applyVampireDamageAndMending(targetView, amount, 0);
+    }
+
+    private boolean hasEffectFirstStrike(
+            UUID minionId, StrikeKind kind, WeaponDefinition weaponDef, StrikeDefinition strikeDef) {
+        for (CombatEffectView effect : attachedEffects()) {
+            if (!Optional.of(minionId).equals(effect.subjectId())) {
+                continue;
+            }
+            CombatEffectDefinition.FirstStrikeScope scope = effect.definition().firstStrikeScope();
+            if (scope == CombatEffectDefinition.FirstStrikeScope.ALL) {
+                return true;
+            }
+            if (scope == CombatEffectDefinition.FirstStrikeScope.INITIAL_ONLY && strikePass() == 0) {
+                return true;
+            }
+            if (scope == CombatEffectDefinition.FirstStrikeScope.HAND_AND_MELEE) {
+                if (kind == StrikeKind.HAND_STRIKE) {
+                    return true;
+                }
+                if (kind == StrikeKind.WEAPON_STRIKE
+                        && weaponDef != null
+                        && weaponDef.weaponType() == WeaponDefinition.WeaponType.MELEE) {
+                    return true;
+                }
+                if (kind == StrikeKind.SPECIAL
+                        && strikeDef != null
+                        && strikeDef.bonusDamage().isPresent()
+                        && strikeDef.allowedRanges().equals(Set.of(CombatRange.CLOSE))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean hasResolvedEndCombatAfterStrike() {
+        return attachedEffects().stream()
+                .anyMatch(e -> e.definition().endCombatAfterStrike() && e.usesRemaining() == 0);
     }
 
     private void applyVampireDamageAndMending(View vampireView, int normalTotal, int aggTotal) {
@@ -4106,7 +4230,8 @@ public class CombatView extends View {
         }
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
-                .anyMatch(e -> "101960:inf".equals(e.definition().id()));
+                .anyMatch(e -> "101960:inf".equals(e.definition().id())
+                        || e.definition().maneuverToCloseForbidden());
     }
 
     /**
@@ -4271,7 +4396,8 @@ public class CombatView extends View {
         }
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
-                .anyMatch(e -> "101960:inf".equals(e.definition().id()));
+                .anyMatch(e -> "101960:inf".equals(e.definition().id())
+                        || e.definition().pressToContinueForbidden());
     }
 
     private <G> GrantSource<G> findMatchingGrant(

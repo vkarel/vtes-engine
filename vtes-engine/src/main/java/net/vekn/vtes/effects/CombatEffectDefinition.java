@@ -22,6 +22,20 @@ import net.vekn.vtes.views.CombatView;
 public interface CombatEffectDefinition {
 
     /**
+     * Scope describing which strikes made by the effect's subject receive First Strike.
+     */
+    enum FirstStrikeScope {
+        /** No First Strike granted by this effect. */
+        NONE,
+        /** All strikes made by the subject receive First Strike. */
+        ALL,
+        /** Only the subject's initial strike pass ({@code strikePass == 0}) receives First Strike. */
+        INITIAL_ONLY,
+        /** Hand strikes and melee weapon strikes made by the subject receive First Strike. */
+        HAND_AND_MELEE
+    }
+
+    /**
      * Consumer callback invoked at combat lifecycle hooks such as attachment or end of round.
      */
     @FunctionalInterface
@@ -227,6 +241,55 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if the effect forbids its subject minion from using maneuvers to
+     * maneuver to close range.
+     *
+     * @return {@code true} when maneuvering to close range is forbidden
+     */
+    default boolean maneuverToCloseForbidden() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the effect forbids its subject minion from using presses to
+     * continue combat.
+     *
+     * @return {@code true} when pressing to continue combat is forbidden
+     */
+    default boolean pressToContinueForbidden() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the effect forbids its subject minion from gaining or using
+     * additional strikes.
+     *
+     * @return {@code true} when additional strikes are forbidden
+     */
+    default boolean additionalStrikesForbidden() {
+        return false;
+    }
+
+    /**
+     * Returns the {@link FirstStrikeScope} granted to the effect's subject while attached.
+     *
+     * @return granted first-strike scope (default {@link FirstStrikeScope#NONE})
+     */
+    default FirstStrikeScope firstStrikeScope() {
+        return FirstStrikeScope.NONE;
+    }
+
+    /**
+     * Returns {@code true} if resolving this effect's strike ends combat immediately after
+     * strike resolution completes (e.g. {@code Anesthetic Touch}).
+     *
+     * @return {@code true} when combat ends immediately after this strike resolves
+     */
+    default boolean endCombatAfterStrike() {
+        return false;
+    }
+
+    /**
      * Returns cost modifiers applied while this combat effect is active.
      *
      * @return unmodifiable list of cost modifiers
@@ -335,6 +398,11 @@ public interface CombatEffectDefinition {
         private boolean equipmentForbidden;
         private boolean pressToEndForbidden;
         private boolean maneuverToLongForbidden;
+        private boolean maneuverToCloseForbidden;
+        private boolean pressToContinueForbidden;
+        private boolean additionalStrikesForbidden;
+        private FirstStrikeScope firstStrikeScope = FirstStrikeScope.NONE;
+        private boolean endCombatAfterStrike;
         private final List<CostModifier> costModifiers = new ArrayList<>();
         private CombatEffectConsumer onAttachConsumer;
         private CombatEffectConsumer onRoundEndConsumer;
@@ -615,6 +683,61 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Configures whether using maneuvers to maneuver to close range is forbidden for the subject.
+         *
+         * @param maneuverToCloseForbidden {@code true} to forbid maneuvering to close range
+         * @return this builder
+         */
+        public Builder maneuverToCloseForbidden(boolean maneuverToCloseForbidden) {
+            this.maneuverToCloseForbidden = maneuverToCloseForbidden;
+            return this;
+        }
+
+        /**
+         * Configures whether using presses to continue combat is forbidden for the subject.
+         *
+         * @param pressToContinueForbidden {@code true} to forbid pressing to continue combat
+         * @return this builder
+         */
+        public Builder pressToContinueForbidden(boolean pressToContinueForbidden) {
+            this.pressToContinueForbidden = pressToContinueForbidden;
+            return this;
+        }
+
+        /**
+         * Configures whether gaining or using additional strikes is forbidden for the subject.
+         *
+         * @param additionalStrikesForbidden {@code true} to forbid additional strikes
+         * @return this builder
+         */
+        public Builder additionalStrikesForbidden(boolean additionalStrikesForbidden) {
+            this.additionalStrikesForbidden = additionalStrikesForbidden;
+            return this;
+        }
+
+        /**
+         * Configures the {@link FirstStrikeScope} granted to the subject while attached.
+         *
+         * @param firstStrikeScope first-strike scope, must not be null
+         * @return this builder
+         */
+        public Builder firstStrikeScope(FirstStrikeScope firstStrikeScope) {
+            this.firstStrikeScope = Objects.requireNonNull(firstStrikeScope, "FirstStrikeScope is null");
+            return this;
+        }
+
+        /**
+         * Configures whether combat ends immediately after this effect's strike finishes resolving.
+         *
+         * @param endCombatAfterStrike {@code true} to end combat after this strike resolves
+         * @return this builder
+         */
+        public Builder endCombatAfterStrike(boolean endCombatAfterStrike) {
+            this.endCombatAfterStrike = endCombatAfterStrike;
+            return this;
+        }
+
+        /**
          * Appends a cost modifier applied while this combat effect is active.
          *
          * @param modifier cost modifier, must not be null
@@ -712,6 +835,11 @@ public interface CombatEffectDefinition {
             boolean builtEquipmentForbidden = equipmentForbidden;
             boolean builtPressToEndForbidden = pressToEndForbidden;
             boolean builtManeuverToLongForbidden = maneuverToLongForbidden;
+            boolean builtManeuverToCloseForbidden = maneuverToCloseForbidden;
+            boolean builtPressToContinueForbidden = pressToContinueForbidden;
+            boolean builtAdditionalStrikesForbidden = additionalStrikesForbidden;
+            FirstStrikeScope builtFirstStrikeScope = firstStrikeScope;
+            boolean builtEndCombatAfterStrike = endCombatAfterStrike;
             List<CostModifier> builtCostModifiers = List.copyOf(costModifiers);
             CombatEffectConsumer builtOnAttach = onAttachConsumer;
             CombatEffectConsumer builtOnRoundEnd = onRoundEndConsumer;
@@ -818,6 +946,31 @@ public interface CombatEffectDefinition {
                 @Override
                 public boolean maneuverToLongForbidden() {
                     return builtManeuverToLongForbidden;
+                }
+
+                @Override
+                public boolean maneuverToCloseForbidden() {
+                    return builtManeuverToCloseForbidden;
+                }
+
+                @Override
+                public boolean pressToContinueForbidden() {
+                    return builtPressToContinueForbidden;
+                }
+
+                @Override
+                public boolean additionalStrikesForbidden() {
+                    return builtAdditionalStrikesForbidden;
+                }
+
+                @Override
+                public FirstStrikeScope firstStrikeScope() {
+                    return builtFirstStrikeScope;
+                }
+
+                @Override
+                public boolean endCombatAfterStrike() {
+                    return builtEndCombatAfterStrike;
                 }
 
                 @Override

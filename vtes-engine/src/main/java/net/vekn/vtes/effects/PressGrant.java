@@ -17,13 +17,33 @@ import net.vekn.vtes.views.View;
  * @param direction  target press direction ({@code CONTINUE}, {@code END}, or {@code EITHER}), must not be null
  * @param usage      usage budget governing reuse across rounds/combats, must not be null
  * @param usableWhen contextual predicate evaluated dynamically against combat/minion/source
+ * @param bloodCost  optional blood cost required to activate this press grant (default {@code 0})
  */
 public record PressGrant(
         String grantId,
         CombatGrantObligation obligation,
         PressDirection direction,
         CombatGrantUsage usage,
-        CombatCondition usableWhen) {
+        CombatCondition usableWhen,
+        int bloodCost) {
+
+    /**
+     * Backward-compatible 5-argument constructor defaulting {@code bloodCost} to {@code 0}.
+     *
+     * @param grantId    press grant identifier
+     * @param obligation optional vs. mandatory obligation
+     * @param direction  press direction
+     * @param usage      usage budget
+     * @param usableWhen contextual usability predicate
+     */
+    public PressGrant(
+            String grantId,
+            CombatGrantObligation obligation,
+            PressDirection direction,
+            CombatGrantUsage usage,
+            CombatCondition usableWhen) {
+        this(grantId, obligation, direction, usage, usableWhen, 0);
+    }
 
     /**
      * Compact constructor validating grant fields and defaulting null {@code usableWhen} to {@link CombatCondition#always()}.
@@ -37,6 +57,9 @@ public record PressGrant(
         Objects.requireNonNull(direction, "direction is null");
         Objects.requireNonNull(usage, "usage is null");
         usableWhen = usableWhen != null ? usableWhen : CombatCondition.always();
+        if (bloodCost < 0) {
+            throw new IllegalArgumentException("bloodCost must be >= 0, got: " + bloodCost);
+        }
     }
 
     /**
@@ -90,6 +113,7 @@ public record PressGrant(
         private PressDirection direction = PressDirection.EITHER;
         private CombatGrantUsage usage = CombatGrantUsage.ONCE_PER_COMBAT;
         private CombatCondition usableWhen = CombatCondition.always();
+        private int bloodCost;
 
         private Builder(String grantId) {
             if (grantId == null || grantId.isBlank()) {
@@ -153,12 +177,26 @@ public record PressGrant(
         }
 
         /**
+         * Sets the blood cost required to activate this press grant.
+         *
+         * @param bloodCost non-negative blood cost
+         * @return this builder
+         */
+        public Builder bloodCost(int bloodCost) {
+            if (bloodCost < 0) {
+                throw new IllegalArgumentException("bloodCost must be >= 0, got: " + bloodCost);
+            }
+            this.bloodCost = bloodCost;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link PressGrant}.
          *
          * @return constructed {@link PressGrant}
          */
         public PressGrant build() {
-            return new PressGrant(grantId, obligation, direction, usage, usableWhen);
+            return new PressGrant(grantId, obligation, direction, usage, usableWhen, bloodCost);
         }
     }
 }
