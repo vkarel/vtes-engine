@@ -276,8 +276,8 @@ class StandardDeckValidatorTest {
         assertThat(strictValidator.findUnimplementedCards(implementedDeck, standardCards)).isEmpty();
         assertThat(strictValidator.validateWithReason(implementedDeck, standardCards)).isEmpty();
 
-        // Requirement-only ActionDefinition / bare .political() stubs are NOT implemented
-        assertThat(standardCards.byId("100038").isImplemented()).isFalse(); // Alastor (.political() stub)
+        // Implemented political & action cards vs requirement-only ActionDefinition / bare .political() stubs
+        assertThat(standardCards.byId("100038").isImplemented()).isTrue(); // Alastor
         assertThat(standardCards.byId("101056").isImplemented()).isTrue(); // Kine Resources Contested
         assertThat(standardCards.byId("100131").isImplemented()).isTrue(); // Banishment
         assertThat(standardCards.byId("100904").isImplemented()).isTrue(); // Heart of the City
@@ -292,6 +292,14 @@ class StandardDeckValidatorTest {
                                 .directed(false)))
                 .build();
         assertThat(reqOnlyAction.isImplemented()).isFalse();
+
+        net.vekn.vtes.cards.Card barePolitical = net.vekn.vtes.cards.CardBuilder.create("999902")
+                .name("Bare Political Stub")
+                .type("Political Action")
+                .gameAction(net.vekn.vtes.effects.GameActionDefinitionBuilder.create()
+                        .political())
+                .build();
+        assertThat(barePolitical.isImplemented()).isFalse();
     }
 }
 
