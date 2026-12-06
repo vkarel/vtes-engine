@@ -334,9 +334,14 @@ def _classify_card(
         if cid in vanilla_crypt_ids:
             return "Crypt (Vanilla)"
         return "Crypt (Base Only)"
-    if cid in partial_doc_ids and fname == "StandardCardsAlliesAndRetainers.java":
-        # If bespoke providedGameAction/trigger/combatEffect was added later, consider it Finished
-        if ".providedGameAction(" in snippet or ".combatEffect(" in snippet or ".weapon(" in snippet:
+    if cid in partial_doc_ids and fname.startswith("StandardCardsAlliesAndRetainers"):
+        # If bespoke providedGameAction/trigger/combatEffect/Factories was added later, consider it Finished
+        if (
+            ".providedGameAction(" in snippet
+            or ".combatEffect(" in snippet
+            or ".weapon(" in snippet
+            or re.search(r"\b[A-Z]\w*Factories\.", snippet)
+        ):
             return "Finished"
         return "Partial"
     if any(sig in snippet for sig in LIB_IMPLEMENTED_SIGNALS):

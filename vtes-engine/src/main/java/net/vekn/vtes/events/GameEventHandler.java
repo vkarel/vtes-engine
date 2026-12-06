@@ -839,9 +839,21 @@ public class GameEventHandler {
                 minionView.set(Attributes.CONTROLLER, ownerId);
             }
 
+            TriggerContext burnContext = targetRegion == Region.ASH_HEAP
+                    ? TriggerContext.cardBurned(minionView.id(), previousControllerId)
+                    : null;
+            List<Trigger> selfBurnTriggers = burnContext == null ? List.of()
+                    : game.view().matchingTriggers(burnContext).stream()
+                            .filter(t -> minionView.id().equals(t.sourceId()))
+                            .toList();
             minionView.moveTo(targetRegion);
-            if (targetRegion == Region.ASH_HEAP) {
-                dispatchTriggersNow(game, TriggerContext.cardBurned(minionView.id(), previousControllerId));
+            if (burnContext != null) {
+                for (Trigger selfTrigger : selfBurnTriggers) {
+                    if (selfTrigger.definition().condition().test(game, selfTrigger)) {
+                        selfTrigger.definition().effect().execute(game, selfTrigger, burnContext);
+                    }
+                }
+                dispatchTriggersNow(game, burnContext);
             }
             reconcileAffectedPlayers(ownerPlayer, previousController);
             enqueueCheckGameState(game);
