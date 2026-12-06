@@ -25,6 +25,7 @@ import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.MinionView;
 import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
 
@@ -227,8 +228,9 @@ class StandardCardsTest {
         assertThat(achingBeauty.isUsable(game, bob)).isFalse();
         assertThat(absolution.isUsable(game, alice)).isFalse();
 
-        // Out-of-turn master: usable for non-active player holding priority and master action
+        // Out-of-turn master: usable for non-active player holding priority and master action during active blood hunt
         gameView.setActivePlayer(bob.id());
+        ReferendumView tempBloodHunt = StandardGameActions.startBloodHuntReferendum(game, fx.princeMinion, bob.id());
         assertThat(absolution.isUsable(game, alice)).isFalse();
         gameView.setPriorityPlayer(alice.id());
         assertThat(absolution.isUsable(game, alice)).isTrue();
@@ -236,6 +238,8 @@ class StandardCardsTest {
         assertThat(absolution.isUsable(game, alice)).isFalse();
         alice.set(Attributes.MASTER_ACTIONS, 1);
         gameView.setPriorityPlayer(null);
+        gameView.clearCurrentReferendum();
+        game.removeEntity(tempBloodHunt.id());
         gameView.setActivePlayer(alice.id());
 
         // Minion phase: Actions, Equipment, Allies

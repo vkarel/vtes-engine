@@ -34,6 +34,30 @@ public interface AttributeEffect {
     }
 
     /**
+     * Provider- and host-aware variant of {@link #alter(View, Value)}, defaulting to
+     * {@link #alter(View, Value)}.
+     *
+     * @param provider the view providing this effect (e.g. an in-play Master or location)
+     * @param host     the view whose attribute is being evaluated
+     * @param current  the current attribute value
+     * @return the transformed attribute value
+     */
+    default Value<String> alter(View provider, View host, Value<String> current) {
+        return alter(host, current);
+    }
+
+    /**
+     * Returns {@code true} if this effect applies table-wide from any uncontested in-play card
+     * rather than only to the card itself or its direct host. Global effects must return a
+     * non-null {@link #attribute()} name and are evaluated in {@link View#value(String, String)}.
+     *
+     * @return {@code true} if this effect is evaluated globally from in-play cards
+     */
+    default boolean isGlobal() {
+        return false;
+    }
+
+    /**
      * The name of the specific attribute targeted by this effect, or {@code null} if generic.
      *
      * @return the target attribute name

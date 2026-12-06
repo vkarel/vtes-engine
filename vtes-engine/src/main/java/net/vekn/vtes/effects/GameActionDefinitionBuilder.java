@@ -48,6 +48,7 @@ public class GameActionDefinitionBuilder {
     private GameActionType type = GameActionType.ACTION;
     private DrawActionRole drawRole = DrawActionRole.NONE;
     private boolean outOfTurn;
+    private boolean outOfTurnAllowOwnTurn;
     private ActionDefinition actionDefinition;
     private ActionDefinition.Builder actionDefinitionBuilder;
     private ReferendumDefinition referendumDefinition;
@@ -504,18 +505,33 @@ public class GameActionDefinitionBuilder {
      */
     public GameActionDefinitionBuilder master() {
         this.outOfTurn = false;
+        this.outOfTurnAllowOwnTurn = false;
         return type(GameActionType.MASTER);
     }
 
     /**
      * Configures the action type as an out-of-turn {@link GameActionType#MASTER},
-     * enforcing non-active player, cancel/reaction priority, and remaining master
-     * phase action usability.
+     * enforcing non-active player, cancel/reaction/referendum priority, and remaining
+     * master phase action usability.
      *
      * @return this builder
      */
     public GameActionDefinitionBuilder masterOutOfTurn() {
         this.outOfTurn = true;
+        this.outOfTurnAllowOwnTurn = false;
+        return type(GameActionType.MASTER);
+    }
+
+    /**
+     * Configures the action type as an out-of-turn {@link GameActionType#MASTER} that
+     * card text also allows playing during the controller's own turn (for example,
+     * blood-hunt cancel masters playable during your minion phase).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder masterOutOfTurnPlayableOnOwnTurn() {
+        this.outOfTurn = true;
+        this.outOfTurnAllowOwnTurn = true;
         return type(GameActionType.MASTER);
     }
 
@@ -1061,7 +1077,8 @@ public class GameActionDefinitionBuilder {
         final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
         final ProviderPredicate actionProviderUsability = this.providerUsability;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
-                actionType, this.outOfTurn, this.nonCombatant, this.cancelWindow, actionId, actionCardId.orElse(null),
+                actionType, this.outOfTurn, this.outOfTurnAllowOwnTurn, this.nonCombatant, this.cancelWindow,
+                actionId, actionCardId.orElse(null),
                 effectiveLimitedBleed, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
@@ -1318,6 +1335,7 @@ public class GameActionDefinitionBuilder {
     private static BiPredicate<Game, View> buildBaselineUsability(
             GameActionType actionType,
             boolean outOfTurn,
+            boolean outOfTurnAllowOwnTurn,
             boolean nonCombatant,
             boolean cancelWindow,
             String actionId,
@@ -1344,7 +1362,9 @@ public class GameActionDefinitionBuilder {
         return switch (actionType) {
             case MASTER -> outOfTurn
                     ? CardRequirements.allOf(
-                            CardRequirements.not(CardRequirements.isActivePlayer()),
+                            outOfTurnAllowOwnTurn
+                                    ? (game, subject) -> true
+                                    : CardRequirements.not(CardRequirements.isActivePlayer()),
                             (game, subject) -> CardRequirements.hasPriority().test(game, subject)
                                     || (game != null && subject != null
                                             && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
@@ -1353,9 +1373,13 @@ public class GameActionDefinitionBuilder {
                                                             .map(subject.id()::equals).orElse(false)
                                                     || game.view().currentAction()
                                                             .flatMap(ActionView::impulsePlayerId)
+                                                            .map(subject.id()::equals).orElse(false)
+                                                    || game.view().currentReferendum()
+                                                            .flatMap(ReferendumView::impulsePlayerId)
                                                             .map(subject.id()::equals).orElse(false))),
                             CardRequirements.hasMasterAction(),
                             (game, subject) -> !(subject instanceof net.vekn.vtes.views.PlayerView p)
+                                    || (outOfTurnAllowOwnTurn && CardRequirements.isActivePlayer().test(game, subject))
                                     || !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
                     : CardRequirements.allOf(
                             CardRequirements.inPhase(Phase.MASTER),

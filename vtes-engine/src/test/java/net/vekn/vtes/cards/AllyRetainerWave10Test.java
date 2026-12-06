@@ -238,12 +238,13 @@ class AllyRetainerWave10Test {
         {
             CardTestHarness t = CardTestHarness.twoPlayer();
             CardView a = t.spawnVampire(t.alice(), VAMP_NEC, 5);
-            t.attachInPlayCard(t.alice(), a, "100833");
+            CardView giuseppe = t.attachInPlayCard(t.alice(), a, "100833");
             CardView necAction = t.spawnHandCard(t.alice(), "100318"); // Chair of Hades (nec)
             t.game().reconcile();
 
             t.enterMinionPhase(t.alice());
-            t.playAction(t.alice(), "100318", a, necAction);
+            t.playAction(t.alice(), "100318", a, necAction,
+                    CardTestHarness.Arg.of(Attributes.TARGET_CARD, giuseppe.id()));
             assertThat(a.integerValue(Attributes.STEALTH, 0).value()).isEqualTo(1);
         }
 

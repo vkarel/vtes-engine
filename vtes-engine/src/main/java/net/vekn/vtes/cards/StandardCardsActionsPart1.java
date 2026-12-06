@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import net.vekn.vtes.effects.ActionWave16Factories;
+import net.vekn.vtes.effects.ActionWave20Factories;
 import net.vekn.vtes.effects.EquipmentActionWave14Factories;
 import net.vekn.vtes.effects.ActionCardFactories;
 import net.vekn.vtes.effects.ActionDefinition;
@@ -61,23 +62,8 @@ final class StandardCardsActionsPart1 {
         }
 
         private static void registerPart1(Map<String, Card> cards) {
-                add(cards, CardBuilder.create("100002")
-                                .name("419 Operation")
-                                .type("Action")
-                                .clan("Osebo")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Osebo"))
-                                                .usable(isReadyAndUnlocked())));
-
-                add(cards, CardBuilder.create("100004")
-                                .name("Abactor")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isMinion())
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.operation419("100002"));
+                add(cards, ActionWave20Factories.abactor("100004"));
                 add(cards, CardBuilder.create("100006")
                                 .name("Abbot")
                                 .type("Action")
@@ -192,14 +178,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(isMinion())
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100057")
-                                .name("Anarch Secession")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH), isTitled()))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.anarchSecession("100057"));
                 add(cards, CardBuilder.create("100068")
                                 .name("Anima Gathering")
                                 .type("Action")
@@ -213,14 +192,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("aus"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100072")
-                                .name("Anonymous Freight")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isVampire())
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.anonymousFreight("100072"));
                 add(cards, CardBuilder.create("100075")
                                 .name("Antithesis")
                                 .type("Action")
@@ -661,19 +633,7 @@ final class StandardCardsActionsPart1 {
 
                 add(cards, ActionWave16Factories.blackMetamorphosis("100169"));
 
-                add(cards, CardBuilder.create("100173")
-                                .name("Blackmail")
-                                .type("Action")
-                                .disciplines("obf")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("obf"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("obf"))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.blackmail("100173"));
                 add(cards, CardBuilder.create("100179")
                                 .name("Blessed Audience")
                                 .type("Action")
@@ -716,29 +676,8 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireOfClan("Salubri antitribu"))
                                                 .usable(allOf(isReady(), canPayBlood(1)))));
 
-                add(cards, CardBuilder.create("100191")
-                                .name("Blithe Acceptance")
-                                .type("Action")
-                                .disciplines("obf")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("obf"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("obf"))
-                                                .usable(readyWithBlood(1))));
-
-                add(cards, CardBuilder.create("100194")
-                                .name("Blood Bond")
-                                .type("Action")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isVampire())
-                                                .usable(readyWithBlood(2))));
-
+                add(cards, ActionWave20Factories.blitheAcceptance("100191"));
+                add(cards, ActionWave20Factories.bloodBond("100194"));
                 add(cards, CardBuilder.create("100197")
                                 .name("Blood Clots")
                                 .type("Action")
@@ -955,20 +894,7 @@ final class StandardCardsActionsPart1 {
                                                         hasMinCapacity(3)))
                                                 .usable(readyWithPool(1))));
 
-                add(cards, CardBuilder.create("100263")
-                                .name("Brutal Influence")
-                                .type("Action")
-                                .disciplines("pot")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("pot"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("pot"))
-                                                .usable(readyWithBlood(1))));
-
+                add(cards, ActionWave20Factories.brutalInfluence("100263"));
                 add(cards, CardBuilder.create("100265")
                                 .name("Bujo")
                                 .type("Action")
@@ -1018,34 +944,10 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireOfClan("Baali"))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("100300")
-                                .name("Carrion Coffin")
-                                .type("Action")
-                                .disciplines("pro")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("pro"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("pro"))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.carrionCoffin("100300"));
                 add(cards, ActionWave16Factories.catBurglary("100305"));
 
-                add(cards, CardBuilder.create("100313")
-                                .name("Celestial Harmony")
-                                .type("Action")
-                                .disciplines("aus")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("aus"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("aus"))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.celestialHarmony("100313"));
                 add(cards, CardBuilder.create("100316")
                                 .name("Chain of Command")
                                 .type("Action")
@@ -1060,19 +962,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("dom"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100318")
-                                .name("Chair of Hades")
-                                .type("Action")
-                                .disciplines("nec")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("nec"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("nec"))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.chairOfHades("100318"));
                 add(cards, CardBuilder.create("100320")
                                 .name("Chameleon")
                                 .type("Action")
@@ -1112,24 +1002,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("pre"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100336")
-                                .name("Cheat the Fates")
-                                .type("Action")
-                                .disciplines("tem pre")
-                                .bloodCost(3)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("pre"))
-                                                .usable(readyWithBlood(3)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("tem"))
-                                                .usable(readyWithBlood(3)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("tem"))
-                                                .usable(readyWithBlood(3))));
-
+                add(cards, ActionWave20Factories.cheatTheFates("100336"));
                 add(cards, CardBuilder.create("102246")
                                 .name("Childe of the Revolution")
                                 .type("Action")
@@ -1427,14 +1300,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100413")
-                                .name("Consecration Rites")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.consecrationRites("100413"));
                 add(cards, CardBuilder.create("100415")
                                 .name("Consignment to Duat")
                                 .type("Action")
@@ -1605,15 +1471,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100430")
-                                .name("Corruption")
-                                .type("Action")
-                                .clan("Ministry")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Ministry"))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.corruption("100430"));
                 add(cards, CardBuilder.create("100436")
                                 .name("Covenant of Blood")
                                 .type("Action")
@@ -1876,15 +1734,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("thn"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100514")
-                                .name("Deep Cover Agent")
-                                .type("Action")
-                                .burnOption()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), isSeraph()))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.deepCoverAgent("100514"));
                 add(cards, CardBuilder.create("100515")
                                 .name("Deep Song")
                                 .type("Action")
@@ -1946,16 +1796,7 @@ final class StandardCardsActionsPart1 {
 
                 add(cards, ActionWave16Factories.despiral("100530"));
 
-                add(cards, CardBuilder.create("100531")
-                                .name("Destructive Secrets")
-                                .type("Action")
-                                .clan("Nosferatu")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Nosferatu"))
-                                                .usable(readyWithBlood(1))));
-
+                add(cards, ActionWave20Factories.destructiveSecrets("100531"));
                 add(cards, ActionWave16Factories.discipleOfLazarus("100552"));
 
                 add(cards, ActionCardFactories.dismembermentOfOsiris("100556"));
@@ -2050,19 +1891,7 @@ final class StandardCardsActionsPart1 {
                                                                                                                 .equals(v.controllerId())))
                                                                                                 .test(game, subject)))));
 
-                add(cards, CardBuilder.create("100587")
-                                .name("Dream World")
-                                .type("Action")
-                                .disciplines("pre")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("pre"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("pre"))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.dreamWorld("100587"));
                 add(cards, CardBuilder.create("100589")
                                 .name("Drink the Blood of Ahriman")
                                 .type("Action")
@@ -2086,14 +1915,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("pro"))
                                                 .usable(readyWithBlood(2))));
 
-                add(cards, CardBuilder.create("100603")
-                                .name("Earth-Feeder")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfSect(Sect.LAIBON))
-                                                .usable(isReadyAndUnlocked())));
-
+                add(cards, ActionWave20Factories.earthFeeder("100603"));
                 add(cards, CardBuilder.create("100611")
                                 .name("Ecstatic Agony")
                                 .type("Action")
@@ -2306,15 +2128,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithAllSuperior("pot", "pre"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100666")
-                                .name("Eternal Vigilance")
-                                .type("Action")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
-                                                .usable(readyWithBlood(1))));
-
+                add(cards, ActionWave20Factories.eternalVigilance("100666"));
                 add(cards, CardBuilder.create("100669")
                                 .name("Ex Nihilo")
                                 .type("Action")
@@ -2329,20 +2143,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("nec"))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("100673")
-                                .name("Exile")
-                                .type("Action")
-                                .disciplines("pre")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("pre"))
-                                                .usable(readyWithBlood(2)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("pre"))
-                                                .usable(readyWithBlood(2))));
-
+                add(cards, ActionWave20Factories.exile("100673"));
                 add(cards, CardBuilder.create("100701")
                                 .name("Fantasy World")
                                 .type("Action")

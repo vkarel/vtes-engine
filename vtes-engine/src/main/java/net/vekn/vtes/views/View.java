@@ -3,9 +3,11 @@ package net.vekn.vtes.views;
 import java.util.logging.Logger;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -45,6 +47,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     private final UUID entityId;
     private final List<View> attachedViews = new ArrayList<>();
     private final List<AttributeEffect> attributeEffects = new ArrayList<>();
+
+    private static final ThreadLocal<Set<String>> ACTIVE_GLOBAL_EVAL = ThreadLocal.withInitial(HashSet::new);
     private final GameActionMap gameActions = GameActionMap.create();
 
     /**
@@ -651,7 +655,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
         List<AttributeEffect> effects = new ArrayList<>();
         for (AttributeEffect effect : this.attributeEffects) {
-            if (effect.matchesEffectLevel(this)) {
+            if (!effect.isGlobal() && effect.matchesEffectLevel(this)) {
                 effects.add(effect);
             }
         }
@@ -660,7 +664,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             Card card = game().cards().byId(cId.get());
             if (card != null) {
                 for (AttributeEffect effect : card.attributeEffects()) {
-                    if (effect.matchesEffectLevel(this)) {
+                    if (!effect.isGlobal() && effect.matchesEffectLevel(this)) {
                         effects.add(effect);
                     }
                 }
@@ -743,16 +747,20 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             Card card = optionalCard().orElse(null);
             if (card != null && (card.isVampire() || card.isAlly() || card.isImbued() || card.isLocation())) {
                 for (AttributeEffect effect : card.attributeEffects()) {
-                    if (effect.matchesEffectLevel(this) && effect.appliesTo(attribute, this, this)) {
-                        current = effect.alter(this, current);
+                    if (!effect.isGlobal()
+                            && effect.matchesEffectLevel(this)
+                            && effect.appliesTo(attribute, this, this)) {
+                        current = effect.alter(this, this, current);
                     }
                 }
             }
             Card mergedCard = optionalMergedCard().orElse(null);
             if (mergedCard != null) {
                 for (AttributeEffect effect : mergedCard.attributeEffects()) {
-                    if (effect.matchesEffectLevel(this) && effect.appliesTo(attribute, this, this)) {
-                        current = effect.alter(this, current);
+                    if (!effect.isGlobal()
+                            && effect.matchesEffectLevel(this)
+                            && effect.appliesTo(attribute, this, this)) {
+                        current = effect.alter(this, this, current);
                     }
                 }
             }
@@ -760,16 +768,53 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         for (View attached : attachedViews()) {
             for (AttributeEffect effect : attached.providedAttributeEffects(this)) {
                 if (effect.appliesTo(attribute, attached, this)) {
-                    current = effect.alter(this, current);
+                    current = effect.alter(attached, this, current);
                 }
             }
         }
         for (AttributeEffect effect : extraAttributeEffects()) {
             if (effect.appliesTo(attribute, this, this)) {
-                current = effect.alter(this, current);
+                current = effect.alter(this, this, current);
             }
         }
+        current = applyGlobalAttributeEffects(attribute, current);
         return current;
+    }
+
+    private Value<String> applyGlobalAttributeEffects(String attribute, Value<String> current) {
+        if (game == null || game.cards() == null) {
+            return current;
+        }
+        String evalKey = id() + ":" + attribute;
+        Set<String> active = ACTIVE_GLOBAL_EVAL.get();
+        if (!active.add(evalKey)) {
+            return current;
+        }
+        try {
+            Value<String> result = current;
+            List<View> providers = game.views()
+                    .filter(v -> v.isInPlay() && !v.isContested())
+                    .toList();
+            for (View provider : providers) {
+                Card providerCard = provider.optionalCard().orElse(null);
+                if (providerCard == null) {
+                    continue;
+                }
+                for (AttributeEffect effect : providerCard.attributeEffects()) {
+                    if (effect.isGlobal()
+                            && attribute.equals(effect.attribute())
+                            && effect.appliesTo(attribute, provider, this)) {
+                        result = effect.alter(provider, this, result);
+                    }
+                }
+            }
+            return result;
+        } finally {
+            active.remove(evalKey);
+            if (active.isEmpty()) {
+                ACTIVE_GLOBAL_EVAL.remove();
+            }
+        }
     }
 
     /**

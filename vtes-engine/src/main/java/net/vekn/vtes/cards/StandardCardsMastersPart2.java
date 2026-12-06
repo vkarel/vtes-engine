@@ -12,6 +12,8 @@ import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.MasterCardFactories;
 import net.vekn.vtes.effects.MasterWave12Factories;
+import net.vekn.vtes.effects.MasterWave17Factories;
+import net.vekn.vtes.effects.MasterWave21Factories;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
@@ -88,14 +90,7 @@ final class StandardCardsMastersPart2 {
                                                                                 game.getView(actionView.mandatoryId(
                                                                                                 Attributes.TARGET_MINION))))));
 
-                add(cards, CardBuilder.create("100805")
-                                .name("Gangrel Conspiracy")
-                                .type("Master")
-                                .clan("Gangrel antitribu")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .masterOutOfTurn()
-                                                .usable(controlsReadyClan("Gangrel antitribu"))));
-
+                add(cards, MasterWave21Factories.gangrelConspiracy("100805"));
                 add(cards, CardBuilder.create("100807")
                                 .name("Gangrel Revel")
                                 .type("Master")
@@ -275,19 +270,8 @@ final class StandardCardsMastersPart2 {
                                                                 not(isMerged()))))
                                                 .evaluate(StandardGameActions::resolveGiftOfExperience)));
 
-                add(cards, CardBuilder.create("100830")
-                                .name("Giovanni Discrimination")
-                                .type("Master")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(1))));
-
-                add(cards, CardBuilder.create("100831")
-                                .name("Gird Minions")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave21Factories.giovanniDiscrimination("100830"));
+                add(cards, MasterWave17Factories.girdMinions("100831"));
 
                 add(cards, CardBuilder.create("100837")
                                 .name("Glass Walker Pact")
@@ -317,13 +301,7 @@ final class StandardCardsMastersPart2 {
                                                 .master()
                                                 .usable(allOf(canPayPool(2), controlsReadyClan("Ministry")))));
 
-                add(cards, CardBuilder.create("100853")
-                                .name("Great Symposium")
-                                .type("Master")
-                                .clan("Kiasyd")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Kiasyd"))));
+                add(cards, MasterWave17Factories.greatSymposium("100853"));
 
                 add(cards, CardBuilder.create("100860")
                                 .name("Grooming the Prot\u00e9g\u00e9")
@@ -463,12 +441,7 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("100880")
-                                .name("Hand Contract")
-                                .type("Master")
-                                .trifle()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave17Factories.handContract("100880"));
 
                 add(cards, CardBuilder.create("100883")
                                 .name("Hanging Fermata")
@@ -478,14 +451,7 @@ final class StandardCardsMastersPart2 {
                                                 .masterOutOfTurn()
                                                 .usable(controlsReadyClan("Daughter of Cacophony"))));
 
-                add(cards, CardBuilder.create("100884")
-                                .name("Haqim's Law: Judgment")
-                                .type("Master")
-                                .trifle()
-                                .clan("Banu Haqim")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Banu Haqim"))));
+                add(cards, MasterWave17Factories.haqimsLawJudgment("100884"));
 
                 add(cards, CardBuilder.create("102226")
                                 .name("Haqim's Law: Retribution")
@@ -548,15 +514,7 @@ final class StandardCardsMastersPart2 {
                                                         game.reconcile();
                                                 }))));
 
-                add(cards, CardBuilder.create("100895")
-                                .name("Haven Affinity")
-                                .type("Master")
-                                .clan("Tzimisce")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Tzimisce")))));
-
+                add(cards, MasterWave21Factories.havenAffinity("100895"));
                 add(cards, CardBuilder.create("100897")
                                 .name("Haven Uncovered")
                                 .type("Master")
@@ -648,40 +606,13 @@ final class StandardCardsMastersPart2 {
                                                                 && isReadyAndUnlocked().test(game, subject)
                                                                 && inPhase(Phase.MINION).test(game, subject))));
 
-                add(cards, CardBuilder.create("100906")
-                                .name("Heartblood of the Clan")
-                                .type("Master")
-                                .location()
-                                .clan("Banu Haqim")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Banu Haqim")))));
+                add(cards, MasterWave17Factories.heartbloodOfTheClan("100906"));
 
-                add(cards, CardBuilder.create("100908")
-                                .name("Heidelberg Castle, Germany")
-                                .type("Master")
-                                .location()
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
+                add(cards, MasterWave17Factories.heidelbergCastleGermany("100908"));
 
-                add(cards, CardBuilder.create("100926")
-                                .name("High Museum of Art, Atlanta")
-                                .type("Master")
-                                .location()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave17Factories.highMuseumOfArtAtlanta("100926"));
 
-                add(cards, CardBuilder.create("100938")
-                                .name("Hospital Food")
-                                .type("Master")
-                                .location()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyVampireOfSect(Sect.ANARCH))));
-
+                add(cards, MasterWave21Factories.hospitalFood("100938"));
                 add(cards, CardBuilder.create("100939")
                                 .name("Hostile Takeover")
                                 .type("Master")
@@ -693,41 +624,12 @@ final class StandardCardsMastersPart2 {
 
                 add(cards, MasterWave12Factories.houngan("100940"));
 
-                add(cards, CardBuilder.create("100942")
-                                .name("House of Sorrow")
-                                .type("Master")
-                                .location()
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(1))));
+                add(cards, MasterWave21Factories.houseOfSorrow("100942"));
+                add(cards, MasterWave21Factories.humanitas("100943"));
+                add(cards, MasterWave21Factories.illegalSearchAndSeizure("100951"));
+                add(cards, MasterWave17Factories.inMemoryOfTheTwoLands("100967"));
 
-                add(cards, CardBuilder.create("100943")
-                                .name("Humanitas")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
-                add(cards, CardBuilder.create("100951")
-                                .name("Illegal Search and Seizure")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
-                add(cards, CardBuilder.create("100967")
-                                .name("In Memory of the Two Lands")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
-                add(cards, CardBuilder.create("100968")
-                                .name("Inbase Discotek, Frankfurt")
-                                .type("Master")
-                                .location()
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
+                add(cards, MasterWave21Factories.inbaseDiscotekFrankfurt("100968"));
         }
 
         private static void registerPart6(Map<String, Card> cards) {
@@ -737,24 +639,10 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("100975")
-                                .name("Infamous Insurgent")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
+                add(cards, MasterWave21Factories.infamousInsurgent("100975"));
                 add(cards, MasterCardFactories.infamousWarlock("100976"));
 
-                add(cards, CardBuilder.create("100979")
-                                .name("Infernal Pact")
-                                .type("Master")
-                                .clan("Tremere antitribu")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(
-                                                                canPayPool(1),
-                                                                controlsReadyClan("Tremere antitribu")))));
+                add(cards, MasterWave17Factories.infernalPact("100979"));
 
                 add(cards, CardBuilder.create("100984")
                                 .name("Information Highway")
@@ -772,11 +660,7 @@ final class StandardCardsMastersPart2 {
 
                 add(cards, MasterWave12Factories.informationNetwork("100985"));
 
-                add(cards, CardBuilder.create("100993")
-                                .name("Instability")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave17Factories.instability("100993"));
 
                 add(cards, CardBuilder.create("100996")
                                 .name("Institution Hunting Ground")
@@ -789,26 +673,13 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(StandardGameActions.clanHuntingGroundPlay("Malkavian antitribu", 2))
                                 .providedGameAction(StandardGameActions.huntingGroundGainBlood()));
 
-                add(cards, CardBuilder.create("100997")
-                                .name("Insurance Scam")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave17Factories.insuranceScam("100997"));
 
                 add(cards, MasterCardFactories.intoTheFire("101000"));
 
                 add(cards, MasterWave12Factories.ishtarriWarlord("101012"));
 
-                add(cards, CardBuilder.create("101013")
-                                .name("Island of Yiaros")
-                                .type("Master")
-                                .location()
-                                .clan("Ventrue")
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(2), controlsReadyClan("Ventrue")))));
-
+                add(cards, MasterWave21Factories.islandOfYiaros("101013"));
                 add(cards, CardBuilder.create("101019")
                                 .name("Jake Washington")
                                 .type("Master")
@@ -845,11 +716,7 @@ final class StandardCardsMastersPart2 {
                                 .providedGameAction(StandardGameActions.krcgIntercept())
                                 .providedGameAction(StandardGameActions.krcgInterceptOther()));
 
-                add(cards, CardBuilder.create("101036")
-                                .name("Kaymakli Nightmares")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave17Factories.kaymakliNightmares("101036"));
 
                 add(cards, MasterWave12Factories.khobarTowersAlKhubar("101048"));
 
@@ -903,14 +770,7 @@ final class StandardCardsMastersPart2 {
                                                 .master()
                                                 .usable(canPayPool(6))));
 
-                add(cards, CardBuilder.create("101076")
-                                .name("Lazarene Inquisitor")
-                                .type("Master")
-                                .clan("Harbinger of Skulls")
-                                .burnOption()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Harbinger of Skulls"))));
+                add(cards, MasterWave17Factories.lazareneInquisitor("101076"));
 
                 add(cards, CardBuilder.create("101078")
                                 .name("Leadership Vacuum")
@@ -924,20 +784,8 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .masterOutOfTurn()));
 
-                add(cards, CardBuilder.create("101086")
-                                .name("Legacy of Caine")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
-                add(cards, CardBuilder.create("101091")
-                                .name("Legendary Vampire")
-                                .type("Master")
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
-
+                add(cards, MasterWave21Factories.legacyOfCaine("101086"));
+                add(cards, MasterWave21Factories.legendaryVampire("101091"));
                 add(cards, CardBuilder.create("101095")
                                 .name("Lesser Boon")
                                 .type("Master")
@@ -1061,12 +909,7 @@ final class StandardCardsMastersPart2 {
                                 .disciplineMasterEffects("mal")
                                 .gameAction(StandardGameActions.disciplineMaster("mal")));
 
-                add(cards, CardBuilder.create("101150")
-                                .name("Malkavian Dementia")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
+                add(cards, MasterWave21Factories.malkavianDementia("101150"));
                 add(cards, CardBuilder.create("101151")
                                 .name("Malkavian Derangement: Alternate Personality")
                                 .type("Master")
@@ -1075,12 +918,7 @@ final class StandardCardsMastersPart2 {
                                                 .master()
                                                 .usable(canPayPool(2))));
 
-                add(cards, CardBuilder.create("101152")
-                                .name("Malkavian Derangement: Paranoia")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
+                add(cards, MasterWave21Factories.malkavianDerangementParanoia("101152"));
                 add(cards, CardBuilder.create("101153")
                                 .name("Malkavian Game")
                                 .type("Master")
@@ -1277,14 +1115,7 @@ final class StandardCardsMastersPart2 {
                                                         StandardGameActions.discardPlayedMasterCard(game, actionView);
                                                 })));
 
-                add(cards, CardBuilder.create("101228")
-                                .name("Mistrust")
-                                .type("Master")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(1))));
-
+                add(cards, MasterWave21Factories.mistrust("101228"));
                 add(cards, CardBuilder.create("102241")
                                 .name("Mithraic Cultist")
                                 .type("Master")
@@ -1390,12 +1221,7 @@ final class StandardCardsMastersPart2 {
                                 .poolCost(3)
                                 .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan("Brujah"))));
 
-                add(cards, CardBuilder.create("101278")
-                                .name("New in Town")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
+                add(cards, MasterWave21Factories.newInTown("101278"));
                 add(cards, MasterWave12Factories.nocturnTheater("101294"));
 
                 add(cards, CardBuilder.create("101295")
@@ -1424,12 +1250,7 @@ final class StandardCardsMastersPart2 {
                                                 .masterOutOfTurn()
                                                 .usable(canPayPool(1))));
 
-                add(cards, CardBuilder.create("101308")
-                                .name("Oath of Loyalty")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
+                add(cards, MasterWave21Factories.oathOfLoyalty("101308"));
                 add(cards, CardBuilder.create("101310")
                                 .name("Obfuscate")
                                 .type("Master")
@@ -1517,13 +1338,7 @@ final class StandardCardsMastersPart2 {
                                 .providedGameAction(StandardGameActions.huntingGroundGainBlood(
                                                 allOf(hasClan("Guruhi"), canPayBlood(1)))));
 
-                add(cards, CardBuilder.create("101346")
-                                .name("Palla Grande")
-                                .type("Master")
-                                .clan("Toreador antitribu")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Toreador antitribu"))));
+                add(cards, MasterWave17Factories.pallaGrande("101346"));
 
                 add(cards, CardBuilder.create("101347")
                                 .name("Pallid")
@@ -1555,18 +1370,7 @@ final class StandardCardsMastersPart2 {
                                                 .master()
                                                 .usable(controlsReadyClan("Ventrue"))));
 
-                add(cards, CardBuilder.create("101352")
-                                .name("Paris Opera House")
-                                .type("Master")
-                                .location()
-                                .clan("Daughter of Cacophony")
-                                .poolCost(2)
-                                .burnOption()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(
-                                                                canPayPool(2),
-                                                                controlsReadyClan("Daughter of Cacophony")))));
+                add(cards, MasterWave17Factories.parisOperaHouse("101352"));
 
                 add(cards, CardBuilder.create("101354")
                                 .name("Park Hunting Ground")
@@ -1585,11 +1389,7 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("101361")
-                                .name("Path of Evil Revelations")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave17Factories.pathOfEvilRevelations("101361"));
 
                 add(cards, CardBuilder.create("101372")
                                 .name("Path of the Void")
@@ -1599,15 +1399,7 @@ final class StandardCardsMastersPart2 {
                                                 .master()
                                                 .usable(canPayPool(1))));
 
-                add(cards, CardBuilder.create("101383")
-                                .name("Pentex\u2122 Loves You!")
-                                .type("Master")
-                                .location()
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
-
+                add(cards, MasterWave21Factories.pentexLovesYou("101383"));
                 add(cards, CardBuilder.create("101384")
                                 .name("Pentex\u2122 Subversion")
                                 .type("Master")
@@ -1681,14 +1473,7 @@ final class StandardCardsMastersPart2 {
                                 .archetype()
                                 .gameAction(StandardGameActions.archetypeMaster()));
 
-                add(cards, CardBuilder.create("101394")
-                                .name("Personal Involvement")
-                                .type("Master")
-                                .poolCost(3)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(3))));
-
+                add(cards, MasterWave21Factories.personalInvolvement("101394"));
                 add(cards, CardBuilder.create("101401")
                                 .name("Piper")
                                 .type("Master")
@@ -1842,14 +1627,7 @@ final class StandardCardsMastersPart2 {
                                                                                                                                         1)));
                                                                 }))));
 
-                add(cards, CardBuilder.create("101431")
-                                .name("Powerbase: Barranquilla")
-                                .type("Master")
-                                .location()
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(1))));
+                add(cards, MasterWave17Factories.powerbaseBarranquilla("101431"));
 
                 add(cards, CardBuilder.create("101432")
                                 .name("Powerbase: Berlin")
@@ -2160,13 +1938,7 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()));
 
-                add(cards, CardBuilder.create("101442")
-                                .name("Powerbase: Savannah")
-                                .type("Master")
-                                .location()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
+                add(cards, MasterWave21Factories.powerbaseSavannah("101442"));
                 add(cards, CardBuilder.create("101443")
                                 .name("Powerbase: Tshwane")
                                 .type("Master")
@@ -2381,14 +2153,7 @@ final class StandardCardsMastersPart2 {
                                 .disciplineMasterEffects("pro")
                                 .gameAction(StandardGameActions.disciplineMaster("pro")));
 
-                add(cards, CardBuilder.create("101500")
-                                .name("Protected Resources")
-                                .type("Master")
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
-
+                add(cards, MasterWave21Factories.protectedResources("101500"));
                 add(cards, MasterCardFactories.protractedInvestment("101502"));
 
                 add(cards, CardBuilder.create("101504")
@@ -2428,14 +2193,7 @@ final class StandardCardsMastersPart2 {
                                 .disciplineMasterEffects("qui")
                                 .gameAction(StandardGameActions.disciplineMaster("qui")));
 
-                add(cards, CardBuilder.create("101548")
-                                .name("Ravager")
-                                .type("Master")
-                                .clan("Kiasyd")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(controlsReadyClan("Kiasyd"))));
-
+                add(cards, MasterWave21Factories.ravager("101548"));
                 add(cards, CardBuilder.create("101552")
                                 .name("Ravnos Cache")
                                 .type("Master")
@@ -2467,14 +2225,7 @@ final class StandardCardsMastersPart2 {
                                 .archetype()
                                 .gameAction(StandardGameActions.archetypeMaster(false, true)));
 
-                add(cards, CardBuilder.create("101569")
-                                .name("Recruitment")
-                                .type("Master")
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(canPayPool(2))));
-
+                add(cards, MasterWave21Factories.recruitment("101569"));
                 add(cards, MasterWave12Factories.redeemTheLostSoul("101577"));
 
                 add(cards, CardBuilder.create("101580")
@@ -2491,16 +2242,7 @@ final class StandardCardsMastersPart2 {
                                                 .masterOutOfTurn()
                                                 .usable(canPayPool(2))));
 
-                add(cards, CardBuilder.create("101586")
-                                .name("Regenerative Blood")
-                                .type("Master")
-                                .clan("Samedi")
-                                .poolCost(1)
-                                .burnOption()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()
-                                                .usable(allOf(canPayPool(1), controlsReadyClan("Samedi")))));
-
+                add(cards, MasterWave21Factories.regenerativeBlood("101586"));
                 add(cards, CardBuilder.create("101587")
                                 .name("Regent")
                                 .type("Master")
@@ -2570,12 +2312,7 @@ final class StandardCardsMastersPart2 {
                                                                 .ifPresent(hostId -> av.set(Attributes.TARGET_MINION,
                                                                                 hostId)))));
 
-                add(cards, CardBuilder.create("101601")
-                                .name("Remover")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
-
+                add(cards, MasterWave21Factories.remover("101601"));
                 add(cards, CardBuilder.create("101607")
                                 .name("Research")
                                 .type("Master")
@@ -2740,11 +2477,7 @@ final class StandardCardsMastersPart2 {
                                                         game.reconcile();
                                                 }))));
 
-                add(cards, CardBuilder.create("101710")
-                                .name("Secret Passage")
-                                .type("Master")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                add(cards, MasterWave21Factories.secretPassage("101710"));
         }
 
 }

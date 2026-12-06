@@ -624,13 +624,15 @@ class MasterWave12Test {
         // 1. Tower of London (102001): Giovanni; lock in POST_ACTION after [nec] action to gain 1 pool
         CardTestHarness t1 = CardTestHarness.twoPlayer();
         CardView gio1 = t1.spawnVampire(t1.alice(), VAMP_GIOVANNI, 4);
+        CardView targetAlly1 = t1.spawnAlly(t1.bob(), "100254", 2);
         CardView tol = t1.spawnHandCard(t1.alice(), "102001");
         CardView chair = t1.spawnHandCard(t1.alice(), CARD_CHAIR_OF_HADES);
         t1.enterMasterPhase(t1.alice(), 1);
         t1.playAction(t1.alice(), "102001", t1.alice(), tol);
         int poolBefore1 = t1.alice().pool();
         t1.enterMinionPhase(t1.alice());
-        t1.playAction(t1.alice(), CARD_CHAIR_OF_HADES, gio1, chair);
+        t1.playAction(t1.alice(), CARD_CHAIR_OF_HADES, gio1, chair,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, targetAlly1.id()));
         t1.advanceActionTo(ActionState.POST_ACTION);
         t1.playAction(t1.alice(), "102001:gain_pool", gio1, tol);
         assertThat(t1.alice().pool()).isEqualTo(poolBefore1 + 1);
