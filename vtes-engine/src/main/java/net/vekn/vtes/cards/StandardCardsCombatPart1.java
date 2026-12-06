@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatCardFactories;
+import net.vekn.vtes.effects.CombatUtilityFactories;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.DamagePreventionSpec;
@@ -103,19 +104,7 @@ final class StandardCardsCombatPart1 {
                         .assignable(vampireWithSuperior("cel"))
                         .usable(canPayBlood(1))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100021")
-                .name("Adaptability")
-                .type("Combat")
-                .disciplines("pro")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pro"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("pro"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.adaptability("100021"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100027")
                 .name("Ahriman's Demesne")
@@ -496,19 +485,7 @@ final class StandardCardsCombatPart1 {
                             av.cancelParent();
                         })));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100076")
-                .name("Apparition")
-                .type("Combat")
-                .disciplines("chi")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("chi"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("chi"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.apparition("100076"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100077")
                 .name("Apportation")
@@ -533,37 +510,9 @@ final class StandardCardsCombatPart1 {
                                         .build()))
                         .assignable(vampireWithSuperior("tha"))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100087")
-                .name("Armor of Caine's Fury")
-                .type("Combat")
-                .disciplines("val pre")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pre"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("val"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("val"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.armorOfCainesFury("100087"));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100089")
-                .name("Armor of Vitality")
-                .type("Combat")
-                .disciplines("for")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("for"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("for"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.armorOfVitality("100089"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102275")
                 .name("Arms of Ahriman")
@@ -1566,19 +1515,7 @@ final class StandardCardsCombatPart1 {
                         .assignable(vampireWithSuperior("ser"))
                         .usable(canPayBlood(1))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100376")
-                .name("Cold Aura")
-                .type("Combat")
-                .disciplines("nec")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("nec"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("nec"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.coldAura("100376"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100377")
                 .name("Collapse the Arches")
@@ -2097,19 +2034,7 @@ final class StandardCardsCombatPart1 {
                                                 .orElse(false)))
                         .usable(StandardGameActions.handProviderUsable())));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100553")
-                .name("Disease")
-                .type("Combat")
-                .disciplines("qui")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("qui"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("qui"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.disease("100553"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100554")
                 .name("Disengage")
@@ -2129,19 +2054,7 @@ final class StandardCardsCombatPart1 {
                         .combat()
                         .assignable(vampireWithSuperior("obf"))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100558")
-                .name("Dissolution")
-                .type("Combat")
-                .disciplines("pro")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pro"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("pro"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.dissolution("100558"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100563")
                 .name("Diversion")
@@ -2496,19 +2409,7 @@ final class StandardCardsCombatPart1 {
                         .assignable(vampireWithSuperior("pot"))
                         .usable(canPayBlood(1))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100738")
-                .name("Fists of Death")
-                .type("Combat")
-                .disciplines("pot")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pot"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("pot"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.fistsOfDeath("100738"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100741")
                 .name("Flames of the Netherworld")
@@ -2792,16 +2693,7 @@ final class StandardCardsCombatPart1 {
                         .combat()
                         .assignable(isMinion())));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100838")
-                .name("Gleam of Red Eyes")
-                .type("Combat")
-                .disciplines("pro")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pro")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("pro"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.gleamOfRedEyes("100838"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100850")
                 .name("Grasp of the Python")
@@ -2947,12 +2839,7 @@ final class StandardCardsCombatPart1 {
                                 .build())
                         .evaluate((game, actionView) -> StandardCardsCombat.applyHiddenStrength(game, actionView, true))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100925")
-                .name("High Ground")
-                .type("Combat")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isMinion())));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.highGround("100925"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100934")
                 .name("Horrid Form")
@@ -3094,19 +2981,7 @@ final class StandardCardsCombatPart1 {
                                     StandardGameActions.burnPermanentToAshHeap(game, card);
                                 })))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100949")
-                .name("Ignore the Searing Flames")
-                .type("Combat")
-                .disciplines("dai ser")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("ser")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("dai")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("dai"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.ignoreTheSearingFlames("100949"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100954")
                 .name("Illusions of the Kindred")
@@ -3521,13 +3396,7 @@ final class StandardCardsCombatPart1 {
 
         StandardCardsCombat.add(cards, CombatCardFactories.leapfrog("101079"));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101082")
-                .name("Leathery Hide")
-                .type("Combat")
-                .clan("Gangrel antitribu")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireOfClan("Gangrel antitribu"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.leatheryHide("101082"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101096")
                 .name("Lessons in the Steel")

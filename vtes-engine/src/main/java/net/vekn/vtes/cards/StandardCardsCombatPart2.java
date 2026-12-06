@@ -9,6 +9,7 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatCardFactories;
+import net.vekn.vtes.effects.CombatUtilityFactories;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CostModifier.CostDelta;
 import net.vekn.vtes.effects.DamagePacket;
@@ -290,16 +291,7 @@ final class StandardCardsCombatPart2 {
                         .assignable(vampireWithSuperior("val"))
                         .usable(canPayBlood(1))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101246")
-                .name("Movement of the Mind")
-                .type("Combat")
-                .disciplines("tha")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("tha")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("tha"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.movementOfTheMind("101246"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101251")
                 .name("Mummify")
@@ -477,12 +469,7 @@ final class StandardCardsCombatPart2 {
                         .combat()
                         .assignable(vampireOfClan("Samedi"))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101323")
-                .name("Open Grate")
-                .type("Combat")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isMinion())));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.openGrate("101323"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101330")
                 .name("Orgy of Blood")
@@ -1073,16 +1060,7 @@ final class StandardCardsCombatPart2 {
                         .assignable(vampireWithSuperior("thn"))
                         .usable(allOf(canPayBlood(1), StandardGameActions::canStartNewRoundAtEndOfCombat))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101608")
-                .name("Resilience")
-                .type("Combat")
-                .disciplines("for")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("for")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("for"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.resilience("101608"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101626")
                 .name("Revelation of Wrath")
@@ -1455,16 +1433,7 @@ final class StandardCardsCombatPart2 {
                                 && !provider.isContested()
                                 && provider.attachedTo().isPresent())));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101714")
-                .name("Selective Silence")
-                .type("Combat")
-                .disciplines("qui")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("qui")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("qui"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.selectiveSilence("101714"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101727")
                 .name("Serpent's Numbing Kiss")
@@ -1549,32 +1518,11 @@ final class StandardCardsCombatPart2 {
                                         .build()))
                         .assignable(vampireWithSuperior("obl"))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101744")
-                .name("Shadow Step")
-                .type("Combat")
-                .disciplines("obt")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("obt")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("obt"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.shadowStep("101744"));
 
         StandardCardsCombat.add(cards, CombatCardFactories.shadowStrike("101745"));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101741")
-                .name("Shadow of the Wolf")
-                .type("Combat")
-                .disciplines("pro")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("pro"))
-                        .usable(canPayBlood(2)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("pro"))
-                        .usable(canPayBlood(2))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.shadowOfTheWolf("101741"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101756")
                 .name("Shared Strength")
@@ -1810,19 +1758,7 @@ final class StandardCardsCombatPart2 {
                         .assignable(vampireWithSuperior("for"))
                         .usable(allOf(canPayBlood(1), hasPendingDamage()))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101793")
-                .name("Skin of the Adder")
-                .type("Combat")
-                .disciplines("ser")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("ser"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("ser"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.skinOfTheAdder("101793"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101798")
                 .name("Slam")
@@ -2083,19 +2019,7 @@ final class StandardCardsCombatPart2 {
 
         StandardCardsCombat.add(cards, CombatCardFactories.stoneQuills("101874"));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101876")
-                .name("Stonestrength")
-                .type("Combat")
-                .disciplines("vis tha")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("tha")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("vis")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("vis"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.stonestrength("101876"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101882")
                 .name("Street Cred")
@@ -2111,23 +2035,7 @@ final class StandardCardsCombatPart2 {
                         .assignable(vampireWithSuperior("pot"))
                         .usable(canPayBlood(1))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101883")
-                .name("Strength of the Bear")
-                .type("Combat")
-                .disciplines("spi ani")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("ani"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("spi"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("spi"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.strengthOfTheBear("101883"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101885")
                 .name("Strike at the True Flesh")
@@ -2932,23 +2840,7 @@ final class StandardCardsCombatPart2 {
                         .assignable(vampireWithSuperior("pot"))
                         .usable(canPayBlood(1))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("102054")
-                .name("Typhonic Beast")
-                .type("Combat")
-                .disciplines("pot ser")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("ser"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithAll("pot", "ser"))
-                        .usable(canPayBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithAllSuperior("pot", "ser"))
-                        .usable(canPayBlood(1))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.typhonicBeast("102054"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102060")
                 .name("Undead Persistence")
@@ -3002,16 +2894,7 @@ final class StandardCardsCombatPart2 {
                         .usable(inCombatRange(CombatRange.CLOSE))
                         .usable(StandardGameActions.handProviderUsable())));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("102068")
-                .name("Undying Tenacity")
-                .type("Combat")
-                .disciplines("for")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("for")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("for"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.undyingTenacity("102068"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102071")
                 .name("Unflinching Persistence")
@@ -3076,16 +2959,7 @@ final class StandardCardsCombatPart2 {
 
         StandardCardsCombat.add(cards, CombatCardFactories.vampiricSpeed("102089"));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("102090")
-                .name("Vanish from the Mind's Eye")
-                .type("Combat")
-                .disciplines("obf")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("obf")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("obf"))));
+        StandardCardsCombat.add(cards, CombatUtilityFactories.vanishFromTheMindsEye("102090"));
 
         StandardCardsCombat.add(cards, CombatCardFactories.vascularExplosion("102091"));
 
