@@ -1764,6 +1764,10 @@ public class GameEventHandler {
             context.leave();
             return;
         }
+        if (outcome == ActionOutcome.BLOCKED && openPostActionWindowIfApplicable(game, gameView, action)) {
+            context.leave();
+            return;
+        }
         List<ActionEffectView> effects = List.copyOf(action.attachedEffects());
         List<UUID> playedCardIds = new ArrayList<>();
         action.sourceCardId().ifPresent(playedCardIds::add);
@@ -2082,9 +2086,21 @@ public class GameEventHandler {
                         .filter(Objects::nonNull)
                         .filter(def -> def.type() == GameActionType.MODIFIER)
                         .filter(def -> game.actionEffectDefinitions().findById(def.id())
-                                .map(ActionEffectDefinition::isUsablePostAction)
-                                .orElse(false))
-                        .filter(def -> def.isAssignable(game, actor) && def.isUsable(game, actor)))
+                                .filter(ActionEffectDefinition::isUsablePostAction)
+                                .map(effectDef -> {
+                                    if (def.isAssignable(game, actor) && def.isUsable(game, actor)) {
+                                        return true;
+                                    }
+                                    if (!effectDef.isUsableByNonActingMinion()) {
+                                        return false;
+                                    }
+                                    return game.views()
+                                            .filter(v -> v.isInPlay() && !v.isAnyContested())
+                                            .filter(v -> actingPlayer.id()
+                                                    .equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                            .anyMatch(v -> def.isAssignable(game, v) && def.isUsable(game, v));
+                                })
+                                .orElse(false)))
                 .findFirst()
                 .isPresent();
         boolean hasPlayableAnjaUnlock = actingPlayer.gameActionEntries().stream()
