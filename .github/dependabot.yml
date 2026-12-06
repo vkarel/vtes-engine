@@ -10,32 +10,24 @@ updates:
     schedule:
       interval: "weekly"
 
-  - package-ecosystem: "maven" # See documentation for possible values
-    directory: "/vtes-registry" # Location of package manifests
+  - package-ecosystem: "maven"
+    directory: "/"
     schedule:
       interval: "weekly"
 
-  - package-ecosystem: "maven" # See documentation for possible values
-    directory: "/vtes-frontend" # Location of package manifests
+  - package-ecosystem: "docker"
+    directories:
+      - "/docker"
+      - "/vtes-web-client"
     schedule:
       interval: "weekly"
 
-  - package-ecosystem: "maven" # See documentation for possible values
-    directory: "/vtes-backend" # Location of package manifests
+  - package-ecosystem: "docker-compose"
+    directory: "/docker"
     schedule:
       interval: "weekly"
 
-  - package-ecosystem: "maven" # See documentation for possible values
-    directory: "/vtes-engine" # Location of package manifests
-    schedule:
-      interval: "weekly"
-
-  - package-ecosystem: "maven" # See documentation for possible values
-    directory: "/vtes-protocol" # Location of package manifests
-    schedule:
-      interval: "weekly"
-
-  - package-ecosystem: "docker" # See documentation for possible values
-    directory: "/docker" # Location of package manifests
+  - package-ecosystem: "github-actions"
+    directory: "/"
     schedule:
       interval: "weekly"
