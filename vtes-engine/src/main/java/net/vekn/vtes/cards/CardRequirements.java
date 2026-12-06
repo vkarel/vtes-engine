@@ -1049,6 +1049,17 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the subject to be an {@code Advanced} vampire.
+     *
+     * @return advanced vampire predicate
+     */
+    public static BiPredicate<Game, View> isAdvanced() {
+        return (game, subject) -> subject != null
+                && (subject.optionalCard().map(Card::isAdvanced).orElse(false)
+                        || subject.booleanValue(Card.ADVANCED, false).value());
+    }
+
+    /**
      * Requires the subject to be a {@code Merged} vampire.
      *
      * @return merged vampire predicate

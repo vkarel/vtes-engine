@@ -1453,8 +1453,11 @@ final class StandardCardsActionsPart2 {
                                 .type("Action")
                                 .burnOption()
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), hasTrait("advanced")))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(2)
+                                                                .directed(false)
+                                                                .resolveAction(StandardGameActions::resolveLegacyAction))
+                                                .assignable(allOf(isVampire(), isAdvanced(), not(isMerged())))
                                                 .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("101089")

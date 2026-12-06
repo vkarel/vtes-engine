@@ -2569,8 +2569,11 @@ final class StandardCardsActionsPart1 {
                                 .name("Epiphany")
                                 .type("Action")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), not(hasTrait("advanced"))))
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(2)
+                                                                .directed(false)
+                                                                .resolveAction(StandardGameActions::resolveEpiphanyAction))
+                                                .assignable(allOf(isVampire(), not(isAdvanced()), not(isMerged())))
                                                 .usable(isReadyAndUnlocked())));
 
                 add(cards, CardBuilder.create("100658")

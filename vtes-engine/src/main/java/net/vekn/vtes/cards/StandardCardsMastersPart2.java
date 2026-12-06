@@ -271,7 +271,15 @@ final class StandardCardsMastersPart2 {
                                 .name("Gift of Experience")
                                 .type("Master")
                                 .gameAction(GameActionDefinitionBuilder.create()
-                                                .master()));
+                                                .master()
+                                                .argument(StandardGameActions
+                                                                .controlledUnlockedUnmergedVampireArgument(
+                                                                                Attributes.TARGET_MINION))
+                                                .usable(controlsMinionMatching(allOf(
+                                                                isVampire(),
+                                                                not(isLocked()),
+                                                                not(isMerged()))))
+                                                .evaluate(StandardGameActions::resolveGiftOfExperience)));
 
                 add(cards, CardBuilder.create("100830")
                                 .name("Giovanni Discrimination")

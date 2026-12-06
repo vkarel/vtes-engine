@@ -413,6 +413,20 @@ public class GameEventHandler {
             permanent.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
         }
         permanent.moveTo(event.targetRegion());
+        permanent.optionalId(Attributes.MERGED_ENTITY_ID)
+                .flatMap(mergedId -> game.views().filter(v -> mergedId.equals(v.id())).findFirst())
+                .ifPresent(mergedPartner -> {
+                    mergedPartner.set(Attributes.BLOOD, 0);
+                    if (event.targetRegion() == Region.ASH_HEAP && ownerPlayer != null) {
+                        mergedPartner.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
+                    }
+                    mergedPartner.moveTo(event.targetRegion());
+                });
+        if (permanent.optionalBoolean(Attributes.MERGED, false)) {
+            permanent.set(Attributes.MERGED, (String) null);
+            permanent.set(Attributes.MERGED_CARD_ID, (String) null);
+            permanent.set(Attributes.MERGED_ENTITY_ID, (UUID) null);
+        }
         if (event.targetRegion() == Region.ASH_HEAP) {
             dispatchTriggersNow(game, TriggerContext.cardBurned(permanent.id(), previousControllerId));
         }

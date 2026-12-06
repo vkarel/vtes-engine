@@ -688,6 +688,24 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
+     * Resolves the buried base {@link Card} when this view is a merged advanced vampire
+     * ({@link Attributes#MERGED_CARD_ID}), or empty otherwise.
+     *
+     * @return optional merged base card definition
+     */
+    public Optional<Card> optionalMergedCard() {
+        return optionalString(Attributes.MERGED_CARD_ID)
+                .filter(id -> !id.isBlank() && game != null && game.cards() != null)
+                .map(id -> {
+                    try {
+                        return game.cards().byId(id);
+                    } catch (RuntimeException ignored) {
+                        return null;
+                    }
+                });
+    }
+
+    /**
      * Evaluates the string value of an attribute through the attribute modifier
      * pipeline.
      *
@@ -725,6 +743,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             Card card = optionalCard().orElse(null);
             if (card != null && (card.isVampire() || card.isAlly() || card.isImbued() || card.isLocation())) {
                 for (AttributeEffect effect : card.attributeEffects()) {
+                    if (effect.matchesEffectLevel(this) && effect.appliesTo(attribute, this, this)) {
+                        current = effect.alter(this, current);
+                    }
+                }
+            }
+            Card mergedCard = optionalMergedCard().orElse(null);
+            if (mergedCard != null) {
+                for (AttributeEffect effect : mergedCard.attributeEffects()) {
                     if (effect.matchesEffectLevel(this) && effect.appliesTo(attribute, this, this)) {
                         current = effect.alter(this, current);
                     }
@@ -1041,6 +1067,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         optionalCard().ifPresent(card -> card.gameActions(game)
                 .filter(def -> def.isAssignable(game, this))
                 .forEach(def -> gameActions.add(entityId, def)));
+        optionalMergedCard().ifPresent(mergedCard -> mergedCard.gameActions(game)
+                .filter(def -> def.isAssignable(game, this))
+                .forEach(def -> gameActions.add(entityId, def)));
         for (String actionId : intrinsicGameActionIds()) {
             game.gameActionDefinitions().findById(actionId)
                     .filter(def -> def.isAssignable(game, this))
@@ -1056,9 +1085,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (!isInPlay() || isContested()) {
             return;
         }
-        List<GameActionDefinition> provided = optionalCard()
-                .map(card -> card.providedGameActions(game).toList())
-                .orElse(List.of());
+        List<GameActionDefinition> provided = new ArrayList<>();
+        optionalCard().ifPresent(card -> card.providedGameActions(game).forEach(provided::add));
+        optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game).forEach(provided::add));
         if (provided.isEmpty()) {
             return;
         }
@@ -1138,6 +1167,11 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                             || (attachedToNonPlayer && isGlobalAttachedProvidedAction(def.id())))
                     .filter(def -> def.isAssignable(game, this))
                     .forEach(def -> gameActions.add(provider.id(), def)));
+            provider.optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game)
+                    .filter(def -> applies
+                            || (attachedToNonPlayer && isGlobalAttachedProvidedAction(def.id())))
+                    .filter(def -> def.isAssignable(game, this))
+                    .forEach(def -> gameActions.add(provider.id(), def)));
         }
     }
 
@@ -1173,18 +1207,21 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (!isInPlay() || isContested()) {
             return;
         }
-        optionalCard().ifPresent(card -> {
-            String currentEffectLevel = get(Attributes.EFFECT_LEVEL);
-            UUID controllerId = optionalId(Attributes.CONTROLLER).orElse(null);
-            card.triggers(game).forEach(def -> {
-                if (def.effectLevel().isPresent()
-                        && !def.effectLevel().get().equalsIgnoreCase(currentEffectLevel)) {
-                    return;
-                }
-                resolveTriggerSubjectId(def.subjectScope())
-                        .ifPresent(subjectId -> gameView.registerTrigger(
-                                Trigger.create(entityId, subjectId, controllerId, def)));
-            });
+        optionalCard().ifPresent(card -> registerCardTriggers(gameView, card));
+        optionalMergedCard().ifPresent(mergedCard -> registerCardTriggers(gameView, mergedCard));
+    }
+
+    private void registerCardTriggers(GameView gameView, Card card) {
+        String currentEffectLevel = get(Attributes.EFFECT_LEVEL);
+        UUID controllerId = optionalId(Attributes.CONTROLLER).orElse(null);
+        card.triggers(game).forEach(def -> {
+            if (def.effectLevel().isPresent()
+                    && !def.effectLevel().get().equalsIgnoreCase(currentEffectLevel)) {
+                return;
+            }
+            resolveTriggerSubjectId(def.subjectScope())
+                    .ifPresent(subjectId -> gameView.registerTrigger(
+                            Trigger.create(entityId, subjectId, controllerId, def)));
         });
     }
 
@@ -1220,6 +1257,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             return;
         }
         if (Attributes.CARD_ID.equals(attribute)
+                || Attributes.MERGED_CARD_ID.equals(attribute)
                 || Attributes.REGION.equals(attribute)
                 || Attributes.CONTESTED.equals(attribute)
                 || Attributes.EFFECT_LEVEL.equals(attribute)) {

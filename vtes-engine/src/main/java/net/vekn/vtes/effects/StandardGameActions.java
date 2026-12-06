@@ -1482,6 +1482,10 @@ public final class StandardGameActions {
             }
             sawMinionAction = true;
             for (View minion : minions) {
+                if (def.type() == GameActionType.ACTION
+                        && minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                    continue;
+                }
                 if (def.isAssignable(game, minion)) {
                     return false;
                 }
@@ -1953,11 +1957,12 @@ public final class StandardGameActions {
                 .trim();
     }
 
-    private static boolean isMergePartnerPair(Game game, View uncontrolled, View inPlay) {
-        if (game == null || uncontrolled == null || inPlay == null || uncontrolled.id().equals(inPlay.id())) {
+    private static boolean isMergePartnerPair(Game game, View incoming, View inPlay, Set<Region> allowedIncomingRegions) {
+        if (game == null || incoming == null || inPlay == null || incoming.id().equals(inPlay.id())) {
             return false;
         }
-        if (uncontrolled.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED) {
+        Region incomingRegion = incoming.optionalEnum(Attributes.REGION, Region.class, null);
+        if (incomingRegion == null || !allowedIncomingRegions.contains(incomingRegion)) {
             return false;
         }
         Region inPlayRegion = inPlay.optionalEnum(Attributes.REGION, Region.class, null);
@@ -1966,30 +1971,206 @@ public final class StandardGameActions {
                 || inPlay.optionalBoolean(Attributes.MERGED, false)) {
             return false;
         }
-        UUID ctrlId = uncontrolled.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (ctrlId == null || !ctrlId.equals(inPlay.optionalId(Attributes.CONTROLLER).orElse(null))) {
+        UUID ctrlId = inPlay.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID incomingOwner = incoming.optionalId(Attributes.OWNER)
+                .or(() -> incoming.optionalId(Attributes.CONTROLLER))
+                .orElse(null);
+        if (ctrlId == null || !ctrlId.equals(incomingOwner)) {
             return false;
         }
-        if (!isVampire().test(game, uncontrolled) || !isVampire().test(game, inPlay)) {
+        if (!isVampire().test(game, incoming) || !isVampire().test(game, inPlay)) {
             return false;
         }
-        boolean uncAdv = uncontrolled.optionalCard().map(Card::isAdvanced).orElse(false)
-                || uncontrolled.booleanValue(Card.ADVANCED, false).value();
-        boolean inPlayAdv = inPlay.optionalCard().map(Card::isAdvanced).orElse(false)
-                || inPlay.booleanValue(Card.ADVANCED, false).value();
-        if (uncAdv == inPlayAdv) {
+        boolean incAdv = CardRequirements.isAdvanced().test(game, incoming);
+        boolean inPlayAdv = CardRequirements.isAdvanced().test(game, inPlay);
+        if (incAdv == inPlayAdv) {
             return false;
         }
-        String base1 = normalizedVampireBaseName(uncontrolled);
+        String base1 = normalizedVampireBaseName(incoming);
         String base2 = normalizedVampireBaseName(inPlay);
         return !base1.isEmpty() && base1.equalsIgnoreCase(base2);
+    }
+
+    private static boolean isMergePartnerPair(Game game, View uncontrolled, View inPlay) {
+        return isMergePartnerPair(game, uncontrolled, inPlay, Set.of(Region.UNCONTROLLED));
+    }
+
+    /**
+     * Merges an in-play vampire {@code inPlay} with its base/advanced counterpart
+     * {@code incoming} according to official VTES merging rules:
+     * <ul>
+     *   <li>The {@code Advanced} card always sits on top and applies in full (capacity,
+     *       disciplines, clan, sect, title, traits, and abilities).</li>
+     *   <li>The base card sits underneath ({@link Attributes#MERGED_CARD_ID} /
+     *       {@link Attributes#MERGED_ENTITY_ID}) so its special text abilities still apply
+     *       while its capacity, disciplines, sect, clan, and title are ignored.</li>
+     *   <li>Blood counters on {@code incoming} are burned; existing blood on {@code inPlay}
+     *       is retained (capped at the advanced card's capacity).</li>
+     * </ul>
+     *
+     * @param game     the current game instance, must not be null
+     * @param inPlay   the controlled in-play vampire view, must not be null
+     * @param incoming the counterpart crypt card view being merged in, must not be null
+     */
+    public static void performVampireMerge(Game game, View inPlay, View incoming) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(inPlay, "inPlay vampire is null");
+        Objects.requireNonNull(incoming, "incoming vampire is null");
+        Card inPlayCard = inPlay.optionalCard().orElse(null);
+        Card incomingCard = incoming.optionalCard().orElse(null);
+        if (inPlayCard == null || incomingCard == null) {
+            return;
+        }
+        boolean inPlayIsAdv = CardRequirements.isAdvanced().test(game, inPlay);
+        Card advCard = inPlayIsAdv ? inPlayCard : incomingCard;
+        Card baseCard = inPlayIsAdv ? incomingCard : inPlayCard;
+
+        // Blood counters on the incoming card being merged are burned
+        incoming.set(Attributes.BLOOD, 0);
+
+        // Advanced card always applies in full on top; base card goes underneath
+        if (!inPlayIsAdv) {
+            inPlay.set(Attributes.CARD_ID, advCard.id());
+            incoming.set(Attributes.CARD_ID, baseCard.id());
+            int newCap = inPlay.integerValue(Attributes.CAPACITY, 0).value();
+            if (newCap > 0 && inPlay.optionalInteger(Attributes.BLOOD, 0) > newCap) {
+                inPlay.set(Attributes.BLOOD, newCap);
+            }
+        }
+        inPlay.set(Attributes.MERGED, true);
+        inPlay.set(Attributes.MERGED_CARD_ID, baseCard.id());
+        inPlay.set(Attributes.MERGED_ENTITY_ID, incoming.id());
+        incoming.moveTo(Region.REMOVED);
+        game.checkTitleContest(inPlay);
+        inPlay.reconcile();
+        inPlay.optionalId(Attributes.CONTROLLER)
+                .map(game.view()::player)
+                .ifPresent(PlayerView::reconcile);
+    }
+
+    private static void shuffleCrypt(PlayerView player) {
+        if (player == null) {
+            return;
+        }
+        player.reconcile();
+        List<CardView> cryptCards = new ArrayList<>(player.crypt());
+        if (cryptCards.size() > 1) {
+            java.util.Collections.shuffle(cryptCards);
+            for (int i = 0; i < cryptCards.size(); i++) {
+                cryptCards.get(i).set(Attributes.INDEX, i);
+            }
+            player.reconcile();
+        }
+    }
+
+    /**
+     * Resolves {@code Legacy} ({@code 101085}): unlocks the acting unmerged advanced
+     * vampire, searches the acting Methuselah's crypt, uncontrolled region, and/or ash
+     * heap for their base version, merges them if found, and shuffles the crypt afterward.
+     *
+     * @param game   the current game instance
+     * @param action the resolving action view
+     */
+    public static void resolveLegacyAction(Game game, ActionView action) {
+        resolveSearchAndMergeAction(game, action, Set.of(Region.CRYPT, Region.UNCONTROLLED, Region.ASH_HEAP));
+    }
+
+    /**
+     * Resolves {@code Epiphany} ({@code 100655}): unlocks the acting unmerged base
+     * vampire, searches the acting Methuselah's crypt, uncontrolled region, or ash
+     * heap for their advanced version, merges them if found, and shuffles the crypt afterward.
+     *
+     * @param game   the current game instance
+     * @param action the resolving action view
+     */
+    public static void resolveEpiphanyAction(Game game, ActionView action) {
+        resolveSearchAndMergeAction(game, action, Set.of(Region.CRYPT, Region.UNCONTROLLED, Region.ASH_HEAP));
+    }
+
+    private static void resolveSearchAndMergeAction(Game game, ActionView action, Set<Region> searchRegions) {
+        if (game == null || action == null) {
+            return;
+        }
+        View actor = action.actingMinion().orElse(null);
+        PlayerView player = action.actingPlayer().orElse(null);
+        if (actor == null || player == null) {
+            return;
+        }
+        if (actor.isInPlay()) {
+            actor.set(Attributes.LOCKED, false);
+        }
+        View partner = game.views()
+                .filter(v -> isMergePartnerPair(game, v, actor, searchRegions))
+                .findFirst()
+                .orElse(null);
+        if (partner != null) {
+            performVampireMerge(game, actor, partner);
+        }
+        shuffleCrypt(player);
+    }
+
+    /**
+     * Returns an argument definition selecting an unlocked, unmerged vampire controlled
+     * by the active Methuselah (used by {@code Gift of Experience} {@code 100826}).
+     *
+     * @param argName argument key
+     * @return entity choice argument
+     */
+    public static EntityChoiceArgument controlledUnlockedUnmergedVampireArgument(String argName) {
+        return EntityChoiceArgument.builder(argName)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    UUID ctrlId = actionView.controllerId();
+                    return game.views()
+                            .filter(v -> v.isInPlay()
+                                    && !v.isContested()
+                                    && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && isVampire().test(game, v)
+                                    && !v.optionalBoolean(Attributes.LOCKED, false)
+                                    && !v.optionalBoolean(Attributes.MERGED, false))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Resolves {@code Gift of Experience} ({@code 100826}): locks the chosen unlocked
+     * unmerged vampire, searches the controller's crypt for its counterpart (advanced
+     * if base chosen, or base if advanced chosen), merges them if found, and shuffles
+     * the crypt afterward.
+     *
+     * @param game       the current game instance
+     * @param actionView the resolving master game action view
+     */
+    public static void resolveGiftOfExperience(Game game, GameActionView actionView) {
+        if (game == null || actionView == null) {
+            return;
+        }
+        PlayerView player = actionView.controller().as(PlayerView.class);
+        UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
+        View target = game.views().filter(v -> targetId.equals(v.id())).findFirst().orElse(null);
+        if (target == null || !target.isInPlay()) {
+            return;
+        }
+        target.set(Attributes.LOCKED, true);
+        View partner = game.views()
+                .filter(v -> isMergePartnerPair(game, v, target, Set.of(Region.CRYPT)))
+                .findFirst()
+                .orElse(null);
+        if (partner != null) {
+            performVampireMerge(game, target, partner);
+        }
+        shuffleCrypt(player);
     }
 
     /**
      * Creates the standard influence-phase {@link GameActionDefinition} for merging
      * a base and an {@code Advanced} version of the same vampire (one in play, one
-     * in the uncontrolled region) at a cost of 4 transfers and 1 pool, burning any
-     * blood on the uncontrolled copy and combining disciplines at the higher level.
+     * in the uncontrolled region) at a cost of 4 transfers and 1 pool, placing the
+     * advanced version on top, retaining the base version's special text, and burning
+     * any blood on the uncontrolled copy.
      *
      * @return the vampire merge {@link GameActionDefinition}
      */
@@ -2019,29 +2200,7 @@ public final class StandardGameActions {
                             .require(() -> player.pool() >= 1, "Need 1 pool to merge");
                     player.set(Attributes.TRANSFERS, player.transfers() - 4);
                     payPool(game, player, 1);
-                    // Blood counters on the uncontrolled card being merged are burned
-                    uncontrolled.set(Attributes.BLOOD, 0);
-                    // Merge disciplines: keep the higher proficiency level for every discipline
-                    Card uncCard = uncontrolled.optionalCard().orElse(null);
-                    if (uncCard != null) {
-                        for (String disc : Disciplines.ALL) {
-                            String rawLevel = uncCard.get(disc);
-                            if (rawLevel != null && !rawLevel.isBlank()) {
-                                DisciplineLevel incoming = DisciplineLevel.valueOf(rawLevel);
-                                DisciplineLevel current = inPlay.enumValue(disc, DisciplineLevel.class).value();
-                                if (current == null || (current == DisciplineLevel.INFERIOR
-                                        && incoming == DisciplineLevel.SUPERIOR)) {
-                                    inPlay.set(disc, incoming.toString());
-                                }
-                            }
-                        }
-                        inPlay.set(Attributes.MERGED_CARD_ID, uncCard.id());
-                    }
-                    inPlay.set(Attributes.MERGED, true);
-                    inPlay.set(Attributes.MERGED_ENTITY_ID, uncontrolled.id());
-                    uncontrolled.moveTo(Region.REMOVED);
-                    inPlay.reconcile();
-                    player.reconcile();
+                    performVampireMerge(game, inPlay, uncontrolled);
                     String name = inPlay.optionalCard().map(Card::name).orElse("Vampire");
                     game.view().appendActionLogDetail(
                             actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),

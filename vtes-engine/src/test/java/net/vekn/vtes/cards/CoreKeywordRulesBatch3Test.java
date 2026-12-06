@@ -180,6 +180,7 @@ class CoreKeywordRulesBatch3Test {
         assertThat(advUncontrolled.blood()).isEqualTo(0);
         assertThat(advUncontrolled.region()).isEqualTo(Region.REMOVED);
         assertThat(CardRequirements.isMerged().test(t.game(), baseInPlay)).isTrue();
-        assertThat(baseInPlay.optionalString(Attributes.MERGED_CARD_ID)).contains(AMBROGINO_ADV);
+        assertThat(baseInPlay.cardId()).isEqualTo(AMBROGINO_ADV);
+        assertThat(baseInPlay.optionalString(Attributes.MERGED_CARD_ID)).contains(AMBROGINO_BASE);
     }
 }
