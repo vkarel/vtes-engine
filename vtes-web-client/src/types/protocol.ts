@@ -368,6 +368,8 @@ export interface ClientGameAction {
   currentArgumentName?: string | null;
   remainingArgumentNames?: string[] | null;
   arguments?: Record<string, string> | null;
+  effectLevel?: string | null;
+  disciplines?: string[] | null;
 }
 
 export interface ClientActionEffect {

@@ -1289,6 +1289,7 @@ public class GameActionDefinitionBuilder {
                                     .subjectId(actionView.subjectId().orElse(null))
                                     .sourceCardId(actionView.providerId().orElse(null))
                                     .cardId(actionCardId.orElse(null))
+                                    .effectLevel(actionView.effectLevel().orElse(null))
                                     .build();
                             UUID targetCardId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
                             if (targetCardId != null) {

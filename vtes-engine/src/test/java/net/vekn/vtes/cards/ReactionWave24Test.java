@@ -480,4 +480,28 @@ class ReactionWave24Test {
                 .extracting(c -> c.kind())
                 .containsExactly(StrikeKind.NONE);
     }
+
+    @Test
+    void inPlayLocationInterceptDoesNotOpenCancelWindow() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        CardView bleeder = t.spawnVampire(t.alice(), VAMP_NOS_OBF, 4);
+        CardView blocker = t.spawnVampire(t.bob(), VAMP_CHI_AUS, 4);
+        CardView rumorMill = t.spawnInPlayCard(t.bob(), "101660");
+        t.enterMinionPhase(t.alice());
+        ActionView bleed = t.declareBleed(t.alice(), bleeder);
+        bleed.set(Attributes.STEALTH, 1);
+        t.passActionImpulseTo(t.bob());
+        t.declareBlock(t.bob(), blocker);
+        t.passActionImpulseTo(t.bob());
+
+        // Lock The Rumor Mill to choose blocker, then activate its in-play +1 intercept ability
+        t.chooseAction(t.bob(), StandardGameActions.RUMOR_MILL_CHOOSE, t.bob(), rumorMill);
+        t.provideArg(t.bob(), Attributes.TARGET_MINION, blocker);
+        assertThat(t.game().view().currentWindow()).isNotEqualTo(GameWindow.CANCEL_WINDOW);
+
+        t.chooseAction(t.bob(), StandardGameActions.RUMOR_MILL_INTERCEPT, blocker, rumorMill);
+        assertThat(t.game().view().currentWindow()).isNotEqualTo(GameWindow.CANCEL_WINDOW);
+        assertThat(t.game().view().currentGameAction()).isEmpty();
+        assertThat(bleed.intercept()).isEqualTo(1);
+    }
 }

@@ -840,6 +840,8 @@ public final class ClientStateSerializer {
             String name = arg.name();
             ga.optionalString(name).ifPresent(val -> arguments.put(name, val));
         }
+        List<String> disciplines = ga.definition().requiredDisciplines();
+        String effectLevel = ga.effectLevel().orElse(ga.definition().effectLevel());
         return new ClientGameAction(
                 ga.id(),
                 ga.definition().id(),
@@ -851,7 +853,9 @@ public final class ClientStateSerializer {
                 ga.optionalId(Attributes.PARENT).orElse(null),
                 ga.currentArgumentName().orElse(null),
                 ga.remainingArgumentNames(),
-                arguments);
+                arguments,
+                effectLevel,
+                disciplines.isEmpty() ? null : disciplines);
     }
 
     private static ClientAction projectAction(ActionView action) {

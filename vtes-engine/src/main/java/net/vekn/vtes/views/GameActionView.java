@@ -131,6 +131,10 @@ public class GameActionView extends View {
         context.require(() -> this.definition == null && state() == GameActionState.INITIALIZING,
                 "GameAction is already initialized");
         this.definition = resolveDefinition();
+        String definedEffectLevel = this.definition.effectLevel();
+        if (definedEffectLevel != null && optionalString(Attributes.EFFECT_LEVEL).isEmpty()) {
+            set(Attributes.EFFECT_LEVEL, definedEffectLevel);
+        }
         provider()
                 .filter(p -> p.type() == EntityType.CARD
                         && p.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
@@ -397,10 +401,16 @@ public class GameActionView extends View {
                             || StandardGameActions.HUNT.equals(defId)
                             || StandardGameActions.GO_ANARCH.equals(defId))
                     && (providerId().isEmpty() || providerId().equals(subjectId()));
+            boolean inPlayEffectAbility = (actionType() == GameActionType.REACTION
+                    || actionType() == GameActionType.MODIFIER
+                    || actionType() == GameActionType.COMBAT)
+                    && optionalId(Attributes.PLAYED_FROM_HAND_CARD).isEmpty()
+                    && provider().map(View::isInPlay).orElse(false);
             if (actionType() == GameActionType.USE
                     || actionType() == GameActionType.REFERENDUM
                     || actionType() == GameActionType.PAY_COST
-                    || nonCancellableCardlessAction) {
+                    || nonCancellableCardlessAction
+                    || inPlayEffectAbility) {
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {

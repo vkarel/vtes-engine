@@ -358,6 +358,20 @@ button:disabled {
   color: #e8e1f0;
 }
 
+.entity-stat-pill.is-mode-inf {
+  background: #232b45;
+  border-color: #546ea8;
+  color: #c8dcff;
+  font-weight: 600;
+}
+
+.entity-stat-pill.is-mode-sup {
+  background: #3d2c19;
+  border-color: #c28a38;
+  color: #ffe0a3;
+  font-weight: 700;
+}
+
 .card-text {
   margin: 6px 0 0 0;
   font-size: 12px;

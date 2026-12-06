@@ -31,6 +31,7 @@ import { resolveAutoPassCommand } from './autoPassUtils';
 import {
   collectActionWindowMinionActions,
   collectEntityInspectorActions,
+  formatPlayModeBadge,
 } from './cardInteractionUtils';
 import {
   buildChooseStrikeCommand,
@@ -1087,12 +1088,27 @@ export function ActionPanel() {
         })()}
       </section>
 
-      {currentAction && (
+      {currentAction && (() => {
+        const currentActionModeBadge = formatPlayModeBadge(currentAction.effectLevel);
+        return (
         <section className="panel-section">
           <h3>{t('actionPanel.currentActionTitle')}</h3>
           <div className="current-action-card">
             <div className="current-action-header">
               <strong>{formatActionTitle(currentAction, cardsById, t)}</strong>
+              {currentActionModeBadge && (
+                <span
+                  className={`entity-stat-pill${
+                    currentActionModeBadge.level === 'superior'
+                      ? ' is-mode-sup'
+                      : currentActionModeBadge.level === 'inferior'
+                        ? ' is-mode-inf'
+                        : ''
+                  }`}
+                >
+                  {currentActionModeBadge.label}
+                </span>
+              )}
               <span className="entity-stat-pill">
                 {t(`actionTypes.${currentAction.actionKind}`, {
                   defaultValue: currentAction.actionKind,
@@ -1147,7 +1163,7 @@ export function ActionPanel() {
               {currentAction.effectLevel && (
                 <div>
                   <span className="muted">{t('actionPanel.currentAction.level')}</span>{' '}
-                  {currentAction.effectLevel}
+                  {currentActionModeBadge?.label ?? currentAction.effectLevel}
                 </div>
               )}
               {actionArgs.length > 0 && (
@@ -1166,30 +1182,59 @@ export function ActionPanel() {
             </div>
           </div>
         </section>
-      )}
+        );
+      })()}
 
-      {!currentAction && currentGameAction && gameActionArgs.length > 0 && (
-        <section className="panel-section">
-          <h3>{t('actionPanel.pendingGameActionTitle')}</h3>
-          <div className="current-action-card">
-            <div className="current-action-header">
-              <strong>{formatGameActionTitle(currentGameAction, entitiesById, cardsById, t)}</strong>
-              <span className="entity-stat-pill">{currentGameAction.state}</span>
+      {currentGameAction && (() => {
+        const pendingModeBadge = formatPlayModeBadge(
+          currentGameAction.effectLevel,
+          currentGameAction.disciplines,
+        );
+        const showPendingCard =
+          gameActionArgs.length > 0 ||
+          pendingModeBadge !== null ||
+          currentGameAction.state === 'CANCEL_WINDOW';
+        if (!showPendingCard) {
+          return null;
+        }
+        return (
+          <section className="panel-section">
+            <h3>{t('actionPanel.pendingGameActionTitle')}</h3>
+            <div className="current-action-card">
+              <div className="current-action-header">
+                <strong>{formatGameActionTitle(currentGameAction, entitiesById, cardsById, t)}</strong>
+                {pendingModeBadge && (
+                  <span
+                    className={`entity-stat-pill${
+                      pendingModeBadge.level === 'superior'
+                        ? ' is-mode-sup'
+                        : pendingModeBadge.level === 'inferior'
+                          ? ' is-mode-inf'
+                          : ''
+                    }`}
+                  >
+                    {pendingModeBadge.label}
+                  </span>
+                )}
+                <span className="entity-stat-pill">{currentGameAction.state}</span>
+              </div>
+              {gameActionArgs.length > 0 && (
+                <div className="current-action-args">
+                  <span className="muted">{t('actionPanel.currentAction.arguments')}</span>
+                  <ul>
+                    {gameActionArgs.map(([key, val]) => (
+                      <li key={key}>
+                        <code>{translateArgumentLabel(t, currentGameAction.gameActionId, key)}</code>:{' '}
+                        {resolveReferenceLabel(val, playersById, entitiesById, cardsById)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
-            <div className="current-action-args">
-              <span className="muted">{t('actionPanel.currentAction.arguments')}</span>
-              <ul>
-                {gameActionArgs.map(([key, val]) => (
-                  <li key={key}>
-                    <code>{translateArgumentLabel(t, currentGameAction.gameActionId, key)}</code>:{' '}
-                    {resolveReferenceLabel(val, playersById, entitiesById, cardsById)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-      )}
+          </section>
+        );
+      })()}
 
       <PlayersSummaryPanel />
 

@@ -749,4 +749,109 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(auspexCard.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(suddenCard.region()).isEqualTo(Region.ASH_HEAP);
     }
+
+    @Test
+    void cardModeProjectedThroughCancelWindowAndOngoingAction() {
+        Table t = createTable();
+        View actor = addMinion(t.game(), t.alice(), "201557", 6);
+        View blocker = addMinion(t.game(), t.bob(), "201529", 6);
+        View governCard = addHandCard(t.game(), t.alice(), "100845", 0);
+        View conditioningCard = addHandCard(t.game(), t.alice(), "100401", 1);
+        t.game().clearDirty();
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+
+        // Alice chooses inferior Govern the Unaligned ([dom]) -> opens CANCEL_WINDOW
+        ClientGameUpdate initial = serializer.project(t.game(), t.alice(), ClientSerializationMode.ALL);
+        ClientEntity actorDto = initial.entities().stream()
+                .filter(e -> actor.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        ClientChooseAction governInf = actorDto.usableGameActions().stream()
+                .filter(a -> governCard.id().equals(a.providerId()) && "inferior".equals(a.effectLevel()))
+                .findFirst()
+                .orElseThrow();
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId(governInf.actionId())
+                .subjectId(actor.id())
+                .providerId(governCard.id())
+                .build());
+        drain(t.game());
+
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+
+        // Both Alice and Bob see inferior mode + [dom] on ClientGameAction during CANCEL_WINDOW
+        ClientGameUpdate bobCancelSnap = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        assertThat(bobCancelSnap.gameAction()).isNotNull();
+        assertThat(bobCancelSnap.gameAction().effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(bobCancelSnap.gameAction().disciplines()).containsExactly("dom");
+        assertThat(bobCancelSnap.gameActionStack()).hasSize(1);
+        assertThat(bobCancelSnap.gameActionStack().get(0).effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(bobCancelSnap.gameActionStack().get(0).disciplines()).containsExactly("dom");
+
+        // Close cancel window -> ongoing ActionView inherits inferior effectLevel
+        passAllCancelPriority(t.game());
+        assertThat(t.game().view().currentAction()).isPresent();
+
+        ClientGameUpdate actionSnap = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        assertThat(actionSnap.action()).isNotNull();
+        assertThat(actionSnap.action().effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(blocker.id()).isNotNull();
+
+        // Pass AS_THE_ACTION_IS_ANNOUNCED impulse to reach SELECT_BLOCKERS, then Bob declines blocks
+        while (t.game().view().currentAction().map(a -> a.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED)
+                .orElse(false)) {
+            UUID imp = t.game().view().currentAction().orElseThrow().impulsePlayerId().orElseThrow();
+            UUID ext = imp.equals(t.alice().id()) ? t.aliceExt() : t.bobExt();
+            t.game().input().receive(ext, PassActionImpulse.builder()
+                    .gameId(t.game().id())
+                    .playerId(imp)
+                    .build());
+            drain(t.game());
+        }
+
+        t.game().input().receive(t.bobExt(), DeclineBlocks.builder()
+                .gameId(t.game().id())
+                .playerId(t.bob().id())
+                .build());
+        drain(t.game());
+
+        ClientGameUpdate aliceActionSnap = serializer.project(t.game(), t.alice(), ClientSerializationMode.ALL);
+        ClientEntity actorDuringAction = aliceActionSnap.entities().stream()
+                .filter(e -> actor.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        ClientChooseAction condSup = actorDuringAction.usableGameActions().stream()
+                .filter(a -> conditioningCard.id().equals(a.providerId()) && "superior".equals(a.effectLevel()))
+                .findFirst()
+                .orElseThrow();
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId(condSup.actionId())
+                .subjectId(actor.id())
+                .providerId(conditioningCard.id())
+                .build());
+        drain(t.game());
+
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        ClientGameUpdate modCancelSnap = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        assertThat(modCancelSnap.gameAction()).isNotNull();
+        assertThat(modCancelSnap.gameAction().effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(modCancelSnap.gameAction().disciplines()).containsExactly("DOM");
+        assertThat(modCancelSnap.action()).isNotNull();
+        assertThat(modCancelSnap.action().effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+
+        // Close cancel window -> attached ActionEffect inherits superior effectLevel
+        passAllCancelPriority(t.game());
+        ClientGameUpdate afterModSnap = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        assertThat(afterModSnap.action()).isNotNull();
+        assertThat(afterModSnap.action().effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(afterModSnap.action().effects()).hasSize(1);
+        assertThat(afterModSnap.action().effects().get(0).effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_SUPERIOR);
+    }
 }

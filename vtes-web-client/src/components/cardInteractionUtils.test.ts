@@ -9,6 +9,7 @@ import {
   computeActionableHighlights,
   findPairedActions,
   formatPairedActionOptionLabel,
+  formatPlayModeBadge,
   getDirectActivateActions,
   getUncontrolledEntityActions,
   isDoubleTap,
@@ -725,5 +726,38 @@ describe('cardInteractionUtils', () => {
       actingActions: [],
       blockingActions: [],
     });
+  });
+
+  it('formats play mode badges for inferior/superior cards with and without disciplines', () => {
+    expect(formatPlayModeBadge('inferior', ['dom'])).toEqual({
+      label: '[dom] inf',
+      level: 'inferior',
+    });
+    expect(formatPlayModeBadge('superior', ['DOM'])).toEqual({
+      label: '[DOM] sup',
+      level: 'superior',
+    });
+    expect(formatPlayModeBadge('superior', ['DOM', 'FOR'])).toEqual({
+      label: '[DOM][FOR] sup',
+      level: 'superior',
+    });
+    expect(formatPlayModeBadge('inferior')).toEqual({
+      label: 'inf',
+      level: 'inferior',
+    });
+    expect(formatPlayModeBadge('SUPERIOR')).toEqual({
+      label: 'sup',
+      level: 'superior',
+    });
+    expect(formatPlayModeBadge(null, ['obf'])).toEqual({
+      label: '[obf] inf',
+      level: 'inferior',
+    });
+    expect(formatPlayModeBadge(null, ['OBF'])).toEqual({
+      label: '[OBF] sup',
+      level: 'superior',
+    });
+    expect(formatPlayModeBadge(null, [])).toBeNull();
+    expect(formatPlayModeBadge(undefined, undefined)).toBeNull();
   });
 });

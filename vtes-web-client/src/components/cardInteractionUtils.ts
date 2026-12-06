@@ -469,3 +469,50 @@ export function shouldReopenUncontrolledMenu(
   const entity = entitiesById[pending.entityId];
   return getUncontrolledEntityActions(entity).length > 0 ? 'REOPEN' : 'CLOSE';
 }
+
+export interface PlayModeBadge {
+  /** Compact visible text, e.g. "[DOM] sup", "[dom] inf", "sup", or "inf". */
+  label: string;
+  /** Semantic play mode level for styling. */
+  level: 'inferior' | 'superior' | null;
+}
+
+/**
+ * Formats the chosen play mode ({@code effectLevel} and optional required {@code disciplines})
+ * into a compact badge for the action view, cancel window stack, and pending action panel.
+ */
+export function formatPlayModeBadge(
+  effectLevel?: string | null,
+  disciplines?: readonly string[] | null,
+): PlayModeBadge | null {
+  const normalized = effectLevel?.trim().toLowerCase();
+  let level: 'inferior' | 'superior' | null = null;
+  if (normalized === 'superior' || normalized === 'sup') {
+    level = 'superior';
+  } else if (normalized === 'inferior' || normalized === 'inf') {
+    level = 'inferior';
+  }
+
+  const validDiscs = (disciplines ?? []).map((d) => d.trim()).filter(Boolean);
+  if (!level && validDiscs.length > 0) {
+    const hasSuperiorDisc = validDiscs.some(
+      (d) => d === d.toUpperCase() && d !== d.toLowerCase(),
+    );
+    level = hasSuperiorDisc ? 'superior' : 'inferior';
+  }
+
+  if (!level && validDiscs.length === 0) {
+    return null;
+  }
+
+  const shortLevel = level === 'superior' ? 'sup' : level === 'inferior' ? 'inf' : null;
+  const discPart = validDiscs.length > 0 ? validDiscs.map((d) => `[${d}]`).join('') : null;
+
+  if (discPart && shortLevel) {
+    return { label: `${discPart} ${shortLevel}`, level };
+  }
+  if (discPart) {
+    return { label: discPart, level };
+  }
+  return shortLevel ? { label: shortLevel, level } : null;
+}

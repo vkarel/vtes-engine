@@ -17,7 +17,11 @@ import type {
   KrcgCard,
 } from '../types/protocol';
 import { formatActionChoiceLabel } from './ActionPanel';
-import { partitionActionOverlayActions } from './cardInteractionUtils';
+import {
+  formatPlayModeBadge,
+  partitionActionOverlayActions,
+  type PlayModeBadge,
+} from './cardInteractionUtils';
 import { CombatOverlay } from './CombatOverlay';
 import {
   buildReferendumTally,
@@ -138,6 +142,19 @@ function renderCardThumb(
       <img src={url} alt={alt} />
     </button>
   );
+}
+
+function renderPlayModePill(badge: PlayModeBadge | null) {
+  if (!badge) {
+    return null;
+  }
+  const levelClass =
+    badge.level === 'superior'
+      ? ' is-mode-sup'
+      : badge.level === 'inferior'
+        ? ' is-mode-inf'
+        : '';
+  return <span className={`entity-stat-pill${levelClass}`}>{badge.label}</span>;
 }
 
 export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProps) {
@@ -315,6 +332,12 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
 
   // Top-to-bottom resolution order (newest / cancel card on top, root card below)
   const topToBottomStack = [...effectiveStack].reverse();
+  const topStackModeBadge =
+    topToBottomStack.length > 0
+      ? formatPlayModeBadge(topToBottomStack[0].effectLevel, topToBottomStack[0].disciplines)
+      : gameAction
+        ? formatPlayModeBadge(gameAction.effectLevel, gameAction.disciplines)
+        : null;
 
   return (
     <div className="context-overlay" aria-label={t('contextOverlay.ariaLabel')}>
@@ -329,6 +352,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                     ? t('contextOverlay.stack.cardBeingPlayed')
                     : t('contextOverlay.stack.cardsInResolution')}
               </strong>
+              {renderPlayModePill(topStackModeBadge)}
               {gameAction && <span className="entity-stat-pill">{gameAction.state}</span>}
               {impulsePlayerName && (
                 <span className="overlay-impulse-pill">
@@ -351,6 +375,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                 ? topToBottomStack.map((ga, idx) => {
                     const resolved = resolveStackItemCard(ga, entitiesById, cardsById);
                     const controllerName = resolvePlayerName(ga.controllerId, playersById);
+                    const modeBadge = formatPlayModeBadge(ga.effectLevel, ga.disciplines);
                     const isTop = idx === 0;
                     return (
                       <div key={ga.id} className="overlay-stack-entry">
@@ -366,6 +391,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                           <div className="overlay-card-info">
                             <div className="overlay-card-title-row">
                               <strong>{resolved.title}</strong>
+                              {renderPlayModePill(modeBadge)}
                               <span className="entity-stat-pill">{ga.actionType}</span>
                               <span className="entity-stat-pill">{ga.state}</span>
                             </div>
@@ -504,6 +530,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
 
         const renderEffectBadge = (eff: ClientActionEffect) => {
           const info = resolveEffectLabel(eff, entitiesById, cardsById);
+          const effModeBadge = formatPlayModeBadge(eff.effectLevel);
           const argPairs = eff.arguments ? Object.entries(eff.arguments) : [];
           return (
             <div key={eff.id} className="overlay-effect-card">
@@ -516,10 +543,10 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                 onHoverEntity,
               )}
               <div className="overlay-effect-body">
-                <span className="overlay-effect-name">
-                  {info.label}
-                  {eff.effectLevel ? ` (${eff.effectLevel})` : ''}
-                </span>
+                <div className="overlay-card-title-row">
+                  <span className="overlay-effect-name">{info.label}</span>
+                  {renderPlayModePill(effModeBadge)}
+                </div>
                 {eff.limitedBleed && (
                   <span className="entity-stat-pill">
                     {t('contextOverlay.action.limitedBleed')}
@@ -535,11 +562,14 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           );
         };
 
+        const actionModeBadge = formatPlayModeBadge(action.effectLevel);
+
         return (
           <div className="context-overlay-section">
             <div className="context-overlay-header">
               <div className="context-overlay-title-group">
                 <strong>{t('contextOverlay.action.title', { title: actionTitle })}</strong>
+                {renderPlayModePill(actionModeBadge)}
                 <span className="entity-stat-pill">
                   {t(`actionTypes.${action.actionKind}`, { defaultValue: action.actionKind })}
                 </span>
@@ -691,11 +721,13 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                         <strong>{actingMinion.label ?? t('contextOverlay.action.actingMinion')}</strong>
                       </div>
                       {(actionCardEntity.label || actionCardStatic) && (
-                        <div className="overlay-card-meta">
-                          {t('contextOverlay.action.card', {
-                            card: actionCardEntity.label ?? actionCardStatic?.name,
-                          })}
-                          {action.effectLevel ? ` (${action.effectLevel})` : ''}
+                        <div className="overlay-card-title-row">
+                          <span className="overlay-card-meta">
+                            {t('contextOverlay.action.card', {
+                              card: actionCardEntity.label ?? actionCardStatic?.name,
+                            })}
+                          </span>
+                          {renderPlayModePill(actionModeBadge)}
                         </div>
                       )}
                     </div>
