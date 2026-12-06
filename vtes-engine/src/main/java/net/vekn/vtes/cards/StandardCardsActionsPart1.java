@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import net.vekn.vtes.effects.ActionCardFactories;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
@@ -388,22 +389,11 @@ final class StandardCardsActionsPart1 {
                                                                 })))
                                 .providedGameAction(StandardGameActions.burnInPlayCardAction("100093")));
 
-                add(cards, CardBuilder.create("100094")
-                                .name("Arson")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isMinion())
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionCardFactories.arson("100094"));
 
-                add(cards, CardBuilder.create("100099")
-                                .name("Art Scam")
-                                .type("Action")
-                                .clan("Toreador antitribu")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Toreador antitribu"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionCardFactories.gainPoolAction(
+                                "100099", "Art Scam", "Toreador antitribu",
+                                vampireOfClan("Toreador antitribu"), 2));
 
                 add(cards, CardBuilder.create("100100")
                                 .name("Art's Traumatic Essence")
@@ -570,13 +560,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("vic"))
                                                 .usable(readyWithBlood(2))));
 
-                add(cards, CardBuilder.create("100150")
-                                .name("Belonging Grants Protection")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithTitle(Title.MAGAJI))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionCardFactories.belongingGrantsProtection("100150"));
 
                 add(cards, CardBuilder.create("100155")
                                 .name("Bestow Vigor")
@@ -785,24 +769,15 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("qui"))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("100200")
-                                .name("Blood Feast")
-                                .type("Action")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionCardFactories.bloodFeast("100200"));
         }
 
         private static void registerPart2(Map<String, Card> cards) {
-                add(cards, CardBuilder.create("100202")
-                                .name("Blood Hunt")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionCardFactories.bountyHuntAction(
+                                "100202", "Blood Hunt",
+                                vampireWithTitle(Title.JUSTICAR, Title.PRINCE),
+                                List.of(Title.PRINCE, Title.JUSTICAR, Title.INNER_CIRCLE),
+                                true));
 
                 add(cards, CardBuilder.create("100213")
                                 .name("Blood Tempering")
@@ -2027,13 +2002,9 @@ final class StandardCardsActionsPart1 {
                                                         }
                                                 }))));
 
-                add(cards, CardBuilder.create("100494")
-                                .name("Dark Mirror of the Mind")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), hasMinCapacity(8)))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionCardFactories.gainPoolAction(
+                                "100494", "Dark Mirror of the Mind", null,
+                                allOf(isVampire(), hasMinCapacity(8)), 2));
 
                 add(cards, CardBuilder.create("100509")
                                 .name("Death Pact")
@@ -2168,19 +2139,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireOfClan("Harbinger of Skulls"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("100556")
-                                .name("Dismemberment of Osiris")
-                                .type("Action")
-                                .disciplines("ser")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("ser"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("ser"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionCardFactories.dismembermentOfOsiris("100556"));
 
                 add(cards, CardBuilder.create("100559")
                                 .name("Distant Friend")
@@ -2209,14 +2168,7 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(vampireWithSuperior("cel"))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("100561")
-                                .name("Dive Bomb")
-                                .type("Action")
-                                .disciplines("fli")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionCardFactories.diveBomb("100561"));
 
                 add(cards, CardBuilder.create("100562")
                                 .name("Dive into Madness")
@@ -2448,14 +2400,7 @@ final class StandardCardsActionsPart1 {
                                                         isReadyAndUnlocked(),
                                                         hasYoungerUncontrolledVampire()))));
 
-                add(cards, CardBuilder.create("100642")
-                                .name("Enforcer")
-                                .type("Action")
-                                .clan("Osebo")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Osebo"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionCardFactories.enforcer("100642"));
 
                 add(cards, CardBuilder.create("100643")
                                 .name("Engling Fury")
@@ -2557,13 +2502,7 @@ final class StandardCardsActionsPart1 {
                                                         isReadyAndUnlocked(),
                                                         StandardGameActions.hasOtherPlayerAlly()))));
 
-                add(cards, CardBuilder.create("100653")
-                                .name("Entrenching")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isMinion())
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionCardFactories.entrenching("100653"));
 
                 add(cards, CardBuilder.create("100655")
                                 .name("Epiphany")
