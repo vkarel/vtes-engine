@@ -116,7 +116,7 @@ class StandardCardsTest {
     @ParameterizedTest(name = "card {0} should define {1} game action(s)")
     @CsvSource({
             "100020, 2", // Acrobatics: [cel], [CEL]
-            "102385, 2", // Meia Lua: [cel][pot], [CEL][POT]
+            "102385, 3", // Meia Lua: [cel][pot] dodge / hand+1, [CEL][POT]
             "102381, 2", // Hálito Negro: [obl] or [tha], [OBL] or [THA]
             "100575, 3", // Donate: modifier/reaction/combat
             "100395, 3", // Concordance: [ser], [dai]+infernal, [DAI]+infernal
