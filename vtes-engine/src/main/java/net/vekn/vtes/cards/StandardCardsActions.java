@@ -3,6 +3,7 @@ package net.vekn.vtes.cards;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
@@ -19,6 +20,11 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsActions {
 
+        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+                        StandardCardsActionsPart1::register,
+                        StandardCardsActionsPart2::register,
+                        StandardCardsActionsPart3::register);
+
         private StandardCardsActions() {
         }
 
@@ -28,9 +34,7 @@ final class StandardCardsActions {
          * @param cards destination map keyed by card id
          */
         static void register(Map<String, Card> cards) {
-                StandardCardsActionsPart1.register(cards);
-                StandardCardsActionsPart2.register(cards);
-                StandardCardsActionsPart3.register(cards);
+                StandardCards.runRegistrars(cards, PARTS);
         }
 
         static boolean hasEquippableLibraryEquipment(net.vekn.vtes.Game game,

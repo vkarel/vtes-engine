@@ -1,7 +1,9 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
@@ -40,6 +42,14 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
  */
 final class StandardCardsVampiresGroup4 {
 
+    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+            StandardCardsVampiresGroup4::registerPart1,
+            StandardCardsVampiresGroup4::registerPart2,
+            StandardCardsVampiresGroup4::registerPart3,
+            StandardCardsVampiresGroup4::registerPart4,
+            StandardCardsVampiresGroup4::registerPart5,
+            StandardCardsVampiresGroup4::registerPart6);
+
     private StandardCardsVampiresGroup4() {
     }
 
@@ -49,12 +59,7 @@ final class StandardCardsVampiresGroup4 {
      * @param cards destination map keyed by card id
      */
     static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-        registerPart2(cards);
-        registerPart3(cards);
-        registerPart4(cards);
-        registerPart5(cards);
-        registerPart6(cards);
+        StandardCards.runRegistrars(cards, PARTS);
     }
 
     private static void registerPart1(Map<String, Card> cards) {

@@ -1,6 +1,8 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
@@ -9,6 +11,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  * Registry helper for standard Event, Power, and Conviction library cards.
  */
 final class StandardCardsEventsAndOthers {
+
+    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+            StandardCardsEventsAndOthers::registerPart1,
+            StandardCardsEventsAndOthers::registerPart2);
 
     private StandardCardsEventsAndOthers() {
     }
@@ -19,8 +25,7 @@ final class StandardCardsEventsAndOthers {
      * @param cards destination map keyed by card id
      */
     static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-        registerPart2(cards);
+        StandardCards.runRegistrars(cards, PARTS);
     }
 
     private static void registerPart1(Map<String, Card> cards) {

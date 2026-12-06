@@ -1,7 +1,9 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionResolutionEffect;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
@@ -40,6 +42,13 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsReactions {
 
+    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+            StandardCardsReactions::registerPart1,
+            StandardCardsReactions::registerPart2,
+            StandardCardsReactions::registerPart3,
+            StandardCardsReactions::registerPart4,
+            StandardCardsReactions::registerPart5);
+
     private StandardCardsReactions() {
     }
 
@@ -49,11 +58,7 @@ final class StandardCardsReactions {
      * @param cards destination map keyed by card id
      */
     static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-        registerPart2(cards);
-        registerPart3(cards);
-        registerPart4(cards);
-        registerPart5(cards);
+        StandardCards.runRegistrars(cards, PARTS);
     }
 
     private static void registerPart1(Map<String, Card> cards) {

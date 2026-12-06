@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import net.vekn.vtes.effects.ActionDefinition;
@@ -56,6 +57,13 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsVampiresGroup6 {
 
+    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+            StandardCardsVampiresGroup6::registerPart1,
+            StandardCardsVampiresGroup6::registerPart2,
+            StandardCardsVampiresGroup6::registerPart3,
+            StandardCardsVampiresGroup6::registerPart4,
+            StandardCardsVampiresGroup6::registerPart5);
+
     private StandardCardsVampiresGroup6() {
     }
 
@@ -65,11 +73,7 @@ final class StandardCardsVampiresGroup6 {
      * @param cards destination map keyed by card id
      */
     static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-        registerPart2(cards);
-        registerPart3(cards);
-        registerPart4(cards);
-        registerPart5(cards);
+        StandardCards.runRegistrars(cards, PARTS);
     }
 
     private static void registerPart1(Map<String, Card> cards) {

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
@@ -44,6 +45,13 @@ import static net.vekn.vtes.cards.StandardCardsMasters.add;
  */
 final class StandardCardsMastersPart3 {
 
+        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+                        StandardCardsMastersPart3::registerPart10,
+                        StandardCardsMastersPart3::registerPart11,
+                        StandardCardsMastersPart3::registerPart12,
+                        StandardCardsMastersPart3::registerPart13,
+                        StandardCardsMastersPart3::registerPart14);
+
         private StandardCardsMastersPart3() {
         }
 
@@ -53,11 +61,7 @@ final class StandardCardsMastersPart3 {
          * @param cards destination map keyed by card id
          */
         static void register(Map<String, Card> cards) {
-                registerPart10(cards);
-                registerPart11(cards);
-                registerPart12(cards);
-                registerPart13(cards);
-                registerPart14(cards);
+                StandardCards.runRegistrars(cards, PARTS);
         }
 
         private static void registerPart10(Map<String, Card> cards) {

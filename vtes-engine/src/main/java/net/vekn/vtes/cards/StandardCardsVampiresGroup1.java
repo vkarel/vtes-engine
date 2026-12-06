@@ -1,6 +1,8 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.enums.Sect;
@@ -12,6 +14,10 @@ import net.vekn.vtes.views.Attributes;
  */
 final class StandardCardsVampiresGroup1 {
 
+    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+            StandardCardsVampiresGroup1::registerPart1,
+            StandardCardsVampiresGroup1::registerPart2);
+
     private StandardCardsVampiresGroup1() {
     }
 
@@ -21,8 +27,7 @@ final class StandardCardsVampiresGroup1 {
      * @param cards destination map keyed by card id
      */
     static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-        registerPart2(cards);
+        StandardCards.runRegistrars(cards, PARTS);
     }
 
     private static void registerPart1(Map<String, Card> cards) {

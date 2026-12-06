@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.DamagePreventionSpec;
@@ -36,6 +37,12 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsVampiresGroup3 {
 
+    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+            StandardCardsVampiresGroup3::registerPart1,
+            StandardCardsVampiresGroup3::registerPart2,
+            StandardCardsVampiresGroup3::registerPart3,
+            StandardCardsVampiresGroup3::registerPart4);
+
     private StandardCardsVampiresGroup3() {
     }
 
@@ -45,10 +52,7 @@ final class StandardCardsVampiresGroup3 {
      * @param cards destination map keyed by card id
      */
     static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-        registerPart2(cards);
-        registerPart3(cards);
-        registerPart4(cards);
+        StandardCards.runRegistrars(cards, PARTS);
     }
 
     private static void registerPart1(Map<String, Card> cards) {

@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -54,6 +56,26 @@ class StandardCardsTest {
                 .extracting("cards", InstanceOfAssertFactories.MAP)
                 .hasSize(4212);
         assertThat(StandardGameActions.create().byId("100001").name()).isEqualTo(".44 Magnum");
+    }
+
+    @Test
+    void shouldRunRegistrarsInOrder() {
+        Map<String, Card> cards = new HashMap<>();
+        List<String> order = new ArrayList<>();
+        StandardCards.runRegistrars(cards, List.of(
+                map -> {
+                    order.add("first");
+                    Card first = CardBuilder.create("test-1").name("First").type("Master").build();
+                    map.put(first.id(), first);
+                },
+                map -> {
+                    order.add("second");
+                    Card second = CardBuilder.create("test-2").name("Second").type("Action").build();
+                    map.put(second.id(), second);
+                }));
+
+        assertThat(order).containsExactly("first", "second");
+        assertThat(cards).containsOnlyKeys("test-1", "test-2");
     }
 
     @ParameterizedTest(name = "card {0} ({1}) attributes")

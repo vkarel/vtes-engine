@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.vekn.vtes.effects.CombatWave15Factories;
 import net.vekn.vtes.effects.CombatWave19Factories;
 import net.vekn.vtes.effects.CombatWave23Factories;
@@ -53,6 +54,13 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsCombatPart1 {
 
+    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+            StandardCardsCombatPart1::registerPart1,
+            StandardCardsCombatPart1::registerPart2,
+            StandardCardsCombatPart1::registerPart3,
+            StandardCardsCombatPart1::registerPart4,
+            StandardCardsCombatPart1::registerPart5);
+
     private StandardCardsCombatPart1() {
     }
 
@@ -62,11 +70,7 @@ final class StandardCardsCombatPart1 {
      * @param cards destination map keyed by card id
      */
     static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-        registerPart2(cards);
-        registerPart3(cards);
-        registerPart4(cards);
-        registerPart5(cards);
+        StandardCards.runRegistrars(cards, PARTS);
     }
 
     private static void registerPart1(Map<String, Card> cards) {

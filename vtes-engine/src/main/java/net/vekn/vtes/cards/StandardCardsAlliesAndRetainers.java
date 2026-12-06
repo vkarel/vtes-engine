@@ -1,12 +1,18 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.vekn.vtes.views.View;
 
 /**
  * Registry coordinator and shared helpers for standard Ally and Retainer library cards.
  */
 final class StandardCardsAlliesAndRetainers {
+
+        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+                        StandardCardsAlliesAndRetainersPart1::register,
+                        StandardCardsAlliesAndRetainersPart2::register);
 
         private StandardCardsAlliesAndRetainers() {
         }
@@ -17,8 +23,7 @@ final class StandardCardsAlliesAndRetainers {
          * @param cards destination map keyed by card id
          */
         static void register(Map<String, Card> cards) {
-                StandardCardsAlliesAndRetainersPart1.register(cards);
-                StandardCardsAlliesAndRetainersPart2.register(cards);
+                StandardCards.runRegistrars(cards, PARTS);
         }
 
         static int printedLife(View ally) {

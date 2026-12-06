@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.AllyRetainerFactories;
 import net.vekn.vtes.effects.ActionEffectDefinition;
@@ -56,6 +57,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsAlliesAndRetainersPart2 {
 
+        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
+                        StandardCardsAlliesAndRetainersPart2::registerPart4,
+                        StandardCardsAlliesAndRetainersPart2::registerPart5);
+
         private StandardCardsAlliesAndRetainersPart2() {
         }
 
@@ -65,8 +70,7 @@ final class StandardCardsAlliesAndRetainersPart2 {
          * @param cards destination map keyed by card id
          */
         static void register(Map<String, Card> cards) {
-                registerPart4(cards);
-                registerPart5(cards);
+                StandardCards.runRegistrars(cards, PARTS);
         }
 
         private static void registerPart4(Map<String, Card> cards) {
