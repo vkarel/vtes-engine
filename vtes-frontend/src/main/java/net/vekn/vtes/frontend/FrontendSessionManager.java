@@ -22,10 +22,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
@@ -544,8 +544,8 @@ public class FrontendSessionManager {
 
         JsonNode parsed = tryReadTree(text);
         String candidateCorrelation = (parsed != null && parsed.isObject()
-                && parsed.has("correlationId") && parsed.get("correlationId").isTextual())
-                ? parsed.get("correlationId").asText()
+                && parsed.has("correlationId") && parsed.get("correlationId").isString())
+                ? parsed.get("correlationId").asString()
                 : null;
         String correlationId = TraceHeaders.normalizeOrGenerate(candidateCorrelation);
 
@@ -564,13 +564,13 @@ public class FrontendSessionManager {
                 return;
             }
             JsonNode typeNode = parsed.get("type");
-            if (typeNode == null || !typeNode.isTextual() || typeNode.asText().isBlank()) {
+            if (typeNode == null || !typeNode.isString() || typeNode.asString().isBlank()) {
                 meterRegistry.counter("vtes.frontend.ws.frames.in", "type", "INVALID").increment();
                 sendError(session, "MISSING_FRAME_TYPE", "Frame must include a non-blank 'type' field", null);
                 return;
             }
 
-            String frameType = typeNode.asText();
+            String frameType = typeNode.asString();
             span.setAttribute("vtes.frame_type", frameType);
             switch (frameType) {
                 case WsFrameTypes.PING -> {
@@ -629,7 +629,7 @@ public class FrontendSessionManager {
     private JsonNode tryReadTree(String text) {
         try {
             return objectMapper.readTree(text);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }
@@ -814,12 +814,12 @@ public class FrontendSessionManager {
 
     private UUID parseGameId(PlayerSession session, JsonNode root) {
         JsonNode gameIdNode = root.get("gameId");
-        if (gameIdNode == null || !gameIdNode.isTextual() || gameIdNode.asText().isBlank()) {
+        if (gameIdNode == null || !gameIdNode.isString() || gameIdNode.asString().isBlank()) {
             sendError(session, "MISSING_GAME_ID", "Frame must include a non-blank UUID 'gameId'", null);
             return null;
         }
         try {
-            return UUID.fromString(gameIdNode.asText().trim());
+            return UUID.fromString(gameIdNode.asString().trim());
         } catch (IllegalArgumentException e) {
             sendError(session, "INVALID_GAME_ID", "Invalid UUID format for 'gameId'", null);
             return null;
@@ -843,7 +843,7 @@ public class FrontendSessionManager {
         }
         try {
             session.socket().sendText(objectMapper.writeValueAsString(node));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             LOG.warn("Failed to serialize outbound WebSocket frame for {}", session.playerExternalId(), e);
         }
     }

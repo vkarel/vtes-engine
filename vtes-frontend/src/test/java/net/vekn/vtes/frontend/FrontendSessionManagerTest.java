@@ -14,8 +14,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.CreateScenarioRequest;
@@ -34,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class FrontendSessionManagerTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC);
 
@@ -225,7 +226,7 @@ class FrontendSessionManagerTest {
         // Ping -> Pong
         manager.onClientText(aliceExt, epoch2, "{\"type\":\"PING\",\"timestamp\":12345}");
         JsonNode pong = MAPPER.readTree(socket2.sentFrames.getLast());
-        assertThat(pong.get("type").asText()).isEqualTo(WsFrameTypes.PONG);
+        assertThat(pong.get("type").asString()).isEqualTo(WsFrameTypes.PONG);
         assertThat(pong.get("timestamp").asLong()).isEqualTo(12345L);
 
         // Stale frame on old epoch1 is ignored
@@ -275,15 +276,15 @@ class FrontendSessionManagerTest {
         manager.onClientText(aliceExt, epoch2, movePayload);
         assertThat(cluster.forwarded).hasSize(forwardedBefore + 1);
         JsonNode errFrame = MAPPER.readTree(socket2.sentFrames.getLast());
-        assertThat(errFrame.get("type").asText()).isEqualTo(WsFrameTypes.ERROR);
-        assertThat(errFrame.get("code").asText()).isEqualTo("INVALID_MESSAGE");
-        assertThat(errFrame.get("gameId").asText()).isEqualTo(gameId.toString());
+        assertThat(errFrame.get("type").asString()).isEqualTo(WsFrameTypes.ERROR);
+        assertThat(errFrame.get("code").asString()).isEqualTo("INVALID_MESSAGE");
+        assertThat(errFrame.get("gameId").asString()).isEqualTo(gameId.toString());
 
         // Malformed JSON emits INVALID_JSON ERROR frame
         manager.onClientText(aliceExt, epoch2, "{broken");
         JsonNode jsonErr = MAPPER.readTree(socket2.sentFrames.getLast());
-        assertThat(jsonErr.get("type").asText()).isEqualTo(WsFrameTypes.ERROR);
-        assertThat(jsonErr.get("code").asText()).isEqualTo("INVALID_JSON");
+        assertThat(jsonErr.get("type").asString()).isEqualTo(WsFrameTypes.ERROR);
+        assertThat(jsonErr.get("code").asString()).isEqualTo("INVALID_JSON");
 
         // Remote supersede rejects wrong/missing key, ignores stale epoch, and closes on newer epoch with valid key
         assertThat(manager.supersedeLocalSession(aliceExt, epoch2 + 1L, null))

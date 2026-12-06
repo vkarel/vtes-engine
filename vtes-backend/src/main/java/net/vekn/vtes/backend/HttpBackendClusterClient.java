@@ -18,7 +18,8 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.MDC;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.Context;
@@ -181,7 +182,7 @@ public class HttpBackendClusterClient implements BackendClusterClient {
                 return true;
             }
             return false;
-        } catch (IOException | InterruptedException e) {
+        } catch (IOException | InterruptedException | JacksonException e) {
             restoreInterrupt(e);
             return false;
         }
@@ -200,7 +201,7 @@ public class HttpBackendClusterClient implements BackendClusterClient {
                 ensure2xx(response, method + " " + url);
             }
             return response;
-        } catch (IOException | InterruptedException e) {
+        } catch (IOException | InterruptedException | JacksonException e) {
             restoreInterrupt(e);
             throw new IllegalStateException("HTTP request failed for " + method + " " + url, e);
         }
@@ -223,7 +224,7 @@ public class HttpBackendClusterClient implements BackendClusterClient {
     private <T> T readJson(String body, Class<T> type) {
         try {
             return objectMapper.readValue(body, type);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to deserialize " + type.getSimpleName(), e);
         }
     }

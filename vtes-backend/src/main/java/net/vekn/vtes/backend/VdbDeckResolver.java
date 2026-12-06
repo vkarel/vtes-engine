@@ -10,7 +10,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -23,8 +22,10 @@ import java.util.regex.Pattern;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -143,7 +144,7 @@ public class VdbDeckResolver {
      * {@link SimpleMeterRegistry} (intended for tests).
      */
     public VdbDeckResolver() {
-        this(new ObjectMapper(), defaultFetcher(), new SimpleMeterRegistry());
+        this(JsonMapper.builder().build(), defaultFetcher(), new SimpleMeterRegistry());
     }
 
     /**
@@ -205,11 +206,11 @@ public class VdbDeckResolver {
                 String json = fetcher.fetchJson(apiUri);
                 JsonNode root = parseJsonTree(json, deckId);
                 cardCounts = extractCardCounts(root, deckId);
-                name = Optional.ofNullable(root.path("name").asText(null))
+                name = Optional.ofNullable(root.path("name").asString(null))
                         .map(String::trim)
                         .filter(s -> !s.isEmpty())
                         .orElse("VDB Deck " + deckId);
-                author = Optional.ofNullable(root.path("author").asText(null))
+                author = Optional.ofNullable(root.path("author").asString(null))
                         .map(String::trim)
                         .orElse("");
             }
@@ -344,7 +345,7 @@ public class VdbDeckResolver {
                 throw new IllegalArgumentException("Unexpected JSON payload from vdb.im for deck " + deckId);
             }
             return root;
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Malformed JSON payload from vdb.im for deck " + deckId, e);
         }
     }
@@ -355,9 +356,7 @@ public class VdbDeckResolver {
             throw new IllegalArgumentException("Missing 'cards' object in vdb.im response for deck " + deckId);
         }
         Map<String, Integer> cardCounts = new LinkedHashMap<>();
-        Iterator<Map.Entry<String, JsonNode>> fields = cardsNode.fields();
-        while (fields.hasNext()) {
-            Map.Entry<String, JsonNode> entry = fields.next();
+        for (Map.Entry<String, JsonNode> entry : cardsNode.properties()) {
             String cardId = entry.getKey() != null ? entry.getKey().trim() : "";
             JsonNode countNode = entry.getValue();
             if (cardId.isEmpty() || !countNode.isIntegralNumber()) {

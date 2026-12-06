@@ -14,8 +14,10 @@ import java.util.Optional;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
@@ -102,7 +104,7 @@ public class PreconstructedDeckCatalog {
      * Constructs a standalone {@link PreconstructedDeckCatalog} for unit testing.
      */
     public PreconstructedDeckCatalog() {
-        this(new ObjectMapper());
+        this(JsonMapper.builder().build());
     }
 
     /**
@@ -235,7 +237,7 @@ public class PreconstructedDeckCatalog {
             }
             return objectMapper.readValue(stream, new TypeReference<>() {
             });
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             throw new IllegalStateException("Failed to load precon catalog resource: " + PRECON_DECKS_RESOURCE, e);
         }
     }
