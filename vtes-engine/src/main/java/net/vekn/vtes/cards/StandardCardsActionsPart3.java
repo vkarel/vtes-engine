@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import net.vekn.vtes.effects.ActionWave16Factories;
 import net.vekn.vtes.effects.EquipmentActionWave14Factories;
 import net.vekn.vtes.effects.ActionCardFactories;
 import net.vekn.vtes.effects.ActionDefinition;
@@ -141,19 +142,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("for"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101615")
-                                .name("Restructure")
-                                .type("Action")
-                                .disciplines("dem")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("dem"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("dem"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionWave16Factories.restructure("101615"));
 
                 add(cards, CardBuilder.create("101616")
                                 .name("Resume the Coil")
@@ -399,13 +388,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(allOf(isVampire(), isTitled()))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101661")
-                                .name("Rumble")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfSect(Sect.SABBAT))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.rumble("101661"));
 
                 add(cards, CardBuilder.create("101664")
                                 .name("Rutor's Hand")
@@ -538,13 +521,7 @@ final class StandardCardsActionsPart3 {
                                                         isReadyAndUnlocked(),
                                                         hasYoungerUncontrolledVampire()))));
 
-                add(cards, CardBuilder.create("101700")
-                                .name("Scrounging")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isMinion())
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.scrounging("101700"));
 
                 add(cards, CardBuilder.create("101713")
                                 .name("Seeds of Corruption")
@@ -607,18 +584,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("ser"))
                                                 .usable(readyWithBlood(2))));
 
-                add(cards, CardBuilder.create("101746")
-                                .name("Shadow Twin")
-                                .type("Action")
-                                .disciplines("obt")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("obt"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("obt"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.shadowTwin("101746"));
 
                 add(cards, CardBuilder.create("101739")
                                 .name("Shadow of Taint")
@@ -637,19 +603,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("val"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101740")
-                                .name("Shadow of the Beast")
-                                .type("Action")
-                                .disciplines("pro")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("pro"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("pro"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionWave16Factories.shadowOfTheBeast("101740"));
 
                 add(cards, CardBuilder.create("101747")
                                 .name("Shadowed Eyes")
@@ -730,13 +684,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("mel"))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("101762")
-                                .name("Sheepdog")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isMinion())
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.sheepdog("101762"));
 
                 add(cards, CardBuilder.create("101763")
                                 .name("Shell Break")
@@ -816,13 +764,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(isVampire())
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101787")
-                                .name("Sires Command, Childer Inherit")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfSect(Sect.LAIBON))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.siresCommandChilderInherit("101787"));
 
                 add(cards, CardBuilder.create("101788")
                                 .name("Sixth Tradition: Destruction")
@@ -974,19 +916,7 @@ final class StandardCardsActionsPart3 {
 
                 add(cards, ActionCardFactories.sleepOfReason("101803"));
 
-                add(cards, CardBuilder.create("101806")
-                                .name("Sleight of Hand")
-                                .type("Action")
-                                .disciplines("chi")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("chi"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("chi"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionWave16Factories.sleightOfHand("101806"));
 
                 add(cards, CardBuilder.create("101809")
                                 .name("Smash and Grab")
@@ -1199,19 +1129,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithAllSuperior("aus", "pre"))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("101835")
-                                .name("Soul Scan")
-                                .type("Action")
-                                .disciplines("aus")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("aus"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("aus"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionWave16Factories.soulScan("101835"));
 
                 add(cards, CardBuilder.create("101833")
                                 .name("Soul of the Earth")
@@ -1231,19 +1149,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireOfSect(Sect.ANARCH))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101844")
-                                .name("Speed of Thought")
-                                .type("Action")
-                                .disciplines("cel")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("cel"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("cel"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionWave16Factories.speedOfThought("101844"));
 
                 add(cards, CardBuilder.create("101845")
                                 .name("Spell of Life")
@@ -1389,30 +1295,11 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("tem"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101898")
-                                .name("Summon Soul")
-                                .type("Action")
-                                .disciplines("nec")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("nec"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("nec"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.summonSoul("101898"));
 
                 add(cards, EquipmentActionWave14Factories.summonTheAbyss("101900"));
 
-                add(cards, CardBuilder.create("101901")
-                                .name("Summon the Serpent")
-                                .type("Action")
-                                .clan("Ministry")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Ministry"))
-                                                .usable(readyWithBlood(2))));
+                add(cards, ActionWave16Factories.summonTheSerpent("101901"));
 
                 add(cards, CardBuilder.create("101903")
                                 .name("Sunrise Service")
@@ -1422,18 +1309,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireOfSect(Sect.SABBAT))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101911")
-                                .name("Suspension of Disbelief")
-                                .type("Action")
-                                .disciplines("chi")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("chi"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("chi"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.suspensionOfDisbelief("101911"));
 
                 add(cards, EquipmentActionWave14Factories.tattooSignal("101946"));
         }
@@ -1503,15 +1379,7 @@ final class StandardCardsActionsPart3 {
 
                 add(cards, ActionCardFactories.theCall("100278"));
 
-                add(cards, CardBuilder.create("100633")
-                                .name("The Embrace")
-                                .type("Action")
-                                .capacity(1)
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), isNonSterile()))
-                                                .usable(readyWithBlood(2))));
+                add(cards, ActionWave16Factories.theEmbrace("100633"));
 
                 add(cards, CardBuilder.create("100665")
                                 .name("The Eternal Mask")
@@ -1725,18 +1593,7 @@ final class StandardCardsActionsPart3 {
                                                                 && isReadyAndUnlocked().test(game, subject)
                                                                 && inPhase(Phase.MINION).test(game, subject))));
 
-                add(cards, CardBuilder.create("100894")
-                                .name("The Haunting")
-                                .type("Action")
-                                .disciplines("dem")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("dem"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("dem"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.theHaunting("100894"));
 
                 add(cards, CardBuilder.create("101263")
                                 .name("The Name Forgotten")
@@ -2263,15 +2120,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("san"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("102093")
-                                .name("Vaticination")
-                                .type("Action")
-                                .clan("True Brujah")
-                                .burnOption()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("True Brujah"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, ActionWave16Factories.vaticination("102093"));
         }
 
         private static void registerPart12(Map<String, Card> cards) {
@@ -2383,14 +2232,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireOfClan("Banu Haqim"))
                                                 .usable(readyWithPool(1))));
 
-                add(cards, CardBuilder.create("102172")
-                                .name("Well-Marked")
-                                .type("Action")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfSect(Sect.LAIBON))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionWave16Factories.wellMarked("102172"));
 
                 add(cards, EquipmentActionWave14Factories.whispersFromTheDead("102175"));
 
@@ -2402,15 +2244,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithTitle(Title.PRIMOGEN))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("102187")
-                                .name("Wise Spider")
-                                .type("Action")
-                                .clan("Akunanse")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Akunanse"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, ActionWave16Factories.wiseSpider("102187"));
 
                 add(cards, CardBuilder.create("102206")
                                 .name("Zillah's Tears")
