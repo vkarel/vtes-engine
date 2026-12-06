@@ -36,7 +36,7 @@
         <jackson.version>2.23.0</jackson.version>
         <guava.version>33.8.0-jre</guava.version>
         <slf4j.version>2.0.20</slf4j.version>
-        <logback.version>1.5.18</logback.version>
+        <logback.version>1.6.8</logback.version>
 
         <!-- Test Library Versions -->
         <junit.version>5.13.4</junit.version>
