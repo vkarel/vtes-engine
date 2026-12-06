@@ -496,6 +496,32 @@ public class PlayerView extends View {
                         effects.add(eff);
                     }
                 }
+                for (View att : v.attachedViews()) {
+                    if (att.isContested()) {
+                        continue;
+                    }
+                    for (AttributeEffect eff : att.providedAttributeEffects(v)) {
+                        if (Attributes.HAND_SIZE.equals(eff.attribute())
+                                && eff.appliesTo(Attributes.HAND_SIZE, att, v)) {
+                            effects.add(new AttributeEffect() {
+                                @Override
+                                public String attribute() {
+                                    return Attributes.HAND_SIZE;
+                                }
+
+                                @Override
+                                public Value<String> alter(Value<String> current) {
+                                    return eff.alter(v, current);
+                                }
+
+                                @Override
+                                public Value<String> alter(View host, Value<String> current) {
+                                    return eff.alter(v, current);
+                                }
+                            });
+                        }
+                    }
+                }
             }
         }
         return effects;

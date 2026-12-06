@@ -3933,6 +3933,7 @@ public class CombatView extends View {
             set(Attributes.COMBAT_ROUND, round() + 1);
             setRange(CombatRange.CLOSE);
             clearRoundTrackers();
+            reapplyCombatDurationRoundGrants();
             set(Attributes.CONSECUTIVE_PASSES, 0);
             setImpulsePlayer(actingPlayerId());
             setStep(CombatStep.BEFORE_RANGE);
@@ -4113,9 +4114,26 @@ public class CombatView extends View {
         set(Attributes.COMBAT_ROUND, round() + 1);
         setRange(CombatRange.CLOSE);
         clearRoundTrackers();
+        reapplyCombatDurationRoundGrants();
         set(Attributes.CONSECUTIVE_PASSES, 0);
         setImpulsePlayer(actingPlayerId());
         setStep(CombatStep.BEFORE_RANGE);
+    }
+
+    private void reapplyCombatDurationRoundGrants() {
+        for (CombatEffectView effect : attachedEffects()) {
+            CombatEffectDefinition def = effect.definition();
+            if (def.duration() != CombatEffectDuration.COMBAT) {
+                continue;
+            }
+            effect.subjectId().ifPresent(subjectId -> {
+                if (def.limitedAdditionalStrike() && canGainLimitedAdditionalStrike(subjectId)) {
+                    addLimitedAdditionalStrike(subjectId);
+                } else if (def.additionalStrikes() > 0 && !isAdditionalStrikesForbidden(subjectId)) {
+                    addAdditionalStrikes(subjectId, def.additionalStrikes());
+                }
+            });
+        }
     }
 
     private record GrantSource<G>(View sourceView, G grant) {

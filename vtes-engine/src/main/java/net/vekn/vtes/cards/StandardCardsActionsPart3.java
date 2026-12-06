@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import net.vekn.vtes.effects.EquipmentActionWave14Factories;
 import net.vekn.vtes.effects.ActionCardFactories;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
@@ -386,15 +387,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(allOf(isMinion(), isInfernal()))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101641")
-                                .name("Ritual Challenge")
-                                .type("Action")
-                                .clan("Gangrel")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Gangrel"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, EquipmentActionWave14Factories.ritualChallenge("101641"));
 
                 add(cards, ActionCardFactories.rootOfVitality("101652"));
 
@@ -1409,19 +1402,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("nec"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101900")
-                                .name("Summon the Abyss")
-                                .type("Action")
-                                .disciplines("obt")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("obt"))
-                                                .usable(readyWithBlood(2)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("obt"))
-                                                .usable(readyWithBlood(2))));
+                add(cards, EquipmentActionWave14Factories.summonTheAbyss("101900"));
 
                 add(cards, CardBuilder.create("101901")
                                 .name("Summon the Serpent")
@@ -1454,14 +1435,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("chi"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("101946")
-                                .name("Tattoo Signal")
-                                .type("Action")
-                                .burnOption()
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(isVampire(), isSeraph()))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, EquipmentActionWave14Factories.tattooSignal("101946"));
         }
 
         private static void registerPart11(Map<String, Card> cards) {
@@ -1899,15 +1873,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithSuperior("pre"))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("102024")
-                                .name("The Trick of the Danya")
-                                .type("Action")
-                                .disciplines("chi")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("chi"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, EquipmentActionWave14Factories.theTrickOfTheDanya("102024"));
 
                 add(cards, CardBuilder.create("102181")
                                 .name("The Wildebeest")
@@ -1963,27 +1929,9 @@ final class StandardCardsActionsPart3 {
                                                         isNonSterile()))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("101977")
-                                .name("Threading the Path of Orpheus")
-                                .type("Action")
-                                .clan("Harbinger of Skulls")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Harbinger of Skulls"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, EquipmentActionWave14Factories.threadingThePathOfOrpheus("101977"));
 
-                add(cards, CardBuilder.create("101981")
-                                .name("Thrones Crumble")
-                                .type("Action")
-                                .disciplines("ser")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("ser"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("ser"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, EquipmentActionWave14Factories.thronesCrumble("101981"));
 
                 add(cards, CardBuilder.create("101984")
                                 .name("Tier of Souls")
@@ -2335,15 +2283,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("102112")
-                                .name("Vermin Channel")
-                                .type("Action")
-                                .clan("Nosferatu antitribu")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Nosferatu antitribu"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, EquipmentActionWave14Factories.verminChannel("102112"));
 
                 add(cards, CardBuilder.create("102118")
                                 .name("Victim of Habit")
@@ -2430,18 +2370,7 @@ final class StandardCardsActionsPart3 {
                                                 .usable(readyWithBlood(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
-                add(cards, CardBuilder.create("102160")
-                                .name("Wave of Insanity")
-                                .type("Action")
-                                .disciplines("dem")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("dem"))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("dem"))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, EquipmentActionWave14Factories.waveOfInsanity("102160"));
 
                 add(cards, CardBuilder.create("102165")
                                 .name("Web of Knives Recruit")
@@ -2463,19 +2392,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireOfSect(Sect.LAIBON))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("102175")
-                                .name("Whispers from the Dead")
-                                .type("Action")
-                                .disciplines("nec")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("nec"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("nec"))
-                                                .usable(readyWithBlood(1))));
+                add(cards, EquipmentActionWave14Factories.whispersFromTheDead("102175"));
 
                 add(cards, CardBuilder.create("102182")
                                 .name("Will of the Council")
@@ -2503,13 +2420,7 @@ final class StandardCardsActionsPart3 {
                                                 .assignable(vampireOfSect(Sect.SABBAT))
                                                 .usable(isReadyAndUnlocked())));
 
-                add(cards, CardBuilder.create("102209")
-                                .name("Zip Line")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isMinion())
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, EquipmentActionWave14Factories.zipLine("102209"));
         }
 
 }
