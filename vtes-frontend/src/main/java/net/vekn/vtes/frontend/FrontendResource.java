@@ -25,10 +25,11 @@ import jakarta.ws.rs.core.Response;
 
 import org.slf4j.MDC;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import net.vekn.vtes.protocol.BackendInstanceRegistration;
 import net.vekn.vtes.protocol.CreateScenarioRequest;
@@ -75,7 +76,7 @@ public class FrontendResource {
      * @param clusterClient  registry and backend HTTP cluster client, must not be null
      */
     public FrontendResource(FrontendSessionManager sessionManager, FrontendClusterClient clusterClient) {
-        this(sessionManager, clusterClient, new ObjectMapper());
+        this(sessionManager, clusterClient, JsonMapper.builder().build());
     }
 
     /**
@@ -479,7 +480,7 @@ public class FrontendResource {
         String viewerIdStr = viewerExternalId != null ? viewerExternalId.toString() : null;
         lobbyNode.remove("backendBaseUrl");
         JsonNode hostNode = lobbyNode.get("hostExternalId");
-        if (hostNode != null && (viewerIdStr == null || !viewerIdStr.equals(hostNode.asText()))) {
+        if (hostNode != null && (viewerIdStr == null || !viewerIdStr.equals(hostNode.asString()))) {
             lobbyNode.remove("hostExternalId");
         }
         JsonNode seatsNode = lobbyNode.get("seats");
@@ -488,7 +489,7 @@ public class FrontendResource {
                 if (seatElement instanceof ObjectNode seatObj) {
                     JsonNode playerNode = seatObj.get("playerExternalId");
                     if (playerNode != null
-                            && (viewerIdStr == null || !viewerIdStr.equals(playerNode.asText()))) {
+                            && (viewerIdStr == null || !viewerIdStr.equals(playerNode.asString()))) {
                         seatObj.remove("playerExternalId");
                     }
                 }

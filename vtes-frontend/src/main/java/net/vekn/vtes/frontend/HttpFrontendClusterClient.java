@@ -19,8 +19,9 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.MDC;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.Context;
@@ -235,7 +236,7 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
             ensure2xx(response, "listBackends");
             return objectMapper.readValue(response.body(), new TypeReference<>() {
             });
-        } catch (IOException | InterruptedException e) {
+        } catch (IOException | InterruptedException | JacksonException e) {
             restoreInterrupt(e);
             return List.of();
         }
@@ -256,7 +257,7 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
             }
             return objectMapper.readValue(response.body(), new TypeReference<>() {
             });
-        } catch (IOException | InterruptedException e) {
+        } catch (IOException | InterruptedException | JacksonException e) {
             restoreInterrupt(e);
             return List.of();
         }
@@ -352,7 +353,7 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
                         : serializeError("HTTP_" + status, "Backend returned HTTP " + status, gameId);
             }
             return new ProxyHttpResponse(status, responseBody);
-        } catch (IOException | InterruptedException e) {
+        } catch (IOException | InterruptedException | JacksonException e) {
             restoreInterrupt(e);
             String msg = nonBlankOrFallback(e.getMessage(), "Backend unreachable");
             return new ProxyHttpResponse(503, serializeError("BACKEND_UNREACHABLE", msg, gameId));
@@ -362,7 +363,7 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
     private String serializeError(String code, String message, UUID gameId) {
         try {
             return objectMapper.writeValueAsString(new ErrorResponse(code, message, gameId));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return "{\"code\":\"BACKEND_UNREACHABLE\",\"message\":\"Backend request failed\"}";
         }
     }
@@ -406,7 +407,7 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
         }
         try {
             return objectMapper.readValue(body, ErrorResponse.class);
-        } catch (IOException ignored) {
+        } catch (JacksonException ignored) {
             return null;
         }
     }
@@ -447,7 +448,7 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
     private <T> T readJson(String body, Class<T> type) {
         try {
             return objectMapper.readValue(body, type);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to deserialize " + type.getSimpleName(), e);
         }
     }

@@ -10,8 +10,8 @@ import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import io.vertx.core.Vertx;
 import io.vertx.core.http.ServerWebSocket;
@@ -111,7 +111,7 @@ public class FrontendWebSocketRouter {
         String json;
         try {
             json = objectMapper.writeValueAsString(error);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             json = "{\"code\":\"INVALID_PLAYER_ID\",\"message\":\"Invalid playerId\"}";
         }
         rc.response()

@@ -23,9 +23,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import io.opentelemetry.api.trace.Span;
 import io.quarkus.test.Mock;
@@ -61,7 +62,7 @@ class FrontendEndpointTest {
     @ApplicationScoped
     public static class StubFrontendClusterClient implements FrontendClusterClient {
 
-        private static final ObjectMapper STUB_MAPPER = new ObjectMapper();
+        private static final ObjectMapper STUB_MAPPER = JsonMapper.builder().build();
 
         private final Map<UUID, PlayerRoute> players = new ConcurrentHashMap<>();
         private final Map<UUID, GameRoute> games = new ConcurrentHashMap<>();
@@ -252,7 +253,7 @@ class FrontendEndpointTest {
             try {
                 String json = stubLobbyState != null ? STUB_MAPPER.writeValueAsString(stubLobbyState) : "{}";
                 return new ProxyHttpResponse(status, json);
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new IllegalStateException(e);
             }
         }
@@ -338,7 +339,7 @@ class FrontendEndpointTest {
         String pongRaw = incoming.poll(5, TimeUnit.SECONDS);
         assertThat(pongRaw).isNotNull();
         JsonNode pong = objectMapper.readTree(pongRaw);
-        assertThat(pong.get("type").asText()).isEqualTo(WsFrameTypes.PONG);
+        assertThat(pong.get("type").asString()).isEqualTo(WsFrameTypes.PONG);
         assertThat(pong.get("timestamp").asLong()).isEqualTo(4242L);
 
         // 2. SUBSCRIBE_GAME propagates correlationId and valid OTel span
