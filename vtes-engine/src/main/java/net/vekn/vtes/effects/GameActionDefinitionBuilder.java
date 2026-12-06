@@ -1439,6 +1439,7 @@ public class GameActionDefinitionBuilder {
                 yield base;
             }
             case REACTION -> {
+                boolean postAction = effectDef != null && effectDef.isUsablePostAction();
                 boolean postBlock = effectDef != null && effectDef.isUsableAfterBlocking();
                 boolean onlyWhenBlocked = effectDef != null && effectDef.isUsableOnlyWhenBlocked();
                 boolean forbiddenWhenBlocked = effectDef != null
@@ -1446,7 +1447,14 @@ public class GameActionDefinitionBuilder {
                                 || effectDef.requiresBlockDeclaration()
                                 || effectDef.wakesSubject());
                 BiPredicate<Game, View> base;
-                if (onlyWhenBlocked) {
+                if (postAction) {
+                    base = CardRequirements.allOf(
+                            CardRequirements.hasActiveAction(),
+                            CardRequirements.inActionState(ActionState.POST_ACTION, ActionState.REFERENDUM),
+                            CardRequirements.hasImpulse(),
+                            CardRequirements.not(CardRequirements.isActingMinion()),
+                            CardRequirements.not(CardRequirements.isActingPlayer()));
+                } else if (onlyWhenBlocked) {
                     base = CardRequirements.allOf(
                             CardRequirements.hasActiveAction(),
                             CardRequirements.inActionState(ActionState.ACTION_BLOCKED),

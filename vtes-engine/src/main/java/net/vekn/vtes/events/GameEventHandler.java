@@ -2137,6 +2137,12 @@ public class GameEventHandler {
         if (hasPlayablePostAction || hasPlayableAttachedPostAction || hasPlayableAnjaUnlock) {
             return true;
         }
+        for (UUID candidate : action.impulseOrder()) {
+            if (!candidate.equals(actingPlayer.id()) && action.hasPlayablePostActionReaction(candidate)) {
+                action.set(Attributes.IMPULSE_PLAYER, candidate);
+                return true;
+            }
+        }
 
         action.set(Attributes.POST_ACTION_DONE, (String) null);
         action.set(Attributes.ACTION_STEP, previousState);

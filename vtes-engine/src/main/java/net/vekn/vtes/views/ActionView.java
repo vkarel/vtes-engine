@@ -2052,6 +2052,19 @@ public class ActionView extends View {
             return;
         }
         if (current == ActionState.POST_ACTION) {
+            List<UUID> order = impulseOrder();
+            int idx = order.indexOf(playerId);
+            if (idx >= 0) {
+                for (int i = idx + 1; i < order.size(); i++) {
+                    UUID next = order.get(i);
+                    if (hasPlayablePostActionReaction(next)) {
+                        set(Attributes.IMPULSE_PLAYER, next);
+                        syncGameWindow();
+                        context.leave();
+                        return;
+                    }
+                }
+            }
             set(Attributes.POST_ACTION_DONE, true);
             enterResolving(ActionOutcome.SUCCESSFUL);
             context.leave();
@@ -2638,6 +2651,46 @@ public class ActionView extends View {
             return;
         }
         enterResolving(ActionOutcome.SUCCESSFUL);
+    }
+
+    /**
+     * Returns whether the given non-acting Methuselah currently has at least one
+     * playable {@link ActionEffectDefinition#isUsablePostAction()} reaction card in
+     * hand for an in-play minion they control during {@link ActionState#POST_ACTION}.
+     *
+     * @param playerId Methuselah entity UUID to check
+     * @return {@code true} if that player can play a post-action reaction right now
+     */
+    public boolean hasPlayablePostActionReaction(UUID playerId) {
+        if (playerId == null || playerId.equals(actingPlayerId()) || state() != ActionState.POST_ACTION) {
+            return false;
+        }
+        Optional<PlayerView> playerOpt = findPlayerView(game(), playerId);
+        if (playerOpt.isEmpty() || playerOpt.get().isOusted()) {
+            return false;
+        }
+        PlayerView player = playerOpt.get();
+        UUID previousImpulse = impulsePlayerId().orElse(null);
+        set(Attributes.IMPULSE_PLAYER, playerId);
+        try {
+            return player.hand().stream()
+                    .map(CardView::card)
+                    .flatMap(card -> card.gameActionIds().stream()
+                            .map(id -> game().gameActionDefinitions().findById(id).orElse(null))
+                            .filter(Objects::nonNull)
+                            .filter(def -> def.type() == GameActionType.REACTION)
+                            .filter(def -> game().actionEffectDefinitions().findById(def.id())
+                                    .map(ActionEffectDefinition::isUsablePostAction)
+                                    .orElse(false))
+                            .filter(def -> game().views()
+                                    .filter(v -> v.isInPlay() && !v.isAnyContested())
+                                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .anyMatch(v -> def.isAssignable(game(), v) && def.isUsable(game(), v))))
+                    .findFirst()
+                    .isPresent();
+        } finally {
+            set(Attributes.IMPULSE_PLAYER, previousImpulse);
+        }
     }
 
     /**

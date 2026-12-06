@@ -12,6 +12,7 @@ import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.ModifierReactionFactories;
+import net.vekn.vtes.effects.ModifierReactionWave11Factories;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StrikeDefinition;
@@ -214,18 +215,7 @@ final class StandardCardsActionModifiers {
                                 inReferendumState(ReferendumState.POST_REFERENDUM),
                                 referendumPassed()))));
 
-        add(cards, CardBuilder.create("100062")
-                .name("Ancestor's Insight")
-                .type("Action Modifier / Reaction")
-                .disciplines("aus")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(allOf(vampireWith("aus"), hasSect(Sect.LAIBON)))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWithSuperior("aus"), hasSect(Sect.LAIBON)))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.ancestorsInsight("100062"));
 
         add(cards, ModifierReactionFactories.animalMagnetism("100069"));
 
@@ -245,22 +235,7 @@ final class StandardCardsActionModifiers {
 
         add(cards, ModifierReactionFactories.asTheCrow("100102"));
 
-        add(cards, CardBuilder.create("100111")
-                .name("Aura Absorption")
-                .type("Action Modifier / Reaction")
-                .disciplines("myt aus")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("aus"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("myt"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithSuperior("myt"))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.auraAbsorption("100111"));
 
         add(cards, CardBuilder.create("100112")
                 .name("Aura of Invincibility")
@@ -442,19 +417,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithSuperior("dom"))
                         .usable(allOf(isReady(), isBleedAction()))));
 
-        add(cards, CardBuilder.create("100249")
-                .name("Breath of Thanatos")
-                .type("Action Modifier / Combat")
-                .disciplines("nec")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWith("nec"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("nec"))
-                        .usable(canPayBlood(1))));
+        add(cards, ModifierReactionWave11Factories.breathOfThanatos("100249"));
 
         add(cards, CardBuilder.create("100251")
                 .name("Bribes")
@@ -559,13 +522,7 @@ final class StandardCardsActionModifiers {
                         .assignable(allOf(vampireOfSect(Sect.SABBAT), isTitled()))
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("100350")
-                .name("Circumspect Revelation")
-                .type("Action Modifier")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(isVampire(), isBlackHand()))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.circumspectRevelation("100350"));
 
         add(cards, CardBuilder.create("100352")
                 .name("Claiming the Body")
@@ -888,19 +845,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithSuperior("for"))
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("100502")
-                .name("Day Operation")
-                .type("Action Modifier")
-                .disciplines("for")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWith("for"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithSuperior("for"))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.dayOperation("100502"));
 
         add(cards, CardBuilder.create("100513")
                 .name("Deed the Heart's Desire")
@@ -964,14 +909,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireOfClan("Harbinger of Skulls"))
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("100547")
-                .name("Dirty Little Secrets")
-                .type("Action Modifier")
-                .clan("Nosferatu antitribu")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireOfClan("Nosferatu antitribu"))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.dirtyLittleSecrets("100547"));
 
         add(cards, CardBuilder.create("100550")
                 .name("Disarming Presence")
@@ -986,19 +924,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithSuperior("pre"))
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("100565")
-                .name("Divine Image")
-                .type("Action Modifier")
-                .disciplines("ser")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWith("ser"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithSuperior("ser"))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.divineImage("100565"));
 
         add(cards, CardBuilder.create("100571")
                 .name("Domain of Evernight")
@@ -1174,21 +1100,9 @@ final class StandardCardsActionModifiers {
 
         add(cards, ModifierReactionFactories.ensemble("100649"));
 
-        add(cards, CardBuilder.create("100664")
-                .name("Esteem")
-                .type("Action Modifier")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(isMinion())
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.esteem("100664"));
 
-        add(cards, CardBuilder.create("100670")
-                .name("Excellent Thirst")
-                .type("Action Modifier")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireOfSect(Sect.LAIBON))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.excellentThirst("100670"));
 
         add(cards, CardBuilder.create("100682")
                 .name("Eyes of Chaos")
@@ -1207,24 +1121,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithSuperior("dem"))
                         .usable(allOf(isReady(), isBleedAction()))));
 
-        add(cards, CardBuilder.create("100686")
-                .name("Eyes of the Serpent")
-                .type("Action Modifier / Combat")
-                .disciplines("ser")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWith("ser"))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("ser")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithSuperior("ser"))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("ser"))));
+        add(cards, ModifierReactionWave11Factories.eyesOfTheSerpent("100686"));
 
         add(cards, CardBuilder.create("100687")
                 .name("Faceless Night")
@@ -1942,19 +1839,7 @@ final class StandardCardsActionModifiers {
 
         add(cards, ModifierReactionFactories.innocentBystander("100987"));
 
-        add(cards, CardBuilder.create("100992")
-                .name("Inspire Greatness")
-                .type("Action Modifier")
-                .disciplines("pot pre")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithAll("pot", "pre"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithAllSuperior("pot", "pre"))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.inspireGreatness("100992"));
 
         add(cards, CardBuilder.create("100994")
                 .name("Instantaneous Transformation")
@@ -2385,19 +2270,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithAllSuperior("ani", "aus"))
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("101222")
-                .name("Mirror Image")
-                .type("Action Modifier / Combat")
-                .disciplines("chi")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWith("chi"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWithSuperior("chi"))
-                        .usable(canPayBlood(1))));
+        add(cards, ModifierReactionWave11Factories.mirrorImage("101222"));
 
         add(cards, CardBuilder.create("101223")
                 .name("Mirror Walk")
@@ -2587,14 +2460,7 @@ final class StandardCardsActionModifiers {
                         .assignable(isMinion())
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("101304")
-                .name("Notorious Brutality")
-                .type("Action Modifier")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireOfSect(Sect.SABBAT), hasMinCapacity(8)))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.notoriousBrutality("101304"));
 
         add(cards, CardBuilder.create("102255")
                 .name("Obedient Flesh")
@@ -2631,17 +2497,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithAllSuperior("dom", "pro"))
                         .usable(allOf(canPayBlood(1), notPlayedCombatCardInCombat("102255")))));
 
-        add(cards, CardBuilder.create("101313")
-                .name("Occlusion")
-                .type("Action Modifier / Combat")
-                .disciplines("chi")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("chi")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithSuperior("chi"))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.occlusion("101313"));
 
         add(cards, CardBuilder.create("101318")
                 .name("Old Friends")
@@ -2911,23 +2767,7 @@ final class StandardCardsActionModifiers {
                                         .filter(a -> s.id().equals(a.actingMinionId()))
                                         .isPresent()))));
 
-        add(cards, CardBuilder.create("101429")
-                .name("Power of One")
-                .type("Action Modifier")
-                .disciplines("obt pot pre")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWith("obt"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWith("pot"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.powerOfOne("101429"));
 
         add(cards, CardBuilder.create("101478")
                 .name("Predator's Mastery")
@@ -3000,13 +2840,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireOfClan("Giovanni"))
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("101496")
-                .name("Propaganda of the Deed")
-                .type("Action Modifier")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireOfSect(Sect.ANARCH))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.propagandaOfTheDeed("101496"));
 
         add(cards, CardBuilder.create("101503")
                 .name("Provision of the Silsila")
@@ -3459,19 +3293,7 @@ final class StandardCardsActionModifiers {
 
         add(cards, ModifierReactionFactories.seraphsSecond("101724"));
 
-        add(cards, CardBuilder.create("101725")
-                .name("Serenading the Kami")
-                .type("Action Modifier")
-                .disciplines("tha")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWith("tha"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithSuperior("tha"))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.serenadingTheKami("101725"));
 
         add(cards, CardBuilder.create("101736")
                 .name("Shadow Boxing")
@@ -3739,14 +3561,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithSuperior("nec"))
                         .usable(allOf(readyToReactWithBlood(1), canGainIntercept()))));
 
-        add(cards, CardBuilder.create("101854")
-                .name("Spoils of War")
-                .type("Action Modifier")
-                .clan("Brujah antitribu")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireOfClan("Brujah antitribu"))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.spoilsOfWar("101854"));
 
         add(cards, CardBuilder.create("101857")
                 .name("Spying Mission")
@@ -3787,14 +3602,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithSuperior("spi"))
                         .usable(allOf(isReady(), canPayBlood(1)))));
 
-        add(cards, CardBuilder.create("101867")
-                .name("Stealth Ritus")
-                .type("Action Modifier")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.stealthRitus("101867"));
 
         add(cards, CardBuilder.create("101870")
                 .name("Stiff Contempt")
@@ -3948,20 +3756,7 @@ final class StandardCardsActionModifiers {
                         .assignable(allOf(vampireWithAnySuperior("cel", "obf"), hasPath("Cathari")))
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("101916")
-                .name("Swiftness of the Stag")
-                .type("Action Modifier / Combat")
-                .disciplines("spi cel")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("cel")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(vampireWith("spi")))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithSuperior("spi"))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.swiftnessOfTheStag("101916"));
 
         add(cards, CardBuilder.create("101925")
                 .name("Tainted Spring")
@@ -4064,18 +3859,7 @@ final class StandardCardsActionModifiers {
                         .assignable(allOf(isVampire(), isBlackHand()))
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("100622")
-                .name("The Eldest Are Kholo")
-                .type("Action Modifier / Reaction")
-                .clan("Ravnos")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireOfClan("Ravnos"))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireOfClan("Ravnos"))
-                        .usable(isReadyToReact())));
+        add(cards, ModifierReactionWave11Factories.theEldestAreKholo("100622"));
 
         add(cards, CardBuilder.create("100849")
                 .name("The Grandest Trick")
@@ -4088,14 +3872,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireOfClan("Kiasyd"))
                         .usable(allOf(isReady(), canPayBlood(2)))));
 
-        add(cards, CardBuilder.create("100873")
-                .name("The Guruhi Are the Land")
-                .type("Action Modifier")
-                .clan("Guruhi")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireOfClan("Guruhi"))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.theGuruhiAreTheLand("100873"));
 
         add(cards, CardBuilder.create("101062")
                 .name("The Kiss of Ra")
@@ -4346,23 +4123,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireOfClan("Ishtarri"))
                         .usable(allOf(isReady(), canPayBlood(1)))));
 
-        add(cards, CardBuilder.create("102062")
-                .name("Under My Skin")
-                .type("Action Modifier")
-                .disciplines("thn obf")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWith("obf"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWith("thn"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireWithSuperior("thn"))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.underMySkin("102062"));
 
         add(cards, CardBuilder.create("102064")
                 .name("Under the Skin")
@@ -4658,18 +4419,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireOfClan("Malkavian antitribu"))
                         .usable(allOf(isReady(), canPayBlood(1)))));
 
-        add(cards, CardBuilder.create("102143")
-                .name("Wanderer's Counsel")
-                .type("Action Modifier / Reaction")
-                .clan("Akunanse")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(vampireOfClan("Akunanse"))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireOfClan("Akunanse"))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.wanderersCounsel("102143"));
 
         add(cards, CardBuilder.create("102168")
                 .name("Weigh the Heart")

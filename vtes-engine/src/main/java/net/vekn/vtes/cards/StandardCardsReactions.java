@@ -11,6 +11,7 @@ import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.ModifierReactionFactories;
+import net.vekn.vtes.effects.ModifierReactionWave11Factories;
 import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
@@ -66,18 +67,7 @@ final class StandardCardsReactions {
                         .reaction()
                         .assignable(vampireWith("dem"))));
 
-        add(cards, CardBuilder.create("100092")
-                .name("Army of Apparitions")
-                .type("Reaction")
-                .disciplines("chi")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("chi"))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("chi"))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.armyOfApparitions("100092"));
 
         add(cards, CardBuilder.create("100118")
                 .name("Aversion")
@@ -97,18 +87,7 @@ final class StandardCardsReactions {
                         .assignable(vampireWithSuperior("val"))
                         .usable(readyToReactWithBlood(1))));
 
-        add(cards, CardBuilder.create("100122")
-                .name("Babble")
-                .type("Reaction")
-                .disciplines("dem")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("dem"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("dem"))
-                        .usable(isReadyToReact())));
+        add(cards, ModifierReactionWave11Factories.babble("100122"));
 
         add(cards, CardBuilder.create("102218")
                 .name("Bait and Switch")
@@ -147,18 +126,7 @@ final class StandardCardsReactions {
                         .assignable(isMinion())
                         .usable(isReady())));
 
-        add(cards, CardBuilder.create("100171")
-                .name("Black Sunrise")
-                .type("Reaction")
-                .disciplines("qui")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("qui"))
-                        .usable(allOf(isReady(), isLocked())))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("qui"))
-                        .usable(allOf(isReady(), isLocked()))));
+        add(cards, ModifierReactionWave11Factories.blackSunrise("100171"));
 
         add(cards, CardBuilder.create("100189")
                 .name("Bliss")
@@ -185,32 +153,9 @@ final class StandardCardsReactions {
                         .assignable(vampireOfClan("Baali"))
                         .usable(isReadyToReact())));
 
-        add(cards, CardBuilder.create("100272")
-                .name("Burnt Offerings")
-                .type("Reaction")
-                .disciplines("aus")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("aus"))
-                        .usable(readyToReactWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("aus"))
-                        .usable(readyToReactWithBlood(1))));
+        add(cards, ModifierReactionWave11Factories.burntOfferings("100272"));
 
-        add(cards, CardBuilder.create("100283")
-                .name("Camaraderie")
-                .type("Reaction")
-                .disciplines("san")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("san"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("san"))
-                        .usable(isReadyToReact())));
+        add(cards, ModifierReactionWave11Factories.camaraderie("100283"));
 
         add(cards, CardBuilder.create("100293")
                 .name("Car Bomb")
@@ -418,22 +363,7 @@ final class StandardCardsReactions {
                         .assignable(vampireWithAllSuperior("dom", "for"))
                         .usable(isReadyToReact())));
 
-        add(cards, CardBuilder.create("100532")
-                .name("Detect Authority")
-                .type("Reaction")
-                .disciplines("ani ser tha")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(allOf(vampireWith("ser"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(allOf(vampireWith("tha"), hasSect(Sect.ANARCH)))
-                        .usable(isReadyToReact())));
+        add(cards, ModifierReactionWave11Factories.detectAuthority("100532"));
 
         add(cards, CardBuilder.create("100534")
                 .name("Determine")
@@ -504,19 +434,7 @@ final class StandardCardsReactions {
                                 && subject != null
                                 && Optional.of(subject.id()).equals(provider.attachedToId()))));
 
-        add(cards, CardBuilder.create("100578")
-                .name("Draba")
-                .type("Action / Reaction")
-                .disciplines("chi")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("chi"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("chi"))
-                        .usable(readyToReactWithBlood(1))));
+        add(cards, ModifierReactionWave11Factories.draba("100578"));
 
         add(cards, ModifierReactionFactories.dreadGaze("100586"));
 
@@ -579,14 +497,7 @@ final class StandardCardsReactions {
                         .assignable(isVampire())
                         .usable(readyToReactWithBlood(1))));
 
-        add(cards, CardBuilder.create("100628")
-                .name("Eluding the Arms of Morpheus")
-                .type("Reaction")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(isVampire())
-                        .usable(allOf(isReady(), isLocked(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.eludingTheArmsOfMorpheus("100628"));
     }
 
     private static void registerPart2(Map<String, Card> cards) {
@@ -702,18 +613,7 @@ final class StandardCardsReactions {
                                 not(isAwakeForCurrentAction()),
                                 not(inReferendumState(ReferendumState.POST_REFERENDUM))))));
 
-        add(cards, CardBuilder.create("100683")
-                .name("Eyes of the Beast")
-                .type("Reaction")
-                .disciplines("pro")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("pro"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("pro"))
-                        .usable(isReadyToReact())));
+        add(cards, ModifierReactionWave11Factories.eyesOfTheBeast("100683"));
 
         add(cards, ModifierReactionFactories.eyesOfTheDead("100684"));
 
@@ -906,37 +806,9 @@ final class StandardCardsReactions {
                         .assignable(vampireWithSuperior("qui"))
                         .usable(readyToReactWithBlood(1))));
 
-        add(cards, CardBuilder.create("100792")
-                .name("Friend of Mine")
-                .type("Reaction")
-                .disciplines("for nec obt")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(allOf(vampireWith("for"), hasSect(Sect.ANARCH)))
-                        .usable(readyToReactWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(allOf(vampireWith("nec"), hasSect(Sect.ANARCH)))
-                        .usable(readyToReactWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(allOf(vampireWith("obt"), hasSect(Sect.ANARCH)))
-                        .usable(readyToReactWithBlood(1))));
+        add(cards, ModifierReactionWave11Factories.friendOfMine("100792"));
 
-        add(cards, CardBuilder.create("100797")
-                .name("Funeral Wake")
-                .type("Reaction")
-                .disciplines("nec")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("nec"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("nec"))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.funeralWake("100797"));
 
         add(cards, CardBuilder.create("100815")
                 .name("Gestalt")
@@ -1054,19 +926,7 @@ final class StandardCardsReactions {
                         .assignable(vampireWithSuperior("val"))
                         .usable(isReadyToReact())));
 
-        add(cards, CardBuilder.create("100948")
-                .name("Ignis Fatuus")
-                .type("Reaction")
-                .disciplines("chi")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("chi"))
-                        .usable(readyToReactWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("chi"))
-                        .usable(readyToReactWithBlood(1))));
+        add(cards, ModifierReactionWave11Factories.ignisFatuus("100948"));
 
         add(cards, CardBuilder.create("100957")
                 .name("Immaculate Vitae")
@@ -1186,14 +1046,7 @@ final class StandardCardsReactions {
     private static void registerPart3(Map<String, Card> cards) {
         add(cards, ModifierReactionFactories.legwork("101093"));
 
-        add(cards, CardBuilder.create("101126")
-                .name("Lost in Translation")
-                .type("Reaction")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(isVampire())
-                        .usable(readyToReactWithBlood(2))));
+        add(cards, ModifierReactionWave11Factories.lostInTranslation("101126"));
 
         add(cards, CardBuilder.create("101130")
                 .name("Loyalist")
@@ -1283,13 +1136,7 @@ final class StandardCardsReactions {
                         .assignable(allOf(isVampire(), isBlackHand()))
                         .usable(readyToReactWithBlood(1))));
 
-        add(cards, CardBuilder.create("101221")
-                .name("Minor Irritation")
-                .type("Reaction")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(isMinion())
-                        .usable(isReadyToReact())));
+        add(cards, ModifierReactionWave11Factories.minorIrritation("101221"));
 
         add(cards, CardBuilder.create("101227")
                 .name("Mistaken Identity")
@@ -1568,13 +1415,7 @@ final class StandardCardsReactions {
                         .assignable(isMinion())
                         .usable(isReadyToReact())));
 
-        add(cards, CardBuilder.create("101413")
-                .name("Political Backlash")
-                .type("Reaction")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(isMinion())
-                        .usable(isReadyToReact())));
+        add(cards, ModifierReactionWave11Factories.politicalBacklash("101413"));
 
         add(cards, CardBuilder.create("101428")
                 .name("Power of All")
@@ -1730,19 +1571,7 @@ final class StandardCardsReactions {
                         .assignable(vampireWithSuperior("ani"))
                         .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController()))));
 
-        add(cards, CardBuilder.create("101559")
-                .name("Read the Winds")
-                .type("Reaction")
-                .disciplines("ani aus")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithAll("ani", "aus"))
-                        .usable(readyToReactWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithAllSuperior("ani", "aus"))
-                        .usable(allOf(isReady(), isLocked(), canPayBlood(1)))));
+        add(cards, ModifierReactionWave11Factories.readTheWinds("101559"));
 
         add(cards, CardBuilder.create("101578")
                 .name("Redirection")
@@ -2069,22 +1898,7 @@ final class StandardCardsReactions {
                         .assignable(vampireWithAllSuperior("aus", "dom"))
                         .usable(isReadyToReact())));
 
-        add(cards, CardBuilder.create("101840")
-                .name("Speak with Spirits")
-                .type("Reaction")
-                .disciplines("spi ani")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("ani"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("spi"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("spi"))
-                        .usable(allOf(isReady(), isLocked()))));
+        add(cards, ModifierReactionWave11Factories.speakWithSpirits("101840"));
 
         add(cards, CardBuilder.create("101850")
                 .name("Spirit's Touch")
@@ -2299,28 +2113,9 @@ final class StandardCardsReactions {
                         .assignable(vampireOfClan("Nosferatu"))
                         .usable(allOf(readyToReactWithBlood(1), isDirectedAtController(), canGainIntercept()))));
 
-        add(cards, CardBuilder.create("101967")
-                .name("Their Master's Voice")
-                .type("Reaction")
-                .clan("Tremere / Tremere antitribu")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(allOf(isVampire(), hasAnyClan("Tremere", "Tremere antitribu")))
-                        .usable(isReady())));
+        add(cards, ModifierReactionWave11Factories.theirMastersVoice("101967"));
 
-        add(cards, CardBuilder.create("101999")
-                .name("Touch of Pain")
-                .type("Reaction")
-                .disciplines("pot")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("pot"))
-                        .usable(readyToReactWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("pot"))
-                        .usable(readyToReactWithBlood(1))));
+        add(cards, ModifierReactionWave11Factories.touchOfPain("101999"));
 
         add(cards, CardBuilder.create("102000")
                 .name("Tourette's Voice")
@@ -2440,19 +2235,7 @@ final class StandardCardsReactions {
                         .assignable(vampireWithSuperior("abo"))
                         .usable(allOf(isReady(), canPayBlood(1)))));
 
-        add(cards, CardBuilder.create("102096")
-                .name("Veil of Silence")
-                .type("Reaction")
-                .disciplines("qui")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("qui"))
-                        .usable(readyToReactWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("qui"))
-                        .usable(readyToReactWithBlood(1))));
+        add(cards, ModifierReactionWave11Factories.veilOfSilence("102096"));
 
         add(cards, CardBuilder.create("102098")
                 .name("Veiled Sight")
@@ -2521,22 +2304,7 @@ final class StandardCardsReactions {
                         .assignable(vampireWithSuperior("dem"))
                         .usable(readyToReactWithBlood(1))));
 
-        add(cards, CardBuilder.create("102130")
-                .name("Voices of the Castle")
-                .type("Reaction")
-                .disciplines("vis tha")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("tha"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("vis"))
-                        .usable(isReadyToReact()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("vis"))
-                        .usable(isReadyToReact())));
+        add(cards, ModifierReactionWave11Factories.voicesOfTheCastle("102130"));
 
         add(cards, CardBuilder.create("102137")
                 .name("Wake with Evening's Freshness")
@@ -2569,19 +2337,7 @@ final class StandardCardsReactions {
                         .assignable(allOf(isMinion(), hasDiscipline("fli")))
                         .usable(isReadyToReact())));
 
-        add(cards, CardBuilder.create("102197")
-                .name("Wrong and Crosswise")
-                .type("Reaction")
-                .disciplines("dem")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWith("dem"))
-                        .usable(readyToReactWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireWithSuperior("dem"))
-                        .usable(readyToReactWithBlood(1))));
+        add(cards, ModifierReactionWave11Factories.wrongAndCrosswise("102197"));
 
         add(cards, ModifierReactionFactories.emboldenedCouncilor("102379"));
     }
