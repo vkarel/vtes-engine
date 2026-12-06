@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@reduxjs/toolkit": "^2.8.2",
+    "@reduxjs/toolkit": "^2.16.0",
     "i18next": "^27.2.10",
     "pixi.js": "^8.10.2",
     "react": "^19.1.0",
