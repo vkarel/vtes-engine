@@ -284,7 +284,7 @@ Because GraalVM CE 24 (`native-image`) is available both locally and in containe
 - **Containerized Docker build without requiring host GraalVM** (multi-stage Dockerfile compiling inside a GraalVM 24 builder image and copying the resulting native binary into a minimal `ubi9/ubi-minimal` runtime image):
   - `src/main/docker/Dockerfile.native` (`ubi9/ubi-minimal:9.5` with `curl` for Compose healthchecks)
   - `src/main/docker/Dockerfile.native-micro` (ultra-minimal `quarkus-micro-image:2.0` for pre-built Linux `*-runner`)
-  - [../docker/Dockerfile.multistage-native](../docker/Dockerfile.multistage-native) (self-contained `docker build` using `ghcr.io/graalvm/native-image-community:24` + Maven with `--build-arg SERVICE_MODULE=...`)
+  - [../docker/Dockerfile.multistage-native](../docker/Dockerfile.multistage-native) (self-contained `docker build` using `quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25` + Maven with `--build-arg SERVICE_MODULE=...`)
   - `src/main/docker/Dockerfile.jvm` (`eclipse-temurin:24-jre` fast-jar container for debugging)
 
 ### 7.2 Reflection Registration in Native Images
