@@ -153,6 +153,10 @@ public class GameActionView extends View {
                         player.addDelayedReplacement(this.definition.delayedReplacementUntil());
                         set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
                     }
+                    if (this.definition.delayReplacementAfterAction()
+                            && controller() instanceof PlayerView player) {
+                        player.addDelayedActionReplacement();
+                    }
                     if (actionType() == GameActionType.REACTION
                             && game().view().currentAction()
                                     .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
@@ -463,6 +467,10 @@ public class GameActionView extends View {
                 && definition().delayedReplacementUntil() != null
                 && controller() instanceof PlayerView player) {
             player.removeDelayedReplacement(definition().delayedReplacementUntil());
+        }
+        if (definition().delayReplacementAfterAction()
+                && controller() instanceof PlayerView player) {
+            player.releaseDelayedActionReplacements();
         }
         optionalId(Attributes.ACTION_LOG_ID).ifPresent(logId -> {
             if (game().view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)

@@ -227,7 +227,7 @@ def parse_java_cards() -> dict[str, dict[str, Any]]:
     partial_doc_ids = _load_partial_allies_from_docs()
     vanilla_crypt_ids = _load_vanilla_crypt_ids()
     cards: dict[str, dict[str, Any]] = {}
-    pattern = re.compile(r'add\(cards,\s*(?:CardBuilder\.create|[A-Z]\w*Factories\.\w+)\("(\d+)"')
+    pattern = re.compile(r'add\(cards,\s*(?:CardBuilder\.create|[A-Z]\w*Factories\.\w+)\(\s*"(\d+)"')
 
     for path in sorted(glob.glob(str(CARDS_DIR / "StandardCards*.java"))):
         p = Path(path)

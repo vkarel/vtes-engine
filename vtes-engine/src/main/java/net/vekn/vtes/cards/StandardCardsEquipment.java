@@ -10,6 +10,7 @@ import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.EntityChoiceArgument;
+import net.vekn.vtes.effects.EquipmentCardFactories;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.PressGrant;
@@ -137,13 +138,7 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(readyWithPool(1))));
 
-        add(cards, CardBuilder.create("100024")
-                .name("Agate Talisman")
-                .type("Equipment")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(isVampire(), hasMinCapacity(4)))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.agateTalisman("100024"));
 
         add(cards, CardBuilder.create("100045")
                 .name("Ambulance")
@@ -220,14 +215,8 @@ final class StandardCardsEquipment {
                         .assignable(vampireWithSuperior("nec"))
                         .usable(readyWithBlood(1))));
 
-        add(cards, CardBuilder.create("100130")
-                .name("Bang Nakh \u2014 Tiger's Claws")
-                .type("Equipment")
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(2))));
+        add(cards, EquipmentCardFactories.meleeWeapon(
+                "100130", "Bang Nakh \u2014 Tiger's Claws", 2, 2, DamageType.NORMAL, false, false));
 
         add(cards, CardBuilder.create("100133")
                 .name("Banshee Ironwail")
@@ -238,23 +227,10 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(readyWithPool(2))));
 
-        add(cards, CardBuilder.create("100137")
-                .name("Baseball Bat")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.baseballBat("100137"));
 
-        add(cards, CardBuilder.create("100139")
-                .name("Bastard Sword")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.meleeWeapon(
+                "100139", "Bastard Sword", 1, 1, DamageType.NORMAL, false, false));
 
         add(cards, CardBuilder.create("100152")
                 .name("Beretta 9mm")
@@ -265,23 +241,9 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(readyWithPool(1))));
 
-        add(cards, CardBuilder.create("100166")
-                .name("Black Gloves")
-                .type("Equipment")
-                .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(3))));
+        add(cards, EquipmentCardFactories.blackGloves("100166"));
 
-        add(cards, CardBuilder.create("100175")
-                .name("Blade of Bellona")
-                .type("Equipment")
-                .clan("Salubri antitribu")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan("Salubri antitribu"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.bladeOfBellona("100175"));
 
         add(cards, CardBuilder.create("100176")
                 .name("Blade of Enoch")
@@ -304,13 +266,7 @@ final class StandardCardsEquipment {
                         .assignable(vampireOfClan("Osebo"))
                         .usable(readyWithPool(2))));
 
-        add(cards, CardBuilder.create("100212")
-                .name("Blood Tears of Kephran")
-                .type("Equipment")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.bloodTearsOfKephran("100212"));
 
         add(cards, CardBuilder.create("100223")
                 .name("Bloodstone")
@@ -320,14 +276,8 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100226")
-                .name("Blow Torch")
-                .type("Equipment")
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(2))));
+        add(cards, EquipmentCardFactories.fixedCloseWeapon(
+                "100226", "Blow Torch", 2, 1, DamageType.AGGRAVATED, false, false));
 
         add(cards, CardBuilder.create("100229")
                 .name("Body Bag")
@@ -337,14 +287,7 @@ final class StandardCardsEquipment {
                         .assignable(vampireOfSect(Sect.ANARCH))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100233")
-                .name("Bomb")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.bomb("100233"));
 
         add(cards, CardBuilder.create("100243")
                 .name("Bowl of Convergence")
@@ -397,13 +340,8 @@ final class StandardCardsEquipment {
                             }
                         }))));
 
-        add(cards, CardBuilder.create("100246")
-                .name("Brass Knuckles")
-                .type("Equipment")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.meleeWeapon(
+                "100246", "Brass Knuckles", 0, 1, DamageType.NORMAL, false, true));
 
         add(cards, CardBuilder.create("100267")
                 .name("Bundi")
@@ -414,13 +352,7 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(readyWithPool(2))));
 
-        add(cards, CardBuilder.create("100287")
-                .name("Camera Phone")
-                .type("Equipment")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.cameraPhone("100287"));
 
         add(cards, CardBuilder.create("100291")
                 .name("Canopic Jar")
@@ -444,32 +376,12 @@ final class StandardCardsEquipment {
                         .assignable(isVampire())
                         .usable(readyWithBlood(1))));
 
-        add(cards, CardBuilder.create("100317")
-                .name("Chainsaw")
-                .type("Equipment")
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(2))));
+        add(cards, EquipmentCardFactories.fixedCloseWeapon(
+                "100317", "Chainsaw", 2, 3, DamageType.NORMAL, false, true));
 
-        add(cards, CardBuilder.create("100319")
-                .name("Chalice of Kinship")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithTitle(Title.CARDINAL, Title.PRISCUS, Title.REGENT))
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.chaliceOfKinship("100319"));
 
-        add(cards, CardBuilder.create("100325")
-                .name("Changeling Skin Mask")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.changelingSkinMask("100325"));
 
         add(cards, CardBuilder.create("100361")
                 .name("Cloak of the Abalone")
@@ -514,14 +426,8 @@ final class StandardCardsEquipment {
                         .usable(readyWithBlood(1))
                         .usable(providerAttachedToSubject())));
 
-        add(cards, CardBuilder.create("100379")
-                .name("Combat Shotgun")
-                .type("Equipment")
-                .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(3))));
+        add(cards, EquipmentCardFactories.rangedWeapon(
+                "100379", "Combat Shotgun", 3, 3, DamageType.NORMAL, false, false, false, 1));
 
         add(cards, CardBuilder.create("100394")
                 .name("Concoction of Vitality")
@@ -579,14 +485,8 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100529")
-                .name("Desert Eagle")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.rangedWeapon(
+                "100529", "Desert Eagle", 1, 2, DamageType.NORMAL, false, false, false, 1));
 
         add(cards, CardBuilder.create("100591")
                 .name("Drum of Xipe Totec")
@@ -605,15 +505,7 @@ final class StandardCardsEquipment {
                         .assignable(vampireOfSect(Sect.ANARCH))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100641")
-                .name("Enchanted Marionette")
-                .type("Equipment")
-                .clan("Malkavian antitribu")
-                .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan("Malkavian antitribu"))
-                        .usable(readyWithPool(3))));
+        add(cards, EquipmentCardFactories.enchantedMarionette("100641"));
 
         add(cards, CardBuilder.create("102238")
                 .name("Enhanced Coagulant")
@@ -724,14 +616,7 @@ final class StandardCardsEquipment {
                         .usable(readyWithPool(2))
                         .usable(StandardGameActions.handProviderUsable())));
 
-        add(cards, CardBuilder.create("100739")
-                .name("Flak Jacket")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.flakJacket("100739"));
 
         add(cards, CardBuilder.create("100742")
                 .name("Flamethrower")
@@ -834,14 +719,8 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(readyWithPool(1))));
 
-        add(cards, CardBuilder.create("100811")
-                .name("Gas-Powered Chainsaw")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.fixedCloseWeapon(
+                "100811", "Gas-Powered Chainsaw", 1, 3, DamageType.NORMAL, true, true));
 
         add(cards, CardBuilder.create("100847")
                 .name("Gran Madre di Dio, Italy")
@@ -851,13 +730,8 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100857")
-                .name("Grenade")
-                .type("Equipment")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.grenadeWeapon(
+                "100857", "Grenade", 0, 3, DamageType.NORMAL, 1, DamageType.NORMAL));
 
         add(cards, CardBuilder.create("100865")
                 .name("Guarded Rubrics")
@@ -877,14 +751,7 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(readyWithPool(1))));
 
-        add(cards, CardBuilder.create("100898")
-                .name("Hawg")
-                .type("Equipment")
-                .vehicle()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.hawg("100898"));
 
         add(cards, CardBuilder.create("100903")
                 .name("Heart of Nizchetus")
@@ -975,15 +842,7 @@ final class StandardCardsEquipment {
                             ctrl.reconcile();
                         }))));
 
-        add(cards, CardBuilder.create("100909")
-                .name("Helicopter")
-                .type("Equipment")
-                .vehicle()
-                .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(3))));
+        add(cards, EquipmentCardFactories.helicopter("100909"));
 
         add(cards, CardBuilder.create("100930")
                 .name("Highway Haven: RV")
@@ -1217,14 +1076,7 @@ final class StandardCardsEquipment {
                             }
                         }))));
 
-        add(cards, CardBuilder.create("101065")
-                .name("Kpist m/45")
-                .type("Equipment")
-                .poolCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(3))));
+        add(cards, EquipmentCardFactories.kpistM45("101065"));
 
         add(cards, CardBuilder.create("101073")
                 .name("Laptop Computer")
@@ -1250,13 +1102,7 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(readyWithPool(1))));
 
-        add(cards, CardBuilder.create("101081")
-                .name("Leather Jacket")
-                .type("Equipment")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.leatherJacket("101081"));
 
         add(cards, CardBuilder.create("101106")
                 .name("Light Intensifying Goggles")
@@ -1337,14 +1183,8 @@ final class StandardCardsEquipment {
                         .assignable(isVampire())
                         .usable(readyWithBlood(3))));
 
-        add(cards, CardBuilder.create("101168")
-                .name("Mark V")
-                .type("Equipment")
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(2))));
+        add(cards, EquipmentCardFactories.rangedWeapon(
+                "101168", "Mark V", 2, 4, DamageType.NORMAL, false, false, true, 1));
 
         add(cards, CardBuilder.create("101174")
                 .name("Martinelli's Ring")
@@ -1354,14 +1194,8 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101190")
-                .name("Meat Cleaver")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.meleeWeapon(
+                "101190", "Meat Cleaver", 1, 1, DamageType.NORMAL, false, false));
 
         add(cards, CardBuilder.create("101191")
                 .name("Meat Hook")
@@ -1574,14 +1408,8 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101656")
-                .name("RPG Launcher")
-                .type("Equipment")
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(2))));
+        add(cards, EquipmentCardFactories.rangedWeapon(
+                "101656", "RPG Launcher", 2, 6, DamageType.NORMAL, false, false, true, 2));
 
         add(cards, CardBuilder.create("101596")
                 .name("Reliquary: Akunanse Remains")
@@ -1663,14 +1491,7 @@ final class StandardCardsEquipment {
                         .assignable(vampireOfClan("Nagaraja"))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("101655")
-                .name("Rowan Ring")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.rowanRing("101655"));
 
         add(cards, CardBuilder.create("101658")
                 .name("Ruins of Ceoris")
@@ -1719,23 +1540,11 @@ final class StandardCardsEquipment {
     }
 
     private static void registerPart4(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("101682")
-                .name("Saturday-Night Special")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.rangedWeapon(
+                "101682", "Saturday-Night Special", 1, 1, DamageType.NORMAL, true, false, false, 1));
 
-        add(cards, CardBuilder.create("101685")
-                .name("Sawed-Off Shotgun")
-                .type("Equipment")
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(2))));
+        add(cards, EquipmentCardFactories.rangedWeapon(
+                "101685", "Sawed-Off Shotgun", 2, 3, DamageType.NORMAL, false, true, false, 1));
 
         add(cards, CardBuilder.create("101703")
                 .name("Seal of Veddartha")
@@ -1746,14 +1555,8 @@ final class StandardCardsEquipment {
                         .assignable(allOf(isVampire(), hasMinCapacity(6)))
                         .usable(readyWithPool(1))));
 
-        add(cards, CardBuilder.create("101715")
-                .name("Sengir Dagger")
-                .type("Equipment")
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(2))));
+        add(cards, EquipmentCardFactories.meleeWeapon(
+                "101715", "Sengir Dagger", 2, 0, DamageType.AGGRAVATED, true, false));
 
         add(cards, CardBuilder.create("101732")
                 .name("Shaal Fragment")
@@ -1867,13 +1670,7 @@ final class StandardCardsEquipment {
                         .usable(isReadyAndUnlocked())
                         .usable(StandardGameActions.handProviderUsable())));
 
-        add(cards, CardBuilder.create("101814")
-                .name("Smoke Grenade")
-                .type("Equipment")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.smokeGrenade("101814"));
 
         add(cards, CardBuilder.create("101816")
                 .name("Sniper Rifle")
@@ -2014,24 +1811,10 @@ final class StandardCardsEquipment {
                         .usable(readyWithPool(1))
                         .usable(providerInPlay())));
 
-        add(cards, CardBuilder.create("101891")
-                .name("Submachine Gun")
-                .type("Equipment")
-                .poolCost(4)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(4))));
+        add(cards, EquipmentCardFactories.rangedWeapon(
+                "101891", "Submachine Gun", 4, 3, DamageType.NORMAL, true, false, false, 1));
 
-        add(cards, CardBuilder.create("101919")
-                .name("Sword of Judgment")
-                .type("Equipment")
-                .clan("Brujah antitribu")
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan("Brujah antitribu"))
-                        .usable(readyWithPool(2))));
+        add(cards, EquipmentCardFactories.swordOfJudgment("101919"));
 
         add(cards, CardBuilder.create("101920")
                 .name("Sword of Nuln")
@@ -2346,14 +2129,8 @@ final class StandardCardsEquipment {
                         .assignable(vampireOfClan("Tzimisce"))
                         .usable(readyWithBlood(1))));
 
-        add(cards, CardBuilder.create("102179")
-                .name("White Phosphorus Grenade")
-                .type("Equipment")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.grenadeWeapon(
+                "102179", "White Phosphorus Grenade", 1, 2, DamageType.AGGRAVATED, 1, DamageType.AGGRAVATED));
     }
 
     private static void registerPart5(Map<String, Card> cards) {
@@ -2391,14 +2168,7 @@ final class StandardCardsEquipment {
                         .assignable(vampireOfClan("Lasombra"))
                         .usable(readyWithBlood(2))));
 
-        add(cards, CardBuilder.create("102384")
-                .name("Lambreta")
-                .type("Equipment")
-                .vehicle()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, EquipmentCardFactories.lambreta("102384"));
 
         add(cards, CardBuilder.create("102391")
                 .name("Vial of Zapathasura's Vitae")

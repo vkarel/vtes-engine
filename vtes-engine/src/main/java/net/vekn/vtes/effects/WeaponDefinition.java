@@ -37,6 +37,10 @@ public final class WeaponDefinition {
     private final List<PressGrant> pressGrants;
     private final int additionalStrikes;
     private final boolean oncePerRound;
+    private final boolean oncePerCombat;
+    private final int minRound;
+    private final boolean limitedAdditionalStrikeWithSelf;
+    private final int limitedAdditionalStrikes;
 
     private WeaponDefinition(
             WeaponType weaponType,
@@ -44,13 +48,21 @@ public final class WeaponDefinition {
             List<ManeuverGrant> maneuverGrants,
             List<PressGrant> pressGrants,
             int additionalStrikes,
-            boolean oncePerRound) {
+            boolean oncePerRound,
+            boolean oncePerCombat,
+            int minRound,
+            boolean limitedAdditionalStrikeWithSelf,
+            int limitedAdditionalStrikes) {
         this.weaponType = weaponType;
         this.strike = strike;
         this.maneuverGrants = maneuverGrants;
         this.pressGrants = pressGrants;
         this.additionalStrikes = additionalStrikes;
         this.oncePerRound = oncePerRound;
+        this.oncePerCombat = oncePerCombat;
+        this.minRound = minRound;
+        this.limitedAdditionalStrikeWithSelf = limitedAdditionalStrikeWithSelf;
+        this.limitedAdditionalStrikes = limitedAdditionalStrikes;
     }
 
     /**
@@ -108,6 +120,46 @@ public final class WeaponDefinition {
     }
 
     /**
+     * Returns {@code true} if this weapon can be used to strike only once per combat
+     * (e.g. {@code Brass Knuckles}, {@code Chainsaw}, {@code Sawed-Off Shotgun}).
+     *
+     * @return {@code true} when limited to once per combat
+     */
+    public boolean oncePerCombat() {
+        return oncePerCombat;
+    }
+
+    /**
+     * Returns the minimum combat round number in which this weapon may be used to strike
+     * (defaults to {@code 1}; e.g. {@code 2} for {@code RPG Launcher}).
+     *
+     * @return minimum combat round (1-based)
+     */
+    public int minRound() {
+        return minRound;
+    }
+
+    /**
+     * Returns {@code true} if striking with this weapon grants a limited additional strike
+     * restricted to striking with this same weapon (e.g. {@code AK-47}, {@code Kpist m/45}).
+     *
+     * @return {@code true} when granting a self-restricted limited additional strike
+     */
+    public boolean limitedAdditionalStrikeWithSelf() {
+        return limitedAdditionalStrikeWithSelf;
+    }
+
+    /**
+     * Returns the number of limited additional strikes granted when using this weapon
+     * (e.g. {@code 1} for {@code Sword of Judgment}).
+     *
+     * @return non-negative limited additional strikes count
+     */
+    public int limitedAdditionalStrikes() {
+        return limitedAdditionalStrikes;
+    }
+
+    /**
      * Creates a new fluent builder initialized with the weapon's primary {@link StrikeDefinition}.
      *
      * @param strike primary strike definition, must not be null
@@ -127,6 +179,10 @@ public final class WeaponDefinition {
         private final List<PressGrant> pressGrants = new ArrayList<>();
         private int additionalStrikes;
         private boolean oncePerRound = true;
+        private boolean oncePerCombat;
+        private int minRound = 1;
+        private boolean limitedAdditionalStrikeWithSelf;
+        private int limitedAdditionalStrikes;
 
         private Builder(StrikeDefinition strike) {
             this.strike = Objects.requireNonNull(strike, "StrikeDefinition is null");
@@ -193,6 +249,60 @@ public final class WeaponDefinition {
         }
 
         /**
+         * Configures whether this weapon is restricted to a single strike per combat.
+         *
+         * @param oncePerCombat {@code true} if restricted to once per combat
+         * @return this builder
+         */
+        public Builder oncePerCombat(boolean oncePerCombat) {
+            this.oncePerCombat = oncePerCombat;
+            return this;
+        }
+
+        /**
+         * Sets the minimum 1-based combat round in which this weapon may strike.
+         *
+         * @param minRound minimum combat round (must be {@code >= 1})
+         * @return this builder
+         * @throws IllegalArgumentException if {@code minRound < 1}
+         */
+        public Builder minRound(int minRound) {
+            if (minRound < 1) {
+                throw new IllegalArgumentException("minRound must be >= 1, got: " + minRound);
+            }
+            this.minRound = minRound;
+            return this;
+        }
+
+        /**
+         * Configures whether striking with this weapon grants a limited additional strike
+         * usable only to strike with this weapon again.
+         *
+         * @param limitedAdditionalStrikeWithSelf {@code true} to enable
+         * @return this builder
+         */
+        public Builder limitedAdditionalStrikeWithSelf(boolean limitedAdditionalStrikeWithSelf) {
+            this.limitedAdditionalStrikeWithSelf = limitedAdditionalStrikeWithSelf;
+            return this;
+        }
+
+        /**
+         * Sets the number of limited additional strikes granted by this weapon.
+         *
+         * @param limitedAdditionalStrikes non-negative count
+         * @return this builder
+         * @throws IllegalArgumentException if {@code limitedAdditionalStrikes < 0}
+         */
+        public Builder limitedAdditionalStrikes(int limitedAdditionalStrikes) {
+            if (limitedAdditionalStrikes < 0) {
+                throw new IllegalArgumentException(
+                        "limitedAdditionalStrikes must be >= 0, got: " + limitedAdditionalStrikes);
+            }
+            this.limitedAdditionalStrikes = limitedAdditionalStrikes;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link WeaponDefinition}.
          *
          * @return constructed {@link WeaponDefinition}
@@ -204,7 +314,11 @@ public final class WeaponDefinition {
                     List.copyOf(maneuverGrants),
                     List.copyOf(pressGrants),
                     additionalStrikes,
-                    oncePerRound);
+                    oncePerRound,
+                    oncePerCombat,
+                    minRound,
+                    limitedAdditionalStrikeWithSelf,
+                    limitedAdditionalStrikes);
         }
     }
 }

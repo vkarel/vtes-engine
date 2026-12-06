@@ -2094,7 +2094,19 @@ public class GameEventHandler {
                         || "201811:corruption".equals(e.definition().id()))
                 .anyMatch(e -> e.definition().isUsable(
                         game, e.providerId() != null ? game.getView(e.providerId()) : null, actingPlayer));
-        if (hasPlayablePostAction || hasPlayableAnjaUnlock) {
+        boolean hasPlayableAttachedPostAction = actor.attachedViews().stream()
+                .filter(att -> att.isInPlay() && !att.isContested())
+                .anyMatch(att -> att.optionalCard()
+                        .map(card -> card.providedGameActionIds().stream()
+                                .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                                .filter(Objects::nonNull)
+                                .filter(def -> def.type() == GameActionType.MODIFIER)
+                                .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                        .map(ActionEffectDefinition::isUsablePostAction)
+                                        .orElse(false))
+                                .anyMatch(def -> def.isAssignable(game, actor) && def.isUsable(game, att, actor)))
+                        .orElse(false));
+        if (hasPlayablePostAction || hasPlayableAttachedPostAction || hasPlayableAnjaUnlock) {
             return true;
         }
 

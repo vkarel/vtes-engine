@@ -72,6 +72,7 @@ public class GameActionDefinitionBuilder {
     private boolean nonCombatant;
     private boolean cancelWindow;
     private Phase delayedReplacementUntil;
+    private boolean delayReplacementAfterAction;
 
     /**
      * Functional predicate evaluating usability against both the action provider and target subject.
@@ -591,6 +592,16 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks this action so hand replacement is delayed until after the current action finishes.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder delayReplacementAfterAction() {
+        this.delayReplacementAfterAction = true;
+        return this;
+    }
+
+    /**
      * Configures the trigger window for this action.
      *
      * @param window the game window
@@ -1060,6 +1071,7 @@ public class GameActionDefinitionBuilder {
         }
 
         final Phase delayedReplacement = this.delayedReplacementUntil;
+        final boolean delayAfterAction = this.delayReplacementAfterAction;
         final List<String> resolvedDisciplines = this.requiredDisciplines != null
                 ? List.copyOf(this.requiredDisciplines)
                 : CardRequirements.extractDisciplines(actionAssignability);
@@ -1134,6 +1146,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public Phase delayedReplacementUntil() {
                 return delayedReplacement;
+            }
+
+            @Override
+            public boolean delayReplacementAfterAction() {
+                return delayAfterAction;
             }
 
             @Override

@@ -127,6 +127,10 @@ public final class StandardTriggers {
                                         if (v.booleanValue(Card.INFERNAL, false).value()) {
                                             return;
                                         }
+                                        if (v.region() == net.vekn.vtes.enums.Region.TORPOR
+                                                && v.integerValue(Attributes.NO_UNLOCK_IN_TORPOR, 0).value() > 0) {
+                                            return;
+                                        }
                                         int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
                                         if (stuns > 0) {
                                             int remaining = stuns - 1;

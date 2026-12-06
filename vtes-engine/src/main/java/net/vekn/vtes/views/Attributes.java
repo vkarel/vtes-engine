@@ -361,6 +361,10 @@ public interface Attributes {
     String COMBAT_ROUND_USED_ACTIONS = "combatRoundUsedActions";
     /** Attribute key storing weapon entity UUIDs already used to strike during the current combat round. */
     String USED_WEAPONS_ROUND = "usedWeaponsRound";
+    /** Attribute key storing weapon entity UUIDs already used to strike during the current combat. */
+    String USED_WEAPONS_COMBAT = "usedWeaponsCombat";
+    /** Boolean attribute effect preventing a vampire from unlocking normally while in torpor (e.g. {@code Rowan Ring}, {@code Wooden Stake}). */
+    String NO_UNLOCK_IN_TORPOR = "noUnlockInTorpor";
     /** Attribute key storing serialized pending combat damage packets awaiting prevention and mending. */
     String PENDING_DAMAGE_PACKETS = "pendingDamagePackets";
     /** Attribute key for the minion UUID that most recently used a maneuver in the current round. */

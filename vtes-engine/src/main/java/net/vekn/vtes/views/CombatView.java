@@ -1208,6 +1208,27 @@ public class CombatView extends View {
     }
 
     /**
+     * Records an equipped weapon UUID as already used to strike during this combat.
+     *
+     * @param weaponId weapon entity UUID, must not be null
+     */
+    public void markWeaponUsedThisCombat(UUID weaponId) {
+        Objects.requireNonNull(weaponId, "weaponId is null");
+        addToken(Attributes.USED_WEAPONS_COMBAT, weaponId.toString());
+    }
+
+    /**
+     * Returns {@code true} if {@code weaponId} has already been used to strike during
+     * this combat.
+     *
+     * @param weaponId weapon entity UUID, may be null
+     * @return {@code true} if already struck with during this combat
+     */
+    public boolean hasUsedWeaponThisCombat(UUID weaponId) {
+        return weaponId != null && readTokens(Attributes.USED_WEAPONS_COMBAT).contains(weaponId.toString());
+    }
+
+    /**
      * Increments the round-scoped blood-lost-to-damage counter for
      * {@code minionId}.
      *
@@ -2515,10 +2536,19 @@ public class CombatView extends View {
                         if (weapon.oncePerRound() && hasUsedWeaponThisRound(attached.id()) && !allowedForRestrictedPass) {
                             return;
                         }
+                        if (weapon.oncePerCombat() && hasUsedWeaponThisCombat(attached.id())) {
+                            return;
+                        }
+                        if (round() < weapon.minRound()) {
+                            return;
+                        }
                         StrikeDefinition strikeDef = weapon.strike();
                         boolean effectiveWeaponFirstStrike = strikeDef.firstStrike()
                                 || hasInnateGunFirstStrike(striker, attached, weapon);
-                        StrikeCandidate candidate = StrikeCandidate.builder(StrikeKind.WEAPON_STRIKE)
+                        StrikeKind candidateKind = strikeDef.kind() == StrikeKind.COMBAT_ENDS
+                                ? StrikeKind.COMBAT_ENDS
+                                : StrikeKind.WEAPON_STRIKE;
+                        StrikeCandidate candidate = StrikeCandidate.builder(candidateKind)
                                 .weaponCardId(attached.id())
                                 .strikeDefinitionId(strikeDef.id())
                                 .firstStrike(effectiveWeaponFirstStrike)
@@ -2681,6 +2711,12 @@ public class CombatView extends View {
                     context.require(() -> !hasUsedWeaponThisRound(weaponCardId),
                             "Weapon has already been used to strike this round");
                 }
+                if (weaponDef.oncePerCombat()) {
+                    context.require(() -> !hasUsedWeaponThisCombat(weaponCardId),
+                            "Weapon has already been used to strike this combat");
+                }
+                context.require(() -> round() >= weaponDef.minRound(),
+                        "Weapon cannot be used before round " + weaponDef.minRound());
                 StrikeDefinition strikeDef = weaponDef.strike();
                 context.require(() -> strikeDef.usableAt(currentRange),
                         "Weapon strike is not usable at " + currentRange + " range");
@@ -2715,28 +2751,67 @@ public class CombatView extends View {
                         .build();
             }
             case DODGE, COMBAT_ENDS -> {
-                Optional<StrikeDefinition> optDef = resolveStrikeDefinition(minionId, sourceCardId, normalizedDefId);
-                if (optDef.isPresent()) {
-                    StrikeDefinition strikeDef = optDef.get();
-                    context.require(() -> strikeDef.kind() == kind,
-                            "StrikeDefinition kind mismatch for " + kind);
+                if (kind == StrikeKind.COMBAT_ENDS && weaponCardId != null) {
+                    context.require(() -> !isEquipmentForbidden(minionId),
+                            "Equipment cannot be used in this combat");
+                    View weaponView = striker.attachedViews().stream()
+                            .filter(v -> weaponCardId.equals(v.id()))
+                            .filter(v -> v.isInPlay() && !v.isContested()
+                                    && !v.optionalBoolean(Attributes.COAGULANT_PENALTY, false))
+                            .findFirst()
+                            .orElseThrow(() -> context.invalidArgument("Equipped weapon not found on striker").build());
+                    WeaponDefinition weaponDef = weaponView.optionalCard()
+                            .flatMap(Card::weaponDefinition)
+                            .orElseThrow(() -> context.invalidArgument("Attached card has no WeaponDefinition").build());
+                    StrikeDefinition strikeDef = weaponDef.strike();
+                    context.require(() -> strikeDef.kind() == StrikeKind.COMBAT_ENDS,
+                            "Weapon strike is not COMBAT_ENDS");
+                    if (weaponDef.oncePerRound()) {
+                        context.require(() -> !hasUsedWeaponThisRound(weaponCardId),
+                                "Weapon has already been used to strike this round");
+                    }
+                    if (weaponDef.oncePerCombat()) {
+                        context.require(() -> !hasUsedWeaponThisCombat(weaponCardId),
+                                "Weapon has already been used to strike this combat");
+                    }
+                    context.require(() -> round() >= weaponDef.minRound(),
+                            "Weapon cannot be used before round " + weaponDef.minRound());
                     context.require(() -> strikeDef.usableAt(currentRange),
-                            kind + " strike is not usable at " + currentRange + " range");
+                            "Weapon strike is not usable at " + currentRange + " range");
+                    usedWeapon = weaponDef;
                     effectiveFirstStrike = strikeDef.firstStrike() || firstStrike;
                     normalizedDefId = normalizedDefId != null ? normalizedDefId : strikeDef.id();
-                    candidate = StrikeCandidate.builder(kind)
+                    candidate = StrikeCandidate.builder(StrikeKind.COMBAT_ENDS)
+                            .weaponCardId(weaponCardId)
                             .sourceCardId(sourceCardId)
                             .strikeDefinitionId(normalizedDefId)
                             .firstStrike(effectiveFirstStrike)
                             .allowedRanges(strikeDef.allowedRanges())
                             .build();
                 } else {
-                    candidate = StrikeCandidate.builder(kind)
-                            .sourceCardId(sourceCardId)
-                            .strikeDefinitionId(normalizedDefId)
-                            .firstStrike(effectiveFirstStrike)
-                            .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
-                            .build();
+                    Optional<StrikeDefinition> optDef = resolveStrikeDefinition(minionId, sourceCardId, normalizedDefId);
+                    if (optDef.isPresent()) {
+                        StrikeDefinition strikeDef = optDef.get();
+                        context.require(() -> strikeDef.kind() == kind,
+                                "StrikeDefinition kind mismatch for " + kind);
+                        context.require(() -> strikeDef.usableAt(currentRange),
+                                kind + " strike is not usable at " + currentRange + " range");
+                        effectiveFirstStrike = strikeDef.firstStrike() || firstStrike;
+                        normalizedDefId = normalizedDefId != null ? normalizedDefId : strikeDef.id();
+                        candidate = StrikeCandidate.builder(kind)
+                                .sourceCardId(sourceCardId)
+                                .strikeDefinitionId(normalizedDefId)
+                                .firstStrike(effectiveFirstStrike)
+                                .allowedRanges(strikeDef.allowedRanges())
+                                .build();
+                    } else {
+                        candidate = StrikeCandidate.builder(kind)
+                                .sourceCardId(sourceCardId)
+                                .strikeDefinitionId(normalizedDefId)
+                                .firstStrike(effectiveFirstStrike)
+                                .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                                .build();
+                    }
                 }
             }
             case NONE -> {
@@ -2762,13 +2837,23 @@ public class CombatView extends View {
             if (usedWeapon.oncePerRound()) {
                 markWeaponUsedThisRound(weaponCardId);
             }
+            if (usedWeapon.oncePerCombat()) {
+                markWeaponUsedThisCombat(weaponCardId);
+            }
             if (strikePass() == 0 && usedWeapon.additionalStrikes() > 0) {
                 addAdditionalStrikes(minionId, usedWeapon.additionalStrikes());
+            }
+            if (strikePass() == 0 && usedWeapon.limitedAdditionalStrikes() > 0
+                    && canGainLimitedAdditionalStrike(minionId)) {
+                for (int i = 0; i < usedWeapon.limitedAdditionalStrikes(); i++) {
+                    addLimitedAdditionalStrike(minionId);
+                }
             }
             if (strikePass() == 0 && weaponCardId != null && game().hasView(weaponCardId)) {
                 String weaponCardDefId = game().getView(weaponCardId)
                         .optionalString(Attributes.CARD_ID).orElse(null);
-                if ("100032".equals(weaponCardDefId) && canGainLimitedAdditionalStrike(minionId)) {
+                if (("100032".equals(weaponCardDefId) || usedWeapon.limitedAdditionalStrikeWithSelf())
+                        && canGainLimitedAdditionalStrike(minionId)) {
                     addLimitedAdditionalStrike(minionId);
                     set(isActingMinion(minionId)
                             ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
@@ -3061,7 +3146,23 @@ public class CombatView extends View {
                     }
                 }
             }
-            case SPECIAL, COMBAT_ENDS -> resolveEffectStrike(strikerId, striker, declared, effectiveOpposing);
+            case SPECIAL, COMBAT_ENDS -> {
+                UUID weaponId = declared.optionalWeaponCardId().orElse(null);
+                if (declared.kind() == StrikeKind.COMBAT_ENDS && weaponId != null) {
+                    View weaponView = findViewById(weaponId).orElse(null);
+                    if (weaponView != null
+                            && weaponView.isInPlay()
+                            && !weaponView.isContested()
+                            && strikerId.equals(weaponView.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
+                        weaponView.optionalCard()
+                                .flatMap(Card::weaponDefinition)
+                                .ifPresent(weapon -> weapon.strike().resolve(
+                                        game(), this, striker, weaponView, declared, effectiveOpposing));
+                    }
+                } else {
+                    resolveEffectStrike(strikerId, striker, declared, effectiveOpposing);
+                }
+            }
         }
     }
 

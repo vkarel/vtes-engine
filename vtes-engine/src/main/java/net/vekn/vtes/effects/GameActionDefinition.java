@@ -156,6 +156,16 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Returns {@code true} if hand replacement for a card played with this definition is delayed
+     * until after the current minion action ends (e.g. {@code Baseball Bat}).
+     *
+     * @return {@code true} when replacement is delayed until after the action
+     */
+    default boolean delayReplacementAfterAction() {
+        return false;
+    }
+
+    /**
      * The arguments or parameters required by this game action.
      *
      * @return an unmodifiable list of action arguments
