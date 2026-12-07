@@ -2374,6 +2374,10 @@ public final class StandardGameActions {
                     String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
                     game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
                 }
+                if (!actor.isContested()
+                        && "200156".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    actor.set(Attributes.AZRAEL_HUNT_REDIRECT_READY, true);
+                }
             }
             if (!actor.isContested()
                     && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
@@ -2431,6 +2435,14 @@ public final class StandardGameActions {
             if (target != null
                     && hasAttachedCard(actor, ARCHETYPE_SAULOTS_HEALING_TOUCH)
                     && !hasClan("Tremere").test(game, target)) {
+                cost -= 2;
+            }
+            // Adelino Da Silva (201635): rescuing an older vampire from torpor costs -2 blood
+            if (target != null
+                    && !actor.isContested()
+                    && "201635".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                    && target.integerValue(Attributes.CAPACITY, 0).value()
+                            > actor.integerValue(Attributes.CAPACITY, 0).value()) {
                 cost -= 2;
             }
         }
@@ -2814,6 +2826,12 @@ public final class StandardGameActions {
         }
         UUID victimPrevCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
         int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
+        // Smudge the Ignored (201301): after diablerizing an older vampire for the first time, +1 strength
+        if (!diablerist.isContested()
+                && "201301".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null))
+                && victimCapacity > diablerist.integerValue(Attributes.CAPACITY, 0).value()) {
+            diablerist.set(Attributes.SMUDGE_DIABLERIE_BONUS, true);
+        }
         game.view().currentAction().ifPresent(activeAction -> {
             activeAction.set(Attributes.BURNED_MINION_ID, victim.id());
             if (victimPrevCtrlId != null) {
@@ -2847,11 +2865,14 @@ public final class StandardGameActions {
             }
         }
         if (startBloodHuntNow) {
+            boolean harlanNoBloodHunt = !victim.isContested()
+                    && "200570".equals(victim.optionalString(Attributes.CARD_ID).orElse(null));
             boolean hasArchon = diablerist.attachedViews().stream()
                     .anyMatch(att -> att.isInPlay()
                             && !att.isContested()
                             && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
-            if (!hasArchon
+            if (!harlanNoBloodHunt
+                    && !hasArchon
                     && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
                     && diablerist.isInPlay()
                     && diableristCtrlId != null) {

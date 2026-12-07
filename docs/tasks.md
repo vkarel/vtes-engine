@@ -16,7 +16,7 @@
 - [x] Finish remaining `Retainer` (15 stubs), `Action Modifier/Combat` (9 stubs), and `Action Modifier/Reaction` (15 stubs) cards
 - [ ] Complete near-ready classic precon sets to 100%: `KSU` (1 left), `SP` (6 left), `BH` (8 left), `LoB` (8 left), `CE` (11 left), `Third` (15 left), `SW` (15 left), `KoT` (16 left)
 - [ ] Implement remaining library waves: `Action Modifier` (78 stubs), `Equipment` (84 stubs), `Master` (147 stubs), `Action` (204 stubs), `Ally` special abilities (73 partial), `Event` (40 stubs), `Power` (14 stubs) (`Conviction` complete: 3/3)
-- [ ] Implement remaining crypt special abilities (770 base-only vampires/imbued)
+- [ ] Implement remaining crypt special abilities (669 base-only remaining across Groups 2–5 + Imbued; **Groups 1, 6, and 7 are 100% complete** — 627 special + 526 vanilla crypt cards done)
 
 ## Operations & Deployment
 - [ ] Verify partial-rebuild `Build & Deploy` workflow ([deploy.yml](../.github/workflows/deploy.yml)) in production (e.g. `build_backend` + `build_web_client` only) and confirm `Caddyfile` reload + live `inf`/`sup` mode badges and Rumor Mill fix

@@ -603,6 +603,11 @@ public class ReferendumView extends View {
             }
         }
         int carterBonus = 0;
+        if ("200630".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
+                && callingMinionId().map(minion.id()::equals).orElse(false)) {
+            // Imanna (200630): +1 vote in referendums she calls
+            carterBonus += 1;
+        }
         if ("201793".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
                 && callingMinionId().map(minion.id()::equals).orElse(false)) {
             UUID ctrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
@@ -1016,6 +1021,15 @@ public class ReferendumView extends View {
         if (minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
                 && !att.isContested()
                 && "100976".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            return false;
+        }
+        // Legba (200828): Ministries controlled by other Methuselahs cannot cast votes or ballots in referendums called by Legba
+        Optional<View> callerMinion = callingMinionId().filter(game()::hasView).map(game()::getView);
+        if (callerMinion.isPresent()
+                && !callerMinion.get().isContested()
+                && "200828".equals(callerMinion.get().optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.hasClan("Ministry").test(game(), minion)
+                && !callingPlayerId().equals(minion.optionalId(Attributes.CONTROLLER).orElse(null))) {
             return false;
         }
         String allowedRaw = optionalString(Attributes.ALLOWED_VOTER_SECTS).orElse("");
@@ -1491,6 +1505,12 @@ public class ReferendumView extends View {
                     "Player cannot burn The Edge for a vote");
             game().view().set(Attributes.EDGE_HOLDER, (UUID) null);
             set(Attributes.EDGE_BURNED, true);
+            // Melissa Barton (200973): gains 1 blood whenever any Methuselah burns The Edge for a vote (even in torpor)
+            game().views()
+                    .filter(v -> v.isInPlay() && !v.isContested())
+                    .filter(v -> "200973".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .toList()
+                    .forEach(melissa -> StandardGameActions.gainBloodCapped(melissa, 1));
             int edgeVotes = StandardGameActions.hasInPlayVampire(game(), playerId, "201616") ? 2 : 1;
             entries.add(new VoteEntry(VoteKind.EDGE, playerId, playerId, side, edgeVotes));
         } else {
@@ -1962,7 +1982,9 @@ public class ReferendumView extends View {
     }
 
     private void enterResolving(ReferendumOutcome outcomeOrNull) {
-        if (outcomeOrNull != null) {
+        if (outcomeOrNull == null) {
+            applyAstridThomasAlignment();
+        } else {
             set(Attributes.REFERENDUM_OUTCOME, outcomeOrNull);
         }
         set(Attributes.REFERENDUM_STATE, ReferendumState.RESOLVING);
@@ -1972,6 +1994,85 @@ public class ReferendumView extends View {
         if (game().queue().stream().noneMatch(event::equals)) {
             game().queue().pushFirst(event);
         }
+    }
+
+    /**
+     * Applies {@code Astrid Thomas} ({@code 200148}): when results are tallied during a referendum,
+     * any Tremere who are not abstaining cast their votes and ballots with Astrid (unless Astrid
+     * abstains or cast no votes).
+     */
+    private void applyAstridThomasAlignment() {
+        Optional<View> astridOpt = game().views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200148".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst();
+        if (astridOpt.isEmpty()) {
+            return;
+        }
+        UUID astridId = astridOpt.get().id();
+        if (isMinionAbstaining(astridId)) {
+            return;
+        }
+        List<VoteEntry> votes = parseCastVotes();
+        int astridFor = 0;
+        int astridAgainst = 0;
+        for (VoteEntry entry : votes) {
+            if (entry.kind() == VoteKind.MINION && astridId.equals(entry.sourceId())) {
+                if (entry.side() == VoteSide.FOR) {
+                    astridFor += entry.amount();
+                } else {
+                    astridAgainst += entry.amount();
+                }
+            }
+        }
+        if (astridFor == 0 && astridAgainst == 0) {
+            return;
+        }
+        VoteSide astridSide = astridFor >= astridAgainst ? VoteSide.FOR : VoteSide.AGAINST;
+        boolean votesChanged = false;
+        List<VoteEntry> updatedVotes = new ArrayList<>(votes.size());
+        for (VoteEntry entry : votes) {
+            if (entry.kind() == VoteKind.MINION
+                    && !astridId.equals(entry.sourceId())
+                    && entry.side() != astridSide
+                    && !isMinionAbstaining(entry.sourceId())
+                    && isTremereVampire(entry.sourceId())) {
+                updatedVotes.add(new VoteEntry(entry.kind(), entry.sourceId(), entry.playerId(), astridSide, entry.amount()));
+                votesChanged = true;
+            } else {
+                updatedVotes.add(entry);
+            }
+        }
+        if (votesChanged) {
+            writeCastVotes(updatedVotes);
+        }
+        List<BallotEntry> ballots = parseCastBallots();
+        boolean ballotsChanged = false;
+        List<BallotEntry> updatedBallots = new ArrayList<>(ballots.size());
+        for (BallotEntry ballot : ballots) {
+            if (!astridId.equals(ballot.minionId())
+                    && ballot.side() != astridSide
+                    && !isMinionAbstaining(ballot.minionId())
+                    && isTremereVampire(ballot.minionId())) {
+                updatedBallots.add(new BallotEntry(ballot.minionId(), ballot.playerId(), astridSide));
+                ballotsChanged = true;
+            } else {
+                updatedBallots.add(ballot);
+            }
+        }
+        if (ballotsChanged) {
+            writeCastBallots(updatedBallots);
+        }
+    }
+
+    private boolean isTremereVampire(UUID minionId) {
+        if (minionId == null || !game().hasView(minionId)) {
+            return false;
+        }
+        View v = game().getView(minionId);
+        return CardRequirements.isVampire().test(game(), v)
+                && CardRequirements.hasClan("Tremere").test(game(), v);
     }
 
     private void syncGameWindow() {

@@ -22,12 +22,17 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
+import net.vekn.vtes.effects.VampireWave8AFactories;
+import net.vekn.vtes.effects.VampireWave8CFactories;
+import net.vekn.vtes.effects.VampireWave8DFactories;
+import net.vekn.vtes.effects.VampireWave8EFactories;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatRangeDirection;
@@ -186,7 +191,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("AUS DOM FOR THA"));
+                .disciplines("AUS DOM FOR THA")
+                .providedGameAction(VampireWave8DFactories.abrahamDiscardThaForStealthOrIntercept()));
 
         add(cards, CardBuilder.create("201634")
                 .name("Abraham Mellon (G6)")
@@ -206,7 +212,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel pot pre tha"));
+                .disciplines("cel pot pre tha")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "adelinoOlderRescueDiscount", "Rescuing an older vampire from torpor costs -2 blood")));
 
         add(cards, CardBuilder.create("201636")
                 .name("Adisa (G6)")
@@ -215,7 +223,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(3)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel obf"));
+                .disciplines("cel obf")
+                .gameAction(VampireWave8EFactories.adisaRush())
+                .attributeEffect(Attributes.SKIP_UNLOCK_AFTER_HUNT, 1));
 
         add(cards, CardBuilder.create("200015")
                 .name("Adri, The Seeker (G6)")
@@ -224,7 +234,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(2)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for"));
+                .disciplines("for")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "adriMinistryIntercept", "+1 intercept against Ministries")));
 
         add(cards, CardBuilder.create("201664")
                 .name("Adrino Manauara (G6)")
@@ -235,7 +247,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Manaus")
-                .disciplines("pot ANI DOM PRO"));
+                .disciplines("pot ANI DOM PRO")
+                .combatEffect(VampireWave8EFactories.adrinoPressToContinue()));
 
         add(cards, CardBuilder.create("201735")
                 .name("Aelswith, The Irresistible (G6)")
@@ -287,7 +300,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("aus cel for POT VIS"));
+                .disciplines("aus cel for POT VIS")
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .providedGameAction(VampireWave8CFactories.alabastromUnlockGargoyle()));
 
         add(cards, CardBuilder.create("200042")
                 .name("Alcoan (G6)")
@@ -296,7 +311,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("for AUS CEL NEC"));
+                .disciplines("for AUS CEL NEC")
+                .providedGameAction(VampireWave8CFactories.alcoanPeekOpposingHand()));
 
         add(cards, CardBuilder.create("201717")
                 .name("Alek K\u00f6nig (G6)")
@@ -395,7 +411,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Mannheim")
-                .disciplines("cel POT PRE"));
+                .disciplines("cel POT PRE")
+                .providedGameAction(VampireWave8DFactories.alineUnlockAfterAnarchAction()));
 
         add(cards, CardBuilder.create("201577")
                 .name("Aluc Romas de Leon (G6)")
@@ -463,7 +480,9 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("dom for AUS CEL PRE"));
+                .disciplines("dom for AUS CEL PRE")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "annabelleLockedToreadorStealth", "While locked, other controlled Toreador get +1 stealth")));
 
         add(cards, CardBuilder.create("201739")
                 .name("Anousha, The Maniac (G6)")
@@ -485,7 +504,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus vic DOM NEC")
-                .scarce());
+                .scarce()
+                .providedGameAction(VampireWave8CFactories.anuBleedBoost()));
 
         add(cards, CardBuilder.create("201740")
                 .name("Anxo Vilela (G6)")
@@ -608,7 +628,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus dom tha"));
+                .disciplines("aus dom tha")
+                .providedGameAction(VampireWave8EFactories.ayseDiscardForBlood()));
 
         add(cards, CardBuilder.create("200156")
                 .name("Azrael (G6)")
@@ -617,7 +638,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("for AUS VAL"));
+                .disciplines("for AUS VAL")
+                .combatEffect(VampireWave8CFactories.azraelNoPressToEnd())
+                .providedGameAction(VampireWave8CFactories.azraelHuntRedirect()));
 
         add(cards, CardBuilder.create("201710")
                 .name("Azucena (G6)")
@@ -676,7 +699,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(2)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("POT"));
+                .disciplines("POT")
+                .trigger(VampireWave8CFactories.bezLeaveReadyDiscardTrigger()));
 
         add(cards, CardBuilder.create("201580")
                 .name("Bijou (G6)")
@@ -705,7 +729,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(6)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("ani aus cel dom obf pre"));
+                .disciplines("ani aus cel dom obf pre")
+                .gameAction(VampireWave8DFactories.boleslawRevealCryptAbility())
+                .attributeEffect(VampireWave8DFactories.boleslawStrengthBonusEffect()));
 
         add(cards, CardBuilder.create("201711")
                 .name("Braden White (G6)")
@@ -815,7 +841,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("pot ANI DOM OBF"));
+                .disciplines("pot ANI DOM OBF")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "cedrickTorporOnFailedRef", "Goes to torpor if referendum he calls is cancelled or fails")));
 
         add(cards, CardBuilder.create("200264")
                 .name("Chalcedony (G6)")
@@ -825,7 +853,9 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .disciplines("FOR POT THA VIS")
-                .slave("Tremere"));
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .slave("Tremere")
+                .costModifier(VampireWave8CFactories.chalcedonyGargoyleDiscount()));
 
         add(cards, CardBuilder.create("201541")
                 .name("Chelsea Blake (G6)")
@@ -986,7 +1016,8 @@ final class StandardCardsVampiresGroup6 {
                 .title(Title.ARCHBISHOP)
                 .city("Pittsburgh")
                 .disciplines("for pre DOM OBL POT")
-                .path("Power and the Inner Voice"));
+                .path("Power and the Inner Voice")
+                .attributeEffect(VampireWave8EFactories.damianCardinalBleedEffect()));
 
         add(cards, CardBuilder.create("201639")
                 .name("Daria (G6)")
@@ -995,7 +1026,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani AUS OBF"));
+                .disciplines("ani AUS OBF")
+                .providedGameAction(VampireWave8EFactories.dariaLockForNosferatuStealth()));
 
         add(cards, CardBuilder.create("201583")
                 .name("Dario Ziggler (G6)")
@@ -1094,7 +1126,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(6)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("pot DOM NEC"));
+                .disciplines("pot DOM NEC")
+                .costModifier(VampireWave8CFactories.oliverGenetDiscount()));
 
         add(cards, CardBuilder.create("201546")
                 .name("Dr. Stephen Norton (G6)")
@@ -1114,7 +1147,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Dublin")
-                .disciplines("CEL DOM POT"));
+                .disciplines("CEL DOM POT")
+                .gameAction(VampireWave8EFactories.donalMinionPhaseUnlock()));
 
         add(cards, CardBuilder.create("201730")
                 .name("Egidia Arr\u00fa (G6)")
@@ -1222,7 +1256,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus dom pre OBF"));
+                .disciplines("aus dom pre OBF")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "evanKleinCoinFlip", "Directed actions targeting Evan flip a coin; tails fails the action")));
 
         add(cards, CardBuilder.create("201587")
                 .name("Farah Sarroub (G6)")
@@ -1370,7 +1406,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(10)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("FOR OBF POT PRE SER"));
+                .disciplines("FOR OBF POT PRE SER")
+                .gameAction(VampireWave8CFactories.ghedeRush())
+                .costModifier(VampireWave8CFactories.ghedeSerpentisCombatDiscount()));
 
         add(cards, CardBuilder.create("201617")
                 .name("Gilbert Duane (G6)")
@@ -1381,7 +1419,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .city("Miami")
-                .disciplines("AUS DOM OBF"));
+                .disciplines("AUS DOM OBF")
+                .providedGameAction(VampireWave8DFactories.gilbertInfluenceAnarchAbility()));
 
         add(cards, CardBuilder.create("201753")
                 .name("Glissando (G6)")
@@ -1461,8 +1500,10 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .disciplines("for pot vis")
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                 .slave("Tremere")
-                .nonUnique());
+                .nonUnique()
+                .providedGameAction(VampireWave8CFactories.grotesqueBindLocation()));
 
         add(cards, CardBuilder.create("201642")
                 .name("Gwenllian Arwyn (G6)")
@@ -1499,7 +1540,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("mel pre FOR"));
+                .disciplines("mel pre FOR")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "harlanNoBloodHuntAndIntercept", "No blood hunt if diablerized; -1 intercept on non-bleed actions")));
 
         add(cards, CardBuilder.create("201756")
                 .name("Hekla \"Bonecrusher\" J\u00f3nasd\u00f3ttir (G6)")
@@ -1621,7 +1664,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("obf FOR MEL"));
+                .disciplines("obf FOR MEL")
+                .providedGameAction(VampireWave8CFactories.hillanvaleDiscardMelForBleed()));
 
         add(cards, CardBuilder.create("201719")
                 .name("Hiromitsu Asano (G6)")
@@ -1691,7 +1735,9 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_1)
                 .disciplines("cel for pre OBF QUI")
-                .bloodCursed());
+                .bloodCursed()
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "imannaCallerVote", "+1 vote in referendums she calls")));
 
         add(cards, CardBuilder.create("201592")
                 .name("Indira (G6)")
@@ -1744,7 +1790,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("pot FOR OBF THN"));
+                .disciplines("pot FOR OBF THN")
+                .gameAction(VampireWave8CFactories.jeanLisleAggHand()));
 
         add(cards, CardBuilder.create("201593")
                 .name("Jenny Silver (G6)")
@@ -1771,7 +1818,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("pot pre FOR OBF THN"));
+                .disciplines("pot pre FOR OBF THN")
+                .gameAction(VampireWave8CFactories.josetteStealTorporVampire()));
 
         add(cards, CardBuilder.create("200728")
                 .name("Jozz (G6)")
@@ -1884,7 +1932,8 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("Lisbon")
-                .disciplines("ANI CHI DEM FOR"));
+                .disciplines("ANI CHI DEM FOR")
+                .gameAction(VampireWave8CFactories.karmenitaBurnEquipmentOrLocation()));
 
         add(cards, CardBuilder.create("201598")
                 .name("Kasim Bayar (G6)")
@@ -1924,7 +1973,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("aus cel ANI FOR PRO"));
+                .disciplines("aus cel ANI FOR PRO")
+                .providedGameAction(VampireWave8EFactories.keeganUnlockAfterGangrelAction()));
 
         add(cards, CardBuilder.create("201599")
                 .name("Khadija Al-Kindi (G6)")
@@ -1981,7 +2031,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(6)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("for obf AUS NEC"));
+                .disciplines("for obf AUS NEC")
+                .gameAction(VampireWave8CFactories.laViudaDrawTwoAction()));
 
         add(cards, CardBuilder.create("201643")
                 .name("Lady Scarlett Churchill (G6)")
@@ -1990,7 +2041,10 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dom for PRE"));
+                .disciplines("dom for PRE")
+                .playAsClan("Toreador")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "scarlettPlayAsToreador", "Can play cards requiring a Toreador as if she were Toreador")));
 
         add(cards, CardBuilder.create("200808")
                 .name("Lailah (G6)")
@@ -2077,7 +2131,9 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("Port-au-Prince")
-                .disciplines("obf PRE SER THA"));
+                .disciplines("obf PRE SER THA")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "legbaBlockOtherMinistries", "Other Methuselahs' Ministries cannot vote/ballot in Legba's referendums")));
 
         add(cards, CardBuilder.create("201721")
                 .name("Lenelle, Mambo of Birmingham (G6)")
@@ -2213,7 +2269,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(6)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("dom pot pre NEC"));
+                .disciplines("dom pot pre NEC")
+                .providedGameAction(VampireWave8CFactories.lupoUnlockGiovanniBlood()));
 
         add(cards, CardBuilder.create("200891")
                 .name("Lydia, Grand Praetor (G6)")
@@ -2224,7 +2281,9 @@ final class StandardCardsVampiresGroup6 {
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_1)
                 .disciplines("dom pre AUS FOR POT TEM")
-                .scarce());
+                .scarce()
+                .gameAction(VampireAbilityFactories.burnBloodForStealth(
+                        "200891", "Lydia, Grand Praetor", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("201764")
                 .name("Lyyli Y\u00f6syd\u00e4n (G6)")
@@ -2243,7 +2302,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(9)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("CEL DOM NEC POT PRO"));
+                .disciplines("CEL DOM NEC POT PRO")
+                .trigger(VampireWave8DFactories.madeleineLeaveReadyBurnTrigger()));
 
         add(cards, CardBuilder.create("201557")
                 .name("Madison (G6)")
@@ -2422,7 +2482,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for nec THN"));
+                .disciplines("for nec THN")
+                .providedGameAction(VampireWave8DFactories.mariePierreFollowupCombat()));
 
         add(cards, CardBuilder.create("201601")
                 .name("Martina Srnankova (G6)")
@@ -2446,7 +2507,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("obf DOM NEC POT"));
+                .disciplines("obf DOM NEC POT")
+                .costModifier(VampireWave8DFactories.martinoEquipmentDiscount()));
 
         add(cards, CardBuilder.create("201714")
                 .name("Mar\u00eda del Toro (G6)")
@@ -2505,7 +2567,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("qui CEL"));
+                .disciplines("qui CEL")
+                .gameAction(VampireWave8DFactories.mateuszBecomeBlackHand()));
 
         add(cards, CardBuilder.create("200961")
                 .name("Matthew (G6)")
@@ -2515,7 +2578,9 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("cel AUS FOR OBE")
-                .scarce());
+                .scarce()
+                .providedGameAction(VampireWave8DFactories.matthewActivateMasterDiscount())
+                .costModifier(VampireWave8DFactories.matthewMasterCostModifier()));
 
         add(cards, CardBuilder.create("201559")
                 .name("Meaghan (G6)")
@@ -2542,7 +2607,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("ani cel for pro"));
+                .disciplines("ani cel for pro")
+                .attributeEffect(VampireWave8EFactories.mickeyStrengthVsOlder()));
 
         add(cards, CardBuilder.create("200988")
                 .name("Mikael Birkholm (G6)")
@@ -2552,7 +2618,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus for pot PRE TEM")
-                .scarce());
+                .scarce()
+                .providedGameAction(VampireWave8DFactories.mikaelSearchAimAbility()));
 
         add(cards, CardBuilder.create("201605")
                 .name("Milton Fox (G6)")
@@ -2871,7 +2938,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("ani dom myt obt pre"));
+                .disciplines("ani dom myt obt pre")
+                .providedGameAction(VampireWave8DFactories.nitidasLockForHandSize()));
 
         add(cards, CardBuilder.create("201608")
                 .name("Nonu Dis (G6)")
@@ -2890,7 +2958,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("cel dom AUS FOR VAL"));
+                .disciplines("cel dom AUS FOR VAL")
+                .providedGameAction(VampireWave8DFactories.nurielRoundOneAdditionalStrike()));
 
         add(cards, CardBuilder.create("201609")
                 .name("Octane (G6)")
@@ -2996,7 +3065,9 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .disciplines("vis POT")
-                .slave("Tremere"));
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .slave("Tremere")
+                .attributeEffect(VampireWave8DFactories.porphyryLocationBleedEffect()));
 
         add(cards, CardBuilder.create("201682")
                 .name("Prentis Derby (G6)")
@@ -3077,7 +3148,9 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("AUS PRE"));
+                .disciplines("AUS PRE")
+                .providedGameAction(VampireWave8EFactories.reginaPayForLocation())
+                .costModifier(VampireWave8EFactories.reginaLocationCostModifier()));
 
         add(cards, CardBuilder.create("201770")
                 .name("Rexton \"Savage\" Abernathy (G6)")
@@ -3089,7 +3162,9 @@ final class StandardCardsVampiresGroup6 {
                 .title(Title.ARCHBISHOP)
                 .city("Geneva")
                 .disciplines("cel DOM POT PRE")
-                .path("Power and the Inner Voice"));
+                .path("Power and the Inner Voice")
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "rextonUnblockableSmall", "Allies and vampires with capacity 3 or less cannot block Rexton")));
 
         add(cards, CardBuilder.create("201649")
                 .name("Richard de Worde (G6)")
@@ -3098,7 +3173,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(8)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("tha ANI OBF POT"));
+                .disciplines("tha ANI OBF POT")
+                .providedGameAction(VampireWave8EFactories.richardPostBleedDiscard()));
 
         add(cards, CardBuilder.create("201715")
                 .name("Rinaldo Albizzi (G6)")
@@ -3208,7 +3284,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus obf pre"));
+                .disciplines("aus obf pre")
+                .attributeEffect(VampireWave8EFactories.roseMithrasBleedEffect()));
 
         add(cards, CardBuilder.create("201651")
                 .name("Rowena (G6)")
@@ -3217,7 +3294,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani pot FOR PRO"));
+                .disciplines("ani pot FOR PRO")
+                .combatEffect(VampireWave8EFactories.rowenaCombatEffect()));
 
         add(cards, CardBuilder.create("201611")
                 .name("Ruslan Fedorenko (G6)")
@@ -3244,7 +3322,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.ANARCH)
-                .disciplines("aus ANI DOM PRO"));
+                .disciplines("aus ANI DOM PRO")
+                .gameAction(VampireWave8EFactories.saankalaxtStealEquipment()));
 
         add(cards, CardBuilder.create("201658")
                 .name("Saku Pihlajam\u00e4ki (G6)")
@@ -3335,7 +3414,9 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
-                .disciplines("for qui MEL OBF PRE"));
+                .disciplines("for qui MEL OBF PRE")
+                .providedGameAction(VampireWave8DFactories.scoutUnlockLockPreyMinion())
+                .costModifier(VampireWave8DFactories.scoutReactionCostSurcharge()));
 
         add(cards, CardBuilder.create("201266")
                 .name("Serenna the White (G6)")
@@ -3345,7 +3426,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani dem AUS FOR OBE")
-                .scarce());
+                .scarce()
+                .providedGameAction(VampireWave8DFactories.serennaReduceBleed()));
 
         add(cards, CardBuilder.create("201662")
                 .name("Sergio Bueno (G6)")
@@ -3391,7 +3473,8 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("POT PRE TEM")
-                .scarce());
+                .scarce()
+                .gameAction(VampireWave8DFactories.shalmathUnlockOncePerTurn()));
 
         add(cards, CardBuilder.create("201612")
                 .name("Siarhei Levchenko (G6)")
@@ -3409,7 +3492,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("aus dom val FOR"));
+                .disciplines("aus dom val FOR")
+                .providedGameAction(VampireWave8DFactories.silasExtraDiscardAction()));
 
         add(cards, CardBuilder.create("201652")
                 .name("Sri Sansa (G6)")
@@ -3418,7 +3502,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(5)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus tha DOM"));
+                .disciplines("aus tha DOM")
+                .providedGameAction(VampireWave8EFactories.sriSansaUnlockTransfer()));
 
         add(cards, CardBuilder.create("201569")
                 .name("Sully (G6)")
@@ -3516,7 +3601,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(4)
                 .group(6)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani cel pot"));
+                .disciplines("ani cel pot")
+                .providedGameAction(VampireWave8EFactories.guardianRetaliateCombat()));
 
         add(cards, CardBuilder.create("200605")
                 .name("The Horde (G6)")
@@ -3731,7 +3817,8 @@ final class StandardCardsVampiresGroup6 {
                 .capacity(7)
                 .group(6)
                 .sect(Sect.SABBAT)
-                .disciplines("aus dom for MYT OBT"));
+                .disciplines("aus dom for MYT OBT")
+                .costModifier(VampireWave8DFactories.winterlichChangelingDiscount()));
 
         add(cards, CardBuilder.create("201472")
                 .name("Wise Frog (G6)")
@@ -3741,7 +3828,9 @@ final class StandardCardsVampiresGroup6 {
                 .group(6)
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus cel qui OBF")
-                .bloodCursed());
+                .bloodCursed()
+                .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
+                        "wiseFrogFirstStrikeYounger", "Strikes with first strike in combat with a younger vampire")));
 
         add(cards, CardBuilder.create("201480")
                 .name("Xeper, Sultan of Lepers (G6)")

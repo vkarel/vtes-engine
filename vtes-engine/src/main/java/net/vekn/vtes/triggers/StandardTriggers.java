@@ -68,6 +68,19 @@ public final class StandardTriggers {
                                         }
                                     });
                             player.controlledPermanents().stream()
+                                    .filter(v -> v.isInPlay()
+                                            && "200375".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .forEach(v -> {
+                                        if (!v.isContested()
+                                                && v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class,
+                                                        null) == net.vekn.vtes.enums.Region.READY
+                                                && !v.optionalBoolean(Attributes.LOCKED, false)) {
+                                            v.set(Attributes.DR_JEST_ELIGIBLE, true);
+                                        } else {
+                                            v.set(Attributes.DR_JEST_ELIGIBLE, (String) null);
+                                        }
+                                    });
+                            player.controlledPermanents().stream()
                                     .filter(v -> v.isInPlay() && v.optionalBoolean(Attributes.LOCKED, false))
                                     .forEach(v -> {
                                         boolean grandBallLocked = game.views().anyMatch(gb -> gb.isInPlay()
@@ -465,7 +478,13 @@ public final class StandardTriggers {
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
-                            player.set(Attributes.DISCARD_ACTIONS, Constants.DISCARD_PHASE_ACTIONS);
+                            int bonusDiscards = (int) game.views()
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> !v.isContested())
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> "201404".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .count();
+                            player.set(Attributes.DISCARD_ACTIONS, Constants.DISCARD_PHASE_ACTIONS + bonusDiscards);
                             lockUnlockedRoys(player);
                         }))
                 .build();
@@ -505,6 +524,37 @@ public final class StandardTriggers {
                                 if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
                                     v.set(Attributes.LOCKED, false);
                                 }
+                            });
+                    if (game.view().players() != null) {
+                        for (PlayerView pv : game.view().players()) {
+                            int tempHs = pv.optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0);
+                            if (tempHs > 0) {
+                                pv.set(Attributes.TEMP_HAND_SIZE_EOT, (String) null);
+                                pv.set(Attributes.HAND_SIZE, Math.max(1, pv.optionalInteger(Attributes.HAND_SIZE, 7) - tempHs));
+                            }
+                            if (pv.optionalBoolean(Attributes.MATTHEW_MASTER_DISCOUNT_READY, false)) {
+                                pv.set(Attributes.MATTHEW_MASTER_DISCOUNT_READY, (String) null);
+                            }
+                            if (pv.optionalBoolean(Attributes.REGINA_LOCATION_DISCOUNT, false)) {
+                                pv.set(Attributes.REGINA_LOCATION_DISCOUNT, (String) null);
+                            }
+                        }
+                    }
+                    game.views()
+                            .filter(v -> v.optionalBoolean(Attributes.BOLESLAW_STRENGTH_BONUS, false)
+                                    || v.optionalBoolean(Attributes.ALINE_UNLOCK_READY, false)
+                                    || v.optionalBoolean(Attributes.KEEGAN_UNLOCK_READY, false)
+                                    || v.optionalId(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET).isPresent()
+                                    || v.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).isPresent()
+                                    || v.optionalId(Attributes.RICHARD_BLEED_TARGET_PLAYER).isPresent())
+                            .toList()
+                            .forEach(v -> {
+                                v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
+                                v.set(Attributes.ALINE_UNLOCK_READY, (String) null);
+                                v.set(Attributes.KEEGAN_UNLOCK_READY, (String) null);
+                                v.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, (java.util.UUID) null);
+                                v.set(Attributes.GUARDIAN_RETALIATE_TARGET, (java.util.UUID) null);
+                                v.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, (java.util.UUID) null);
                             });
                 })
                 .build();

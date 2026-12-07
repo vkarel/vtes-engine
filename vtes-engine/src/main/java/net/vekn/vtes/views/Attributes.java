@@ -901,4 +901,36 @@ public interface Attributes {
     String GHOUL_MESSENGER_UNLOCK_EOT = "ghoulMessengerUnlockEot";
     /** Optional integer hand-size bonus applied during combat by {@code Nar-Sheptha} and restored when combat ends. */
     String NAR_SHEPTHA_HAND_BONUS = "narShepthaHandBonus";
+    /** Boolean flag on {@code Dr. Jest} ({@code 200375}) marking that he was unlocked at the start of his controller's turn. */
+    String DR_JEST_ELIGIBLE = "drJestEligible";
+    /** Boolean flag on {@code CombatView} indicating {@code Mariel, Lady Thunder} ({@code 200929}) ended combat and will deal 1 post-combat damage to combatants and their retainers. */
+    String MARIEL_DAMAGE_AFTER_COMBAT = "marielDamageAfterCombat";
+    /** Boolean flag on {@code Smudge the Ignored} ({@code 201301}) marking that he has diablerized an older vampire for permanent +1 strength. */
+    String SMUDGE_DIABLERIE_BONUS = "smudgeDiablerieBonus";
+    /** Boolean flag on {@code CombatView} marking that {@code Merrill Molitor} ({@code 200979}) has already treated 1 aggravated damage as normal in this combat. */
+    String MERRILL_AGG_TREATED_NORMAL = "merrillAggTreatedNormal";
+    /** Boolean flag on {@code Azrael} ({@code 200156}) marking that he just hunted and may redirect 1 hunt blood to another controlled vampire. */
+    String AZRAEL_HUNT_REDIRECT_READY = "azraelHuntRedirectReady";
+    /** Optional UUID of the controlled location bound to a {@code Grotesque} ({@code 200541}). */
+    String GROTESQUE_LOCATION = "grotesqueLocation";
+    /** Optional UUID of the opposing minion from a just-ended Samedi combat for {@code Marie-Pierre} ({@code 200928}). */
+    String MARIE_PIERRE_FOLLOWUP_TARGET = "mariePierreFollowupTarget";
+    /** Boolean flag on a Methuselah indicating {@code Matthew} ({@code 200961}) has activated his -1 pool Master discount for the next Master played this phase. */
+    String MATTHEW_MASTER_DISCOUNT_READY = "matthewMasterDiscountReady";
+    /** Optional integer temporary hand-size bonus granted until end of turn (e.g. {@code Nitidas} {@code 201061}). */
+    String TEMP_HAND_SIZE_EOT = "tempHandSizeEot";
+    /** Boolean flag on {@code Bolesław Gutowski} ({@code 201528}) granting +1 strength until end of turn after revealing a non-Bolesław crypt card. */
+    String BOLESLAW_STRENGTH_BONUS = "boleslawStrengthBonus";
+    /** Boolean flag on {@code Aline Gädeke} ({@code 201576}) marking that another controlled Anarch just performed a successful action so Aline may burn 1 blood to unlock. */
+    String ALINE_UNLOCK_READY = "alineUnlockReady";
+    /** Optional deterministic coin-flip override ({@code "HEADS"} or {@code "TAILS"}) on {@code Evan Klein} ({@code 201627}) for testing. */
+    String EVAN_KLEIN_FORCED_FLIP = "evanKleinForcedFlip";
+    /** Optional UUID of the acting minion from a just-resolved bleed against {@code The Guardian}'s ({@code 201641}) controller. */
+    String GUARDIAN_RETALIATE_TARGET = "guardianRetaliateTarget";
+    /** Boolean flag on a Methuselah marking that {@code Regina Blake} ({@code 201648}) paid 1 blood toward the next location card played. */
+    String REGINA_LOCATION_DISCOUNT = "reginaLocationDiscount";
+    /** Optional UUID of the Methuselah just bled by {@code Richard de Worde} ({@code 201649}). */
+    String RICHARD_BLEED_TARGET_PLAYER = "richardBleedTargetPlayer";
+    /** Boolean flag on {@code Keegan} ({@code 201659}) marking that he just performed a successful action requiring a Gangrel. */
+    String KEEGAN_UNLOCK_READY = "keeganUnlockReady";
 }

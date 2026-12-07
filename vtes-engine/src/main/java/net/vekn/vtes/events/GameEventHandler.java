@@ -167,6 +167,7 @@ public class GameEventHandler {
             }
         }
         enforceSectTitleConsistency(game);
+        enforceGrotesqueLocations(game);
         game.view().currentAction().ifPresent(ActionView::validateActiveParticipants);
         List<View> zeroCounterCards = game.views()
                 .filter(v -> v.type() == EntityType.CARD)
@@ -208,6 +209,71 @@ public class GameEventHandler {
             game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.PLAYER_OUSTED, player.id())));
         }
         context.leave();
+    }
+
+    private static void sendCedrickCalhounToTorporIfCaller(Game game, ReferendumView referendum) {
+        if (referendum.actionId().isEmpty()) {
+            return;
+        }
+        referendum.callingMinionId()
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "201626".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .ifPresent(cedrick -> game.queue().push(Events.changeMinionRegion(
+                        cedrick.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT)));
+    }
+
+    private static void markMariePierreFollowupIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (actingMinionId == null || defendingMinionId == null
+                || !game.hasView(actingMinionId) || !game.hasView(defendingMinionId)) {
+            return;
+        }
+        View m1 = game.getView(actingMinionId);
+        View m2 = game.getView(defendingMinionId);
+        markMariePierreForPair(game, m1, m2);
+        markMariePierreForPair(game, m2, m1);
+    }
+
+    private static void markMariePierreForPair(Game game, View samediCand, View opposing) {
+        if (opposing.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !CardRequirements.hasClan("Samedi").test(game, samediCand)) {
+            return;
+        }
+        UUID ctrlId = samediCand.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null) {
+            return;
+        }
+        game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> !v.id().equals(samediCand.id()))
+                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "200928".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .forEach(mp -> mp.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, opposing.id()));
+    }
+
+    private static void enforceGrotesqueLocations(Game game) {
+        List<View> grotesques = game.views()
+                .filter(View::isInPlay)
+                .filter(v -> "200541".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList();
+        for (View g : grotesques) {
+            UUID locId = g.optionalId(Attributes.GROTESQUE_LOCATION).orElse(null);
+            if (locId == null) {
+                continue;
+            }
+            UUID ctrlId = g.optionalId(Attributes.CONTROLLER).orElse(null);
+            boolean stillControlled = game.hasView(locId)
+                    && game.getView(locId).isInPlay()
+                    && ctrlId != null
+                    && ctrlId.equals(game.getView(locId).optionalId(Attributes.CONTROLLER).orElse(null));
+            if (!stillControlled) {
+                g.burn(Region.REMOVED);
+            }
+        }
     }
 
     private static void enforceSectTitleConsistency(Game game) {
@@ -1351,7 +1417,16 @@ public class GameEventHandler {
                     .findFirst()
                     .orElse(null);
             if (blocker != null) {
-                blocker.set(Attributes.LOCKED, true);
+                // Justine, Elder of Dallas (200739): does not lock when successfully blocking a vampire of capacity < 4
+                boolean skipJustineLock = !blocker.isContested()
+                        && "200739".equals(blocker.optionalString(Attributes.CARD_ID).orElse(null))
+                        && action.actingMinion()
+                                .filter(actor -> CardRequirements.isVampire().test(game, actor))
+                                .map(actor -> actor.integerValue(Attributes.CAPACITY, 0).value() < 4)
+                                .orElse(false);
+                if (!skipJustineLock) {
+                    blocker.set(Attributes.LOCKED, true);
+                }
             }
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
             StandardGameActions.applyPhantasmagoriaOnBlocked(game, action);
@@ -1414,6 +1489,50 @@ public class GameEventHandler {
             }
         }
         applyForceOfWillResolutionDamage(game, action);
+        if (outcome == ActionOutcome.SUCCESSFUL) {
+            action.actingMinion().ifPresent(actor -> {
+                String actorCardId = actor.optionalString(Attributes.CARD_ID).orElse(null);
+                // Daria (201639): directed actions cost her +1 blood
+                if (!actor.isContested() && "201639".equals(actorCardId) && action.isDirected()
+                        && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                    StandardGameActions.payBlood(actor, 1);
+                }
+                // Keegan (201659): once each turn, unlock after successful action requiring a Gangrel
+                if (!actor.isContested() && "201659".equals(actorCardId)) {
+                    boolean requiresGangrel = action.optionalCardId()
+                            .map(game.cards()::byId)
+                            .map(c -> "Gangrel".equalsIgnoreCase(c.get(net.vekn.vtes.cards.Card.CLAN)))
+                            .orElse(false);
+                    if (requiresGangrel) {
+                        actor.set(Attributes.KEEGAN_UNLOCK_READY, true);
+                    }
+                }
+                // Richard de Worde (201649) & The Guardian (201641) on successful bleed
+                if (action.actionKind() == ActionKind.BLEED) {
+                    action.targetPlayerId().ifPresent(targetPid -> {
+                        if (!actor.isContested() && "201649".equals(actorCardId)) {
+                            actor.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, targetPid);
+                        }
+                        game.views()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                .filter(v -> !v.isContested())
+                                .filter(v -> targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> "201641".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .forEach(g -> g.set(Attributes.GUARDIAN_RETALIATE_TARGET, actor.id()));
+                    });
+                }
+                if (CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game, actor)) {
+                    UUID ctrlId = actor.controllerId();
+                    game.views()
+                            .filter(View::isInPlay)
+                            .filter(v -> !v.isContested())
+                            .filter(v -> !v.id().equals(actor.id()))
+                            .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .filter(v -> "201576".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .forEach(aline -> aline.set(Attributes.ALINE_UNLOCK_READY, true));
+                }
+            });
+        }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
             action.actingMinion()
@@ -1522,6 +1641,7 @@ public class GameEventHandler {
         }
 
         if (referendum.outcome().orElse(null) == ReferendumOutcome.CANCELLED) {
+            sendCedrickCalhounToTorporIfCaller(game, referendum);
             game.view().appendActionLogDetail(referendum.resolveLogTargetId(), "Referendum cancelled");
             referendum.finishCancelledAndCleanup();
             enqueueCheckGameState(game);
@@ -1555,6 +1675,7 @@ public class GameEventHandler {
             referendum.definition().resolvePassed(game, referendum);
         } else {
             referendum.definition().resolveFailed(game, referendum);
+            sendCedrickCalhounToTorporIfCaller(game, referendum);
         }
 
         List<ActionEffectView> effects = referendum.action()
@@ -1787,6 +1908,7 @@ public class GameEventHandler {
                 .orElse(null);
         UUID actingMinionId = combat.actingMinionId();
         UUID defendingMinionId = combat.defendingMinionId();
+        boolean marielPostCombatDamage = combat.optionalBoolean(Attributes.MARIEL_DAMAGE_AFTER_COMBAT, false);
         UUID contractCardId = combat.optionalId(Attributes.CONTRACT_CARD_ID).orElse(null);
         UUID contractHunterId = combat.optionalId(Attributes.CONTRACT_HUNTER_ID).orElse(null);
         if (contractCardId != null && contractHunterId != null && game.hasView(contractHunterId)) {
@@ -1859,8 +1981,12 @@ public class GameEventHandler {
         if (optionalAction.isEmpty()) {
             StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, null);
             checkRedListTrophyAfterCombat(game, actingMinionId, defendingMinionId);
+            markMariePierreFollowupIfApplicable(game, actingMinionId, defendingMinionId);
             if (gameView.currentWindow().isCombatWindow()) {
                 gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+            }
+            if (marielPostCombatDamage) {
+                applyMarielPostCombatDamage(game, actingMinionId, defendingMinionId);
             }
             StandardGameActions.launchQueuedCombatIfPresent(game);
             startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId);
@@ -1872,6 +1998,9 @@ public class GameEventHandler {
         ActionView action = optionalAction.get();
         StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, action);
         checkRedListTrophyAfterCombat(game, actingMinionId, defendingMinionId);
+        if (marielPostCombatDamage) {
+            applyMarielPostCombatDamage(game, actingMinionId, defendingMinionId);
+        }
         if (StandardGameActions.launchQueuedCombatForActionIfPresent(game, action)) {
             context.leave();
             return;
@@ -1931,6 +2060,50 @@ public class GameEventHandler {
             }
         }
         applyForceOfWillResolutionDamage(game, action);
+        if (outcome == ActionOutcome.SUCCESSFUL) {
+            action.actingMinion().ifPresent(actor -> {
+                String actorCardId = actor.optionalString(Attributes.CARD_ID).orElse(null);
+                // Daria (201639): directed actions cost her +1 blood
+                if (!actor.isContested() && "201639".equals(actorCardId) && action.isDirected()
+                        && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                    StandardGameActions.payBlood(actor, 1);
+                }
+                // Keegan (201659): once each turn, unlock after successful action requiring a Gangrel
+                if (!actor.isContested() && "201659".equals(actorCardId)) {
+                    boolean requiresGangrel = action.optionalCardId()
+                            .map(game.cards()::byId)
+                            .map(c -> "Gangrel".equalsIgnoreCase(c.get(net.vekn.vtes.cards.Card.CLAN)))
+                            .orElse(false);
+                    if (requiresGangrel) {
+                        actor.set(Attributes.KEEGAN_UNLOCK_READY, true);
+                    }
+                }
+                // Richard de Worde (201649) & The Guardian (201641) on successful bleed
+                if (action.actionKind() == ActionKind.BLEED) {
+                    action.targetPlayerId().ifPresent(targetPid -> {
+                        if (!actor.isContested() && "201649".equals(actorCardId)) {
+                            actor.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, targetPid);
+                        }
+                        game.views()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                .filter(v -> !v.isContested())
+                                .filter(v -> targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> "201641".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .forEach(g -> g.set(Attributes.GUARDIAN_RETALIATE_TARGET, actor.id()));
+                    });
+                }
+                if (CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game, actor)) {
+                    UUID ctrlId = actor.controllerId();
+                    game.views()
+                            .filter(View::isInPlay)
+                            .filter(v -> !v.isContested())
+                            .filter(v -> !v.id().equals(actor.id()))
+                            .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .filter(v -> "201576".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .forEach(aline -> aline.set(Attributes.ALINE_UNLOCK_READY, true));
+                }
+            });
+        }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
             action.actingMinion()
@@ -2202,6 +2375,46 @@ public class GameEventHandler {
         action.set(Attributes.IMPULSE_PLAYER, previousImpulse);
         gameView.setWindow(previousWindow);
         return false;
+    }
+
+    private static void applyMarielPostCombatDamage(Game game, UUID actingId, UUID defendingId) {
+        for (UUID cid : List.of(actingId, defendingId)) {
+            if (cid == null || !game.hasView(cid)) {
+                continue;
+            }
+            View combatant = game.getView(cid);
+            if (!combatant.isInPlay()) {
+                continue;
+            }
+            for (View att : List.copyOf(combatant.attachedViews())) {
+                if (att.isInPlay() && att.optionalCard()
+                        .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                        .orElse(false)) {
+                    int life = att.optionalInteger(Attributes.LIFE, 0) - 1;
+                    if (life <= 0) {
+                        att.burn(Region.ASH_HEAP);
+                    } else {
+                        att.set(Attributes.LIFE, life);
+                    }
+                }
+            }
+            if (CardRequirements.isVampire().test(game, combatant)) {
+                int blood = combatant.optionalInteger(Attributes.BLOOD, 0);
+                if (blood >= 1) {
+                    combatant.set(Attributes.BLOOD, blood - 1);
+                } else if (combatant.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                    game.queue().push(Events.changeMinionRegion(
+                            combatant.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
+                }
+            } else {
+                int life = combatant.optionalInteger(Attributes.LIFE, 0) - 1;
+                if (life <= 0) {
+                    combatant.burn(Region.ASH_HEAP);
+                } else {
+                    combatant.set(Attributes.LIFE, life);
+                }
+            }
+        }
     }
 
     private static void checkInfernalFamiliarInvestment(Game game, GameActionView actionView) {

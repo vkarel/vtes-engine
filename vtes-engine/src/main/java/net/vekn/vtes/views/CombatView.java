@@ -3221,13 +3221,33 @@ public class CombatView extends View {
                             && !weaponView.isContested()
                             && strikerId.equals(weaponView.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
                         boolean suppressed = isWeaponDamageSuppressedThisRound(strikerId);
-                        List<DamagePacket> snapshot = suppressed ? pendingDamagePackets() : null;
-                        weaponView.optionalCard()
-                                .flatMap(Card::weaponDefinition)
-                                .ifPresent(weapon -> weapon.strike().resolve(
-                                        game(), this, striker, weaponView, declared, effectiveOpposing));
-                        if (suppressed && snapshot != null) {
+                        List<DamagePacket> snapshot = pendingDamagePackets();
+                        Optional<WeaponDefinition> weaponOpt = weaponView.optionalCard().flatMap(Card::weaponDefinition);
+                        weaponOpt.ifPresent(weapon -> weapon.strike().resolve(
+                                game(), this, striker, weaponView, declared, effectiveOpposing));
+                        if (suppressed) {
                             set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(snapshot));
+                        } else if (!striker.isContested()
+                                && "201069".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
+                                && weaponOpt.map(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE).orElse(false)) {
+                            // Nuriel (201069): +1 damage with melee weapons
+                            List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
+                            if (after.size() > snapshot.size()) {
+                                int idx = after.size() - 1;
+                                DamagePacket last = after.get(idx);
+                                if (last.initialAmount() > 0) {
+                                    after.set(idx, new DamagePacket(
+                                            last.packetId(),
+                                            last.targetMinionId(),
+                                            last.sourceKind(),
+                                            last.sourceEntityId(),
+                                            last.sourceCardId(),
+                                            last.damageType(),
+                                            last.initialAmount() + 1,
+                                            last.preventedAmount()));
+                                    set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(after));
+                                }
+                            }
                         }
                     }
                 }
@@ -3667,6 +3687,15 @@ public class CombatView extends View {
                     ? Attributes.ACTING_CANNOT_PRESS_ROUND
                     : Attributes.DEFENDING_CANNOT_PRESS_ROUND, true);
         }
+        // Merrill Molitor (200979): once each combat, treat 1 aggravated damage inflicted on him as normal damage
+        if (aggTotal > 0
+                && !targetView.isContested()
+                && "200979".equals(targetView.optionalString(Attributes.CARD_ID).orElse(null))
+                && !optionalBoolean(Attributes.MERRILL_AGG_TREATED_NORMAL, false)) {
+            aggTotal -= 1;
+            normalTotal += 1;
+            set(Attributes.MERRILL_AGG_TREATED_NORMAL, true);
+        }
         if (isCombatant(targetId)) {
             boolean hasFleshSup = attachedEffects().stream()
                     .anyMatch(e -> "100749:sup".equals(e.definition().id())
@@ -3788,6 +3817,18 @@ public class CombatView extends View {
 
     private boolean hasEffectFirstStrike(
             UUID minionId, StrikeKind kind, WeaponDefinition weaponDef, StrikeDefinition strikeDef) {
+        // Wise Frog (201472): strikes with first strike in combat with a younger vampire
+        View striker = findViewById(minionId).orElse(null);
+        if (striker != null && !striker.isContested()
+                && "201472".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID oppId = opposingMinionId(minionId);
+            View opp = oppId != null ? findViewById(oppId).orElse(null) : null;
+            if (opp != null && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), opp)
+                    && opp.integerValue(Attributes.CAPACITY, 0).value()
+                            < striker.integerValue(Attributes.CAPACITY, 0).value()) {
+                return true;
+            }
+        }
         for (CombatEffectView effect : attachedEffects()) {
             if (!Optional.of(minionId).equals(effect.subjectId())) {
                 continue;
@@ -4961,10 +5002,18 @@ public class CombatView extends View {
             game.registerEntity(entity);
             CombatView view = game.getView(combatId, CombatView.class);
             if (actingHasNarSheptha) {
-                grantNarShepthaHandSize(game, game.getView(actingMinionId).controllerId());
+                grantCombatHandSizeBonus(game, game.getView(actingMinionId).controllerId(), 2);
             }
             if (defendingHasNarSheptha) {
-                grantNarShepthaHandSize(game, game.getView(defendingMinionId).controllerId());
+                grantCombatHandSizeBonus(game, game.getView(defendingMinionId).controllerId(), 2);
+            }
+            // Dancin' Dana (200314 ADV) [MERGED]: +1 hand size while in combat
+            for (UUID cid : List.of(actingMinionId, defendingMinionId)) {
+                View m = game.getView(cid);
+                if (!m.isContested() && m.optionalBoolean(Attributes.MERGED, false)
+                        && "200314".equals(m.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    grantCombatHandSizeBonus(game, m.controllerId(), 1);
+                }
             }
             context.leave();
             return view;
@@ -4980,15 +5029,15 @@ public class CombatView extends View {
                             && cardId.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
         }
 
-        private static void grantNarShepthaHandSize(Game game, UUID playerId) {
-            if (playerId == null) {
+        private static void grantCombatHandSizeBonus(Game game, UUID playerId, int amount) {
+            if (playerId == null || amount <= 0) {
                 return;
             }
             PlayerView p = game.view().player(playerId);
             if (p != null) {
-                p.set(Attributes.HAND_SIZE, p.optionalInteger(Attributes.HAND_SIZE, 7) + 2);
+                p.set(Attributes.HAND_SIZE, p.optionalInteger(Attributes.HAND_SIZE, 7) + amount);
                 p.set(Attributes.NAR_SHEPTHA_HAND_BONUS,
-                        p.optionalInteger(Attributes.NAR_SHEPTHA_HAND_BONUS, 0) + 2);
+                        p.optionalInteger(Attributes.NAR_SHEPTHA_HAND_BONUS, 0) + amount);
             }
         }
 

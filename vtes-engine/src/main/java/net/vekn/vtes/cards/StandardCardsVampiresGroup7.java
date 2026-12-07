@@ -17,6 +17,7 @@ import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.effects.VampireAbilityFactories;
+import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -90,7 +91,8 @@ final class StandardCardsVampiresGroup7 {
                 .clan("Caitiff")
                 .capacity(1)
                 .group("ANY")
-                .sect(Sect.ANARCH));
+                .sect(Sect.ANARCH)
+                .providedGameAction(VampireWave8AFactories.anarchConvertAbility()));
 
         add(cards, CardBuilder.create("201666")
                 .name("Aniel (G7)")
@@ -632,7 +634,8 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(5)
                 .group(7)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani pot OBF"));
+                .disciplines("ani pot OBF")
+                .gameAction(VampireWave8AFactories.okulosDrawAbility()));
 
         add(cards, CardBuilder.create("201679")
                 .name("Oleg Kaprizov (G7)")
@@ -853,7 +856,8 @@ final class StandardCardsVampiresGroup7 {
                 .capacity(4)
                 .group(7)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel PRE"));
+                .disciplines("cel PRE")
+                .providedGameAction(VampireWave8AFactories.silvianUnlockBloodAbility()));
 
         add(cards, CardBuilder.create("201687")
                 .name("Sreelekha (G7)")
