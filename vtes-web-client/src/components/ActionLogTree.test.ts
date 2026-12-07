@@ -4,6 +4,7 @@ import {
   buildActionLogTree,
   countActionLogDescendants,
   parseActionLogDetailSegments,
+  splitLabelDisciplineTokens,
 } from './ActionLogTree';
 import type { ClientActionLogEntry } from '../types/protocol';
 
@@ -107,5 +108,23 @@ describe('ActionLogTree helpers', () => {
     expect(roots[0]?.children[0]?.children.map((c) => c.entry.id)).toEqual(['cancel']);
     expect(countActionLogDescendants(roots[0]!)).toBe(3);
     expect(countActionLogDescendants(roots[0]!.children[0]!)).toBe(1);
+  });
+
+  it('splits inline bracketed discipline tokens from action log labels', () => {
+    const parsed = splitLabelDisciplineTokens('Govern the Unaligned [DOM]');
+    expect(parsed.text).toBe('Govern the Unaligned');
+    expect(parsed.disciplines.map((d) => `${d.code}:${d.level}`)).toEqual(['dom:SUPERIOR']);
+
+    const multi = splitLabelDisciplineTokens('Dual Action [aus][DEM]');
+    expect(multi.text).toBe('Dual Action');
+    expect(multi.disciplines.map((d) => `${d.code}:${d.level}`)).toEqual([
+      'aus:INFERIOR',
+      'dem:SUPERIOR',
+    ]);
+
+    expect(splitLabelDisciplineTokens('Bleed')).toEqual({
+      text: 'Bleed',
+      disciplines: [],
+    });
   });
 });

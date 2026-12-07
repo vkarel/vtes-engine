@@ -2,7 +2,12 @@ import { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import type { ClientActionLogEntry } from '../types/protocol';
+import type { ClientActionLogEntry, KrcgCard } from '../types/protocol';
+import {
+  extractDisciplineCodeIcons,
+  resolveActionLogCardTypeIcons,
+  type EntityDisciplineIcon,
+} from './vtesIcons';
 
 export interface ActionLogTreeNode {
   entry: ClientActionLogEntry;
@@ -63,6 +68,31 @@ export function countActionLogDescendants(node: ActionLogTreeNode): number {
   return total;
 }
 
+export interface ActionLogLabelParts {
+  text: string;
+  disciplines: EntityDisciplineIcon[];
+}
+
+/**
+ * Separates inline bracketed discipline tokens (e.g. {@code "[DOM]"}, {@code "[dom][for]"})
+ * from an action-log label so they can be rendered as official VTES discipline icons alongside
+ * the clean card/action name.
+ */
+export function splitLabelDisciplineTokens(label: string): ActionLogLabelParts {
+  const disciplines = extractDisciplineCodeIcons(label);
+  if (disciplines.length === 0) {
+    return { text: label, disciplines: [] };
+  }
+  const stripped = label
+    .replace(/\s*(?:\[[a-zA-Z]{3}\])+/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return {
+    text: stripped || label,
+    disciplines,
+  };
+}
+
 /**
  * Organizes flat {@link ClientActionLogEntry} records into a sequence-ordered tree keyed by
  * {@code parentId}. Any entry whose parent is absent falls back to a root node.
@@ -99,12 +129,18 @@ function ActionLogBranch({
   depth,
   collapsedIds,
   onToggleCollapse,
+  cardsById,
+  failedIconUrls,
+  onIconError,
   t,
 }: {
   node: ActionLogTreeNode;
   depth: number;
   collapsedIds: ReadonlySet<string>;
   onToggleCollapse: (id: string) => void;
+  cardsById: Record<string, KrcgCard>;
+  failedIconUrls: Record<string, boolean>;
+  onIconError: (url: string) => void;
   t: TFunction;
 }) {
   const { entry, children } = node;
@@ -116,6 +152,33 @@ function ActionLogBranch({
   const isBlockStatus = BLOCK_STATUS_IDS.has(entry.gameActionId);
   const statusClass = isBlockStatus ? ` action-log-status-${entry.gameActionId.replace('_', '-')}` : '';
   const detailSegments = parseActionLogDetailSegments(entry.detail);
+  const card = entry.cardId ? (cardsById[entry.cardId] ?? null) : null;
+  const typeIcons = resolveActionLogCardTypeIcons(card?.types, entry.actionType);
+  const usableTypeIcons = typeIcons.filter((icon) => !failedIconUrls[icon.url]);
+  const badgeFallbackLabel = t(`actionLog.badges.${entry.actionType}`, {
+    defaultValue: entry.actionType,
+  });
+  const rawLabel = isBlockStatus
+    ? t(`actionLog.blockStatuses.${entry.gameActionId}`, { defaultValue: entry.label })
+    : entry.label;
+  const labelParts = splitLabelDisciplineTokens(rawLabel);
+  const usableLabelDiscIcons = labelParts.disciplines.filter((d) => !failedIconUrls[d.url]);
+  const cardThumbUrl = card?.url && !failedIconUrls[card.url] ? card.url : null;
+
+  const renderDiscIcon = (disc: EntityDisciplineIcon, key: string) => (
+    <span
+      key={key}
+      className="action-log-disc-chip"
+      title={`${disc.name} (${disc.level === 'SUPERIOR' ? 'Superior' : 'Inferior'})`}
+    >
+      <img
+        className="action-log-disc-icon"
+        src={disc.url}
+        alt={disc.level === 'SUPERIOR' ? disc.code.toUpperCase() : disc.code}
+        onError={() => onIconError(disc.url)}
+      />
+    </span>
+  );
 
   return (
     <li className={depth === 0 ? 'action-log-root' : 'action-log-child'}>
@@ -131,9 +194,30 @@ function ActionLogBranch({
             {isCollapsed ? '▸' : '▾'}
           </button>
         )}
-        <span className={`action-log-badge badge-${entry.actionType.toLowerCase()}`}>
-          {t(`actionLog.badges.${entry.actionType}`, { defaultValue: entry.actionType })}
-        </span>
+        {usableTypeIcons.length > 0 ? (
+          <span
+            className={`action-log-type-badge badge-${entry.actionType.toLowerCase()}`}
+            title={
+              card?.types && card.types.length > 0
+                ? card.types.join(' / ')
+                : badgeFallbackLabel
+            }
+          >
+            {usableTypeIcons.map((icon) => (
+              <img
+                key={icon.url}
+                className="action-log-type-icon"
+                src={icon.url}
+                alt={icon.label}
+                onError={() => onIconError(icon.url)}
+              />
+            ))}
+          </span>
+        ) : (
+          <span className={`action-log-badge badge-${entry.actionType.toLowerCase()}`}>
+            {badgeFallbackLabel}
+          </span>
+        )}
         {depth === 0 && (
           <span className="action-log-phase">
             R{entry.round}·{entry.phase.slice(0, 3)}
@@ -141,18 +225,52 @@ function ActionLogBranch({
         )}
         <span className="action-log-actor">{actorText}</span>
         <span className="action-log-sep">—</span>
+        {cardThumbUrl && (
+          <img
+            className="action-log-card-thumb"
+            src={cardThumbUrl}
+            alt={card?.name ?? labelParts.text}
+            title={card?.name ?? labelParts.text}
+            onError={() => onIconError(cardThumbUrl)}
+          />
+        )}
         <span className="action-log-label">
-          {isBlockStatus
-            ? t(`actionLog.blockStatuses.${entry.gameActionId}`, { defaultValue: entry.label })
-            : entry.label}
+          {usableLabelDiscIcons.length > 0 ? labelParts.text : rawLabel}
         </span>
+        {usableLabelDiscIcons.length > 0 && (
+          <span className="action-log-disc-group">
+            {usableLabelDiscIcons.map((disc, idx) =>
+              renderDiscIcon(disc, `${entry.id}-ldisc-${disc.code}-${idx}`),
+            )}
+          </span>
+        )}
         {detailSegments.length > 0 && (
           <span className="action-log-details">
-            {detailSegments.map((seg, idx) => (
-              <span key={`${entry.id}-seg-${idx}`} className={`action-log-chip chip-${seg.kind}`}>
-                {seg.text}
-              </span>
-            ))}
+            {detailSegments.map((seg, idx) => {
+              if (seg.kind === 'discipline') {
+                const segDiscIcons = extractDisciplineCodeIcons(seg.text);
+                const allIconsLoaded =
+                  segDiscIcons.length > 0 &&
+                  segDiscIcons.every((d) => !failedIconUrls[d.url]);
+                if (allIconsLoaded) {
+                  return (
+                    <span
+                      key={`${entry.id}-seg-${idx}`}
+                      className="action-log-disc-group"
+                    >
+                      {segDiscIcons.map((disc, dIdx) =>
+                        renderDiscIcon(disc, `${entry.id}-seg-${idx}-d-${dIdx}`),
+                      )}
+                    </span>
+                  );
+                }
+              }
+              return (
+                <span key={`${entry.id}-seg-${idx}`} className={`action-log-chip chip-${seg.kind}`}>
+                  {seg.text}
+                </span>
+              );
+            })}
           </span>
         )}
         {entry.cancelled && (
@@ -171,6 +289,9 @@ function ActionLogBranch({
               depth={depth + 1}
               collapsedIds={collapsedIds}
               onToggleCollapse={onToggleCollapse}
+              cardsById={cardsById}
+              failedIconUrls={failedIconUrls}
+              onIconError={onIconError}
               t={t}
             />
           ))}
@@ -180,9 +301,16 @@ function ActionLogBranch({
   );
 }
 
-export function ActionLogTree({ entries }: { entries: ClientActionLogEntry[] }) {
+export function ActionLogTree({
+  entries,
+  cardsById = {},
+}: {
+  entries: ClientActionLogEntry[];
+  cardsById?: Record<string, KrcgCard>;
+}) {
   const { t } = useTranslation();
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
 
   const handleToggleCollapse = (id: string) => {
     setCollapsedIds((prev) => {
@@ -194,6 +322,10 @@ export function ActionLogTree({ entries }: { entries: ClientActionLogEntry[] }) 
       }
       return next;
     });
+  };
+
+  const handleIconError = (url: string) => {
+    setFailedIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
   };
 
   if (entries.length === 0) {
@@ -209,6 +341,9 @@ export function ActionLogTree({ entries }: { entries: ClientActionLogEntry[] }) 
           depth={0}
           collapsedIds={collapsedIds}
           onToggleCollapse={handleToggleCollapse}
+          cardsById={cardsById}
+          failedIconUrls={failedIconUrls}
+          onIconError={handleIconError}
           t={t}
         />
       ))}

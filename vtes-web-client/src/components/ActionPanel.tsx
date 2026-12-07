@@ -1243,7 +1243,7 @@ export function ActionPanel() {
 
       <section className="panel-section">
         <h3>{t('actionPanel.gameActionLogTitle')}</h3>
-        <ActionLogTree entries={actionLog} />
+        <ActionLogTree entries={actionLog} cardsById={cardsById} />
       </section>
 
       <section className="panel-section log-section">

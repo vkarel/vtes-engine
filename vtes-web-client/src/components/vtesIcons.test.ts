@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import type { ClientEntity } from '../types/protocol';
 import {
+  extractDisciplineCodeIcons,
   extractEntityDisciplines,
   KRCG_CLAN_SVG_BASE,
   KRCG_DISC_SVG_BASE,
+  KRCG_ICON_SVG_BASE,
+  resolveActionLogCardTypeIcons,
+  resolveCardTypeIconUrl,
   resolveClanIconUrl,
+  resolveDisciplineCodeIcon,
   resolveDisciplineIconUrl,
 } from './vtesIcons';
 
@@ -66,5 +71,43 @@ describe('vtesIcons', () => {
       'dom:SUPERIOR',
       'pre:SUPERIOR',
     ]);
+  });
+
+  it('resolves 3-letter discipline codes and bracketed tokens to KRCG discipline icons', () => {
+    expect(resolveDisciplineCodeIcon('dom')).toEqual({
+      name: 'Dominate',
+      code: 'dom',
+      level: 'INFERIOR',
+      url: `${KRCG_DISC_SVG_BASE}/inf/dom.svg`,
+    });
+    expect(resolveDisciplineCodeIcon('DOM')).toEqual({
+      name: 'Dominate',
+      code: 'dom',
+      level: 'SUPERIOR',
+      url: `${KRCG_DISC_SVG_BASE}/sup/dom.svg`,
+    });
+    expect(resolveDisciplineCodeIcon('FLI')?.url).toBe(`${KRCG_DISC_SVG_BASE}/inf/fli.svg`);
+    expect(resolveDisciplineCodeIcon('zzz')).toBeNull();
+
+    expect(extractDisciplineCodeIcons('[dom][FOR]').map((d) => `${d.code}:${d.level}`)).toEqual([
+      'dom:INFERIOR',
+      'for:SUPERIOR',
+    ]);
+  });
+
+  it('resolves VTES card type and action type icon URLs with card-type precedence', () => {
+    expect(resolveCardTypeIconUrl('Action Modifier')).toBe(`${KRCG_ICON_SVG_BASE}/modifier.svg`);
+    expect(resolveCardTypeIconUrl('Political Action')).toBe(`${KRCG_ICON_SVG_BASE}/political.svg`);
+    expect(resolveCardTypeIconUrl('REACTION')).toBe(`${KRCG_ICON_SVG_BASE}/reaction.svg`);
+    expect(resolveCardTypeIconUrl('USE')).toBeNull();
+
+    expect(resolveActionLogCardTypeIcons(['Action Modifier', 'Reaction'], 'MODIFIER')).toEqual([
+      { label: 'Action Modifier', url: `${KRCG_ICON_SVG_BASE}/modifier.svg` },
+      { label: 'Reaction', url: `${KRCG_ICON_SVG_BASE}/reaction.svg` },
+    ]);
+    expect(resolveActionLogCardTypeIcons(undefined, 'COMBAT')).toEqual([
+      { label: 'COMBAT', url: `${KRCG_ICON_SVG_BASE}/combat.svg` },
+    ]);
+    expect(resolveActionLogCardTypeIcons(undefined, 'USE')).toEqual([]);
   });
 });
