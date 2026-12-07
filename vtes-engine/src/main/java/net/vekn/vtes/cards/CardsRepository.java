@@ -32,7 +32,7 @@ public class CardsRepository implements Cards {
         if (cards.containsKey(id)) {
             return cards.get(id);
         }
-        throw new NoSuchElementException(String.format("Card '" + id + "' not defined"));
+        throw new NoSuchElementException(String.format("Card '%s' not defined", id));
     }
 
     @Override

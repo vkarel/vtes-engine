@@ -237,13 +237,13 @@ class ViewTest {
         @Test
         void shouldFilterCardsInRegionForPlayer() {
                 var predicate = playerView1.myCardsInRegion(Region.READY);
-                assertThat(predicate.apply(cardView)).isTrue();
+                assertThat(predicate.test(cardView)).isTrue();
 
                 var ashHeapPredicate = playerView1.myCardsInRegion(Region.ASH_HEAP);
-                assertThat(ashHeapPredicate.apply(cardView)).isFalse();
+                assertThat(ashHeapPredicate.test(cardView)).isFalse();
 
                 var player2Predicate = playerView2.myCardsInRegion(Region.READY);
-                assertThat(player2Predicate.apply(cardView)).isFalse();
+                assertThat(player2Predicate.test(cardView)).isFalse();
         }
 
         @Test

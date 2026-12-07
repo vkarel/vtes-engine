@@ -23,7 +23,7 @@ public enum Title {
     /** Sabbat Regent (4 votes, unique). */
     REGENT("Regent", 4, 0, TitleUniqueness.UNIQUE, Sect.SABBAT),
     /** Independent Liaison (5 votes, unique). */
-    LIASON("Liaison", 5, 0, TitleUniqueness.UNIQUE, Sect.INDEPENDENT),
+    LIAISON("Liaison", 5, 0, TitleUniqueness.UNIQUE, Sect.INDEPENDENT),
     /** Sabbat Priscus (0 votes, 1 ballot). */
     PRISCUS("Priscus", 0, 1, TitleUniqueness.NON_UNIQUE, Sect.SABBAT),
     /** Laibon Magaji (2 votes). */
@@ -50,9 +50,9 @@ public enum Title {
     /**
      * The display name of the title.
      *
-     * @return title name
+     * @return title display name
      */
-    public String getName() {
+    public String displayName() {
         return name;
     }
 
@@ -61,7 +61,7 @@ public enum Title {
      *
      * @return number of votes
      */
-    public int getVotes() {
+    public int votes() {
         return votes;
     }
 
@@ -70,7 +70,7 @@ public enum Title {
      *
      * @return number of ballots
      */
-    public int getBallots() {
+    public int ballots() {
         return ballots;
     }
 
@@ -79,7 +79,7 @@ public enum Title {
      *
      * @return title uniqueness
      */
-    public TitleUniqueness getUniqueness() {
+    public TitleUniqueness uniqueness() {
         return uniqueness;
     }
 
@@ -88,7 +88,7 @@ public enum Title {
      *
      * @return sect
      */
-    public Sect getSect() {
+    public Sect sect() {
         return sect;
     }
 }

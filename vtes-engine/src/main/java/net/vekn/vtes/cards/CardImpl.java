@@ -353,9 +353,9 @@ class CardImpl implements Card {
         String titleAttr = get(Card.TITLE);
         if (titleAttr != null) {
             Title title = Title.valueOf(titleAttr);
-            if (title.getUniqueness() == TitleUniqueness.PER_CITY)
-                return title.getName() + " of " + get(Card.CITY) + ",";
-            return title.getName() + ",";
+            if (title.uniqueness() == TitleUniqueness.PER_CITY)
+                return title.displayName() + " of " + get(Card.CITY) + ",";
+            return title.displayName() + ",";
         }
         return "";
     }

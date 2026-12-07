@@ -1,0 +1,321 @@
+package net.vekn.vtes.views;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.model.GameActionMap;
+
+/**
+ * Package-private collaborator owned by {@link View} via composition to manage
+ * the view's {@link GameActionMap}, intrinsic/card action assignment, and
+ * push/pull synchronization of provided game actions across in-play entities.
+ */
+final class GameActionAssigner {
+
+    private static final Set<String> GLOBAL_ATTACHED_PROVIDED_ACTIONS = Set.of(
+            "100897:enter_combat",
+            "101384:burn",
+            "101872:burn",
+            "100084:burn_referendum",
+            "101191:destroy");
+
+    private final View owner;
+    private final GameActionMap gameActions = GameActionMap.create();
+
+    /**
+     * Constructs a game-action assigner for the given owning view.
+     *
+     * @param owner the owning view
+     */
+    GameActionAssigner(View owner) {
+        this.owner = owner;
+    }
+
+    /**
+     * Returns an unmodifiable list of game action definitions currently assigned to
+     * the owning view.
+     *
+     * @return list of assigned game action definitions
+     */
+    List<GameActionDefinition> gameActions() {
+        if (owner.isAnyContested()) {
+            return gameActionEntries().stream()
+                    .map(GameActionMap.GameActionEntry::definition)
+                    .toList();
+        }
+        return gameActions.values();
+    }
+
+    /**
+     * Returns an unmodifiable list of assigned game action entries preserving their
+     * originating provider entity UUID alongside each definition.
+     *
+     * @return list of provider-action entries assigned to the owning view
+     */
+    List<GameActionMap.GameActionEntry> gameActionEntries() {
+        List<GameActionMap.GameActionEntry> base = gameActions.entries();
+        Game game = owner.game();
+        if (!owner.isAnyContested() || game == null || game.gameActionDefinitions() == null) {
+            return base;
+        }
+        List<GameActionMap.GameActionEntry> combined = new ArrayList<>(base);
+        addContestedStandardAction(combined, StandardGameActions.PAY_PERMANENT_CONTEST);
+        addContestedStandardAction(combined, StandardGameActions.YIELD_PERMANENT_CONTEST);
+        return Collections.unmodifiableList(combined);
+    }
+
+    /**
+     * Returns an unmodifiable list of game action definitions currently assigned to
+     * the owning view that are usable in the current game state.
+     *
+     * @return list of usable game action definitions
+     */
+    List<GameActionDefinition> usableGameActions() {
+        Game game = owner.game();
+        return gameActionEntries().stream()
+                .filter(entry -> entry.definition().isUsable(game, resolveActionProvider(entry.providerId()), owner))
+                .map(GameActionMap.GameActionEntry::definition)
+                .toList();
+    }
+
+    /**
+     * Removes all game actions assigned to the owning view by the specified
+     * provider entity UUID.
+     *
+     * @param providerId the UUID of the provider entity, must not be null
+     */
+    void removeFrom(UUID providerId) {
+        TraceContext.of(owner, "removeGameActionsFrom")
+                .argument("providerId", providerId)
+                .requireNonNull(providerId, "Provider ID is null");
+        gameActions.removeByProvider(providerId);
+    }
+
+    /**
+     * Adds a single game action definition from the specified provider UUID to this
+     * assigner's map.
+     *
+     * @param providerId the provider entity UUID
+     * @param definition the game action definition
+     */
+    void add(UUID providerId, GameActionDefinition definition) {
+        gameActions.add(providerId, definition);
+    }
+
+    /**
+     * Synchronizes game actions provided by the owning view to eligible targets and
+     * game actions received by the owning view from active in-play providers.
+     */
+    void syncProvided() {
+        assignProvided();
+        receiveProvided();
+    }
+
+    /**
+     * Revokes all game actions provided by the owning view across all other views
+     * in the game.
+     */
+    void revokeProvided() {
+        Game game = owner.game();
+        if (!hasGameViews(game)) {
+            return;
+        }
+        UUID ownerId = owner.id();
+        for (View view : game.views().toList()) {
+            if (!view.id().equals(ownerId)) {
+                view.removeGameActionsFrom(ownerId);
+            }
+        }
+    }
+
+    /**
+     * Assigns self-owned card, merged-card, and intrinsic game actions to the
+     * owning view.
+     */
+    void assignSelf() {
+        Game game = owner.game();
+        if (game == null || game.gameActionDefinitions() == null) {
+            return;
+        }
+        UUID ownerId = owner.id();
+        gameActions.removeByProvider(ownerId);
+        owner.optionalCard().ifPresent(card -> card.gameActions(game)
+                .filter(def -> def.isAssignable(game, owner))
+                .forEach(def -> gameActions.add(ownerId, def)));
+        owner.optionalMergedCard().ifPresent(mergedCard -> mergedCard.gameActions(game)
+                .filter(def -> def.isAssignable(game, owner))
+                .forEach(def -> gameActions.add(ownerId, def)));
+        for (String actionId : owner.intrinsicGameActionIds()) {
+            game.gameActionDefinitions().findById(actionId)
+                    .filter(def -> def.isAssignable(game, owner))
+                    .ifPresent(def -> gameActions.add(ownerId, def));
+        }
+    }
+
+    /**
+     * Pushes provided game actions from the owning view to eligible target views.
+     */
+    void assignProvided() {
+        Game game = owner.game();
+        if (!hasGameViews(game)) {
+            return;
+        }
+        revokeProvided();
+        if (!owner.isInPlay() || owner.isContested()) {
+            return;
+        }
+        List<GameActionDefinition> provided = new ArrayList<>();
+        owner.optionalCard().ifPresent(card -> card.providedGameActions(game).forEach(provided::add));
+        owner.optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game).forEach(provided::add));
+        if (provided.isEmpty()) {
+            return;
+        }
+        UUID ownerId = owner.id();
+        Optional<UUID> hostId = owner.attachedToId();
+        boolean attachedToNonPlayer = isAttachedToNonPlayer(game, hostId);
+        if (attachedToNonPlayer) {
+            game.views()
+                    .filter(target -> target.id().equals(hostId.get()))
+                    .filter(View::canReceiveProvidedGameActions)
+                    .findFirst()
+                    .ifPresent(host -> provided.stream()
+                            .filter(def -> def.isAssignable(game, host))
+                            .forEach(def -> host.gameActionAssigner().add(ownerId, def)));
+            for (View target : game.views().toList()) {
+                if (!target.canReceiveProvidedGameActions() || target.id().equals(hostId.get())) {
+                    continue;
+                }
+                if (target.type() == EntityType.PLAYER) {
+                    provided.stream()
+                            .filter(def -> def.isAssignable(game, target))
+                            .forEach(def -> target.gameActionAssigner().add(ownerId, def));
+                } else {
+                    provided.stream()
+                            .filter(def -> isGlobalAttachedProvidedAction(def.id()))
+                            .filter(def -> def.isAssignable(game, target))
+                            .forEach(def -> target.gameActionAssigner().add(ownerId, def));
+                }
+            }
+        } else if (!requiresAttachment(owner)) {
+            for (View target : game.views().toList()) {
+                if (!target.id().equals(ownerId) && target.canReceiveProvidedGameActions()) {
+                    provided.stream()
+                            .filter(def -> def.isAssignable(game, target))
+                            .forEach(def -> target.gameActionAssigner().add(ownerId, def));
+                }
+            }
+        }
+    }
+
+    /**
+     * Pulls provided game actions from active in-play provider views onto the
+     * owning view.
+     */
+    void receiveProvided() {
+        Game game = owner.game();
+        if (!hasGameViews(game) || game.gameActionDefinitions() == null) {
+            return;
+        }
+        UUID ownerId = owner.id();
+        gameActions.removeExternalProviders(ownerId);
+        if (!owner.canReceiveProvidedGameActions()) {
+            return;
+        }
+        for (View provider : game.views().toList()) {
+            if (provider.id().equals(ownerId) || !provider.isInPlay() || provider.isContested()) {
+                continue;
+            }
+            Optional<UUID> attachedTarget = provider.attachedToId();
+            boolean attachedToNonPlayer = isAttachedToNonPlayer(game, attachedTarget);
+            boolean applies = attachedToNonPlayer
+                    ? (ownerId.equals(attachedTarget.get()) || owner.type() == EntityType.PLAYER)
+                    : !requiresAttachment(provider);
+            provider.optionalCard().ifPresent(card -> card.providedGameActions(game)
+                    .filter(def -> applies
+                            || (attachedToNonPlayer && isGlobalAttachedProvidedAction(def.id())))
+                    .filter(def -> def.isAssignable(game, owner))
+                    .forEach(def -> gameActions.add(provider.id(), def)));
+            provider.optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game)
+                    .filter(def -> applies
+                            || (attachedToNonPlayer && isGlobalAttachedProvidedAction(def.id())))
+                    .filter(def -> def.isAssignable(game, owner))
+                    .forEach(def -> gameActions.add(provider.id(), def)));
+        }
+    }
+
+    /**
+     * Refreshes self and provided game actions for the owning view.
+     */
+    void refresh() {
+        assignSelf();
+        syncProvided();
+    }
+
+    /**
+     * Refreshes game actions for the owning view and its attached host, if any.
+     */
+    void refreshAffected() {
+        refresh();
+        Game game = owner.game();
+        if (hasGameViews(game)) {
+            owner.attachedToId()
+                    .flatMap(hostId -> game.views().filter(v -> v.id().equals(hostId)).findFirst())
+                    .ifPresent(host -> host.gameActionAssigner().refresh());
+        }
+    }
+
+    private void addContestedStandardAction(List<GameActionMap.GameActionEntry> target, String actionId) {
+        if (target.stream().anyMatch(e -> actionId.equals(e.definition().id()))) {
+            return;
+        }
+        owner.game().gameActionDefinitions().findById(actionId)
+                .ifPresent(def -> target.add(new GameActionMap.GameActionEntry(owner.id(), def)));
+    }
+
+    private View resolveActionProvider(UUID providerId) {
+        Game game = owner.game();
+        if (providerId == null || providerId.equals(owner.id()) || !hasGameViews(game)) {
+            return owner;
+        }
+        return game.views()
+                .filter(v -> providerId.equals(v.id()))
+                .findFirst()
+                .orElse(owner);
+    }
+
+    private static boolean hasGameViews(Game game) {
+        return game != null && game.views() != null;
+    }
+
+    private static boolean isAttachedToNonPlayer(Game game, Optional<UUID> hostId) {
+        return hostId.isPresent()
+                && game.views()
+                        .filter(target -> target.id().equals(hostId.get()))
+                        .findFirst()
+                        .map(target -> target.type() != EntityType.PLAYER)
+                        .orElse(true);
+    }
+
+    private static boolean requiresAttachment(View view) {
+        return view.optionalCard()
+                .map(card -> {
+                    String cardType = card.get(Card.TYPE);
+                    return "Equipment".equals(cardType) || "Retainer".equals(cardType);
+                })
+                .orElse(false);
+    }
+
+    private static boolean isGlobalAttachedProvidedAction(String defId) {
+        return GLOBAL_ATTACHED_PROVIDED_ACTIONS.contains(defId);
+    }
+}

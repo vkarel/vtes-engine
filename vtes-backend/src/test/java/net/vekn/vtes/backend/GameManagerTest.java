@@ -321,7 +321,7 @@ class GameManagerTest {
         manager.subscribe(new SubscribeGameRequest(bobExt, gameId, 1L, false));
         GameStateMessage snapshot = assertStateMessage(cluster.delivered.getFirst().payloadJson());
         assertThat(snapshot.state().game().attributes().get("phase")).isEqualTo("MINION");
-        assertThat(snapshot.state().game().attributes().get("ROUND")).isEqualTo("3");
+        assertThat(snapshot.state().game().attributes().get("round")).isEqualTo("3");
 
         var alicePlayer = snapshot.state().players().stream()
                 .filter(p -> "Alice".equals(p.attributes().get("name")))

@@ -618,17 +618,6 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures the trigger window for this action.
-     *
-     * @param window the game window
-     * @return this builder
-     */
-    public GameActionDefinitionBuilder window(GameWindow window) {
-        // this.window = Objects.requireNonNull(window, "GameWindow is null");
-        return this;
-    }
-
-    /**
      * Appends an argument definition to the action.
      *
      * @param argument the action argument

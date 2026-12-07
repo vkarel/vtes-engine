@@ -3,11 +3,9 @@ package net.vekn.vtes.views;
 import java.util.logging.Logger;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -46,10 +44,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     private final Game game;
     private final UUID entityId;
     private final List<View> attachedViews = new ArrayList<>();
-    private final List<AttributeEffect> attributeEffects = new ArrayList<>();
-
-    private static final ThreadLocal<Set<String>> ACTIVE_GLOBAL_EVAL = ThreadLocal.withInitial(HashSet::new);
-    private final GameActionMap gameActions = GameActionMap.create();
+    private final AttributeEffectPipeline attributeEffectPipeline;
+    private final GameActionAssigner gameActionAssigner;
 
     /**
      * Constructs a view for the given game and entity identifier, asserting that
@@ -67,12 +63,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     protected View(Game game, UUID entityId) {
         this.game = game;
         this.entityId = entityId;
+        this.attributeEffectPipeline = new AttributeEffectPipeline(this);
+        this.gameActionAssigner = new GameActionAssigner(this);
 
         TraceContext context = TraceContext.of(this, "constructor")
                 .requireNonNull(game, "game")
                 .requireNonNull(entityId, "entityId");
         context.require(this::typeAssert, "Incorrect type");
-        assignSelfGameActions();
+        gameActionAssigner.assignSelf();
     }
 
     /**
@@ -597,8 +595,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (!attachedViews.contains(view)) {
             attachedViews.add(view);
         }
-        view.assignProvidedGameActions();
-        refreshGameActions();
+        view.gameActionAssigner().assignProvided();
+        gameActionAssigner.refresh();
         view.registerTriggers();
         markDirty();
         context.fine("Attached view " + view.id());
@@ -622,7 +620,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         attachedViews.remove(view);
         removeGameActionsFrom(view.id());
         view.revokeProvidedGameActions();
-        refreshGameActions();
+        gameActionAssigner.refresh();
         view.registerTriggers();
         markDirty();
         context.fine("Detached view " + view.id());
@@ -639,8 +637,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         TraceContext.of(this, "addAttributeEffect")
                 .argument("effect", effect)
                 .requireNonNull(effect, "effect is null");
-        this.attributeEffects.add(effect);
-        refreshAffectedGameActions();
+        attributeEffectPipeline.add(effect);
+        gameActionAssigner.refreshAffected();
         markDirty();
         markHostDirty();
     }
@@ -655,8 +653,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         TraceContext.of(this, "removeAttributeEffect")
                 .argument("effect", effect)
                 .requireNonNull(effect, "effect is null");
-        this.attributeEffects.remove(effect);
-        refreshAffectedGameActions();
+        attributeEffectPipeline.remove(effect);
+        gameActionAssigner.refreshAffected();
         markDirty();
         markHostDirty();
     }
@@ -665,8 +663,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * Clears all direct attribute effects registered on this view.
      */
     public void clearAttributeEffects() {
-        this.attributeEffects.clear();
-        refreshAffectedGameActions();
+        attributeEffectPipeline.clear();
+        gameActionAssigner.refreshAffected();
         markDirty();
         markHostDirty();
     }
@@ -678,7 +676,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of direct attribute effects
      */
     public List<AttributeEffect> attributeEffects() {
-        return Collections.unmodifiableList(attributeEffects);
+        return attributeEffectPipeline.directEffects();
     }
 
     /**
@@ -690,27 +688,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of provided attribute effects
      */
     public List<AttributeEffect> providedAttributeEffects(View host) {
-        if (isContested() || (optionalEnum(Attributes.REGION, Region.class, null) != null && !isInPlay())) {
-            return List.of();
-        }
-        List<AttributeEffect> effects = new ArrayList<>();
-        for (AttributeEffect effect : this.attributeEffects) {
-            if (!effect.isGlobal() && effect.matchesEffectLevel(this)) {
-                effects.add(effect);
-            }
-        }
-        Optional<String> cId = optionalString(Attributes.CARD_ID);
-        if (cId.isPresent() && game() != null && game().cards() != null) {
-            Card card = game().cards().byId(cId.get());
-            if (card != null) {
-                for (AttributeEffect effect : card.attributeEffects()) {
-                    if (!effect.isGlobal() && effect.matchesEffectLevel(this)) {
-                        effects.add(effect);
-                    }
-                }
-            }
-        }
-        return Collections.unmodifiableList(effects);
+        return attributeEffectPipeline.providedEffects(host);
     }
 
     /**
@@ -721,14 +699,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of all applicable attribute effects
      */
     public List<AttributeEffect> allAttributeEffects() {
-        if (isContested()) {
-            return List.of();
-        }
-        List<AttributeEffect> all = new ArrayList<>(this.attributeEffects);
-        for (View attached : attachedViews()) {
-            all.addAll(attached.providedAttributeEffects(this));
-        }
-        return Collections.unmodifiableList(all);
+        return attributeEffectPipeline.allEffects();
     }
 
     /**
@@ -770,91 +741,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @throws EngineInvalidArgumentException if {@code attribute} is null
      */
     public Value<String> value(String attribute, String defaultValue) {
-        TraceContext.of(this, "value")
-                .argument("attribute", attribute)
-                .requireNonNull(attribute, "attribute is null");
-
-        Value<String> current = resolveBaseValue(attribute, defaultValue);
-        if (isContested()) {
-            return current;
-        }
-        for (AttributeEffect effect : attributeEffects) {
-            if (effect.appliesTo(attribute, this, this)) {
-                current = effect.alter(this, current);
-            }
-        }
-        if (!Attributes.HAND_SIZE.equals(attribute) && isInPlay()) {
-            Card card = optionalCard().orElse(null);
-            if (card != null && (card.isVampire() || card.isAlly() || card.isImbued() || card.isLocation())) {
-                for (AttributeEffect effect : card.attributeEffects()) {
-                    if (!effect.isGlobal()
-                            && effect.matchesEffectLevel(this)
-                            && effect.appliesTo(attribute, this, this)) {
-                        current = effect.alter(this, this, current);
-                    }
-                }
-            }
-            Card mergedCard = optionalMergedCard().orElse(null);
-            if (mergedCard != null) {
-                for (AttributeEffect effect : mergedCard.attributeEffects()) {
-                    if (!effect.isGlobal()
-                            && effect.matchesEffectLevel(this)
-                            && effect.appliesTo(attribute, this, this)) {
-                        current = effect.alter(this, this, current);
-                    }
-                }
-            }
-        }
-        for (View attached : attachedViews()) {
-            for (AttributeEffect effect : attached.providedAttributeEffects(this)) {
-                if (effect.appliesTo(attribute, attached, this)) {
-                    current = effect.alter(attached, this, current);
-                }
-            }
-        }
-        for (AttributeEffect effect : extraAttributeEffects()) {
-            if (effect.appliesTo(attribute, this, this)) {
-                current = effect.alter(this, this, current);
-            }
-        }
-        current = applyGlobalAttributeEffects(attribute, current);
-        return current;
-    }
-
-    private Value<String> applyGlobalAttributeEffects(String attribute, Value<String> current) {
-        if (game == null || game.cards() == null) {
-            return current;
-        }
-        String evalKey = id() + ":" + attribute;
-        Set<String> active = ACTIVE_GLOBAL_EVAL.get();
-        if (!active.add(evalKey)) {
-            return current;
-        }
-        try {
-            Value<String> result = current;
-            List<View> providers = game.views()
-                    .filter(v -> v.isInPlay() && !v.isContested())
-                    .toList();
-            for (View provider : providers) {
-                Card providerCard = provider.optionalCard().orElse(null);
-                if (providerCard == null) {
-                    continue;
-                }
-                for (AttributeEffect effect : providerCard.attributeEffects()) {
-                    if (effect.isGlobal()
-                            && attribute.equals(effect.attribute())
-                            && effect.appliesTo(attribute, provider, this)) {
-                        result = effect.alter(provider, this, result);
-                    }
-                }
-            }
-            return result;
-        } finally {
-            active.remove(evalKey);
-            if (active.isEmpty()) {
-                ACTIVE_GLOBAL_EVAL.remove();
-            }
-        }
+        return attributeEffectPipeline.evaluate(attribute, defaultValue);
     }
 
     /**
@@ -877,8 +764,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return the evaluated integer {@link Value}
      */
     public Value<Integer> integerValue(String attribute, int defaultValue) {
-        Value<String> raw = value(attribute, String.valueOf(defaultValue));
-        return raw.map(Conversions::toInteger);
+        return attributeEffectPipeline.evaluateInteger(attribute, defaultValue);
     }
 
     /**
@@ -905,14 +791,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @throws EngineInvalidArgumentException if {@code enumClass} is null
      */
     public <E extends Enum<E>> Value<E> enumValue(String attribute, Class<E> enumClass, E defaultValue) {
-        TraceContext.of(this, "enumValue")
-                .argument("attribute", attribute)
-                .argument("enumClass", enumClass)
-                .argument("default", defaultValue)
-                .requireNonNull(enumClass, "enumClass is null")
-                .enter();
-        Value<String> raw = value(attribute, defaultValue != null ? defaultValue.name() : null);
-        return raw.map(v -> v != null && !v.isBlank() ? Conversions.toEnum(v, enumClass) : defaultValue);
+        return attributeEffectPipeline.evaluateEnum(attribute, enumClass, defaultValue);
     }
 
     /**
@@ -923,29 +802,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return the evaluated boolean {@link Value}
      */
     public Value<Boolean> booleanValue(String attribute, boolean defaultValue) {
-        Value<String> raw = value(attribute, String.valueOf(defaultValue));
-        return raw.map(Boolean::valueOf);
-    }
-
-    private Value<String> resolveBaseValue(String attribute, String defaultValue) {
-        String entityValue = getEntity().get(attribute);
-        if (entityValue != null) {
-            return Value.of(entityValue, "Entity attribute");
-        }
-
-        Optional<String> cId = optionalString(Attributes.CARD_ID);
-        if (cId.isPresent() && game() != null && game().cards() != null) {
-            Card card = game().cards().byId(cId.get());
-            if (card != null) {
-                String cardValue = card.get(attribute);
-                if (cardValue != null) {
-                    String cardName = card.name() != null ? card.name() : cId.get();
-                    return Value.of(cardValue, "Base from card " + cardName);
-                }
-            }
-        }
-
-        return Value.of(defaultValue, defaultValue != null ? "Default value" : null);
+        return attributeEffectPipeline.evaluateBoolean(attribute, defaultValue);
     }
 
     /**
@@ -996,6 +853,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         return optionalString(Attributes.CARD_ID).map(game.cards()::byId);
     }
 
+    GameActionAssigner gameActionAssigner() {
+        return gameActionAssigner;
+    }
+
     /**
      * Returns an unmodifiable list of game action definitions currently assigned to
      * this view.
@@ -1003,12 +864,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of assigned game action definitions
      */
     public List<GameActionDefinition> gameActions() {
-        if (isAnyContested()) {
-            return gameActionEntries().stream()
-                    .map(GameActionMap.GameActionEntry::definition)
-                    .toList();
-        }
-        return gameActions.values();
+        return gameActionAssigner.gameActions();
     }
 
     /**
@@ -1018,22 +874,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of provider-action entries assigned to this view
      */
     public List<GameActionMap.GameActionEntry> gameActionEntries() {
-        List<GameActionMap.GameActionEntry> base = gameActions.entries();
-        if (!isAnyContested() || game == null || game.gameActionDefinitions() == null) {
-            return base;
-        }
-        List<GameActionMap.GameActionEntry> combined = new ArrayList<>(base);
-        addContestedStandardAction(combined, net.vekn.vtes.effects.StandardGameActions.PAY_PERMANENT_CONTEST);
-        addContestedStandardAction(combined, net.vekn.vtes.effects.StandardGameActions.YIELD_PERMANENT_CONTEST);
-        return Collections.unmodifiableList(combined);
-    }
-
-    private void addContestedStandardAction(List<GameActionMap.GameActionEntry> target, String actionId) {
-        if (target.stream().anyMatch(e -> actionId.equals(e.definition().id()))) {
-            return;
-        }
-        game.gameActionDefinitions().findById(actionId)
-                .ifPresent(def -> target.add(new GameActionMap.GameActionEntry(entityId, def)));
+        return gameActionAssigner.gameActionEntries();
     }
 
     /**
@@ -1043,20 +884,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return list of usable game action definitions
      */
     public List<GameActionDefinition> usableGameActions() {
-        return gameActionEntries().stream()
-                .filter(entry -> entry.definition().isUsable(game, resolveActionProvider(entry.providerId()), this))
-                .map(GameActionMap.GameActionEntry::definition)
-                .toList();
-    }
-
-    private View resolveActionProvider(UUID providerId) {
-        if (providerId == null || providerId.equals(entityId) || !hasGameViews()) {
-            return this;
-        }
-        return game.views()
-                .filter(v -> providerId.equals(v.id()))
-                .findFirst()
-                .orElse(this);
+        return gameActionAssigner.usableGameActions();
     }
 
     /**
@@ -1067,10 +895,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @throws EngineInvalidArgumentException if {@code providerId} is null
      */
     public void removeGameActionsFrom(UUID providerId) {
-        TraceContext.of(this, "removeGameActionsFrom")
-                .argument("providerId", providerId)
-                .requireNonNull(providerId, "Provider ID is null");
-        gameActions.removeByProvider(providerId);
+        gameActionAssigner.removeFrom(providerId);
     }
 
     /**
@@ -1078,8 +903,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * game actions received by this view from active in-play providers.
      */
     public void syncProvidedGameActions() {
-        assignProvidedGameActions();
-        receiveProvidedGameActions();
+        gameActionAssigner.syncProvided();
     }
 
     /**
@@ -1087,14 +911,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * the game.
      */
     public void revokeProvidedGameActions() {
-        if (!hasGameViews()) {
-            return;
-        }
-        for (View view : game.views().toList()) {
-            if (!view.id().equals(entityId)) {
-                view.removeGameActionsFrom(entityId);
-            }
-        }
+        gameActionAssigner.revokeProvided();
     }
 
     private boolean hasGameViews() {
@@ -1107,15 +924,6 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 game.markDirty(hostId);
             }
         });
-    }
-
-    private boolean requiresAttachment() {
-        return optionalCard()
-                .map(card -> {
-                    String cardType = card.get(Card.TYPE);
-                    return "Equipment".equals(cardType) || "Retainer".equals(cardType);
-                })
-                .orElse(false);
     }
 
     /**
@@ -1142,136 +950,6 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     protected boolean canReceiveProvidedGameActions() {
         return (isInPlay() && !isContested())
                 || (this instanceof PlayerView player && !player.isOusted());
-    }
-
-    private void assignSelfGameActions() {
-        if (game == null || game.gameActionDefinitions() == null) {
-            return;
-        }
-        gameActions.removeByProvider(entityId);
-        optionalCard().ifPresent(card -> card.gameActions(game)
-                .filter(def -> def.isAssignable(game, this))
-                .forEach(def -> gameActions.add(entityId, def)));
-        optionalMergedCard().ifPresent(mergedCard -> mergedCard.gameActions(game)
-                .filter(def -> def.isAssignable(game, this))
-                .forEach(def -> gameActions.add(entityId, def)));
-        for (String actionId : intrinsicGameActionIds()) {
-            game.gameActionDefinitions().findById(actionId)
-                    .filter(def -> def.isAssignable(game, this))
-                    .ifPresent(def -> gameActions.add(entityId, def));
-        }
-    }
-
-    private void assignProvidedGameActions() {
-        if (!hasGameViews()) {
-            return;
-        }
-        revokeProvidedGameActions();
-        if (!isInPlay() || isContested()) {
-            return;
-        }
-        List<GameActionDefinition> provided = new ArrayList<>();
-        optionalCard().ifPresent(card -> card.providedGameActions(game).forEach(provided::add));
-        optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game).forEach(provided::add));
-        if (provided.isEmpty()) {
-            return;
-        }
-        Optional<UUID> hostId = attachedToId();
-        boolean attachedToNonPlayer = hostId.isPresent()
-                && game.views()
-                        .filter(target -> target.id().equals(hostId.get()))
-                        .findFirst()
-                        .map(target -> target.type() != EntityType.PLAYER)
-                        .orElse(true);
-        if (attachedToNonPlayer) {
-            game.views()
-                    .filter(target -> target.id().equals(hostId.get()))
-                    .filter(View::canReceiveProvidedGameActions)
-                    .findFirst()
-                    .ifPresent(host -> provided.stream()
-                            .filter(def -> def.isAssignable(game, host))
-                            .forEach(def -> host.gameActions.add(entityId, def)));
-            for (View target : game.views().toList()) {
-                if (!target.canReceiveProvidedGameActions() || target.id().equals(hostId.get())) {
-                    continue;
-                }
-                if (target.type() == EntityType.PLAYER) {
-                    provided.stream()
-                            .filter(def -> def.isAssignable(game, target))
-                            .forEach(def -> target.gameActions.add(entityId, def));
-                } else {
-                    provided.stream()
-                            .filter(def -> isGlobalAttachedProvidedAction(def.id()))
-                            .filter(def -> def.isAssignable(game, target))
-                            .forEach(def -> target.gameActions.add(entityId, def));
-                }
-            }
-        } else if (!requiresAttachment()) {
-            for (View target : game.views().toList()) {
-                if (!target.id().equals(entityId) && target.canReceiveProvidedGameActions()) {
-                    provided.stream()
-                            .filter(def -> def.isAssignable(game, target))
-                            .forEach(def -> target.gameActions.add(entityId, def));
-                }
-            }
-        }
-    }
-
-    private static boolean isGlobalAttachedProvidedAction(String defId) {
-        return "100897:enter_combat".equals(defId)
-                || "101384:burn".equals(defId)
-                || "101872:burn".equals(defId)
-                || "100084:burn_referendum".equals(defId)
-                || "101191:destroy".equals(defId);
-    }
-
-    private void receiveProvidedGameActions() {
-        if (!hasGameViews() || game.gameActionDefinitions() == null) {
-            return;
-        }
-        gameActions.removeExternalProviders(entityId);
-        if (!canReceiveProvidedGameActions()) {
-            return;
-        }
-        for (View provider : game.views().toList()) {
-            if (provider.id().equals(entityId) || !provider.isInPlay() || provider.isContested()) {
-                continue;
-            }
-            Optional<UUID> attachedTarget = provider.attachedToId();
-            boolean attachedToNonPlayer = attachedTarget.isPresent()
-                    && game.views()
-                            .filter(target -> target.id().equals(attachedTarget.get()))
-                            .findFirst()
-                            .map(target -> target.type() != EntityType.PLAYER)
-                            .orElse(true);
-            boolean applies = attachedToNonPlayer
-                    ? (entityId.equals(attachedTarget.get()) || type() == EntityType.PLAYER)
-                    : !provider.requiresAttachment();
-            provider.optionalCard().ifPresent(card -> card.providedGameActions(game)
-                    .filter(def -> applies
-                            || (attachedToNonPlayer && isGlobalAttachedProvidedAction(def.id())))
-                    .filter(def -> def.isAssignable(game, this))
-                    .forEach(def -> gameActions.add(provider.id(), def)));
-            provider.optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game)
-                    .filter(def -> applies
-                            || (attachedToNonPlayer && isGlobalAttachedProvidedAction(def.id())))
-                    .filter(def -> def.isAssignable(game, this))
-                    .forEach(def -> gameActions.add(provider.id(), def)));
-        }
-    }
-
-    private void refreshGameActions() {
-        assignSelfGameActions();
-        syncProvidedGameActions();
-    }
-
-    private void refreshAffectedGameActions() {
-        refreshGameActions();
-        if (hasGameViews()) {
-            attachedToId()
-                    .flatMap(hostId -> game.views().filter(v -> v.id().equals(hostId)).findFirst())
-                    .ifPresent(View::refreshGameActions);
-        }
     }
 
     /**
@@ -1346,27 +1024,27 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 || Attributes.REGION.equals(attribute)
                 || Attributes.CONTESTED.equals(attribute)
                 || Attributes.EFFECT_LEVEL.equals(attribute)) {
-            refreshAffectedGameActions();
+            gameActionAssigner.refreshAffected();
             registerTriggers();
             refreshAttachedTriggers();
             markHostDirty();
         } else if (Attributes.ATTACHED_TO.equals(attribute)) {
             if (value != null) {
-                assignProvidedGameActions();
+                gameActionAssigner.assignProvided();
             } else {
                 revokeProvidedGameActions();
             }
             registerTriggers();
         } else if (Attributes.CONTROLLER.equals(attribute)) {
             if (isInPlay() && !isContested()) {
-                refreshGameActions();
+                gameActionAssigner.refresh();
             }
             registerTriggers();
             refreshAttachedTriggers();
         } else if (Attributes.OUSTED.equals(attribute)) {
             registerTriggers();
         } else if (isInPlay() && !isContested()) {
-            refreshGameActions();
+            gameActionAssigner.refresh();
         }
     }
 
@@ -1858,7 +1536,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         game.views()
                 .filter(view -> Optional.of(entityId).equals(view.optionalId(Attributes.ATTACHED_TO)))
                 .forEach(attachedViews::add);
-        refreshGameActions();
+        gameActionAssigner.refresh();
         registerTriggers();
         context.leave();
     }

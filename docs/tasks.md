@@ -9,7 +9,7 @@
 - [x] Populate crypt card trait markers (`blackHand`, `seraph`, `infernal`, `redList`, `sterile`) across `StandardCardsVampires*.java` so the 70+ trait-gated library cards work on standard vampires (see [requirements_roadmap.md](requirements_roadmap.md))
 - [x] Implement Burn Option unlock-phase mechanics (51 cards, including trait-gated Masters) and *"usable by a vampire being burned"* reactions (`Ashes to Ashes`, `Orgy of Blood`, `Consume the Dead`, `Ritual of the Bitter Rose`)
 - [ ] Implement Imbued Conviction play-time cost deduction (unlocks `Power` and `Conviction` library cards)
-- [ ] Refactor & cleanup per [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md): decompose `View.java` (`AttributeEffectPipeline`, `GameActionAssigner`), clean up `PlayerView` & enum/attribute naming (`Title`, `Clan`, `Attributes.ROUND`), and trim dead stubs (`CardBuilder.with*`, `.window(...)`)
+- [x] Refactor & cleanup per [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md): decompose `View.java` (`AttributeEffectPipeline`, `GameActionAssigner`), clean up `PlayerView` & enum/attribute naming (`Title`, `Clan`, `Attributes.ROUND`), and trim dead stubs (`CardBuilder.with*`, `.window(...)`)
 
 ## Card Pool
 - [ ] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)

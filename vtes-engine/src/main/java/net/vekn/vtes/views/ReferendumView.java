@@ -569,7 +569,7 @@ public class ReferendumView extends View {
                 && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
             if (title != null) {
-                titleVotes = title.getVotes();
+                titleVotes = title.votes();
                 if (definition().id().startsWith("fee_stake_burn:") && title != Title.BARON && titleVotes > 0) {
                     titleVotes = Math.max(0, titleVotes - 1);
                 }
@@ -944,7 +944,7 @@ public class ReferendumView extends View {
             return 0;
         }
         Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
-        return title != null ? Math.max(0, title.getBallots()) : 0;
+        return title != null ? Math.max(0, title.ballots()) : 0;
     }
 
     /**

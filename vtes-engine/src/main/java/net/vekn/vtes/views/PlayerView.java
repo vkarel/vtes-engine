@@ -3,12 +3,15 @@ package net.vekn.vtes.views;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
-
-import com.google.common.base.Predicate;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
@@ -17,6 +20,7 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -116,8 +120,8 @@ public class PlayerView extends View {
      * @return unmodifiable list of players in cancel priority order
      */
     public List<PlayerView> cancelOrder() {
-        List<PlayerView> order = new java.util.ArrayList<>();
-        java.util.Set<UUID> visited = new java.util.HashSet<>();
+        List<PlayerView> order = new ArrayList<>();
+        Set<UUID> visited = new HashSet<>();
         visited.add(id());
 
         // 1. Prey
@@ -156,7 +160,7 @@ public class PlayerView extends View {
      *
      * @return victory point count
      */
-    public Integer victoryPoints() {
+    public int victoryPoints() {
         return optionalInteger(Attributes.VICTORY_POINTS, 0);
     }
 
@@ -257,7 +261,7 @@ public class PlayerView extends View {
         if (releasePhase == null) {
             return;
         }
-        java.util.Map<Phase, Integer> counts = parseDelayedReplacements();
+        Map<Phase, Integer> counts = parseDelayedReplacements();
         counts.merge(releasePhase, 1, Integer::sum);
         writeDelayedReplacements(counts);
     }
@@ -272,7 +276,7 @@ public class PlayerView extends View {
         if (releasePhase == null) {
             return;
         }
-        java.util.Map<Phase, Integer> counts = parseDelayedReplacements();
+        Map<Phase, Integer> counts = parseDelayedReplacements();
         Integer current = counts.get(releasePhase);
         if (current == null || current <= 0) {
             return;
@@ -355,7 +359,7 @@ public class PlayerView extends View {
         if (phase == null) {
             return 0;
         }
-        java.util.Map<Phase, Integer> counts = parseDelayedReplacements();
+        Map<Phase, Integer> counts = parseDelayedReplacements();
         Integer released = counts.remove(phase);
         if (released == null || released <= 0) {
             return 0;
@@ -364,8 +368,8 @@ public class PlayerView extends View {
         return released;
     }
 
-    private java.util.Map<Phase, Integer> parseDelayedReplacements() {
-        java.util.Map<Phase, Integer> result = new java.util.EnumMap<>(Phase.class);
+    private Map<Phase, Integer> parseDelayedReplacements() {
+        Map<Phase, Integer> result = new EnumMap<>(Phase.class);
         String raw = optionalString(Attributes.DELAYED_REPLACEMENTS).orElse("");
         if (raw.isBlank()) {
             return result;
@@ -387,7 +391,7 @@ public class PlayerView extends View {
         return result;
     }
 
-    private void writeDelayedReplacements(java.util.Map<Phase, Integer> counts) {
+    private void writeDelayedReplacements(Map<Phase, Integer> counts) {
         if (counts.isEmpty()) {
             set(Attributes.DELAYED_REPLACEMENTS, (String) null);
             return;
@@ -530,7 +534,7 @@ public class PlayerView extends View {
     @Override
     public List<GameActionDefinition> gameActions() {
         List<GameActionDefinition> base = super.gameActions();
-        if (game() != null && game().view().currentWindow() == net.vekn.vtes.enums.GameWindow.CANCEL_WINDOW) {
+        if (game() != null && game().view().currentWindow() == GameWindow.CANCEL_WINDOW) {
             GameActionDefinition cancelDef = game().gameActionDefinitions()
                     .byId(StandardGameActions.TRUE_LOVES_FACE_CANCEL);
             if (cancelDef != null && cancelDef.isUsable(game(), this)) {
@@ -661,15 +665,26 @@ public class PlayerView extends View {
     }
 
     /**
+     * Queries and returns all cards controlled by this player in the specified
+     * region, ordered by their {@link Attributes#INDEX}.
+     *
+     * @param region the target region
+     * @return sorted list of cards in {@code region}
+     */
+    protected List<CardView> fetchRegion(Region region) {
+        return game().views().filter(myCardsInRegion(region))
+                .map(v -> v.as(CardView.class))
+                .sorted(Comparator.comparingInt(CardView::index))
+                .toList();
+    }
+
+    /**
      * Queries and returns all cards currently residing in this player's hand.
      *
      * @return sorted list of hand cards
      */
     protected List<CardView> fetchHand() {
-        return game().views().filter(myCardsInRegion(Region.HAND))
-                .map(v -> v.as(CardView.class))
-                .sorted(Comparator.comparingInt(card -> card.index()))
-                .toList();
+        return fetchRegion(Region.HAND);
     }
 
     /**
@@ -678,10 +693,7 @@ public class PlayerView extends View {
      * @return sorted list of library cards
      */
     protected List<CardView> fetchLibrary() {
-        return game().views().filter(myCardsInRegion(Region.LIBRARY))
-                .map(v -> v.as(CardView.class))
-                .sorted(Comparator.comparingInt(card -> card.index()))
-                .toList();
+        return fetchRegion(Region.LIBRARY);
     }
 
     /**
@@ -690,10 +702,7 @@ public class PlayerView extends View {
      * @return sorted list of ash heap cards
      */
     protected List<CardView> fetchAshHeap() {
-        return game().views().filter(myCardsInRegion(Region.ASH_HEAP))
-                .map(v -> v.as(CardView.class))
-                .sorted(Comparator.comparingInt(card -> card.index()))
-                .toList();
+        return fetchRegion(Region.ASH_HEAP);
     }
 
     /**
@@ -702,10 +711,7 @@ public class PlayerView extends View {
      * @return sorted list of crypt cards
      */
     protected List<CardView> fetchCrypt() {
-        return game().views().filter(myCardsInRegion(Region.CRYPT))
-                .map(v -> v.as(CardView.class))
-                .sorted(Comparator.comparingInt(card -> card.index()))
-                .toList();
+        return fetchRegion(Region.CRYPT);
     }
 
     /**
@@ -718,7 +724,7 @@ public class PlayerView extends View {
         return game().views().filter(myCardsInRegion(Region.UNCONTROLLED))
                 .filter(v -> v.optionalId(Attributes.ATTACHED_TO).isEmpty())
                 .map(v -> v.as(CardView.class))
-                .sorted(Comparator.comparingInt(card -> card.index()))
+                .sorted(Comparator.comparingInt(CardView::index))
                 .toList();
     }
 
@@ -849,18 +855,6 @@ public class PlayerView extends View {
         topCard.set(Attributes.INDEX, nextUncontrolledIndex);
         reconcile();
         return Optional.of(topCard);
-    }
-
-    /**
-     * Draws the top card from the crypt into the player's uncontrolled region and
-     * reconciles cached view references.
-     * Alias for {@link #drawCryptCard()}.
-     *
-     * @return an {@link Optional} containing the drawn crypt card view, or empty if
-     *         the crypt was empty
-     */
-    public Optional<CardView> drawCrypt() {
-        return drawCryptCard();
     }
 
     /**

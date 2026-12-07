@@ -8,13 +8,18 @@ class ReferendumEnumsTest {
 
     @Test
     void shouldUseOfficialTitleVoteAndBallotCountsIncludingPrinceTwoVotes() {
-        assertThat(Title.PRINCE.getVotes()).isEqualTo(2);
-        assertThat(Title.PRIMOGEN.getVotes()).isEqualTo(1);
-        assertThat(Title.BARON.getVotes()).isEqualTo(2);
-        assertThat(Title.JUSTICAR.getVotes()).isEqualTo(3);
-        assertThat(Title.INNER_CIRCLE.getVotes()).isEqualTo(4);
-        assertThat(Title.PRISCUS.getVotes()).isZero();
-        assertThat(Title.PRISCUS.getBallots()).isEqualTo(1);
+        assertThat(Title.PRINCE.votes()).isEqualTo(2);
+        assertThat(Title.PRINCE.displayName()).isEqualTo("Prince");
+        assertThat(Title.PRINCE.uniqueness()).isEqualTo(TitleUniqueness.PER_CITY);
+        assertThat(Title.PRINCE.sect()).isEqualTo(Sect.CAMARILLA);
+        assertThat(Title.PRIMOGEN.votes()).isEqualTo(1);
+        assertThat(Title.BARON.votes()).isEqualTo(2);
+        assertThat(Title.JUSTICAR.votes()).isEqualTo(3);
+        assertThat(Title.INNER_CIRCLE.votes()).isEqualTo(4);
+        assertThat(Title.LIAISON.votes()).isEqualTo(5);
+        assertThat(Title.LIAISON.displayName()).isEqualTo("Liaison");
+        assertThat(Title.PRISCUS.votes()).isZero();
+        assertThat(Title.PRISCUS.ballots()).isEqualTo(1);
     }
 
     @Test

@@ -268,7 +268,7 @@ final class StandardCardsPoliticalActions {
                                     }
                                     String trimmed = clanStr.trim();
                                     for (Clan c : Clan.values()) {
-                                        if (c.getDisplayName().equalsIgnoreCase(trimmed)
+                                        if (c.displayName().equalsIgnoreCase(trimmed)
                                                 || c.name().equalsIgnoreCase(trimmed)) {
                                             return true;
                                         }

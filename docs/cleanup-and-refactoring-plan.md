@@ -24,27 +24,25 @@ Legacy `GameException` and `EntityException` have been removed cleanly in favor 
 
 ## 3. Readability & Structural Improvements
 
-1. **Remove unused `with*` alias duplication in [CardBuilder.java](../src/main/java/net/vekn/vtes/cards/CardBuilder.java) (1,143 lines)**
-   - Nearly half the file consists of `withX(...)` + `x(...)` duplicate pairs (`withId`/`id`, `withClan`/`clan`, `withAttributeEffect`/`attributeEffect`, etc.).
-   - No production code outside `CardBuilder` calls `with*`; only 7 lines in [CardImplTest.java](../src/test/java/net/vekn/vtes/cards/CardImplTest.java#L23-L79) call `withDiscipline`/`withDisciplines`. Removing `with*` aliases cuts ~450 lines cleanly.
-2. **Decompose [View.java](../src/main/java/net/vekn/vtes/views/View.java) (1,060 lines) via composition**
-   - `View` mixes five responsibilities: typed attribute conversion, region/contest state, attachment graph, ongoing `AttributeEffect` evaluation (`value`/`integerValue`/`enumValue`/`booleanValue`), and `GameActionMap` push/pull assignment.
-   - Extract package-private collaborators (e.g., `AttributeEffectPipeline` and `GameActionAssigner`) before adding trigger lifecycle hooks.
-3. **Deduplicate influence evaluators & redundant Master checks in [StandardGameActions.java](../src/main/java/net/vekn/vtes/effects/StandardGameActions.java)**
-   - Extract `requireUncontrolledSubject(GameActionView)` shared by `influenceTo` (`L146-161`), `influenceFrom` (`L199-215`), and `influenceOut` (`L237-255`).
-   - Remove redundant `.usable(inPhase(Phase.MASTER))` from `disciplineMaster` (`L383`) and the 475 `.master()` entries in [StandardCardsMasters.java](../src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) (`GameActionDefinitionBuilder.master()` already prepends `inPhase(Phase.MASTER)`).
-4. **Clean up [PlayerView.java](../src/main/java/net/vekn/vtes/views/PlayerView.java) (388 lines)**
-   - Replace `com.google.common.base.Predicate` (`L11`) with `java.util.function.Predicate`.
-   - Import `ArrayList`, `HashSet`, and `Set` instead of inline `java.util.*` FQNs in `cancelOrder()` (`L104-105`).
-   - Collapse the 5 identical `fetchHand`/`fetchLibrary`/`fetchAshHeap`/`fetchCrypt`/`fetchUncontrolled` methods (`L230-283`) into one `fetchRegion(Region)` helper.
-   - Change `victoryPoints()` (`L144`) from boxed `Integer` to primitive `int` for consistency with `pool()`, `transfers()`, `handSize()`, `masterActions()`.
-   - Remove the duplicate `drawCrypt()` alias (`L361`).
-5. **Naming, Formatting & Tracing Hygiene (per [AGENTS.md](../AGENTS.md))**
-   - Remove `get` prefixes on enum accessors in [Title.java](../src/main/java/net/vekn/vtes/enums/Title.java#L55-L93) (`getName`, `getVotes`, `getBallots`, `getUniqueness`, `getSect`) and [Clan.java](../src/main/java/net/vekn/vtes/enums/Clan.java#L95) (`getDisplayName`), and rename `Title.LIASON` -> `LIAISON` (`Title.java:26`).
-   - Normalize `Attributes.ROUND = "ROUND"` ([Attributes.java:51](../src/main/java/net/vekn/vtes/views/Attributes.java#L51)) to `"round"`.
-   - Fix `String.format("Card '" + id + "' not defined")` in [CardsRepository.java:29](../src/main/java/net/vekn/vtes/cards/CardsRepository.java#L29) (unsafe if `id` contains `%`; use `"Card '" + id + "' not defined"` or `String.format("Card '%s' not defined", id)`).
-   - Add missing `context.leave()` in [GameActionView.setState](../src/main/java/net/vekn/vtes/views/GameActionView.java#L160-L167) and [View.enumValue](../src/main/java/net/vekn/vtes/views/View.java#L567-L576).
-   - Remove redundant duplicate aliases: `GameActionView.isComplete()`, `Value.descriptions()`, `TextFormatter.resolve(UUID)`, `TraceContext.debug(String)`, and unify `GameActionArgument.validate` vs. `isValid`.
+1. **Remove unused `with*` alias duplication in [CardBuilder.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/CardBuilder.java)** *(Completed)*
+   - Removed duplicate `withX(...)` aliases in favor of the canonical fluent methods (`id`, `name`, `discipline`, `disciplines`, `attributeEffect`, traits, etc.), trimming ~700 lines cleanly.
+2. **Decompose [View.java](../vtes-engine/src/main/java/net/vekn/vtes/views/View.java) via composition** *(Completed)*
+   - Extracted package-private collaborators `AttributeEffectPipeline` and `GameActionAssigner` owned by `View` via composition.
+3. **Deduplicate influence evaluators & redundant Master checks in [StandardGameActions.java](../vtes-engine/src/main/java/net/vekn/vtes/effects/StandardGameActions.java)**
+   - Extract `requireUncontrolledSubject(GameActionView)` shared by `influenceTo`, `influenceFrom`, and `influenceOut`.
+   - Remove redundant `.usable(inPhase(Phase.MASTER))` from `disciplineMaster` and `.master()` entries in [StandardCardsMasters.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsMasters.java) (`GameActionDefinitionBuilder.master()` already prepends `inPhase(Phase.MASTER)`).
+4. **Clean up [PlayerView.java](../vtes-engine/src/main/java/net/vekn/vtes/views/PlayerView.java)** *(Completed)*
+   - Replaced `com.google.common.base.Predicate` with `java.util.function.Predicate`.
+   - Imported `ArrayList`, `EnumMap`, `HashSet`, `Map`, `Set`, and `GameWindow` cleanly.
+   - Collapsed `fetchHand`/`fetchLibrary`/`fetchAshHeap`/`fetchCrypt` onto shared `fetchRegion(Region)`.
+   - Changed `victoryPoints()` from boxed `Integer` to primitive `int`.
+   - Removed the duplicate `drawCrypt()` alias.
+5. **Naming, Formatting & Tracing Hygiene (per [AGENTS.md](../AGENTS.md))** *(Mostly Completed)*
+   - *(Completed)* Removed `get` prefixes on enum accessors in [Title.java](../vtes-engine/src/main/java/net/vekn/vtes/enums/Title.java) (`displayName`, `votes`, `ballots`, `uniqueness`, `sect`) and [Clan.java](../vtes-engine/src/main/java/net/vekn/vtes/enums/Clan.java) (`displayName`), and renamed `Title.LIASON` -> `LIAISON` (plus web client scenario metadata).
+   - *(Completed)* Normalized `Attributes.ROUND` to `"round"` ([Attributes.java](../vtes-engine/src/main/java/net/vekn/vtes/views/Attributes.java)).
+   - *(Completed)* Fixed `String.format("Card '%s' not defined", id)` in [CardsRepository.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/CardsRepository.java).
+   - *(Completed)* Added missing `context.leave()` in `GameActionView.setState` and `AttributeEffectPipeline.evaluateEnum` (`View.enumValue`).
+   - *(Optional Follow-up)* Remove remaining minor aliases (`GameActionView.isComplete()`, `Value.descriptions()`, `TextFormatter.resolve(UUID)`, `TraceContext.debug(String)`).
 
 ---
 
@@ -52,8 +50,8 @@ Legacy `GameException` and `EntityException` have been removed cleanly in favor 
 
 1. **Fixed latent crash in [GameTextFormatter.java:11](../src/main/java/net/vekn/vtes/GameTextFormatter.java#L11)** *(Completed)*:
    - Updated from `.linkResolver(game::getEntity)` to `.linkResolver(game)` ([TextFormatter.java:327-336](../src/main/java/net/vekn/vtes/utils/TextFormatter.java#L327-L336)) so missing/deleted entity UUIDs resolve safely to `null` during `TraceContext` and `TextFormatter` interpolation instead of throwing `EngineNoSuchElementException`.
-2. **Remove silent no-op `.window(GameWindow)` stub**:
-   - Delete [GameActionDefinitionBuilder.window](../src/main/java/net/vekn/vtes/effects/GameActionDefinitionBuilder.java#L191-L194) and commented `actionWindow` (`L395`), since timing windows are modeled via `CardRequirements.inWindow(GameWindow)` in `.usable(...)`.
+2. **Remove silent no-op `.window(GameWindow)` stub** *(Completed)*:
+   - Deleted `GameActionDefinitionBuilder.window(GameWindow)` and updated remaining test call sites (`GameActionDefinitionTest`, `GameActionViewTest`).
 3. **Retire or Decide on Unused / Superseded Types** (zero production callers outside their own declarations):
    - **`ActionView` & `EntityType.ACTION`** ([ActionView.java](../src/main/java/net/vekn/vtes/views/ActionView.java), [EntityType.java:31](../src/main/java/net/vekn/vtes/enums/EntityType.java#L31)): **Retained.** Repurposed as the serialized ongoing minion action context created when a `GameActionType.ACTION` commits (`READY`), separate from the transient `GameActionView` play/cancel wrapper, as specified in [action-design.md](action-design.md).
    - **`Effect`, `GameOperation`, and `Game.applyOperation`** ([Effect.java](../src/main/java/net/vekn/vtes/effects/Effect.java), [GameOperation.java](../src/main/java/net/vekn/vtes/GameOperation.java), [Game.java:320](../src/main/java/net/vekn/vtes/Game.java#L320)): Unused across the engine. Recommended: remove unless intended for atomic reusable mutations.
@@ -95,7 +93,8 @@ Legacy `GameException` and `EntityException` have been removed cleanly in favor 
    - *Remaining*: Optional `GameEventHandler.handlePassCancelPriority` `TraceContext` migration.
 2. **Phase B — Core Gap Fixes & Readability Cleanup (≤ 10 files per batch)**:
    - *Completed*: Implemented `handleDrawToHandSize`, `StandardGameActions.DISCARD_CARD`, `View.canReceiveProvidedGameActions()` for active `PlayerView`, wired `GameMessageHandler.handleChooseGameAction`, fixed `GameView.openCancelWindow` (empty `cancelOrder()`), added recursive `View.burn()` / `View.burn(Region)` orchestration, and simplified `GameView.oustPlayer` and `GameEventHandler.handleBurnPermanent`.
-   - *Remaining*: Clean `PlayerView` & naming (`Title`/`Clan`/`Attributes.ROUND`/`CardsRepository`/`TraceContext.leave()`), decompose `View.java`, and trim dead stubs (`.window(...)`, `CardBuilder.with*`, redundant `.usable(inPhase(Phase.MASTER))`).
+   - *Completed (Readability & Cleanup)*: Decomposed `View.java` (`AttributeEffectPipeline`, `GameActionAssigner`), cleaned up `PlayerView`, normalized `Title`/`Clan`/`Attributes.ROUND`/`CardsRepository`/`TraceContext.leave()`, and trimmed `CardBuilder.with*` and `.window(...)`.
+   - *Remaining*: Optional deduplication of redundant `.usable(inPhase(Phase.MASTER))` / influence evaluators.
 3. **Phase C — Implement [triggers-design.md](triggers-design.md)** (Batches 1–3, fixing `GameView.nextTurn()` ordering and removing `// AGENT:` phase refills).
 4. **Phase D — Implement [possible-actions-and-mandatory-rules-design.md](possible-actions-and-mandatory-rules-design.md)** (Batches 1–3, including `PlayerView.possibleGameActions()`, NRA + `.bleedAction()`, per-action/combat/once-per-game tracking, and mandatory enforcement).
 5. **Phase E — Implement [action-design.md](action-design.md)** *(Completed)*: Implemented `ActionView` / `ActionEffectView` lifecycle, `ChooseGameAction.providerId` / `GameActionView.provider()` hand-card `AS_IS_PLAYED` handling, dedicated control messages/events (`DeclareBlock`, `CeaseBlock`, `DeclineBlocks`, `DeclareBlocked`, `PassActionImpulse`), strict impulse ping-pong, stealth/intercept & block-restriction `CardRequirements`, `ConditionalActionAttributeEffect` & *Deflection* target redirection, `ResolveActionEvent` outcome-scoped resolution, built-in `StandardGameActions` (`BLEED`, `HUNT`, `RESCUE`, `DIABLERIE`), and end-to-end verification (`357` passing tests).

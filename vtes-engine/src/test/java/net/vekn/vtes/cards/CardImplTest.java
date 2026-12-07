@@ -35,7 +35,7 @@ class CardImplTest {
     void shouldGatherAndFormatDisciplinesFromString() throws Exception {
         Card card = CardBuilder.create("1001")
                 .name("Test Vampire")
-                .withDisciplines("dom PRE for")
+                .disciplines("dom PRE for")
                 .build();
 
         String formatted = invokeStringMethod(card, "disciplineString");
@@ -53,9 +53,9 @@ class CardImplTest {
     void shouldGatherAndFormatDisciplinesFromIndividualCalls() throws Exception {
         Card card = CardBuilder.create("1002")
                 .name("Theo Bell")
-                .withDiscipline(Disciplines.CELERITY, DisciplineLevel.SUPERIOR)
-                .withDiscipline(Disciplines.DOMINATE, DisciplineLevel.INFERIOR)
-                .withDiscipline(Disciplines.POTENCE, DisciplineLevel.SUPERIOR)
+                .discipline(Disciplines.CELERITY, DisciplineLevel.SUPERIOR)
+                .discipline(Disciplines.DOMINATE, DisciplineLevel.INFERIOR)
+                .discipline(Disciplines.POTENCE, DisciplineLevel.SUPERIOR)
                 .build();
 
         String formatted = invokeStringMethod(card, "disciplineString");
@@ -66,8 +66,8 @@ class CardImplTest {
     void shouldOmitNoneLevelDisciplinesFromString() throws Exception {
         Card card = CardBuilder.create("1003")
                 .name("Vampire With None")
-                .withDiscipline(Disciplines.CELERITY, DisciplineLevel.NONE)
-                .withDiscipline(Disciplines.POTENCE, DisciplineLevel.INFERIOR)
+                .discipline(Disciplines.CELERITY, DisciplineLevel.NONE)
+                .discipline(Disciplines.POTENCE, DisciplineLevel.INFERIOR)
                 .build();
 
         String formatted = invokeStringMethod(card, "disciplineString");
@@ -91,7 +91,7 @@ class CardImplTest {
     void shouldSupportVirtuesAndBloodSorcery() throws Exception {
         Card card = CardBuilder.create("1005")
                 .name("Special Card")
-                .withDisciplines("fli STR viz DEF")
+                .disciplines("fli STR viz DEF")
                 .build();
 
         String formatted = invokeStringMethod(card, "disciplineString");

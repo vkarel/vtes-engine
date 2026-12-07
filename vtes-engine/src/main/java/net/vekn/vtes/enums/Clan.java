@@ -92,7 +92,7 @@ public enum Clan {
      *
      * @return clan display name
      */
-    public String getDisplayName() {
+    public String displayName() {
         return displayName;
     }
 

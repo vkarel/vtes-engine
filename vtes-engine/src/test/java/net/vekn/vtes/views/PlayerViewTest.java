@@ -222,9 +222,9 @@ class PlayerViewTest {
         assertThat(player.uncontrolled()).hasSize(1);
         assertThat(player.uncontrolled().getFirst().id()).isEqualTo(drawnCard.id());
 
-        // Draw a second crypt card using drawCrypt() alias
+        // Draw a second crypt card
         CardView expectedSecondCard = player.crypt().getFirst();
-        var secondDrawnOpt = player.drawCrypt();
+        var secondDrawnOpt = player.drawCryptCard();
 
         assertThat(secondDrawnOpt).isPresent();
         CardView secondDrawn = secondDrawnOpt.get();

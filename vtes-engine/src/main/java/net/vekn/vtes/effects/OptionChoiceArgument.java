@@ -62,7 +62,7 @@ public final class OptionChoiceArgument implements GameActionArgument {
      */
     public static OptionChoiceArgument clan(String name) {
         List<ArgumentPromptSpec.OptionItem> allClans = Arrays.stream(Clan.values())
-                .map(c -> new ArgumentPromptSpec.OptionItem(c.name(), c.getDisplayName()))
+                .map(c -> new ArgumentPromptSpec.OptionItem(c.name(), c.displayName()))
                 .toList();
         return builder(name, ArgumentPromptSpec.OptionDomain.CLAN)
                 .options(allClans)
@@ -87,7 +87,7 @@ public final class OptionChoiceArgument implements GameActionArgument {
                     }
                     return clans.stream()
                             .distinct()
-                            .map(c -> new ArgumentPromptSpec.OptionItem(c.name(), c.getDisplayName()))
+                            .map(c -> new ArgumentPromptSpec.OptionItem(c.name(), c.displayName()))
                             .toList();
                 })
                 .build();

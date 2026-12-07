@@ -31,7 +31,7 @@ export const TITLE_OPTIONS = [
   'JUSTICAR',
   'INNER_CIRCLE',
   'REGENT',
-  'LIASON',
+  'LIAISON',
   'PRISCUS',
   'MAGAJI',
   'VOTES_1',

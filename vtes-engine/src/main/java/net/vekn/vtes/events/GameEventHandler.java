@@ -224,11 +224,11 @@ public class GameEventHandler {
             }
             net.vekn.vtes.enums.Title title = view.optionalEnum(Attributes.TITLE, net.vekn.vtes.enums.Title.class,
                     null);
-            if (title == null || title.getSect() == net.vekn.vtes.enums.Sect.INDEPENDENT) {
+            if (title == null || title.sect() == net.vekn.vtes.enums.Sect.INDEPENDENT) {
                 continue;
             }
             net.vekn.vtes.enums.Sect sect = view.enumValue(Attributes.SECT, net.vekn.vtes.enums.Sect.class).value();
-            if (sect != null && title.getSect() != sect) {
+            if (sect != null && title.sect() != sect) {
                 view.set(Attributes.TITLE, (String) null);
                 view.set(Attributes.CITY, (String) null);
             }

@@ -659,7 +659,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
 
     /**
      * Checks whether the title held by {@code enteringOrTitledView} is contested according to its
-     * {@link Title#getUniqueness()} rule ({@code PER_CITY}, {@code PER_CLAN}, {@code UNIQUE}, or
+     * {@link Title#uniqueness()} rule ({@code PER_CITY}, {@code PER_CLAN}, {@code UNIQUE}, or
      * {@code NON_UNIQUE}). Contested vampires cannot contest titles.
      *
      * @param enteringOrTitledView the titled minion view to check
@@ -690,7 +690,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
 
     /**
      * Checks whether a title is currently held by two or more in-play, uncontested minions under
-     * its {@link Title#getUniqueness()} rule, setting {@link Attributes#CONTESTED_TITLE} to
+     * its {@link Title#uniqueness()} rule, setting {@link Attributes#CONTESTED_TITLE} to
      * {@code true} on all holders when contested. Does not clear {@code CONTESTED_TITLE} when
      * fewer than two holders remain; the last remaining contender regains full title benefits
      * during its controller's next unlock phase.
@@ -701,7 +701,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @return {@code true} if the title is contested by 2+ holders; {@code false} otherwise
      */
     public boolean checkTitleContest(Title title, String city, String clan) {
-        if (title == null || title.getUniqueness() == TitleUniqueness.NON_UNIQUE) {
+        if (title == null || title.uniqueness() == TitleUniqueness.NON_UNIQUE) {
             return false;
         }
         List<View> holders = titleHolders(title, city, clan);
@@ -728,7 +728,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             return false;
         }
         Title title = vampire.enumValue(Attributes.TITLE, Title.class, null).value();
-        if (title == null || title.getUniqueness() == TitleUniqueness.NON_UNIQUE) {
+        if (title == null || title.uniqueness() == TitleUniqueness.NON_UNIQUE) {
             return false;
         }
         String city = resolveTitleCity(vampire);
@@ -738,7 +738,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     }
 
     private List<View> titleHolders(Title title, String city, String clan) {
-        TitleUniqueness uniqueness = title.getUniqueness();
+        TitleUniqueness uniqueness = title.uniqueness();
         if (uniqueness == TitleUniqueness.NON_UNIQUE) {
             return List.of();
         }

@@ -141,7 +141,6 @@ class GameActionViewTest {
                 game = createTestGame(
                                 GameActionDefinitionBuilder.create("directed_assault")
                                                 .name("Directed Assault")
-                                                .window(GameWindow.MINION_PHASE_ACTION)
                                                 .argument(Attributes.TARGET_PLAYER, view -> {
                                                 })
                                                 .argument(Attributes.TARGET_MINION, view -> {
@@ -150,7 +149,6 @@ class GameActionViewTest {
                                 GameActionDefinitionBuilder.create("hunt")
                                                 .name("Hunt")
                                                 .use()
-                                                .window(GameWindow.MINION_PHASE_ACTION)
                                                 .build(),
                                 GameActionDefinitionBuilder.create("validated_action")
                                                 .name("Validated Action")
@@ -162,32 +160,26 @@ class GameActionViewTest {
                                 GameActionDefinitionBuilder.create("bleed_action")
                                                 .name("Bleed")
                                                 .action()
-                                                .window(GameWindow.MINION_PHASE_ACTION)
                                                 .build(),
                                 GameActionDefinitionBuilder.create("use_equipment")
                                                 .name("Use Equipment")
                                                 .use()
-                                                .window(GameWindow.MINION_PHASE_ACTION)
                                                 .argument(Attributes.TARGET_MINION, view -> {
                                                 })
                                                 .build(),
                                 GameActionDefinitionBuilder.create("main_action")
                                                 .name("Main Action")
                                                 .action()
-                                                .window(GameWindow.MINION_PHASE_ACTION)
                                                 .build(),
                                 GameActionDefinitionBuilder.create("direct_intervention")
                                                 .name("Direct Intervention")
                                                 .event()
-                                                .window(GameWindow.CANCEL_WINDOW)
                                                 .build(),
                                 GameActionDefinitionBuilder.create("action_a")
                                                 .action()
-                                                .window(GameWindow.MINION_PHASE_ACTION)
                                                 .build(),
                                 GameActionDefinitionBuilder.create("cancel_b")
                                                 .event()
-                                                .window(GameWindow.CANCEL_WINDOW)
                                                 .build());
 
                 gameView = game.getView(gameId, GameView.class);

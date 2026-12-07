@@ -198,12 +198,12 @@ public class GameActionView extends View {
      * @throws EngineInvalidArgumentException if {@code state} is null
      */
     public void setState(GameActionState state) {
-        TraceContext.of(this, "setState")
+        TraceContext context = TraceContext.of(this, "setState")
                 .argument("state", state)
                 .requireNonNull(state, "GameActionState is null")
                 .enter();
         set(Attributes.ACTION_STATE, state);
-
+        context.leave();
     }
 
     /**

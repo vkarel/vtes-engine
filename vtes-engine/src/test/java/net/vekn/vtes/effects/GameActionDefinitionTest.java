@@ -16,7 +16,6 @@ import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.model.Entity;
@@ -113,7 +112,6 @@ class GameActionDefinitionTest {
                 GameActionDefinition def = GameActionDefinitionBuilder.create("bleed_action")
                                 .name("Bleed")
                                 .action()
-                                .window(GameWindow.MINION_PHASE_ACTION)
                                 .argument(Attributes.TARGET_PLAYER, view -> {
                                 })
                                 .assignable((g, subject) -> subject != null && subject.type() == EntityType.GAME_ACTION)

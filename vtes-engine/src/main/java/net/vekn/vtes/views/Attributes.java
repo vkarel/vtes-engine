@@ -56,7 +56,7 @@ public interface Attributes {
 
     // Game attributes
     /** Attribute key for the current round number. */
-    String ROUND = "ROUND";
+    String ROUND = "round";
     /** Attribute key for the currently active player UUID. */
     String ACTIVE_PLAYER = "activePlayer";
     /** Attribute key for the current turn phase. */
