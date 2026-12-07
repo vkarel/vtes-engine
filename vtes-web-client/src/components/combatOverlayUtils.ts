@@ -5,6 +5,7 @@ import type {
   ClientChooseAction,
   ClientCombat,
   ClientCombatEffect,
+  ClientCombatLogEntry,
   ClientCombatPrompt,
   ClientEntity,
   KrcgCard,
@@ -253,4 +254,71 @@ export function buildCombatantActions(params: {
   });
 
   return items;
+}
+
+export type CombatLogSide = 'acting' | 'defending' | 'neutral';
+
+/**
+ * Classifies a {@link ClientCombatLogEntry} as belonging to the acting combatant (left column),
+ * defending combatant (right column), or neutral/shared combat transition (centered).
+ */
+export function resolveCombatLogSide(
+  entry: ClientCombatLogEntry,
+  combat: Pick<ClientCombat, 'actingMinionId' | 'defendingMinionId'>,
+): CombatLogSide {
+  if (!entry.actorMinionId) {
+    return 'neutral';
+  }
+  if (entry.actorMinionId === combat.actingMinionId) {
+    return 'acting';
+  }
+  if (entry.actorMinionId === combat.defendingMinionId) {
+    return 'defending';
+  }
+  return 'neutral';
+}
+
+export interface CombatantEffectEntry {
+  id: string;
+  label: string;
+  card: KrcgCard | null;
+  sourceEntityId: string | null;
+  effectLevel: string | null;
+  duration: string;
+  usesRemaining: number;
+  status: 'ongoing' | 'available' | 'used';
+}
+
+/**
+ * Collects every combat effect attached for {@code minionId} (ongoing unlimited effects,
+ * unused limited effects, and already-consumed effects) so each combatant's side column displays
+ * the complete record of cards and effects active or used by that minion.
+ */
+export function buildCombatantEffects(
+  minionId: string,
+  combat: ClientCombat,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+): CombatantEffectEntry[] {
+  return (combat.effects ?? [])
+    .filter((eff) => eff.subjectId === minionId)
+    .sort((a, b) => a.index - b.index)
+    .map((eff) => {
+      const sourceEntity = eff.sourceCardId ? (entitiesById[eff.sourceCardId] ?? null) : null;
+      const cardId = eff.cardId ?? sourceEntity?.cardId ?? null;
+      const card = cardId ? (cardsById[cardId] ?? null) : null;
+      const label = resolveEffectName(eff, entitiesById, cardsById);
+      const status: CombatantEffectEntry['status'] =
+        eff.usesRemaining < 0 ? 'ongoing' : eff.usesRemaining > 0 ? 'available' : 'used';
+      return {
+        id: eff.id,
+        label,
+        card,
+        sourceEntityId: sourceEntity?.id ?? null,
+        effectLevel: eff.effectLevel ?? null,
+        duration: eff.duration,
+        usesRemaining: eff.usesRemaining,
+        status,
+      };
+    });
 }

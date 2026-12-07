@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import i18n from '../i18n';
 import type { ClientCombat, ClientCombatPrompt, ClientEntity, KrcgCard } from '../types/protocol';
-import { buildCombatantActions, resolveCombatantVitals } from './combatOverlayUtils';
+import {
+  buildCombatantActions,
+  buildCombatantEffects,
+  resolveCombatantVitals,
+  resolveCombatLogSide,
+} from './combatOverlayUtils';
 
 const COMBAT: ClientCombat = {
   id: 'c1',
@@ -135,5 +140,66 @@ describe('resolveCombatantVitals', () => {
       }),
     ).toBeNull();
     expect(resolveCombatantVitals(null)).toBeNull();
+  });
+});
+
+describe('combat side alignment and per-minion effects', () => {
+  it('aligns combat log entries to acting, defending, or neutral side by actorMinionId', () => {
+    expect(
+      resolveCombatLogSide(
+        { round: 1, step: 'BEFORE_STRIKES', kind: 'CARD', actorMinionId: 'm1', message: 'Torn Signpost [POT]' },
+        COMBAT,
+      ),
+    ).toBe('acting');
+    expect(
+      resolveCombatLogSide(
+        { round: 1, step: 'CHOOSE_STRIKES', kind: 'STRIKE', actorMinionId: 'm2', message: '.44 Magnum' },
+        COMBAT,
+      ),
+    ).toBe('defending');
+    expect(
+      resolveCombatLogSide(
+        { round: 1, step: 'END_OF_ROUND', kind: 'ROUND', actorMinionId: null, message: 'End of round 1' },
+        COMBAT,
+      ),
+    ).toBe('neutral');
+  });
+
+  it('collects ongoing, available, and used combat effects per minion in play order', () => {
+    const combatWithOngoing: ClientCombat = {
+      ...COMBAT,
+      effects: [
+        ...(COMBAT.effects ?? []),
+        {
+          id: 'eff-ongoing',
+          definitionId: '100777',
+          duration: 'ROUND',
+          index: 2,
+          usesRemaining: -1,
+          subjectId: 'm1',
+          cardId: '100777',
+          effectLevel: 'superior',
+        },
+        {
+          id: 'eff-def',
+          definitionId: '100999',
+          duration: 'COMBAT',
+          index: 0,
+          usesRemaining: 1,
+          subjectId: 'm2',
+          cardId: '100999',
+        },
+      ],
+    };
+
+    const m1Effects = buildCombatantEffects('m1', combatWithOngoing, ENTITIES, CARDS);
+    expect(m1Effects.map((e) => `${e.label}:${e.status}`)).toEqual([
+      'Immortal Grapple:available',
+      'Used Effect:used',
+      'Torn Signpost:ongoing',
+    ]);
+
+    const m2Effects = buildCombatantEffects('m2', combatWithOngoing, ENTITIES, CARDS);
+    expect(m2Effects.map((e) => `${e.label}:${e.status}`)).toEqual(['Immortal Grapple:available']);
   });
 });

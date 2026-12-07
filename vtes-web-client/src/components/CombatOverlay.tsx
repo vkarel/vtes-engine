@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAppDispatch, useAppSelector } from '../store';
@@ -13,7 +14,15 @@ import type {
   ClientPlayer,
   KrcgCard,
 } from '../types/protocol';
-import { buildCombatantActions, resolveCombatantVitals } from './combatOverlayUtils';
+import { splitLabelDisciplineTokens } from './ActionLogTree';
+import { formatPlayModeBadge } from './cardInteractionUtils';
+import {
+  buildCombatantActions,
+  buildCombatantEffects,
+  resolveCombatantVitals,
+  resolveCombatLogSide,
+  type CombatantEffectEntry,
+} from './combatOverlayUtils';
 import { formatStrikeOptionLabel, resolveCombatSourceName } from './combatPromptUtils';
 
 export interface CombatOverlayProps {
@@ -72,6 +81,11 @@ export function CombatOverlay({
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
+  const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
+
+  const markIconFailed = (url: string) => {
+    setFailedIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  };
 
   const gameId = game?.id ?? null;
   const actingPlayerName = resolvePlayerName(combat.actingPlayerId, playersById);
@@ -112,7 +126,7 @@ export function CombatOverlay({
     entitiesById,
     cardsById,
     t,
-  });
+  }).filter((item) => item.usable);
   const defendingActions = buildCombatantActions({
     minionId: combat.defendingMinionId,
     gameId,
@@ -122,9 +136,22 @@ export function CombatOverlay({
     entitiesById,
     cardsById,
     t,
-  });
+  }).filter((item) => item.usable);
+  const actingEffects = buildCombatantEffects(
+    combat.actingMinionId,
+    combat,
+    entitiesById,
+    cardsById,
+  );
+  const defendingEffects = buildCombatantEffects(
+    combat.defendingMinionId,
+    combat,
+    entitiesById,
+    cardsById,
+  );
 
   const renderCombatantColumn = (params: {
+    side: 'acting' | 'defending';
     sideLabel: string;
     minionId: string;
     resolved: { entity: ClientEntity | null; card: KrcgCard | null; label: string | null };
@@ -133,8 +160,10 @@ export function CombatOverlay({
     strikeLabel: string | null;
     sidePackets: ClientDamagePacket[];
     actions: ReturnType<typeof buildCombatantActions>;
+    effects: CombatantEffectEntry[];
   }) => {
     const {
+      side,
       sideLabel,
       minionId,
       resolved,
@@ -143,13 +172,14 @@ export function CombatOverlay({
       strikeLabel,
       sidePackets,
       actions,
+      effects,
     } = params;
     const url = resolveEntityCardImageUrl(resolved.entity, resolved.card) ?? resolved.card?.url ?? null;
     const selected = selectedEntityId === minionId;
     const vitals = resolveCombatantVitals(resolved.entity);
 
     return (
-      <div className="combat-side-column">
+      <div className={`combat-side-column is-${side}`}>
         <div className="overlay-side-title">{sideLabel}</div>
         <div className="combat-card-stage">
           {url && (
@@ -208,34 +238,96 @@ export function CombatOverlay({
         )}
 
         <div className="combat-effects-section">
-          <div className="combat-effects-title">{t('contextOverlay.combat.effectsAndActions')}</div>
-          {actions.length > 0 ? (
-            <div className="combat-action-list">
-              {actions.map((item) =>
-                item.usable && item.command ? (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className="combat-action-btn is-usable"
-                    onClick={() => {
-                      if (item.command) {
-                        dispatch(sendGameMessage(item.command));
+          <div className="combat-effects-title">{t('contextOverlay.combat.activeEffects')}</div>
+          {effects.length > 0 ? (
+            <div className="combat-effect-list">
+              {effects.map((eff) => {
+                const modeBadge = formatPlayModeBadge(eff.effectLevel);
+                const thumbUrl = eff.card?.url && !failedIconUrls[eff.card.url] ? eff.card.url : null;
+                const statusLabel =
+                  eff.status === 'ongoing'
+                    ? t('contextOverlay.combat.statusOngoing')
+                    : eff.status === 'used'
+                      ? t('contextOverlay.combat.statusUsed')
+                      : t('contextOverlay.combat.usesLeft', { count: eff.usesRemaining });
+                return (
+                  <div
+                    key={eff.id}
+                    className={`combat-effect-card is-${eff.status}`}
+                    onMouseEnter={() => {
+                      if (eff.sourceEntityId) {
+                        onHoverEntity(eff.sourceEntityId);
+                      }
+                    }}
+                    onMouseLeave={() => {
+                      if (eff.sourceEntityId) {
+                        onHoverEntity(null);
                       }
                     }}
                   >
-                    <span>{item.label}</span>
-                    {item.detail && <span className="combat-action-detail">{item.detail}</span>}
-                  </button>
-                ) : (
-                  <div key={item.key} className="combat-action-btn is-passive">
-                    <span>{item.label}</span>
-                    {item.detail && <span className="combat-action-detail">{item.detail}</span>}
+                    {thumbUrl && (
+                      <img
+                        className="action-log-card-thumb"
+                        src={thumbUrl}
+                        alt={eff.label}
+                        onError={() => markIconFailed(thumbUrl)}
+                      />
+                    )}
+                    <div className="combat-effect-body">
+                      <div className="overlay-card-title-row">
+                        <span className="combat-effect-name">{eff.label}</span>
+                        {modeBadge && (
+                          <span
+                            className={`entity-stat-pill${
+                              modeBadge.level === 'superior'
+                                ? ' is-mode-sup'
+                                : modeBadge.level === 'inferior'
+                                  ? ' is-mode-inf'
+                                  : ''
+                            }`}
+                          >
+                            {modeBadge.label}
+                          </span>
+                        )}
+                      </div>
+                      <div className="combat-effect-meta">
+                        <span>{eff.duration}</span>
+                        <span className={`combat-effect-status is-${eff.status}`}>
+                          {statusLabel}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                ),
-              )}
+                );
+              })}
             </div>
           ) : (
-            <div className="muted">{t('contextOverlay.combat.noEffects')}</div>
+            <div className="muted">{t('contextOverlay.combat.noActiveEffects')}</div>
+          )}
+        </div>
+
+        <div className="combat-effects-section">
+          <div className="combat-effects-title">{t('contextOverlay.combat.availableActions')}</div>
+          {actions.length > 0 ? (
+            <div className="combat-action-list">
+              {actions.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className="combat-action-btn is-usable"
+                  onClick={() => {
+                    if (item.command) {
+                      dispatch(sendGameMessage(item.command));
+                    }
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {item.detail && <span className="combat-action-detail">{item.detail}</span>}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="muted">{t('contextOverlay.combat.noAvailableActions')}</div>
           )}
         </div>
       </div>
@@ -284,6 +376,7 @@ export function CombatOverlay({
       {!collapsed && (
         <div className="combat-overlay-grid">
           {renderCombatantColumn({
+            side: 'acting',
             sideLabel: t('contextOverlay.combat.actingSide', {
               player: actingPlayerName ?? t('contextOverlay.unknown'),
             }),
@@ -294,20 +387,68 @@ export function CombatOverlay({
             strikeLabel: actingStrike,
             sidePackets: actingPackets,
             actions: actingActions,
+            effects: actingEffects,
           })}
 
           <div className="combat-log-column">
             <div className="overlay-side-title">{t('contextOverlay.combat.logTitle')}</div>
             {logEntries.length > 0 ? (
               <ul className="combat-log-list">
-                {logEntries.map((entry, idx) => (
-                  <li key={`${entry.round}-${entry.kind}-${idx}`} className="combat-log-item">
-                    <span className={`combat-log-badge kind-${entry.kind.toLowerCase()}`}>
-                      R{entry.round} · {entry.kind}
-                    </span>
-                    <span className="combat-log-message">{entry.message}</span>
-                  </li>
-                ))}
+                {logEntries.map((entry, idx) => {
+                  const side = resolveCombatLogSide(entry, combat);
+                  const actorLabel =
+                    side === 'acting'
+                      ? (actingMinion.label ?? t('contextOverlay.combat.actingCombatant'))
+                      : side === 'defending'
+                        ? (defendingMinion.label ?? t('contextOverlay.combat.defendingCombatant'))
+                        : entry.actorMinionId
+                          ? resolveEntityCard(entry.actorMinionId, entitiesById, cardsById).label
+                          : null;
+                  const msgParts = splitLabelDisciplineTokens(entry.message);
+                  const usableDiscIcons = msgParts.disciplines.filter(
+                    (d) => !failedIconUrls[d.url],
+                  );
+                  return (
+                    <li
+                      key={`${entry.round}-${entry.kind}-${idx}`}
+                      className={`combat-log-item is-${side}`}
+                    >
+                      <div className="combat-log-item-header">
+                        <span className={`combat-log-badge kind-${entry.kind.toLowerCase()}`}>
+                          R{entry.round} · {entry.kind}
+                        </span>
+                        {actorLabel && <span className="combat-log-actor">{actorLabel}</span>}
+                      </div>
+                      <div className="combat-log-message-row">
+                        <span className="combat-log-message">
+                          {usableDiscIcons.length > 0 ? msgParts.text : entry.message}
+                        </span>
+                        {usableDiscIcons.length > 0 && (
+                          <span className="action-log-disc-group">
+                            {usableDiscIcons.map((disc, dIdx) => (
+                              <span
+                                key={`${idx}-d-${disc.code}-${dIdx}`}
+                                className="action-log-disc-chip"
+                                title={`${disc.name} (${disc.level === 'SUPERIOR' ? 'Superior' : 'Inferior'})`}
+                              >
+                                <img
+                                  className="action-log-disc-icon"
+                                  src={disc.url}
+                                  alt={
+                                    disc.level === 'SUPERIOR'
+                                      ? disc.code.toUpperCase()
+                                      : disc.code
+                                  }
+                                  onError={() => markIconFailed(disc.url)}
+                                />
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <div className="muted">{t('contextOverlay.combat.noLogEntries')}</div>
@@ -315,6 +456,7 @@ export function CombatOverlay({
           </div>
 
           {renderCombatantColumn({
+            side: 'defending',
             sideLabel: t('contextOverlay.combat.defendingSide', {
               player: defendingPlayerName ?? t('contextOverlay.unknown'),
             }),
@@ -325,6 +467,7 @@ export function CombatOverlay({
             strikeLabel: defendingStrike,
             sidePackets: defendingPackets,
             actions: defendingActions,
+            effects: defendingEffects,
           })}
         </div>
       )}

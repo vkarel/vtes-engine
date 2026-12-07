@@ -330,6 +330,13 @@
       "incomingDamage": "Incoming #{{packetId}}: {{remaining}}/{{initial}} {{damageType}}",
       "effectsAndActions": "Effects & Actions",
       "noEffects": "No unused combat effects or actions",
+      "activeEffects": "Cards & Effects",
+      "noActiveEffects": "No cards or effects played yet",
+      "availableActions": "Available Actions",
+      "noAvailableActions": "No actions available right now",
+      "statusOngoing": "Active",
+      "statusUsed": "Used",
+      "usesLeft": "{{count}} left",
       "logTitle": "Combat Log",
       "noLogEntries": "No combat events yet"
     }

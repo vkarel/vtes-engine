@@ -1995,9 +1995,15 @@ button:disabled {
 
 .combat-overlay-grid {
   display: grid;
-  grid-template-columns: 1fr 1.15fr 1fr;
+  grid-template-columns: 1fr 1.25fr 1fr;
   gap: 10px;
   align-items: start;
+}
+
+@media (max-width: 820px) {
+  .combat-overlay-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .combat-side-column {
@@ -2008,6 +2014,14 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.combat-side-column.is-acting {
+  border-top: 2px solid #d4a84f;
+}
+
+.combat-side-column.is-defending {
+  border-top: 2px solid #e05a72;
 }
 
 .combat-card-stage {
@@ -2087,6 +2101,67 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.combat-effect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.combat-effect-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #1c1626;
+  border: 1px solid #382c4a;
+}
+
+.combat-effect-card.is-used {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+.combat-effect-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.combat-effect-name {
+  font-size: 0.8438rem;
+  font-weight: 600;
+  color: #f0e8fa;
+}
+
+.combat-effect-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: #a899bd;
+}
+
+.combat-effect-status {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.combat-effect-status.is-ongoing,
+.combat-effect-status.is-available {
+  background: #1c3329;
+  color: #9de8b2;
+}
+
+.combat-effect-status.is-used {
+  background: #2c2338;
+  color: #b7a8c9;
 }
 
 .combat-action-btn {
@@ -2189,7 +2264,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 300px;
+  max-height: 360px;
   overflow-y: auto;
 }
 
@@ -2199,24 +2274,92 @@ button:disabled {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .combat-log-item {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px 6px;
-  border-radius: 4px;
+  padding: 5px 8px;
+  border-radius: 5px;
   background: #1c1626;
   border: 1px solid #2e243e;
   font-size: 0.8438rem;
+  max-width: 90%;
+}
+
+.combat-log-item.is-acting {
+  align-self: flex-start;
+  text-align: left;
+  border-left: 3px solid #d4a84f;
+  background: rgba(45, 34, 20, 0.55);
+}
+
+.combat-log-item.is-defending {
+  align-self: flex-end;
+  text-align: right;
+  border-right: 3px solid #e05a72;
+  background: rgba(54, 21, 33, 0.55);
+}
+
+.combat-log-item.is-neutral {
+  align-self: stretch;
+  max-width: 100%;
+  text-align: center;
+  background: #181322;
+  border-color: #352a45;
+}
+
+.combat-log-item-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.combat-log-item.is-defending .combat-log-item-header {
+  justify-content: flex-end;
+  flex-direction: row-reverse;
+}
+
+.combat-log-item.is-neutral .combat-log-item-header {
+  justify-content: center;
+}
+
+.combat-log-actor {
+  font-size: 0.7813rem;
+  font-weight: 700;
+  color: #e8e1f0;
+}
+
+.combat-log-message-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.combat-log-item.is-defending .combat-log-message-row {
+  justify-content: flex-end;
+}
+
+.combat-log-item.is-neutral .combat-log-message-row {
+  justify-content: center;
 }
 
 .combat-log-badge {
   font-size: 0.75rem;
   font-weight: 700;
   color: #b8a8cf;
+}
+
+.combat-log-badge.kind-card {
+  color: #d9b8ff;
+}
+
+.combat-log-badge.kind-strike {
+  color: #fde68a;
 }
 
 .combat-log-badge.kind-damage,

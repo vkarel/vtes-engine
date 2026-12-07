@@ -1274,6 +1274,29 @@ public class GameActionDefinitionBuilder {
                     Optional<CombatView> combatOpt = game.view().currentCombat();
                     if (combatOpt.isPresent()) {
                         CombatView combat = combatOpt.get();
+                        String playedName = actionCardId
+                                .map(cid -> {
+                                    try {
+                                        return game.cards().byId(cid).name();
+                                    } catch (RuntimeException ignored) {
+                                        return actionName;
+                                    }
+                                })
+                                .orElse(actionName);
+                        List<String> playedDiscs = actionView.effectDisciplines();
+                        if (playedDiscs.isEmpty()) {
+                            playedDiscs = resolvedDisciplines;
+                        }
+                        String modeSuffix = !playedDiscs.isEmpty()
+                                ? " " + playedDiscs.stream()
+                                        .map(d -> "[" + d + "]")
+                                        .collect(java.util.stream.Collectors.joining())
+                                : actionView.effectLevel().map(lvl -> " (" + lvl + ")").orElse("");
+                        String descSuffix = resolvedDescription != null && !resolvedDescription.isBlank()
+                                ? " — " + resolvedDescription
+                                : "";
+                        combat.recordCombatLog("CARD", actionView.subjectId().orElse(null),
+                                playedName + modeSuffix + descSuffix);
                         if (actionEvaluator != null) {
                             actionEvaluator.accept(game, actionView);
                         }

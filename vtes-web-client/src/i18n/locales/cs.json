@@ -330,6 +330,13 @@
       "incomingDamage": "Příchozí #{{packetId}}: {{remaining}}/{{initial}} {{damageType}}",
       "effectsAndActions": "Efekty a akce",
       "noEffects": "Žádné nepoužité bojové efekty nebo akce",
+      "activeEffects": "Karty a efekty",
+      "noActiveEffects": "Zatím bez zahraných karet či efektů",
+      "availableActions": "Dostupné akce",
+      "noAvailableActions": "Momentálně žádné dostupné akce",
+      "statusOngoing": "Aktivní",
+      "statusUsed": "Použito",
+      "usesLeft": "Zbývá {{count}}",
       "logTitle": "Průběh boje",
       "noLogEntries": "Zatím žádné bojové události"
     }

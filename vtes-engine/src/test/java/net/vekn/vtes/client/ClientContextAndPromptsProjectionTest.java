@@ -569,6 +569,13 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(aliceChoose.game().impulsePlayerId()).isEqualTo(t.alice().id());
         assertThat(aliceChoose.combat().step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
         assertThat(aliceChoose.combat().actingStrength()).isEqualTo(3);
+        assertThat(aliceChoose.combat().combatLog())
+                .anySatisfy(entry -> {
+                    assertThat(entry.kind()).isEqualTo("CARD");
+                    assertThat(entry.actorMinionId()).isEqualTo(actor.id());
+                    assertThat(entry.message()).contains("Torn Signpost");
+                    assertThat(entry.message()).contains("[POT]");
+                });
         assertThat(aliceChoose.prompts().combatPrompt().canPassImpulse()).isFalse();
         assertThat(aliceChoose.prompts().combatPrompt().strikeOptions())
                 .extracting(ClientStrikeOption::kind)
