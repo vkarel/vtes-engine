@@ -291,6 +291,25 @@ public final class VampireSpecialRules {
                     })
                     .count();
         }
+        // Martin Franckel (200943): -1 bleed when bleeding a Methuselah controlling neither ready Tremere nor ready Tremere antitribu
+        if ("200943".equals(actorCardId) && game.views().noneMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && (CardRequirements.hasClan("Tremere").test(game, v)
+                                || CardRequirements.hasClan("Tremere antitribu").test(game, v)))) {
+            delta -= 1;
+        }
+        // Sir Ralph Hamilton (201291): Ministries get +1 bleed when bleeding Ralph's controller
+        if (CardRequirements.hasClan("Ministry").test(game, actingMinion)) {
+            delta += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "201291".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
         return delta;
     }
 
@@ -441,6 +460,12 @@ public final class VampireSpecialRules {
                 delta += 1;
             }
         }
+        // Sébastien Goulet (ADV) (201258): +1 stealth on recruit and employ actions
+        if (!actingMinion.isContested()
+                && "201258".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && (action.actionKind() == ActionKind.RECRUIT || action.actionKind() == ActionKind.EMPLOY)) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -451,7 +476,7 @@ public final class VampireSpecialRules {
                 .orElse(null);
     }
 
-    private static boolean actionRequiresDiscipline(Game game, ActionView action, String disciplineKey) {
+    static boolean actionRequiresDiscipline(Game game, ActionView action, String disciplineKey) {
         String used = action.optionalString(Attributes.ACTION_DISCIPLINES_USED).orElse("");
         if (!used.isBlank()) {
             for (String token : used.split(",")) {
@@ -625,6 +650,9 @@ public final class VampireSpecialRules {
                         .isPresent();
                 yield directedAtControlledRavnos ? 1 : 0;
             }
+            // Teresita, The Godmother (201354): +1 intercept against Camarilla vampires
+            case "201354" -> (actor != null && CardRequirements.isVampire().test(game, actor)
+                    && CardRequirements.hasSect(Sect.CAMARILLA).test(game, actor)) ? 1 : 0;
             default -> 0;
         };
     }
@@ -1518,8 +1546,34 @@ public final class VampireSpecialRules {
     public static void onPermanentBurning(Game game, View permanent, Region targetRegion) {
         if (game == null || permanent == null
                 || (targetRegion != Region.ASH_HEAP && targetRegion != Region.REMOVED)
-                || !CardRequirements.isVampire().test(game, permanent)
-                || permanent.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+                || !CardRequirements.isVampire().test(game, permanent)) {
+            return;
+        }
+        // Mina Grotius (200992): whenever a vampire controlled by your predator or prey is burned, Mina gains 3 blood
+        UUID victimCtrl = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (victimCtrl != null) {
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> !v.id().equals(permanent.id()))
+                    .filter(v -> "200992".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> {
+                        UUID minaCtrl = v.optionalId(Attributes.CONTROLLER).orElse(null);
+                        if (minaCtrl == null || minaCtrl.equals(victimCtrl)) {
+                            return false;
+                        }
+                        PlayerView mp = game.view().player(minaCtrl);
+                        if (mp == null || mp.isOusted()) {
+                            return false;
+                        }
+                        boolean isPrey = mp.prey() != null && victimCtrl.equals(mp.prey().id());
+                        boolean isPred = mp.predator() != null && victimCtrl.equals(mp.predator().id());
+                        return isPrey || isPred;
+                    })
+                    .toList()
+                    .forEach(mina -> StandardGameActions.gainBloodCapped(mina, 3));
+        }
+        if (permanent.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             return;
         }
         Title title = permanent.enumValue(Attributes.TITLE, Title.class, null).value();
@@ -2154,6 +2208,16 @@ public final class VampireSpecialRules {
         if ("201301".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null))
                 && victimCapacity > diablerist.integerValue(Attributes.CAPACITY, 0).value()) {
             diablerist.set(Attributes.SMUDGE_DIABLERIE_BONUS, true);
+        }
+        // Sandra White (201232): if Sandra diablerizes an older vampire, that vampire's controller burns 1 pool
+        if (game != null
+                && victim != null
+                && "201232".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null))
+                && victimCapacity > diablerist.integerValue(Attributes.CAPACITY, 0).value()) {
+            victim.optionalId(Attributes.CONTROLLER)
+                    .or(() -> victim.optionalId(Attributes.OWNER))
+                    .map(game.view()::player)
+                    .ifPresent(victimCtrl -> StandardGameActions.payPool(game, victimCtrl, 1));
         }
     }
 
