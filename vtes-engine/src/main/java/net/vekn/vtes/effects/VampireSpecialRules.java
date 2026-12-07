@@ -130,6 +130,22 @@ public final class VampireSpecialRules {
                         && "201693".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
             delta += 1;
         }
+        // Carmen (200246): non-Camarilla vampires you control get +1 stealth on equip actions
+        if (action.actionKind() == ActionKind.EQUIP
+                && CardRequirements.isVampire().test(game, actingMinion)
+                && !CardRequirements.hasSect(Sect.CAMARILLA).test(game, actingMinion)
+                && game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && "200246".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            delta += 1;
+        }
+        // Dark Selina (200321): +1 stealth during political actions
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.POLITICAL
+                && "200321".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -160,6 +176,14 @@ public final class VampireSpecialRules {
         // Nik (201059): Brujah get +1 intercept attempting to block Nik
         if ("201059".equals(actorCardId) && CardRequirements.hasClan("Brujah").test(game, blocker)) {
             return 1;
+        }
+        // Aimery Methuin (200027): younger Camarilla vampires get -1 intercept against Aimery
+        if ("200027".equals(actorCardId)
+                && CardRequirements.isVampire().test(game, blocker)
+                && CardRequirements.hasSect(Sect.CAMARILLA).test(game, blocker)
+                && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                        < actor.integerValue(Attributes.CAPACITY, 0).value()) {
+            return -1;
         }
         return 0;
     }
@@ -496,6 +520,27 @@ public final class VampireSpecialRules {
                 g.burn(Region.REMOVED);
             }
         }
+        // Al-Muntathir, God's Witness (200038): burn if controller controls 4 or more True Brujah
+        List<View> alMuntathirs = game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200038".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList();
+        for (View al : alMuntathirs) {
+            UUID ctrlId = al.optionalId(Attributes.CONTROLLER).orElse(null);
+            if (ctrlId == null) {
+                continue;
+            }
+            long trueBrujahCount = game.views()
+                    .filter(View::isInPlay)
+                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> CardRequirements.isVampire().test(game, v))
+                    .filter(v -> CardRequirements.hasClan("True Brujah").test(game, v))
+                    .count();
+            if (trueBrujahCount >= 4) {
+                al.burn(Region.ASH_HEAP);
+            }
+        }
     }
 
     /**
@@ -699,12 +744,15 @@ public final class VampireSpecialRules {
         if (game == null || playerId == null) {
             return 0;
         }
-        // Mikael Birkholm (200988): +1 hand size while ready
+        // Mikael Birkholm (200988) & Chavi Oraczko (200270): +1 hand size while ready
         return (int) game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> "200988".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> {
+                    String cardId = v.optionalString(Attributes.CARD_ID).orElse(null);
+                    return "200988".equals(cardId) || "200270".equals(cardId);
+                })
                 .count();
     }
 
@@ -722,9 +770,9 @@ public final class VampireSpecialRules {
             return false;
         }
         String id = subject.optionalString(Attributes.CARD_ID).orElse(null);
-        // True Brujah Celerity restriction: Lydia (200891), Mikael Birkholm (200988), Shalmath (201274)
+        // True Brujah Celerity restriction: Al-Muntathir (200038), Lydia (200891), Mikael Birkholm (200988), Shalmath (201274)
         return Disciplines.CELERITY.equals(disciplineKey)
-                && ("200891".equals(id) || "200988".equals(id) || "201274".equals(id));
+                && ("200038".equals(id) || "200891".equals(id) || "200988".equals(id) || "201274".equals(id));
     }
 
     // =========================================================================
@@ -885,7 +933,9 @@ public final class VampireSpecialRules {
                         || v.optionalBoolean(Attributes.KEEGAN_UNLOCK_READY, false)
                         || v.optionalId(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET).isPresent()
                         || v.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).isPresent()
-                        || v.optionalId(Attributes.RICHARD_BLEED_TARGET_PLAYER).isPresent())
+                        || v.optionalId(Attributes.RICHARD_BLEED_TARGET_PLAYER).isPresent()
+                        || v.optionalBoolean(VampireWave9AFactories.AISATA_RETURN_PENDING, false)
+                        || v.optionalInteger(VampireWave9AFactories.ANDRE_LEROUX_BLEED_BONUS, 0) != 0)
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -894,6 +944,8 @@ public final class VampireSpecialRules {
                     v.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, (UUID) null);
                     v.set(Attributes.GUARDIAN_RETALIATE_TARGET, (UUID) null);
                     v.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, (UUID) null);
+                    v.set(VampireWave9AFactories.AISATA_RETURN_PENDING, (String) null);
+                    v.set(VampireWave9AFactories.ANDRE_LEROUX_BLEED_BONUS, (String) null);
                 });
     }
 }

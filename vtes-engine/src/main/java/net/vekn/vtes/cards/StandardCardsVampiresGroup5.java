@@ -15,6 +15,7 @@ import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
+import net.vekn.vtes.effects.VampireWave9AFactories;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -75,7 +76,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(5)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for nec obf pre ser"));
+                .disciplines("for nec obf pre ser")
+                .providedGameAction(VampireWave9AFactories.abdelsobekUnlockAction()));
 
         add(cards, CardBuilder.create("200010")
                 .name("Accorri Giovanni (G5)")
@@ -109,6 +111,7 @@ final class StandardCardsVampiresGroup5 {
                                 .usage(CombatGrantUsage.ONCE_PER_COMBAT)
                                 .build())));
 
+        // Aimery Methuin (200027): younger Camarilla -1 intercept via VampireSpecialRules
         add(cards, CardBuilder.create("200027")
                 .name("Aimery Methuin (G5)")
                 .type("Vampire")
@@ -125,7 +128,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.LAIBON)
-                .disciplines("abo ANI FOR VIC"));
+                .disciplines("abo ANI FOR VIC")
+                .providedGameAction(VampireWave9AFactories.aisataMasterDraw())
+                .providedGameAction(VampireWave9AFactories.aisataMasterReturn()));
 
         add(cards, CardBuilder.create("200030")
                 .name("Aisha az-Zahra (G5)")
@@ -137,6 +142,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("obf qui AUS CEL PRE")
                 .bleed(2));
 
+        // Al-Muntathir (200038): 4+ True Brujah burn & [cel] restriction via VampireSpecialRules
         add(cards, CardBuilder.create("200038")
                 .name("Al-Muntathir, God's Witness (G5)")
                 .type("Vampire")
@@ -235,7 +241,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(3)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus"));
+                .disciplines("aus")
+                .attributeEffect(VampireWave9AFactories.andreLeRouxBleedEffect())
+                .providedGameAction(VampireWave9AFactories.andreLeRouxReduceForBonus()));
 
         add(cards, CardBuilder.create("200081")
                 .name("Andr\u00e9 the Manipulator (G5)")
@@ -275,7 +283,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(5)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel pre AUS"));
+                .disciplines("cel pre AUS")
+                .costModifier(VampireWave9AFactories.anneMarieEquipmentDiscount()));
 
         add(cards, CardBuilder.create("200123")
                 .name("Apolonia Czarnecki (G5)")
@@ -353,7 +362,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(8)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("chi ANI FOR PRO"));
+                .disciplines("chi ANI FOR PRO")
+                .cannotCallBloodHunt()
+                .attributeEffect(Attributes.HUNT_AMOUNT, 1));
 
         add(cards, CardBuilder.create("200132")
                 .name("Ariane (G5)")
@@ -397,7 +408,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("ANI FOR POT PRO"));
+                .disciplines("ANI FOR POT PRO")
+                .providedGameAction(VampireWave9AFactories.artMorganUnlockWerewolf()));
 
         add(cards, CardBuilder.create("200144")
                 .name("Arthur Denholm (G5)")
@@ -416,7 +428,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus CEL NEC")
-                .scarce());
+                .scarce()
+                .providedGameAction(VampireWave9AFactories.asgureshCancelCombatCard()));
 
         add(cards, CardBuilder.create("200146")
                 .name("Ash Harrison (G5)")
@@ -426,7 +439,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .disciplines("cel dom AUS THA")
-                .blackHand());
+                .blackHand()
+                .combatEffect(VampireWave9AFactories.ashHarrisonLongAggravatedStrike()));
 
         add(cards, CardBuilder.create("200157")
                 .name("Baba Yaga, the Iron Hag (G5)")
@@ -559,7 +573,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(8)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dom pot pre AUS FOR"));
+                .disciplines("dom pot pre AUS FOR")
+                .providedGameAction(VampireWave9AFactories.bulscuStealAction()));
 
         add(cards, CardBuilder.create("200230")
                 .name("C.J. (G5)")
@@ -581,13 +596,14 @@ final class StandardCardsVampiresGroup5 {
                 .city("Prague")
                 .disciplines("dom pot CEL PRE"));
 
+        // Carmen (200246): non-Camarilla controlled vampires +1 stealth on equip actions via VampireSpecialRules
         add(cards, CardBuilder.create("200246")
                 .name("Carmen (G5)")
                 .type("Vampire")
                 .clan("Tremere antitribu")
                 .capacity(5)
                 .group(5)
-                .sect(Sect.CAMARILLA)
+                .sect(Sect.SABBAT)
                 .disciplines("aus dom THA")
                 .blackHand());
 
@@ -610,8 +626,10 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
-                .disciplines("cel DOM OBT POT"));
+                .disciplines("cel DOM OBT POT")
+                .combatEffect(VampireWave9AFactories.optionalPressEachCombat("201513")));
 
+        // Chavi Oraczko (200270): +1 hand size while ready via VampireSpecialRules
         add(cards, CardBuilder.create("200270")
                 .name("Chavi Oraczko (G5)")
                 .type("Vampire")
@@ -620,7 +638,9 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("nec ANI CHI FOR")
-                .redList());
+                .redList()
+                .providedGameAction(VampireAbilityFactories.burnBloodForStealth(
+                        "200270", "Chavi Oraczko", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("200277")
                 .name("Claudia (G5)")
@@ -640,7 +660,9 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .disciplines("cel obf AUS DOM THA")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave9AFactories.claudioAdvDiscardThaForPool())
+                .providedGameAction(VampireWave9AFactories.claudioAdvMergedStealth()));
 
         add(cards, CardBuilder.create("200278")
                 .name("Claudio Severino (G5)")
@@ -649,7 +671,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(9)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel obf AUS DOM THA"));
+                .disciplines("cel obf AUS DOM THA")
+                .costModifier(VampireWave9AFactories.claudioOpposingCombatSurcharge())
+                .providedGameAction(VampireWave9AFactories.claudioUnlockBurnPool()));
 
         add(cards, CardBuilder.create("200280")
                 .name("Claus Wegener (G5)")
@@ -715,6 +739,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("obf AUS DOM"));
 
+        // Dark Selina (200321): +1 stealth during political actions via VampireSpecialRules
         add(cards, CardBuilder.create("200321")
                 .name("Dark Selina (G5)")
                 .type("Vampire")
@@ -733,7 +758,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .disciplines("ani spi")
-                .sterile());
+                .sterile()
+                .costModifier(VampireWave9AFactories.darleneAllyRetainerSurcharge()));
 
         add(cards, CardBuilder.create("200327")
                 .name("De Sade (G5)")
@@ -753,7 +779,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(8)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani CHI DOM NEC POT"));
+                .disciplines("ani CHI DOM NEC POT")
+                .providedGameAction(VampireWave9AFactories.diegoBurnLocationAction()));
 
         add(cards, CardBuilder.create("200348")
                 .name("Djuhah, The Bronze Bow (G5)")
@@ -909,7 +936,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani AUS OBF POT"));
+                .disciplines("ani AUS OBF POT")
+                .combatEffect(VampireWave9AFactories.federicoFirstRoundManeuver()));
 
         add(cards, CardBuilder.create("200463")
                 .name("Fergus Alexander (G5)")
