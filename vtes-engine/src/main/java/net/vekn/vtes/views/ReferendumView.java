@@ -1109,9 +1109,28 @@ public class ReferendumView extends View {
      */
     public int effectiveVotesFor() {
         int politicalActionVote = actionId().isPresent() ? 1 : 0;
+        int vampireBonus = net.vekn.vtes.effects.VampireSpecialRules.referendumExtraVotesFor(game(), this);
         return Math.max(0, politicalActionVote + castVotesFor() + priscusVotesFor()
+                + vampireBonus
                 + doubledActingVotesForSide(VoteSide.FOR)
                 - unexpectedCoalitionVoidedBonus(VoteSide.FOR));
+    }
+
+    /**
+     * Returns total votes cast by {@code playerId} on {@code side} in this referendum.
+     *
+     * @param playerId Methuselah entity UUID
+     * @param side     vote side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST})
+     * @return cumulative votes cast by {@code playerId} on {@code side}
+     */
+    public int votesCastByPlayer(UUID playerId, VoteSide side) {
+        if (playerId == null || side == null) {
+            return 0;
+        }
+        return parseCastVotes().stream()
+                .filter(e -> playerId.equals(e.playerId()) && e.side() == side)
+                .mapToInt(VoteEntry::amount)
+                .sum();
     }
 
     /**

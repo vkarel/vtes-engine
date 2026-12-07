@@ -1607,6 +1607,7 @@ public class ActionView extends View {
         set(Attributes.ACTION_STEP, ActionState.BLOCK_ATTEMPT);
         set(Attributes.CONSECUTIVE_PASSES, 0);
         set(Attributes.IMPULSE_PLAYER, blockerController);
+        net.vekn.vtes.effects.VampireSpecialRules.onBlockAttempted(game(), this, minion);
         actingMinion().ifPresent(actor -> {
             boolean hasAchingBeauty = actor.attachedViews().stream()
                     .anyMatch(att -> att.isInPlay()
@@ -1659,7 +1660,7 @@ public class ActionView extends View {
      */
     public void resumeSelectBlockersAfterCombat(UUID previousBlockerId) {
         set(Attributes.ACTION_OUTCOME, (String) null);
-        returnFromFailedBlock(previousBlockerId);
+        returnFromFailedBlock(previousBlockerId, false);
     }
 
     /**
@@ -1809,6 +1810,12 @@ public class ActionView extends View {
                 return false;
             }
         }
+        int vampireBloodCost = net.vekn.vtes.effects.VampireSpecialRules.vampireBlockAttemptBloodCost(
+                game(), this, actingMinion().orElse(null), minion);
+        if (vampireBloodCost > 0
+                && !canMinionPayBlockAttemptCost(minion, "BLOOD:" + vampireBloodCost)) {
+            return false;
+        }
         return true;
     }
 
@@ -1900,6 +1907,11 @@ public class ActionView extends View {
         }
         if (requiresRedcapWilderBlockCost(minion)) {
             payBlockAttemptCost(minion, "BLOOD:1");
+        }
+        int vampireBloodCost = net.vekn.vtes.effects.VampireSpecialRules.vampireBlockAttemptBloodCost(
+                game(), this, actingMinion().orElse(null), minion);
+        if (vampireBloodCost > 0) {
+            payBlockAttemptCost(minion, "BLOOD:" + vampireBloodCost);
         }
         if (isParijatBlockCostActive() && minion != null) {
             PlayerView ctrl = game().getView(minion.controllerId(), PlayerView.class);
@@ -2614,6 +2626,13 @@ public class ActionView extends View {
     }
 
     private void returnFromFailedBlock(UUID blockerId) {
+        returnFromFailedBlock(blockerId, true);
+    }
+
+    private void returnFromFailedBlock(UUID blockerId, boolean failedAttempt) {
+        if (failedAttempt) {
+            net.vekn.vtes.effects.VampireSpecialRules.onBlockFailed(game(), this, blockerId);
+        }
         addAttemptedBlocker(blockerId);
         returnToSelectBlockers();
     }

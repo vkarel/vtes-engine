@@ -264,6 +264,10 @@ public class GameEventHandler {
             context.leave();
             return;
         }
+        if (net.vekn.vtes.effects.VampireSpecialRules.shouldDelayCardReplacement(game, player.id())) {
+            context.leave();
+            return;
+        }
         boolean skipCapuchinReplacement = game.views()
                 .filter(v -> v.isInPlay() && !v.isContested())
                 .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -396,6 +400,7 @@ public class GameEventHandler {
             }
         }
         if (wasMinion && (effectiveTargetRegion == Region.ASH_HEAP || effectiveTargetRegion == Region.REMOVED)) {
+            net.vekn.vtes.effects.VampireSpecialRules.onPermanentBurning(game, permanent, effectiveTargetRegion);
             if (game.view().currentReferendum().isEmpty()) {
                 game.view().currentAction().ifPresent(activeAction -> {
                     activeAction.set(Attributes.BURNED_MINION_ID, permanent.id());
@@ -593,7 +598,20 @@ public class GameEventHandler {
                 }
             }
             if (!actionView.optionalBoolean(Attributes.COST_FIZZLED, false)) {
+                java.util.Set<UUID> handBeforeDraw = (drawRole != DrawActionRole.NONE
+                        && game.view().currentReferendum().isPresent()
+                        && controllerView instanceof PlayerView drawingPlayer)
+                                ? drawingPlayer.hand().stream()
+                                        .map(CardView::id)
+                                        .collect(java.util.stream.Collectors.toSet())
+                                : null;
                 actionView.definition().evaluate(game, actionView);
+                if (handBeforeDraw != null && controllerView instanceof PlayerView drawnPlayer) {
+                    drawnPlayer.hand().stream()
+                            .filter(c -> !handBeforeDraw.contains(c.id()))
+                            .forEach(drawn -> net.vekn.vtes.effects.VampireSpecialRules.onCardReplaced(
+                                    game, drawnPlayer, drawn));
+                }
                 if (requiresCardPlayCost) {
                     game.view().currentCombat().ifPresent(combat -> {
                         UUID playedCardId = actionView.provider()
@@ -631,7 +649,9 @@ public class GameEventHandler {
                     boolean isTrifle = actionView.subject()
                             .flatMap(View::optionalCard)
                             .or(() -> actionView.provider().flatMap(View::optionalCard))
-                            .map(Card::isTrifle)
+                            .map(card -> card.isTrifle()
+                                    || net.vekn.vtes.effects.VampireSpecialRules.isCardTreatedAsTrifle(
+                                            game, controllerId, card))
                             .orElse(false);
                     if (isTrifle) {
                         if (game.view().phase() == Phase.MASTER
@@ -1044,7 +1064,9 @@ public class GameEventHandler {
                         v.set(Attributes.LOCKED, false);
                     }
                 });
+        UUID endingPlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
         game.view().nextTurn();
+        net.vekn.vtes.effects.VampireSpecialRules.onEndOfTurn(game, endingPlayerId);
     }
 
     /**
@@ -1354,6 +1376,7 @@ public class GameEventHandler {
             if (blocker != null && !net.vekn.vtes.effects.VampireSpecialRules.shouldSkipBlockerLock(game, action, blocker)) {
                 blocker.set(Attributes.LOCKED, true);
             }
+            net.vekn.vtes.effects.VampireSpecialRules.onBlockSucceeded(game, action, blocker);
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
             StandardGameActions.applyPhantasmagoriaOnBlocked(game, action);
             if ("100818:deliver".equals(action.actionDefinitionId())) {
@@ -1556,6 +1579,9 @@ public class GameEventHandler {
                         : ((outcome == ReferendumOutcome.PASSED ? "Referendum passed" : "Referendum failed")
                                 + " (" + votesFor + " for, " + votesAgainst + " against)"));
 
+        List<UUID> donaldIds = outcome == ReferendumOutcome.PASSED
+                ? net.vekn.vtes.effects.VampireSpecialRules.findDonaldsForPredatorReferendum(game, referendum)
+                : List.of();
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.definition().resolvePassed(game, referendum);
         } else {
@@ -1581,6 +1607,8 @@ public class GameEventHandler {
             }
         }
         StandardGameActions.applyReferendumArchetypes(game, referendum, outcome);
+        net.vekn.vtes.effects.VampireSpecialRules.onReferendumResolved(
+                game, referendum, outcome, !forcedFailed && !autoPassed, donaldIds);
 
         UUID callingPlayerId = referendum.callingPlayerId();
         UUID callingMinionId = referendum.callingMinionId().orElse(null);
@@ -1794,6 +1822,15 @@ public class GameEventHandler {
         UUID actingMinionId = combat.actingMinionId();
         UUID defendingMinionId = combat.defendingMinionId();
         boolean marielPostCombatDamage = combat.optionalBoolean(Attributes.MARIEL_DAMAGE_AFTER_COMBAT, false);
+        boolean amaranthResolved = amaranthBloodHuntDiableristId != null
+                || combat.attachedEffects().stream()
+                        .anyMatch(e -> "100043".equals(e.optionalCardId().orElse(null)));
+        UUID ariannePostCombatTarget = combat.optionalBoolean(Attributes.COMBAT_ENDED_BY_STRIKE, false)
+                && combat.optionalInteger(
+                        net.vekn.vtes.effects.VampireWave9FFactories.ARIANNE_STRIKE_ROUND, -1) == combat.round()
+                ? combat.optionalId(net.vekn.vtes.effects.VampireWave9FFactories.ARIANNE_POST_COMBAT_TARGET)
+                        .orElse(null)
+                : null;
         UUID contractCardId = combat.optionalId(Attributes.CONTRACT_CARD_ID).orElse(null);
         UUID contractHunterId = combat.optionalId(Attributes.CONTRACT_HUNTER_ID).orElse(null);
         if (contractCardId != null && contractHunterId != null && game.hasView(contractHunterId)) {
@@ -1870,8 +1907,12 @@ public class GameEventHandler {
                 gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
             }
             net.vekn.vtes.effects.VampireSpecialRules.onCombatEnded(
-                    game, actingMinionId, defendingMinionId, marielPostCombatDamage);
+                    game, actingMinionId, defendingMinionId, marielPostCombatDamage, amaranthResolved);
             StandardGameActions.launchQueuedCombatIfPresent(game);
+            if (gameView.currentCombat().isEmpty() && ariannePostCombatTarget != null) {
+                net.vekn.vtes.effects.VampireSpecialRules.applyAriannePostCombatDamage(
+                        game, ariannePostCombatTarget);
+            }
             startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId);
             enqueueCheckGameState(game);
             context.leave();
@@ -1882,10 +1923,14 @@ public class GameEventHandler {
         StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, action);
         checkRedListTrophyAfterCombat(game, actingMinionId, defendingMinionId);
         net.vekn.vtes.effects.VampireSpecialRules.onCombatEnded(
-                game, actingMinionId, defendingMinionId, marielPostCombatDamage);
+                game, actingMinionId, defendingMinionId, marielPostCombatDamage, amaranthResolved);
         if (StandardGameActions.launchQueuedCombatForActionIfPresent(game, action)) {
             context.leave();
             return;
+        }
+        if (ariannePostCombatTarget != null) {
+            net.vekn.vtes.effects.VampireSpecialRules.applyAriannePostCombatDamage(
+                    game, ariannePostCombatTarget);
         }
         Optional<View> actingMinion = game.views().filter(v -> actingMinionId.equals(v.id())).findFirst();
         boolean actingReadyAndUncontested = actingMinion

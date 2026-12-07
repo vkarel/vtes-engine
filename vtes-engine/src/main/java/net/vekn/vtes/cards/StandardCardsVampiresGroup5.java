@@ -20,6 +20,7 @@ import net.vekn.vtes.effects.VampireWave9BFactories;
 import net.vekn.vtes.effects.VampireWave9CFactories;
 import net.vekn.vtes.effects.VampireWave9DFactories;
 import net.vekn.vtes.effects.VampireWave9EFactories;
+import net.vekn.vtes.effects.VampireWave9FFactories;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -388,6 +389,7 @@ final class StandardCardsVampiresGroup5 {
                                         .filter(a -> host.id().equals(a.actingMinionId()) && !a.isDirected())
                                         .isPresent())));
 
+        // Arianne, The Conqueror (200133): round > 1 strike: combat ends + 1 post-combat damage
         add(cards, CardBuilder.create("200133")
                 .name("Arianne, The Conqueror (G5)")
                 .type("Vampire")
@@ -395,8 +397,10 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.SABBAT)
-                .disciplines("aus CEL DOM PRE"));
+                .disciplines("aus CEL DOM PRE")
+                .gameAction(VampireWave9FFactories.arianneCombatEndsStrike()));
 
+        // Arnulf Jormungandrsson (200140): block attempt forbids acting minion's dem/dom/nec/pre action modifiers via VampireSpecialRules
         add(cards, CardBuilder.create("200140")
                 .name("Arnulf Jormungandrsson (G5)")
                 .type("Vampire")
@@ -592,6 +596,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("pro FOR"));
 
+        // Carlak (200244): referendum blood gain via VampireSpecialRules + 1 optional press each combat
         add(cards, CardBuilder.create("200244")
                 .name("Carlak (G5)")
                 .type("Vampire")
@@ -601,7 +606,8 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Prague")
-                .disciplines("dom pot CEL PRE"));
+                .disciplines("dom pot CEL PRE")
+                .combatEffect(VampireWave9FFactories.carlakOptionalPress()));
 
         // Carmen (200246): non-Camarilla controlled vampires +1 stealth on equip actions via VampireSpecialRules
         add(cards, CardBuilder.create("200246")
@@ -833,6 +839,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus dom for pre pro CEL POT"));
 
+        // Donald Cargill (200365): burns 1 blood after predator's referendum passes via VampireSpecialRules
         add(cards, CardBuilder.create("200365")
                 .name("Donald Cargill (G5)")
                 .type("Vampire")
@@ -1152,6 +1159,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("cel pro AUS PRE"));
 
+        // Hafsa, The Watcher (200559): Camarilla blockers burn 1 blood; Banu Haqim +1 bleed against controller via VampireSpecialRules
         add(cards, CardBuilder.create("200559")
                 .name("Hafsa, The Watcher (G5)")
                 .type("Vampire")
@@ -1162,6 +1170,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("aus cel OBF QUI")
                 .bloodCursed());
 
+        // Hagar Stone (200560): +1 hand size while ready; unlocked delays card replacement during turn via VampireSpecialRules
         add(cards, CardBuilder.create("200560")
                 .name("Hagar Stone (G5)")
                 .type("Vampire")
@@ -1191,6 +1200,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("AUS FOR NEC")
                 .providedGameAction(VampireWave9BFactories.hecateBurnTopLibrary()));
 
+        // Hiram "Hide" DeVries (200599): actions burning a controlled location cost +1 blood while ready
         add(cards, CardBuilder.create("200599")
                 .name("Hiram \"Hide\" DeVries (G5)")
                 .type("Vampire")
@@ -1198,7 +1208,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(3)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel pre"));
+                .disciplines("cel pre")
+                .costModifier(VampireWave9FFactories.hiramBurnLocationCostModifier()));
 
         add(cards, CardBuilder.create("200601")
                 .name("Honest Abe (G5)")
@@ -1218,6 +1229,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.ANARCH)
                 .disciplines("ani for pre CHI"));
 
+        // Iris Bennett (200641): older vampire blocking Iris looks at controller's hand via VampireSpecialRules
         add(cards, CardBuilder.create("200641")
                 .name("Iris Bennett (G5)")
                 .type("Vampire")
@@ -1262,6 +1274,7 @@ final class StandardCardsVampiresGroup5 {
                 .redList()
                 .bleed(2));
 
+        // Janet Langer (200672): must burn 1 blood to attempt to block via VampireSpecialRules
         add(cards, CardBuilder.create("200672")
                 .name("Janet Langer (G5)")
                 .type("Vampire")
@@ -1472,6 +1485,7 @@ final class StandardCardsVampiresGroup5 {
                                 .usage(CombatGrantUsage.ONCE_PER_COMBAT)
                                 .build())));
 
+        // Lord Ephraim Wainwright (200854): search library for duplicate of played action card
         add(cards, CardBuilder.create("200854")
                 .name("Lord Ephraim Wainwright (G5)")
                 .type("Vampire")
@@ -1479,7 +1493,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(6)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for pre AUS THA"));
+                .disciplines("for pre AUS THA")
+                .providedGameAction(VampireWave9FFactories.ephraimSearchActionCopy()));
 
         add(cards, CardBuilder.create("200855")
                 .name("Lord Fianna (G5)")
@@ -1514,6 +1529,7 @@ final class StandardCardsVampiresGroup5 {
                 .bleed(3)
                 .intercept(1));
 
+        // Lorenzo Detuono (200858): burn 5 blood after combat to move non-ready opposing minion to ready region
         add(cards, CardBuilder.create("200858")
                 .name("Lorenzo Detuono (G5)")
                 .type("Vampire")
@@ -1522,7 +1538,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus dem DOM NEC POT")
-                .redList());
+                .redList()
+                .providedGameAction(VampireWave9FFactories.lorenzoStealOpposingMinion()));
 
         // Lubomira Hradok (200865): skips next unlock after bleeding Methuselah with titled vampire via VampireSpecialRules
         add(cards, CardBuilder.create("200865")
@@ -1701,6 +1718,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("obt AUS CEL DOM PRE")
                 .providedGameAction(VampireWave9CFactories.montecalmeBurnLocationPolitical()));
 
+        // Monty Coven (201008): after burning a titled vampire, become Bishop (or Priscus if >= 3 votes)
         add(cards, CardBuilder.create("201008")
                 .name("Monty Coven (G5)")
                 .type("Vampire")
@@ -1708,7 +1726,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(8)
                 .group(5)
                 .sect(Sect.SABBAT)
-                .disciplines("dom for pre CEL OBF QUI"));
+                .disciplines("dom for pre CEL OBF QUI")
+                .providedGameAction(VampireWave9FFactories.montyBecomeBishop())
+                .providedGameAction(VampireWave9FFactories.montyBecomePriscus()));
 
         add(cards, CardBuilder.create("201009")
                 .name("Mordechai Ben-Nun (G5)")
@@ -1798,6 +1818,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("abo aus obe FOR")
                 .scarce());
 
+        // Ogwon (201072): failing ally or younger vampire blockers burn 1 blood/life via VampireSpecialRules
         add(cards, CardBuilder.create("201072")
                 .name("Ogwon (G5)")
                 .type("Vampire")
@@ -2022,6 +2043,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("ani pro FOR")
                 .attributeEffect(VampireWave9CFactories.rathmereStrengthEffect()));
 
+        // Reiner Stoschka (201177): master discipline cards treated as trifles while ready via VampireSpecialRules
         add(cards, CardBuilder.create("201177")
                 .name("Reiner Stoschka (G5)")
                 .type("Vampire")
@@ -2213,6 +2235,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani OBF"));
 
+        // Slag (201298): referendum card replacements revealed to Slag's controller via VampireSpecialRules
         add(cards, CardBuilder.create("201298")
                 .name("Slag (G5)")
                 .type("Vampire")
@@ -2253,6 +2276,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("dom ANI OBF POT THA")
                 .bleed(2));
 
+        // Styles Margs (201321): Blood Hunts called on Styles get +2 votes in favor via VampireSpecialRules
         add(cards, CardBuilder.create("201321")
                 .name("Styles Margs (G5)")
                 .type("Vampire")
