@@ -158,7 +158,43 @@ public final class VampireSpecialRules {
                 && actingMinion.optionalInteger(VampireWave9BFactories.GRAFT_COUNTERS, 0) > 0) {
             delta -= 1;
         }
+        // Karen Suadela (200753): +1 stealth on undirected actions
+        if (!actingMinion.isContested()
+                && !action.isDirected()
+                && "200753".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
+        // Kestrelle Hayes (200775): +1 stealth on actions directed at a Methuselah controlling no ready Sabbat vampire
+        if (!actingMinion.isContested()
+                && action.isDirected()
+                && "200775".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID targetPid = resolveDirectedTargetPlayerId(action);
+            if (targetPid != null && !controlsReadySabbatVampire(game, targetPid)) {
+                delta += 1;
+            }
+        }
+        // Obaluaye (201070): +1 stealth when hunting
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.HUNT
+                && "201070".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
         return delta;
+    }
+
+    private static UUID resolveDirectedTargetPlayerId(ActionView action) {
+        return action.targetPlayerId()
+                .or(() -> action.targetMinion().flatMap(t -> t.optionalId(Attributes.CONTROLLER)))
+                .or(() -> action.targetCard().flatMap(t -> t.optionalId(Attributes.CONTROLLER)))
+                .orElse(null);
+    }
+
+    private static boolean controlsReadySabbatVampire(Game game, UUID playerId) {
+        return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isContested()
+                && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && CardRequirements.isVampire().test(game, v)
+                && CardRequirements.hasSect(Sect.SABBAT).test(game, v));
     }
 
     /**
@@ -205,6 +241,10 @@ public final class VampireSpecialRules {
                                         < actor.integerValue(Attributes.CAPACITY, 0).value()))) {
             return -1;
         }
+        // Ruxandra (201214): Ventrue get -1 intercept against Ruxandra
+        if ("201214".equals(actorCardId) && CardRequirements.hasClan("Ventrue").test(game, blocker)) {
+            return -1;
+        }
         return 0;
     }
 
@@ -222,10 +262,20 @@ public final class VampireSpecialRules {
             return 0;
         }
         String blockerCardId = blocker.optionalString(Attributes.CARD_ID).orElse(null);
-        if (blockerCardId == null) {
-            return 0;
+        int extra = 0;
+        // MacAlister Marshall (200894): other Tremere get +1 intercept during actions directed at MacAlister
+        if (action.isDirected()
+                && CardRequirements.hasClan("Tremere").test(game, blocker)
+                && action.targetMinion()
+                        .filter(t -> !t.isContested() && !t.id().equals(blocker.id()))
+                        .filter(t -> "200894".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .isPresent()) {
+            extra += 1;
         }
-        return switch (blockerCardId) {
+        if (blockerCardId == null) {
+            return extra;
+        }
+        return extra + switch (blockerCardId) {
             case "201545" -> action.isDirected() ? 1 : 0;
             case "201656", "200741" -> action.definition().actionKind() == ActionKind.POLITICAL ? 1 : 0;
             case "201538" -> (actor != null && CardRequirements.isVampire().test(game, actor)
@@ -272,6 +322,8 @@ public final class VampireSpecialRules {
             case "200598" -> (actor != null && CardRequirements.isVampire().test(game, actor)
                     && !CardRequirements.hasSect(Sect.INDEPENDENT).test(game, actor)
                     && !CardRequirements.hasSect(Sect.ANARCH).test(game, actor)) ? -1 : 0;
+            // Righteous Endeavor (201191): +1 intercept against infernal minions
+            case "201191" -> (actor != null && CardRequirements.isInfernal().test(game, actor)) ? 1 : 0;
             default -> 0;
         };
     }
@@ -300,10 +352,10 @@ public final class VampireSpecialRules {
                 return true;
             }
         }
-        // Navar McClaren (201039) & Marie-Pierre (200928): cannot block older vampires
+        // Navar McClaren (201039), Marie-Pierre (200928) & Sajid al Misbah (201223): cannot block older vampires
         if (!candidateBlocker.isContested()) {
             String candCardId = candidateBlocker.optionalString(Attributes.CARD_ID).orElse(null);
-            if (("201039".equals(candCardId) || "200928".equals(candCardId))
+            if (("201039".equals(candCardId) || "200928".equals(candCardId) || "201223".equals(candCardId))
                     && actor != null && CardRequirements.isVampire().test(game, actor)
                     && actor.integerValue(Attributes.CAPACITY, 0).value()
                             > candidateBlocker.integerValue(Attributes.CAPACITY, 0).value()) {
@@ -561,6 +613,27 @@ public final class VampireSpecialRules {
                 al.burn(Region.ASH_HEAP);
             }
         }
+        // Obaluaye (201070): burn if controller controls 4 or more Salubri
+        List<View> obaluayes = game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.isContested())
+                .filter(v -> "201070".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList();
+        for (View ob : obaluayes) {
+            UUID ctrlId = ob.optionalId(Attributes.CONTROLLER).orElse(null);
+            if (ctrlId == null) {
+                continue;
+            }
+            long salubriCount = game.views()
+                    .filter(View::isInPlay)
+                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> CardRequirements.isVampire().test(game, v))
+                    .filter(v -> CardRequirements.hasClan("Salubri").test(game, v))
+                    .count();
+            if (salubriCount >= 4) {
+                ob.burn(Region.ASH_HEAP);
+            }
+        }
         // Dr. Solomon Grey (200383): burn 1 pool as Solomon enters play (before contest)
         List<View> solomons = game.views()
                 .filter(View::isInPlay)
@@ -656,6 +729,39 @@ public final class VampireSpecialRules {
                     }
                     if (!actor.isContested() && "200580".equals(actorCardId)) {
                         actor.set(VampireWave9BFactories.HECATE_BLEED_TARGET, targetPid);
+                    }
+                    // Lubomira Hradok (200865): skip next unlock if bled Methuselah controls a ready titled vampire
+                    if (!actor.isContested() && "200865".equals(actorCardId)) {
+                        boolean targetHasReadyTitled = game.views().anyMatch(v ->
+                                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && !v.isContested()
+                                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && CardRequirements.isVampire().test(game, v)
+                                        && CardRequirements.isTitled().test(game, v));
+                        if (targetHasReadyTitled) {
+                            actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
+                        }
+                    }
+                    // Keller Thiel (200768): if ready and unlocked, bleeding minion burns 1 blood or life
+                    boolean kellerActive = game.views().anyMatch(v ->
+                            v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !v.isContested()
+                                    && !v.optionalBoolean(Attributes.LOCKED, false)
+                                    && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && "200768".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                    if (kellerActive) {
+                        if (CardRequirements.isVampire().test(game, actor)) {
+                            if (actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                StandardGameActions.payBlood(actor, 1);
+                            }
+                        } else {
+                            int life = actor.optionalInteger(Attributes.LIFE, 0) - 1;
+                            if (life <= 0) {
+                                actor.burn(Region.ASH_HEAP);
+                            } else {
+                                actor.set(Attributes.LIFE, life);
+                            }
+                        }
                     }
                     game.views()
                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)

@@ -17,6 +17,7 @@ import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.effects.VampireWave9AFactories;
 import net.vekn.vtes.effects.VampireWave9BFactories;
+import net.vekn.vtes.effects.VampireWave9CFactories;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -1325,6 +1326,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus obf"));
 
+        // Karen Suadela (200753): +1 stealth on undirected actions via VampireSpecialRules
         add(cards, CardBuilder.create("200753")
                 .name("Karen Suadela (G5)")
                 .type("Vampire")
@@ -1357,6 +1359,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("dom nec pro"));
 
+        // Keller Thiel (200768): bleeding minion burns 1 blood/life via VampireSpecialRules
         add(cards, CardBuilder.create("200768")
                 .name("Keller Thiel (G5)")
                 .type("Vampire")
@@ -1366,6 +1369,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus dem"));
 
+        // Kestrelle Hayes (200775): +1 stealth vs Methuselah without ready Sabbat via VampireSpecialRules
         add(cards, CardBuilder.create("200775")
                 .name("Kestrelle Hayes (G5)")
                 .type("Vampire")
@@ -1479,7 +1483,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("cel dom obf OBT POT"));
+                .disciplines("cel dom obf OBT POT")
+                .combatEffect(VampireWave9CFactories.leopoldRangedStealStrike()));
 
         add(cards, CardBuilder.create("200856")
                 .name("Lord Tremere (G5)")
@@ -1502,6 +1507,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("aus dem DOM NEC POT")
                 .redList());
 
+        // Lubomira Hradok (200865): skips next unlock after bleeding Methuselah with titled vampire via VampireSpecialRules
         add(cards, CardBuilder.create("200865")
                 .name("Lubomira Hradok (G5)")
                 .type("Vampire")
@@ -1520,7 +1526,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
-                .disciplines("ANI AUS VIC"));
+                .disciplines("ANI AUS VIC")
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("200879", "ani", false)));
 
         add(cards, CardBuilder.create("200885")
                 .name("Luna Giovanni (G5)")
@@ -1530,7 +1537,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_1)
-                .disciplines("cel DOM NEC OBF OBT POT"));
+                .disciplines("cel DOM NEC OBF OBT POT")
+                .providedGameAction(VampireWave9CFactories.lunaRemovePoliticalForVotes()));
 
         add(cards, CardBuilder.create("200893")
                 .name("Lynn Thompson (G5)")
@@ -1541,6 +1549,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("cel pot"));
 
+        // MacAlister Marshall (200894): other Tremere +1 intercept on actions directed at MacAlister via VampireSpecialRules
         add(cards, CardBuilder.create("200894")
                 .name("MacAlister Marshall (G5)")
                 .type("Vampire")
@@ -1667,7 +1676,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("obt AUS CEL DOM PRE"));
+                .disciplines("obt AUS CEL DOM PRE")
+                .providedGameAction(VampireWave9CFactories.montecalmeBurnLocationPolitical()));
 
         add(cards, CardBuilder.create("201008")
                 .name("Monty Coven (G5)")
@@ -1708,7 +1718,10 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("AUS DAI FOR OBF PRE THA")
                 .advanced()
-                .infernal());
+                .infernal()
+                .costModifier(VampireWave9CFactories.nergalReactionSurcharge())
+                .providedGameAction(VampireAbilityFactories.burnBloodForStealth(
+                        "201049", "Nergal (ADV)", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("201048")
                 .name("Nergal (G5)")
@@ -1751,6 +1764,7 @@ final class StandardCardsVampiresGroup5 {
                 .blackHand()
                 .attributeEffect(VampireAbilityFactories.aggravatedHandDamage()));
 
+        // Obaluaye (201070): +1 hunt stealth & 4+ Salubri burn via VampireSpecialRules
         add(cards, CardBuilder.create("201070")
                 .name("Obaluaye (G5)")
                 .type("Vampire")
@@ -1926,7 +1940,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("dem pre AUS CEL"));
+                .disciplines("dem pre AUS CEL")
+                .providedGameAction(VampireWave9CFactories.philippeRemoveForPool()));
 
         add(cards, CardBuilder.create("201129")
                 .name("Porphyrion (G5)")
@@ -1974,8 +1989,9 @@ final class StandardCardsVampiresGroup5 {
                 .clan("Gangrel")
                 .capacity(5)
                 .group(5)
-                .sect(Sect.SABBAT)
-                .disciplines("ani pro FOR"));
+                .sect(Sect.INDEPENDENT)
+                .disciplines("ani pro FOR")
+                .attributeEffect(VampireWave9CFactories.rathmereStrengthEffect()));
 
         add(cards, CardBuilder.create("201177")
                 .name("Reiner Stoschka (G5)")
@@ -1986,6 +2002,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("obf AUS DEM THA"));
 
+        // Righteous Endeavor (201191): +1 intercept vs infernal minions via VampireSpecialRules
         add(cards, CardBuilder.create("201191")
                 .name("Righteous Endeavor (G5)")
                 .type("Vampire")
@@ -1994,7 +2011,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("ANI AUS THA VIC"));
+                .disciplines("ANI AUS THA VIC")
+                .attributeEffect(VampireWave9CFactories.righteousEndeavorStrengthEffect()));
 
         add(cards, CardBuilder.create("201519")
                 .name("Rurik Rakoczy (G5)")
@@ -2024,6 +2042,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("pro vic AUS DOM THA"));
 
+        // Ruxandra (201214): Ventrue -1 intercept via VampireSpecialRules
         add(cards, CardBuilder.create("201214")
                 .name("Ruxandra (G5)")
                 .type("Vampire")
@@ -2031,8 +2050,10 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(5)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ani aus OBF"));
+                .disciplines("ani aus OBF")
+                .providedGameAction(VampireWave9CFactories.ruxandraMultiDiscard()));
 
+        // Sajid al Misbah (201223): cannot block older vampires via VampireSpecialRules
         add(cards, CardBuilder.create("201223")
                 .name("Sajid al Misbah (G5)")
                 .type("Vampire")
@@ -2041,7 +2062,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("QUI")
-                .bloodCursed());
+                .bloodCursed()
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("201223", "qui", false)));
 
         add(cards, CardBuilder.create("201235")
                 .name("Santaleous (G5)")
@@ -2060,7 +2082,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .disciplines("CHI DOM OBT POT")
-                .blackHand());
+                .blackHand()
+                .providedGameAction(VampireWave9CFactories.saulMeiraDiscardUnlock()));
 
         add(cards, CardBuilder.create("201267")
                 .name("Sergei Voshkov, The Eye (G5)")
@@ -2089,7 +2112,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .disciplines("ani obf qui FOR PRO")
-                .blackHand());
+                .blackHand()
+                .combatEffect(VampireWave9CFactories.shaggydogFirstRoundPress()));
 
         add(cards, CardBuilder.create("201279")
                 .name("Sheela Na Gig (G5)")
@@ -2099,7 +2123,9 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.SABBAT)
                 .disciplines("vis")
-                .slave("Tremere antitribu"));
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .slave("Tremere antitribu")
+                .providedGameAction(VampireWave9CFactories.sheelaLockForBleed()));
 
         add(cards, CardBuilder.create("201282")
                 .name("Shemti (G5)")
@@ -2118,7 +2144,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(4)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus cel dom"));
+                .disciplines("aus cel dom")
+                .attributeEffect(VampireWave9CFactories.shevaCarrStrengthEffect()));
 
         add(cards, CardBuilder.create("201284")
                 .name("Shiloh Marie, Vengeance (G5)")
