@@ -3291,7 +3291,32 @@ public class CombatView extends View {
                 : declared.optionalStrikeDefinitionId()
                         .flatMap(defId -> game().combatEffectDefinitions().findById(defId))
                         .flatMap(CombatEffectDefinition::strikeDefinition);
-        strikeDef.ifPresent(def -> def.resolve(game(), this, striker, sourceView, declared, opposing));
+        List<DamagePacket> snapshot = pendingDamagePackets();
+        strikeDef.ifPresent(def -> {
+            def.resolve(game(), this, striker, sourceView, declared, opposing);
+            int effectBonus = VampireSpecialRules.effectStrikeDamageBonus(game(), this, striker, def);
+            if (effectBonus > 0) {
+                List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
+                if (after.size() > snapshot.size()) {
+                    int idx = after.size() - 1;
+                    DamagePacket last = after.get(idx);
+                    if (last.initialAmount() > 0) {
+                        after.set(idx, new DamagePacket(
+                                last.packetId(),
+                                last.targetMinionId(),
+                                last.sourceKind(),
+                                last.sourceEntityId(),
+                                last.sourceCardId(),
+                                last.damageType(),
+                                last.initialAmount() + effectBonus,
+                                last.preventedAmount(),
+                                last.fortitudeUnpreventable(),
+                                last.unpreventable()));
+                        set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(after));
+                    }
+                }
+            }
+        });
         if (effectView != null && game().views().anyMatch(v -> effectView.id().equals(v.id()))
                 && effectView.consumeUse()) {
             reconcile();

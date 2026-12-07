@@ -12,6 +12,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.Region;
@@ -234,6 +235,11 @@ public final class VampireSpecialRules {
                     .filter(v -> "200559".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .count();
         }
+        // Annabelle Triabell (200103): +1 bleed for all Toreador vampires for remainder of the turn
+        if (CardRequirements.isVampire().test(game, actingMinion)
+                && CardRequirements.hasClan("Toreador").test(game, actingMinion)) {
+            delta += game.view().optionalInteger(VampireWave10AFactories.ANNABELLE_TOREADOR_BLEED_TURN, 0);
+        }
         return delta;
     }
 
@@ -289,11 +295,54 @@ public final class VampireSpecialRules {
                 && actingMinion.optionalInteger(VampireWave9BFactories.GRAFT_COUNTERS, 0) > 0) {
             delta -= 1;
         }
-        // Karen Suadela (200753): +1 stealth on undirected actions
+        // Karen Suadela (200753) & Antonino (200115): +1 stealth on undirected actions
         if (!actingMinion.isContested()
                 && !action.isDirected()
-                && "200753".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+                && ("200753".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "200115".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null)))) {
             delta += 1;
+        }
+        // Allonzo Montoya (200057): +1 stealth on actions that require Serpentis [ser]
+        if (!actingMinion.isContested()
+                && "200057".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && actionRequiresDiscipline(game, action, Disciplines.SERPENTIS)) {
+            delta += 1;
+        }
+        // Antonio Veradas (200118): +1 stealth during actions to equip with a weapon
+        if (!actingMinion.isContested()
+                && "200118".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && action.actionKind() == ActionKind.EQUIP
+                && action.sourceCard().flatMap(View::optionalCard)
+                        .or(() -> action.optionalCardId().map(game.cards()::byId))
+                        .flatMap(Card::weaponDefinition)
+                        .isPresent()) {
+            delta += 1;
+        }
+        // Barth (200171): vampires of capacity <= 3 controlled by prey or predator get -1 stealth while Barth is ready & unlocked
+        if (CardRequirements.isVampire().test(game, actingMinion)
+                && actingMinion.integerValue(Attributes.CAPACITY, 0).value() <= 3) {
+            UUID actorCtrl = actingMinion.optionalId(Attributes.CONTROLLER).orElse(null);
+            if (actorCtrl != null) {
+                delta -= (int) game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
+                        .filter(v -> "200171".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .filter(v -> {
+                            UUID barthCtrl = v.optionalId(Attributes.CONTROLLER).orElse(null);
+                            if (barthCtrl == null || barthCtrl.equals(actorCtrl)) {
+                                return false;
+                            }
+                            PlayerView bp = game.view().player(barthCtrl);
+                            if (bp == null || bp.isOusted()) {
+                                return false;
+                            }
+                            boolean isPrey = bp.prey() != null && actorCtrl.equals(bp.prey().id());
+                            boolean isPred = bp.predator() != null && actorCtrl.equals(bp.predator().id());
+                            return isPrey || isPred;
+                        })
+                        .count();
+            }
         }
         // Kestrelle Hayes (200775): +1 stealth on actions directed at a Methuselah controlling no ready Sabbat vampire
         if (!actingMinion.isContested()
@@ -325,6 +374,21 @@ public final class VampireSpecialRules {
                 .or(() -> action.targetMinion().flatMap(t -> t.optionalId(Attributes.CONTROLLER)))
                 .or(() -> action.targetCard().flatMap(t -> t.optionalId(Attributes.CONTROLLER)))
                 .orElse(null);
+    }
+
+    private static boolean actionRequiresDiscipline(Game game, ActionView action, String disciplineKey) {
+        String used = action.optionalString(Attributes.ACTION_DISCIPLINES_USED).orElse("");
+        if (!used.isBlank()) {
+            for (String token : used.split(",")) {
+                if (disciplineKey.equalsIgnoreCase(token.trim())) {
+                    return true;
+                }
+            }
+        }
+        return action.sourceCard().flatMap(View::optionalCard)
+                .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .map(c -> c.get(disciplineKey) != null && !c.get(disciplineKey).isBlank())
+                .orElse(false);
     }
 
     private static boolean controlsReadySabbatVampire(Game game, UUID playerId) {
@@ -466,6 +530,14 @@ public final class VampireSpecialRules {
                     && !CardRequirements.hasSect(Sect.ANARCH).test(game, actor)) ? -1 : 0;
             // Righteous Endeavor (201191): +1 intercept against infernal minions
             case "201191" -> (actor != null && CardRequirements.isInfernal().test(game, actor)) ? 1 : 0;
+            // Boss Callihan (ADV) (200213): -1 intercept against Sabbat vampires
+            case "200213" -> (actor != null && CardRequirements.isVampire().test(game, actor)
+                    && CardRequirements.hasSect(Sect.SABBAT).test(game, actor)) ? -1 : 0;
+            // Christopher Houghton (200274): +2 intercept attempting to block the minion chosen during unlock
+            case "200274" -> (actor != null
+                    && blocker.optionalId(VampireWave10AFactories.CHRISTOPHER_MARKED_MINION)
+                            .map(actor.id()::equals)
+                            .orElse(false)) ? 2 : 0;
             default -> 0;
         };
     }
@@ -499,6 +571,10 @@ public final class VampireSpecialRules {
         if (!candidateBlocker.isContested()) {
             String candCardId = candidateBlocker.optionalString(Attributes.CARD_ID).orElse(null);
             if ("201385".equals(candCardId)) {
+                return true;
+            }
+            // Allonzo Montoya (200057): cannot block undirected actions
+            if ("200057".equals(candCardId) && action != null && !action.isDirected()) {
                 return true;
             }
             if (("201039".equals(candCardId) || "200928".equals(candCardId) || "201223".equals(candCardId))
@@ -701,9 +777,39 @@ public final class VampireSpecialRules {
         if (game == null || striker == null || weapon == null || striker.isContested()) {
             return 0;
         }
+        String strikerId = striker.optionalString(Attributes.CARD_ID).orElse(null);
+        int bonus = 0;
         // Nuriel (201069): +1 damage with melee weapons
-        if ("201069".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
-                && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE) {
+        if ("201069".equals(strikerId) && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE) {
+            bonus += 1;
+        }
+        // Casino Reeds (200252): +1 damage with ranged strikes (even at close range)
+        if ("200252".equals(strikerId)
+                && weapon.strike().allowedRanges().contains(CombatRange.LONG)) {
+            bonus += 1;
+        }
+        return bonus;
+    }
+
+    /**
+     * Returns extra strike damage granted by {@code striker}'s vampire special text when resolving
+     * a non-weapon effect {@link StrikeDefinition} that inflicts positive damage (e.g.,
+     * {@code Casino Reeds}'s {@code +1} damage with ranged strikes).
+     *
+     * @param game      current game instance
+     * @param combat    active combat view
+     * @param striker   striking minion view
+     * @param strikeDef resolved strike definition
+     * @return extra damage to add to positive strike damage packets
+     */
+    public static int effectStrikeDamageBonus(
+            Game game, CombatView combat, View striker, StrikeDefinition strikeDef) {
+        if (game == null || striker == null || strikeDef == null || striker.isContested()) {
+            return 0;
+        }
+        // Casino Reeds (200252): +1 damage with ranged strikes (even at close range)
+        if ("200252".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
+                && strikeDef.allowedRanges().contains(CombatRange.LONG)) {
             return 1;
         }
         return 0;
@@ -791,6 +897,21 @@ public final class VampireSpecialRules {
                         .filter(v -> !v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
                         .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN)
                         .count();
+            }
+        }
+        // Anastasz di Zagreb (200078): -1 vote from Justicar title if any other Justicar is ready
+        if ("200078".equals(cardId)
+                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && minion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.JUSTICAR) {
+            boolean otherJusticarReady = game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && !v.id().equals(minion.id())
+                            && CardRequirements.isVampire().test(game, v)
+                            && !v.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                            && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.JUSTICAR);
+            if (otherJusticarReady) {
+                bonus -= 1;
             }
         }
         return bonus;
@@ -1506,8 +1627,42 @@ public final class VampireSpecialRules {
         }
         markMariePierreFollowupIfApplicable(game, actingMinionId, defendingMinionId);
         markGoldPanDanUnlockIfApplicable(game, actingMinionId, defendingMinionId);
+        applyAmeliaPostCombatBurnIfApplicable(game, actingMinionId, defendingMinionId);
         if (!amaranthResolved) {
             markLorenzoStealIfApplicable(game, actingMinionId, defendingMinionId);
+        }
+    }
+
+    private static void applyAmeliaPostCombatBurnIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (actingMinionId == null || defendingMinionId == null
+                || !game.hasView(actingMinionId) || !game.hasView(defendingMinionId)) {
+            return;
+        }
+        View m1 = game.getView(actingMinionId);
+        View m2 = game.getView(defendingMinionId);
+        applyAmeliaBurnForPair(game, m1, m2);
+        applyAmeliaBurnForPair(game, m2, m1);
+    }
+
+    private static void applyAmeliaBurnForPair(Game game, View ameliaCand, View opposing) {
+        if (!ameliaCand.isInPlay()
+                || ameliaCand.isContested()
+                || !"200072".equals(ameliaCand.optionalString(Attributes.CARD_ID).orElse(null))
+                || !opposing.isInPlay()) {
+            return;
+        }
+        if (CardRequirements.isVampire().test(game, opposing)) {
+            if (opposing.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                StandardGameActions.payBlood(opposing, 1);
+            }
+        } else {
+            int life = opposing.optionalInteger(Attributes.LIFE, 0) - 1;
+            if (life <= 0) {
+                opposing.burn(Region.ASH_HEAP);
+            } else {
+                opposing.set(Attributes.LIFE, life);
+            }
         }
     }
 
@@ -1658,7 +1813,7 @@ public final class VampireSpecialRules {
             return 0;
         }
         // Mikael Birkholm (200988), Chavi Oraczko (200270), Unmada (201410) & Hagar Stone (200560): +1 hand size while ready
-        return (int) game.views()
+        int bonus = (int) game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -1670,6 +1825,20 @@ public final class VampireSpecialRules {
                             || "200560".equals(cardId);
                 })
                 .count();
+        // Beckett (ADV) (200184): while ready, +X hand size where X = number of Gehenna cards in play
+        boolean beckettAdvReady = game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && "200184".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (beckettAdvReady) {
+            bonus += (int) game.views()
+                    .filter(View::isInPlay)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> v.optionalCard().map(Card::isGehenna).orElse(false))
+                    .count();
+        }
+        return bonus;
     }
 
     /**
@@ -1827,6 +1996,17 @@ public final class VampireSpecialRules {
                         v.set(Attributes.DR_JEST_ELIGIBLE, (String) null);
                     }
                 });
+        // Christopher Houghton (200274): clear previous unlock's marked minion at start of next unlock
+        activePlayer.controlledPermanents().stream()
+                .filter(v -> "200274".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .forEach(v -> v.set(VampireWave10AFactories.CHRISTOPHER_MARKED_MINION, (UUID) null));
+        // Danielle Diron (200316): during unlock phase, if ready and has 0 blood, move 2 blood from blood bank
+        activePlayer.controlledPermanents().stream()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200316".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) == 0)
+                .forEach(danielle -> StandardGameActions.gainBloodCapped(danielle, 2));
     }
 
     /**
@@ -1861,6 +2041,9 @@ public final class VampireSpecialRules {
     public static void onDiscardPhaseEndCleanup(Game game) {
         if (game == null) {
             return;
+        }
+        if (game.view().optionalInteger(VampireWave10AFactories.ANNABELLE_TOREADOR_BLEED_TURN, 0) != 0) {
+            game.view().set(VampireWave10AFactories.ANNABELLE_TOREADOR_BLEED_TURN, (String) null);
         }
         if (game.view().players() != null) {
             for (PlayerView pv : game.view().players()) {
