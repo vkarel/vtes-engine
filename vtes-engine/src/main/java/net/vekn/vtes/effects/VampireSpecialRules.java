@@ -245,6 +245,52 @@ public final class VampireSpecialRules {
                 && CardRequirements.hasClan("Toreador").test(game, actingMinion)) {
             delta += game.view().optionalInteger(VampireWave10AFactories.ANNABELLE_TOREADOR_BLEED_TURN, 0);
         }
+        // J. Oswald "Ozzy" Hyde-White (200651): roll 5-6 gives -1 bleed until next unlock
+        if ("200651".equals(actorCardId)) {
+            int roll = actingMinion.optionalInteger(VampireWave10CFactories.OZZY_DIE_RESULT, 0);
+            if (roll == 5 || roll == 6) {
+                delta -= 1;
+            }
+        }
+        // Maldavis (200903): -1 bleed when bleeding a Methuselah who controls a ready primogen
+        if ("200903".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && !v.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                        && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN)) {
+            delta -= 1;
+        }
+        // Marcus Vitel (200915 ready prince) & Marcus Vitel ADV (200916 MERGED ready Sabbat):
+        // controlled Sabbat vampires get +1 bleed vs a Methuselah controlling a ready Camarilla vampire
+        if (CardRequirements.isVampire().test(game, actingMinion)
+                && CardRequirements.hasSect(Sect.SABBAT).test(game, actingMinion)
+                && game.views().anyMatch(v ->
+                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested()
+                                && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && CardRequirements.isVampire().test(game, v)
+                                && CardRequirements.hasSect(Sect.CAMARILLA).test(game, v))) {
+            UUID actorCtrl = actingMinion.controllerId();
+            delta += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> actorCtrl.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> {
+                        String cid = v.optionalString(Attributes.CARD_ID).orElse(null);
+                        if ("200915".equals(cid)) {
+                            return !v.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                                    && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE;
+                        }
+                        if ("200916".equals(cid)) {
+                            return v.optionalBoolean(Attributes.MERGED, false)
+                                    && CardRequirements.hasSect(Sect.SABBAT).test(game, v);
+                        }
+                        return false;
+                    })
+                    .count();
+        }
         return delta;
     }
 
@@ -370,6 +416,30 @@ public final class VampireSpecialRules {
                 && action.actionKind() == ActionKind.HUNT
                 && "201459".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta -= 1;
+        }
+        // J. Oswald "Ozzy" Hyde-White (200651): roll 1-2 gives +1 stealth until next unlock
+        if (!actingMinion.isContested()
+                && "200651".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            int roll = actingMinion.optionalInteger(VampireWave10CFactories.OZZY_DIE_RESULT, 0);
+            if (roll == 1 || roll == 2) {
+                delta += 1;
+            }
+        }
+        // Katarina Kornfeld (200762): +1 stealth if controller controls another ready prince
+        if (!actingMinion.isContested()
+                && "200762".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID ctrlId = actingMinion.controllerId();
+            boolean hasOtherReadyPrince = game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && !v.id().equals(actingMinion.id())
+                            && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && !v.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                            && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE);
+            if (hasOtherReadyPrince) {
+                delta += 1;
+            }
         }
         return delta;
     }
@@ -751,6 +821,11 @@ public final class VampireSpecialRules {
                 && CardRequirements.isTitled().test(game, blocker)) {
             actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
         }
+        // Jason, The World's Voice (200679): if blocked by a vampire, that blocker burns 1 blood after resulting combat
+        if ("200679".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, blocker)) {
+            actor.set(VampireWave10CFactories.JASON_BLOCKER_TO_BURN, blocker.id());
+        }
     }
 
     // =========================================================================
@@ -825,6 +900,13 @@ public final class VampireSpecialRules {
         // Casino Reeds (200252): +1 damage with ranged strikes (even at close range)
         if ("200252".equals(strikerId)
                 && weapon.strike().allowedRanges().contains(CombatRange.LONG)) {
+            bonus += 1;
+        }
+        // Joaquin Murietta (200708): at long range, strikes with guns (ranged weapons) are at +1 damage
+        if ("200708".equals(strikerId)
+                && combat != null
+                && combat.range() == CombatRange.LONG
+                && weapon.weaponType() == WeaponDefinition.WeaponType.RANGED) {
             bonus += 1;
         }
         return bonus;
@@ -956,6 +1038,17 @@ public final class VampireSpecialRules {
             if (otherJusticarReady) {
                 bonus -= 1;
             }
+        }
+        // Maldavis (ADV) (200904): Primogen get +1 vote in referendums called by Maldavis
+        if (!minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && minion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN
+                && referendum.callingMinionId()
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .filter(caller -> !caller.isContested()
+                                && "200904".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .isPresent()) {
+            bonus += 1;
         }
         return bonus;
     }
@@ -1690,8 +1783,33 @@ public final class VampireSpecialRules {
         markMariePierreFollowupIfApplicable(game, actingMinionId, defendingMinionId);
         markGoldPanDanUnlockIfApplicable(game, actingMinionId, defendingMinionId);
         applyAmeliaPostCombatBurnIfApplicable(game, actingMinionId, defendingMinionId);
+        applyJasonBlockerBurnIfApplicable(game, actingMinionId, defendingMinionId);
         if (!amaranthResolved) {
             markLorenzoStealIfApplicable(game, actingMinionId, defendingMinionId);
+        }
+    }
+
+    private static void applyJasonBlockerBurnIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (actingMinionId == null || defendingMinionId == null
+                || !game.hasView(actingMinionId) || !game.hasView(defendingMinionId)) {
+            return;
+        }
+        View m1 = game.getView(actingMinionId);
+        View m2 = game.getView(defendingMinionId);
+        applyJasonBlockerBurnForPair(game, m1, m2);
+        applyJasonBlockerBurnForPair(game, m2, m1);
+    }
+
+    private static void applyJasonBlockerBurnForPair(Game game, View jasonCand, View opposing) {
+        UUID recordedBlocker = jasonCand.optionalId(VampireWave10CFactories.JASON_BLOCKER_TO_BURN).orElse(null);
+        if (recordedBlocker != null && recordedBlocker.equals(opposing.id())) {
+            jasonCand.set(VampireWave10CFactories.JASON_BLOCKER_TO_BURN, (UUID) null);
+            if (opposing.isInPlay()
+                    && CardRequirements.isVampire().test(game, opposing)
+                    && opposing.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                StandardGameActions.payBlood(opposing, 1);
+            }
         }
     }
 
@@ -2092,6 +2210,39 @@ public final class VampireSpecialRules {
                 .filter(v -> "200316".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) == 0)
                 .forEach(danielle -> StandardGameActions.gainBloodCapped(danielle, 2));
+        // J. Oswald "Ozzy" Hyde-White (200651): roll d6 at unlock (1-2: +1 stealth; 5-6: -1 bleed, +1 strength)
+        activePlayer.controlledPermanents().stream()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200651".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .forEach(ozzy -> {
+                    int forced = ozzy.optionalInteger(VampireWave10CFactories.OZZY_FORCED_ROLL, 0);
+                    int roll = (forced >= 1 && forced <= 6)
+                            ? forced
+                            : (1 + ThreadLocalRandom.current().nextInt(6));
+                    ozzy.set(VampireWave10CFactories.OZZY_DIE_RESULT, roll);
+                });
+        // Jeremy Talbot (200695): even pool -> +1 blood; odd pool -> burn 1 blood
+        int activePool = activePlayer.pool();
+        activePlayer.controlledPermanents().stream()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200695".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .forEach(jeremy -> {
+                    if (activePool % 2 == 0) {
+                        StandardGameActions.gainBloodCapped(jeremy, 1);
+                    } else if (jeremy.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                        StandardGameActions.payBlood(jeremy, 1);
+                    }
+                });
+        // Lucina (200872): if controller holds The Edge during unlock phase, Lucina gains 1 blood
+        if (activePlayer.id().equals(game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null))) {
+            activePlayer.controlledPermanents().stream()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "200872".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .forEach(lucina -> StandardGameActions.gainBloodCapped(lucina, 1));
+        }
     }
 
     /**
