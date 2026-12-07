@@ -1497,7 +1497,15 @@ public final class StandardGameActions {
         String clanReq = card.get(Card.CLAN);
         String sectReq = card.get(Card.SECT);
         String titleReq = card.get(Card.TITLE);
+        boolean requiresSeraph = card.isWatchtower() || Boolean.parseBoolean(card.get(Card.SERAPH));
+        boolean requiresBlackHand = Boolean.parseBoolean(card.get(Card.BLACK_HAND));
+        boolean requiresInfernal = Boolean.parseBoolean(card.get(Card.INFERNAL));
+        boolean requiresRedList = Boolean.parseBoolean(card.get(Card.RED_LIST));
+        boolean isTranscendentLaibon = "102009".equals(card.id());
         for (View minion : minions) {
+            if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                continue;
+            }
             boolean matches = true;
             if (clanReq != null && !clanReq.isBlank() && !hasClan(clanReq).test(game, minion)) {
                 matches = false;
@@ -1517,6 +1525,29 @@ public final class StandardGameActions {
                         .findFirst()
                         .orElse(null);
                 if (title != null && !CardRequirements.hasTitle(title).test(game, minion)) {
+                    matches = false;
+                }
+            }
+            if (matches && requiresSeraph && !CardRequirements.isSeraph().test(game, minion)) {
+                matches = false;
+            }
+            if (matches && requiresBlackHand && !CardRequirements.isBlackHand().test(game, minion)) {
+                matches = false;
+            }
+            if (matches && requiresInfernal && !CardRequirements.isInfernal().test(game, minion)) {
+                matches = false;
+            }
+            if (matches && requiresRedList && !CardRequirements.isRedList().test(game, minion)) {
+                matches = false;
+            }
+            if (matches && isTranscendentLaibon) {
+                long ayeCount = minion.attachedViews().stream()
+                        .filter(a -> a.isInPlay() && "100119".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .count();
+                long orunCount = minion.attachedViews().stream()
+                        .filter(a -> a.isInPlay() && "101334".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .count();
+                if (!hasSect(Sect.LAIBON).test(game, minion) || ayeCount < 3 || orunCount < 3) {
                     matches = false;
                 }
             }
@@ -2713,6 +2744,20 @@ public final class StandardGameActions {
     private static void executeDiablerieCore(Game game, View diablerist, View victim, boolean startBloodHuntNow) {
         int victimBlood = victim.optionalInteger(Attributes.BLOOD, 0);
         if (victimBlood > 0) {
+            game.view().currentAction().ifPresent(activeAction -> {
+                for (ActionEffectView eff : activeAction.attachedEffects()) {
+                    if ("101642".equals(eff.optionalCardId().orElse(null))) {
+                        UUID beneficiaryPlayerId = eff.effectPlayerId().orElse(activeAction.actingPlayerId());
+                        game.views()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && !v.isContested()
+                                        && beneficiaryPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && isVampire().test(game, v))
+                                .forEach(v -> v.set(Attributes.BLOOD,
+                                        v.optionalInteger(Attributes.BLOOD, 0) + victimBlood));
+                    }
+                }
+            });
             diablerist.set(Attributes.BLOOD, diablerist.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
             victim.set(Attributes.BLOOD, 0);
         }

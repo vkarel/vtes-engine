@@ -33,6 +33,7 @@ import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.triggers.TriggerType;
@@ -3296,5 +3297,195 @@ public final class ReactionWave24Factories {
 
     private static Optional<View> findView(Game game, UUID id) {
         return id != null && game.hasView(id) ? Optional.of(game.getView(id)) : Optional.empty();
+    }
+
+    /**
+     * Builds {@code Consume the Dead} ({@code 100417}): Nagaraja, Burn Option; {@code [ACTION]} +1
+     * stealth directed action to enter combat with a wraith ally or burn a wraith retainer;
+     * {@code [REACTION]} usable during combat by a ready (even locked) Nagaraja when a minion is
+     * being burned (not by diablerie) — removes that minion from the game instead and this Nagaraja
+     * gains 1 blood (vampire) or X+1 blood (ally of cost X).
+     *
+     * @param id KRCG card identifier
+     * @return configured {@link CardBuilder}
+     */
+    public static CardBuilder consumeTheDead(String id) {
+        BiPredicate<Game, View> isWraithTarget = (game, v) -> v != null && v.isInPlay()
+                && isWraithView(v)
+                && ((isAlly().test(game, v) && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        || isRetainerCard(v));
+
+        return CardBuilder.create(id)
+                .name("Consume the Dead")
+                .type("Action / Reaction")
+                .clan("Nagaraja")
+                .burnOption()
+                .implemented(true)
+                .gameAction(GameActionDefinitionBuilder.create(id + ":action")
+                        .name("Consume the Dead (Enter Combat with Wraith Ally / Burn Wraith Retainer)")
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion().orElse(null);
+                                    View target = action.optionalId(Attributes.TARGET_CARD)
+                                            .flatMap(tid -> findView(game, tid))
+                                            .orElse(null);
+                                    if (actor == null || target == null || !target.isInPlay()) {
+                                        return;
+                                    }
+                                    if (isAlly().test(game, target)) {
+                                        CombatView.createStandalone(game, actor.id(), target.id());
+                                    } else {
+                                        StandardGameActions.burnPermanentToAshHeap(game, target);
+                                    }
+                                }))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY, Region.IN_PLAY)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> isWraithTarget.test(av.game(), v))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
+                        .assignable(allOf(isVampire(), hasClan("Nagaraja")))
+                        .usable(allOf(isReadyAndUnlocked(),
+                                (game, subject) -> game.views().anyMatch(v -> isWraithTarget.test(game, v)))))
+                .gameAction(GameActionDefinitionBuilder.create(id + ":reaction")
+                        .name("Consume the Dead (Remove Burned Minion from Game, Gain Blood)")
+                        .use()
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY, Region.TORPOR)
+                                .candidates(av -> av.game().view().currentCombat()
+                                        .map(c -> List.of(c.actingMinionId(), c.defendingMinionId()).stream()
+                                                .filter(c::isBeingBurned)
+                                                .toList())
+                                        .orElse(List.of()))
+                                .build())
+                        .assignable(allOf(isVampire(), hasClan("Nagaraja")))
+                        .usable(allOf(isReady(),
+                                (BiPredicate<Game, View>) (game, subject) -> game.view().currentCombat()
+                                        .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
+                                                || c.step() == CombatStep.END_OF_ROUND
+                                                || c.step() == CombatStep.END_OF_COMBAT)
+                                        .map(c -> c.isBeingBurned(c.actingMinionId())
+                                                || c.isBeingBurned(c.defendingMinionId()))
+                                        .orElse(false)))
+                        .evaluate((game, av) -> {
+                            CombatView combat = game.view().currentCombat().orElse(null);
+                            View reactor = av.subject().orElse(null);
+                            View target = av.optionalId(Attributes.TARGET_MINION)
+                                    .flatMap(tid -> findView(game, tid))
+                                    .orElse(null);
+                            if (combat == null || reactor == null || target == null) {
+                                return;
+                            }
+                            combat.removePendingRegionChange(target.id());
+                            combat.recordPendingRegionChange(new PendingRegionChange(
+                                    target.id(), Region.REMOVED, RegionChangeCause.CARD_EFFECT));
+                            int gain = isVampire().test(game, target)
+                                    ? 1
+                                    : Math.max(0, allyOrRetainerCost(target)) + 1;
+                            addBlood(reactor, gain);
+                            av.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
+                            String targetName = target.optionalCard().map(Card::name).orElse("minion");
+                            game.view().appendActionLogDetail(
+                                    av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                    "removed " + targetName + " from game (+" + gain + " blood)");
+                        }));
+    }
+
+    /**
+     * Builds {@code Ritual of the Bitter Rose} ({@code 101642}): Action Modifier / Combat — each
+     * ready vampire you control gains blood from the blood bank equal to the blood on a vampire
+     * being burned either by diablerie or while in combat with this minion.
+     *
+     * @param id KRCG card identifier
+     * @return configured {@link CardBuilder}
+     */
+    public static CardBuilder ritualOfTheBitterRose(String id) {
+        return CardBuilder.create(id)
+                .name("Ritual of the Bitter Rose")
+                .type("Action Modifier / Combat")
+                .implemented(true)
+                .gameAction(GameActionDefinitionBuilder.create(id + ":modifier")
+                        .name("Ritual of the Bitter Rose (Diablerie)")
+                        .modifier(ActionEffectDefinition.modifier())
+                        .assignable(isMinion())
+                        .usable(allOf(isReady(),
+                                (game, subject) -> game.view().currentAction()
+                                        .map(a -> a.actionKind() == ActionKind.DIABLERIE)
+                                        .orElse(false))))
+                .gameAction(GameActionDefinitionBuilder.create(id + ":combat")
+                        .name("Ritual of the Bitter Rose (Combat)")
+                        .combat(CombatEffectDefinition.builder(id + ":combat")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.DAMAGE_RESOLUTION,
+                                        CombatStep.END_OF_ROUND,
+                                        CombatStep.END_OF_COMBAT)
+                                .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
+                                    UUID oppId = combat.opposingMinionId(sid);
+                                    if (!combat.isBeingBurned(oppId)) {
+                                        return;
+                                    }
+                                    View opp = game.getView(oppId);
+                                    if (!isVampire().test(game, opp)) {
+                                        return;
+                                    }
+                                    int bloodOnBurned = opp.optionalInteger(Attributes.BLOOD, 0);
+                                    if (bloodOnBurned <= 0) {
+                                        return;
+                                    }
+                                    UUID ctrlId = combat.controllerOf(sid);
+                                    game.views()
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && !v.isContested()
+                                                    && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                    && isVampire().test(game, v))
+                                            .forEach(v -> addBlood(v, bloodOnBurned));
+                                }))
+                                .build())
+                        .assignable(isMinion())
+                        .usable(allOf(isReady(), (game, subject) -> game.view().currentCombat()
+                                .map(c -> {
+                                    UUID oppId = c.opposingMinionId(subject.id());
+                                    View opp = game.getView(oppId);
+                                    return isVampire().test(game, opp) && c.isBeingBurned(oppId);
+                                })
+                                .orElse(false))));
+    }
+
+    private static boolean isWraithView(View view) {
+        return view.optionalCard()
+                .map(c -> {
+                    String sub = c.get(Card.SUBTYPE);
+                    return sub != null && sub.toLowerCase().contains("wraith");
+                })
+                .orElse(false);
+    }
+
+    private static boolean isRetainerCard(View view) {
+        return view.optionalCard()
+                .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+    }
+
+    private static void addBlood(View minion, int amount) {
+        if (minion != null && amount > 0) {
+            minion.set(Attributes.BLOOD, minion.optionalInteger(Attributes.BLOOD, 0) + amount);
+        }
+    }
+
+    private static int allyOrRetainerCost(View view) {
+        return view.optionalCard()
+                .map(c -> {
+                    String rawPool = c.get(Card.POOL_COST);
+                    String rawBlood = c.get(Card.BLOOD_COST);
+                    int pool = rawPool != null && !rawPool.isBlank() ? Conversions.toInteger(rawPool) : 0;
+                    int blood = rawBlood != null && !rawBlood.isBlank() ? Conversions.toInteger(rawBlood) : 0;
+                    return Math.max(pool, blood);
+                })
+                .orElse(0);
     }
 }

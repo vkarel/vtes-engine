@@ -18,6 +18,7 @@ import net.vekn.vtes.effects.ModifierReactionWave11Factories;
 import net.vekn.vtes.effects.ModifierReactionWave18Factories;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.PressGrant;
+import net.vekn.vtes.effects.ReactionWave24Factories;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.ActionOutcome;
@@ -2727,16 +2728,7 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWithAllSuperior("pre", "pro"))
                         .usable(allOf(isReady(), isBleedAction()))));
 
-        add(cards, CardBuilder.create("101642")
-                .name("Ritual of the Bitter Rose")
-                .type("Action Modifier / Combat")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(isMinion())
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(isMinion())));
+        add(cards, ReactionWave24Factories.ritualOfTheBitterRose("101642"));
 
         add(cards, CardBuilder.create("101673")
                 .name("Safe Passage")

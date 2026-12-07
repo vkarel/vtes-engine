@@ -177,4 +177,102 @@ class CoreKeywordRulesTest {
         assertThat(t.usableActions(dusk2, dusk2).stream().map(GameActionDefinition::id))
                 .doesNotContain(StandardGameActions.BURN_OPTION_DISCARD);
     }
+
+    @Test
+    void cryptTraitsAndMasterWatchtowerBurnOptionEnforceTraitRequirements() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        // Verify real crypt cards from StandardCards expose all 5 trait predicates
+        CardView seraph = t.spawnVampire(t.alice(), "200165", 6); // Banjoko (Seraph + Black Hand)
+        CardView blackHand = t.spawnVampire(t.alice(), "201345", 5); // Tariq, The Silent (ADV)
+        CardView infernal = t.spawnVampire(t.bob(), "200395", 5); // Dylan (ADV)
+        CardView redList = t.spawnVampire(t.bob(), "200069", 6); // Ambrogino Giovanni (ADV)
+        CardView sterile = t.spawnVampire(t.bob(), "200170", 4); // Barry
+
+        assertThat(CardRequirements.isSeraph().test(t.game(), seraph)).isTrue();
+        assertThat(CardRequirements.isBlackHand().test(t.game(), blackHand)).isTrue();
+        assertThat(CardRequirements.isInfernal().test(t.game(), infernal)).isTrue();
+        assertThat(CardRequirements.isRedList().test(t.game(), redList)).isTrue();
+        assertThat(CardRequirements.isNonSterile().test(t.game(), sterile)).isFalse();
+        assertThat(CardRequirements.isNonSterile().test(t.game(), seraph)).isTrue();
+
+        // Watchtower: Chosen are Called (102155) is a Master Burn Option requiring a ready Seraph
+        CardView watchtowerBob = t.spawnHandCard(t.bob(), "102155");
+        CardView watchtowerAlice = t.spawnHandCard(t.alice(), "102155");
+        t.enterUnlockPhase(t.alice());
+
+        // Bob has vampires, but no Seraph -> Bob CAN Burn Option discard Watchtower
+        assertThat(t.usableActions(watchtowerBob, watchtowerBob).stream().map(GameActionDefinition::id))
+                .contains(StandardGameActions.BURN_OPTION_DISCARD);
+
+        // Alice has a ready Seraph -> Alice CANNOT Burn Option discard Watchtower
+        assertThat(t.usableActions(watchtowerAlice, watchtowerAlice).stream().map(GameActionDefinition::id))
+                .doesNotContain(StandardGameActions.BURN_OPTION_DISCARD);
+
+        // If Alice's Seraph is in torpor, Alice controls no ready Seraph -> Alice CAN Burn Option discard
+        seraph.moveTo(Region.TORPOR);
+        assertThat(t.usableActions(watchtowerAlice, watchtowerAlice).stream().map(GameActionDefinition::id))
+                .contains(StandardGameActions.BURN_OPTION_DISCARD);
+
+        // All 51 Burn Option cards in StandardCards register BURN_OPTION_DISCARD
+        long burnOptionCards = t.game().cards().all().stream()
+                .filter(net.vekn.vtes.cards.Card::isBurnOption)
+                .filter(c -> c.gameActionIds().contains(StandardGameActions.BURN_OPTION_DISCARD))
+                .count();
+        assertThat(burnOptionCards).isEqualTo(51);
+    }
+
+    @Test
+    void consumeTheDeadAndRitualOfTheBitterRoseWorkWhenMinionIsBeingBurned() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        assertThat(t.game().cards().byId("100417").isImplemented()).isTrue();
+        assertThat(t.game().cards().byId("101642").isImplemented()).isTrue();
+
+        // 1. Consume the Dead [REACTION]: locked Nagaraja removes burned ally from game & gains X+1 blood
+        CardView nagaraja = t.spawnVampire(t.alice(), "200751", 2); // Kanimana Belghazi (Nagaraja)
+        nagaraja.set(Attributes.LOCKED, true);
+        CardView fighter = t.spawnVampire(t.alice(), ANASTASIA, 3);
+        CardView wraithAlly = t.spawnAlly(t.bob(), "102322", 1); // Fiorella, Empty One (cost 1 pool)
+        CardView consumeCard = t.spawnHandCard(t.alice(), "100417");
+
+        net.vekn.vtes.views.CombatView combat = net.vekn.vtes.views.CombatView.createStandalone(
+                t.game(), fighter.id(), wraithAlly.id());
+        combat.setStep(net.vekn.vtes.enums.CombatStep.END_OF_ROUND);
+        t.game().view().setWindow(net.vekn.vtes.enums.GameWindow.COMBAT_END_OF_ROUND);
+        combat.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+                wraithAlly.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.ZERO_LIFE));
+
+        assertThat(t.usableActions(consumeCard, nagaraja).stream().map(GameActionDefinition::id))
+                .contains("100417:reaction");
+
+        t.playAction(t.alice(), "100417:reaction", nagaraja, consumeCard,
+                new CardTestHarness.Arg(Attributes.TARGET_MINION, wraithAlly.id().toString()));
+        // 1 (cost) + 1 = 2 blood gained by locked Nagaraja; pending region change switched to REMOVED
+        assertThat(nagaraja.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
+        assertThat(combat.pendingRegionChange(wraithAlly.id()))
+                .isPresent()
+                .get()
+                .extracting(net.vekn.vtes.effects.PendingRegionChange::targetRegion)
+                .isEqualTo(Region.REMOVED);
+
+        // 2. Ritual of the Bitter Rose [COMBAT]: ready vampires controlled by actor gain blood on burned opposing vampire
+        CardTestHarness t2 = CardTestHarness.threePlayer();
+        CardView a1 = t2.spawnVampire(t2.alice(), ANASTASIA, 2);
+        CardView a2 = t2.spawnVampire(t2.alice(), AMBROSIO, 3);
+        CardView victim = t2.spawnVampire(t2.bob(), "200170", 4);
+        CardView ritualCard = t2.spawnHandCard(t2.alice(), "101642");
+
+        net.vekn.vtes.views.CombatView c2 = net.vekn.vtes.views.CombatView.createStandalone(
+                t2.game(), a1.id(), victim.id());
+        c2.setStep(net.vekn.vtes.enums.CombatStep.END_OF_ROUND);
+        t2.game().view().setWindow(net.vekn.vtes.enums.GameWindow.COMBAT_END_OF_ROUND);
+        c2.setImpulsePlayer(t2.alice().id());
+        c2.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+                victim.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.AGGRAVATED_DAMAGE));
+
+        assertThat(t2.usableActions(ritualCard, a1).stream().map(GameActionDefinition::id))
+                .contains("101642:combat");
+        t2.playAction(t2.alice(), "101642:combat", a1, ritualCard);
+        assertThat(a1.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6);
+        assertThat(a2.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(7);
+    }
 }

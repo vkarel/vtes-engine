@@ -10,7 +10,7 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 | :--- | :---: | :---: | :---: | :--- |
 | **Costs (Blood, Pool, Conviction)** | 541 / 449 / 6 | ✅ Yes | ⏳ Partial | `canPayBlood` (978), `canPayPool` (449), `canPayConviction` (20) usability predicates plus `CardCostCalculator` / `PAY_COST` play-time blood & pool deduction (incl. `CostModifier`s, alternate cost sources, and ally blood-paid-with-life) wired; Imbued Conviction deduction pending |
 | **Master Phase Actions** | 475 `.master()` / 39 `.masterOutOfTurn()` | ✅ Yes | ✅ Yes | Game init (`1`), `MASTER` phase-end reset to `1`, play-time deduction (`initGameAction`), baseline usability & `GameView.newGameAction` guard |
-| **Burn Option** | 51 | ✅ Yes | ⏳ Pending | Modelled in `Card` / `CardBuilder`; discard-phase burn mechanics pending |
+| **Burn Option** | 51 | ✅ Yes | ✅ Yes | All 51 cards registered with `.burnOption()` + `BURN_OPTION_DISCARD` (unlock-phase once-per-unlock discard & replace, including ready-minion clan/sect/title/trait eligibility) |
 | **Disciplines (Single)** | 2,739 `.disciplines()` | ✅ Yes | ✅ Yes | Full `Disciplines` / `DisciplineHelper` incl. Flight/Maleficia/Striga & 7 Imbued Virtues; `hasDiscipline` (1,086), `hasSuperiorDiscipline` (756) effect-aware |
 | **Disciplines (Multidisc choice)** | Multi-action entries / 24 `hasAny*` | ✅ Yes | ⏳ Partial | `hasAnyDiscipline` (24), `hasAnySuperiorDiscipline` (24), multi-action `.gameAction(...)`, and `Attributes.EFFECT_LEVEL` implemented; interactive mode choice & evaluators pending |
 | **Disciplines (Combo)** | 111 / 75 | ✅ Yes | ✅ Yes | `hasAllDisciplines` (111) and `hasAllSuperiorDisciplines` (75) wired on cards |
@@ -19,8 +19,8 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 | **Sect Requirements** | 1,802 `.sect()` | ✅ Yes | ✅ Yes | `Sect` enum + `hasSect` (323), `hasAnySect` (4), `hasNotSect` (8) wired on cards |
 | **Title Requirements** | 454 `.title()` | ✅ Yes | ✅ Yes | `Title` enum + `hasTitle` (24), `hasAnyTitle` (50), `isTitled` (19), `isNonTitled` (4) wired on cards |
 | **Capacity Requirements** | 1,837 `.capacity()` | ✅ Yes | ✅ Yes | `hasMinCapacity` (38), `hasMaxCapacity` (2), and relative age/capacity comparisons (e.g., `Algirdas`, `Azucena`) implemented |
-| **Trait Requirements (Black Hand, etc.)** | Library reqs wired / 0 on crypt | ❌ No | ⏳ Partial | `hasTrait` (9), `isBlackHand` (17), `isSeraph` (11), `isInfernal` (23), `isRedList` (5), `isNonSterile` (14) predicates wired; crypt card trait data pending |
-| **State Requirements (Ready, Torpor, etc.)** | 1,643 ready&unlocked / 1,549 ready | ✅ Yes | ⏳ Partial | `inRegion`, `isReady`, `isLocked`, `isUnlocked`, `isInTorpor`, `isReadyAndUnlocked`, `controlsMinionMatching` (218), `controlsMinionsMatching` (1), plus action-role predicates (`isActingMinion`, `isBlockingMinion`, `hasBlockingMinion`, `hasNoBlockingMinion`, `isCurrentBlockingPlayer`, `canDeclareBlock`, `canGainStealth`, `canGainIntercept`) implemented; *being burned* pending |
+| **Trait Requirements (Black Hand, etc.)** | Library reqs + crypt traits wired | ✅ Yes | ✅ Yes | `hasTrait` (9), `isBlackHand` (17), `isSeraph` (11), `isInfernal` (23), `isRedList` (5), `isNonSterile` (14) predicates wired and populated across `StandardCardsVampiresGroup1..7` (`64` Black Hand, `10` Seraph, `24` Infernal, `22` Red List, `42` Sterile, `34` Scarce, `50` Blood Cursed) |
+| **State Requirements (Ready, Torpor, etc.)** | 1,643 ready&unlocked / 1,549 ready | ✅ Yes | ✅ Yes | `inRegion`, `isReady`, `isLocked`, `isUnlocked`, `isInTorpor`, `isReadyAndUnlocked`, `controlsMinionMatching` (218), `controlsMinionsMatching` (1), action-role predicates, and `CombatView.isBeingBurned` / pending-region-change reactions implemented |
 | **Attachment / Target Requirements** | 21 Discipline Masters + influence + 2-Player | ✅ Yes | ✅ Yes | `GameActionArgument.validator` wired across Discipline Masters, influence actions, and First Blood / 2-Player target clan, sect, capacity, controller, and card-type filters |
 | **Timing & Combat Context Requirements** | 1,859 `inPhase`, 39 `.masterOutOfTurn()`, `CANCEL_WINDOW`, Combat & Referendums | ✅ Yes | ✅ Yes | `inPhase`, `inAnyPhase`, `inWindow`, `isActivePlayer`, `hasPriority`, `currentActionType`, `currentActionByOtherPlayer`, action-context/impulse/once-per-action/turn/combat predicates, delayed card replacements (`DELAYED_REPLACEMENTS`, `DELAYED_ACTION_REPLACEMENTS`), combat step/range/maneuver/strike/prevention/press state machine, and political referendum/polling implemented |
 
@@ -43,7 +43,7 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
   - [ ] *Play-time deduction:* Deduct conviction counters from Imbued minion upon play.
 - [x] **Burn Option** (51 `.burnOption()` cards):
   - *Modelled in:* `Card.BURN_OPTION`, `CardBuilder.burnOption()`.
-  - [ ] *Engine mechanics:* Discard for 1 blood / recycle mechanics during discard phase.
+  - [x] *Engine mechanics:* Unlock-phase discard & replace (`StandardGameActions.BURN_OPTION_DISCARD`, `BURN_OPTION_USED_UNLOCK` reset in `StandardTriggers`, and `hasNoEligibleMinionForBurnOption` clan/sect/title/trait validation).
 
 ---
 
@@ -96,7 +96,7 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 
 ### 2.4 Faction Markers & Biological Traits
 - [x] **Requirement Predicates on Library Cards**: `CardRequirements.hasTrait` (9), `isBlackHand` (17), `isSeraph` (11), `isInfernal` (23), `isRedList` (5), and `isNonSterile` (14) implemented and wired on library card actions.
-- [ ] **Crypt Card Trait Population**: Populate `blackHand`, `seraph`, `infernal`, `redList`, and `sterile` attributes on generated crypt cards (currently 0 occurrences in `StandardCards*`).
+- [x] **Crypt Card Trait Population**: Populated `blackHand`, `seraph`, `infernal`, `redList`, `sterile`, `scarce`, and `bloodCursed` across `StandardCardsVampiresGroup1..7`.
 - [ ] **Archetypes**: Caitiff, Abomination, Slave Gargoyle, Blood Brother circle.
 
 ---
@@ -107,7 +107,7 @@ This document catalogs the requirements found across the VTES card pool (`vtes.j
 - [x] **Locked / Tapped**: `CardRequirements.isLocked` (33 usages).
 - [x] **In Torpor**: `CardRequirements.isInTorpor` (8 usages).
 - [x] **Controlled-Minion Queries (for Player-scoped / Master cards)**: `CardRequirements.controlsMinionMatching` (218 usages) and `controlsMinionsMatching` (1 usage).
-- [ ] **Being Burned** (6 cards): *"Usable by a vampire being burned"*.
+- [x] **Being Burned**: *"Usable by a vampire being burned"* / *"when a minion is being burned"* (`CombatView.isBeingBurned` + `PendingRegionChange`, wired on `Ashes to Ashes`, `Orgy of Blood`, `Consume the Dead`, and `Ritual of the Bitter Rose`).
 - [ ] **Minimum Life / Exact Conditional Blood Checks**: *"with at least X blood"* / *"with no blood"* beyond play cost predicates.
 - [x] **Minion Role in Interaction**: Implemented `isActingMinion`, `isBlockingMinion`, `hasBlockingMinion`, `hasNoBlockingMinion`, `isCurrentBlockingPlayer`, `canDeclareBlock`, `canGainStealth`, and `canGainIntercept` in `CardRequirements` *(other-than-acting / specific card-level variants remain incremental)*.
 

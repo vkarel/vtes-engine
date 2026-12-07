@@ -148,19 +148,7 @@ final class StandardCardsReactions {
 
         add(cards, ModifierReactionWave18Factories.confusionOfTheEye("100406"));
 
-        add(cards, CardBuilder.create("100417")
-                .name("Consume the Dead")
-                .type("Action / Reaction")
-                .clan("Nagaraja")
-                .burnOption()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan("Nagaraja"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(vampireOfClan("Nagaraja"))
-                        .usable(isReady())));
+        add(cards, ReactionWave24Factories.consumeTheDead("100417"));
 
         add(cards, CardBuilder.create("100432")
                 .name("Coterie Tactics")

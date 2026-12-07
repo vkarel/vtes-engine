@@ -6,8 +6,8 @@
 - [x] Code-split PixiJS and vendor chunks in `vtes-web-client/vite.config.ts` to eliminate the `> 500 kB` Vite bundle warning and improve initial load time
 
 ## Game Engine
-- [ ] Populate crypt card trait markers (`blackHand`, `seraph`, `infernal`, `redList`, `sterile`) across `StandardCardsVampires*.java` so the 70+ trait-gated library cards work on standard vampires (see [requirements_roadmap.md](requirements_roadmap.md))
-- [ ] Implement Burn Option discard-phase mechanics (51 cards) and *"usable by a vampire being burned"* reaction window (6 cards)
+- [x] Populate crypt card trait markers (`blackHand`, `seraph`, `infernal`, `redList`, `sterile`) across `StandardCardsVampires*.java` so the 70+ trait-gated library cards work on standard vampires (see [requirements_roadmap.md](requirements_roadmap.md))
+- [x] Implement Burn Option unlock-phase mechanics (51 cards, including trait-gated Masters) and *"usable by a vampire being burned"* reactions (`Ashes to Ashes`, `Orgy of Blood`, `Consume the Dead`, `Ritual of the Bitter Rose`)
 - [ ] Implement Imbued Conviction play-time cost deduction (unlocks `Power` and `Conviction` library cards)
 - [ ] Refactor & cleanup per [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md): decompose `View.java` (`AttributeEffectPipeline`, `GameActionAssigner`), clean up `PlayerView` & enum/attribute naming (`Title`, `Clan`, `Attributes.ROUND`), and trim dead stubs (`CardBuilder.with*`, `.window(...)`)
 
