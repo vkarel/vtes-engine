@@ -74,6 +74,11 @@ public final class VampireSpecialRules {
                 && StandardGameActions.DIABLERIE.equals(actionView.definition().id())) {
             return Optional.of("Pedrag Hasek cannot commit diablerie");
         }
+        // Boss Callihan (200212): cannot rescue other vampires from torpor
+        if ("200212".equals(cardId)
+                && StandardGameActions.RESCUE.equals(actionView.definition().id())) {
+            return Optional.of("Boss Callihan cannot rescue other vampires from torpor");
+        }
         // Johann Matheson (200712): Ecstasy (100610), The Jones (101023), XTC-Laced Blood (102198) cannot target him
         if (actionView.targetMinion()
                 .filter(t -> !t.isContested()
@@ -538,6 +543,18 @@ public final class VampireSpecialRules {
                     && blocker.optionalId(VampireWave10AFactories.CHRISTOPHER_MARKED_MINION)
                             .map(actor.id()::equals)
                             .orElse(false)) ? 2 : 0;
+            // Delizbieta of the Dark Eyes (200332): +1 intercept during actions directed at a Ravnos you control
+            case "200332" -> {
+                if (!action.isDirected()) {
+                    yield 0;
+                }
+                UUID ctrlId = blocker.controllerId();
+                boolean directedAtControlledRavnos = action.targetMinion()
+                        .filter(t -> ctrlId.equals(t.controllerId()))
+                        .filter(t -> CardRequirements.hasClan("Ravnos").test(game, t))
+                        .isPresent();
+                yield directedAtControlledRavnos ? 1 : 0;
+            }
             default -> 0;
         };
     }
@@ -563,6 +580,14 @@ public final class VampireSpecialRules {
             if (CardRequirements.isAlly().test(game, candidateBlocker)
                     || (CardRequirements.isVampire().test(game, candidateBlocker)
                             && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value() <= 3)) {
+                return true;
+            }
+        }
+        // Elizabeth Dimitros (200414): Hesha Ruhadze (200594 / 201591) cannot block Elizabeth
+        if (actor != null && !actor.isContested()
+                && "200414".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+            String blockerId = candidateBlocker.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("200594".equals(blockerId) || "201591".equals(blockerId)) {
                 return true;
             }
         }
@@ -612,6 +637,13 @@ public final class VampireSpecialRules {
         // Janet Langer (200672): must burn 1 blood to attempt to block
         if (!blocker.isContested()
                 && "200672".equals(blocker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            extra += 1;
+        }
+        // Dr. Julius Sutphen (200378): younger vampires must burn 1 blood to attempt to block Julius
+        if (actor != null && !actor.isContested()
+                && "200378".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                        < actor.integerValue(Attributes.CAPACITY, 0).value()) {
             extra += 1;
         }
         return extra;
@@ -713,6 +745,12 @@ public final class VampireSpecialRules {
                         handSummary);
             }
         }
+        // Gengis (ADV) (200503): if blocked by a titled vampire, does not unlock as normal during next unlock phase
+        if ("200503".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, blocker)
+                && CardRequirements.isTitled().test(game, blocker)) {
+            actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
+        }
     }
 
     // =========================================================================
@@ -731,9 +769,10 @@ public final class VampireSpecialRules {
         if (game == null || combatant == null || combatant.isContested()) {
             return 0;
         }
-        // Dancin' Dana (200314 ADV) [MERGED]: +1 hand size while in combat
-        if (combatant.optionalBoolean(Attributes.MERGED, false)
-                && "200314".equals(combatant.optionalString(Attributes.CARD_ID).orElse(null))) {
+        // Dancin' Dana (200314 ADV) [MERGED] & Henri Lavenant (200589): +1 hand size while in combat
+        String cardId = combatant.optionalString(Attributes.CARD_ID).orElse(null);
+        if ("200589".equals(cardId)
+                || (combatant.optionalBoolean(Attributes.MERGED, false) && "200314".equals(cardId))) {
             return 1;
         }
         return 0;
@@ -882,6 +921,10 @@ public final class VampireSpecialRules {
         boolean isCaller = referendum.callingMinionId().map(minion.id()::equals).orElse(false);
         // Imanna (200630): +1 vote in referendums she calls
         if ("200630".equals(cardId) && isCaller) {
+            bonus += 1;
+        }
+        // Eze, The Demon Prince (200448): +1 additional vote
+        if ("200448".equals(cardId)) {
             bonus += 1;
         }
         // Carter (201793): +1 vote per other ready controlled Primogen in referendums he calls
@@ -1469,6 +1512,16 @@ public final class VampireSpecialRules {
                     if (!actor.isContested() && "200580".equals(actorCardId)) {
                         actor.set(VampireWave9BFactories.HECATE_BLEED_TARGET, targetPid);
                     }
+                    // Doctor Streck (200351): after successfully bleeding, target Methuselah discards 1 card at random
+                    if (!actor.isContested() && "200351".equals(actorCardId)) {
+                        PlayerView targetPlayer = game.view().player(targetPid);
+                        if (targetPlayer != null && !targetPlayer.hand().isEmpty()) {
+                            List<CardView> targetHand = targetPlayer.hand();
+                            CardView victim = targetHand.get(ThreadLocalRandom.current().nextInt(targetHand.size()));
+                            victim.moveTo(Region.ASH_HEAP);
+                            targetPlayer.reconcile();
+                        }
+                    }
                     // Lubomira Hradok (200865): skip next unlock if bled Methuselah controls a ready titled vampire
                     if (!actor.isContested() && "200865".equals(actorCardId)) {
                         boolean targetHasReadyTitled = game.views().anyMatch(v ->
@@ -1545,6 +1598,15 @@ public final class VampireSpecialRules {
                             .map(VampireSpecialRules::isElectronicEquipmentCard)
                             .orElse(false)) {
                 actor.set(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, true);
+            }
+            // Eze, The Demon Prince (200448): once each turn (mandatory), unlocks after a successful non-hunt action
+            if (!actor.isContested()
+                    && "200448".equals(actorCardId)
+                    && action.actionKind() != ActionKind.HUNT
+                    && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !actor.optionalBoolean(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, false)) {
+                actor.set(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, true);
+                actor.set(Attributes.LOCKED, false);
             }
             // Lord Ephraim Wainwright (200854): move stashed ash-heap copy to hand if action succeeds
             action.optionalId(VampireWave9FFactories.EPHRAIM_STASHED_CARD)
@@ -1914,6 +1976,29 @@ public final class VampireSpecialRules {
     }
 
     /**
+     * Tests whether {@code actor}'s controller controls a ready uncontested {@code Brunhilde (ADV)}
+     * ({@code 200224}), reducing the Go Anarch blood cost to 0.
+     *
+     * @param game  current game instance
+     * @param actor vampire considering or performing Go Anarch
+     * @return {@code true} if Go Anarch costs 0 blood for {@code actor}
+     */
+    public static boolean hasFreeGoAnarch(Game game, View actor) {
+        if (game == null || actor == null) {
+            return false;
+        }
+        UUID ctrlId = actor.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null) {
+            return false;
+        }
+        return game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && "200224".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    /**
      * Computes vampire-specific rescue blood-cost modifiers when {@code actor} rescues
      * {@code target} from torpor.
      *
@@ -2074,7 +2159,8 @@ public final class VampireSpecialRules {
                         || v.optionalId(VampireWave9BFactories.HECATE_BLEED_TARGET).isPresent()
                         || v.optionalBoolean(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, false)
                         || v.optionalString(VampireWave9EFactories.ANKOU_HUNTED_TARGETS).isPresent()
-                        || v.optionalId(VampireWave9FFactories.LORENZO_STEAL_TARGET).isPresent())
+                        || v.optionalId(VampireWave9FFactories.LORENZO_STEAL_TARGET).isPresent()
+                        || v.optionalBoolean(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -2091,6 +2177,7 @@ public final class VampireSpecialRules {
                     v.set(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, (String) null);
                     v.set(VampireWave9EFactories.ANKOU_HUNTED_TARGETS, (String) null);
                     v.set(VampireWave9FFactories.LORENZO_STEAL_TARGET, (UUID) null);
+                    v.set(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, (String) null);
                 });
     }
 }

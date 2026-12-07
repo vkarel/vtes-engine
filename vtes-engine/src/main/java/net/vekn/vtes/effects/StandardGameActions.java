@@ -1657,7 +1657,7 @@ public final class StandardGameActions {
                 .usable(READY_MINION_ACTION.and(allOf(
                         CardRequirements.isNonTitled(),
                         CardRequirements.hasNotSect(Sect.ANARCH),
-                        canPayBlood(2))))
+                        canPayBlood(2).or(VampireSpecialRules::hasFreeGoAnarch))))
                 .build();
     }
 
