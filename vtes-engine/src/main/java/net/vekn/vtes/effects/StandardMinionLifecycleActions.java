@@ -1,0 +1,2174 @@
+package net.vekn.vtes.effects;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.BiPredicate;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.DisciplineHelper;
+import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionState;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumState;
+import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.events.GameEventHandler;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.views.ActionEffectView;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.View;
+
+import static net.vekn.vtes.cards.CardRequirements.allOf;
+import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
+import static net.vekn.vtes.cards.CardRequirements.canPayPool;
+import static net.vekn.vtes.cards.CardRequirements.hasCardsInLibrary;
+import static net.vekn.vtes.cards.CardRequirements.hasClan;
+import static net.vekn.vtes.cards.CardRequirements.hasSect;
+import static net.vekn.vtes.cards.CardRequirements.inPhase;
+import static net.vekn.vtes.cards.CardRequirements.inRegion;
+import static net.vekn.vtes.cards.CardRequirements.inWindow;
+import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
+import static net.vekn.vtes.cards.CardRequirements.isCrypt;
+import static net.vekn.vtes.cards.CardRequirements.isMinion;
+import static net.vekn.vtes.cards.CardRequirements.isPlayer;
+import static net.vekn.vtes.cards.CardRequirements.isReady;
+import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
+import static net.vekn.vtes.cards.CardRequirements.isVampire;
+import static net.vekn.vtes.cards.CardRequirements.not;
+
+import static net.vekn.vtes.effects.StandardGameActions.*;
+
+/**
+ * Minion lifecycle, influence, burn-option, Red List, vampire-merge, hunt, rescue, bleed,
+ * and diablerie standard game actions extracted from {@link StandardGameActions}.
+ */
+public final class StandardMinionLifecycleActions {
+
+    private StandardMinionLifecycleActions() {
+    }
+
+    static BiPredicate<Game, View> hasAnyVampireInTorpor() {
+        return (game, subject) -> game != null && game.views()
+                .anyMatch(v -> isVampire().test(game, v)
+                        && inRegion(Region.TORPOR).test(game, v)
+                        && !hasHostageCounters(v));
+    }
+
+    /**
+     * Returns {@code true} if {@code actor} has already attempted a
+     * {@link #DIABLERIE} action
+     * targeting {@code targetId} during the current turn.
+     *
+     * @param actor    the acting vampire view, may be {@code null}
+     * @param targetId the target torpor vampire UUID, may be {@code null}
+     * @return {@code true} if {@code actor} already targeted {@code targetId} this
+     *         turn
+     */
+    public static boolean hasAttemptedDiablerieOnTargetThisTurn(View actor, UUID targetId) {
+        if (actor == null || targetId == null) {
+            return false;
+        }
+        String raw = actor.optionalString(Attributes.DIABLERIE_TARGETS_THIS_TURN).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        String needle = targetId.toString();
+        for (String token : raw.split(",")) {
+            if (needle.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Records that {@code actor} has attempted a {@link #DIABLERIE} action
+     * targeting
+     * {@code targetId} during the current turn.
+     *
+     * @param actor    the acting vampire view, may be {@code null}
+     * @param targetId the target torpor vampire UUID, may be {@code null}
+     */
+    public static void recordDiablerieTargetThisTurn(View actor, UUID targetId) {
+        if (actor == null || targetId == null || hasAttemptedDiablerieOnTargetThisTurn(actor, targetId)) {
+            return;
+        }
+        String existing = actor.optionalString(Attributes.DIABLERIE_TARGETS_THIS_TURN).orElse("");
+        String updated = existing.isBlank() ? targetId.toString() : existing + "," + targetId;
+        actor.set(Attributes.DIABLERIE_TARGETS_THIS_TURN, updated);
+    }
+
+    static BiPredicate<Game, View> hasEligibleDiablerieTargetInTorpor() {
+        return (game, subject) -> game != null && game.views()
+                .anyMatch(v -> isVampire().test(game, v)
+                        && inRegion(Region.TORPOR).test(game, v)
+                        && !hasHostageCounters(v)
+                        && !hasAttemptedDiablerieOnTargetThisTurn(subject, v.id()));
+    }
+
+    static GameActionArgument diablerieTargetArgument(String argumentName) {
+        return EntityChoiceArgument.builder(argumentName)
+                .entityTypes(EntityType.MINION)
+                .regions(Region.TORPOR)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    View actor = actionView.subject().orElse(null);
+                    return game.views()
+                            .filter(v -> isVampire().test(game, v)
+                                    && inRegion(Region.TORPOR).test(game, v)
+                                    && !hasHostageCounters(v)
+                                    && !hasAttemptedDiablerieOnTargetThisTurn(actor, v.id()))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    static BiPredicate<Game, View> hasTransfers(int minTransfers) {
+        return (game, subject) -> {
+            if (subject instanceof PlayerView player) {
+                return player.transfers() >= minTransfers;
+            }
+            return subject != null
+                    && subject.optionalId(Attributes.CONTROLLER).isPresent()
+                    && subject.controller().as(PlayerView.class).transfers() >= minTransfers;
+        };
+    }
+
+    private static BiPredicate<Game, View> hasDiscardActions(int minActions) {
+        return (game, subject) -> subject instanceof PlayerView player
+                && player.discardActions() >= minActions;
+    }
+
+    private static View requireUncontrolledSubject(GameActionView actionView, String actionName) {
+        TraceContext actionContext = TraceContext.of(actionView, actionName);
+        View card = actionView.subject()
+                .orElseThrow(
+                        () -> actionContext.noSuchElement("Subject is missing for " + actionName + " action").build());
+        TraceContext cardContext = TraceContext.of(card, actionName);
+        cardContext.require(() -> card.region() == Region.UNCONTROLLED,
+                "Subject card must be in the uncontrolled region: ${this}");
+        PlayerView player = actionView.controller().as(PlayerView.class);
+        cardContext.require(() -> card.controllerId().equals(player.id()),
+                "Subject card must be controlled by acting player: ${this}");
+        return card;
+    }
+
+    /**
+     * Creates the definition for the standard draw card game action.
+     *
+     * @return the {@link GameActionDefinition} for drawing a card
+     */
+    public static GameActionDefinition drawCard() {
+        return GameActionDefinitionBuilder.create(DRAW_CARD)
+                .name("Draw Card")
+                .use()
+                .standardDraw()
+                .assignable(isPlayer())
+                .usable(allOf(isPlayer(), hasCardsInLibrary()))
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    player.drawCard();
+                })
+                .build();
+    }
+
+    /**
+     * Returns a reusable argument validator requiring a non-blank UUID referencing
+     * a {@link EntityType#CARD} controlled by the acting player in
+     * {@link Region#HAND}.
+     *
+     * @return action-aware hand-card argument validation predicate
+     */
+    public static BiPredicate<GameActionView, String> handCardArgumentValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID cardId = UUID.fromString(valueStr.trim());
+                View target = actionView.game().getView(cardId);
+                return target.type() == EntityType.CARD
+                        && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                        && actionView.controllerId().equals(target.controllerId());
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Creates the definition for the standard discard card game action, usable by
+     * the active
+     * Methuselah during {@link Phase#DISCARD} while holding at least one discard
+     * phase action and
+     * at least one card in hand. Spends one discard phase action, moves the chosen
+     * card from hand
+     * to the ash heap, and immediately enqueues
+     * {@link net.vekn.vtes.events.DrawToHandSizeEvent}.
+     *
+     * @return the {@link GameActionDefinition} for discarding a card from hand
+     */
+    public static GameActionDefinition discardCard() {
+        return GameActionDefinitionBuilder.create(DISCARD_CARD)
+                .name("Discard Card")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.DISCARD),
+                        inWindow(GameWindow.DISCARD_PHASE),
+                        isActivePlayer(),
+                        hasDiscardActions(1),
+                        (game, subject) -> game != null
+                                && game.view().currentGameAction().isEmpty()
+                                && subject instanceof PlayerView player
+                                && !player.hand().isEmpty()))
+                .argument(handCardArgument(Attributes.TARGET_CARD))
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    if (player.discardActions() > 0) {
+                        player.set(Attributes.DISCARD_ACTIONS, player.discardActions() - 1);
+                    }
+                    UUID cardId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                    int pblaUses = player.optionalInteger(Attributes.POWERBASE_LA_DISCARD_USES, 0);
+                    if (pblaUses > 0) {
+                        player.set(Attributes.POWERBASE_LA_DISCARD_USES, pblaUses - 1);
+                        View discarded = game.getView(cardId);
+                        if (isAnarchCard(discarded)) {
+                            player.set(Attributes.POWERBASE_LA_UNLOCK_PENDING,
+                                    player.optionalInteger(Attributes.POWERBASE_LA_UNLOCK_PENDING, 0) + 1);
+                        }
+                    }
+                    player.discardCard(cardId);
+                    GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                })
+                .build();
+    }
+
+    /**
+     * Returns whether the given card view requires an Anarch or makes a vampire Anarch
+     * (used by {@code Garibaldi-Meucci Museum} and {@code Powerbase: Los Angeles}).
+     *
+     * @param cardView the candidate card view, may be null
+     * @return {@code true} if the card requires an Anarch or grants Anarch sect
+     */
+    public static boolean isAnarchCard(View cardView) {
+        if (cardView == null) {
+            return false;
+        }
+        return cardView.optionalCard()
+                .map(card -> "Anarch".equalsIgnoreCase(card.get(Card.SECT))
+                        || card.attributeEffects().stream()
+                                .anyMatch(eff -> Attributes.SECT.equals(eff.attribute()))
+                        || Set.of("100051", "100054", "100807").contains(card.id()))
+                .orElse(false);
+    }
+
+    /**
+     * Creates a reusable {@link EntityChoiceArgument} selecting a hand card
+     * controlled by the
+     * acting player.
+     *
+     * @param argumentName target attribute name, must not be null
+     * @return configured {@link EntityChoiceArgument}
+     */
+    public static GameActionArgument handCardArgument(String argumentName) {
+        return EntityChoiceArgument.builder(argumentName)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.HAND)
+                .candidates(actionView -> {
+                    UUID controllerId = actionView.controllerId();
+                    return actionView.game().views()
+                            .filter(v -> v.type() == EntityType.CARD
+                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                    && controllerId.equals(v.controllerId()))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard influence to action, moving pool from
+     * the player to an uncontrolled vampire at the cost of 1 transfer per pool.
+     *
+     * @return the {@link GameActionDefinition} for influence to
+     */
+    public static GameActionDefinition influenceTo() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_TO)
+                .name("Influence To")
+                .use()
+                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .min(1)
+                        .max(actionView -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            return Math.min(player.transfers(), player.pool());
+                        })
+                        .unit("transfers")
+                        .build())
+                .assignable(isCrypt())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
+                        inRegion(Region.UNCONTROLLED),
+                        canPayPool(1),
+                        hasTransfers(1)))
+                .evaluate((game, actionView) -> {
+                    View card = requireUncontrolledSubject(actionView, "influenceTo");
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
+                    int transfersCost = amount;
+                    player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
+                    payPool(game, player, amount);
+                    card.set(Attributes.BLOOD, card.optionalInteger(Attributes.BLOOD, 0) + amount);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard influence from action, moving blood
+     * from
+     * an uncontrolled vampire to player pool at the cost of 2 transfers per blood.
+     *
+     * @return the {@link GameActionDefinition} for influence from
+     */
+    public static GameActionDefinition influenceFrom() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_FROM)
+                .name("Influence From")
+                .use()
+                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .min(1)
+                        .max(actionView -> {
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            int currentBlood = actionView.subject()
+                                    .map(card -> card.optionalInteger(Attributes.BLOOD, 0))
+                                    .orElse(0);
+                            return Math.min(player.transfers() / 2, currentBlood);
+                        })
+                        .unit("blood")
+                        .build())
+                .assignable(isCrypt())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
+                        inRegion(Region.UNCONTROLLED),
+                        canPayBlood(1),
+                        hasTransfers(2)))
+                .evaluate((game, actionView) -> {
+                    View card = requireUncontrolledSubject(actionView, "influenceFrom");
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    int amount = actionView.optionalInteger(Attributes.AMOUNT, 1);
+                    int transfersCost = amount * 2;
+                    int currentBlood = card.optionalInteger(Attributes.BLOOD, 0);
+                    player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
+                    player.set(Attributes.POOL, player.pool() + amount);
+                    card.set(Attributes.BLOOD, currentBlood - amount);
+                })
+                .build();
+    }
+
+    /**
+     * Computes the extra pool cost imposed by the {@code Scarce} keyword when moving
+     * {@code subject} from {@link Region#UNCONTROLLED} to {@link Region#READY}:
+     * {@code 3} pool for each other in-play vampire of the same clan controlled by
+     * the same Methuselah, or {@code 0} when {@code subject} is not scarce.
+     *
+     * @param game    the current game instance, may be null
+     * @param subject the uncontrolled vampire being influenced out, may be null
+     * @return additional pool cost due to the Scarce rule
+     */
+    public static int scarceInfluenceOutPoolCost(Game game, View subject) {
+        if (game == null || subject == null || !CardRequirements.isScarce().test(game, subject)) {
+            return 0;
+        }
+        String clan = subject.optionalString(Attributes.CLAN)
+                .or(() -> subject.optionalCard().map(c -> c.get(Card.CLAN)))
+                .orElse(null);
+        if (clan == null || clan.isBlank()) {
+            return 0;
+        }
+        UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (controllerId == null) {
+            return 0;
+        }
+        long otherSameClanInPlay = game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.id().equals(subject.id())
+                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && isVampire().test(game, v)
+                        && hasClan(clan).test(game, v))
+                .count();
+        return (int) (otherSameClanInPlay * 3L);
+    }
+
+    /**
+     * Creates the definition for the standard influence out game action, moving an
+     * uncontrolled vampire
+     * whose blood counters meet or exceed its capacity into the ready region.
+     *
+     * @return the {@link GameActionDefinition} for influence out
+     */
+    public static GameActionDefinition influenceOut() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_OUT)
+                .name("Influence Out")
+                .use()
+                .assignable(isCrypt())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
+                        inRegion(Region.UNCONTROLLED),
+                        (game, subject) -> {
+                            int capacity = subject.optionalInteger(Attributes.CAPACITY, 0);
+                            if (capacity <= 0 || !canPayBlood(capacity).test(game, subject)) {
+                                return false;
+                            }
+                            int scarceCost = scarceInfluenceOutPoolCost(game, subject);
+                            return scarceCost <= 0 || canPayPool(scarceCost).test(game, subject);
+                        }))
+                .evaluate((game, actionView) -> {
+                    View card = requireUncontrolledSubject(actionView, "influenceOut");
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    int blood = card.optionalInteger(Attributes.BLOOD, 0);
+                    int capacity = card.optionalInteger(Attributes.CAPACITY, 0);
+                    int scarceCost = scarceInfluenceOutPoolCost(game, card);
+                    TraceContext.of(card, "influenceOut")
+                            .argument("blood", blood)
+                            .argument("capacity", capacity)
+                            .argument("scarceCost", scarceCost)
+                            .require(() -> capacity > 0 && blood >= capacity,
+                                    "Insufficient blood for influenceOut: blood=${blood}, capacity=${capacity}")
+                            .require(() -> scarceCost <= 0 || player.pool() >= scarceCost,
+                                    "Insufficient pool for Scarce vampire: cost=${scarceCost}");
+                    if (scarceCost > 0) {
+                        payPool(game, player, scarceCost);
+                    }
+                    card.moveTo(Region.READY);
+                    player.reconcile();
+                    String vampName = card.optionalCard().map(Card::name).orElse("Vampire");
+                    String detail = scarceCost > 0
+                            ? vampName + " entered ready region (paid " + scarceCost + " pool for Scarce)"
+                            : vampName + " entered ready region";
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            detail);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard unlock-phase action allowing the active
+     * Methuselah to burn 1 pool to unlock a locked Infernal minion.
+     *
+     * @return the {@link GameActionDefinition} for unlocking an Infernal minion
+     */
+    public static GameActionDefinition infernalUnlock() {
+        return GameActionDefinitionBuilder.create(INFERNAL_UNLOCK)
+                .name("Infernal: Burn 1 Pool to Unlock")
+                .use()
+                .assignable(isMinion())
+                .usable(allOf(
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        inRegion(Region.READY),
+                        CardRequirements.isLocked(),
+                        CardRequirements.isInfernal(),
+                        canPayPool(1),
+                        (game, subject) -> subject != null && !subject.isUsedThisTurn(INFERNAL_UNLOCK)))
+                .evaluate((game, actionView) -> {
+                    View minion = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "infernalUnlock")
+                                    .noSuchElement("Subject minion is missing").build());
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    payPool(game, player, 1);
+                    minion.set(Attributes.LOCKED, false);
+                    minion.markUsedThisTurn(INFERNAL_UNLOCK);
+                    String name = minion.optionalCard().map(Card::name).orElse("Minion");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Burned 1 pool to unlock Infernal " + name);
+                })
+                .build();
+    }
+
+    /**
+     * Returns {@code true} when the controller of {@code cardView} controls no in-play
+     * minion meeting the requirements of {@code cardView}, making the card eligible for
+     * a {@code Burn Option} discard.
+     *
+     * @param game     the current game instance, may be null
+     * @param cardView the Burn Option card view in hand, may be null
+     * @return {@code true} if no controlled in-play minion satisfies the card's requirements
+     */
+    public static boolean hasNoEligibleMinionForBurnOption(Game game, View cardView) {
+        if (game == null || cardView == null) {
+            return false;
+        }
+        Card card = cardView.optionalCard().orElse(null);
+        if (card == null || !card.isBurnOption()) {
+            return false;
+        }
+        UUID controllerId = cardView.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (controllerId == null) {
+            return false;
+        }
+        List<View> minions = game.views()
+                .filter(v -> v.isInPlay()
+                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && isMinion().test(game, v))
+                .toList();
+        boolean sawMinionAction = false;
+        for (String actionId : card.gameActionIds()) {
+            if (BURN_OPTION_DISCARD.equals(actionId)) {
+                continue;
+            }
+            GameActionDefinition def = game.gameActionDefinitions().byId(actionId);
+            if (def == null || def.type() == GameActionType.MASTER) {
+                continue;
+            }
+            sawMinionAction = true;
+            for (View minion : minions) {
+                if (def.type() == GameActionType.ACTION
+                        && minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                    continue;
+                }
+                if (def.isAssignable(game, minion)) {
+                    return false;
+                }
+            }
+        }
+        if (sawMinionAction) {
+            return true;
+        }
+        String clanReq = card.get(Card.CLAN);
+        String sectReq = card.get(Card.SECT);
+        String titleReq = card.get(Card.TITLE);
+        boolean requiresSeraph = card.isWatchtower() || Boolean.parseBoolean(card.get(Card.SERAPH));
+        boolean requiresBlackHand = Boolean.parseBoolean(card.get(Card.BLACK_HAND));
+        boolean requiresInfernal = Boolean.parseBoolean(card.get(Card.INFERNAL));
+        boolean requiresRedList = Boolean.parseBoolean(card.get(Card.RED_LIST));
+        boolean isTranscendentLaibon = "102009".equals(card.id());
+        for (View minion : minions) {
+            if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                continue;
+            }
+            boolean matches = true;
+            if (clanReq != null && !clanReq.isBlank() && !hasClan(clanReq).test(game, minion)) {
+                matches = false;
+            }
+            if (matches && sectReq != null && !sectReq.isBlank()) {
+                Sect sect = java.util.Arrays.stream(Sect.values())
+                        .filter(s -> s.name().equalsIgnoreCase(sectReq) || s.toString().equalsIgnoreCase(sectReq))
+                        .findFirst()
+                        .orElse(null);
+                if (sect != null && !hasSect(sect).test(game, minion)) {
+                    matches = false;
+                }
+            }
+            if (matches && titleReq != null && !titleReq.isBlank()) {
+                Title title = java.util.Arrays.stream(Title.values())
+                        .filter(t -> t.name().equalsIgnoreCase(titleReq) || t.toString().equalsIgnoreCase(titleReq))
+                        .findFirst()
+                        .orElse(null);
+                if (title != null && !CardRequirements.hasTitle(title).test(game, minion)) {
+                    matches = false;
+                }
+            }
+            if (matches && requiresSeraph && !CardRequirements.isSeraph().test(game, minion)) {
+                matches = false;
+            }
+            if (matches && requiresBlackHand && !CardRequirements.isBlackHand().test(game, minion)) {
+                matches = false;
+            }
+            if (matches && requiresInfernal && !CardRequirements.isInfernal().test(game, minion)) {
+                matches = false;
+            }
+            if (matches && requiresRedList && !CardRequirements.isRedList().test(game, minion)) {
+                matches = false;
+            }
+            if (matches && isTranscendentLaibon) {
+                long ayeCount = minion.attachedViews().stream()
+                        .filter(a -> a.isInPlay() && "100119".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .count();
+                long orunCount = minion.attachedViews().stream()
+                        .filter(a -> a.isInPlay() && "101334".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .count();
+                if (!hasSect(Sect.LAIBON).test(game, minion) || ayeCount < 3 || orunCount < 3) {
+                    matches = false;
+                }
+            }
+            if (matches) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates the definition for the standard Burn Option discard action, allowing any
+     * Methuselah to discard and replace a Burn Option card from hand during any
+     * Methuselah's unlock phase (once per unlock phase) when they control no minion
+     * meeting the card's requirements.
+     *
+     * @return the {@link GameActionDefinition} for Burn Option discard
+     */
+    public static GameActionDefinition burnOptionDiscard() {
+        return GameActionDefinitionBuilder.create(BURN_OPTION_DISCARD)
+                .name("Burn Option: Discard and Replace")
+                .use()
+                .assignable((game, subject) -> subject != null
+                        && subject.optionalCard().map(Card::isBurnOption).orElse(false))
+                .usable(allOf(
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        inRegion(Region.HAND),
+                        (game, subject) -> {
+                            if (game == null || subject == null || game.view().currentGameAction().isPresent()) {
+                                return false;
+                            }
+                            UUID ctrlId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                            if (ctrlId == null) {
+                                return false;
+                            }
+                            PlayerView player = game.view().player(ctrlId);
+                            return !player.optionalBoolean(Attributes.BURN_OPTION_USED_UNLOCK, false)
+                                    && hasNoEligibleMinionForBurnOption(game, subject);
+                        }))
+                .evaluate((game, actionView) -> {
+                    View card = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "burnOptionDiscard")
+                                    .noSuchElement("Subject card is missing").build());
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    int nextAshHeapIndex = player.ashHeap().size();
+                    card.set(Attributes.INDEX, nextAshHeapIndex);
+                    card.moveTo(Region.ASH_HEAP);
+                    player.reconcile();
+                    List<CardView> remainingHand = player.hand();
+                    for (int i = 0; i < remainingHand.size(); i++) {
+                        remainingHand.get(i).set(Attributes.INDEX, i);
+                    }
+                    player.set(Attributes.BURN_OPTION_USED_UNLOCK, true);
+                    GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                    String name = card.optionalCard().map(Card::name).orElse("Card");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Burn Option discarded " + name);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the Red List mark action provided by a ready Red
+     * List minion during the active Methuselah's master phase (spends 1 master
+     * phase action to mark the Red List minion for the current turn).
+     *
+     * @return the {@link GameActionDefinition} for marking a Red List minion
+     */
+    public static GameActionDefinition redListMark() {
+        return GameActionDefinitionBuilder.create(RED_LIST_MARK)
+                .name("Red List: Mark for Combat")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> game != null
+                        && provider != null
+                        && subject instanceof PlayerView player
+                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !provider.isContested()
+                        && CardRequirements.isRedList().test(game, provider)
+                        && game.view().phase() == Phase.MASTER
+                        && game.view().currentWindow() == GameWindow.MASTER_PHASE
+                        && game.view().currentGameAction().isEmpty()
+                        && player.id().equals(game.view().activePlayerId())
+                        && player.masterActions() >= 1
+                        && !Optional.of(player.id()).equals(provider.optionalId(Attributes.RED_LIST_MARKED_BY)))
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    View target = actionView.provider()
+                            .orElseThrow(() -> TraceContext.of(actionView, "redListMark")
+                                    .noSuchElement("Red List provider is missing").build());
+                    player.set(Attributes.MASTER_ACTIONS, Math.max(0, player.masterActions() - 1));
+                    target.set(Attributes.RED_LIST_MARKED_BY, player.id());
+                    String name = target.optionalCard().map(Card::name).orElse("Minion");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Marked Red List " + name + " for combat this turn");
+                })
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for entering combat with a marked
+     * Red List minion ({@code +1} stealth directed action costing 1 blood on resolution).
+     *
+     * @return the Red List enter-combat {@link ActionDefinition}
+     */
+    public static ActionDefinition redListEnterCombatActionDefinition() {
+        return ActionDefinition.builder(RED_LIST_ENTER_COMBAT)
+                .baseStealth(1)
+                .directed(true)
+                .resolveAction((game, action) -> {
+                    View actor = action.actingMinion().orElse(null);
+                    View target = action.sourceCardId()
+                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                            .orElse(null);
+                    if (actor == null || target == null) {
+                        return;
+                    }
+                    if (actor.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                        return;
+                    }
+                    payBlood(actor, 1);
+                    actor.markUsedThisTurn(RED_LIST_ENTER_COMBAT);
+                    CombatView.createFromAction(game, action, target.id(), false);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the Red List enter-combat action provided by a
+     * marked Red List minion: a {@code +1} stealth directed action costing 1 blood
+     * (usable once per vampire per turn) to enter combat with that Red List minion.
+     *
+     * @return the {@link GameActionDefinition} for entering combat with a marked Red List minion
+     */
+    public static GameActionDefinition redListEnterCombat() {
+        return GameActionDefinitionBuilder.create(RED_LIST_ENTER_COMBAT)
+                .name("Red List: Enter Combat")
+                .action(redListEnterCombatActionDefinition())
+                .assignable(isVampire())
+                .usable(allOf(
+                        isReadyAndUnlocked(),
+                        canPayBlood(1),
+                        (game, subject) -> subject != null && !subject.isUsedThisTurn(RED_LIST_ENTER_COMBAT)))
+                .usable((game, provider, subject) -> game != null
+                        && provider != null
+                        && subject != null
+                        && !provider.id().equals(subject.id())
+                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !provider.isContested()
+                        && CardRequirements.isRedList().test(game, provider)
+                        && Optional.of(subject.controllerId())
+                                .equals(provider.optionalId(Attributes.RED_LIST_MARKED_BY)))
+                .build();
+    }
+
+    /**
+     * Creates the definition for the {@code Slave} combat interception ability:
+     * when a ready member of the slave's master clan controlled by the same
+     * Methuselah is blocked, the controller may lock the ready unlocked slave
+     * during {@link ActionState#ACTION_BLOCKED} to unlock the acting vampire and
+     * have the slave enter combat with the blocker instead.
+     *
+     * @return the {@link GameActionDefinition} for Slave combat interception
+     */
+    public static GameActionDefinition slaveInterceptCombat() {
+        return GameActionDefinitionBuilder.create(SLAVE_INTERCEPT_COMBAT)
+                .name("Slave: Intercept Combat")
+                .use()
+                .assignable(CardRequirements.isSlave())
+                .usable(allOf(
+                        isReadyAndUnlocked(),
+                        (game, subject) -> {
+                            if (game == null || subject == null || game.view().currentGameAction().isPresent()) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || action.state() != ActionState.ACTION_BLOCKED
+                                    || action.blockingMinionId().isEmpty()
+                                    || action.optionalId(Attributes.SLAVE_INTERCEPTOR).isPresent()) {
+                                return false;
+                            }
+                            UUID controllerId = subject.controllerId();
+                            if (!controllerId.equals(action.actingPlayerId())
+                                    || subject.id().equals(action.actingMinionId())
+                                    || !Optional.of(controllerId).equals(action.impulsePlayerId())) {
+                                return false;
+                            }
+                            Optional<String> masterClan = CardRequirements.slaveClanOf(subject);
+                            return masterClan.isPresent()
+                                    && action.actingMinion()
+                                            .map(actor -> hasClan(masterClan.get()).test(game, actor))
+                                            .orElse(false);
+                        }))
+                .evaluate((game, actionView) -> {
+                    View slave = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "slaveInterceptCombat")
+                                    .noSuchElement("Slave subject is missing").build());
+                    ActionView action = game.view().currentAction()
+                            .orElseThrow(() -> TraceContext.of(actionView, "slaveInterceptCombat")
+                                    .noSuchElement("No active action").build());
+                    slave.set(Attributes.LOCKED, true);
+                    action.actingMinion().ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+                    action.set(Attributes.SLAVE_INTERCEPTOR, slave.id());
+                    String slaveName = slave.optionalCard().map(Card::name).orElse("Slave");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            slaveName + " locked to intercept combat for its master");
+                })
+                .build();
+    }
+
+    /**
+     * Returns {@code true} if an Event card with {@code cardId} has already been
+     * played earlier in this game (enforcing the once-per-game Event rule).
+     *
+     * @param game   the current game instance, may be null
+     * @param cardId the Event card ID, may be null
+     * @return {@code true} if already played this game
+     */
+    public static boolean hasEventBeenPlayedThisGame(Game game, String cardId) {
+        if (game == null || cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        String raw = game.view().optionalString(Attributes.EVENTS_PLAYED_THIS_GAME).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        for (String token : raw.split(",")) {
+            if (cardId.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Records {@code cardId} as having been played as an Event card in this game.
+     *
+     * @param game   the current game instance, may be null
+     * @param cardId the Event card ID, may be null
+     */
+    public static void recordEventPlayedThisGame(Game game, String cardId) {
+        if (game == null || cardId == null || cardId.isBlank() || hasEventBeenPlayedThisGame(game, cardId)) {
+            return;
+        }
+        String existing = game.view().optionalString(Attributes.EVENTS_PLAYED_THIS_GAME).orElse("");
+        game.view().set(Attributes.EVENTS_PLAYED_THIS_GAME, existing.isBlank() ? cardId : existing + "," + cardId);
+    }
+
+    /**
+     * Returns the number of {@code Gehenna} Event cards currently in play.
+     *
+     * @param game the current game instance, may be null
+     * @return count of in-play Gehenna Event cards
+     */
+    public static int gehennaEventsInPlayCount(Game game) {
+        if (game == null) {
+            return 0;
+        }
+        return (int) game.views()
+                .filter(v -> v.isInPlay() && v.optionalCard().map(Card::isGehenna).orElse(false))
+                .count();
+    }
+
+    /**
+     * Applies a {@code Master: Discipline} skill card to {@code vampire}, granting
+     * {@link DisciplineLevel#INFERIOR} if absent or upgrading {@code INFERIOR} to
+     * {@link DisciplineLevel#SUPERIOR}, and attaching {@code masterCard} to {@code vampire}.
+     * Returns {@code false} without modifying state if {@code vampire} already possesses
+     * {@code discipline} at {@code SUPERIOR}.
+     *
+     * @param game       the current game instance, may be null
+     * @param vampire    the target vampire view, may be null
+     * @param masterCard the Master: Discipline card view to attach, may be null
+     * @param discipline 3-letter code or full discipline name, may be null
+     * @return {@code true} if the skill card was applied, {@code false} if rejected
+     */
+    public static boolean applyDisciplineMaster(Game game, View vampire, View masterCard, String discipline) {
+        if (game == null || vampire == null || masterCard == null || discipline == null || discipline.isBlank()) {
+            return false;
+        }
+        if (!CardRequirements.canReceiveDisciplineMaster(discipline).test(game, vampire)) {
+            return false;
+        }
+        String normalized = discipline.length() == 3 ? DisciplineHelper.toDiscipline(discipline) : discipline;
+        DisciplineLevel current = vampire.enumValue(normalized, DisciplineLevel.class).value();
+        DisciplineLevel next = current == DisciplineLevel.INFERIOR
+                ? DisciplineLevel.SUPERIOR
+                : DisciplineLevel.INFERIOR;
+        vampire.set(normalized, next.toString());
+        masterCard.moveTo(Region.IN_PLAY);
+        vampire.attachView(masterCard);
+        vampire.reconcile();
+        masterCard.optionalId(Attributes.CONTROLLER)
+                .map(game.view()::player)
+                .ifPresent(PlayerView::reconcile);
+        return true;
+    }
+
+    /**
+     * Opens the optional {@link #RED_LIST_SEARCH_TROPHY} follow-up prompt when
+     * {@code killer} (an in-play vampire) burns a {@code Red List} minion
+     * {@code victim} and {@code killer}'s controller has at least one Master
+     * {@code Trophy} card in their library, ash heap, or hand.
+     *
+     * @param game   the current game instance, may be null
+     * @param killer the vampire that burned the Red List minion, may be null
+     * @param victim the burned Red List minion, may be null
+     * @return {@code true} if the Trophy search prompt was opened
+     */
+    public static boolean openRedListTrophySearchIfApplicable(Game game, View killer, View victim) {
+        if (game == null || killer == null || victim == null
+                || game.view().currentGameAction().isPresent()
+                || !isVampire().test(game, killer)
+                || !killer.isInPlay()
+                || !CardRequirements.isRedList().test(game, victim)) {
+            return false;
+        }
+        UUID ctrlId = killer.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null) {
+            return false;
+        }
+        PlayerView controller = game.view().player(ctrlId);
+        if (controller.isOusted()) {
+            return false;
+        }
+        boolean hasTrophy = game.views().anyMatch(v -> isEligibleRedListTrophyCard(v, ctrlId));
+        if (!hasTrophy) {
+            return false;
+        }
+        UUID promptId = UUID.randomUUID();
+        Entity.Builder builder = Entity.builder()
+                .id(promptId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, ctrlId)
+                .attribute(Attributes.CONTROLLER, ctrlId)
+                .attribute(Attributes.GAME_ACTION_ID, RED_LIST_SEARCH_TROPHY)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                .attribute(Attributes.RED_LIST_TROPHY_TARGET, killer.id());
+        game.registerEntity(builder.build());
+        game.view().set(Attributes.GAME_ACTION, promptId);
+        GameActionView promptView = game.getView(promptId, GameActionView.class);
+        promptView.initGameAction();
+        game.view().recordActionLog(promptView);
+        return true;
+    }
+
+    private static boolean isEligibleRedListTrophyCard(View v, UUID controllerId) {
+        if (v == null || controllerId == null || !controllerId.equals(v.optionalId(Attributes.OWNER).orElse(null))) {
+            return false;
+        }
+        Region region = v.optionalEnum(Attributes.REGION, Region.class, null);
+        return (region == Region.LIBRARY || region == Region.ASH_HEAP || region == Region.HAND)
+                && (v.optionalCard().map(Card::isTrophy).orElse(false)
+                        || v.booleanValue(Card.TROPHY, false).value());
+    }
+
+    /**
+     * Creates the internal follow-up {@link GameActionDefinition} for searching
+     * library, ash heap, or hand for a Master {@code Trophy} card after burning a
+     * Red List minion (accepting a Trophy card UUID or {@code "none"}/{@code "skip"}).
+     *
+     * @return the Red List Trophy search {@link GameActionDefinition}
+     */
+    public static GameActionDefinition redListSearchTrophy() {
+        return GameActionDefinitionBuilder.create(RED_LIST_SEARCH_TROPHY)
+                .name("Red List: Search for Trophy")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
+                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                        return false;
+                    }
+                    String trimmed = valueStr.trim();
+                    if ("none".equalsIgnoreCase(trimmed) || "skip".equalsIgnoreCase(trimmed)) {
+                        return true;
+                    }
+                    try {
+                        UUID cardId = UUID.fromString(trimmed);
+                        UUID ctrlId = actionView.controllerId();
+                        return actionView.game().views()
+                                .filter(v -> cardId.equals(v.id()))
+                                .findFirst()
+                                .map(v -> isEligibleRedListTrophyCard(v, ctrlId))
+                                .orElse(false);
+                    } catch (IllegalArgumentException e) {
+                        return false;
+                    }
+                })
+                .evaluate((game, actionView) -> {
+                    String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("none").trim();
+                    if ("none".equalsIgnoreCase(raw) || "skip".equalsIgnoreCase(raw)) {
+                        return;
+                    }
+                    UUID cardId = UUID.fromString(raw);
+                    UUID killerId = actionView.optionalId(Attributes.RED_LIST_TROPHY_TARGET).orElse(null);
+                    View trophy = game.views().filter(v -> cardId.equals(v.id())).findFirst().orElse(null);
+                    View killer = killerId == null ? null
+                            : game.views().filter(v -> killerId.equals(v.id())).findFirst().orElse(null);
+                    if (trophy == null || killer == null || !killer.isInPlay()) {
+                        return;
+                    }
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    Region sourceRegion = trophy.optionalEnum(Attributes.REGION, Region.class, null);
+                    trophy.set(Attributes.CONTROLLER, player.id());
+                    trophy.moveTo(Region.IN_PLAY);
+                    killer.attachView(trophy);
+                    killer.reconcile();
+                    player.reconcile();
+                    if (sourceRegion == Region.LIBRARY) {
+                        shuffleLibrary(player);
+                    } else if (sourceRegion == Region.HAND) {
+                        GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                    }
+                    String trophyName = trophy.optionalCard().map(Card::name).orElse("Trophy");
+                    String killerName = killer.optionalCard().map(Card::name).orElse("Vampire");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Attached Trophy " + trophyName + " to " + killerName);
+                })
+                .build();
+    }
+
+    private static String normalizedVampireBaseName(View vampire) {
+        if (vampire == null) {
+            return "";
+        }
+        String name = vampire.optionalCard().map(Card::name).orElse("");
+        return name.replaceAll("\\s*\\(G\\d+(?:\\s+ADV)?\\)\\s*$", "")
+                .replaceAll("\\s*\\(ADV\\)\\s*$", "")
+                .trim();
+    }
+
+    private static boolean isMergePartnerPair(Game game, View incoming, View inPlay, Set<Region> allowedIncomingRegions) {
+        if (game == null || incoming == null || inPlay == null || incoming.id().equals(inPlay.id())) {
+            return false;
+        }
+        Region incomingRegion = incoming.optionalEnum(Attributes.REGION, Region.class, null);
+        if (incomingRegion == null || !allowedIncomingRegions.contains(incomingRegion)) {
+            return false;
+        }
+        Region inPlayRegion = inPlay.optionalEnum(Attributes.REGION, Region.class, null);
+        if ((inPlayRegion != Region.READY && inPlayRegion != Region.TORPOR)
+                || inPlay.isContested()
+                || inPlay.optionalBoolean(Attributes.MERGED, false)) {
+            return false;
+        }
+        UUID ctrlId = inPlay.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID incomingOwner = incoming.optionalId(Attributes.OWNER)
+                .or(() -> incoming.optionalId(Attributes.CONTROLLER))
+                .orElse(null);
+        if (ctrlId == null || !ctrlId.equals(incomingOwner)) {
+            return false;
+        }
+        if (!isVampire().test(game, incoming) || !isVampire().test(game, inPlay)) {
+            return false;
+        }
+        boolean incAdv = CardRequirements.isAdvanced().test(game, incoming);
+        boolean inPlayAdv = CardRequirements.isAdvanced().test(game, inPlay);
+        if (incAdv == inPlayAdv) {
+            return false;
+        }
+        String base1 = normalizedVampireBaseName(incoming);
+        String base2 = normalizedVampireBaseName(inPlay);
+        return !base1.isEmpty() && base1.equalsIgnoreCase(base2);
+    }
+
+    private static boolean isMergePartnerPair(Game game, View uncontrolled, View inPlay) {
+        return isMergePartnerPair(game, uncontrolled, inPlay, Set.of(Region.UNCONTROLLED));
+    }
+
+    /**
+     * Merges an in-play vampire {@code inPlay} with its base/advanced counterpart
+     * {@code incoming} according to official VTES merging rules:
+     * <ul>
+     *   <li>The {@code Advanced} card always sits on top and applies in full (capacity,
+     *       disciplines, clan, sect, title, traits, and abilities).</li>
+     *   <li>The base card sits underneath ({@link Attributes#MERGED_CARD_ID} /
+     *       {@link Attributes#MERGED_ENTITY_ID}) so its special text abilities still apply
+     *       while its capacity, disciplines, sect, clan, and title are ignored.</li>
+     *   <li>Blood counters on {@code incoming} are burned; existing blood on {@code inPlay}
+     *       is retained (capped at the advanced card's capacity).</li>
+     * </ul>
+     *
+     * @param game     the current game instance, must not be null
+     * @param inPlay   the controlled in-play vampire view, must not be null
+     * @param incoming the counterpart crypt card view being merged in, must not be null
+     */
+    public static void performVampireMerge(Game game, View inPlay, View incoming) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(inPlay, "inPlay vampire is null");
+        Objects.requireNonNull(incoming, "incoming vampire is null");
+        Card inPlayCard = inPlay.optionalCard().orElse(null);
+        Card incomingCard = incoming.optionalCard().orElse(null);
+        if (inPlayCard == null || incomingCard == null) {
+            return;
+        }
+        boolean inPlayIsAdv = CardRequirements.isAdvanced().test(game, inPlay);
+        Card advCard = inPlayIsAdv ? inPlayCard : incomingCard;
+        Card baseCard = inPlayIsAdv ? incomingCard : inPlayCard;
+
+        // Blood counters on the incoming card being merged are burned
+        incoming.set(Attributes.BLOOD, 0);
+
+        // Advanced card always applies in full on top; base card goes underneath
+        if (!inPlayIsAdv) {
+            inPlay.set(Attributes.CARD_ID, advCard.id());
+            incoming.set(Attributes.CARD_ID, baseCard.id());
+            int newCap = inPlay.integerValue(Attributes.CAPACITY, 0).value();
+            if (newCap > 0 && inPlay.optionalInteger(Attributes.BLOOD, 0) > newCap) {
+                inPlay.set(Attributes.BLOOD, newCap);
+            }
+        }
+        inPlay.set(Attributes.MERGED, true);
+        inPlay.set(Attributes.MERGED_CARD_ID, baseCard.id());
+        inPlay.set(Attributes.MERGED_ENTITY_ID, incoming.id());
+        incoming.moveTo(Region.REMOVED);
+        game.checkTitleContest(inPlay);
+        inPlay.reconcile();
+        inPlay.optionalId(Attributes.CONTROLLER)
+                .map(game.view()::player)
+                .ifPresent(PlayerView::reconcile);
+    }
+
+    private static void shuffleCrypt(PlayerView player) {
+        if (player == null) {
+            return;
+        }
+        player.reconcile();
+        List<CardView> cryptCards = new ArrayList<>(player.crypt());
+        if (cryptCards.size() > 1) {
+            java.util.Collections.shuffle(cryptCards);
+            for (int i = 0; i < cryptCards.size(); i++) {
+                cryptCards.get(i).set(Attributes.INDEX, i);
+            }
+            player.reconcile();
+        }
+    }
+
+    /**
+     * Resolves {@code Legacy} ({@code 101085}): unlocks the acting unmerged advanced
+     * vampire, searches the acting Methuselah's crypt, uncontrolled region, and/or ash
+     * heap for their base version, merges them if found, and shuffles the crypt afterward.
+     *
+     * @param game   the current game instance
+     * @param action the resolving action view
+     */
+    public static void resolveLegacyAction(Game game, ActionView action) {
+        resolveSearchAndMergeAction(game, action, Set.of(Region.CRYPT, Region.UNCONTROLLED, Region.ASH_HEAP));
+    }
+
+    /**
+     * Resolves {@code Epiphany} ({@code 100655}): unlocks the acting unmerged base
+     * vampire, searches the acting Methuselah's crypt, uncontrolled region, or ash
+     * heap for their advanced version, merges them if found, and shuffles the crypt afterward.
+     *
+     * @param game   the current game instance
+     * @param action the resolving action view
+     */
+    public static void resolveEpiphanyAction(Game game, ActionView action) {
+        resolveSearchAndMergeAction(game, action, Set.of(Region.CRYPT, Region.UNCONTROLLED, Region.ASH_HEAP));
+    }
+
+    private static void resolveSearchAndMergeAction(Game game, ActionView action, Set<Region> searchRegions) {
+        if (game == null || action == null) {
+            return;
+        }
+        View actor = action.actingMinion().orElse(null);
+        PlayerView player = action.actingPlayer().orElse(null);
+        if (actor == null || player == null) {
+            return;
+        }
+        if (actor.isInPlay()) {
+            actor.set(Attributes.LOCKED, false);
+        }
+        View partner = game.views()
+                .filter(v -> isMergePartnerPair(game, v, actor, searchRegions))
+                .findFirst()
+                .orElse(null);
+        if (partner != null) {
+            performVampireMerge(game, actor, partner);
+        }
+        shuffleCrypt(player);
+    }
+
+    /**
+     * Returns an argument definition selecting an unlocked, unmerged vampire controlled
+     * by the active Methuselah (used by {@code Gift of Experience} {@code 100826}).
+     *
+     * @param argName argument key
+     * @return entity choice argument
+     */
+    public static EntityChoiceArgument controlledUnlockedUnmergedVampireArgument(String argName) {
+        return EntityChoiceArgument.builder(argName)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    UUID ctrlId = actionView.controllerId();
+                    return game.views()
+                            .filter(v -> v.isInPlay()
+                                    && !v.isContested()
+                                    && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && isVampire().test(game, v)
+                                    && !v.optionalBoolean(Attributes.LOCKED, false)
+                                    && !v.optionalBoolean(Attributes.MERGED, false))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Resolves {@code Gift of Experience} ({@code 100826}): locks the chosen unlocked
+     * unmerged vampire, searches the controller's crypt for its counterpart (advanced
+     * if base chosen, or base if advanced chosen), merges them if found, and shuffles
+     * the crypt afterward.
+     *
+     * @param game       the current game instance
+     * @param actionView the resolving master game action view
+     */
+    public static void resolveGiftOfExperience(Game game, GameActionView actionView) {
+        if (game == null || actionView == null) {
+            return;
+        }
+        PlayerView player = actionView.controller().as(PlayerView.class);
+        UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
+        View target = game.views().filter(v -> targetId.equals(v.id())).findFirst().orElse(null);
+        if (target == null || !target.isInPlay()) {
+            return;
+        }
+        target.set(Attributes.LOCKED, true);
+        View partner = game.views()
+                .filter(v -> isMergePartnerPair(game, v, target, Set.of(Region.CRYPT)))
+                .findFirst()
+                .orElse(null);
+        if (partner != null) {
+            performVampireMerge(game, target, partner);
+        }
+        shuffleCrypt(player);
+    }
+
+    /**
+     * Creates the standard influence-phase {@link GameActionDefinition} for merging
+     * a base and an {@code Advanced} version of the same vampire (one in play, one
+     * in the uncontrolled region) at a cost of 4 transfers and 1 pool, placing the
+     * advanced version on top, retaining the base version's special text, and burning
+     * any blood on the uncontrolled copy.
+     *
+     * @return the vampire merge {@link GameActionDefinition}
+     */
+    public static GameActionDefinition mergeVampire() {
+        return GameActionDefinitionBuilder.create(MERGE_VAMPIRE)
+                .name("Merge Advanced Vampire")
+                .use()
+                .assignable(isVampire())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
+                        inRegion(Region.UNCONTROLLED),
+                        hasTransfers(4),
+                        canPayPool(1),
+                        (game, subject) -> game != null && subject != null
+                                && game.views().anyMatch(v -> isMergePartnerPair(game, subject, v))))
+                .evaluate((game, actionView) -> {
+                    View uncontrolled = requireUncontrolledSubject(actionView, "mergeVampire");
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    View inPlay = game.views()
+                            .filter(v -> isMergePartnerPair(game, uncontrolled, v))
+                            .findFirst()
+                            .orElseThrow(() -> TraceContext.of(uncontrolled, "mergeVampire")
+                                    .noSuchElement("No matching in-play vampire to merge with").build());
+                    TraceContext.of(uncontrolled, "mergeVampire")
+                            .require(() -> player.transfers() >= 4, "Need 4 transfers to merge")
+                            .require(() -> player.pool() >= 1, "Need 1 pool to merge");
+                    player.set(Attributes.TRANSFERS, player.transfers() - 4);
+                    payPool(game, player, 1);
+                    performVampireMerge(game, inPlay, uncontrolled);
+                    String name = inPlay.optionalCard().map(Card::name).orElse("Vampire");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            "Merged " + name + " (spent 4 transfers and 1 pool)");
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the standard influence-phase crypt draw action,
+     * allowing the
+     * active player to spend 4 transfers and 1 pool to draw one card from their
+     * crypt into their
+     * uncontrolled region.
+     *
+     * @return the {@link GameActionDefinition} for drawing a crypt card during
+     *         influence phase
+     */
+    public static GameActionDefinition influenceDrawCrypt() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_DRAW_CRYPT)
+                .name("Draw Crypt Card")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
+                        canPayPool(1),
+                        hasTransfers(4),
+                        (game, subject) -> subject instanceof PlayerView player && !player.crypt().isEmpty()))
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    player.set(Attributes.TRANSFERS, player.transfers() - 4);
+                    payPool(game, player, 1);
+                    player.drawCryptCard();
+                })
+                .build();
+    }
+
+    /**
+     * Creates the definition for the Sabbat influence-phase action allowing a
+     * ready Sabbat vampire without a Path of Enlightenment to burn 1 blood and
+     * choose one of the four Sabbat Paths.
+     *
+     * @return the {@link GameActionDefinition} for choosing a Sabbat path
+     */
+    public static GameActionDefinition influenceChoosePath() {
+        return GameActionDefinitionBuilder.create(INFLUENCE_CHOOSE_PATH)
+                .name("Choose Path")
+                .use()
+                .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        inWindow(GameWindow.INFLUENCE_PHASE),
+                        isActivePlayer(),
+                        isReady(),
+                        canPayBlood(1),
+                        (game, subject) -> {
+                            if (subject == null) {
+                                return false;
+                            }
+                            String path = subject.value(Card.PATH).value();
+                            return path == null || path.isBlank();
+                        }))
+                .argument(OptionChoiceArgument.builder(
+                                Attributes.CHOSEN_PATH, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(actionView -> List.of(
+                                new ArgumentPromptSpec.OptionItem("Caine", "Path of Caine"),
+                                new ArgumentPromptSpec.OptionItem("Cathari", "Path of Cathari"),
+                                new ArgumentPromptSpec.OptionItem("Death and the Soul", "Path of Death and the Soul"),
+                                new ArgumentPromptSpec.OptionItem(
+                                        "Power and the Inner Voice", "Path of Power and the Inner Voice")))
+                        .build())
+                .evaluate((game, actionView) -> actionView.subject().ifPresent(subject -> {
+                    String chosenPath = actionView.mandatoryString(Attributes.CHOSEN_PATH);
+                    payBlood(subject, 1);
+                    subject.set(Card.PATH, chosenPath);
+                }))
+                .build();
+    }
+
+    private static BiPredicate<GameActionView, String> torporVampireArgumentValidator() {
+        return (actionView, valueStr) -> {
+            if (actionView == null || valueStr == null || valueStr.isBlank()) {
+                return false;
+            }
+            try {
+                UUID targetId = UUID.fromString(valueStr.trim());
+                View target = actionView.game().getView(targetId);
+                return isVampire().test(actionView.game(), target)
+                        && inRegion(Region.TORPOR).test(actionView.game(), target)
+                        && !hasHostageCounters(target);
+            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * Returns {@code true} if the entity referenced by {@code attributeName} on
+     * {@code action} has a {@link Attributes#CONTROLLER} different from the acting
+     * player's ID.
+     *
+     * @param game          the game instance, may be {@code null}
+     * @param action        the action view, may be {@code null}
+     * @param attributeName attribute holding the target entity UUID
+     * @return {@code true} if the target is controlled by another player
+     */
+    public static boolean isTargetControlledByOtherPlayer(Game game, ActionView action, String attributeName) {
+        if (game == null || action == null || attributeName == null) {
+            return false;
+        }
+        UUID actorController = action.actingPlayerId();
+        Optional<UUID> targetId = action.optionalId(attributeName);
+        if (targetId.isEmpty()) {
+            return false;
+        }
+        return game.views()
+                .filter(v -> targetId.get().equals(v.id()))
+                .findFirst()
+                .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                .map(targetController -> !targetController.equals(actorController))
+                .orElse(false);
+    }
+
+    private static void resolveHuntAction(Game game, ActionView action) {
+        if (action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+            return;
+        }
+        action.actingMinion().ifPresent(actor -> {
+            int amount = action.huntAmount();
+            if (amount > 0) {
+                actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
+                if (game != null) {
+                    String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
+                    game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
+                }
+                if (!actor.isContested()
+                        && "200156".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    actor.set(Attributes.AZRAEL_HUNT_REDIRECT_READY, true);
+                }
+            }
+            if (!actor.isContested()
+                    && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
+                actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
+            }
+            for (View attached : List.copyOf(actor.attachedViews())) {
+                if ("102238".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+                        && attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
+                        && attached instanceof CardView cv) {
+                    cv.set(Attributes.ATTACHED_TO, (UUID) null);
+                    cv.set(Attributes.COAGULANT_PENALTY, false);
+                    cv.moveTo(Region.ASH_HEAP);
+                }
+            }
+            if (game != null && hasSect(Sect.ANARCH).test(game, actor)) {
+                UUID controllerId = actor.controllerId();
+                game.views()
+                        .filter(CardView.class::isInstance)
+                        .map(CardView.class::cast)
+                        .filter(c -> c.isInPlay()
+                                && !c.isContested()
+                                && !c.optionalBoolean(Attributes.LOCKED, false)
+                                && controllerId.equals(c.controllerId())
+                                && "100052".equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .findFirst()
+                        .ifPresent(press -> openFollowUpPrompt(
+                                game,
+                                ANARCH_FREE_PRESS_HUNT,
+                                controllerId,
+                                controllerId,
+                                action.id(),
+                                Map.of(
+                                        Attributes.TARGET_CARD, press.id().toString(),
+                                        Attributes.TARGET_MINION, actor.id().toString())));
+            }
+        });
+    }
+
+    /**
+     * Computes the effective blood cost to rescue {@code target} (performed by
+     * {@code actor}),
+     * starting from {@link #DEFAULT_RESCUE_BLOOD_COST} (2) and applying
+     * {@link Attributes#RESCUE_COST_MODIFIER}
+     * on {@code actor} and (if distinct) {@code target}, floored at {@code 0}.
+     *
+     * @param game   the current game instance
+     * @param actor  the acting vampire view, may be {@code null}
+     * @param target the rescued vampire view, may be {@code null}
+     * @return non-negative effective blood cost
+     */
+    public static int effectiveRescueCost(Game game, View actor, View target) {
+        int cost = DEFAULT_RESCUE_BLOOD_COST;
+        if (actor != null) {
+            cost += actor.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
+            if (target != null
+                    && hasAttachedCard(actor, ARCHETYPE_SAULOTS_HEALING_TOUCH)
+                    && !hasClan("Tremere").test(game, target)) {
+                cost -= 2;
+            }
+            // Adelino Da Silva (201635): rescuing an older vampire from torpor costs -2 blood
+            if (target != null
+                    && !actor.isContested()
+                    && "201635".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                    && target.integerValue(Attributes.CAPACITY, 0).value()
+                            > actor.integerValue(Attributes.CAPACITY, 0).value()) {
+                cost -= 2;
+            }
+        }
+        if (target != null && (actor == null || !target.id().equals(actor.id()))) {
+            cost += target.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
+        }
+        return Math.max(0, cost);
+    }
+
+    /**
+     * Returns {@code true} if {@code minion} has an uncontested
+     * {@link Region#IN_PLAY} attached card matching {@code cardId}.
+     *
+     * @param minion the host view, may be {@code null}
+     * @param cardId card ID to check, must not be null
+     * @return {@code true} if such an attached card is present
+     */
+    public static boolean hasAttachedCard(View minion, String cardId) {
+        if (minion == null || cardId == null || !minion.isInPlay()) {
+            return false;
+        }
+        return minion.attachedViews().stream()
+                .anyMatch(v -> v.isInPlay() && !v.isContested()
+                        && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    /**
+     * Moves a rescued vampire from torpor to {@link Region#READY} and reconciles its controller.
+     *
+     * @param game   the current game instance
+     * @param target the rescued vampire view
+     */
+    public static void moveRescuedVampireToReady(Game game, View target) {
+        target.moveTo(Region.READY);
+        target.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> game.views()
+                .filter(v -> ctrlId.equals(v.id()))
+                .filter(PlayerView.class::isInstance)
+                .findFirst()
+                .ifPresent(View::reconcile));
+    }
+
+    private static void completeRescueToReady(Game game, View actor, View target) {
+        moveRescuedVampireToReady(game, target);
+        if (actor != null
+                && hasAttachedCard(actor, ARCHETYPE_SAULOTS_HEALING_TOUCH)
+                && !hasClan("Tremere").test(game, target)) {
+            gainBloodCapped(target, 1);
+        }
+        if (actor != null && target != null
+                && target.optionalInteger(Attributes.CLOT_COUNTERS, 0) > 0
+                && actor.integerValue(Attributes.CAPACITY, 0).value()
+                        > target.integerValue(Attributes.CAPACITY, 0).value()) {
+            target.set(Attributes.CLOT_COUNTERS, 0);
+        }
+        if (game != null && target != null) {
+            String targetName = target.optionalCard().map(Card::name).orElse("Vampire");
+            game.view().appendCurrentActionLogDetail(targetName + " rescued to ready");
+        }
+    }
+
+    private static void resolveRescueAction(Game game, ActionView action) {
+        Optional<View> actorOpt = action.actingMinion();
+        Optional<View> targetOpt = action.targetMinion();
+        if (actorOpt.isEmpty() || targetOpt.isEmpty()) {
+            return;
+        }
+        View actor = actorOpt.get();
+        View target = targetOpt.get();
+        if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return;
+        }
+        int cost = effectiveRescueCost(game, actor, target);
+        if (cost == 0) {
+            completeRescueToReady(game, actor, target);
+            return;
+        }
+        int actorBlood = actor.optionalInteger(Attributes.BLOOD, 0);
+        int targetBlood = target.optionalInteger(Attributes.BLOOD, 0);
+        if (actorBlood + targetBlood < cost) {
+            return;
+        }
+        int minActorPay = Math.max(0, cost - targetBlood);
+        int maxActorPay = Math.min(cost, actorBlood);
+        Optional<Integer> chosenActorPay = action.optionalInteger(Attributes.RESCUE_ACTOR_BLOOD);
+        if (chosenActorPay.isPresent()) {
+            int actorPay = Math.max(minActorPay, Math.min(maxActorPay, chosenActorPay.get()));
+            int targetPay = cost - actorPay;
+            if (actorPay > 0) {
+                actor.set(Attributes.BLOOD, actorBlood - actorPay);
+            }
+            if (targetPay > 0) {
+                target.set(Attributes.BLOOD, targetBlood - targetPay);
+            }
+            completeRescueToReady(game, actor, target);
+            return;
+        }
+        if (minActorPay == maxActorPay) {
+            int actorPay = minActorPay;
+            int targetPay = cost - actorPay;
+            if (actorPay > 0) {
+                actor.set(Attributes.BLOOD, actorBlood - actorPay);
+            }
+            if (targetPay > 0) {
+                target.set(Attributes.BLOOD, targetBlood - targetPay);
+            }
+            completeRescueToReady(game, actor, target);
+            return;
+        }
+
+        UUID promptId = UUID.randomUUID();
+        UUID actingPlayerId = action.actingPlayerId();
+        Entity.Builder builder = Entity.builder()
+                .id(promptId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, actingPlayerId)
+                .attribute(Attributes.CONTROLLER, actingPlayerId)
+                .attribute(Attributes.GAME_ACTION_ID, RESCUE_PAY_SPLIT)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                .attribute(Attributes.ACTION, action.id())
+                .attribute(Attributes.ACTING_MINION, actor.id())
+                .attribute(Attributes.TARGET_MINION, target.id())
+                .attribute(Attributes.AMOUNT, Integer.toString(cost));
+        game.view().optionalId(Attributes.GAME_ACTION)
+                .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+        game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .ifPresent(parentLogId -> builder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
+        game.registerEntity(builder.build());
+        game.view().set(Attributes.GAME_ACTION, promptId);
+        GameActionView promptView = game.getView(promptId, GameActionView.class);
+        promptView.initGameAction();
+        game.view().recordActionLog(promptView);
+    }
+
+    private static void resolveRescueSelfAction(Game game, ActionView action) {
+        Optional<View> actorOpt = action.actingMinion();
+        if (actorOpt.isEmpty()) {
+            return;
+        }
+        View actor = actorOpt.get();
+        if (actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return;
+        }
+        int cost = effectiveRescueCost(game, actor, actor);
+        int blood = actor.optionalInteger(Attributes.BLOOD, 0);
+        if (blood < cost) {
+            return;
+        }
+        if (cost > 0) {
+            actor.set(Attributes.BLOOD, blood - cost);
+        }
+        moveRescuedVampireToReady(game, actor);
+    }
+
+    /**
+     * Handles post-block diablerie choice when a self-rescue from torpor is
+     * blocked.
+     *
+     * @param game    the current game instance
+     * @param action  the blocked self-rescue action
+     * @param blocker the blocking minion view, may be {@code null}
+     * @return {@code true} if an interactive diablerie choice prompt was opened for
+     *         the blocker's controller
+     */
+    public static boolean handleBlockedSelfRescue(Game game, ActionView action, View blocker) {
+        if (game == null || action == null || blocker == null
+                || !isVampire().test(game, blocker)
+                || CardRequirements.isBloodCursed().test(game, blocker)) {
+            return false;
+        }
+        Optional<View> actorOpt = action.actingMinion();
+        if (actorOpt.isEmpty()) {
+            return false;
+        }
+        View victim = actorOpt.get();
+        if (!isVampire().test(game, victim)
+                || victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return false;
+        }
+        UUID blockerControllerId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (blockerControllerId == null) {
+            return false;
+        }
+        UUID promptId = UUID.randomUUID();
+        Entity.Builder builder = Entity.builder()
+                .id(promptId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, blockerControllerId)
+                .attribute(Attributes.CONTROLLER, blockerControllerId)
+                .attribute(Attributes.GAME_ACTION_ID, SELF_RESCUE_BLOCKED_DIABLERIE)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                .attribute(Attributes.ACTION, action.id())
+                .attribute(Attributes.ACTING_MINION, blocker.id())
+                .attribute(Attributes.TARGET_MINION, victim.id());
+        game.view().optionalId(Attributes.GAME_ACTION)
+                .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+        game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .ifPresent(parentLogId -> builder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
+        game.registerEntity(builder.build());
+        game.view().set(Attributes.GAME_ACTION, promptId);
+        GameActionView promptView = game.getView(promptId, GameActionView.class);
+        promptView.initGameAction();
+        game.view().recordActionLog(promptView);
+        return true;
+    }
+
+    /**
+     * Starts a standalone Blood Hunt referendum targeting {@code diablerist}.
+     *
+     * @param game            the current game instance
+     * @param diablerist      the vampire who committed diablerie
+     * @param callingPlayerId the controller of {@code diablerist} who holds initial
+     *                        referendum impulse
+     * @return the created {@link ReferendumView}
+     */
+    public static ReferendumView startBloodHuntReferendum(Game game, View diablerist, UUID callingPlayerId) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(diablerist, "Diablerist is null");
+        Objects.requireNonNull(callingPlayerId, "CallingPlayerId is null");
+        ReferendumView referendum = ReferendumView.builder(game)
+                .referendumDefinitionId(BLOOD_HUNT_REFERENDUM)
+                .callingPlayerId(callingPlayerId)
+                .callingMinionId(diablerist.id())
+                .argument(Attributes.TARGET_MINION, diablerist.id().toString())
+                .build();
+        referendum.setBloodHunt(true);
+        game.view().set(Attributes.CURRENT_REFERENDUM, referendum.id());
+        referendum.set(Attributes.REFERENDUM_STATE, ReferendumState.PRE_POLLING);
+        referendum.set(Attributes.IMPULSE_PLAYER, callingPlayerId);
+        referendum.set(Attributes.CONSECUTIVE_PASSES, 0);
+        game.view().setWindow(GameWindow.REFERENDUM_PRE_POLLING);
+        return referendum;
+    }
+
+    /**
+     * Creates the {@link ReferendumDefinition} for a Blood Hunt referendum
+     * triggered by diablerie.
+     *
+     * @return the Blood Hunt {@link ReferendumDefinition}
+     */
+    public static ReferendumDefinition bloodHuntReferendumDefinition() {
+        return ReferendumDefinition.builder(BLOOD_HUNT_REFERENDUM)
+                .resolvePassed((game, referendum) -> referendum.targetMinion()
+                        .filter(View::isInPlay)
+                        .ifPresent(diablerist -> {
+                            boolean deferForLayLow = hasSect(Sect.ANARCH).test(game, diablerist)
+                                    && diablerist.optionalInteger(Attributes.BLOOD, 0) >= 1
+                                    && diablerist.optionalId(Attributes.CONTROLLER)
+                                            .map(ctrlId -> resolvePlayerView(game, ctrlId))
+                                            .filter(p -> p != null && !p.isOusted())
+                                            .map(p -> p.hand().stream().anyMatch(
+                                                    c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null))))
+                                            .orElse(false);
+                            if (deferForLayLow) {
+                                referendum.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
+                            } else {
+                                diablerist.burn(Region.ASH_HEAP);
+                            }
+                        }))
+                .build();
+    }
+
+    /**
+     * Tests whether {@code cardView} represents a Discipline master card.
+     *
+     * @param cardView candidate card view, may be {@code null}
+     * @return {@code true} if {@code cardView} is a Discipline master card
+     */
+    public static boolean isDisciplineCard(View cardView) {
+        return cardView != null
+                && cardView.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.DISCIPLINE_CARD)))
+                        .orElse(false);
+    }
+
+    static void shuffleLibrary(PlayerView player) {
+        if (player == null) {
+            return;
+        }
+        List<CardView> remaining = new ArrayList<>(player.library());
+        java.util.Collections.shuffle(remaining);
+        for (int i = 0; i < remaining.size(); i++) {
+            remaining.get(i).set(Attributes.INDEX, i);
+        }
+        player.reconcile();
+    }
+
+    /**
+     * Resolves an in-combat diablerie replacement effect (such as {@code Amaranth}),
+     * canceling the victim's pending torpor transition, transferring its blood and
+     * equipment to {@code diablerist}, burning {@code victim} to the Ash Heap, and
+     * scheduling a Blood Hunt referendum on {@code diablerist} after combat ends.
+     *
+     * @param game       the current game instance, may be {@code null}
+     * @param combat     the active combat view, may be {@code null}
+     * @param diablerist the vampire committing diablerie, may be {@code null}
+     * @param victim     the opposing vampire going to torpor, may be {@code null}
+     */
+    public static void performCombatDiablerie(Game game, CombatView combat, View diablerist, View victim) {
+        if (game == null || combat == null || diablerist == null || victim == null) {
+            return;
+        }
+        if (!combat.isGoingToTorpor(victim.id())
+                || hasHostageCounters(victim)
+                || CardRequirements.isBloodCursed().test(game, diablerist)) {
+            return;
+        }
+        combat.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+                victim.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+        executeDiablerieCore(game, diablerist, victim, false);
+        UUID diableristCtrlId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
+        boolean hasArchon = diablerist.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (!hasArchon
+                && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
+                && diablerist.isInPlay()
+                && diableristCtrlId != null) {
+            combat.set(Attributes.AMARANTH_BLOOD_HUNT_DIABLERIST, diablerist.id());
+        }
+    }
+
+    static void completeDiablerie(Game game, View diablerist, View victim) {
+        if (game == null || diablerist == null || victim == null) {
+            return;
+        }
+        ActionView activeAction = game.view().currentAction().orElse(null);
+        if (activeAction != null && activeAction.optionalBoolean(Attributes.DIABLERIE_CANCELED, false)) {
+            return;
+        }
+        if (victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
+                || hasHostageCounters(victim)) {
+            return;
+        }
+        executeDiablerieCore(game, diablerist, victim, true);
+        if (activeAction != null
+                && activeAction.optionalBoolean(Attributes.BURN_DIABLERIST_ON_SUCCESS, false)
+                && diablerist.isInPlay()) {
+            burnPermanentToAshHeap(game, diablerist);
+            game.reconcile();
+        }
+    }
+
+    private static void executeDiablerieCore(Game game, View diablerist, View victim, boolean startBloodHuntNow) {
+        int victimBlood = victim.optionalInteger(Attributes.BLOOD, 0);
+        if (victimBlood > 0) {
+            game.view().currentAction().ifPresent(activeAction -> {
+                for (ActionEffectView eff : activeAction.attachedEffects()) {
+                    if ("101642".equals(eff.optionalCardId().orElse(null))) {
+                        UUID beneficiaryPlayerId = eff.effectPlayerId().orElse(activeAction.actingPlayerId());
+                        game.views()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && !v.isContested()
+                                        && beneficiaryPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && isVampire().test(game, v))
+                                .forEach(v -> v.set(Attributes.BLOOD,
+                                        v.optionalInteger(Attributes.BLOOD, 0) + victimBlood));
+                    }
+                }
+            });
+            diablerist.set(Attributes.BLOOD, diablerist.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
+            victim.set(Attributes.BLOOD, 0);
+        }
+        UUID diableristCtrlId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
+        for (View attached : List.copyOf(victim.attachedViews())) {
+            boolean isEquipment = attached.optionalCard()
+                    .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                    .orElse(false);
+            boolean isRegentForSabbat = "101587".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+                    && hasSect(Sect.SABBAT).test(game, diablerist);
+            if (isEquipment || isRegentForSabbat) {
+                victim.detachView(attached);
+                if (diableristCtrlId != null) {
+                    attached.set(Attributes.CONTROLLER, diableristCtrlId);
+                }
+                diablerist.attachView(attached);
+                game.checkContest(attached);
+            }
+        }
+        UUID victimPrevCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
+        int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
+        // Smudge the Ignored (201301): after diablerizing an older vampire for the first time, +1 strength
+        if (!diablerist.isContested()
+                && "201301".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null))
+                && victimCapacity > diablerist.integerValue(Attributes.CAPACITY, 0).value()) {
+            diablerist.set(Attributes.SMUDGE_DIABLERIE_BONUS, true);
+        }
+        game.view().currentAction().ifPresent(activeAction -> {
+            activeAction.set(Attributes.BURNED_MINION_ID, victim.id());
+            if (victimPrevCtrlId != null) {
+                activeAction.set(Attributes.BURNED_MINION_CONTROLLER, victimPrevCtrlId);
+            }
+            activeAction.set(Attributes.BURNED_MINION_CAPACITY, victimCapacity);
+            activeAction.set(Attributes.BURNED_MINION_IS_VAMPIRE, true);
+            activeAction.set(Attributes.BURNED_BY_MINION, diablerist.id());
+            activeAction.set(Attributes.DIABLERIZED_CAPACITY, victimCapacity);
+        });
+        game.view().currentCombat().ifPresent(activeCombat -> {
+            activeCombat.set(Attributes.BURNED_MINION_ID, victim.id());
+            if (victimPrevCtrlId != null) {
+                activeCombat.set(Attributes.BURNED_MINION_CONTROLLER, victimPrevCtrlId);
+            }
+            activeCombat.set(Attributes.BURNED_MINION_CAPACITY, victimCapacity);
+            activeCombat.set(Attributes.BURNED_MINION_IS_VAMPIRE, true);
+            activeCombat.set(Attributes.BURNED_BY_MINION, diablerist.id());
+            activeCombat.set(Attributes.DIABLERIZED_CAPACITY, victimCapacity);
+        });
+        victim.burn(Region.ASH_HEAP);
+        String diableristName = diablerist.optionalCard().map(Card::name).orElse("Vampire");
+        String victimName = victim.optionalCard().map(Card::name).orElse("Vampire");
+        String bloodSuffix = victimBlood > 0 ? " (+" + victimBlood + " blood)" : "";
+        game.view().appendCurrentActionLogDetail(diableristName + " diablerized " + victimName + bloodSuffix);
+        diablerist.reconcile();
+        if (diableristCtrlId != null) {
+            PlayerView ctrlPlayer = resolvePlayerView(game, diableristCtrlId);
+            if (ctrlPlayer != null) {
+                ctrlPlayer.reconcile();
+            }
+        }
+        if (startBloodHuntNow) {
+            boolean harlanNoBloodHunt = !victim.isContested()
+                    && "200570".equals(victim.optionalString(Attributes.CARD_ID).orElse(null));
+            boolean hasArchon = diablerist.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && !att.isContested()
+                            && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (!harlanNoBloodHunt
+                    && !hasArchon
+                    && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
+                    && diablerist.isInPlay()
+                    && diableristCtrlId != null) {
+                startBloodHuntReferendum(game, diablerist, diableristCtrlId);
+            }
+        }
+        openRedListTrophySearchIfApplicable(game, diablerist, victim);
+    }
+
+    private static void resolveDiablerieAction(Game game, ActionView action) {
+        Optional<View> targetOpt = action.targetMinion();
+        Optional<View> actorOpt = action.actingMinion();
+        if (targetOpt.isEmpty() || actorOpt.isEmpty()) {
+            return;
+        }
+        View target = targetOpt.get();
+        View actor = actorOpt.get();
+        if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+            return;
+        }
+        int victimCapacity = target.integerValue(Attributes.CAPACITY, 0).value();
+        int actorCapacity = actor.integerValue(Attributes.CAPACITY, 0).value();
+        if (victimCapacity > actorCapacity
+                && !action.optionalBoolean(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, false)) {
+            boolean hasDisciplineInLibrary = action.actingPlayer()
+                    .map(player -> player.library().stream().anyMatch(StandardGameActions::isDisciplineCard))
+                    .orElse(false);
+            if (hasDisciplineInLibrary) {
+                UUID promptId = UUID.randomUUID();
+                UUID actingPlayerId = action.actingPlayerId();
+                Entity.Builder builder = Entity.builder()
+                        .id(promptId)
+                        .type(EntityType.GAME_ACTION)
+                        .attribute(Attributes.OWNER, actingPlayerId)
+                        .attribute(Attributes.CONTROLLER, actingPlayerId)
+                        .attribute(Attributes.GAME_ACTION_ID, DIABLERIE_SEARCH_DISCIPLINE)
+                        .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                        .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                        .attribute(Attributes.ACTION, action.id())
+                        .attribute(Attributes.ACTING_MINION, actor.id())
+                        .attribute(Attributes.TARGET_MINION, target.id());
+                game.view().optionalId(Attributes.GAME_ACTION)
+                        .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+                game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                        .ifPresent(parentLogId -> builder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
+                game.registerEntity(builder.build());
+                game.view().set(Attributes.GAME_ACTION, promptId);
+                GameActionView promptView = game.getView(promptId, GameActionView.class);
+                promptView.initGameAction();
+                game.view().recordActionLog(promptView);
+                return;
+            }
+        }
+        completeDiablerie(game, actor, target);
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard bleed action.
+     *
+     * @return the {@link ActionDefinition} for bleeding
+     */
+    public static ActionDefinition bleedActionDefinition() {
+        return ActionDefinition.builder(BLEED)
+                .bleed()
+                .directed(true)
+                .resolveAction(StandardGameActions::resolveBleedAction)
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard hunt action (+1
+     * stealth, undirected).
+     *
+     * @return the {@link ActionDefinition} for hunting
+     */
+    public static ActionDefinition huntActionDefinition() {
+        return ActionDefinition.builder(HUNT)
+                .hunt()
+                .resolveAction((game, action) -> resolveHuntAction(game, action))
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard Go Anarch action
+     * (+1 stealth, undirected, base cost 2 blood; changes the acting vampire's sect
+     * to {@link Sect#ANARCH}).
+     *
+     * @return the {@link ActionDefinition} for Go Anarch
+     */
+    public static ActionDefinition goAnarchActionDefinition() {
+        return ActionDefinition.builder(GO_ANARCH)
+                .baseStealth(1)
+                .directed(false)
+                .variableBloodCost((game, action) -> 2)
+                .resolveAction(StandardMinionLifecycleActions::resolveGoAnarchAction)
+                .build();
+    }
+
+    private static void resolveGoAnarchAction(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        action.actingMinion()
+                .filter(View::isInPlay)
+                .ifPresent(actor -> {
+                    actor.set(Attributes.SECT, Sect.ANARCH.name());
+                    String actorName = actor.optionalCard().map(Card::name).orElse("Vampire");
+                    game.view().appendCurrentActionLogDetail(actorName + " became an Anarch");
+                    game.reconcile();
+                });
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard rescue action
+     * from torpor.
+     *
+     * @return the {@link ActionDefinition} for rescuing a vampire from torpor
+     */
+    public static ActionDefinition rescueActionDefinition() {
+        return ActionDefinition.builder(RESCUE)
+                .rescue()
+                .directed((game, action) -> isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION))
+                .resolveAction(StandardMinionLifecycleActions::resolveRescueAction)
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for rescuing oneself from
+     * torpor.
+     *
+     * @return the {@link ActionDefinition} for self-rescue from torpor
+     */
+    public static ActionDefinition rescueSelfActionDefinition() {
+        return ActionDefinition.builder(RESCUE_SELF)
+                .rescue()
+                .directed(false)
+                .requiredActorRegion(Region.TORPOR)
+                .skipsCombatOnBlock(true)
+                .resolveAction(StandardMinionLifecycleActions::resolveRescueSelfAction)
+                .build();
+    }
+
+    /**
+     * Creates the ongoing {@link ActionDefinition} for the standard diablerie
+     * action in torpor.
+     *
+     * @return the {@link ActionDefinition} for committing diablerie
+     */
+    public static ActionDefinition diablerieActionDefinition() {
+        return ActionDefinition.builder(DIABLERIE)
+                .diablerie()
+                .directed((game, action) -> isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION))
+                .baseStealth((game,
+                        action) -> isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION) ? 0 : 1)
+                .resolveAction(StandardMinionLifecycleActions::resolveDiablerieAction)
+                .build();
+    }
+
+    /**
+     * Resolves a bleed action against the target Methuselah, deducting
+     * {@link ActionView#bleedAmount()}
+     * pool (floored at {@code 0} bleed); any resulting oust is processed
+     * asynchronously by
+     * {@link net.vekn.vtes.events.CheckGameStateEvent}.
+     *
+     * @param game   the game instance, may be {@code null}
+     * @param action the ongoing bleed action view, may be {@code null}
+     * @return the positive bleed amount resolved against the target, or {@code 0}
+     *         if none
+     */
+    public static int resolveBleedAction(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return 0;
+        }
+        if (action.optionalBoolean(Attributes.SPYING_MISSION_DIVERTED, false)) {
+            return 0;
+        }
+        Optional<PlayerView> targetOpt = action.targetPlayer();
+        if (targetOpt.isEmpty() || targetOpt.get().isOusted()) {
+            return 0;
+        }
+        PlayerView target = targetOpt.get();
+        int amount = action.bleedAmount();
+        if (amount <= 0) {
+            return 0;
+        }
+        View spyingMission = action.actingMinion()
+                .flatMap(actor -> actor.attachedViews().stream()
+                        .filter(att -> att.isInPlay()
+                                && !att.isContested()
+                                && "101857".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                                && target.id().equals(att.optionalId(Attributes.TARGET_PLAYER).orElse(null)))
+                        .findFirst())
+                .orElse(null);
+        if (spyingMission != null) {
+            burnPermanentToAshHeap(game, spyingMission);
+            amount += 2;
+        }
+        int targetPoolBefore = target.pool();
+        payPool(game, target, amount);
+        int poolLost = Math.min(targetPoolBefore, amount);
+        if (poolLost > 0) {
+            action.actingMinion()
+                    .filter(actor -> CardRequirements.isVampire().test(game, actor)
+                            && CardRequirements.hasClan("Banu Haqim").test(game, actor))
+                    .ifPresent(actor -> {
+                        UUID ctrlId = actor.controllerId();
+                        game.views()
+                                .filter(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && "100037".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .forEach(alamut -> alamut.set(
+                                        Attributes.COUNTERS,
+                                        alamut.optionalInteger(Attributes.COUNTERS, 0) + poolLost));
+                    });
+        }
+        action.set(Attributes.RESOLVED_BLEED_AMOUNT, amount);
+        game.view().appendCurrentActionLogDetail(
+                target.optionalString(Attributes.PLAYER_NAME).orElse("Target")
+                        + " lost " + amount + " pool (bleed)");
+        action.actingPlayer()
+                .filter(actor -> !actor.isOusted())
+                .ifPresent(actor -> {
+                    if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
+                        game.view().clearEdge();
+                    } else {
+                        game.view().setEdgeHolder(actor.id());
+                    }
+                });
+        return amount;
+    }
+
+}
