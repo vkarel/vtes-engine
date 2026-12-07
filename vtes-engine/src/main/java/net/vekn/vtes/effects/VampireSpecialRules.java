@@ -330,6 +330,10 @@ public final class VampireSpecialRules {
                         && CardRequirements.hasClan("Ventrue").test(game, v))) {
             delta += 1;
         }
+        // Lille Haake (200835): +1 bleed when bleeding a Methuselah who controls a ready Sabbat vampire
+        if ("200835".equals(actorCardId) && controlsReadySabbatVampire(game, targetPid)) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -503,6 +507,12 @@ public final class VampireSpecialRules {
                 && action.isDirected()
                 && "201486".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta += 1;
+        }
+        // Kisha Bhimji (200785): -1 stealth on non-hunt actions
+        if (!actingMinion.isContested()
+                && action.actionKind() != ActionKind.HUNT
+                && "200785".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta -= 1;
         }
         return delta;
     }
@@ -851,6 +861,43 @@ public final class VampireSpecialRules {
                 }
             }
         }
+        // Gracis Nostinus (200532): if a younger vampire attempts to block Gracis and fails, lock at end of action
+        if ("200532".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+            View blocker = game.getView(blockerId);
+            if (CardRequirements.isVampire().test(game, blocker)
+                    && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                            < actor.integerValue(Attributes.CAPACITY, 0).value()) {
+                String existing = action.optionalString(VampireWave10FFactories.GRACIS_FAILED_BLOCKERS).orElse("");
+                String token = blockerId.toString();
+                if (!existing.contains(token)) {
+                    action.set(VampireWave10FFactories.GRACIS_FAILED_BLOCKERS,
+                            existing.isEmpty() ? token : existing + "," + token);
+                }
+            }
+        }
+    }
+
+    private static void lockGracisFailedBlockers(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        String raw = action.optionalString(VampireWave10FFactories.GRACIS_FAILED_BLOCKERS).orElse("");
+        if (raw.isBlank()) {
+            return;
+        }
+        action.set(VampireWave10FFactories.GRACIS_FAILED_BLOCKERS, (String) null);
+        for (String idStr : raw.split(",")) {
+            if (idStr.isBlank()) {
+                continue;
+            }
+            UUID id = UUID.fromString(idStr.trim());
+            if (game.hasView(id)) {
+                View v = game.getView(id);
+                if (v.isInPlay()) {
+                    v.set(Attributes.LOCKED, true);
+                }
+            }
+        }
     }
 
     /**
@@ -902,6 +949,7 @@ public final class VampireSpecialRules {
                 && CardRequirements.isVampire().test(game, blocker)) {
             actor.set(VampireWave10CFactories.JASON_BLOCKER_TO_BURN, blocker.id());
         }
+        lockGracisFailedBlockers(game, action);
     }
 
     // =========================================================================
@@ -953,6 +1001,47 @@ public final class VampireSpecialRules {
     }
 
     /**
+     * Returns extra hand-strike damage granted by {@code strikerId}'s vampire special text
+     * (e.g., {@code Harry Reese}'s {@code +1} damage against non-mortal allies).
+     *
+     * @param game      current game instance
+     * @param combat    active combat view
+     * @param strikerId striking minion UUID
+     * @return hand-strike damage delta
+     */
+    public static int handStrikeDamageBonus(Game game, CombatView combat, UUID strikerId) {
+        if (game == null || combat == null || strikerId == null || !game.hasView(strikerId)) {
+            return 0;
+        }
+        View striker = game.getView(strikerId);
+        if (striker.isContested()) {
+            return 0;
+        }
+        // Harry Reese (200574): damage-dealing strikes against non-mortal allies are at +1 damage
+        if ("200574".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
+                && isOpposingNonMortalAlly(game, combat, strikerId)) {
+            return 1;
+        }
+        return 0;
+    }
+
+    private static boolean isOpposingNonMortalAlly(Game game, CombatView combat, UUID strikerId) {
+        if (combat == null) {
+            return false;
+        }
+        UUID oppId = combat.opposingMinionId(strikerId);
+        if (oppId == null || !game.hasView(oppId)) {
+            return false;
+        }
+        View opp = game.getView(oppId);
+        if (!CardRequirements.isAlly().test(game, opp)) {
+            return false;
+        }
+        String subtype = opp.optionalCard().map(c -> c.get(Card.SUBTYPE)).orElse("");
+        return subtype == null || !subtype.toLowerCase(Locale.ROOT).contains("mortal");
+    }
+
+    /**
      * Returns extra weapon-strike damage granted by {@code striker}'s vampire special text when
      * striking with {@code weapon}.
      *
@@ -960,7 +1049,7 @@ public final class VampireSpecialRules {
      * @param combat  active combat view
      * @param striker striking minion view
      * @param weapon  resolved weapon definition
-     * @return extra damage to add to positive weapon damage packets
+     * @return signed damage delta to apply to positive weapon damage packets
      */
     public static int weaponStrikeDamageBonus(
             Game game, CombatView combat, View striker, WeaponDefinition weapon) {
@@ -972,6 +1061,10 @@ public final class VampireSpecialRules {
         // Nuriel (201069): +1 damage with melee weapons
         if ("201069".equals(strikerId) && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE) {
             bonus += 1;
+        }
+        // Jaroslav Pascek (200678): +2 damage with melee weapons
+        if ("200678".equals(strikerId) && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE) {
+            bonus += 2;
         }
         // Casino Reeds (200252): +1 damage with ranged strikes (even at close range)
         if ("200252".equals(strikerId)
@@ -985,6 +1078,14 @@ public final class VampireSpecialRules {
                 && weapon.weaponType() == WeaponDefinition.WeaponType.RANGED) {
             bonus += 1;
         }
+        // Harry Reese (200574): +1 damage on damage-dealing strikes against non-mortal allies
+        if ("200574".equals(strikerId) && isOpposingNonMortalAlly(game, combat, striker.id())) {
+            bonus += 1;
+        }
+        // Mateusz Gryzbowsky (200958): at long range, strikes inflict 1 less damage
+        if ("200958".equals(strikerId) && combat != null && combat.range() == CombatRange.LONG) {
+            bonus -= 1;
+        }
         return bonus;
     }
 
@@ -997,19 +1098,29 @@ public final class VampireSpecialRules {
      * @param combat    active combat view
      * @param striker   striking minion view
      * @param strikeDef resolved strike definition
-     * @return extra damage to add to positive strike damage packets
+     * @return signed damage delta to apply to positive strike damage packets
      */
     public static int effectStrikeDamageBonus(
             Game game, CombatView combat, View striker, StrikeDefinition strikeDef) {
         if (game == null || striker == null || strikeDef == null || striker.isContested()) {
             return 0;
         }
+        String strikerId = striker.optionalString(Attributes.CARD_ID).orElse(null);
+        int bonus = 0;
         // Casino Reeds (200252): +1 damage with ranged strikes (even at close range)
-        if ("200252".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
+        if ("200252".equals(strikerId)
                 && strikeDef.allowedRanges().contains(CombatRange.LONG)) {
-            return 1;
+            bonus += 1;
         }
-        return 0;
+        // Harry Reese (200574): +1 damage on damage-dealing strikes against non-mortal allies
+        if ("200574".equals(strikerId) && isOpposingNonMortalAlly(game, combat, striker.id())) {
+            bonus += 1;
+        }
+        // Mateusz Gryzbowsky (200958): at long range, strikes inflict 1 less damage
+        if ("200958".equals(strikerId) && combat != null && combat.range() == CombatRange.LONG) {
+            bonus -= 1;
+        }
+        return bonus;
     }
 
     /**
@@ -1165,6 +1276,34 @@ public final class VampireSpecialRules {
                 .filter(v -> "200148".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .map(View::id)
                 .findFirst();
+    }
+
+    /**
+     * Computes Methuselah-level bonus votes granted to {@code playerId} in {@code referendum} by
+     * vampire special rules (e.g., {@code Ilyana Ravidovich}'s {@code +2} votes for her controller
+     * in any Blood Hunt referendum called on her).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param playerId   Methuselah UUID
+     * @return bonus vote count
+     */
+    public static int playerReferendumVoteBonus(Game game, ReferendumView referendum, UUID playerId) {
+        if (game == null || referendum == null || playerId == null) {
+            return 0;
+        }
+        boolean isBloodHunt = referendum.isBloodHunt()
+                || StandardGameActions.BLOOD_HUNT_REFERENDUM.equals(referendum.definition().id());
+        // Ilyana Ravidovich (200629): controller gets +2 votes in any referendum to call a blood hunt on Ilyana
+        if (isBloodHunt
+                && referendum.targetMinion()
+                        .filter(t -> !t.isContested())
+                        .filter(t -> "200629".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .filter(t -> playerId.equals(t.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .isPresent()) {
+            return 2;
+        }
+        return 0;
     }
 
     /**
@@ -1819,6 +1958,16 @@ public final class VampireSpecialRules {
                     && isRecruitOrEmployAction(game, action)) {
                 actor.set(VampireWave10EFactories.JOLAN_UNLOCK_READY, true);
             }
+            // Cock Robin (200284): once per turn, unlocks at end of a successful action requiring Animalism [ani]
+            if (!actor.isContested()
+                    && "200284".equals(actorCardId)
+                    && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !actor.optionalBoolean(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, false)
+                    && actionRequiresDiscipline(game, action, Disciplines.ANIMALISM)) {
+                actor.set(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, true);
+                actor.set(Attributes.LOCKED, false);
+            }
+            lockGracisFailedBlockers(game, action);
             // Lord Ephraim Wainwright (200854): move stashed ash-heap copy to hand if action succeeds
             action.optionalId(VampireWave9FFactories.EPHRAIM_STASHED_CARD)
                     .filter(game::hasView)
@@ -2142,6 +2291,14 @@ public final class VampireSpecialRules {
                 .filter(v -> !v.isContested())
                 .filter(v -> "200137".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .count();
+        // Nahir (201030): +1 hand size for each research counter on her (even in torpor)
+        bonus += game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.isContested())
+                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "201030".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .mapToInt(v -> v.optionalInteger(VampireWave10FFactories.NAHIR_RESEARCH_COUNTERS, 0))
+                .sum();
         return bonus;
     }
 
@@ -2474,7 +2631,8 @@ public final class VampireSpecialRules {
                         || v.optionalId(VampireWave9FFactories.LORENZO_STEAL_TARGET).isPresent()
                         || v.optionalBoolean(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, false)
                         || v.optionalBoolean(VampireWave10EFactories.JOLAN_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave10EFactories.XAVIAR_UNLOCK_READY, false))
+                        || v.optionalBoolean(VampireWave10EFactories.XAVIAR_UNLOCK_READY, false)
+                        || v.optionalBoolean(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -2494,6 +2652,7 @@ public final class VampireSpecialRules {
                     v.set(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, (String) null);
                     v.set(VampireWave10EFactories.JOLAN_UNLOCK_READY, (String) null);
                     v.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, (String) null);
+                    v.set(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, (String) null);
                 });
     }
 }

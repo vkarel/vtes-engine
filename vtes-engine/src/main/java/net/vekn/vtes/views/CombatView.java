@@ -1834,6 +1834,7 @@ public class CombatView extends View {
                 }
             }
         }
+        bonus += VampireSpecialRules.handStrikeDamageBonus(game(), this, minionId);
         return bonus;
     }
 
@@ -3232,21 +3233,28 @@ public class CombatView extends View {
                             int weaponBonus = weaponOpt
                                     .map(w -> VampireSpecialRules.weaponStrikeDamageBonus(game(), this, striker, w))
                                     .orElse(0);
-                            if (weaponBonus > 0) {
+                            if (weaponBonus != 0) {
                                 List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
                                 if (after.size() > snapshot.size()) {
                                     int idx = after.size() - 1;
                                     DamagePacket last = after.get(idx);
                                     if (last.initialAmount() > 0) {
-                                        after.set(idx, new DamagePacket(
-                                                last.packetId(),
-                                                last.targetMinionId(),
-                                                last.sourceKind(),
-                                                last.sourceEntityId(),
-                                                last.sourceCardId(),
-                                                last.damageType(),
-                                                last.initialAmount() + weaponBonus,
-                                                last.preventedAmount()));
+                                        int adjusted = Math.max(0, last.initialAmount() + weaponBonus);
+                                        if (adjusted == 0) {
+                                            after.remove(idx);
+                                        } else {
+                                            after.set(idx, new DamagePacket(
+                                                    last.packetId(),
+                                                    last.targetMinionId(),
+                                                    last.sourceKind(),
+                                                    last.sourceEntityId(),
+                                                    last.sourceCardId(),
+                                                    last.damageType(),
+                                                    adjusted,
+                                                    last.preventedAmount(),
+                                                    last.fortitudeUnpreventable(),
+                                                    last.unpreventable()));
+                                        }
                                         set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(after));
                                     }
                                 }
@@ -3295,23 +3303,28 @@ public class CombatView extends View {
         strikeDef.ifPresent(def -> {
             def.resolve(game(), this, striker, sourceView, declared, opposing);
             int effectBonus = VampireSpecialRules.effectStrikeDamageBonus(game(), this, striker, def);
-            if (effectBonus > 0) {
+            if (effectBonus != 0) {
                 List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
                 if (after.size() > snapshot.size()) {
                     int idx = after.size() - 1;
                     DamagePacket last = after.get(idx);
                     if (last.initialAmount() > 0) {
-                        after.set(idx, new DamagePacket(
-                                last.packetId(),
-                                last.targetMinionId(),
-                                last.sourceKind(),
-                                last.sourceEntityId(),
-                                last.sourceCardId(),
-                                last.damageType(),
-                                last.initialAmount() + effectBonus,
-                                last.preventedAmount(),
-                                last.fortitudeUnpreventable(),
-                                last.unpreventable()));
+                        int adjusted = Math.max(0, last.initialAmount() + effectBonus);
+                        if (adjusted == 0) {
+                            after.remove(idx);
+                        } else {
+                            after.set(idx, new DamagePacket(
+                                    last.packetId(),
+                                    last.targetMinionId(),
+                                    last.sourceKind(),
+                                    last.sourceEntityId(),
+                                    last.sourceCardId(),
+                                    last.damageType(),
+                                    adjusted,
+                                    last.preventedAmount(),
+                                    last.fortitudeUnpreventable(),
+                                    last.unpreventable()));
+                        }
                         set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(after));
                     }
                 }

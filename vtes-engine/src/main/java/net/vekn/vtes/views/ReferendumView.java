@@ -777,7 +777,10 @@ public class ReferendumView extends View {
         if (player == null || player.isOusted()) {
             return 0;
         }
-        return Math.max(0, player.integerValue(Attributes.VOTES, 0).value() + playerBonusVotes(player.id()));
+        int vampireBonus = net.vekn.vtes.effects.VampireSpecialRules.playerReferendumVoteBonus(
+                game(), this, player.id());
+        return Math.max(0, player.integerValue(Attributes.VOTES, 0).value()
+                + playerBonusVotes(player.id()) + vampireBonus);
     }
 
     /**
