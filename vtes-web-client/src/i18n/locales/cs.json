@@ -263,7 +263,9 @@
       "cardsInResolution": "Karty ve vyhodnocení",
       "playedBy": "Hraje {{name}}",
       "evaluatesBefore": "↓ vyhodnotí se dříve / ruší",
-      "controller": "Ovládá: {{name}}"
+      "controller": "Ovládá: {{name}}",
+      "cancelPriority": "Priorita zrušení: {{name}}",
+      "yourCancelPriority": "Vaše priorita zrušení"
     },
     "action": {
       "title": "Akce: {{title}}",
@@ -347,6 +349,11 @@
     "activeBadge": "[AKTIVNÍ]",
     "impulseBadge": "[IMPULZ]",
     "targetBadge": "[CÍL]",
+    "entityRoles": {
+      "ACTING": "JEDNÁ",
+      "BLOCKING": "BLOKUJE",
+      "TARGET": "CÍL"
+    },
     "zones": {
       "locations": "LOKACE",
       "locationsCount": "LOKACE ({{count}})",

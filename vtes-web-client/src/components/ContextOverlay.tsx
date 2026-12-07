@@ -332,6 +332,21 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
 
   // Top-to-bottom resolution order (newest / cancel card on top, root card below)
   const topToBottomStack = [...effectiveStack].reverse();
+  const isCancelWindow =
+    game?.attributes?.window === 'CANCEL_WINDOW' ||
+    gameAction?.state === 'CANCEL_WINDOW' ||
+    topToBottomStack.some((ga) => ga.state === 'CANCEL_WINDOW');
+  const cancelPriorityPlayerId = isCancelWindow
+    ? (game?.attributes?.priorityPlayer ?? game?.impulsePlayerId ?? null)
+    : null;
+  const cancelPriorityPlayerName = resolvePlayerName(cancelPriorityPlayerId, playersById);
+  const viewerHasCancelPriority = Boolean(
+    isCancelWindow && viewerPlayerId && cancelPriorityPlayerId === viewerPlayerId,
+  );
+  const passCancelChoice = viewerHasCancelPriority
+    ? (viewer?.possibleGameActions?.find((c) => c.actionId === 'standard_pass_cancel_priority') ??
+      null)
+    : null;
   const topStackModeBadge =
     topToBottomStack.length > 0
       ? formatPlayModeBadge(topToBottomStack[0].effectLevel, topToBottomStack[0].disciplines)
@@ -342,7 +357,11 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   return (
     <div className="context-overlay" aria-label={t('contextOverlay.ariaLabel')}>
       {showStackSection && (
-        <div className="context-overlay-section">
+        <div
+          className={`context-overlay-section${isCancelWindow ? ' is-cancel-window' : ''}${
+            viewerHasCancelPriority ? ' is-viewer-priority' : ''
+          }`}
+        >
           <div className="context-overlay-header">
             <div className="context-overlay-title-group">
               <strong>
@@ -354,10 +373,31 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
               </strong>
               {renderPlayModePill(topStackModeBadge)}
               {gameAction && <span className="entity-stat-pill">{gameAction.state}</span>}
-              {impulsePlayerName && (
-                <span className="overlay-impulse-pill">
-                  {t('contextOverlay.impulse', { name: impulsePlayerName })}
+              {isCancelWindow && cancelPriorityPlayerName ? (
+                <span
+                  className={`overlay-priority-pill${viewerHasCancelPriority ? ' is-mine' : ''}`}
+                >
+                  {viewerHasCancelPriority
+                    ? t('contextOverlay.stack.yourCancelPriority')
+                    : t('contextOverlay.stack.cancelPriority', {
+                        name: cancelPriorityPlayerName,
+                      })}
                 </span>
+              ) : (
+                impulsePlayerName && (
+                  <span className="overlay-impulse-pill">
+                    {t('contextOverlay.impulse', { name: impulsePlayerName })}
+                  </span>
+                )
+              )}
+              {passCancelChoice && (
+                <button
+                  type="button"
+                  className="combat-pass-btn is-accent"
+                  onClick={() => dispatchChooseAction(passCancelChoice)}
+                >
+                  {t('standardActions.standard_pass_cancel_priority')}
+                </button>
               )}
             </div>
             <button
@@ -530,7 +570,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
 
         const renderEffectBadge = (eff: ClientActionEffect) => {
           const info = resolveEffectLabel(eff, entitiesById, cardsById);
-          const effModeBadge = formatPlayModeBadge(eff.effectLevel);
+          const effModeBadge = formatPlayModeBadge(eff.effectLevel, eff.disciplines);
           const argPairs = eff.arguments ? Object.entries(eff.arguments) : [];
           return (
             <div key={eff.id} className="overlay-effect-card">
@@ -562,7 +602,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           );
         };
 
-        const actionModeBadge = formatPlayModeBadge(action.effectLevel);
+        const actionModeBadge = formatPlayModeBadge(action.effectLevel, action.disciplines);
 
         return (
           <div className="context-overlay-section">

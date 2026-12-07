@@ -1089,7 +1089,10 @@ export function ActionPanel() {
       </section>
 
       {currentAction && (() => {
-        const currentActionModeBadge = formatPlayModeBadge(currentAction.effectLevel);
+        const currentActionModeBadge = formatPlayModeBadge(
+          currentAction.effectLevel,
+          currentAction.disciplines,
+        );
         return (
         <section className="panel-section">
           <h3>{t('actionPanel.currentActionTitle')}</h3>

@@ -263,7 +263,9 @@
       "cardsInResolution": "Cards in Play Resolution",
       "playedBy": "Played by {{name}}",
       "evaluatesBefore": "↓ evaluates before / cancels",
-      "controller": "Controller: {{name}}"
+      "controller": "Controller: {{name}}",
+      "cancelPriority": "Cancel Priority: {{name}}",
+      "yourCancelPriority": "Your Cancel Priority"
     },
     "action": {
       "title": "Action: {{title}}",
@@ -347,6 +349,11 @@
     "activeBadge": "[ACTIVE]",
     "impulseBadge": "[IMPULSE]",
     "targetBadge": "[TARGET]",
+    "entityRoles": {
+      "ACTING": "ACTING",
+      "BLOCKING": "BLOCKING",
+      "TARGET": "TARGET"
+    },
     "zones": {
       "locations": "LOCATIONS",
       "locationsCount": "LOCATIONS ({{count}})",

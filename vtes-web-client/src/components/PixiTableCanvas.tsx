@@ -31,6 +31,7 @@ import {
   BLOCKER_MENU_DELAY_MS,
   buildNumberRangeValues,
   computeActionableHighlights,
+  computeTableEntityRoles,
   findPairedActions,
   formatPairedActionOptionLabel,
   getDirectActivateActions,
@@ -43,6 +44,7 @@ import {
   shouldReopenUncontrolledMenu,
   splitUncontrolledEntityActions,
   type PendingUncontrolledMenu,
+  type TableEntityRole,
   type TapRecord,
 } from './cardInteractionUtils';
 import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
@@ -356,6 +358,9 @@ export function PixiTableCanvas() {
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
+  const currentAction = useAppSelector((state) => state.game.action);
+  const currentCombat = useAppSelector((state) => state.game.combat);
+  const currentGameAction = useAppSelector((state) => state.game.gameAction);
   const argumentPrompt = useAppSelector((state) => state.game.prompts?.argumentPrompt);
   const actionPrompt = useAppSelector((state) => state.game.prompts?.actionPrompt);
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
@@ -422,6 +427,10 @@ export function PixiTableCanvas() {
         actionPrompt?.eligibleBlockerIds,
       ),
     [selectedEntityId, entitiesById, viewerPlayer, actionPrompt?.eligibleBlockerIds],
+  );
+  const entityRoles = useMemo(
+    () => computeTableEntityRoles(currentAction, currentCombat, currentGameAction),
+    [currentAction, currentCombat, currentGameAction],
   );
 
   useEffect(() => {
@@ -954,6 +963,7 @@ export function PixiTableCanvas() {
       const isCandidate = candidateIds.has(entity.id);
       const isPaired = highlights.pairedIds.has(entity.id);
       const isActionable = highlights.actionableIds.has(entity.id);
+      const entityRole: TableEntityRole | undefined = entityRoles[entity.id];
       const inTorpor = entity.region === 'TORPOR';
       const faceDown = !entity.cardId;
       const isOppScale = cardW < 104;
@@ -968,14 +978,23 @@ export function PixiTableCanvas() {
         }
       }
 
-      if (!selected && !isCandidate && (isPaired || isActionable)) {
+      const roleHighlightColor =
+        entityRole === 'ACTING'
+          ? 0xf59e0b
+          : entityRole === 'BLOCKING'
+            ? 0xe11d48
+            : entityRole === 'TARGET'
+              ? 0x38bdf8
+              : null;
+
+      if (!selected && !isCandidate && (roleHighlightColor !== null || isPaired || isActionable)) {
         const glow = new Graphics();
         glow
           .roundRect(-2, -2, cardW + 4, cardH + 4, 8)
           .stroke({
-            width: 3,
-            color: isPaired ? 0x38bdf8 : 0xf59e0b,
-            alpha: isPaired ? 0.5 : 0.35,
+            width: roleHighlightColor !== null ? 3.5 : 3,
+            color: roleHighlightColor ?? (isPaired ? 0x38bdf8 : 0xf59e0b),
+            alpha: roleHighlightColor !== null ? 0.68 : isPaired ? 0.5 : 0.35,
           });
         tile.addChild(glow);
       }
@@ -984,18 +1003,23 @@ export function PixiTableCanvas() {
       bg.roundRect(0, 0, cardW, cardH, 6)
         .fill(faceDown ? 0x261d2e : inTorpor ? 0x351822 : 0x211a2c)
         .stroke({
-          width: selected || isCandidate || isPaired || isActionable ? 2.5 : 1.5,
+          width:
+            selected || isCandidate || roleHighlightColor !== null || isPaired || isActionable
+              ? 2.5
+              : 1.5,
           color: selected
             ? 0xd4a84f
             : isCandidate
               ? 0x38d9a9
-              : isPaired
-                ? 0x38bdf8
-                : isActionable
-                  ? 0xf59e0b
-                  : inTorpor
-                    ? 0xb83244
-                    : 0x514366,
+              : roleHighlightColor !== null
+                ? roleHighlightColor
+                : isPaired
+                  ? 0x38bdf8
+                  : isActionable
+                    ? 0xf59e0b
+                    : inTorpor
+                      ? 0xb83244
+                      : 0x514366,
         });
       tile.addChild(bg);
 
@@ -1195,6 +1219,38 @@ export function PixiTableCanvas() {
         countersText.x = centerX;
         countersText.y = centerY;
         tile.addChild(countersText);
+      }
+
+      if (entityRole) {
+        const roleBg =
+          entityRole === 'ACTING'
+            ? 0x4a310d
+            : entityRole === 'BLOCKING'
+              ? 0x541326
+              : 0x10344a;
+        const roleBorder =
+          entityRole === 'ACTING'
+            ? 0xf59e0b
+            : entityRole === 'BLOCKING'
+              ? 0xf43f5e
+              : 0x38bdf8;
+        const roleText =
+          entityRole === 'ACTING'
+            ? '#fde68a'
+            : entityRole === 'BLOCKING'
+              ? '#fecdd3'
+              : '#bae6fd';
+        drawBadgePill(
+          tile,
+          t(`table.entityRoles.${entityRole}`),
+          4,
+          4,
+          roleBg,
+          roleText,
+          roleBorder,
+          Math.max(44, cardW - 32),
+          isOppScale ? 8 : 9,
+        );
       }
 
       parent.addChild(tile);
@@ -1909,6 +1965,7 @@ export function PixiTableCanvas() {
     dismissActionMenu,
     dispatch,
     entitiesById,
+    entityRoles,
     game,
     highlights,
     i18n.language,

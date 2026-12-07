@@ -118,6 +118,13 @@ public class ActionEffectView extends View {
         }
         readyAction.subjectId().ifPresent(effectBuilder::subjectId);
         readyAction.effectLevel().ifPresent(effectBuilder::effectLevel);
+        List<String> chosenDisciplines = readyAction.effectDisciplines();
+        if (chosenDisciplines.isEmpty()) {
+            chosenDisciplines = readyAction.definition().requiredDisciplines();
+        }
+        if (!chosenDisciplines.isEmpty()) {
+            effectBuilder.attribute(Attributes.EFFECT_DISCIPLINES, String.join(",", chosenDisciplines));
+        }
         if (sourceCard != null) {
             effectBuilder.attribute(Attributes.SOURCE_CARD, sourceCard.id());
         }

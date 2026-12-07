@@ -135,6 +135,10 @@ public class GameActionView extends View {
         if (definedEffectLevel != null && optionalString(Attributes.EFFECT_LEVEL).isEmpty()) {
             set(Attributes.EFFECT_LEVEL, definedEffectLevel);
         }
+        List<String> definedDisciplines = this.definition.requiredDisciplines();
+        if (!definedDisciplines.isEmpty() && optionalString(Attributes.EFFECT_DISCIPLINES).isEmpty()) {
+            setEffectDisciplines(definedDisciplines);
+        }
         provider()
                 .filter(p -> p.type() == EntityType.CARD
                         && p.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)

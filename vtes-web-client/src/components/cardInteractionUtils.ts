@@ -6,7 +6,9 @@ import type {
   ClientActionPrompt,
   ClientArgumentPrompt,
   ClientChooseAction,
+  ClientCombat,
   ClientEntity,
+  ClientGameAction,
   ClientPlayer,
   KrcgCard,
   NumberRangeSpec,
@@ -515,4 +517,60 @@ export function formatPlayModeBadge(
     return { label: discPart, level };
   }
   return shortLevel ? { label: shortLevel, level } : null;
+}
+
+export type TableEntityRole = 'ACTING' | 'BLOCKING' | 'TARGET';
+
+/**
+ * Computes active table-card role highlights (acting minion, blocking/defending minion, and
+ * targeted minion/card) from the current combat, ongoing action, or pending game action.
+ */
+export function computeTableEntityRoles(
+  action?: ClientAction | null,
+  combat?: ClientCombat | null,
+  gameAction?: ClientGameAction | null,
+): Record<string, TableEntityRole> {
+  const roles: Record<string, TableEntityRole> = {};
+
+  if (combat) {
+    if (combat.actingMinionId) {
+      roles[combat.actingMinionId] = 'ACTING';
+    }
+    if (combat.defendingMinionId && !roles[combat.defendingMinionId]) {
+      roles[combat.defendingMinionId] = 'BLOCKING';
+    }
+    return roles;
+  }
+
+  if (action) {
+    if (action.actingMinionId) {
+      roles[action.actingMinionId] = 'ACTING';
+    }
+    if (action.blockingMinionId && !roles[action.blockingMinionId]) {
+      roles[action.blockingMinionId] = 'BLOCKING';
+    }
+    if (action.targetMinionId && !roles[action.targetMinionId]) {
+      roles[action.targetMinionId] = 'TARGET';
+    }
+    if (action.targetCardId && !roles[action.targetCardId]) {
+      roles[action.targetCardId] = 'TARGET';
+    }
+    return roles;
+  }
+
+  if (gameAction) {
+    if (gameAction.subjectId && gameAction.subjectId !== gameAction.controllerId) {
+      roles[gameAction.subjectId] = 'ACTING';
+    }
+    const targetMinion = gameAction.arguments?.targetMinion;
+    if (targetMinion && !roles[targetMinion]) {
+      roles[targetMinion] = 'TARGET';
+    }
+    const targetCard = gameAction.arguments?.targetCard;
+    if (targetCard && !roles[targetCard]) {
+      roles[targetCard] = 'TARGET';
+    }
+  }
+
+  return roles;
 }

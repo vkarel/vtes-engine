@@ -3,6 +3,41 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'pixi-rendering',
+              test: /node_modules\/pixi\.js\/lib\/rendering\//,
+              priority: 25,
+            },
+            {
+              name: 'pixi-core',
+              test: /node_modules\/(pixi\.js|@pixi|earcut|eventemitter3|parse-svg-path)/,
+              priority: 20,
+            },
+            {
+              name: 'react-redux',
+              test: /node_modules\/(react|react-dom|scheduler|@reduxjs|redux|react-redux|immer|reselect)/,
+              priority: 15,
+            },
+            {
+              name: 'i18n',
+              test: /node_modules\/(i18next|react-i18next)/,
+              priority: 10,
+            },
+            {
+              name: 'vendor',
+              test: /node_modules/,
+              priority: 1,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

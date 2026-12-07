@@ -799,6 +799,7 @@ class ClientContextAndPromptsProjectionTest {
         ClientGameUpdate actionSnap = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
         assertThat(actionSnap.action()).isNotNull();
         assertThat(actionSnap.action().effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(actionSnap.action().disciplines()).containsExactly("dom");
         assertThat(blocker.id()).isNotNull();
 
         // Pass AS_THE_ACTION_IS_ANNOUNCED impulse to reach SELECT_BLOCKERS, then Bob declines blocks
@@ -851,7 +852,9 @@ class ClientContextAndPromptsProjectionTest {
         ClientGameUpdate afterModSnap = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
         assertThat(afterModSnap.action()).isNotNull();
         assertThat(afterModSnap.action().effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_INFERIOR);
+        assertThat(afterModSnap.action().disciplines()).containsExactly("dom");
         assertThat(afterModSnap.action().effects()).hasSize(1);
         assertThat(afterModSnap.action().effects().get(0).effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(afterModSnap.action().effects().get(0).disciplines()).containsExactly("DOM");
     }
 }

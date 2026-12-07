@@ -516,6 +516,46 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
+     * Returns the ordered list of 3-letter discipline codes chosen when this action or effect
+     * was played (e.g. {@code ["dom"]}, {@code ["DOM"]}, or {@code ["DOM", "FOR"]}).
+     *
+     * @return unmodifiable list of chosen discipline codes, or an empty list when none are recorded
+     */
+    public List<String> effectDisciplines() {
+        String raw = optionalString(Attributes.EFFECT_DISCIPLINES).orElse(null);
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<String> result = new ArrayList<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (!trimmed.isEmpty()) {
+                result.add(trimmed);
+            }
+        }
+        return result.isEmpty() ? List.of() : List.copyOf(result);
+    }
+
+    /**
+     * Persists the ordered list of 3-letter discipline codes chosen for this action or effect
+     * onto the underlying entity.
+     *
+     * @param disciplines discipline codes to store, or {@code null}/empty to clear
+     */
+    public void setEffectDisciplines(List<String> disciplines) {
+        if (disciplines == null || disciplines.isEmpty()) {
+            set(Attributes.EFFECT_DISCIPLINES, (String) null);
+            return;
+        }
+        List<String> cleaned = disciplines.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        set(Attributes.EFFECT_DISCIPLINES, cleaned.isEmpty() ? null : String.join(",", cleaned));
+    }
+
+    /**
      * Returns an unmodifiable list of views currently attached to this entity.
      *
      * @return list of attached views

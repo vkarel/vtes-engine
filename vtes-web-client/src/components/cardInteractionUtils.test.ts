@@ -7,6 +7,7 @@ import {
   collectActionWindowMinionActions,
   collectEntityInspectorActions,
   computeActionableHighlights,
+  computeTableEntityRoles,
   findPairedActions,
   formatPairedActionOptionLabel,
   formatPlayModeBadge,
@@ -759,5 +760,87 @@ describe('cardInteractionUtils', () => {
     });
     expect(formatPlayModeBadge(null, [])).toBeNull();
     expect(formatPlayModeBadge(undefined, undefined)).toBeNull();
+  });
+
+  it('computes active table entity role highlights for combat, action, and pending game action', () => {
+    expect(computeTableEntityRoles(null, null, null)).toEqual({});
+
+    expect(
+      computeTableEntityRoles(
+        {
+          id: 'act1',
+          actionDefinitionId: '100845',
+          actionKind: 'BLEED',
+          state: 'BLOCK_ATTEMPT',
+          actingMinionId: 'm1',
+          actingPlayerId: 'p1',
+          directed: true,
+          blockingMinionId: 'm2',
+          targetMinionId: 'm3',
+          blockAttempt: 1,
+          blockingOrder: [],
+          declinedBlockPlayerIds: [],
+          attemptedBlockerIds: [],
+          consecutivePasses: 0,
+          stealth: 1,
+          intercept: 1,
+          bleedAmount: 2,
+          huntAmount: 0,
+          effects: [],
+        },
+        null,
+        null,
+      ),
+    ).toEqual({
+      m1: 'ACTING',
+      m2: 'BLOCKING',
+      m3: 'TARGET',
+    });
+
+    expect(
+      computeTableEntityRoles(
+        null,
+        {
+          id: 'c1',
+          actingMinionId: 'm1',
+          defendingMinionId: 'm2',
+          actingPlayerId: 'p1',
+          defendingPlayerId: 'p2',
+          round: 1,
+          step: 'CHOOSE_STRIKES',
+          range: 'CLOSE',
+          strikePass: 0,
+          consecutivePasses: 0,
+          pressContinues: false,
+          combatEndedByStrike: false,
+          continueActionAfterCombat: false,
+          actingStrength: 1,
+          defendingStrength: 1,
+          actingAdditionalStrikes: 0,
+          defendingAdditionalStrikes: 0,
+          actingDodged: false,
+          defendingDodged: false,
+        },
+        null,
+      ),
+    ).toEqual({
+      m1: 'ACTING',
+      m2: 'BLOCKING',
+    });
+
+    expect(
+      computeTableEntityRoles(null, null, {
+        id: 'ga1',
+        gameActionId: '100845',
+        actionType: 'ACTION',
+        state: 'CANCEL_WINDOW',
+        controllerId: 'p1',
+        subjectId: 'm1',
+        arguments: { targetCard: 'u1' },
+      }),
+    ).toEqual({
+      m1: 'ACTING',
+      u1: 'TARGET',
+    });
   });
 });

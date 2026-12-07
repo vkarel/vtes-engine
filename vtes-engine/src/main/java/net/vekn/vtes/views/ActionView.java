@@ -158,6 +158,10 @@ public class ActionView extends View {
             builder.sourceCardId(sourceCard.id());
         }
         readyAction.effectLevel().ifPresent(builder::effectLevel);
+        List<String> chosenDisciplines = readyAction.effectDisciplines();
+        if (chosenDisciplines.isEmpty()) {
+            chosenDisciplines = readyAction.definition().requiredDisciplines();
+        }
 
         Set<String> copiedArgs = new LinkedHashSet<>();
         for (GameActionArgument arg : readyAction.definition().arguments()) {
@@ -191,6 +195,9 @@ public class ActionView extends View {
         }
 
         ActionView actionView = builder.build();
+        if (!chosenDisciplines.isEmpty()) {
+            actionView.setEffectDisciplines(chosenDisciplines);
+        }
         actingMinion.set(Attributes.ATTEMPTED_ACTION_THIS_TURN, true);
         if (!readyAction.definition().isMandatory(game, sourceCard, actingMinion)) {
             game.view().set(Attributes.NON_MANDATORY_ACTION_PERFORMED_THIS_TURN, true);

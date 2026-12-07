@@ -1092,6 +1092,35 @@ button:disabled {
   font-size: 11px;
 }
 
+.overlay-priority-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #3d2230;
+  border: 1px solid #c95b77;
+  color: #ffd6e0;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.overlay-priority-pill.is-mine {
+  background: #c73e52;
+  border-color: #ff9aa8;
+  color: #fff5f7;
+  box-shadow: 0 0 0 2px rgba(255, 154, 168, 0.28);
+}
+
+.context-overlay-section.is-cancel-window {
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(48, 22, 34, 0.45);
+  border: 1px solid #7d364a;
+}
+
+.context-overlay-section.is-cancel-window.is-viewer-priority {
+  border-color: #e05a72;
+  box-shadow: 0 0 0 1px rgba(224, 90, 114, 0.35);
+}
+
 .overlay-stack {
   display: flex;
   flex-direction: column;
@@ -1133,9 +1162,38 @@ button:disabled {
   gap: 10px;
 }
 
+@media (max-width: 960px) {
+  .context-overlay {
+    top: 8px;
+    width: calc(100% - 16px);
+    max-height: 62vh;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .overlay-card-thumb img {
+    width: 40px;
+    height: 56px;
+  }
+}
+
 @media (max-width: 640px) {
   .overlay-split {
     grid-template-columns: 1fr;
+  }
+
+  .overlay-referendum-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .context-overlay-title-group {
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .overlay-action-controls {
+    width: 100%;
+    flex-wrap: wrap;
   }
 }
 

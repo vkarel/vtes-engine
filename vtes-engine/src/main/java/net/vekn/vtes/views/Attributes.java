@@ -27,6 +27,8 @@ public interface Attributes {
     String EFFECT_LEVEL_INFERIOR = "inferior";
     /** Standard effect level marker value indicating superior play mode. */
     String EFFECT_LEVEL_SUPERIOR = "superior";
+    /** Attribute key for comma-separated 3-letter discipline codes chosen for a played card mode (e.g. {@code dom} or {@code DOM,FOR}). */
+    String EFFECT_DISCIPLINES = "effectDisciplines";
     /** Attribute key for the current life counters on an ally or retainer. */
     String LIFE = "life";
 

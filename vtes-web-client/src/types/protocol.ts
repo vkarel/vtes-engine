@@ -381,6 +381,7 @@ export interface ClientActionEffect {
   subjectId?: string | null;
   effectPlayerId?: string | null;
   effectLevel?: string | null;
+  disciplines?: string[] | null;
   blockAttempt: number;
   index: number;
   limitedBleed: boolean;
@@ -398,6 +399,7 @@ export interface ClientAction {
   cardId?: string | null;
   sourceCardId?: string | null;
   effectLevel?: string | null;
+  disciplines?: string[] | null;
   directed: boolean;
   targetPlayerId?: string | null;
   targetMinionId?: string | null;

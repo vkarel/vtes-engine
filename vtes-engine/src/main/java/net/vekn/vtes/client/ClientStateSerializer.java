@@ -840,7 +840,10 @@ public final class ClientStateSerializer {
             String name = arg.name();
             ga.optionalString(name).ifPresent(val -> arguments.put(name, val));
         }
-        List<String> disciplines = ga.definition().requiredDisciplines();
+        List<String> disciplines = ga.effectDisciplines();
+        if (disciplines.isEmpty()) {
+            disciplines = ga.definition().requiredDisciplines();
+        }
         String effectLevel = ga.effectLevel().orElse(ga.definition().effectLevel());
         return new ClientGameAction(
                 ga.id(),
@@ -871,6 +874,7 @@ public final class ClientStateSerializer {
         List<ClientActionEffect> effects = action.attachedEffects().stream()
                 .map(ClientStateSerializer::projectActionEffect)
                 .toList();
+        List<String> disciplines = action.effectDisciplines();
         return new ClientAction(
                 action.id(),
                 action.actionDefinitionId(),
@@ -899,7 +903,8 @@ public final class ClientStateSerializer {
                 action.bleedAmount(),
                 action.huntAmount(),
                 arguments,
-                effects);
+                effects,
+                disciplines.isEmpty() ? null : disciplines);
     }
 
     private static ClientActionEffect projectActionEffect(ActionEffectView effect) {
@@ -907,6 +912,7 @@ public final class ClientStateSerializer {
         for (String standardArg : ACTION_EFFECT_ARGUMENTS) {
             effect.optionalString(standardArg).ifPresent(val -> arguments.put(standardArg, val));
         }
+        List<String> disciplines = effect.effectDisciplines();
         return new ClientActionEffect(
                 effect.id(),
                 effect.actionEffectDefinitionId(),
@@ -919,7 +925,8 @@ public final class ClientStateSerializer {
                 effect.blockAttempt(),
                 effect.index(),
                 effect.isLimitedBleed(),
-                arguments);
+                arguments,
+                disciplines.isEmpty() ? null : disciplines);
     }
 
     private static ClientReferendum projectReferendum(ReferendumView referendum) {

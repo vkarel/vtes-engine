@@ -1,7 +1,25 @@
-# Tasks 
+# Tasks
 
 ## UI improvements
-- [ ] When minion is playing card the action view (even through cancel window) should show what mode was chosen (inf/sup)
+- [x] Propagate chosen discipline code(s) onto `ClientAction` and `ClientActionEffect` (in addition to `effectLevel`) so dual-discipline cards display exact `[disc] inf/sup` throughout the ongoing action, not only during `CANCEL_WINDOW`
+- [x] Table & overlay visual polish (acting minion / target / blocker highlights, clearer cancel-window priority indicator, responsive combat/action overlay layout on smaller viewports)
+- [x] Code-split PixiJS and vendor chunks in `vtes-web-client/vite.config.ts` to eliminate the `> 500 kB` Vite bundle warning and improve initial load time
 
 ## Game Engine
-- [ ] location granting intercept (rumormill) opened cancel window
+- [ ] Populate crypt card trait markers (`blackHand`, `seraph`, `infernal`, `redList`, `sterile`) across `StandardCardsVampires*.java` so the 70+ trait-gated library cards work on standard vampires (see [requirements_roadmap.md](requirements_roadmap.md))
+- [ ] Implement Burn Option discard-phase mechanics (51 cards) and *"usable by a vampire being burned"* reaction window (6 cards)
+- [ ] Implement Imbued Conviction play-time cost deduction (unlocks `Power` and `Conviction` library cards)
+- [ ] Refactor & cleanup per [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md): decompose `View.java` (`AttributeEffectPipeline`, `GameActionAssigner`), clean up `PlayerView` & enum/attribute naming (`Title`, `Clan`, `Attributes.ROUND`), and trim dead stubs (`CardBuilder.with*`, `.window(...)`)
+
+## Card Pool
+- [ ] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)
+- [ ] Finish remaining `Retainer` (15 stubs), `Action Modifier/Combat` (10 stubs), and `Action Modifier/Reaction` (15 stubs) cards
+- [ ] Complete near-ready classic precon sets to 100%: `KSU` (2 left), `SP` (6 left), `BH` (8 left), `CE` (11 left), `LoB` (13 left), `Third` (15 left), `SW` (16 left), `KoT` (16 left)
+- [ ] Implement remaining library waves: `Action Modifier` (78 stubs), `Equipment` (84 stubs), `Master` (147 stubs), `Action` (204 stubs), `Ally` special abilities (73 partial), `Event` (40 stubs), `Power` (14 stubs), `Conviction` (3 stubs)
+- [ ] Implement remaining crypt special abilities (770 base-only vampires/imbued)
+
+## Operations & Deployment
+- [ ] Verify partial-rebuild `Build & Deploy` workflow ([deploy.yml](../.github/workflows/deploy.yml)) in production (e.g. `build_backend` + `build_web_client` only) and confirm `Caddyfile` reload + live `inf`/`sup` mode badges and Rumor Mill fix
+- [ ] Run live production playtest with scenario mode enabled and log any rules or UX issues here
+
+
