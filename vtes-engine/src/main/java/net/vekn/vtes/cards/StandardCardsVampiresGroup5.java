@@ -19,6 +19,7 @@ import net.vekn.vtes.effects.VampireWave9AFactories;
 import net.vekn.vtes.effects.VampireWave9BFactories;
 import net.vekn.vtes.effects.VampireWave9CFactories;
 import net.vekn.vtes.effects.VampireWave9DFactories;
+import net.vekn.vtes.effects.VampireWave9EFactories;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -540,6 +541,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("ani FOR PRE")
                 .bleed(2));
 
+        // Bethany Ray (200194): Toreador / Toreador antitribu +1 bleed against controller via VampireSpecialRules
         add(cards, CardBuilder.create("200194")
                 .name("Bethany Ray (G5)")
                 .type("Vampire")
@@ -714,7 +716,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(4)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel obf"));
+                .disciplines("cel obf")
+                .providedGameAction(VampireWave9EFactories.countZaroffCancelBloodHunt()));
 
         add(cards, CardBuilder.create("200303")
                 .name("Crow (G5)")
@@ -933,6 +936,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("pot"));
 
+        // Fairuza (200454): -1 bleed vs Methuselah with ready minion via VampireSpecialRules
         add(cards, CardBuilder.create("200454")
                 .name("Fairuza (G5)")
                 .type("Vampire")
@@ -940,7 +944,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(4)
                 .group(5)
                 .sect(Sect.SABBAT)
-                .disciplines("pre CEL"));
+                .disciplines("pre CEL")
+                .providedGameAction(VampireWave9EFactories.fairuzaBurnPreyMinionAction()));
 
         add(cards, CardBuilder.create("200460")
                 .name("Federico di Padua (G5)")
@@ -966,6 +971,7 @@ final class StandardCardsVampiresGroup5 {
                                 && isLocked().test(actor.game(), target)
                                 && hasSect(Sect.SABBAT).test(actor.game(), target))));
 
+        // Freddy Gage (200482): Titled vampires +1 bleed against controller via VampireSpecialRules
         add(cards, CardBuilder.create("200482")
                 .name("Freddy Gage (G5)")
                 .type("Vampire")
@@ -998,6 +1004,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("obf pot ANI AUS DOM THA")
                 .providedGameAction(VampireWave9BFactories.gabrielleStealBloodOrLifeAction()));
 
+        // Ganesh (200492): +1 bleed vs Methuselah with ready Giovanni via VampireSpecialRules
         add(cards, CardBuilder.create("200492")
                 .name("Ganesh (G5)")
                 .type("Vampire")
@@ -1127,7 +1134,14 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(3)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus chi"));
+                .disciplines("aus chi")
+                .providedGameAction(VampireWave9EFactories.gwenBrandUnlockCounter())
+                .attributeEffect(VampireWave9EFactories.gwenNumericBonusEffect(Attributes.BLEED_AMOUNT, 1))
+                .attributeEffect(VampireWave9EFactories.gwenNumericBonusEffect(Attributes.CAPACITY, 3))
+                .attributeEffect(VampireWave9EFactories.gwenDisciplineBonusEffect(Disciplines.ANIMALISM))
+                .attributeEffect(VampireWave9EFactories.gwenDisciplineBonusEffect(Disciplines.AUSPEX))
+                .attributeEffect(VampireWave9EFactories.gwenDisciplineBonusEffect(Disciplines.CHIMERSTRY))
+                .attributeEffect(VampireWave9EFactories.gwenDisciplineBonusEffect(Disciplines.FORTITUDE)));
 
         add(cards, CardBuilder.create("200555")
                 .name("Gwendolyn Fleming (G5)")
@@ -1267,6 +1281,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("chi tha ANI FOR")
                 .providedGameAction(VampireWave9BFactories.jayakumarStealEquipmentAction()));
 
+        // Johann Matheson (200712): immune to Ecstasy, The Jones, XTC-Laced Blood via VampireSpecialRules
         add(cards, CardBuilder.create("200712")
                 .name("Johann Matheson (G5)")
                 .type("Vampire")
@@ -1542,6 +1557,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("cel DOM NEC OBF OBT POT")
                 .providedGameAction(VampireWave9CFactories.lunaRemovePoliticalForVotes()));
 
+        // Lynn Thompson (200893): cannot have a haven (burned on checkGameState) via VampireSpecialRules
         add(cards, CardBuilder.create("200893")
                 .name("Lynn Thompson (G5)")
                 .type("Vampire")
@@ -1591,6 +1607,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("aus for DEM OBF POT")
                 .blackHand());
 
+        // Mary Anne Blaire (200946): Inner Circle -2 bleed while ready via VampireSpecialRules
         add(cards, CardBuilder.create("200946")
                 .name("Mary Anne Blaire (G5)")
                 .type("Vampire")
@@ -1599,7 +1616,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("ani pot AUS DOM FOR PRE"));
+                .disciplines("ani pot AUS DOM FOR PRE")
+                .providedGameAction(VampireWave9EFactories.maryAnneAddUncontrolledBlood()));
 
         add(cards, CardBuilder.create("200949")
                 .name("Masdela (G5)")
@@ -1629,7 +1647,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(7)
                 .group(5)
                 .sect(Sect.SABBAT)
-                .disciplines("AUS FOR PRE VAL"));
+                .disciplines("AUS FOR PRE VAL")
+                .providedGameAction(VampireWave9EFactories.michaelaCancelGrappleOrAim()));
 
         add(cards, CardBuilder.create("200984")
                 .name("Mictlantecuhtli (G5)")
@@ -1745,7 +1764,8 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.LAIBON)
                 .title(Title.MAGAJI)
-                .disciplines("cel ANI POT PRE VIC"));
+                .disciplines("cel ANI POT PRE VIC")
+                .providedGameAction(VampireWave9EFactories.ngoziLockOrunAggravated()));
 
         add(cards, CardBuilder.create("201054")
                 .name("Nichodemus (G5)")
@@ -1898,6 +1918,7 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.SABBAT)
                 .disciplines("obf AUS"));
 
+        // Pedrag Hasek (201107): cannot commit diablerie via VampireSpecialRules
         add(cards, CardBuilder.create("201107")
                 .name("Pedrag Hasek (G5)")
                 .type("Vampire")
@@ -1959,6 +1980,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("for CHI OBF PRE SER")
                 .stealth(1));
 
+        // Portia (201131): +1 hunt stealth via VampireSpecialRules
         add(cards, CardBuilder.create("201131")
                 .name("Portia (G5)")
                 .type("Vampire")
@@ -1966,7 +1988,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(4)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for pre pro"));
+                .disciplines("for pre pro")
+                .combatEffect(VampireWave9EFactories.portiaBlockedHuntDamage()));
 
         add(cards, CardBuilder.create("201138")
                 .name("Qawiyya el-Ghaduba (G5)")
@@ -2113,7 +2136,9 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(10)
                 .group(5)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("AUS NEC OBF PRE SER"));
+                .disciplines("AUS NEC OBF PRE SER")
+                .attributeEffect(VampireWave9EFactories.seterpenreIgnoreDisciplineCapacityEffect())
+                .providedGameAction(VampireWave9EFactories.seterpenreEnterPlayDisciplines()));
 
         add(cards, CardBuilder.create("201271")
                 .name("Shaggydog (G5)")
@@ -2294,7 +2319,8 @@ final class StandardCardsVampiresGroup5 {
                 .capacity(10)
                 .group(5)
                 .sect(Sect.CAMARILLA)
-                .disciplines("AUS DEM OBF"));
+                .disciplines("AUS DEM OBF")
+                .providedGameAction(VampireWave9EFactories.theAnkouBurnHunterAction()));
 
         add(cards, CardBuilder.create("200127")
                 .name("The Arcadian (G5)")
@@ -2439,7 +2465,9 @@ final class StandardCardsVampiresGroup5 {
                 .group(5)
                 .sect(Sect.CAMARILLA)
                 .disciplines("for POT VIS")
-                .slave("Tremere"));
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .slave("Tremere")
+                .providedGameAction(VampireWave9EFactories.verbruchSearchTremereCrypt()));
 
         add(cards, CardBuilder.create("201438")
                 .name("Victor Donaldson (G5)")
@@ -2625,6 +2653,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("pro ANI OBF POT")
                 .strength(2));
 
+        // Zubeida (201510): +1 bleed vs Methuselah without ready vampire of cap > 6 via VampireSpecialRules
         add(cards, CardBuilder.create("201510")
                 .name("Zubeida (G5)")
                 .type("Vampire")

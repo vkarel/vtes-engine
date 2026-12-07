@@ -63,6 +63,21 @@ public final class VampireSpecialRules {
         if ("201385".equals(cardId)) {
             return Optional.of("Toy cannot perform actions");
         }
+        // Pedrag Hasek (201107): cannot commit diablerie
+        if ("201107".equals(cardId)
+                && StandardGameActions.DIABLERIE.equals(actionView.definition().id())) {
+            return Optional.of("Pedrag Hasek cannot commit diablerie");
+        }
+        // Johann Matheson (200712): Ecstasy (100610), The Jones (101023), XTC-Laced Blood (102198) cannot target him
+        if (actionView.targetMinion()
+                .filter(t -> !t.isContested()
+                        && "200712".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
+                .isPresent()
+                && actionView.optionalCardId()
+                        .map(JOHANN_FORBIDDEN_CARDS::contains)
+                        .orElse(false)) {
+            return Optional.of("This card cannot target Johann Matheson");
+        }
         // The Guardian (201641): cannot perform directed actions unless controller controls a ready unique older Nosferatu
         if ("201641".equals(cardId) && actionView.isDirected()) {
             int guardCap = actingMinion.integerValue(Attributes.CAPACITY, 0).value();
@@ -110,6 +125,96 @@ public final class VampireSpecialRules {
                     : ThreadLocalRandom.current().nextBoolean();
         }
         return false;
+    }
+
+    private static final Set<String> JOHANN_FORBIDDEN_CARDS = Set.of("100610", "101023", "102198");
+
+    /**
+     * Computes passive bleed deltas granted or imposed by in-play vampire special abilities for
+     * {@code actingMinion} bleeding {@code targetPlayer}.
+     *
+     * @param game         current game instance
+     * @param action       ongoing bleed action view
+     * @param actingMinion acting minion view, may be null
+     * @param targetPlayer bled Methuselah view, may be null
+     * @return signed cumulative vampire bleed delta
+     */
+    public static int actionBleedDelta(
+            Game game, ActionView action, View actingMinion, PlayerView targetPlayer) {
+        if (game == null || action == null || actingMinion == null || targetPlayer == null) {
+            return 0;
+        }
+        int delta = 0;
+        String actorCardId = actingMinion.isContested()
+                ? null
+                : actingMinion.optionalString(Attributes.CARD_ID).orElse(null);
+        UUID targetPid = targetPlayer.id();
+        // Osvaldo (201767): +1 bleed against a Methuselah controlling a Toreador or Ventrue
+        if ("201767".equals(actorCardId) && game.views().anyMatch(v -> v.isInPlay()
+                && !v.isContested()
+                && targetPid.equals(v.controllerId())
+                && CardRequirements.isVampire().test(game, v)
+                && (CardRequirements.hasClan("Toreador").test(game, v)
+                        || CardRequirements.hasClan("Ventrue").test(game, v)))) {
+            delta += 1;
+        }
+        // Fairuza (200454): -1 bleed against a Methuselah controlling a ready minion
+        if ("200454".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isMinion().test(game, v))) {
+            delta -= 1;
+        }
+        // Ganesh (200492): +1 bleed against a Methuselah controlling a ready Giovanni
+        if ("200492".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Giovanni").test(game, v))) {
+            delta += 1;
+        }
+        // Zubeida (201510): +1 bleed against a Methuselah controlling no ready vampires with capacity > 6
+        if ("201510".equals(actorCardId) && game.views().noneMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && v.integerValue(Attributes.CAPACITY, 0).value() > 6)) {
+            delta += 1;
+        }
+        // Bethany Ray (200194): Toreador and Toreador antitribu get +1 bleed against her controller
+        if (CardRequirements.hasClan("Toreador").test(game, actingMinion)
+                || CardRequirements.hasClan("Toreador antitribu").test(game, actingMinion)) {
+            delta += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "200194".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
+        // Freddy Gage (200482): Titled vampires get +1 bleed against his controller
+        if (CardRequirements.isVampire().test(game, actingMinion)
+                && CardRequirements.isTitled().test(game, actingMinion)) {
+            delta += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "200482".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
+        // Mary Anne Blaire (200946): while ready, Inner Circle members get -2 bleed
+        if (CardRequirements.isVampire().test(game, actingMinion)
+                && !actingMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && actingMinion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.INNER_CIRCLE
+                && game.views().anyMatch(v ->
+                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested()
+                                && "200946".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            delta -= 2;
+        }
+        return delta;
     }
 
     /**
@@ -179,10 +284,11 @@ public final class VampireSpecialRules {
                 delta += 1;
             }
         }
-        // Obaluaye (201070): +1 stealth when hunting
+        // Obaluaye (201070) & Portia (201131): +1 stealth when hunting
         if (!actingMinion.isContested()
                 && action.actionKind() == ActionKind.HUNT
-                && "201070".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+                && ("201070".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "201131".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null)))) {
             delta += 1;
         }
         // Volo (201459): -1 stealth when hunting
@@ -710,6 +816,56 @@ public final class VampireSpecialRules {
                     .toList()
                     .forEach(paolo -> StandardGameActions.gainBloodCapped(paolo, newWraiths.size()));
         }
+        // Lynn Thompson (200893): cannot have a haven (any haven attached to her is burned)
+        game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> "200893".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList()
+                .forEach(lynn -> {
+                    for (View att : List.copyOf(lynn.attachedViews())) {
+                        if (att.isInPlay() && att.optionalCard()
+                                .map(c -> "Haven".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                                .orElse(false)) {
+                            lynn.detachView(att);
+                            att.burn(Region.ASH_HEAP);
+                        }
+                    }
+                });
+        // Johann Matheson (200712): Ecstasy, The Jones, and XTC-Laced Blood cannot attach/target him
+        game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> "200712".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList()
+                .forEach(johann -> {
+                    for (View att : List.copyOf(johann.attachedViews())) {
+                        if (att.isInPlay() && att.optionalString(Attributes.CARD_ID)
+                                .map(JOHANN_FORBIDDEN_CARDS::contains)
+                                .orElse(false)) {
+                            johann.detachView(att);
+                            att.burn(Region.ASH_HEAP);
+                        }
+                    }
+                });
+        // Seterpenre (201269): mark enter-play master discipline search once before contest
+        game.views()
+                .filter(View::isInPlay)
+                .filter(v -> "201269".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.optionalBoolean(VampireWave9EFactories.SETERPENRE_ENTER_SEEN, false))
+                .toList()
+                .forEach(seter -> {
+                    seter.set(VampireWave9EFactories.SETERPENRE_ENTER_SEEN, true);
+                    seter.set(VampireWave9EFactories.SETERPENRE_ENTER_PENDING, true);
+                });
+        // Verbruch (201436): mark enter-play Tremere crypt search once before contest
+        game.views()
+                .filter(View::isInPlay)
+                .filter(v -> "201436".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.optionalBoolean(VampireWave9EFactories.VERBRUCH_ENTER_SEEN, false))
+                .toList()
+                .forEach(verbruch -> {
+                    verbruch.set(VampireWave9EFactories.VERBRUCH_ENTER_SEEN, true);
+                    verbruch.set(VampireWave9EFactories.VERBRUCH_ENTER_PENDING, true);
+                });
     }
 
     /**
@@ -1071,6 +1227,23 @@ public final class VampireSpecialRules {
         if ("200156".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
             actor.set(Attributes.AZRAEL_HUNT_REDIRECT_READY, true);
         }
+        // The Ankou (200101): if any vampire successfully hunts while ready and unlocked, can burn it this turn
+        if (game != null && CardRequirements.isVampire().test(game, actor)) {
+            String hunterId = actor.id().toString();
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
+                    .filter(v -> "200101".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> !v.id().equals(actor.id()))
+                    .forEach(ankou -> {
+                        String cur = ankou.optionalString(VampireWave9EFactories.ANKOU_HUNTED_TARGETS).orElse("");
+                        if (!cur.contains(hunterId)) {
+                            ankou.set(VampireWave9EFactories.ANKOU_HUNTED_TARGETS,
+                                    cur.isEmpty() ? hunterId : cur + "," + hunterId);
+                        }
+                    });
+        }
     }
 
     /**
@@ -1218,7 +1391,8 @@ public final class VampireSpecialRules {
                         || v.optionalId(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER).isPresent()
                         || v.optionalBoolean(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, false)
                         || v.optionalId(VampireWave9BFactories.HECATE_BLEED_TARGET).isPresent()
-                        || v.optionalBoolean(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, false))
+                        || v.optionalBoolean(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, false)
+                        || v.optionalString(VampireWave9EFactories.ANKOU_HUNTED_TARGETS).isPresent())
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1233,6 +1407,7 @@ public final class VampireSpecialRules {
                     v.set(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, (String) null);
                     v.set(VampireWave9BFactories.HECATE_BLEED_TARGET, (UUID) null);
                     v.set(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, (String) null);
+                    v.set(VampireWave9EFactories.ANKOU_HUNTED_TARGETS, (String) null);
                 });
     }
 }

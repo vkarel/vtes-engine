@@ -1166,18 +1166,8 @@ public class ActionView extends View {
                         .orElse(false))
                 .map(ignored -> 1)
                 .orElse(0);
-        int osvaldoBleedBonus = actingMinion()
-                .filter(actor -> !actor.isContested()
-                        && "201767".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
-                .flatMap(ignored -> targetPlayer())
-                .filter(tp -> game().views().anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
-                        && tp.id().equals(v.controllerId())
-                        && CardRequirements.isVampire().test(game(), v)
-                        && (CardRequirements.hasClan("Toreador").test(game(), v)
-                                || CardRequirements.hasClan("Ventrue").test(game(), v))))
-                .map(ignored -> 1)
-                .orElse(0);
+        int vampireBleedDelta = net.vekn.vtes.effects.VampireSpecialRules.actionBleedDelta(
+                game(), this, actingMinion().orElse(null), targetPlayer().orElse(null));
         int codexBleedBonus = "100374:bleed".equals(definition().id())
                 ? targetPlayer()
                         .filter(tp -> game().views().noneMatch(v ->
@@ -1239,7 +1229,7 @@ public class ActionView extends View {
                 .map(ignored -> 1)
                 .orElse(0);
         return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + tierOfSoulsBonus
-                + osvaldoBleedBonus + codexBleedBonus + raisingThePortcullisBonus + aranthebesPenalty
+                + vampireBleedDelta + codexBleedBonus + raisingThePortcullisBonus + aranthebesPenalty
                 + stolenPoliceCruiserBonus + newCarthageBonus + khabarGloryBonus);
     }
 

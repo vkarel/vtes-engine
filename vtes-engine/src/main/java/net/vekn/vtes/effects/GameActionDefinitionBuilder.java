@@ -536,6 +536,17 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks this action as usable even on another Methuselah's turn (e.g., {@code The Ankou}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder allowOutOfTurn() {
+        this.outOfTurn = true;
+        this.outOfTurnAllowOwnTurn = true;
+        return this;
+    }
+
+    /**
      * Marks this combat, modifier, or reaction action as a {@code Reflex} card playable
      * during {@link GameWindow#CANCEL_WINDOW} to cancel a specified card as it is played.
      *
@@ -1406,7 +1417,7 @@ public class GameActionDefinitionBuilder {
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.inPhase(Phase.MINION),
                         CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION),
-                        CardRequirements.isActivePlayer(),
+                        outOfTurn ? (game, subject) -> true : CardRequirements.isActivePlayer(),
                         CardRequirements.not(CardRequirements.hasActiveAction()),
                         CardRequirements.not(CardRequirements.hasActiveCombat()),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty(),
