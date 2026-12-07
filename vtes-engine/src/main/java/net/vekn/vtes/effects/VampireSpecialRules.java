@@ -106,6 +106,17 @@ public final class VampireSpecialRules {
                         "The Guardian cannot perform directed actions without a ready unique older Nosferatu");
             }
         }
+        // Valkyrie (201423): cannot perform directed actions unless Brunhilde (200223/200224) is ready
+        if ("201423".equals(cardId) && actionView.isDirected()) {
+            boolean brunhildeReady = game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && ("200223".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    || "200224".equals(v.optionalString(Attributes.CARD_ID).orElse(null))));
+            if (!brunhildeReady) {
+                return Optional.of("Valkyrie cannot perform directed actions unless Brunhilde is ready");
+            }
+        }
         return Optional.empty();
     }
 
@@ -310,6 +321,15 @@ public final class VampireSpecialRules {
                     .filter(v -> "201291".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .count();
         }
+        // Brunhilde (200223): +1 bleed when bleeding a Methuselah who controls a ready Ventrue
+        if ("200223".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Ventrue").test(game, v))) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -463,7 +483,25 @@ public final class VampireSpecialRules {
         // Sébastien Goulet (ADV) (201258): +1 stealth on recruit and employ actions
         if (!actingMinion.isContested()
                 && "201258".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
-                && (action.actionKind() == ActionKind.RECRUIT || action.actionKind() == ActionKind.EMPLOY)) {
+                && isRecruitOrEmployAction(game, action)) {
+            delta += 1;
+        }
+        // Weirich Waldburg (201465): while ready, primogen you control get +1 stealth
+        if (CardRequirements.isVampire().test(game, actingMinion)
+                && !actingMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && actingMinion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN) {
+            UUID actorCtrl = actingMinion.controllerId();
+            delta += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> actorCtrl.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "201465".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
+        // Yazid Tamari (ADV) (201486): +1 stealth during directed actions
+        if (!actingMinion.isContested()
+                && action.isDirected()
+                && "201486".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta += 1;
         }
         return delta;
@@ -488,6 +526,16 @@ public final class VampireSpecialRules {
         return action.sourceCard().flatMap(View::optionalCard)
                 .or(() -> action.optionalCardId().map(game.cards()::byId))
                 .map(c -> c.get(disciplineKey) != null && !c.get(disciplineKey).isBlank())
+                .orElse(false);
+    }
+
+    private static boolean isRecruitOrEmployAction(Game game, ActionView action) {
+        if (action.actionKind() == ActionKind.RECRUIT || action.actionKind() == ActionKind.EMPLOY) {
+            return true;
+        }
+        return action.sourceCard().flatMap(View::optionalCard)
+                .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .map(c -> c.isAlly() || "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
                 .orElse(false);
     }
 
@@ -1229,6 +1277,16 @@ public final class VampireSpecialRules {
                 }
             }
         }
+        // Xaviar (ADV) (201478): can unlock after a referendum called by him passes
+        if (outcome == ReferendumOutcome.PASSED) {
+            referendum.callingMinionId()
+                    .filter(game::hasView)
+                    .map(game::getView)
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "201478".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .ifPresent(xaviar -> xaviar.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, true));
+        }
     }
 
     // =========================================================================
@@ -1755,6 +1813,12 @@ public final class VampireSpecialRules {
                 actor.set(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, true);
                 actor.set(Attributes.LOCKED, false);
             }
+            // Szechenyi Jolán, Mother of Horrors (201333): after successful recruit/employ, can unlock during discard phase
+            if (!actor.isContested()
+                    && "201333".equals(actorCardId)
+                    && isRecruitOrEmployAction(game, action)) {
+                actor.set(VampireWave10EFactories.JOLAN_UNLOCK_READY, true);
+            }
             // Lord Ephraim Wainwright (200854): move stashed ash-heap copy to hand if action succeeds
             action.optionalId(VampireWave9FFactories.EPHRAIM_STASHED_CARD)
                     .filter(game::hasView)
@@ -2072,6 +2136,12 @@ public final class VampireSpecialRules {
                     .filter(v -> v.optionalCard().map(Card::isGehenna).orElse(false))
                     .count();
         }
+        // Aristotle de Laurent (200137): while ready, each Methuselah gets +1 hand size
+        bonus += (int) game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200137".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
         return bonus;
     }
 
@@ -2189,6 +2259,11 @@ public final class VampireSpecialRules {
                         > actor.integerValue(Attributes.CAPACITY, 0).value()) {
             return -2;
         }
+        // Zhara (201505): leave torpor action costs Zhara 1 less blood
+        if ("201505".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && actor.id().equals(target.id())) {
+            return -1;
+        }
         return 0;
     }
 
@@ -2218,6 +2293,11 @@ public final class VampireSpecialRules {
                     .or(() -> victim.optionalId(Attributes.OWNER))
                     .map(game.view()::player)
                     .ifPresent(victimCtrl -> StandardGameActions.payPool(game, victimCtrl, 1));
+        }
+        // Tyler (201397): when Tyler diablerizes a vampire, she unlocks and gains 1 blood from the blood bank
+        if ("201397".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null))) {
+            diablerist.set(Attributes.LOCKED, false);
+            StandardGameActions.gainBloodCapped(diablerist, 1);
         }
     }
 
@@ -2307,6 +2387,23 @@ public final class VampireSpecialRules {
                     .filter(v -> "200872".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .forEach(lucina -> StandardGameActions.gainBloodCapped(lucina, 1));
         }
+        // Rosa Martínez (201204): during unlock phase, if another ready controlled vampire is a Regent, Rosa gains 1 blood
+        activePlayer.controlledPermanents().stream()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "201204".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .forEach(rosa -> {
+                    boolean hasOtherReadyRegent = activePlayer.controlledPermanents().stream()
+                            .anyMatch(other -> !other.id().equals(rosa.id())
+                                    && other.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !other.isContested()
+                                    && CardRequirements.isVampire().test(game, other)
+                                    && !other.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                                    && other.enumValue(Attributes.TITLE, Title.class, null).value() == Title.REGENT);
+                    if (hasOtherReadyRegent) {
+                        StandardGameActions.gainBloodCapped(rosa, 1);
+                    }
+                });
     }
 
     /**
@@ -2375,7 +2472,9 @@ public final class VampireSpecialRules {
                         || v.optionalBoolean(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, false)
                         || v.optionalString(VampireWave9EFactories.ANKOU_HUNTED_TARGETS).isPresent()
                         || v.optionalId(VampireWave9FFactories.LORENZO_STEAL_TARGET).isPresent()
-                        || v.optionalBoolean(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, false))
+                        || v.optionalBoolean(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, false)
+                        || v.optionalBoolean(VampireWave10EFactories.JOLAN_UNLOCK_READY, false)
+                        || v.optionalBoolean(VampireWave10EFactories.XAVIAR_UNLOCK_READY, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -2393,6 +2492,8 @@ public final class VampireSpecialRules {
                     v.set(VampireWave9EFactories.ANKOU_HUNTED_TARGETS, (String) null);
                     v.set(VampireWave9FFactories.LORENZO_STEAL_TARGET, (UUID) null);
                     v.set(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, (String) null);
+                    v.set(VampireWave10EFactories.JOLAN_UNLOCK_READY, (String) null);
+                    v.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, (String) null);
                 });
     }
 }

@@ -368,14 +368,14 @@ class VampireWave10DTest {
         assertThat(isProvidedUsable(t, sebBase, "201257:burn_for_bleed", t.alice())).isFalse();
         t.resolveCurrentActionUnblocked();
 
-        // Sébastien Goulet (ADV) (201258): +1 stealth on recruit and employ actions
+        // Sébastien Goulet (ADV) (201258): +1 stealth on recruit and employ actions (base 1 + 1 = 2)
         t.playFirstUsableAction(t.alice(), sebAdv, aliceRecruitAllyCard);
-        assertThat(t.currentAction().stealth()).isEqualTo(1);
+        assertThat(t.currentAction().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
         sebAdv.set(Attributes.LOCKED, false);
         t.playFirstUsableAction(t.alice(), sebAdv, aliceRetainerCard);
-        assertThat(t.currentAction().stealth()).isEqualTo(1);
+        assertThat(t.currentAction().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
         // Sébastien Goulet (ADV) [MERGED]: steal ally or retainer as +1 stealth D action
