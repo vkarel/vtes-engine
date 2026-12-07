@@ -1,7 +1,9 @@
 package net.vekn.vtes.effects;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -57,6 +59,10 @@ public final class VampireSpecialRules {
             return Optional.empty();
         }
         String cardId = actingMinion.optionalString(Attributes.CARD_ID).orElse(null);
+        // Toy (201385): cannot act
+        if ("201385".equals(cardId)) {
+            return Optional.of("Toy cannot perform actions");
+        }
         // The Guardian (201641): cannot perform directed actions unless controller controls a ready unique older Nosferatu
         if ("201641".equals(cardId) && actionView.isDirected()) {
             int guardCap = actingMinion.integerValue(Attributes.CAPACITY, 0).value();
@@ -179,6 +185,12 @@ public final class VampireSpecialRules {
                 && "201070".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta += 1;
         }
+        // Volo (201459): -1 stealth when hunting
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.HUNT
+                && "201459".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta -= 1;
+        }
         return delta;
     }
 
@@ -244,6 +256,10 @@ public final class VampireSpecialRules {
         // Ruxandra (201214): Ventrue get -1 intercept against Ruxandra
         if ("201214".equals(actorCardId) && CardRequirements.hasClan("Ventrue").test(game, blocker)) {
             return -1;
+        }
+        // Paolo Sardenzo (201092): Giovanni get +1 intercept against Paolo
+        if ("201092".equals(actorCardId) && CardRequirements.hasClan("Giovanni").test(game, blocker)) {
+            return 1;
         }
         return 0;
     }
@@ -353,8 +369,12 @@ public final class VampireSpecialRules {
             }
         }
         // Navar McClaren (201039), Marie-Pierre (200928) & Sajid al Misbah (201223): cannot block older vampires
+        // Toy (201385): cannot block
         if (!candidateBlocker.isContested()) {
             String candCardId = candidateBlocker.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("201385".equals(candCardId)) {
+                return true;
+            }
             if (("201039".equals(candCardId) || "200928".equals(candCardId) || "201223".equals(candCardId))
                     && actor != null && CardRequirements.isVampire().test(game, actor)
                     && actor.integerValue(Attributes.CAPACITY, 0).value()
@@ -668,6 +688,28 @@ public final class VampireSpecialRules {
                     .filter(v -> "200722".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .forEach(joseph -> joseph.set(Attributes.LOCKED, false));
         }
+        // Paolo Sardenzo (201092): as a wraith enters play, Paolo gains 1 blood
+        List<View> newWraiths = game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.optionalBoolean(VampireWave9DFactories.WRAITH_ENTERED_TRACKED, false))
+                .filter(v -> {
+                    String sub = v.optionalString(Card.SUBTYPE)
+                            .or(() -> v.optionalCard().map(c -> c.get(Card.SUBTYPE)))
+                            .orElse("");
+                    return "Wraith".equalsIgnoreCase(sub);
+                })
+                .toList();
+        if (!newWraiths.isEmpty()) {
+            for (View wraith : newWraiths) {
+                wraith.set(VampireWave9DFactories.WRAITH_ENTERED_TRACKED, true);
+            }
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "201092".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .toList()
+                    .forEach(paolo -> StandardGameActions.gainBloodCapped(paolo, newWraiths.size()));
+        }
     }
 
     /**
@@ -782,7 +824,53 @@ public final class VampireSpecialRules {
                         .filter(v -> "201576".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                         .forEach(aline -> aline.set(Attributes.ALINE_UNLOCK_READY, true));
             }
+            // Shemti (201282): while ready and unlocked, minions take 1 environmental damage after
+            // performing a successful action directed at you (or a card you control)
+            if (action.isDirected()) {
+                UUID targetPid = resolveDirectedTargetPlayerId(action);
+                if (targetPid != null && !targetPid.equals(actor.controllerId())) {
+                    boolean shemtiActive = game.views().anyMatch(v ->
+                            v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !v.isContested()
+                                    && !v.optionalBoolean(Attributes.LOCKED, false)
+                                    && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && "201282".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                    if (shemtiActive) {
+                        VampireWave9DFactories.applyOneDamageToMinion(game, actor);
+                    }
+                }
+            }
+            // Synner-G (201332): can unlock after successfully equipping with an electronic equipment
+            if (!actor.isContested()
+                    && "201332".equals(actorCardId)
+                    && action.sourceCard().flatMap(View::optionalCard)
+                            .or(() -> action.optionalCardId().map(game.cards()::byId))
+                            .map(VampireSpecialRules::isElectronicEquipmentCard)
+                            .orElse(false)) {
+                actor.set(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, true);
+            }
         });
+    }
+
+    private static final Set<String> ELECTRONIC_EQUIP_IDS = Set.of(
+            "100287", "101007", "101073", "101398");
+
+    private static boolean isElectronicEquipmentCard(Card card) {
+        if (card == null) {
+            return false;
+        }
+        if (ELECTRONIC_EQUIP_IDS.contains(card.id())) {
+            return true;
+        }
+        String lower = card.name() != null ? card.name().toLowerCase(Locale.ROOT) : "";
+        return lower.contains("ir goggles")
+                || lower.contains("laptop")
+                || lower.contains("phased motion")
+                || lower.contains("camera phone")
+                || lower.contains("cell phone")
+                || lower.contains("electronic")
+                || lower.contains("computer")
+                || lower.contains("radar");
     }
 
     /**
@@ -932,14 +1020,14 @@ public final class VampireSpecialRules {
         if (game == null || playerId == null) {
             return 0;
         }
-        // Mikael Birkholm (200988) & Chavi Oraczko (200270): +1 hand size while ready
+        // Mikael Birkholm (200988), Chavi Oraczko (200270) & Unmada (201410): +1 hand size while ready
         return (int) game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> {
                     String cardId = v.optionalString(Attributes.CARD_ID).orElse(null);
-                    return "200988".equals(cardId) || "200270".equals(cardId);
+                    return "200988".equals(cardId) || "200270".equals(cardId) || "201410".equals(cardId);
                 })
                 .count();
     }
@@ -1082,12 +1170,15 @@ public final class VampireSpecialRules {
         if (game == null || activePlayer == null) {
             return 0;
         }
-        // Ulugh Beg, The Watcher (201404): ready during discard phase -> +1 discard phase action
+        // Ulugh Beg, The Watcher (201404) & Unmada (201410): ready during discard phase -> +1 discard phase action
         return (int) game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> activePlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> "201404".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> {
+                    String cardId = v.optionalString(Attributes.CARD_ID).orElse(null);
+                    return "201404".equals(cardId) || "201410".equals(cardId);
+                })
                 .count();
     }
 
@@ -1126,7 +1217,8 @@ public final class VampireSpecialRules {
                         || v.optionalInteger(VampireWave9AFactories.ANDRE_LEROUX_BLEED_BONUS, 0) != 0
                         || v.optionalId(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER).isPresent()
                         || v.optionalBoolean(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, false)
-                        || v.optionalId(VampireWave9BFactories.HECATE_BLEED_TARGET).isPresent())
+                        || v.optionalId(VampireWave9BFactories.HECATE_BLEED_TARGET).isPresent()
+                        || v.optionalBoolean(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1140,6 +1232,7 @@ public final class VampireSpecialRules {
                     v.set(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER, (UUID) null);
                     v.set(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, (String) null);
                     v.set(VampireWave9BFactories.HECATE_BLEED_TARGET, (UUID) null);
+                    v.set(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, (String) null);
                 });
     }
 }
