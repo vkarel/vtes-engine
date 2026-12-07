@@ -146,6 +146,18 @@ public final class VampireSpecialRules {
                 && "200321".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta += 1;
         }
+        // Kalila (200744): +1 stealth during actions directed at a location
+        if (!actingMinion.isContested()
+                && "200744".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && action.isDirected()
+                && action.targetCard().flatMap(View::optionalCard).map(Card::isLocation).orElse(false)) {
+            delta += 1;
+        }
+        // Dr. Morrow, The Skindoctor (200381): an ally with any graft counters gets -1 stealth
+        if (CardRequirements.isAlly().test(game, actingMinion)
+                && actingMinion.optionalInteger(VampireWave9BFactories.GRAFT_COUNTERS, 0) > 0) {
+            delta -= 1;
+        }
         return delta;
     }
 
@@ -185,6 +197,14 @@ public final class VampireSpecialRules {
                         < actor.integerValue(Attributes.CAPACITY, 0).value()) {
             return -1;
         }
+        // Gavrylo (200497): allies and younger vampires get -1 intercept against Gavrylo
+        if ("200497".equals(actorCardId)
+                && (CardRequirements.isAlly().test(game, blocker)
+                        || (CardRequirements.isVampire().test(game, blocker)
+                                && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                                        < actor.integerValue(Attributes.CAPACITY, 0).value()))) {
+            return -1;
+        }
         return 0;
     }
 
@@ -207,7 +227,7 @@ public final class VampireSpecialRules {
         }
         return switch (blockerCardId) {
             case "201545" -> action.isDirected() ? 1 : 0;
-            case "201656" -> action.definition().actionKind() == ActionKind.POLITICAL ? 1 : 0;
+            case "201656", "200741" -> action.definition().actionKind() == ActionKind.POLITICAL ? 1 : 0;
             case "201538" -> (actor != null && CardRequirements.isVampire().test(game, actor)
                     && CardRequirements.isTitled().test(game, actor)) ? -1 : 0;
             case "201710" -> {
@@ -541,6 +561,40 @@ public final class VampireSpecialRules {
                 al.burn(Region.ASH_HEAP);
             }
         }
+        // Dr. Solomon Grey (200383): burn 1 pool as Solomon enters play (before contest)
+        List<View> solomons = game.views()
+                .filter(View::isInPlay)
+                .filter(v -> "200383".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.optionalBoolean(VampireWave9BFactories.SOLOMON_ENTER_PLAY_PAID, false))
+                .toList();
+        for (View sol : solomons) {
+            sol.set(VampireWave9BFactories.SOLOMON_ENTER_PLAY_PAID, true);
+            UUID ctrlId = sol.optionalId(Attributes.CONTROLLER).orElse(null);
+            if (ctrlId != null) {
+                PlayerView ctrl = game.view().player(ctrlId);
+                if (ctrl != null) {
+                    StandardGameActions.payPool(game, ctrl, 1);
+                }
+            }
+        }
+        // Joseph DiGiaccomo (200722): unlock Joseph after any Methuselah puts a master location in play
+        List<View> newMasterLocations = game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.optionalBoolean(VampireWave9BFactories.LOCATION_ENTERED_TRACKED, false))
+                .filter(v -> v.optionalCard()
+                        .map(c -> c.isLocation() && "Master".equalsIgnoreCase(c.get(Card.TYPE)))
+                        .orElse(false))
+                .toList();
+        if (!newMasterLocations.isEmpty()) {
+            for (View loc : newMasterLocations) {
+                loc.set(VampireWave9BFactories.LOCATION_ENTERED_TRACKED, true);
+            }
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "200722".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .forEach(joseph -> joseph.set(Attributes.LOCKED, false));
+        }
     }
 
     /**
@@ -591,11 +645,17 @@ public final class VampireSpecialRules {
                     actor.set(Attributes.KEEGAN_UNLOCK_READY, true);
                 }
             }
-            // Richard de Worde (201649) & The Guardian (201641) on successful bleed
+            // Richard de Worde (201649), The Guardian (201641), Alex Wilkins (200048), Hecate (200580) on successful bleed
             if (action.actionKind() == ActionKind.BLEED) {
                 action.targetPlayerId().ifPresent(targetPid -> {
                     if (!actor.isContested() && "201649".equals(actorCardId)) {
                         actor.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, targetPid);
+                    }
+                    if (!actor.isContested() && "200048".equals(actorCardId)) {
+                        actor.set(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER, targetPid);
+                    }
+                    if (!actor.isContested() && "200580".equals(actorCardId)) {
+                        actor.set(VampireWave9BFactories.HECATE_BLEED_TARGET, targetPid);
                     }
                     game.views()
                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
@@ -657,6 +717,28 @@ public final class VampireSpecialRules {
             applyMarielPostCombatDamage(game, actingMinionId, defendingMinionId);
         }
         markMariePierreFollowupIfApplicable(game, actingMinionId, defendingMinionId);
+        markGoldPanDanUnlockIfApplicable(game, actingMinionId, defendingMinionId);
+    }
+
+    private static void markGoldPanDanUnlockIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (actingMinionId == null || defendingMinionId == null
+                || !game.hasView(actingMinionId) || !game.hasView(defendingMinionId)) {
+            return;
+        }
+        View m1 = game.getView(actingMinionId);
+        View m2 = game.getView(defendingMinionId);
+        markGoldPanDanForPair(m1, m2);
+        markGoldPanDanForPair(m2, m1);
+    }
+
+    private static void markGoldPanDanForPair(View danCand, View opposing) {
+        if (!danCand.isContested()
+                && danCand.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && "200527".equals(danCand.optionalString(Attributes.CARD_ID).orElse(null))
+                && opposing.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+            danCand.set(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, true);
+        }
     }
 
     private static void applyMarielPostCombatDamage(Game game, UUID actingId, UUID defendingId) {
@@ -935,7 +1017,10 @@ public final class VampireSpecialRules {
                         || v.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).isPresent()
                         || v.optionalId(Attributes.RICHARD_BLEED_TARGET_PLAYER).isPresent()
                         || v.optionalBoolean(VampireWave9AFactories.AISATA_RETURN_PENDING, false)
-                        || v.optionalInteger(VampireWave9AFactories.ANDRE_LEROUX_BLEED_BONUS, 0) != 0)
+                        || v.optionalInteger(VampireWave9AFactories.ANDRE_LEROUX_BLEED_BONUS, 0) != 0
+                        || v.optionalId(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER).isPresent()
+                        || v.optionalBoolean(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, false)
+                        || v.optionalId(VampireWave9BFactories.HECATE_BLEED_TARGET).isPresent())
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -946,6 +1031,9 @@ public final class VampireSpecialRules {
                     v.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, (UUID) null);
                     v.set(VampireWave9AFactories.AISATA_RETURN_PENDING, (String) null);
                     v.set(VampireWave9AFactories.ANDRE_LEROUX_BLEED_BONUS, (String) null);
+                    v.set(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER, (UUID) null);
+                    v.set(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, (String) null);
+                    v.set(VampireWave9BFactories.HECATE_BLEED_TARGET, (UUID) null);
                 });
     }
 }
