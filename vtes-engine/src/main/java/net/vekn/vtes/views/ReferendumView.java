@@ -602,27 +602,7 @@ public class ReferendumView extends View {
                 }
             }
         }
-        int carterBonus = 0;
-        if ("200630".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
-                && callingMinionId().map(minion.id()::equals).orElse(false)) {
-            // Imanna (200630): +1 vote in referendums she calls
-            carterBonus += 1;
-        }
-        if ("201793".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
-                && callingMinionId().map(minion.id()::equals).orElse(false)) {
-            UUID ctrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
-            if (ctrlId != null) {
-                carterBonus = (int) game().views()
-                        .filter(v -> v.isInPlay() && !v.isContested())
-                        .filter(v -> !v.id().equals(minion.id()))
-                        .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                        .filter(v -> CardRequirements.isVampire().test(game(), v))
-                        .filter(v -> !v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
-                        .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN)
-                        .count();
-            }
-        }
+        int carterBonus = net.vekn.vtes.effects.VampireSpecialRules.minionReferendumVoteBonus(game(), this, minion);
         int newCarthageDelta = 0;
         if (CardRequirements.isVampire().test(game(), minion)
                 && game().views().anyMatch(v -> v.isInPlay()
@@ -1023,13 +1003,7 @@ public class ReferendumView extends View {
                 && "100976".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
             return false;
         }
-        // Legba (200828): Ministries controlled by other Methuselahs cannot cast votes or ballots in referendums called by Legba
-        Optional<View> callerMinion = callingMinionId().filter(game()::hasView).map(game()::getView);
-        if (callerMinion.isPresent()
-                && !callerMinion.get().isContested()
-                && "200828".equals(callerMinion.get().optionalString(Attributes.CARD_ID).orElse(null))
-                && CardRequirements.hasClan("Ministry").test(game(), minion)
-                && !callingPlayerId().equals(minion.optionalId(Attributes.CONTROLLER).orElse(null))) {
+        if (net.vekn.vtes.effects.VampireSpecialRules.isMinionForbiddenFromVoting(game(), this, minion)) {
             return false;
         }
         String allowedRaw = optionalString(Attributes.ALLOWED_VOTER_SECTS).orElse("");
@@ -1505,12 +1479,7 @@ public class ReferendumView extends View {
                     "Player cannot burn The Edge for a vote");
             game().view().set(Attributes.EDGE_HOLDER, (UUID) null);
             set(Attributes.EDGE_BURNED, true);
-            // Melissa Barton (200973): gains 1 blood whenever any Methuselah burns The Edge for a vote (even in torpor)
-            game().views()
-                    .filter(v -> v.isInPlay() && !v.isContested())
-                    .filter(v -> "200973".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .toList()
-                    .forEach(melissa -> StandardGameActions.gainBloodCapped(melissa, 1));
+            net.vekn.vtes.effects.VampireSpecialRules.onEdgeBurnedForVote(game(), this, playerId);
             int edgeVotes = StandardGameActions.hasInPlayVampire(game(), playerId, "201616") ? 2 : 1;
             entries.add(new VoteEntry(VoteKind.EDGE, playerId, playerId, side, edgeVotes));
         } else {
@@ -2002,15 +1971,11 @@ public class ReferendumView extends View {
      * abstains or cast no votes).
      */
     private void applyAstridThomasAlignment() {
-        Optional<View> astridOpt = game().views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> "200148".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .findFirst();
+        Optional<UUID> astridOpt = net.vekn.vtes.effects.VampireSpecialRules.findActiveAstridThomas(game());
         if (astridOpt.isEmpty()) {
             return;
         }
-        UUID astridId = astridOpt.get().id();
+        UUID astridId = astridOpt.get();
         if (isMinionAbstaining(astridId)) {
             return;
         }

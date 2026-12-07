@@ -1439,10 +1439,7 @@ public final class StandardMinionLifecycleActions {
                     String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
                     game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
                 }
-                if (!actor.isContested()
-                        && "200156".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
-                    actor.set(Attributes.AZRAEL_HUNT_REDIRECT_READY, true);
-                }
+                VampireSpecialRules.onHuntBloodGained(game, action, actor, amount);
             }
             if (!actor.isContested()
                     && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
@@ -1502,14 +1499,7 @@ public final class StandardMinionLifecycleActions {
                     && !hasClan("Tremere").test(game, target)) {
                 cost -= 2;
             }
-            // Adelino Da Silva (201635): rescuing an older vampire from torpor costs -2 blood
-            if (target != null
-                    && !actor.isContested()
-                    && "201635".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
-                    && target.integerValue(Attributes.CAPACITY, 0).value()
-                            > actor.integerValue(Attributes.CAPACITY, 0).value()) {
-                cost -= 2;
-            }
+            cost += VampireSpecialRules.rescueCostDelta(game, actor, target);
         }
         if (target != null && (actor == null || !target.id().equals(actor.id()))) {
             cost += target.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
@@ -1891,12 +1881,7 @@ public final class StandardMinionLifecycleActions {
         }
         UUID victimPrevCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
         int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
-        // Smudge the Ignored (201301): after diablerizing an older vampire for the first time, +1 strength
-        if (!diablerist.isContested()
-                && "201301".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null))
-                && victimCapacity > diablerist.integerValue(Attributes.CAPACITY, 0).value()) {
-            diablerist.set(Attributes.SMUDGE_DIABLERIE_BONUS, true);
-        }
+        VampireSpecialRules.onDiablerieCompleted(game, diablerist, victim, victimCapacity);
         game.view().currentAction().ifPresent(activeAction -> {
             activeAction.set(Attributes.BURNED_MINION_ID, victim.id());
             if (victimPrevCtrlId != null) {
@@ -1930,8 +1915,7 @@ public final class StandardMinionLifecycleActions {
             }
         }
         if (startBloodHuntNow) {
-            boolean harlanNoBloodHunt = !victim.isContested()
-                    && "200570".equals(victim.optionalString(Attributes.CARD_ID).orElse(null));
+            boolean harlanNoBloodHunt = VampireSpecialRules.forbidsBloodHuntOnVictim(game, diablerist, victim);
             boolean hasArchon = diablerist.attachedViews().stream()
                     .anyMatch(att -> att.isInPlay()
                             && !att.isContested()

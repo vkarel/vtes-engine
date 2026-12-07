@@ -248,12 +248,7 @@ public class PlayerView extends View {
                             .count();
                 })
                 .orElse(0);
-        int vampireHandBonus = (int) game().views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> "200988".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .count();
+        int vampireHandBonus = net.vekn.vtes.effects.VampireSpecialRules.passiveHandSizeBonus(game(), id());
         return Math.max(0, handSize() + vampireHandBonus - delayedReplacementCount() - raptorPenalty);
     }
 

@@ -30,6 +30,7 @@ import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StrikeCandidate;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.effects.StrikeRestrictionPredicate;
+import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
@@ -3227,25 +3228,27 @@ public class CombatView extends View {
                                 game(), this, striker, weaponView, declared, effectiveOpposing));
                         if (suppressed) {
                             set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(snapshot));
-                        } else if (!striker.isContested()
-                                && "201069".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
-                                && weaponOpt.map(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE).orElse(false)) {
-                            // Nuriel (201069): +1 damage with melee weapons
-                            List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
-                            if (after.size() > snapshot.size()) {
-                                int idx = after.size() - 1;
-                                DamagePacket last = after.get(idx);
-                                if (last.initialAmount() > 0) {
-                                    after.set(idx, new DamagePacket(
-                                            last.packetId(),
-                                            last.targetMinionId(),
-                                            last.sourceKind(),
-                                            last.sourceEntityId(),
-                                            last.sourceCardId(),
-                                            last.damageType(),
-                                            last.initialAmount() + 1,
-                                            last.preventedAmount()));
-                                    set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(after));
+                        } else {
+                            int weaponBonus = weaponOpt
+                                    .map(w -> VampireSpecialRules.weaponStrikeDamageBonus(game(), this, striker, w))
+                                    .orElse(0);
+                            if (weaponBonus > 0) {
+                                List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
+                                if (after.size() > snapshot.size()) {
+                                    int idx = after.size() - 1;
+                                    DamagePacket last = after.get(idx);
+                                    if (last.initialAmount() > 0) {
+                                        after.set(idx, new DamagePacket(
+                                                last.packetId(),
+                                                last.targetMinionId(),
+                                                last.sourceKind(),
+                                                last.sourceEntityId(),
+                                                last.sourceCardId(),
+                                                last.damageType(),
+                                                last.initialAmount() + weaponBonus,
+                                                last.preventedAmount()));
+                                        set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(after));
+                                    }
                                 }
                             }
                         }
@@ -3687,14 +3690,10 @@ public class CombatView extends View {
                     ? Attributes.ACTING_CANNOT_PRESS_ROUND
                     : Attributes.DEFENDING_CANNOT_PRESS_ROUND, true);
         }
-        // Merrill Molitor (200979): once each combat, treat 1 aggravated damage inflicted on him as normal damage
-        if (aggTotal > 0
-                && !targetView.isContested()
-                && "200979".equals(targetView.optionalString(Attributes.CARD_ID).orElse(null))
-                && !optionalBoolean(Attributes.MERRILL_AGG_TREATED_NORMAL, false)) {
-            aggTotal -= 1;
-            normalTotal += 1;
-            set(Attributes.MERRILL_AGG_TREATED_NORMAL, true);
+        int aggConverted = VampireSpecialRules.aggravatedConvertedToNormal(game(), this, targetView, aggTotal);
+        if (aggConverted > 0) {
+            aggTotal -= aggConverted;
+            normalTotal += aggConverted;
         }
         if (isCombatant(targetId)) {
             boolean hasFleshSup = attachedEffects().stream()
@@ -3817,17 +3816,11 @@ public class CombatView extends View {
 
     private boolean hasEffectFirstStrike(
             UUID minionId, StrikeKind kind, WeaponDefinition weaponDef, StrikeDefinition strikeDef) {
-        // Wise Frog (201472): strikes with first strike in combat with a younger vampire
         View striker = findViewById(minionId).orElse(null);
-        if (striker != null && !striker.isContested()
-                && "201472".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
-            UUID oppId = opposingMinionId(minionId);
-            View opp = oppId != null ? findViewById(oppId).orElse(null) : null;
-            if (opp != null && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), opp)
-                    && opp.integerValue(Attributes.CAPACITY, 0).value()
-                            < striker.integerValue(Attributes.CAPACITY, 0).value()) {
-                return true;
-            }
+        UUID oppId = opposingMinionId(minionId);
+        View opp = oppId != null ? findViewById(oppId).orElse(null) : null;
+        if (VampireSpecialRules.hasInnateFirstStrike(game(), this, striker, opp)) {
+            return true;
         }
         for (CombatEffectView effect : attachedEffects()) {
             if (!Optional.of(minionId).equals(effect.subjectId())) {
@@ -5007,12 +5000,11 @@ public class CombatView extends View {
             if (defendingHasNarSheptha) {
                 grantCombatHandSizeBonus(game, game.getView(defendingMinionId).controllerId(), 2);
             }
-            // Dancin' Dana (200314 ADV) [MERGED]: +1 hand size while in combat
             for (UUID cid : List.of(actingMinionId, defendingMinionId)) {
                 View m = game.getView(cid);
-                if (!m.isContested() && m.optionalBoolean(Attributes.MERGED, false)
-                        && "200314".equals(m.optionalString(Attributes.CARD_ID).orElse(null))) {
-                    grantCombatHandSizeBonus(game, m.controllerId(), 1);
+                int handBonus = VampireSpecialRules.combatHandSizeBonus(game, m);
+                if (handBonus > 0) {
+                    grantCombatHandSizeBonus(game, m.controllerId(), handBonus);
                 }
             }
             context.leave();

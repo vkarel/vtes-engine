@@ -278,43 +278,17 @@ public class ActionView extends View {
             }
         }
 
-        // The Guardian (201641): cannot perform directed actions unless controller controls a ready unique older Nosferatu
-        if (!actingMinion.isContested()
-                && "201641".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
-                && actionView.isDirected()) {
-            int guardCap = actingMinion.integerValue(Attributes.CAPACITY, 0).value();
-            boolean hasOlderUniqueNos = game.views().anyMatch(v ->
-                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                            && !v.isContested()
-                            && !v.id().equals(actingMinion.id())
-                            && actingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                            && CardRequirements.isVampire().test(game, v)
-                            && CardRequirements.hasClan("Nosferatu").test(game, v)
-                            && v.optionalCard().map(Card::isUnique).orElse(false)
-                            && v.integerValue(Attributes.CAPACITY, 0).value() > guardCap);
-            if (!hasOlderUniqueNos) {
-                game.removeEntity(actionView.id());
-                game.view().clearCurrentAction();
-                throw context.invalidArgument(
-                        "The Guardian cannot perform directed actions without a ready unique older Nosferatu").build();
-            }
+        Optional<String> vampireAnnounceRejection = net.vekn.vtes.effects.VampireSpecialRules
+                .validateActionAnnouncement(game, actionView, actingMinion, actingPlayerId);
+        if (vampireAnnounceRejection.isPresent()) {
+            game.removeEntity(actionView.id());
+            game.view().clearCurrentAction();
+            throw context.invalidArgument(vampireAnnounceRejection.get()).build();
         }
-        // Evan Klein (201627): flip a coin when a directed action targets Evan; tails -> action fails
-        if (actionView.isDirected()) {
-            Optional<View> evanTarget = actionView.targetMinion()
-                    .filter(t -> !t.isContested())
-                    .filter(t -> "201627".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .filter(t -> !actingPlayerId.equals(t.optionalId(Attributes.CONTROLLER).orElse(null)));
-            if (evanTarget.isPresent()) {
-                String forced = evanTarget.get().optionalString(Attributes.EVAN_KLEIN_FORCED_FLIP).orElse(null);
-                boolean tails = forced != null
-                        ? "TAILS".equalsIgnoreCase(forced)
-                        : java.util.concurrent.ThreadLocalRandom.current().nextBoolean();
-                if (tails) {
-                    actionView.enterResolving(ActionOutcome.FAILED);
-                    return context.leave(actionView);
-                }
-            }
+        if (net.vekn.vtes.effects.VampireSpecialRules.failsOnAnnouncement(
+                game, actionView, actingMinion, actingPlayerId)) {
+            actionView.enterResolving(ActionOutcome.FAILED);
+            return context.leave(actionView);
         }
         if (!order.isEmpty()) {
             actionView.set(Attributes.CURRENT_BLOCKING_PLAYER, order.getFirst());
@@ -1011,16 +985,8 @@ public class ActionView extends View {
                         && "102273".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
                 .map(ignored -> 1)
                 .orElse(0);
-        // Annabelle Triabell (201693): while locked (even in torpor), other Toreador you control get +1 stealth
         loupStealth += actingMinion()
-                .filter(actor -> CardRequirements.hasClan("Toreador").test(game(), actor))
-                .filter(actor -> game().views().anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
-                        && !v.id().equals(actor.id())
-                        && v.optionalBoolean(Attributes.LOCKED, false)
-                        && actor.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && "201693".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
-                .map(ignored -> 1)
+                .map(actor -> net.vekn.vtes.effects.VampireSpecialRules.actionStealthDelta(game(), this, actor))
                 .orElse(0);
         boolean isRecruitOrEmploy = optionalCardId().map(id -> {
             Card card = game().cards().byId(id);
@@ -1088,27 +1054,8 @@ public class ActionView extends View {
         }
         int blockerIntercept = blocker.get().integerValue(Attributes.INTERCEPT, 0).value();
         int actionIntercept = integerValue(Attributes.INTERCEPT, 0).value();
-        int rutorPenalty = actingMinion()
-                .filter(actor -> !actor.isContested())
-                .map(actor -> {
-                    String actorCardId = actor.optionalString(Attributes.CARD_ID).orElse(null);
-                    if ("201213".equals(actorCardId) && "Tzimisce".equals(blocker.get().get(Card.CLAN))) {
-                        return -1;
-                    }
-                    // Miranda Sanova (200993): other Brujah get -1 intercept attempting to block Miranda
-                    if ("200993".equals(actorCardId)
-                            && !actor.id().equals(blocker.get().id())
-                            && CardRequirements.hasClan("Brujah").test(game(), blocker.get())) {
-                        return -1;
-                    }
-                    // Nik (201059): Brujah get +1 intercept attempting to block Nik
-                    if ("201059".equals(actorCardId)
-                            && CardRequirements.hasClan("Brujah").test(game(), blocker.get())) {
-                        return 1;
-                    }
-                    return 0;
-                })
-                .orElse(0);
+        int rutorPenalty = net.vekn.vtes.effects.VampireSpecialRules.actorInterceptDelta(
+                game(), this, actingMinion().orElse(null), blocker.get());
         int templeBonus = 0;
         View blockerView = blocker.get();
         if (CardRequirements.isVampire().test(game(), blockerView)
@@ -1131,76 +1078,8 @@ public class ActionView extends View {
                 && CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game(), blockerView))
                         ? -1
                         : 0;
-        int blockerCardIntercept = 0;
-        if (!blockerView.isContested()) {
-            String blockerCardId = blockerView.optionalString(Attributes.CARD_ID).orElse(null);
-            if ("201545".equals(blockerCardId) && isDirected()) {
-                blockerCardIntercept = 1;
-            } else if ("201656".equals(blockerCardId) && definition().actionKind() == ActionKind.POLITICAL) {
-                blockerCardIntercept = 1;
-            } else if ("201538".equals(blockerCardId)) {
-                View actor = actingMinion().orElse(null);
-                if (actor != null && CardRequirements.isVampire().test(game(), actor)
-                        && CardRequirements.isTitled().test(game(), actor)) {
-                    blockerCardIntercept = -1;
-                }
-            } else if ("201710".equals(blockerCardId)) {
-                View actor = actingMinion().orElse(null);
-                if (actor != null && CardRequirements.isVampire().test(game(), actor)
-                        && CardRequirements.hasClan("Lasombra").test(game(), actor)) {
-                    int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
-                    int blockerCap = blockerView.integerValue(Attributes.CAPACITY, 0).value();
-                    if (actorCap < blockerCap) {
-                        blockerCardIntercept = 1;
-                    } else if (actorCap > blockerCap) {
-                        blockerCardIntercept = -1;
-                    }
-                }
-            } else if ("201795".equals(blockerCardId) && isDirected()) {
-                UUID blockerControllerId = blockerView.controllerId();
-                boolean directedAtControlledCard = targetMinion()
-                        .filter(t -> blockerControllerId.equals(t.controllerId()))
-                        .isPresent()
-                        || targetCard()
-                                .filter(t -> blockerControllerId.equals(t.controllerId()))
-                                .isPresent();
-                if (directedAtControlledCard) {
-                    blockerCardIntercept = 1;
-                }
-            } else if ("201262".equals(blockerCardId)) {
-                // Selma the Repugnant (201262): +1 intercept attempting to block a Nosferatu vampire
-                View actor = actingMinion().orElse(null);
-                if (actor != null && CardRequirements.isVampire().test(game(), actor)
-                        && CardRequirements.hasClan("Nosferatu").test(game(), actor)) {
-                    blockerCardIntercept = 1;
-                }
-            } else if ("201394".equals(blockerCardId)) {
-                // Tura Vaughn (201394): +1 intercept attempting to block other Brujah
-                View actor = actingMinion().orElse(null);
-                if (actor != null && !actor.id().equals(blockerView.id())
-                        && CardRequirements.isVampire().test(game(), actor)
-                        && CardRequirements.hasClan("Brujah").test(game(), actor)) {
-                    blockerCardIntercept = 1;
-                }
-            } else if ("200015".equals(blockerCardId)) {
-                // Adri, The Seeker (200015): +1 intercept against Ministries
-                View actor = actingMinion().orElse(null);
-                if (actor != null && CardRequirements.hasClan("Ministry").test(game(), actor)) {
-                    blockerCardIntercept = 1;
-                }
-            } else if ("200570".equals(blockerCardId) && definition().actionKind() != ActionKind.BLEED) {
-                // Harlan Graves (200570): -1 intercept during non-bleed actions
-                blockerCardIntercept = -1;
-            } else if ("200598".equals(blockerCardId)) {
-                // Hillanvale (200598): -1 intercept against non-Independent, non-Anarch vampires
-                View actor = actingMinion().orElse(null);
-                if (actor != null && CardRequirements.isVampire().test(game(), actor)
-                        && !CardRequirements.hasSect(net.vekn.vtes.enums.Sect.INDEPENDENT).test(game(), actor)
-                        && !CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game(), actor)) {
-                    blockerCardIntercept = -1;
-                }
-            }
-        }
+        int blockerCardIntercept = net.vekn.vtes.effects.VampireSpecialRules.blockerInterceptDelta(
+                game(), this, actingMinion().orElse(null), blockerView);
         int abbotBonus = 0;
         if (!blockerView.isContested()
                 && isDirected()
@@ -1410,28 +1289,9 @@ public class ActionView extends View {
                 && Optional.of(candidateMinion.id()).equals(optionalId(Attributes.SOURCE_CARD))) {
             return true;
         }
-        // Rexton "Savage" Abernathy (201770): allies and vampires with capacity 3 or less cannot block Rexton
-        Optional<View> actorForRexton = actingMinion();
-        if (actorForRexton.isPresent()
-                && !actorForRexton.get().isContested()
-                && "201770".equals(actorForRexton.get().optionalString(Attributes.CARD_ID).orElse(null))) {
-            if (CardRequirements.isAlly().test(game(), candidateMinion)
-                    || (CardRequirements.isVampire().test(game(), candidateMinion)
-                            && candidateMinion.integerValue(Attributes.CAPACITY, 0).value() <= 3)) {
-                return true;
-            }
-        }
-        // Navar McClaren (201039) & Marie-Pierre (200928): cannot block older vampires
-        if (!candidateMinion.isContested()) {
-            String candCardId = candidateMinion.optionalString(Attributes.CARD_ID).orElse(null);
-            if ("201039".equals(candCardId) || "200928".equals(candCardId)) {
-                View actor = actingMinion().orElse(null);
-                if (actor != null && CardRequirements.isVampire().test(game(), actor)
-                        && actor.integerValue(Attributes.CAPACITY, 0).value()
-                                > candidateMinion.integerValue(Attributes.CAPACITY, 0).value()) {
-                    return true;
-                }
-            }
+        if (net.vekn.vtes.effects.VampireSpecialRules.isBlockingForbidden(
+                game(), this, actingMinion().orElse(null), candidateMinion)) {
+            return true;
         }
         if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_TITLED_WHILE_UNTITLED))) {
             Title blockerTitle = candidateMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)

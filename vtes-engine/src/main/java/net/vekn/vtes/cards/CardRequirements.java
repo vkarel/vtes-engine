@@ -501,9 +501,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
-                && !(Disciplines.CELERITY.equals(key)
-                        && !subject.isContested()
-                        && isCelerityForbiddenVampire(subject))
+                && !net.vekn.vtes.effects.VampireSpecialRules.isDisciplineUsageForbidden(game, subject, key)
                 && (effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE
                         || hasInfernalFamiliar(subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, false)));
@@ -520,16 +518,9 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasSuperiorDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
-                && !(Disciplines.CELERITY.equals(key)
-                        && !subject.isContested()
-                        && isCelerityForbiddenVampire(subject))
+                && !net.vekn.vtes.effects.VampireSpecialRules.isDisciplineUsageForbidden(game, subject, key)
                 && effectiveDisciplineLevel(subject, key) == DisciplineLevel.SUPERIOR;
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, true)));
-    }
-
-    private static boolean isCelerityForbiddenVampire(View subject) {
-        String id = subject.optionalString(Attributes.CARD_ID).orElse(null);
-        return "200891".equals(id) || "200988".equals(id) || "201274".equals(id);
     }
 
     /**
