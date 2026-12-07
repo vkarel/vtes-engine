@@ -6,16 +6,20 @@ export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: SupportedLanguage = 'en';
 export const DEFAULT_LOCKED_ANGLE_DEG = 45;
 export const DEFAULT_CARD_SCALE = 1;
+export const DEFAULT_TEXT_SCALE = 1;
 export const DEFAULT_AUTO_PASS_ONLY_OPTION = false;
 export const MIN_LOCKED_ANGLE_DEG = 0;
 export const MAX_LOCKED_ANGLE_DEG = 90;
 export const MIN_CARD_SCALE = 0.6;
 export const MAX_CARD_SCALE = 1.8;
+export const MIN_TEXT_SCALE = 0.8;
+export const MAX_TEXT_SCALE = 1.5;
 
 export interface UserSettingsState {
   language: SupportedLanguage;
   lockedAngleDeg: number;
   cardScale: number;
+  textScale: number;
   autoPassOnlyOption: boolean;
 }
 
@@ -41,6 +45,14 @@ function clampCardScale(value: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
+function clampTextScale(value: number): number {
+  if (!Number.isFinite(value)) {
+    return DEFAULT_TEXT_SCALE;
+  }
+  const clamped = Math.min(MAX_TEXT_SCALE, Math.max(MIN_TEXT_SCALE, value));
+  return Math.round(clamped * 100) / 100;
+}
+
 export function loadPersistedSettings(): UserSettingsState {
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_STORAGE_KEY);
@@ -49,6 +61,7 @@ export function loadPersistedSettings(): UserSettingsState {
         language: DEFAULT_LANGUAGE,
         lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
         cardScale: DEFAULT_CARD_SCALE,
+        textScale: DEFAULT_TEXT_SCALE,
         autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
       };
     }
@@ -63,6 +76,10 @@ export function loadPersistedSettings(): UserSettingsState {
         typeof parsed.cardScale === 'number'
           ? clampCardScale(parsed.cardScale)
           : DEFAULT_CARD_SCALE,
+      textScale:
+        typeof parsed.textScale === 'number'
+          ? clampTextScale(parsed.textScale)
+          : DEFAULT_TEXT_SCALE,
       autoPassOnlyOption:
         typeof parsed.autoPassOnlyOption === 'boolean'
           ? parsed.autoPassOnlyOption
@@ -73,6 +90,7 @@ export function loadPersistedSettings(): UserSettingsState {
       language: DEFAULT_LANGUAGE,
       lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
       cardScale: DEFAULT_CARD_SCALE,
+      textScale: DEFAULT_TEXT_SCALE,
       autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
     };
   }
@@ -104,6 +122,10 @@ const settingsSlice = createSlice({
       state.cardScale = clampCardScale(action.payload);
       persistSettings(state);
     },
+    setTextScale: (state, action: PayloadAction<number>) => {
+      state.textScale = clampTextScale(action.payload);
+      persistSettings(state);
+    },
     setAutoPassOnlyOption: (state, action: PayloadAction<boolean>) => {
       state.autoPassOnlyOption = Boolean(action.payload);
       persistSettings(state);
@@ -112,6 +134,7 @@ const settingsSlice = createSlice({
       state.language = DEFAULT_LANGUAGE;
       state.lockedAngleDeg = DEFAULT_LOCKED_ANGLE_DEG;
       state.cardScale = DEFAULT_CARD_SCALE;
+      state.textScale = DEFAULT_TEXT_SCALE;
       state.autoPassOnlyOption = DEFAULT_AUTO_PASS_ONLY_OPTION;
       persistSettings(state);
     },
@@ -122,6 +145,7 @@ export const {
   setLanguage,
   setLockedAngleDeg,
   setCardScale,
+  setTextScale,
   setAutoPassOnlyOption,
   resetSettings,
 } = settingsSlice.actions;

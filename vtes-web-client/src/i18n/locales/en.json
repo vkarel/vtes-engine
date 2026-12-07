@@ -36,11 +36,15 @@
   },
   "settings": {
     "ariaLabel": "User configuration",
+    "title": "Settings",
     "language": "Language",
+    "textSize": "Text Size: {{percent}}%",
     "lockedAngle": "Locked Angle: {{angle}}°",
     "cardSize": "Card Size: {{percent}}%",
     "autoPassOnlyOption": "Auto-pass when only Pass is possible",
-    "reset": "Reset"
+    "reset": "Reset",
+    "close": "Close",
+    "closeAria": "Close settings modal"
   },
   "phases": {
     "UNLOCK": "Unlock",

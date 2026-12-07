@@ -36,11 +36,15 @@
   },
   "settings": {
     "ariaLabel": "Nastavení uživatele",
+    "title": "Nastavení",
     "language": "Jazyk",
+    "textSize": "Velikost textu: {{percent}}%",
     "lockedAngle": "Úhel otočení (lock): {{angle}}°",
     "cardSize": "Velikost karet: {{percent}}%",
     "autoPassOnlyOption": "Automaticky pasovat, když je Pas jedinou možností",
-    "reset": "Obnovit"
+    "reset": "Obnovit",
+    "close": "Zavřít",
+    "closeAria": "Zavřít okno nastavení"
   },
   "phases": {
     "UNLOCK": "Odemčení",

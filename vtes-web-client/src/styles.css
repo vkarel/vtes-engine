@@ -1,5 +1,7 @@
 :root {
   color-scheme: dark;
+  --ui-text-scale: 1;
+  font-size: calc(16px * var(--ui-text-scale, 1));
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: #110e16;
   color: #e8e1f0;
@@ -12,6 +14,7 @@
 body {
   margin: 0;
   min-height: 100vh;
+  font-size: 0.875rem;
 }
 
 .app-shell {
@@ -63,7 +66,7 @@ select {
   border: 1px solid #453759;
   border-radius: 4px;
   padding: 5px 8px;
-  font-size: 13px;
+  font-size: 0.9375rem;
 }
 
 button {
@@ -73,7 +76,7 @@ button {
   border-radius: 4px;
   padding: 6px 10px;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
@@ -96,7 +99,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 0.875rem;
   color: #cabcd9;
 }
 
@@ -106,14 +109,14 @@ button:disabled {
   align-items: center;
   gap: 12px;
   margin-left: auto;
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 
 .pill {
   padding: 2px 8px;
   border-radius: 999px;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 
 .pill-connected {
@@ -137,7 +140,7 @@ button:disabled {
 
 .workspace {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: 1fr 380px;
   flex: 1;
   min-height: 0;
 }
@@ -169,7 +172,7 @@ button:disabled {
   border: 1px solid #c73e52;
   background: rgba(58, 18, 28, 0.94);
   color: #ffd7dc;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   z-index: 20;
 }
 
@@ -190,7 +193,7 @@ button:disabled {
 }
 
 .as-is-played-label {
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -223,7 +226,7 @@ button:disabled {
 .as-is-played-card span {
   padding: 4px 6px;
   color: #e8e1f0;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 
 .card-hover-preview {
@@ -251,13 +254,13 @@ button:disabled {
 }
 
 .card-hover-title {
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #f0e6f8;
 }
 
 .card-hover-caption {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #bfb2d1;
 }
 
@@ -273,7 +276,7 @@ button:disabled {
 
 .panel-section h3 {
   margin: 0 0 8px 0;
-  font-size: 13px;
+  font-size: 0.9375rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: #d4a84f;
@@ -284,7 +287,7 @@ button:disabled {
   border: 1px solid #b83244;
   border-radius: 6px;
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: 0.875rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -307,12 +310,12 @@ button:disabled {
 
 .card-name {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 1.0625rem;
 }
 
 .card-meta-line {
   margin-top: 3px;
-  font-size: 12px;
+  font-size: 0.875rem;
   color: #d8c8ec;
 }
 
@@ -354,7 +357,7 @@ button:disabled {
   border: 1px solid #453759;
   border-radius: 4px;
   padding: 2px 6px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #e8e1f0;
 }
 
@@ -374,14 +377,14 @@ button:disabled {
 
 .card-text {
   margin: 6px 0 0 0;
-  font-size: 12px;
+  font-size: 0.875rem;
   line-height: 1.4;
   color: #d6cbe3;
   white-space: pre-line;
 }
 
 .muted {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: #9e90b3;
 }
 
@@ -403,7 +406,7 @@ button:disabled {
 }
 
 .prompt-title {
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #f0c878;
 }
@@ -422,7 +425,7 @@ button:disabled {
   margin: 0;
   padding-left: 16px;
   font-family: monospace;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #b7a9c9;
   max-height: 220px;
   overflow-y: auto;
@@ -433,7 +436,7 @@ button:disabled {
   border: 1px solid #3f3254;
   border-radius: 6px;
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: 0.875rem;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -470,7 +473,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 
 .action-log-children {
@@ -497,7 +500,7 @@ button:disabled {
 }
 
 .action-log-badge {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 1px 4px;
   border-radius: 3px;
@@ -551,7 +554,7 @@ button:disabled {
   color: #a799bd;
   cursor: pointer;
   padding: 0 2px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   line-height: 1;
 }
 
@@ -560,7 +563,7 @@ button:disabled {
 }
 
 .action-log-collapsed-count {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 0 4px;
   border-radius: 3px;
@@ -569,7 +572,7 @@ button:disabled {
 }
 
 .action-log-phase {
-  font-size: 10px;
+  font-size: 0.75rem;
   color: #9e90b3;
 }
 
@@ -589,7 +592,7 @@ button:disabled {
 }
 
 .action-log-chip {
-  font-size: 10px;
+  font-size: 0.75rem;
   padding: 1px 5px;
   border-radius: 3px;
   background: #261e34;
@@ -626,7 +629,7 @@ button:disabled {
 
 .action-log-detail,
 .action-log-cancelled-tag {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #bfb2d1;
 }
 
@@ -665,7 +668,7 @@ button:disabled {
 
 .lobby-card h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: 1rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: #d4a84f;
@@ -691,7 +694,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 0.875rem;
   color: #bfb2d1;
 }
 
@@ -727,7 +730,7 @@ button:disabled {
 }
 
 .seat-meta {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: #cabcd9;
 }
 
@@ -782,7 +785,7 @@ button:disabled {
 .split-slider-pill {
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 600;
   background: #1b1623;
   border: 1px solid #352a45;
@@ -803,7 +806,7 @@ button:disabled {
 
 .split-slider-endpoint {
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 0.875rem;
   padding: 4px 8px;
 }
 
@@ -832,7 +835,7 @@ button:disabled {
 }
 
 .allocation-label {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: #e8e1f0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -848,7 +851,7 @@ button:disabled {
   min-width: 18px;
   text-align: center;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 0.9375rem;
 }
 
 .option-scroll {
@@ -967,7 +970,7 @@ button:disabled {
 }
 
 .scenario-attr-help {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #b7abc9;
   display: flex;
   align-items: center;
@@ -999,33 +1002,111 @@ button:disabled {
 }
 
 .scenario-help-item {
-  font-size: 12px;
+  font-size: 0.875rem;
   padding: 6px 8px;
   background: #20192b;
   border-radius: 4px;
 }
 
-.settings-strip {
+.settings-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 6, 12, 0.78);
   display: flex;
   align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  width: 100%;
-  padding-top: 6px;
-  border-top: 1px solid #2b2238;
+  justify-content: center;
+  padding: 20px;
+  z-index: 40;
 }
 
-.settings-control {
+.settings-modal {
+  width: min(480px, 100%);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: #1a1424;
+  border: 1px solid #d4a84f;
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+}
+
+.settings-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #231b30;
+  border-bottom: 1px solid #352a45;
+}
+
+.settings-modal-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  color: #f0c878;
+}
+
+.settings-modal-close {
+  background: transparent;
+  color: #e8e1f0;
+  border: 1px solid #453759;
+  border-radius: 4px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
+  justify-content: center;
+}
+
+.settings-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 0.9375rem;
   color: #e8e1f0;
 }
 
-.settings-control input[type='range'] {
+.settings-row-label {
+  flex: 1 1 auto;
+}
+
+.settings-row select {
+  min-width: 150px;
+}
+
+.settings-row input[type='range'] {
   accent-color: #d4a84f;
-  width: 130px;
+  width: 160px;
+  flex-shrink: 0;
+}
+
+.settings-row-checkbox {
+  justify-content: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.settings-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #15101d;
+  border-top: 1px solid #2b2238;
 }
 
 .context-overlay {
@@ -1034,7 +1115,7 @@ button:disabled {
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
-  width: min(760px, calc(100% - 28px));
+  width: min(840px, calc(100% - 28px));
   max-height: 55vh;
   overflow-y: auto;
   display: flex;
@@ -1071,7 +1152,7 @@ button:disabled {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 13px;
+  font-size: 0.9375rem;
   color: #f0e6f8;
 }
 
@@ -1080,7 +1161,7 @@ button:disabled {
   color: #cabcd9;
   border: 1px solid #453759;
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 
 .overlay-impulse-pill {
@@ -1089,7 +1170,7 @@ button:disabled {
   background: #d4a84f;
   color: #16101d;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 
 .overlay-priority-pill {
@@ -1099,7 +1180,7 @@ button:disabled {
   border: 1px solid #c95b77;
   color: #ffd6e0;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 
 .overlay-priority-pill.is-mine {
@@ -1150,7 +1231,7 @@ button:disabled {
 
 .overlay-stack-connector {
   align-self: center;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #d4a84f;
   letter-spacing: 0.02em;
@@ -1187,7 +1268,7 @@ button:disabled {
   }
 
   .context-overlay-title-group {
-    font-size: 12px;
+    font-size: 0.875rem;
     gap: 4px;
   }
 
@@ -1208,7 +1289,7 @@ button:disabled {
 }
 
 .overlay-side-title {
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1247,7 +1328,7 @@ button:disabled {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 
 .overlay-card-title-row {
@@ -1258,15 +1339,15 @@ button:disabled {
 }
 
 .overlay-card-meta {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #b7a8c9;
 }
 
 .overlay-card-text {
-  font-size: 11px;
+  font-size: 0.8125rem;
   line-height: 1.35;
   color: #dfd5eb;
-  max-height: 64px;
+  max-height: 84px;
   overflow-y: auto;
 }
 
@@ -1278,7 +1359,7 @@ button:disabled {
   background: #2f2340;
   border: 1px solid #5a4773;
   color: #f0e6f8;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -1293,7 +1374,7 @@ button:disabled {
   border-radius: 4px;
   background: #281f36;
   border: 1px solid #453759;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #e8e1f0;
 }
 
@@ -1339,7 +1420,7 @@ button:disabled {
 
 .ash-heap-modal-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 1.125rem;
   font-weight: 700;
   color: #f0c878;
 }
@@ -1351,7 +1432,7 @@ button:disabled {
   border-radius: 6px;
   width: 28px;
   height: 28px;
-  font-size: 18px;
+  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
@@ -1368,7 +1449,7 @@ button:disabled {
   padding: 28px 16px;
   text-align: center;
   color: #9c8db2;
-  font-size: 14px;
+  font-size: 1rem;
 }
 
 .ash-heap-modal-grid {
@@ -1423,7 +1504,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: 12px;
+  font-size: 0.875rem;
   color: #dfd6ea;
 }
 
@@ -1436,13 +1517,13 @@ button:disabled {
   background: rgba(18, 13, 26, 0.92);
   border: 1px solid #d4a84f;
   color: #ffd982;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.2;
 }
 
 .ash-heap-card-name {
-  font-size: 12px;
+  font-size: 0.875rem;
   line-height: 1.25;
   color: #dfd6ea;
   overflow: hidden;
@@ -1496,7 +1577,7 @@ button:disabled {
 }
 
 .overlay-referendum-col-label {
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1512,7 +1593,7 @@ button:disabled {
 }
 
 .overlay-referendum-count {
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 800;
   line-height: 1.05;
   color: #f6f1fc;
@@ -1532,7 +1613,7 @@ button:disabled {
   flex-direction: column;
   gap: 3px;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 
 .overlay-referendum-voters .muted {
@@ -1550,7 +1631,7 @@ button:disabled {
   background: rgba(18, 13, 26, 0.65);
   border: 1px solid transparent;
   color: #e8e1f0;
-  font-size: 11px;
+  font-size: 0.8125rem;
   text-align: left;
 }
 
@@ -1597,7 +1678,7 @@ button:disabled {
 
 .card-action-menu-title {
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #ffd982;
   border-bottom: 1px solid #352a45;
@@ -1616,7 +1697,7 @@ button:disabled {
   border: 1px solid #453759;
   background: #241b31;
   color: #f0e8fa;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -1649,7 +1730,7 @@ button:disabled {
 
 .card-action-menu-section-label {
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #b5a8c9;
 }
@@ -1668,7 +1749,7 @@ button:disabled {
   border: 1px solid #8a4350;
   background: #321823;
   color: #ffd5dc;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   text-align: center;
   cursor: pointer;
@@ -1682,7 +1763,7 @@ button:disabled {
 
 .card-action-menu-loading {
   padding: 6px 8px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #9c8db2;
 }
 
@@ -1713,7 +1794,7 @@ button:disabled {
   background: #17121f;
   border: 1px solid #352a45;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 
 .players-summary-row.is-active {
@@ -1744,7 +1825,7 @@ button:disabled {
   border-radius: 4px;
   background: #241b31;
   border: 1px solid #453759;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -1765,7 +1846,7 @@ button:disabled {
 
 .overlay-side-subtitle {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #b8a8cf;
   text-transform: uppercase;
@@ -1792,7 +1873,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 11.5px;
+  font-size: 0.8438rem;
 }
 
 .overlay-effect-name {
@@ -1801,7 +1882,7 @@ button:disabled {
 }
 
 .overlay-effect-args {
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: #b8a8cf;
 }
 
@@ -1814,7 +1895,7 @@ button:disabled {
 .overlay-referendum-result {
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   border: 1px solid transparent;
 }
@@ -1849,7 +1930,7 @@ button:disabled {
   background: #4c1d95;
   border: 1px solid #8b5cf6;
   color: #ede9fe;
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: help;
 }
@@ -1904,7 +1985,7 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 
 .combat-vitals-badge {
@@ -1912,7 +1993,7 @@ button:disabled {
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -1938,7 +2019,7 @@ button:disabled {
 }
 
 .combat-effects-title {
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #b8a8cf;
   text-transform: uppercase;
@@ -1958,7 +2039,7 @@ button:disabled {
   width: 100%;
   padding: 5px 8px;
   border-radius: 5px;
-  font-size: 11.5px;
+  font-size: 0.8438rem;
   text-align: left;
 }
 
@@ -1983,7 +2064,7 @@ button:disabled {
 }
 
 .combat-action-detail {
-  font-size: 10px;
+  font-size: 0.75rem;
   opacity: 0.8;
 }
 
@@ -1993,7 +2074,7 @@ button:disabled {
   border: 1px solid #d4a84f;
   background: #2c2214;
   color: #fde68a;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -2071,11 +2152,11 @@ button:disabled {
   border-radius: 4px;
   background: #1c1626;
   border: 1px solid #2e243e;
-  font-size: 11.5px;
+  font-size: 0.8438rem;
 }
 
 .combat-log-badge {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #b8a8cf;
 }

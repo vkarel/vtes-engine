@@ -73,7 +73,7 @@ const MINE_SCALE: SeatScale = {
   cardW: 112,
   cardH: 156,
   gap: 10,
-  emptyRowH: 26,
+  emptyRowH: 30,
   attachPeek: 22,
   pad: 12,
 };
@@ -82,7 +82,7 @@ const OPP_SCALE: SeatScale = {
   cardW: 96,
   cardH: 134,
   gap: 8,
-  emptyRowH: 24,
+  emptyRowH: 28,
   attachPeek: 18,
   pad: 10,
 };
@@ -93,8 +93,8 @@ const HAND_GAP = 10;
 const OUTER_PAD = 12;
 const TIER_GAP = 12;
 const COL_GAP = 12;
-const HEADER_H = 30;
-const ZONE_LABEL_H = 16;
+const HEADER_H = 34;
+const ZONE_LABEL_H = 20;
 const ZONE_ROW_PAD = 8;
 const EDGE_TOKEN_URL = `${import.meta.env.BASE_URL}edge-token.svg`;
 
@@ -220,13 +220,18 @@ function computePileColumnMetrics(scale: SeatScale): PileColumnMetrics {
   return { pileW, pileH, pileGap, pilePad, colW, minBodyH };
 }
 
-function measureSeat(seat: PlayerSeatGroup, scale: SeatScale): SeatRowMetrics {
+function measureSeat(
+  seat: PlayerSeatGroup,
+  scale: SeatScale,
+  headerH = HEADER_H,
+  zoneLabelH = ZONE_LABEL_H,
+): SeatRowMetrics {
   const locationsH =
-    seat.locations.length > 0 ? ZONE_LABEL_H + scale.cardH + ZONE_ROW_PAD : scale.emptyRowH;
+    seat.locations.length > 0 ? zoneLabelH + scale.cardH + ZONE_ROW_PAD : scale.emptyRowH;
   const readyMaxAttach = maxAttachmentsOn(seat.readyMinions, seat.attachmentsByHostId);
   const readyH =
     seat.readyMinions.length > 0
-      ? ZONE_LABEL_H + readyMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
+      ? zoneLabelH + readyMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
       : scale.emptyRowH;
   const torporMaxAttach = Math.max(
     maxAttachmentsOn(seat.torporMinions, seat.attachmentsByHostId),
@@ -234,12 +239,12 @@ function measureSeat(seat: PlayerSeatGroup, scale: SeatScale): SeatRowMetrics {
   );
   const hasSplitCards = seat.torporMinions.length > 0 || seat.uncontrolled.length > 0;
   const splitH = hasSplitCards
-    ? ZONE_LABEL_H + torporMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
+    ? zoneLabelH + torporMaxAttach * scale.attachPeek + scale.cardH + ZONE_ROW_PAD
     : scale.emptyRowH;
   const pileMetrics = computePileColumnMetrics(scale);
   const totalH = Math.max(
-    HEADER_H + locationsH + readyH + splitH + 6,
-    HEADER_H + pileMetrics.minBodyH,
+    headerH + locationsH + readyH + splitH + 6,
+    headerH + pileMetrics.minBodyH,
   );
   return { locationsH, readyMaxAttach, readyH, torporMaxAttach, splitH, totalH };
 }
@@ -253,7 +258,7 @@ function drawBadgePill(
   textColor: string,
   borderColor: number,
   maxWidth: number,
-  fontSize = 8,
+  fontSize = 10,
 ): number {
   const pillText = new Text({
     text: label,
@@ -367,6 +372,7 @@ export function PixiTableCanvas() {
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const lockedAngleDeg = useAppSelector((state) => state.settings.lockedAngleDeg);
   const cardScale = useAppSelector((state) => state.settings.cardScale);
+  const textScale = useAppSelector((state) => state.settings.textScale);
 
   const clearBlockerMenuTimer = useCallback(() => {
     if (blockerMenuTimerRef.current !== null) {
@@ -707,6 +713,9 @@ export function PixiTableCanvas() {
     }
 
     let cancelled = false;
+    const scaledFont = (px: number) => Math.max(8, Math.round(px * textScale * 10) / 10);
+    const headerH = Math.round(HEADER_H * Math.max(1, textScale));
+    const zoneLabelH = Math.round(ZONE_LABEL_H * Math.max(1, textScale));
     const requestedUrls = new Set<string>();
 
     const requestTexture = (url: string): Texture | null => {
@@ -1050,7 +1059,7 @@ export function PixiTableCanvas() {
           text: 'CRYPT',
           style: {
             fill: '#d9b8c8',
-            fontSize: isOppScale ? 10 : 12,
+            fontSize: scaledFont(isOppScale ? 12 : 14),
             fontWeight: 'bold',
             fontFamily: 'system-ui, sans-serif',
             letterSpacing: 1.2,
@@ -1066,7 +1075,7 @@ export function PixiTableCanvas() {
           text: label,
           style: {
             fill: '#e6ddf0',
-            fontSize: isOppScale ? 11 : 12,
+            fontSize: scaledFont(isOppScale ? 12 : 13),
             fontFamily: 'system-ui, sans-serif',
             wordWrap: true,
             wordWrapWidth: cardW - 12,
@@ -1080,17 +1089,17 @@ export function PixiTableCanvas() {
           text: entity.region,
           style: {
             fill: inTorpor ? '#ff7c8c' : '#9c8db2',
-            fontSize: 9,
+            fontSize: scaledFont(10),
             fontFamily: 'monospace',
           },
         });
         regionBadge.x = 6;
-        regionBadge.y = cardH - 16;
+        regionBadge.y = cardH - Math.ceil(scaledFont(10)) - 8;
         tile.addChild(regionBadge);
       }
 
-      const pillFont = isOppScale ? 9 : 10;
-      let nextBadgeY = cardH - 19;
+      const pillFont = scaledFont(isOppScale ? 10 : 11);
+      let nextBadgeY = cardH - Math.ceil(pillFont) - 10;
       if (locked) {
         drawBadgePill(tile, 'LOCKED', 4, nextBadgeY, 0x16101d, '#ffd982', 0xd4a84f, cardW - 8, pillFont);
         nextBadgeY -= 17;
@@ -1153,7 +1162,8 @@ export function PixiTableCanvas() {
         entity.region === 'UNCONTROLLED' &&
         Boolean(viewerPlayerId && entity.controllerId === viewerPlayerId);
 
-      const radius = 11;
+      const counterFontSize = scaledFont(12);
+      const radius = Math.max(11, Math.round(counterFontSize));
       const centerX = cardW - radius - 4;
       const centerY = radius + 4;
 
@@ -1166,10 +1176,15 @@ export function PixiTableCanvas() {
         const label = `${bloodVal}/${capacityVal}`;
         const pillText = new Text({
           text: label,
-          style: { fill: '#ffffff', fontSize: 10.5, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: {
+            fill: '#ffffff',
+            fontSize: scaledFont(11.5),
+            fontWeight: 'bold',
+            fontFamily: 'sans-serif',
+          },
         });
-        const pillW = Math.max(30, Math.ceil(pillText.width) + 10);
-        const pillH = 20;
+        const pillW = Math.max(32, Math.ceil(pillText.width) + 10);
+        const pillH = Math.max(20, Math.ceil(pillText.height) + 6);
         const pillBg = new Graphics();
         pillBg
           .roundRect(cardW - pillW - 4, 4, pillW, pillH, pillH / 2)
@@ -1187,7 +1202,7 @@ export function PixiTableCanvas() {
 
         const bloodText = new Text({
           text: String(bloodVal),
-          style: { fill: '#ffffff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: counterFontSize, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
         bloodText.anchor.set(0.5);
         bloodText.x = centerX;
@@ -1200,7 +1215,7 @@ export function PixiTableCanvas() {
 
         const lifeText = new Text({
           text: String(lifeVal),
-          style: { fill: '#ffffff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: counterFontSize, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
         lifeText.anchor.set(0.5);
         lifeText.x = centerX;
@@ -1213,7 +1228,7 @@ export function PixiTableCanvas() {
 
         const countersText = new Text({
           text: String(countersVal),
-          style: { fill: '#ffffff', fontSize: 11, fontWeight: 'bold', fontFamily: 'sans-serif' },
+          style: { fill: '#ffffff', fontSize: counterFontSize, fontWeight: 'bold', fontFamily: 'sans-serif' },
         });
         countersText.anchor.set(0.5);
         countersText.x = centerX;
@@ -1248,8 +1263,8 @@ export function PixiTableCanvas() {
           roleBg,
           roleText,
           roleBorder,
-          Math.max(44, cardW - 32),
-          isOppScale ? 8 : 9,
+          Math.max(48, cardW - 34),
+          scaledFont(isOppScale ? 9.5 : 10.5),
         );
       }
 
@@ -1406,23 +1421,23 @@ export function PixiTableCanvas() {
               : isActive
                 ? '#f0c878'
                 : '#dfd6ea',
-          fontSize: narrowHeader ? 12 : 13,
+          fontSize: scaledFont(narrowHeader ? 14 : 15),
           fontWeight: isCandidatePlayer || isActive || hasImpulse ? 'bold' : 'normal',
           fontFamily: 'system-ui, sans-serif',
         },
       });
       header.x = scale.pad + pillW + 8;
-      header.y = 6;
+      header.y = Math.max(4, Math.round((headerH - header.height) / 2));
       seatContainer.addChild(header);
 
       if (hasEdge) {
-        const edgePillH = 22;
+        const edgePillH = Math.max(24, Math.round(headerH - 8));
         const edgeIconSize = 20;
         const edgeLabel = new Text({
           text: t('table.edge'),
           style: {
             fill: '#ffd982',
-            fontSize: 10,
+            fontSize: scaledFont(11),
             fontWeight: 'bold',
             fontFamily: 'system-ui, sans-serif',
           },
@@ -1464,13 +1479,13 @@ export function PixiTableCanvas() {
 
       // Header divider
       const headerLine = new Graphics();
-      headerLine.moveTo(4, HEADER_H).lineTo(seatW - 4, HEADER_H).stroke({ width: 1, color: 0x2c223b });
+      headerLine.moveTo(4, headerH).lineTo(seatW - 4, headerH).stroke({ width: 1, color: 0x2c223b });
       seatContainer.addChild(headerLine);
 
       const pileMetrics = computePileColumnMetrics(scale);
       const pileColX = seatW - pileMetrics.colW;
       const innerW = Math.max(scale.cardW, pileColX - scale.pad * 2);
-      const row1Y = HEADER_H;
+      const row1Y = headerH;
       const row2Y = row1Y + metrics.locationsH;
       const row3Y = row2Y + metrics.readyH;
 
@@ -1492,7 +1507,7 @@ export function PixiTableCanvas() {
       // Right-side pile column divider
       const pileDivider = new Graphics();
       pileDivider
-        .moveTo(pileColX, HEADER_H + 2)
+        .moveTo(pileColX, headerH + 2)
         .lineTo(pileColX, panelH - 4)
         .stroke({ width: 1, color: 0x2c223b });
       seatContainer.addChild(pileDivider);
@@ -1505,7 +1520,7 @@ export function PixiTableCanvas() {
             : t('table.zones.locations'),
         style: {
           fill: seat.locations.length > 0 ? '#9c8db2' : '#584b6b',
-          fontSize: 10,
+          fontSize: scaledFont(12),
           fontWeight: 'bold',
           fontFamily: 'monospace',
         },
@@ -1519,7 +1534,7 @@ export function PixiTableCanvas() {
         seat.locations.forEach((entity, idx) => {
           const cardX = scale.pad + (locPositions[idx] ?? 0);
           const krcg = entity.cardId ? cardsById[entity.cardId] : undefined;
-          drawCardTile(seatContainer, entity, cardX, row1Y + ZONE_LABEL_H, scale.cardW, scale.cardH, krcg);
+          drawCardTile(seatContainer, entity, cardX, row1Y + zoneLabelH, scale.cardW, scale.cardH, krcg);
         });
       }
 
@@ -1531,7 +1546,7 @@ export function PixiTableCanvas() {
             : t('table.zones.readyMinions'),
         style: {
           fill: seat.readyMinions.length > 0 ? '#9c8db2' : '#584b6b',
-          fontSize: 10,
+          fontSize: scaledFont(12),
           fontWeight: 'bold',
           fontFamily: 'monospace',
         },
@@ -1542,7 +1557,7 @@ export function PixiTableCanvas() {
 
       if (seat.readyMinions.length > 0) {
         const readyPositions = computeCardRowPositions(seat.readyMinions.length, scale.cardW, scale.gap, innerW);
-        const readyHostY = row2Y + ZONE_LABEL_H + metrics.readyMaxAttach * scale.attachPeek;
+        const readyHostY = row2Y + zoneLabelH + metrics.readyMaxAttach * scale.attachPeek;
         seat.readyMinions.forEach((minion, idx) => {
           const cardX = scale.pad + (readyPositions[idx] ?? 0);
           const attached = seat.attachmentsByHostId[minion.id] ?? [];
@@ -1558,7 +1573,7 @@ export function PixiTableCanvas() {
             : t('table.zones.torpor'),
         style: {
           fill: seat.torporMinions.length > 0 ? '#d98a95' : '#584b6b',
-          fontSize: 10,
+          fontSize: scaledFont(12),
           fontWeight: 'bold',
           fontFamily: 'monospace',
         },
@@ -1574,7 +1589,7 @@ export function PixiTableCanvas() {
             : t('table.zones.uncontrolled'),
         style: {
           fill: seat.uncontrolled.length > 0 ? '#9c8db2' : '#584b6b',
-          fontSize: 10,
+          fontSize: scaledFont(12),
           fontWeight: 'bold',
           fontFamily: 'monospace',
         },
@@ -1592,7 +1607,7 @@ export function PixiTableCanvas() {
           innerW,
           24,
         );
-        const row3HostY = row3Y + ZONE_LABEL_H + metrics.torporMaxAttach * scale.attachPeek;
+        const row3HostY = row3Y + zoneLabelH + metrics.torporMaxAttach * scale.attachPeek;
 
         seat.torporMinions.forEach((minion, idx) => {
           const cardX = scale.pad + (splitPos.left[idx] ?? 0);
@@ -1652,7 +1667,7 @@ export function PixiTableCanvas() {
             text: fallbackTitle ?? label,
             style: {
               fill: count === 0 ? '#6e5f85' : '#cfc4df',
-              fontSize: 9,
+              fontSize: scaledFont(11),
               fontWeight: 'bold',
               fontFamily: 'system-ui, sans-serif',
               wordWrap: true,
@@ -1675,18 +1690,19 @@ export function PixiTableCanvas() {
           '#dfd6ea',
           0x5b4a73,
           pileMetrics.pileW - 6,
-          8,
+          scaledFont(9.5),
         );
+        const countFont = scaledFont(11);
         drawBadgePill(
           pileTile,
           String(count),
           3,
-          pileMetrics.pileH - 18,
+          pileMetrics.pileH - Math.ceil(countFont) - 9,
           0x16101d,
           '#ffd982',
           0xd4a84f,
           pileMetrics.pileW - 6,
-          10,
+          countFont,
         );
 
         if (isAshHeapPile) {
@@ -1714,7 +1730,7 @@ export function PixiTableCanvas() {
         seatContainer.addChild(pileTile);
       };
 
-      const libY = HEADER_H + pileMetrics.pilePad;
+      const libY = headerH + pileMetrics.pilePad;
       const cryptY = libY + pileMetrics.pileH + pileMetrics.pileGap;
       const ashY = cryptY + pileMetrics.pileH + pileMetrics.pileGap;
       const topAshCard = getTopAshHeapCard(seat.ashHeap);
@@ -1763,7 +1779,7 @@ export function PixiTableCanvas() {
             : t('table.connectPrompt'),
         style: {
           fill: '#b5a8c9',
-          fontSize: 15,
+          fontSize: scaledFont(17),
           fontFamily: 'system-ui, sans-serif',
         },
       });
@@ -1797,18 +1813,18 @@ export function PixiTableCanvas() {
     const handGap = Math.max(4, Math.round(HAND_GAP * cardScale));
 
     const { topRow, middleRow, mine, ousted } = tableProjection.seatRows;
-    const oustedStripH = ousted.length > 0 ? 28 : 0;
+    const oustedStripH = ousted.length > 0 ? Math.round(32 * Math.max(1, textScale)) : 0;
 
-    const topMetrics = topRow.map((s) => measureSeat(s, oppScale));
+    const topMetrics = topRow.map((s) => measureSeat(s, oppScale, headerH, zoneLabelH));
     const topTierH = topMetrics.length > 0 ? Math.max(...topMetrics.map((m) => m.totalH)) : 0;
 
-    const middleMetrics = middleRow.map((s) => measureSeat(s, oppScale));
+    const middleMetrics = middleRow.map((s) => measureSeat(s, oppScale, headerH, zoneLabelH));
     const middleTierH = middleMetrics.length > 0 ? Math.max(...middleMetrics.map((m) => m.totalH)) : 0;
 
-    const mineMetrics = mine ? measureSeat(mine, mineScale) : null;
+    const mineMetrics = mine ? measureSeat(mine, mineScale, headerH, zoneLabelH) : null;
     const mineTierH = mineMetrics ? mineMetrics.totalH : 0;
 
-    const handDockH = handCardH + 42;
+    const handDockH = handCardH + Math.round(46 * Math.max(1, textScale));
 
     let totalContentH = OUTER_PAD;
     if (oustedStripH > 0) {
@@ -1865,7 +1881,7 @@ export function PixiTableCanvas() {
         text: t('table.oustedBar', { names }),
         style: {
           fill: '#b58d95',
-          fontSize: 11,
+          fontSize: scaledFont(13),
           fontFamily: 'system-ui, sans-serif',
         },
       });
@@ -1926,7 +1942,7 @@ export function PixiTableCanvas() {
         : t('table.spectatorView'),
       style: {
         fill: '#b5a8c9',
-        fontSize: 12,
+        fontSize: scaledFont(14),
         fontWeight: 'bold',
         fontFamily: 'system-ui, sans-serif',
       },
@@ -1973,6 +1989,7 @@ export function PixiTableCanvas() {
     selectedEntityId,
     t,
     tableProjection,
+    textScale,
     textureRevision,
     viewerPlayer,
     viewerPlayerId,

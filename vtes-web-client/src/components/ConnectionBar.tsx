@@ -5,17 +5,9 @@ import { translatePhase } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
 import { setLobbyIdentity, setViewMode } from '../store/lobbySlice';
-import {
-  resetSettings,
-  setAutoPassOnlyOption,
-  setCardScale,
-  setLanguage,
-  setLockedAngleDeg,
-  SUPPORTED_LANGUAGES,
-  type SupportedLanguage,
-} from '../store/settingsSlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
 import type { ClientPlayer, ScenarioSeatIdentity } from '../types/protocol';
+import { SettingsModal } from './SettingsModal';
 import { readPlayerName } from './tableLayout';
 
 const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
@@ -67,10 +59,6 @@ export function ConnectionBar() {
   const lobbyPlayerId = useAppSelector((state) => state.lobby.playerExternalId);
   const scenarioGameId = useAppSelector((state) => state.lobby.scenarioGameId);
   const scenarioSeats = useAppSelector((state) => state.lobby.scenarioSeats);
-  const language = useAppSelector((state) => state.settings.language);
-  const lockedAngleDeg = useAppSelector((state) => state.settings.lockedAngleDeg);
-  const cardScale = useAppSelector((state) => state.settings.cardScale);
-  const autoPassOnlyOption = useAppSelector((state) => state.settings.autoPassOnlyOption);
 
   const [wsUrl, setWsUrl] = useState(DEFAULT_WS_URL);
   const [playerExternalId, setPlayerExternalId] = useState('');
@@ -296,61 +284,7 @@ export function ConnectionBar() {
         </button>
       </div>
 
-      {showSettings && (
-        <div className="settings-strip" aria-label={t('settings.ariaLabel')}>
-          <label className="settings-control">
-            <span>{t('settings.language')}</span>
-            <select
-              aria-label={t('settings.language')}
-              value={language}
-              onChange={(e) => dispatch(setLanguage(e.target.value as SupportedLanguage))}
-            >
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <option key={lang} value={lang}>
-                  {t(`language.${lang}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="settings-control">
-            <span>{t('settings.lockedAngle', { angle: lockedAngleDeg })}</span>
-            <input
-              type="range"
-              min={0}
-              max={90}
-              step={5}
-              value={lockedAngleDeg}
-              onChange={(e) => dispatch(setLockedAngleDeg(Number(e.target.value)))}
-            />
-          </label>
-          <label className="settings-control">
-            <span>{t('settings.cardSize', { percent: Math.round(cardScale * 100) })}</span>
-            <input
-              type="range"
-              min={60}
-              max={180}
-              step={10}
-              value={Math.round(cardScale * 100)}
-              onChange={(e) => dispatch(setCardScale(Number(e.target.value) / 100))}
-            />
-          </label>
-          <label className="settings-control">
-            <input
-              type="checkbox"
-              checked={autoPassOnlyOption}
-              onChange={(e) => dispatch(setAutoPassOnlyOption(e.target.checked))}
-            />
-            <span>{t('settings.autoPassOnlyOption')}</span>
-          </label>
-          <button
-            type="button"
-            className="secondary-btn"
-            onClick={() => dispatch(resetSettings())}
-          >
-            {t('settings.reset')}
-          </button>
-        </div>
-      )}
+      <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
 
       {scenarioGameId && scenarioSeats.length > 0 && (
         <div className="scenario-switcher">

@@ -16,6 +16,7 @@ export function App() {
   const dispatch = useAppDispatch();
   const viewMode = useAppSelector((state) => state.lobby.viewMode);
   const language = useAppSelector((state) => state.settings.language);
+  const textScale = useAppSelector((state) => state.settings.textScale);
 
   useEffect(() => {
     void dispatch(loadKrcgCards(KRCG_URL));
@@ -29,6 +30,12 @@ export function App() {
       document.documentElement.lang = language;
     }
   }, [language]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--ui-text-scale', String(textScale));
+    }
+  }, [textScale]);
 
   return (
     <div className="app-shell">
