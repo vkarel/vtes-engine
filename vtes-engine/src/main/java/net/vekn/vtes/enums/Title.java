@@ -28,6 +28,8 @@ public enum Title {
     PRISCUS("Priscus", 0, 1, TitleUniqueness.NON_UNIQUE, Sect.SABBAT),
     /** Laibon Magaji (2 votes). */
     MAGAJI("Magaji", 2, 0, TitleUniqueness.NON_UNIQUE, Sect.LAIBON),
+    /** Laibon Kholo (2 votes, unique per clan). */
+    KHOLO("Kholo", 2, 0, TitleUniqueness.PER_CLAN, Sect.LAIBON),
     /** 1 vote granting title. */
     VOTES_1("Votes 1", 1, 0, TitleUniqueness.NON_UNIQUE, Sect.INDEPENDENT),
     /** 2 votes granting title. */

@@ -346,6 +346,78 @@ public class GameEventHandler {
 
         UUID previousControllerId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
         UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
+        boolean wasMinion = CardRequirements.isMinion().test(game, permanent);
+        boolean wasVampire = CardRequirements.isVampire().test(game, permanent);
+        int minionCapacity = permanent.integerValue(Attributes.CAPACITY, 0).value();
+        Region effectiveTargetRegion = event.targetRegion();
+        // Ilomba (100956): if Ilomba would be burned while host is in play (and host is not burning),
+        // host burns 1 blood/life instead (or burns if it cannot).
+        if ("100956".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
+                && effectiveTargetRegion == Region.ASH_HEAP
+                && permanent.attachedTo().isPresent()) {
+            View host = permanent.attachedTo().get();
+            boolean hostAlsoBurning = game.queue().stream()
+                    .filter(BurnPermanentEvent.class::isInstance)
+                    .map(BurnPermanentEvent.class::cast)
+                    .anyMatch(b -> host.id().equals(b.permanentId()));
+            if (host.isInPlay() && !hostAlsoBurning) {
+                boolean hostIsVamp = CardRequirements.isVampire().test(game, host);
+                String attr = hostIsVamp ? Attributes.BLOOD : Attributes.LIFE;
+                int cur = host.optionalInteger(attr, 0);
+                if (cur >= 1) {
+                    host.set(attr, cur - 1);
+                } else {
+                    host.burn(Region.ASH_HEAP);
+                }
+                context.leave();
+                return;
+            }
+        }
+        // Charigger, The Axe (100331): if a minion controlled by controller's prey would be burned,
+        // instead remove it from the game and put 1 soul counter on Charigger.
+        if (wasMinion && effectiveTargetRegion == Region.ASH_HEAP && previousControllerId != null) {
+            View charigger = game.views()
+                    .filter(v -> v.isInPlay() && !v.isContested())
+                    .filter(v -> "100331".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> v.attachedTo()
+                            .map(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !host.isContested())
+                            .orElse(false))
+                    .filter(v -> {
+                        PlayerView ctrl = resolvePlayerView(game, v.controllerId());
+                        return ctrl != null && !ctrl.isOusted() && previousControllerId.equals(ctrl.prey().id());
+                    })
+                    .findFirst()
+                    .orElse(null);
+            if (charigger != null) {
+                effectiveTargetRegion = Region.REMOVED;
+                charigger.set(Attributes.COUNTERS, charigger.optionalInteger(Attributes.COUNTERS, 0) + 1);
+            }
+        }
+        if (wasMinion && (effectiveTargetRegion == Region.ASH_HEAP || effectiveTargetRegion == Region.REMOVED)) {
+            if (game.view().currentReferendum().isEmpty()) {
+                game.view().currentAction().ifPresent(activeAction -> {
+                    activeAction.set(Attributes.BURNED_MINION_ID, permanent.id());
+                    if (previousControllerId != null) {
+                        activeAction.set(Attributes.BURNED_MINION_CONTROLLER, previousControllerId);
+                    }
+                    activeAction.set(Attributes.BURNED_MINION_CAPACITY, minionCapacity);
+                    activeAction.set(Attributes.BURNED_MINION_IS_VAMPIRE, wasVampire);
+                    activeAction.set(Attributes.BURNED_BY_MINION, activeAction.actingMinionId());
+                });
+            }
+            game.view().currentCombat().ifPresent(activeCombat -> {
+                if (activeCombat.isCombatant(permanent.id())) {
+                    activeCombat.set(Attributes.BURNED_MINION_ID, permanent.id());
+                    if (previousControllerId != null) {
+                        activeCombat.set(Attributes.BURNED_MINION_CONTROLLER, previousControllerId);
+                    }
+                    activeCombat.set(Attributes.BURNED_MINION_CAPACITY, minionCapacity);
+                    activeCombat.set(Attributes.BURNED_MINION_IS_VAMPIRE, wasVampire);
+                    activeCombat.set(Attributes.BURNED_BY_MINION, activeCombat.opposingMinionId(permanent.id()));
+                }
+            });
+        }
 
         if (currentRegion == Region.READY && CardRequirements.isMinion().test(game, permanent)) {
             dispatchTriggersNow(game,
@@ -407,27 +479,28 @@ public class GameEventHandler {
         PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
         PlayerView previousController = resolvePlayerView(game, previousControllerId);
 
-        if (event.targetRegion() == Region.ASH_HEAP
+        final Region finalTargetRegion = effectiveTargetRegion;
+        if (finalTargetRegion == Region.ASH_HEAP
                 && permanent.type() == EntityType.CARD
                 && ownerPlayer != null) {
             permanent.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
         }
-        permanent.moveTo(event.targetRegion());
+        permanent.moveTo(finalTargetRegion);
         permanent.optionalId(Attributes.MERGED_ENTITY_ID)
                 .flatMap(mergedId -> game.views().filter(v -> mergedId.equals(v.id())).findFirst())
                 .ifPresent(mergedPartner -> {
                     mergedPartner.set(Attributes.BLOOD, 0);
-                    if (event.targetRegion() == Region.ASH_HEAP && ownerPlayer != null) {
+                    if (finalTargetRegion == Region.ASH_HEAP && ownerPlayer != null) {
                         mergedPartner.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
                     }
-                    mergedPartner.moveTo(event.targetRegion());
+                    mergedPartner.moveTo(finalTargetRegion);
                 });
         if (permanent.optionalBoolean(Attributes.MERGED, false)) {
             permanent.set(Attributes.MERGED, (String) null);
             permanent.set(Attributes.MERGED_CARD_ID, (String) null);
             permanent.set(Attributes.MERGED_ENTITY_ID, (UUID) null);
         }
-        if (event.targetRegion() == Region.ASH_HEAP) {
+        if (finalTargetRegion == Region.ASH_HEAP) {
             dispatchTriggersNow(game, TriggerContext.cardBurned(permanent.id(), previousControllerId));
         }
 
@@ -498,6 +571,7 @@ public class GameEventHandler {
      */
     public void handleGameActionFinalize(Game game, GameActionFinalizeEvent event) {
         GameActionView actionView = game.getView(event.gameActionId(), GameActionView.class);
+        checkInfernalFamiliarInvestment(game, actionView);
         boolean wasReady = actionView.state() == GameActionState.READY;
         GameActionType actionType = actionView.definition().type();
         DrawActionRole drawRole = actionView.definition().drawRole();
@@ -941,6 +1015,16 @@ public class GameEventHandler {
         } else {
             gameView.nextPhase();
         }
+        if (gameView.phase() == Phase.MASTER) {
+            UUID activeId = gameView.optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+            if (activeId != null) {
+                game.views()
+                        .filter(v -> activeId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> v.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).isPresent())
+                        .toList()
+                        .forEach(v -> v.set(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE, (String) null));
+            }
+        }
     }
 
     /**
@@ -950,6 +1034,15 @@ public class GameEventHandler {
      * @param event the end of turn event
      */
     public void handleEndOfTurn(Game game, EndOfTurnEvent event) {
+        game.views()
+                .filter(v -> v.optionalBoolean(Attributes.GHOUL_MESSENGER_UNLOCK_EOT, false))
+                .toList()
+                .forEach(v -> {
+                    v.set(Attributes.GHOUL_MESSENGER_UNLOCK_EOT, (String) null);
+                    if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                        v.set(Attributes.LOCKED, false);
+                    }
+                });
         game.view().nextTurn();
     }
 
@@ -1262,6 +1355,26 @@ public class GameEventHandler {
             }
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
             StandardGameActions.applyPhantasmagoriaOnBlocked(game, action);
+            if ("100818:deliver".equals(action.actionDefinitionId())) {
+                if (blocker != null) {
+                    blocker.set(Attributes.LOCKED, false);
+                }
+                action.sourceCard().ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                game.reconcile();
+            } else if ("101914".equals(action.optionalCardId().orElse(null))) {
+                action.actingMinion().ifPresent(actor -> action.sourceCard().ifPresent(swarm -> {
+                    boolean alreadyHasSwarm = actor.attachedViews().stream()
+                            .anyMatch(att -> att.isInPlay()
+                                    && "101914".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                    if (!alreadyHasSwarm) {
+                        swarm.set(Attributes.CONTROLLER, actor.controllerId());
+                        swarm.set(Attributes.LIFE, 1);
+                        swarm.moveTo(Region.IN_PLAY);
+                        actor.attachView(swarm);
+                        game.reconcile();
+                    }
+                }));
+            }
             UUID combatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
             boolean actorStillReady = game.views()
                     .filter(v -> combatActorId.equals(v.id()))
@@ -1674,6 +1787,19 @@ public class GameEventHandler {
                 .orElse(null);
         UUID actingMinionId = combat.actingMinionId();
         UUID defendingMinionId = combat.defendingMinionId();
+        UUID contractCardId = combat.optionalId(Attributes.CONTRACT_CARD_ID).orElse(null);
+        UUID contractHunterId = combat.optionalId(Attributes.CONTRACT_HUNTER_ID).orElse(null);
+        if (contractCardId != null && contractHunterId != null && game.hasView(contractHunterId)) {
+            View hunter = game.getView(contractHunterId);
+            UUID opponentId = contractHunterId.equals(actingMinionId) ? defendingMinionId : actingMinionId;
+            boolean opponentNotReady = opponentId == null || !game.hasView(opponentId)
+                    || game.getView(opponentId).optionalEnum(Attributes.REGION, Region.class, null) != Region.READY;
+            if (hunter.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !hunter.isContested()
+                    && opponentNotReady) {
+                hunter.set(Attributes.PROVISION_SILSILA_CONTRACT_CARD, contractCardId);
+            }
+        }
         UUID parentActionId = event.actionId() != null
                 ? event.actionId()
                 : combat.parentActionId().orElse(null);
@@ -1709,6 +1835,16 @@ public class GameEventHandler {
         GameView gameView = game.view();
         if (Optional.of(combat.id()).equals(gameView.currentCombatId())) {
             gameView.clearCurrentCombat();
+        }
+        List<PlayerView> players = gameView.players();
+        if (players != null) {
+            for (PlayerView pv : players) {
+                int narBonus = pv.optionalInteger(Attributes.NAR_SHEPTHA_HAND_BONUS, 0);
+                if (narBonus > 0) {
+                    pv.set(Attributes.NAR_SHEPTHA_HAND_BONUS, (String) null);
+                    pv.set(Attributes.HAND_SIZE, Math.max(1, pv.optionalInteger(Attributes.HAND_SIZE, 7) - narBonus));
+                }
+            }
         }
 
         Optional<ActionView> optionalAction = parentActionId == null
@@ -1991,52 +2127,48 @@ public class GameEventHandler {
             return false;
         }
         View blocker = game.views().filter(v -> blockerId.equals(v.id())).findFirst().orElse(null);
-        if (blocker == null
-                || blocker.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                || !blocker.optionalBoolean(Attributes.LOCKED, false)) {
-            return false;
-        }
-        UUID blockingPlayerId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (blockingPlayerId == null) {
-            return false;
-        }
-        PlayerView blockingPlayer = resolvePlayerView(game, blockingPlayerId);
-        if (blockingPlayer == null || blockingPlayer.isOusted()) {
-            return false;
-        }
-
         ActionState previousState = action.state();
         UUID previousImpulse = action.impulsePlayerId().orElse(null);
         GameWindow previousWindow = gameView.currentWindow();
 
-        action.set(Attributes.ACTION_STEP, ActionState.POST_BLOCK);
-        action.set(Attributes.IMPULSE_PLAYER, blockingPlayerId);
-        gameView.setWindow(GameWindow.REACTION_WINDOW);
+        if (blocker != null
+                && blocker.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && blocker.optionalBoolean(Attributes.LOCKED, false)) {
+            UUID blockingPlayerId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
+            PlayerView blockingPlayer = blockingPlayerId != null
+                    ? resolvePlayerView(game, blockingPlayerId)
+                    : null;
+            if (blockingPlayer != null && !blockingPlayer.isOusted()) {
+                action.set(Attributes.ACTION_STEP, ActionState.POST_BLOCK);
+                action.set(Attributes.IMPULSE_PLAYER, blockingPlayerId);
+                gameView.setWindow(GameWindow.REACTION_WINDOW);
 
-        boolean hasPlayablePostBlock = blockingPlayer.hand().stream()
-                .map(CardView::card)
-                .flatMap(card -> card.gameActionIds().stream()
-                        .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
-                        .filter(Objects::nonNull)
-                        .filter(def -> def.type() == GameActionType.REACTION)
-                        .filter(def -> game.actionEffectDefinitions().findById(def.id())
-                                .map(ActionEffectDefinition::isUsableAfterBlocking)
-                                .orElse(false))
-                        .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker)))
-                .findFirst()
-                .isPresent()
-                || blocker.gameActions().stream()
-                        .filter(def -> def.type() == GameActionType.REACTION)
-                        .filter(def -> game.actionEffectDefinitions().findById(def.id())
-                                .map(ActionEffectDefinition::isUsableAfterBlocking)
-                                .orElse(false))
-                        .anyMatch(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker))
-                || game.gameActionDefinitions().findById(StandardGameActions.TRUTH_IN_DARKNESS_UNLOCK)
-                        .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker))
-                        .isPresent();
+                boolean hasPlayablePostBlock = blockingPlayer.hand().stream()
+                        .map(CardView::card)
+                        .flatMap(card -> card.gameActionIds().stream()
+                                .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                                .filter(Objects::nonNull)
+                                .filter(def -> def.type() == GameActionType.REACTION)
+                                .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                        .map(ActionEffectDefinition::isUsableAfterBlocking)
+                                        .orElse(false))
+                                .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker)))
+                        .findFirst()
+                        .isPresent()
+                        || blocker.gameActions().stream()
+                                .filter(def -> def.type() == GameActionType.REACTION)
+                                .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                        .map(ActionEffectDefinition::isUsableAfterBlocking)
+                                        .orElse(false))
+                                .anyMatch(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker))
+                        || game.gameActionDefinitions().findById(StandardGameActions.TRUTH_IN_DARKNESS_UNLOCK)
+                                .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker))
+                                .isPresent();
 
-        if (hasPlayablePostBlock) {
-            return true;
+                if (hasPlayablePostBlock) {
+                    return true;
+                }
+            }
         }
 
         // Also check if the acting player holds a usable POST_BLOCK modifier (e.g.
@@ -2070,6 +2202,43 @@ public class GameEventHandler {
         action.set(Attributes.IMPULSE_PLAYER, previousImpulse);
         gameView.setWindow(previousWindow);
         return false;
+    }
+
+    private static void checkInfernalFamiliarInvestment(Game game, GameActionView actionView) {
+        if (game == null || actionView == null) {
+            return;
+        }
+        View subject = actionView.subject().orElse(null);
+        View provider = actionView.provider().orElse(null);
+        if (subject == null || provider == null || !subject.isInPlay()) {
+            return;
+        }
+        View familiar = subject.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "100978".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst()
+                .orElse(null);
+        if (familiar == null) {
+            return;
+        }
+        Card playedCard = provider.optionalCard().orElse(null);
+        if (playedCard == null) {
+            return;
+        }
+        boolean missingDisc = net.vekn.vtes.cards.Disciplines.ALL.stream()
+                .filter(d -> playedCard.get(d) != null)
+                .anyMatch(d -> subject.enumValue(d, net.vekn.vtes.enums.DisciplineLevel.class,
+                        net.vekn.vtes.enums.DisciplineLevel.NONE).value() == net.vekn.vtes.enums.DisciplineLevel.NONE);
+        if (!missingDisc) {
+            return;
+        }
+        int nextCounters = familiar.optionalInteger(Attributes.COUNTERS, 0) + 1;
+        familiar.set(Attributes.COUNTERS, nextCounters);
+        int capacity = subject.integerValue(Attributes.CAPACITY, 0).value();
+        if (nextCounters > capacity) {
+            subject.burn(Region.ASH_HEAP);
+        }
     }
 
     private static boolean openPostActionWindowIfApplicable(Game game, GameView gameView, ActionView action) {

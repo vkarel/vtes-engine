@@ -1,9 +1,27 @@
 package net.vekn.vtes.cards;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.ActionDefinition;
+import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
+import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -293,10 +311,24 @@ final class StandardCardsEventsAndOthers {
         add(cards, CardBuilder.create("101557")
                 .name("React with Conviction")
                 .type("Conviction")
-                .gameAction(GameActionDefinitionBuilder.create()
+                .gameAction(convictionAttachAction("101557", "Put React with Conviction on Imbued"))
+                .providedGameAction(GameActionDefinitionBuilder.create("101557:cancel")
+                        .name("React with Conviction: Burn to Cancel")
                         .use()
                         .assignable(isImbued())
-                        .usable(isReady())));
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.attachedToId().map(subject.id()::equals).orElse(false)
+                                && game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                                && hasPriority().test(game, subject)
+                                && isReactWithConvictionCancelTarget(game, subject))
+                        .evaluate((game, av) -> {
+                            av.provider().ifPresent(p -> StandardGameActions.burnPermanentToAshHeap(game, p));
+                            av.cancelParent();
+                            game.reconcile();
+                        })));
 
         add(cards, CardBuilder.create("101566")
                 .name("Recalled to the Founder")
@@ -354,10 +386,49 @@ final class StandardCardsEventsAndOthers {
         add(cards, CardBuilder.create("101705")
                 .name("Second Sight")
                 .type("Conviction")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .use()
+                .gameAction(convictionAttachAction("101705", "Put Second Sight on Imbued"))
+                .providedGameAction(GameActionDefinitionBuilder.create("101705:intercept")
+                        .name("Second Sight: Burn for +1 Intercept")
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Second Sight"))
                         .assignable(isImbued())
-                        .usable(isReady())));
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.attachedToId().map(subject.id()::equals).orElse(false)
+                                && isReady().test(game, subject)
+                                && !subject.isUsedInAction("101705")
+                                && game.view().currentAction()
+                                        .flatMap(a -> a.actingMinion())
+                                        .map(actor -> !isImbued().test(game, actor))
+                                        .orElse(false)
+                                && canGainIntercept().test(game, subject))
+                        .evaluate((game, av) -> {
+                            av.subject().ifPresent(s -> s.markUsedInAction("101705"));
+                            av.provider().ifPresent(p -> StandardGameActions.burnPermanentToAshHeap(game, p));
+                            game.reconcile();
+                        }))
+                .providedGameAction(GameActionDefinitionBuilder.create("101705:stealth")
+                        .name("Second Sight: Burn for -1 Monster Intercept")
+                        .modifier(ActionEffectDefinition.modifier()
+                                .conditionalDelta(Attributes.INTERCEPT, -1, "-1 intercept for monsters (Second Sight)",
+                                        (game, action, eff) -> action.blockingMinion()
+                                                .map(m -> !isImbued().test(game, m))
+                                                .orElse(false)))
+                        .assignable(isImbued())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.attachedToId().map(subject.id()::equals).orElse(false)
+                                && !subject.isUsedInAction("101705")
+                                && isActingMinion().test(game, subject))
+                        .evaluate((game, av) -> {
+                            av.subject().ifPresent(s -> s.markUsedInAction("101705"));
+                            av.provider().ifPresent(p -> StandardGameActions.burnPermanentToAshHeap(game, p));
+                            game.reconcile();
+                        })));
 
         add(cards, CardBuilder.create("101752")
                 .name("Shame")
@@ -373,10 +444,52 @@ final class StandardCardsEventsAndOthers {
         add(cards, CardBuilder.create("101886")
                 .name("Strike with Conviction")
                 .type("Conviction")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .use()
+                .gameAction(convictionAttachAction("101886", "Put Strike with Conviction on Imbued"))
+                .providedGameAction(GameActionDefinitionBuilder.create("101886:combat")
+                        .name("Strike with Conviction: Burn for +1 Strike Damage")
+                        .combat(CombatEffectDefinition.builder("101886:combat")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        "101886:hand_bonus", 1, DamageType.NORMAL, false, false, false))
+                                .build())
                         .assignable(isImbued())
-                        .usable(isReady())));
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.attachedToId().map(subject.id()::equals).orElse(false)
+                                && game.view().currentCombat()
+                                        .filter(c -> c.isCombatant(subject.id()))
+                                        .map(c -> game.getView(c.opposingMinionId(subject.id())))
+                                        .map(opp -> !isImbued().test(game, opp))
+                                        .orElse(false))
+                        .evaluate((game, av) -> {
+                            av.provider().ifPresent(p -> StandardGameActions.burnPermanentToAshHeap(game, p));
+                            game.reconcile();
+                        }))
+                .providedGameAction(GameActionDefinitionBuilder.create("101886:bleed")
+                        .name("Strike with Conviction: Bleed at +1")
+                        .action(ActionDefinition.builder("101886:bleed")
+                                .bleed(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    action.sourceCard().ifPresent(
+                                            card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                                    StandardGameActions.resolveBleedAction(game, action);
+                                    game.reconcile();
+                                }))
+                        .assignable(isImbued())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.attachedToId().map(subject.id()::equals).orElse(false)
+                                && inPhase(Phase.MINION).test(game, subject)
+                                && isActivePlayer().test(game, subject)
+                                && isReadyAndUnlocked().test(game, subject)
+                                && game.view().currentAction().isEmpty()
+                                && game.view().currentCombat().isEmpty())));
 
         add(cards, CardBuilder.create("101908")
                 .name("Surge")
@@ -509,6 +622,79 @@ final class StandardCardsEventsAndOthers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .event()
                         .assignable(isPlayer())));
+    }
+
+    private static final Set<String> REACT_WITH_CONVICTION_DISCIPLINES = Set.of(
+            Disciplines.CHIMERSTRY,
+            Disciplines.DEMENTATION,
+            Disciplines.DOMINATE,
+            Disciplines.PRESENCE,
+            Disciplines.SERPENTIS);
+
+    private static GameActionDefinitionBuilder convictionAttachAction(String id, String name) {
+        return GameActionDefinitionBuilder.create(id)
+                .name(name)
+                .use()
+                .assignable(isImbued())
+                .usable(StandardGameActions.handProviderUsable())
+                .usable(allOf(
+                        inPhase(Phase.INFLUENCE),
+                        isActivePlayer(),
+                        isReady()))
+                .evaluate((game, av) -> {
+                    View host = av.subject().orElse(null);
+                    View card = av.provider().orElse(null);
+                    if (host == null || card == null) {
+                        return;
+                    }
+                    card.moveTo(Region.IN_PLAY);
+                    host.attachView(card);
+                    game.reconcile();
+                    game.view().appendActionLogDetail(
+                            av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            card.optionalCard().map(Card::name).orElse("Conviction")
+                                    + " placed on " + host.optionalCard().map(Card::name).orElse("Imbued"));
+                });
+    }
+
+    private static boolean isReactWithConvictionCancelTarget(Game game, View imbued) {
+        GameActionView parent = game.view().currentGameAction().orElse(null);
+        if (parent == null) {
+            return false;
+        }
+        Card parentCard = parent.provider()
+                .flatMap(View::optionalCard)
+                .or(() -> parent.subject().flatMap(View::optionalCard))
+                .or(() -> parent.definition().cardId().map(game.cards()::byId))
+                .orElse(null);
+        boolean targetsImbued = parent.optionalId(Attributes.TARGET_MINION).map(imbued.id()::equals).orElse(false)
+                || parent.optionalId(Attributes.TARGET).map(imbued.id()::equals).orElse(false);
+        if (targetsImbued && parentCard != null && hasMindControlDiscipline(parentCard)
+                && (parent.actionType() == GameActionType.ACTION || parent.actionType() == GameActionType.REFERENDUM)) {
+            return true;
+        }
+        if (parent.actionType() == GameActionType.COMBAT && parentCard != null && hasMindControlDiscipline(parentCard)) {
+            boolean fromOpponent = game.view().currentCombat()
+                    .filter(c -> c.isCombatant(imbued.id()))
+                    .map(c -> c.opposingMinionId(imbued.id()))
+                    .map(oppId -> parent.subject().map(s -> oppId.equals(s.id())).orElse(false))
+                    .orElse(false);
+            if (fromOpponent) {
+                return true;
+            }
+        }
+        return targetsImbued && parentCard != null
+                && parent.definition().name() != null
+                && parent.definition().name().toLowerCase(Locale.ROOT).contains("steal");
+    }
+
+    private static boolean hasMindControlDiscipline(Card card) {
+        for (String disc : REACT_WITH_CONVICTION_DISCIPLINES) {
+            if (card.get(disc) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void add(Map<String, Card> cards, CardBuilder builder) {

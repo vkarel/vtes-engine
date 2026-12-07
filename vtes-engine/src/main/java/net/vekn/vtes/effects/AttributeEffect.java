@@ -167,6 +167,16 @@ public interface AttributeEffect {
             }
 
             @Override
+            public Value<String> alter(View host, Value<String> current) {
+                return delegate.alter(host, current);
+            }
+
+            @Override
+            public Value<String> alter(View provider, View host, Value<String> current) {
+                return delegate.alter(provider, host, current);
+            }
+
+            @Override
             public String attribute() {
                 return delegate.attribute();
             }

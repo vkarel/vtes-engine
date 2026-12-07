@@ -277,7 +277,12 @@ public final class CardRequirements {
                 return DisciplineLevel.INFERIOR;
             }
         }
-        return subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value();
+        DisciplineLevel base = subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value();
+        if (base == DisciplineLevel.INFERIOR
+                && key.equals(subject.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).orElse(null))) {
+            return DisciplineLevel.SUPERIOR;
+        }
+        return base;
     }
 
     /**
@@ -496,7 +501,8 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
-                && effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE;
+                && (effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE
+                        || hasInfernalFamiliar(subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, false)));
     }
 
@@ -587,7 +593,7 @@ public final class CardRequirements {
                     return true;
                 }
             }
-            return false;
+            return !superiorOnly && hasInfernalFamiliar(subject);
         };
     }
 
@@ -598,14 +604,25 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
+            int missing = 0;
             for (String key : keys) {
                 if (!meetsDisciplineLevel(effectiveDisciplineLevel(subject, key),
                         superiorOnly)) {
-                    return false;
+                    missing++;
                 }
             }
-            return true;
+            if (missing == 0) {
+                return true;
+            }
+            return !superiorOnly && missing == 1 && hasInfernalFamiliar(subject);
         };
+    }
+
+    private static boolean hasInfernalFamiliar(View subject) {
+        return subject.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "100978".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     private static boolean meetsDisciplineLevel(DisciplineLevel level, boolean superiorOnly) {
@@ -1294,8 +1311,7 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> canPayConviction(int cost) {
         return (game, subject) -> subject != null
-                && Math.max(subject.optionalInteger("conviction", 0),
-                        subject.optionalInteger(Attributes.BLOOD, 0)) >= cost;
+                && net.vekn.vtes.effects.StandardGameActions.convictionCount(subject) >= cost;
     }
 
     /**

@@ -18,6 +18,7 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.PressGrant;
+import net.vekn.vtes.effects.RetainerWave25Factories;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.enums.ActionKind;
@@ -438,15 +439,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                 .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100286")
-                                .name("Camarilla Vitae Slave")
-                                .type("Retainer")
-                                .clan("Lasombra")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Lasombra"))
-                                                .usable(readyWithBlood(2))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.camarillaVitaeSlave("100286"));
 
                 StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100298")
                                 .name("Carlton Van Wyk")
@@ -462,14 +455,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                 .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100331")
-                                .name("Charigger, The Axe")
-                                .type("Retainer")
-                                .clan("Giovanni")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Giovanni"))
-                                                .usable(isReadyAndUnlocked())));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.chariggerTheAxe("100331"));
 
                 StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100335")
                                 .name("Charnas the Imp")
@@ -942,15 +928,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                                                 .orElse(null))
                                                                 && !provider.isUsedInCombat("102317:press"))));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100593")
-                                .name("Duma Rafiki")
-                                .type("Retainer")
-                                .clan("Akunanse")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Akunanse"))
-                                                .usable(readyWithBlood(1))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.dumaRafiki("100593"));
 
                 StandardCardsAlliesAndRetainers.add(cards, AllyRetainerFactories.ectuOperative("102237"));
 
@@ -1137,15 +1115,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                 .evaluate((game, av) -> av.provider()
                                                                 .ifPresent(fiorella -> fiorella.set(Attributes.LOCKED, true)))));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100776")
-                                .name("Fortune Teller")
-                                .type("Retainer")
-                                .clan("Ravnos")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Ravnos"))
-                                                .usable(readyWithBlood(1))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.fortuneTeller("100776"));
 
                 StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("102324")
                                 .name("Freakish Conglomeration")
@@ -1203,30 +1173,11 @@ final class StandardCardsAlliesAndRetainersPart1 {
 
                 StandardCardsAlliesAndRetainers.add(cards, AllyRetainerFactories.gargoyleSlave("100808"));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100817")
-                                .name("Ghoul Escort")
-                                .type("Retainer")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isVampire())
-                                                .usable(isReadyAndUnlocked())));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.ghoulEscort("100817"));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100818")
-                                .name("Ghoul Messenger")
-                                .type("Retainer")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfSect(Sect.LAIBON))
-                                                .usable(isReadyAndUnlocked())));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.ghoulMessenger("100818"));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100819")
-                                .name("Ghoul Retainer")
-                                .type("Retainer")
-                                .poolCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(isMinion())
-                                                .usable(readyWithPool(2))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.ghoulRetainer("100819"));
 
                 StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100821")
                                 .name("Ghouled Street Thug")
@@ -1624,25 +1575,11 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                         game.reconcile();
                                                 }))));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100956")
-                                .name("Ilomba")
-                                .type("Retainer")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfSect(Sect.LAIBON))
-                                                .usable(isReadyAndUnlocked())));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.ilomba("100956"));
 
                 StandardCardsAlliesAndRetainers.add(cards, AllyRetainerFactories.impundulu("100966"));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100978")
-                                .name("Infernal Familiar")
-                                .type("Retainer")
-                                .disciplines("tha")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("tha"))
-                                                .usable(readyWithBlood(2))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.infernalFamiliar("100978"));
 
                 StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("100981")
                                 .name("Infernal Servitor")
@@ -1750,19 +1687,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                 .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("101182")
-                                .name("Masquer")
-                                .type("Retainer")
-                                .disciplines("nec")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("nec"))
-                                                .usable(readyWithBlood(1)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("nec"))
-                                                .usable(readyWithBlood(1))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.masquer("101182"));
 
                 StandardCardsAlliesAndRetainers.add(cards, AllyRetainerFactories.mehemetAhlIBatin("101194"));
 
@@ -1893,15 +1818,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                 .usable(readyWithPool(1))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("101264")
-                                .name("Nar-Sheptha")
-                                .type("Retainer")
-                                .clan("Banu Haqim")
-                                .poolCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Banu Haqim"))
-                                                .usable(readyWithPool(1))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.narSheptha("101264"));
 
                 StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("101270")
                                 .name("Neighborhood Watch Commander")
@@ -2078,15 +1995,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                 .usable(readyWithPool(2))
                                                 .usable(StandardGameActions.handProviderUsable())));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("101484")
-                                .name("Priestess of Sekhmet")
-                                .type("Retainer")
-                                .clan("Ministry")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Ministry"))
-                                                .usable(readyWithBlood(1))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.priestessOfSekhmet("101484"));
 
                 StandardCardsAlliesAndRetainers.add(cards, AllyRetainerFactories.procurer("101491"));
 
@@ -2214,19 +2123,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                 .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.handProviderUsable())));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("101576")
-                                .name("Redcap Wilder")
-                                .type("Retainer")
-                                .disciplines("myt")
-                                .bloodCost(2)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWith("myt"))
-                                                .usable(readyWithBlood(2)))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireWithSuperior("myt"))
-                                                .usable(readyWithBlood(2))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.redcapWilder("101576"));
 
                 StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("101600")
                                 .name("Remnant of the Endless Storm")

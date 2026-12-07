@@ -143,7 +143,7 @@ class StandardCardsTest {
             "102381, 2", // Hálito Negro: [obl] or [tha], [OBL] or [THA]
             "100575, 3", // Donate: modifier/reaction/combat
             "100395, 3", // Concordance: [ser], [dai]+infernal, [DAI]+infernal
-            "100878, 5", // Hall of Hades' Court
+            "100878, 4", // Hall of Hades' Court: [dom], [tem] cancel, [TEM] mod/react multiplier
             "100022, 3", // Adhocracy: ani / chi / pot
             "102247, 7"  // Break the Bonds: 3 singles + 3 pairs + 1 triple
     })
@@ -326,8 +326,9 @@ class StandardCardsTest {
         modAction.set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
         modAction.set(Attributes.IMPULSE_PLAYER, alice.id());
         gameView.setWindow(GameWindow.ACTION_DECLARATION);
-        assertThat(hallOfHades.isUsable(game, fx.princeMinion)).isTrue();
-        assertThat(cardActionDefs.byId("100878_4").isUsable(game, fx.princeMinion)).isFalse();
+        // Hall of Hades' Court [dom] is only usable during polling of a political action (not on a bleed)
+        assertThat(hallOfHades.isUsable(game, fx.princeMinion)).isFalse();
+        assertThat(cardActionDefs.byId("100878:multiplier_mod").isUsable(game, fx.princeMinion)).isFalse();
         gameView.clearCurrentAction();
         game.removeEntity(modAction.id());
         gameView.setWindow(GameWindow.MINION_PHASE_ACTION);

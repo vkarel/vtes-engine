@@ -8,14 +8,14 @@
 ## Game Engine
 - [x] Populate crypt card trait markers (`blackHand`, `seraph`, `infernal`, `redList`, `sterile`) across `StandardCardsVampires*.java` so the 70+ trait-gated library cards work on standard vampires (see [requirements_roadmap.md](requirements_roadmap.md))
 - [x] Implement Burn Option unlock-phase mechanics (51 cards, including trait-gated Masters) and *"usable by a vampire being burned"* reactions (`Ashes to Ashes`, `Orgy of Blood`, `Consume the Dead`, `Ritual of the Bitter Rose`)
-- [ ] Implement Imbued Conviction play-time cost deduction (unlocks `Power` and `Conviction` library cards)
+- [x] Implement Imbued Conviction play-time cost deduction (unlocks `Power` and `Conviction` library cards)
 - [x] Refactor & cleanup per [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md): decompose `View.java` (`AttributeEffectPipeline`, `GameActionAssigner`), clean up `PlayerView` & enum/attribute naming (`Title`, `Clan`, `Attributes.ROUND`), and trim dead stubs (`CardBuilder.with*`, `.window(...)`)
 
 ## Card Pool
-- [ ] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)
-- [ ] Finish remaining `Retainer` (15 stubs), `Action Modifier/Combat` (10 stubs), and `Action Modifier/Reaction` (15 stubs) cards
-- [ ] Complete near-ready classic precon sets to 100%: `KSU` (2 left), `SP` (6 left), `BH` (8 left), `CE` (11 left), `LoB` (13 left), `Third` (15 left), `SW` (16 left), `KoT` (16 left)
-- [ ] Implement remaining library waves: `Action Modifier` (78 stubs), `Equipment` (84 stubs), `Master` (147 stubs), `Action` (204 stubs), `Ally` special abilities (73 partial), `Event` (40 stubs), `Power` (14 stubs), `Conviction` (3 stubs)
+- [x] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)
+- [x] Finish remaining `Retainer` (15 stubs), `Action Modifier/Combat` (9 stubs), and `Action Modifier/Reaction` (15 stubs) cards
+- [ ] Complete near-ready classic precon sets to 100%: `KSU` (1 left), `SP` (6 left), `BH` (8 left), `LoB` (8 left), `CE` (11 left), `Third` (15 left), `SW` (15 left), `KoT` (16 left)
+- [ ] Implement remaining library waves: `Action Modifier` (78 stubs), `Equipment` (84 stubs), `Master` (147 stubs), `Action` (204 stubs), `Ally` special abilities (73 partial), `Event` (40 stubs), `Power` (14 stubs) (`Conviction` complete: 3/3)
 - [ ] Implement remaining crypt special abilities (770 base-only vampires/imbued)
 
 ## Operations & Deployment

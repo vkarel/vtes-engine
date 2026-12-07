@@ -987,6 +987,11 @@ public final class StandardGameActions {
      */
     public static final String CURSED_ABATTOIR_BLEED = "102313:bleed";
     /**
+     * Standard game action identifier for burning blood to gain votes during {@code Mob Rule} ({@code 101230}).
+     */
+    public static final String MOB_RULE_BURN_BLOOD = "101230:burn_blood";
+
+    /**
      * Provided game action ID for {@code Fleshforge Chamber} (store Ghoul
      * ally/retainer from hand).
      */
@@ -2474,6 +2479,12 @@ public final class StandardGameActions {
                 && !hasClan("Tremere").test(game, target)) {
             gainBloodCapped(target, 1);
         }
+        if (actor != null && target != null
+                && target.optionalInteger(Attributes.CLOT_COUNTERS, 0) > 0
+                && actor.integerValue(Attributes.CAPACITY, 0).value()
+                        > target.integerValue(Attributes.CAPACITY, 0).value()) {
+            target.set(Attributes.CLOT_COUNTERS, 0);
+        }
         if (game != null && target != null) {
             String targetName = target.optionalCard().map(Card::name).orElse("Vampire");
             game.view().appendCurrentActionLogDetail(targetName + " rescued to ready");
@@ -2665,7 +2676,21 @@ public final class StandardGameActions {
         return ReferendumDefinition.builder(BLOOD_HUNT_REFERENDUM)
                 .resolvePassed((game, referendum) -> referendum.targetMinion()
                         .filter(View::isInPlay)
-                        .ifPresent(diablerist -> diablerist.burn(Region.ASH_HEAP)))
+                        .ifPresent(diablerist -> {
+                            boolean deferForLayLow = hasSect(Sect.ANARCH).test(game, diablerist)
+                                    && diablerist.optionalInteger(Attributes.BLOOD, 0) >= 1
+                                    && diablerist.optionalId(Attributes.CONTROLLER)
+                                            .map(ctrlId -> resolvePlayerView(game, ctrlId))
+                                            .filter(p -> p != null && !p.isOusted())
+                                            .map(p -> p.hand().stream().anyMatch(
+                                                    c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null))))
+                                            .orElse(false);
+                            if (deferForLayLow) {
+                                referendum.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
+                            } else {
+                                diablerist.burn(Region.ASH_HEAP);
+                            }
+                        }))
                 .build();
     }
 
@@ -2734,11 +2759,21 @@ public final class StandardGameActions {
         if (game == null || diablerist == null || victim == null) {
             return;
         }
+        ActionView activeAction = game.view().currentAction().orElse(null);
+        if (activeAction != null && activeAction.optionalBoolean(Attributes.DIABLERIE_CANCELED, false)) {
+            return;
+        }
         if (victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
                 || hasHostageCounters(victim)) {
             return;
         }
         executeDiablerieCore(game, diablerist, victim, true);
+        if (activeAction != null
+                && activeAction.optionalBoolean(Attributes.BURN_DIABLERIST_ON_SUCCESS, false)
+                && diablerist.isInPlay()) {
+            burnPermanentToAshHeap(game, diablerist);
+            game.reconcile();
+        }
     }
 
     private static void executeDiablerieCore(Game game, View diablerist, View victim, boolean startBloodHuntNow) {
@@ -2777,6 +2812,28 @@ public final class StandardGameActions {
                 game.checkContest(attached);
             }
         }
+        UUID victimPrevCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
+        int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
+        game.view().currentAction().ifPresent(activeAction -> {
+            activeAction.set(Attributes.BURNED_MINION_ID, victim.id());
+            if (victimPrevCtrlId != null) {
+                activeAction.set(Attributes.BURNED_MINION_CONTROLLER, victimPrevCtrlId);
+            }
+            activeAction.set(Attributes.BURNED_MINION_CAPACITY, victimCapacity);
+            activeAction.set(Attributes.BURNED_MINION_IS_VAMPIRE, true);
+            activeAction.set(Attributes.BURNED_BY_MINION, diablerist.id());
+            activeAction.set(Attributes.DIABLERIZED_CAPACITY, victimCapacity);
+        });
+        game.view().currentCombat().ifPresent(activeCombat -> {
+            activeCombat.set(Attributes.BURNED_MINION_ID, victim.id());
+            if (victimPrevCtrlId != null) {
+                activeCombat.set(Attributes.BURNED_MINION_CONTROLLER, victimPrevCtrlId);
+            }
+            activeCombat.set(Attributes.BURNED_MINION_CAPACITY, victimCapacity);
+            activeCombat.set(Attributes.BURNED_MINION_IS_VAMPIRE, true);
+            activeCombat.set(Attributes.BURNED_BY_MINION, diablerist.id());
+            activeCombat.set(Attributes.DIABLERIZED_CAPACITY, victimCapacity);
+        });
         victim.burn(Region.ASH_HEAP);
         String diableristName = diablerist.optionalCard().map(Card::name).orElse("Vampire");
         String victimName = victim.optionalCard().map(Card::name).orElse("Vampire");
@@ -5544,6 +5601,80 @@ public final class StandardGameActions {
     }
 
     /**
+     * Returns the total conviction available on an Imbued minion, summing explicit
+     * {@link Attributes#CONVICTION} counters and attached in-play {@code Conviction} cards.
+     *
+     * @param minion the minion view to inspect, may be {@code null}
+     * @return non-negative conviction count
+     */
+    public static int convictionCount(View minion) {
+        if (minion == null) {
+            return 0;
+        }
+        int counters = Math.max(0, minion.optionalInteger(Attributes.CONVICTION, 0));
+        int attachedConvictions = (int) minion.attachedViews().stream()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.optionalCard()
+                        .map(c -> "Conviction".equals(c.get(Card.TYPE)))
+                        .orElse(false))
+                .count();
+        return counters + attachedConvictions;
+    }
+
+    /**
+     * Adds {@code amount} conviction counters to an Imbued minion.
+     *
+     * @param minion the Imbued minion, may be {@code null}
+     * @param amount positive number of conviction counters to add
+     */
+    public static void addConviction(View minion, int amount) {
+        if (minion == null || amount <= 0) {
+            return;
+        }
+        int current = Math.max(0, minion.optionalInteger(Attributes.CONVICTION, 0));
+        minion.set(Attributes.CONVICTION, current + amount);
+    }
+
+    /**
+     * Deducts {@code amount} conviction from an Imbued minion, spending explicit
+     * {@link Attributes#CONVICTION} counters first and burning attached in-play
+     * {@code Conviction} cards to the ash heap for any remaining cost.
+     *
+     * @param minion the Imbued minion paying conviction, may be {@code null}
+     * @param amount positive conviction cost to pay
+     */
+    public static void payConviction(View minion, int amount) {
+        if (minion == null || amount <= 0) {
+            return;
+        }
+        int remaining = amount;
+        int currentCounters = Math.max(0, minion.optionalInteger(Attributes.CONVICTION, 0));
+        if (currentCounters > 0) {
+            int spentFromCounters = Math.min(currentCounters, remaining);
+            minion.set(Attributes.CONVICTION, currentCounters - spentFromCounters);
+            remaining -= spentFromCounters;
+        }
+        if (remaining > 0) {
+            List<View> attachedConvictions = minion.attachedViews().stream()
+                    .filter(v -> v.isInPlay() && !v.isContested())
+                    .filter(v -> v.optionalCard()
+                            .map(c -> "Conviction".equals(c.get(Card.TYPE)))
+                            .orElse(false))
+                    .toList();
+            for (View conv : attachedConvictions) {
+                if (remaining <= 0) {
+                    break;
+                }
+                burnPermanentToAshHeap(minion.game(), conv);
+                remaining--;
+            }
+            if (minion.game() != null) {
+                minion.game().reconcile();
+            }
+        }
+    }
+
+    /**
      * Deducts {@code amount} blood counters from the {@code actionView}'s subject
      * minion.
      *
@@ -6754,9 +6885,45 @@ public final class StandardGameActions {
                 CombatContinuationActions.showOfForceStrengthInf(),
                 CombatContinuationActions.showOfForceStrengthSup(),
                 CombatContinuationActions.anarchFreePressHunt(),
+                mobRuleBurnBloodAction(),
                 rutorsHandDecision()));
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
+    }
+
+    private static GameActionDefinition mobRuleBurnBloodAction() {
+        return GameActionDefinitionBuilder.create(MOB_RULE_BURN_BLOOD)
+                .name("Mob Rule: Burn Blood for Votes")
+                .use()
+                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .min(1)
+                        .max(av -> av.subject().map(s -> Math.max(1, s.optionalInteger(Attributes.BLOOD, 0))).orElse(1))
+                        .build())
+                .assignable(allOf(isVampire(), CardRequirements.hasMinCapacity(5)))
+                .usable(allOf(
+                        isReady(),
+                        canPayBlood(1),
+                        (game, subject) -> game != null && game.view().currentReferendum()
+                                .filter(ref -> ref.state() == ReferendumState.POLLING)
+                                .filter(ref -> ref.optionalBoolean(Attributes.MOB_RULE_ACTIVE, false))
+                                .isPresent()))
+                .evaluate((game, av) -> {
+                    View subject = av.subject().orElse(null);
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    int amount = av.optionalInteger(Attributes.AMOUNT, 0);
+                    if (subject == null || ref == null || amount <= 0) {
+                        return;
+                    }
+                    int actual = Math.min(amount, subject.optionalInteger(Attributes.BLOOD, 0));
+                    if (actual <= 0) {
+                        return;
+                    }
+                    payBlood(subject, actual);
+                    int cap = subject.integerValue(Attributes.CAPACITY, 0).value();
+                    int votesPerBlood = cap > 7 ? 2 : 1;
+                    ref.addMinionBonusVotes(subject.id(), actual * votesPerBlood);
+                })
+                .build();
     }
 
     private static GameActionDefinition payCostDefinition() {

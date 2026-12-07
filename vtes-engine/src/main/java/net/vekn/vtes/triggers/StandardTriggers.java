@@ -171,6 +171,33 @@ public final class StandardTriggers {
                                     .toList()
                                     .forEach(card -> card.set(Attributes.PUPPET_MASTER_ARMED, true));
                             StandardGameActions.returnTemporaryControlMinions(game);
+                            // Blade Clot (100174): a minion with clot counters goes to torpor (or burns if ally)
+                            game.views()
+                                    .filter(v -> v.isInPlay()
+                                            && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalInteger(Attributes.CLOT_COUNTERS, 0) > 0)
+                                    .toList()
+                                    .forEach(v -> {
+                                        if (net.vekn.vtes.cards.CardRequirements.isVampire().test(game, v)) {
+                                            if (v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class,
+                                                    null) == net.vekn.vtes.enums.Region.READY) {
+                                                v.moveTo(net.vekn.vtes.enums.Region.TORPOR);
+                                            }
+                                        } else {
+                                            v.burn(net.vekn.vtes.enums.Region.ASH_HEAP);
+                                        }
+                                    });
+                            game.views()
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> v.optionalInteger(Attributes.LAST_BLOOD_GAINED, 0) > 0
+                                            || v.optionalInteger(Attributes.EXTRA_BLEED_ACTIONS_THIS_TURN, 0) > 0
+                                            || v.optionalId(Attributes.PROVISION_SILSILA_CONTRACT_CARD).isPresent())
+                                    .toList()
+                                    .forEach(v -> {
+                                        v.set(Attributes.LAST_BLOOD_GAINED, (String) null);
+                                        v.set(Attributes.EXTRA_BLEED_ACTIONS_THIS_TURN, (String) null);
+                                        v.set(Attributes.PROVISION_SILSILA_CONTRACT_CARD, (String) null);
+                                    });
                             game.views()
                                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> v.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).isPresent())

@@ -1139,9 +1139,19 @@ public class ActionView extends View {
                                         .integerValue(Attributes.CAPACITY, 0).value()))
                 .map(ignored -> -1)
                 .orElse(0);
+        int priestessPenalty = actionKind() == ActionKind.BLEED
+                && CardRequirements.isVampire().test(game(), blockerView)
+                && CardRequirements.hasSect(net.vekn.vtes.enums.Sect.CAMARILLA).test(game(), blockerView)
+                && actingMinion()
+                        .map(actor -> actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                                && !att.isContested()
+                                && "101484".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                        .orElse(false)
+                        ? -1
+                        : 0;
         return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus
                 + fiendishTonguePenalty + blockerCardIntercept + guardianAngelBonus
-                + stolenPoliceCruiserPenalty);
+                + stolenPoliceCruiserPenalty + priestessPenalty);
     }
 
     /**
@@ -1377,6 +1387,18 @@ public class ActionView extends View {
                                 && !att.isContested()
                                 && "101100".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
                         .orElse(false)) {
+            return true;
+        }
+        if (actingMinion().map(actor -> net.vekn.vtes.effects.ReactionWave25Factories.oathCountersFrom(
+                candidateMinion, actor.id()) >= 2).orElse(false)) {
+            return true;
+        }
+        if (actingMinion().map(actor -> game().views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> "101058".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .anyMatch(v -> Optional.of(candidateMinion.id()).equals(v.optionalId(Attributes.KINGS_FAVOR_ACTING_VAMPIRE))
+                        && Optional.of(actor.id()).equals(v.optionalId(Attributes.KINGS_FAVOR_BENEFICIARY))))
+                .orElse(false)) {
             return true;
         }
         for (ActionEffectView effectView : attachedEffects()) {
@@ -1807,6 +1829,10 @@ public class ActionView extends View {
                 && !canMinionPayBlockAttemptCost(minion, "BLOOD_OR_LIFE:1")) {
             return false;
         }
+        if (requiresRedcapWilderBlockCost(minion)
+                && !canMinionPayBlockAttemptCost(minion, "BLOOD:1")) {
+            return false;
+        }
         if (isParijatBlockCostActive() && minion != null) {
             PlayerView ctrl = game().getView(minion.controllerId(), PlayerView.class);
             if (ctrl.library().isEmpty()) {
@@ -1830,6 +1856,19 @@ public class ActionView extends View {
         }
         return "201662".equals(actorCardId)
                 && StandardGameActions.corruptionCounters(minion, actingPlayerId()) >= 1;
+    }
+
+    private boolean requiresRedcapWilderBlockCost(View minion) {
+        if (minion == null || game() == null
+                || !CardRequirements.isVampire().test(game(), minion)
+                || minion.integerValue(Attributes.CAPACITY, 0).value() >= 7) {
+            return false;
+        }
+        return actingMinion()
+                .map(actor -> actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "101576".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                .orElse(false);
     }
 
     private boolean isParijatBlockCostActive() {
@@ -1888,6 +1927,9 @@ public class ActionView extends View {
         }
         if (requiresPassiveBloodOrLifeBlockCost(minion)) {
             payBlockAttemptCost(minion, "BLOOD_OR_LIFE:1");
+        }
+        if (requiresRedcapWilderBlockCost(minion)) {
+            payBlockAttemptCost(minion, "BLOOD:1");
         }
         if (isParijatBlockCostActive() && minion != null) {
             PlayerView ctrl = game().getView(minion.controllerId(), PlayerView.class);

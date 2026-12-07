@@ -57,17 +57,19 @@ public interface CostModifier {
      * Context passed to {@link CostModifier} and {@link AlternateCostSource}
      * implementations when evaluating effective card cost or affordability.
      *
-     * @param game              current game instance
-     * @param card              static card definition being paid for, may be null
-     * @param sourceCardView    entity view of the card being played, may be null
-     * @param actionType        classification of the game action or card play, may be null
-     * @param payingMinion      minion paying blood cost, may be null
-     * @param payingPlayer      Methuselah paying pool cost (or controlling the paying minion), may be null
-     * @param effectLevel       optional discipline effect level ({@code inferior}/{@code superior}), may be null
-     * @param baseBloodCost     printed blood cost of the card
-     * @param basePoolCost      printed pool cost of the card
-     * @param variableBloodCost additional variable (X) blood cost
-     * @param variablePoolCost  additional variable (X) pool cost
+     * @param game                   current game instance
+     * @param card                   static card definition being paid for, may be null
+     * @param sourceCardView         entity view of the card being played, may be null
+     * @param actionType             classification of the game action or card play, may be null
+     * @param payingMinion           minion paying blood or conviction cost, may be null
+     * @param payingPlayer           Methuselah paying pool cost (or controlling the paying minion), may be null
+     * @param effectLevel            optional discipline effect level ({@code inferior}/{@code superior}), may be null
+     * @param baseBloodCost          printed blood cost of the card
+     * @param basePoolCost           printed pool cost of the card
+     * @param variableBloodCost      additional variable (X) blood cost
+     * @param variablePoolCost       additional variable (X) pool cost
+     * @param baseConvictionCost     printed conviction cost of the card
+     * @param variableConvictionCost additional variable (X) conviction cost
      */
     record CostContext(
             Game game,
@@ -80,7 +82,40 @@ public interface CostModifier {
             int baseBloodCost,
             int basePoolCost,
             int variableBloodCost,
-            int variablePoolCost) {
+            int variablePoolCost,
+            int baseConvictionCost,
+            int variableConvictionCost) {
+
+        /**
+         * Creates a blood/pool cost context with zero conviction cost.
+         *
+         * @param game              current game instance
+         * @param card              static card definition being paid for, may be null
+         * @param sourceCardView    entity view of the card being played, may be null
+         * @param actionType        classification of the game action or card play, may be null
+         * @param payingMinion      minion paying blood cost, may be null
+         * @param payingPlayer      Methuselah paying pool cost, may be null
+         * @param effectLevel       optional discipline effect level, may be null
+         * @param baseBloodCost     printed blood cost of the card
+         * @param basePoolCost      printed pool cost of the card
+         * @param variableBloodCost additional variable blood cost
+         * @param variablePoolCost  additional variable pool cost
+         */
+        public CostContext(
+                Game game,
+                Card card,
+                View sourceCardView,
+                GameActionType actionType,
+                View payingMinion,
+                PlayerView payingPlayer,
+                String effectLevel,
+                int baseBloodCost,
+                int basePoolCost,
+                int variableBloodCost,
+                int variablePoolCost) {
+            this(game, card, sourceCardView, actionType, payingMinion, payingPlayer, effectLevel,
+                    baseBloodCost, basePoolCost, variableBloodCost, variablePoolCost, 0, 0);
+        }
     }
 
     /**

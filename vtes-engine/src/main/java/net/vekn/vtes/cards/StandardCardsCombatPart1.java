@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import net.vekn.vtes.effects.CombatWave15Factories;
 import net.vekn.vtes.effects.CombatWave19Factories;
 import net.vekn.vtes.effects.CombatWave23Factories;
+import net.vekn.vtes.effects.CombatWave25Factories;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatCardFactories;
@@ -1114,13 +1115,7 @@ final class StandardCardsCombatPart1 {
                         .assignable(vampireWithSuperior("pro"))
                         .usable(canPayBlood(1))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100358")
-                .name("Cleave")
-                .type("Combat")
-                .disciplines("ven")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("ven"))));
+        StandardCardsCombat.add(cards, CombatWave25Factories.cleave("100358"));
 
         StandardCardsCombat.add(cards, CombatWave19Factories.clockwerx("100363"));
         StandardCardsCombat.add(cards, CombatCardFactories.coagulateBlood("100368"));
@@ -1607,13 +1602,7 @@ final class StandardCardsCombatPart1 {
 
         StandardCardsCombat.add(cards, CombatWave15Factories.eruptionOfVitae("100659"));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100674")
-                .name("Expiate")
-                .type("Combat")
-                .disciplines("mar")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("mar"))));
+        StandardCardsCombat.add(cards, CombatWave25Factories.expiate("100674"));
     }
 
     private static void registerPart4(Map<String, Card> cards) {
@@ -2108,15 +2097,7 @@ final class StandardCardsCombatPart1 {
 
         StandardCardsCombat.add(cards, CombatWave23Factories.imposingPhantasm("100962"));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("100963")
-                .name("Imprison")
-                .type("Combat")
-                .disciplines("jud")
-                .convictionCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("jud"))
-                        .usable(canPayConviction(2))));
+        StandardCardsCombat.add(cards, CombatWave25Factories.imprison("100963"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100965")
                 .name("Improvised Tactics")
@@ -2205,15 +2186,7 @@ final class StandardCardsCombatPart1 {
         StandardCardsCombat.add(cards, CombatWave23Factories.infection("100977"));
 
         StandardCardsCombat.add(cards, CombatWave19Factories.infernalPursuit("100980"));
-        StandardCardsCombat.add(cards, CardBuilder.create("100982")
-                .name("Inflict")
-                .type("Combat")
-                .disciplines("mar")
-                .convictionCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("mar"))
-                        .usable(canPayConviction(1))));
+        StandardCardsCombat.add(cards, CombatWave25Factories.inflict("100982"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100986")
                 .name("Inner Essence")

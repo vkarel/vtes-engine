@@ -18,6 +18,7 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
 import net.vekn.vtes.effects.NumberRangeArgument;
 import net.vekn.vtes.effects.PressGrant;
+import net.vekn.vtes.effects.RetainerWave25Factories;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.enums.ActionKind;
@@ -488,15 +489,7 @@ final class StandardCardsAlliesAndRetainersPart2 {
                                                         game.reconcile();
                                                 }))));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("101853")
-                                .name("Spiritual Protector")
-                                .type("Retainer")
-                                .clan("Giovanni")
-                                .bloodCost(3)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfClan("Giovanni"))
-                                                .usable(readyWithBlood(3))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.spiritualProtector("101853"));
 
                 StandardCardsAlliesAndRetainers.add(cards, AllyRetainerFactories.stoneDog("101873"));
 
@@ -504,14 +497,7 @@ final class StandardCardsAlliesAndRetainersPart2 {
 
                 StandardCardsAlliesAndRetainers.add(cards, AllyRetainerFactories.survivalist("101910"));
 
-                StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("101914")
-                                .name("Swarm")
-                                .type("Retainer")
-                                .bloodCost(1)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(vampireOfSect(Sect.LAIBON))
-                                                .usable(readyWithBlood(1))));
+                StandardCardsAlliesAndRetainers.add(cards, RetainerWave25Factories.swarm("101914"));
 
                 StandardCardsAlliesAndRetainers.add(cards, CardBuilder.create("102360")
                                 .name("Szlachta Assistant")

@@ -140,6 +140,19 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 // Non-numeric life value falls through
             }
         }
+        if (Attributes.BLOOD.equals(attribute) && current != null && value != null
+                && isInPlay() && !isContested()
+                && attachedViews.stream().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "101518".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            try {
+                if (Integer.parseInt(value) > Integer.parseInt(current)) {
+                    return;
+                }
+            } catch (NumberFormatException ignored) {
+                // Non-numeric blood value falls through
+            }
+        }
         if (!Objects.equals(current, value)) {
             if (!Attributes.INDEX.equals(attribute)) {
                 game.recordDirtyOrigin(this);
@@ -157,6 +170,17 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     }
                 } catch (NumberFormatException ignored) {
                     // Non-numeric pool values are ignored.
+                }
+            }
+            if (Attributes.BLOOD.equals(attribute) && current != null && value != null && isInPlay()) {
+                try {
+                    int oldBlood = Integer.parseInt(current);
+                    int newBlood = Integer.parseInt(value);
+                    if (newBlood > oldBlood) {
+                        set(Attributes.LAST_BLOOD_GAINED, newBlood - oldBlood);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Non-numeric blood values are ignored.
                 }
             }
         }

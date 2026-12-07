@@ -1000,6 +1000,33 @@ public class CombatView extends View {
         Map<UUID, PendingRegionChange> map = new LinkedHashMap<>(pendingRegionChanges());
         map.put(change.minionId(), change);
         set(Attributes.PENDING_REGION_CHANGES, PendingRegionChange.encodeMap(map));
+        if (change.targetRegion() == Region.ASH_HEAP && isCombatant(change.minionId())) {
+            findViewById(change.minionId()).ifPresent(burned -> {
+                UUID burnerId = opposingMinionId(change.minionId());
+                UUID prevCtrl = burned.optionalId(Attributes.CONTROLLER).orElse(null);
+                int cap = burned.integerValue(Attributes.CAPACITY, 0).value();
+                boolean isVamp = net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), burned);
+                recordBurnedMinionInfo(this, burned.id(), prevCtrl, cap, isVamp, burnerId);
+                parentAction().ifPresent(action -> recordBurnedMinionInfo(
+                        action, burned.id(), prevCtrl, cap, isVamp, burnerId));
+            });
+        }
+    }
+
+    private static void recordBurnedMinionInfo(
+            View targetView, UUID burnedId, UUID prevControllerId, int capacity, boolean isVampire, UUID burnerId) {
+        if (targetView == null || burnedId == null) {
+            return;
+        }
+        targetView.set(Attributes.BURNED_MINION_ID, burnedId);
+        if (prevControllerId != null) {
+            targetView.set(Attributes.BURNED_MINION_CONTROLLER, prevControllerId);
+        }
+        targetView.set(Attributes.BURNED_MINION_CAPACITY, capacity);
+        targetView.set(Attributes.BURNED_MINION_IS_VAMPIRE, isVampire);
+        if (burnerId != null) {
+            targetView.set(Attributes.BURNED_BY_MINION, burnerId);
+        }
     }
 
     /**
@@ -1436,6 +1463,8 @@ public class CombatView extends View {
         set(Attributes.DEFENDING_DAMAGE_INFLICTED_PREV_ROUND, optionalInteger(Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND, 0));
         set(Attributes.ACTING_DAMAGE_INFLICTED_ROUND, 0);
         set(Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND, 0);
+        set(Attributes.HAND_MELEE_DAMAGE_DEALT_BY_ACTING, false);
+        set(Attributes.HAND_MELEE_DAMAGE_DEALT_BY_DEFENDING, false);
         set(Attributes.ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
         set(Attributes.DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
         getEntity().set(Attributes.LAST_MANEUVER_MINION, null);
@@ -3601,11 +3630,24 @@ public class CombatView extends View {
         boolean strikerHasTargetVitals = strikerId != null && attachedEffects().stream()
                 .anyMatch(e -> "101942:aim".equals(e.definition().id())
                         && strikerId.equals(e.subjectId().orElse(null)));
+        boolean dealtHandOrMelee = false;
         for (DamagePacket packet : packets) {
             if (packet.damageType() == DamageType.NORMAL) {
                 normalTotal += packet.remaining();
             } else {
                 aggTotal += packet.remaining();
+            }
+            if (packet.remaining() > 0 && strikerId != null && packet.sourceKind() == DamageSourceKind.MINION) {
+                if (strikerId.equals(packet.sourceEntityId())) {
+                    dealtHandOrMelee = true;
+                } else if (packet.sourceEntityId() != null
+                        && findViewById(packet.sourceEntityId())
+                                .flatMap(View::optionalCard)
+                                .flatMap(Card::weaponDefinition)
+                                .map(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE)
+                                .orElse(false)) {
+                    dealtHandOrMelee = true;
+                }
             }
             if (strikerHasTargetVitals && packet.remaining() > 0
                     && packet.sourceKind() == DamageSourceKind.MINION
@@ -3659,10 +3701,32 @@ public class CombatView extends View {
         if (totalDamage <= 0) {
             return;
         }
+        if (dealtHandOrMelee && strikerId != null && isCombatant(targetId)) {
+            set(isActingMinion(strikerId)
+                    ? Attributes.HAND_MELEE_DAMAGE_DEALT_BY_ACTING
+                    : Attributes.HAND_MELEE_DAMAGE_DEALT_BY_DEFENDING, true);
+        }
 
         if (targetView.type() != EntityType.MINION && !isCombatant(targetId)) {
+            String retainerCardId = targetView.optionalString(Attributes.CARD_ID).orElse(null);
+            boolean immuneNonAgg = targetView.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
+                    || "101182".equals(retainerCardId)
+                    || "101853".equals(retainerCardId);
+            int effectiveRetainerDamage = immuneNonAgg ? aggTotal : totalDamage;
+            if (effectiveRetainerDamage <= 0) {
+                return;
+            }
+            // Ilomba (100956): if Ilomba would burn a life, its host minion burns a blood/life instead (or burns)
+            if ("100956".equals(targetView.optionalString(Attributes.CARD_ID).orElse(null))
+                    && targetView.attachedTo().isPresent()) {
+                View host = targetView.attachedTo().get();
+                if (host.isInPlay()) {
+                    applyIlombaRedirectedLoss(game(), host, effectiveRetainerDamage);
+                    return;
+                }
+            }
             int currentLife = targetView.optionalInteger(Attributes.LIFE, 0);
-            int nextLife = Math.max(0, currentLife - totalDamage);
+            int nextLife = Math.max(0, currentLife - effectiveRetainerDamage);
             targetView.set(Attributes.LIFE, nextLife);
             if (nextLife <= 0) {
                 targetView.burn(Region.ASH_HEAP);
@@ -3828,6 +3892,21 @@ public class CombatView extends View {
         if (isCombatant(vampireId)) {
             recordBloodLostToDamage(vampireId, bloodBurned);
             recordDamageInflicted(vampireId, effectiveNormal + effectiveAgg);
+        }
+    }
+
+    private static void applyIlombaRedirectedLoss(Game game, View host, int amount) {
+        if (game == null || host == null || amount <= 0) {
+            return;
+        }
+        boolean isVamp = net.vekn.vtes.cards.CardRequirements.isVampire().test(game, host);
+        String attr = isVamp ? Attributes.BLOOD : Attributes.LIFE;
+        int cur = host.optionalInteger(attr, 0);
+        if (cur >= amount) {
+            host.set(attr, cur - amount);
+        } else {
+            host.set(attr, 0);
+            host.burn(Region.ASH_HEAP);
         }
     }
 
@@ -4813,12 +4892,25 @@ public class CombatView extends View {
                     .requireNonNull(defendingMinionId, "defendingMinionId is null")
                     .enter();
 
+            UUID resolvedActingMinion = actingMinionId;
+            UUID resolvedDefendingMinion = defendingMinionId;
+            // Nar-Sheptha (101264): while this vampire is in combat, opposing minion is considered the acting minion
+            boolean actingHasNarSheptha = hasInPlayAttachedCard(game, resolvedActingMinion, "101264");
+            boolean defendingHasNarSheptha = hasInPlayAttachedCard(game, resolvedDefendingMinion, "101264");
+            if (actingHasNarSheptha && !defendingHasNarSheptha) {
+                UUID tmp = resolvedActingMinion;
+                resolvedActingMinion = resolvedDefendingMinion;
+                resolvedDefendingMinion = tmp;
+                UUID tmpP = actingPlayerId;
+                actingPlayerId = defendingPlayerId;
+                defendingPlayerId = tmpP;
+            }
             UUID resolvedActingPlayer = actingPlayerId != null
                     ? actingPlayerId
-                    : game.getView(actingMinionId).controllerId();
+                    : game.getView(resolvedActingMinion).controllerId();
             UUID resolvedDefendingPlayer = defendingPlayerId != null
                     ? defendingPlayerId
-                    : game.getView(defendingMinionId).controllerId();
+                    : game.getView(resolvedDefendingMinion).controllerId();
 
             UUID combatId = id != null ? id : UUID.randomUUID();
             Entity.Builder entityBuilder = Entity.builder()
@@ -4826,8 +4918,8 @@ public class CombatView extends View {
                     .type(EntityType.COMBAT)
                     .attribute(Attributes.OWNER, resolvedActingPlayer)
                     .attribute(Attributes.CONTROLLER, resolvedActingPlayer)
-                    .attribute(Attributes.ACTING_MINION, actingMinionId)
-                    .attribute(Attributes.DEFENDING_MINION, defendingMinionId)
+                    .attribute(Attributes.ACTING_MINION, resolvedActingMinion)
+                    .attribute(Attributes.DEFENDING_MINION, resolvedDefendingMinion)
                     .attribute(Attributes.ACTING_PLAYER, resolvedActingPlayer)
                     .attribute(Attributes.DEFENDING_PLAYER, resolvedDefendingPlayer)
                     .attribute(Attributes.IMPULSE_PLAYER, resolvedActingPlayer)
@@ -4860,12 +4952,63 @@ public class CombatView extends View {
             if (parentActionId != null) {
                 entityBuilder.attribute(Attributes.ACTION, parentActionId);
             }
+            // Capture any active Contract card between the combatants (e.g. Priority Contract 101487)
+            // so Provision of the Silsila (101503) still resolves even if the contract burns mid-combat.
+            captureContractMetadata(game, actingMinionId, defendingMinionId, entityBuilder);
+            captureContractMetadata(game, defendingMinionId, actingMinionId, entityBuilder);
 
             Entity entity = entityBuilder.build();
             game.registerEntity(entity);
             CombatView view = game.getView(combatId, CombatView.class);
+            if (actingHasNarSheptha) {
+                grantNarShepthaHandSize(game, game.getView(actingMinionId).controllerId());
+            }
+            if (defendingHasNarSheptha) {
+                grantNarShepthaHandSize(game, game.getView(defendingMinionId).controllerId());
+            }
             context.leave();
             return view;
+        }
+
+        private static boolean hasInPlayAttachedCard(Game game, UUID minionId, String cardId) {
+            if (minionId == null || !game.hasView(minionId)) {
+                return false;
+            }
+            return game.getView(minionId).attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && !att.isContested()
+                            && cardId.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        }
+
+        private static void grantNarShepthaHandSize(Game game, UUID playerId) {
+            if (playerId == null) {
+                return;
+            }
+            PlayerView p = game.view().player(playerId);
+            if (p != null) {
+                p.set(Attributes.HAND_SIZE, p.optionalInteger(Attributes.HAND_SIZE, 7) + 2);
+                p.set(Attributes.NAR_SHEPTHA_HAND_BONUS,
+                        p.optionalInteger(Attributes.NAR_SHEPTHA_HAND_BONUS, 0) + 2);
+            }
+        }
+
+        private static void captureContractMetadata(
+                Game game, UUID contractedMinionId, UUID hunterCandidateId, Entity.Builder entityBuilder) {
+            if (contractedMinionId == null || hunterCandidateId == null || !game.hasView(contractedMinionId)) {
+                return;
+            }
+            View contracted = game.getView(contractedMinionId);
+            for (View att : contracted.attachedViews()) {
+                if (!att.isInPlay() || att.isContested()) {
+                    continue;
+                }
+                UUID hunterId = att.optionalId(Attributes.PRIORITY_CONTRACT_HUNTER).orElse(null);
+                if (hunterCandidateId.equals(hunterId)) {
+                    entityBuilder.attribute(Attributes.CONTRACT_CARD_ID, att.id());
+                    entityBuilder.attribute(Attributes.CONTRACT_HUNTER_ID, hunterCandidateId);
+                    return;
+                }
+            }
         }
     }
 }

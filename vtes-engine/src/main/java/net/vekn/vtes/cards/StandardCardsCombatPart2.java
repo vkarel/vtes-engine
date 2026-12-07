@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import net.vekn.vtes.effects.CombatWave15Factories;
 import net.vekn.vtes.effects.CombatWave19Factories;
 import net.vekn.vtes.effects.CombatWave23Factories;
+import net.vekn.vtes.effects.CombatWave25Factories;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
@@ -653,17 +654,7 @@ final class StandardCardsCombatPart2 {
                                                 })
                                                 .orElse(false)))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101518")
-                .name("Punish")
-                .type("Action / Combat")
-                .disciplines("red")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(isMinion(), hasDiscipline("red")))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(allOf(isMinion(), hasDiscipline("red")))));
+        StandardCardsCombat.add(cards, CombatWave25Factories.punish("101518"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101523")
                 .name("Pursuit")
@@ -1378,15 +1369,7 @@ final class StandardCardsCombatPart2 {
                         .assignable(vampireWithSuperior("pot"))
                         .usable(canPayBlood(1))));
 
-        StandardCardsCombat.add(cards, CardBuilder.create("101812")
-                .name("Smite")
-                .type("Combat")
-                .disciplines("ven")
-                .convictionCost(3)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("ven"))
-                        .usable(canPayConviction(3))));
+        StandardCardsCombat.add(cards, CombatWave25Factories.smite("101812"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("101817")
                 .name("Soak")

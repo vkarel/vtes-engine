@@ -117,6 +117,8 @@ public interface Attributes {
     String INTERCEPT = "intercept";
     /** Attribute key for the bleed amount. */
     String BLEED_AMOUNT = "bleedAmount";
+    /** Attribute key for the number of conviction counters on an Imbued minion. */
+    String CONVICTION = "conviction";
     /** Attribute key for the transfer or general quantity amount. */
     String AMOUNT = "amount";
     /** Attribute key for the subject entity UUID performing or affected by an action. */
@@ -441,6 +443,18 @@ public interface Attributes {
     String BLOOD_COST_REMAINING = "bloodCostRemaining";
     /** Attribute key on a {@code PAY_COST} {@code GameActionView} for remaining pool cost to pay. */
     String POOL_COST_REMAINING = "poolCostRemaining";
+    /** Attribute key on a {@code PAY_COST} {@code GameActionView} for remaining conviction cost to pay. */
+    String CONVICTION_COST_REMAINING = "convictionCostRemaining";
+    /** Attribute key on an {@code ActionView} indicating diablerie was canceled by a reaction (e.g. Crimson Fury, Reform Body). */
+    String DIABLERIE_CANCELED = "diablerieCanceled";
+    /** Attribute key on an {@code ActionView} indicating the diablerist is also burned after diablerie succeeds (Crimson Fury superior). */
+    String BURN_DIABLERIST_ON_SUCCESS = "burnDiableristOnSuccess";
+    /** Attribute key storing serialized {@code sourceMinionId:count} oath counters on a vampire ({@code The Oath}). */
+    String OATH_COUNTERS = "oathCounters";
+    /** Attribute key on an in-play {@code King's Favor} card storing the acting vampire UUID that cannot block its beneficiary. */
+    String KINGS_FAVOR_ACTING_VAMPIRE = "kingsFavorActingVampire";
+    /** Attribute key on an in-play {@code King's Favor} card storing the Guruhi beneficiary UUID. */
+    String KINGS_FAVOR_BENEFICIARY = "kingsFavorBeneficiary";
     /** Attribute key on a {@code PAY_COST} {@code GameActionView} for the source card entity UUID. */
     String COST_SOURCE_CARD = "costSourceCard";
     /** Attribute key on a {@code PAY_COST} {@code GameActionView} for the paying minion entity UUID. */
@@ -837,4 +851,54 @@ public interface Attributes {
     String RED_LIST_TROPHY_TARGET = "redListTrophyTarget";
     /** Boolean attribute effect indicating that a minion's innate hand strikes deal aggravated damage. */
     String AGGRAVATED_HAND_DAMAGE = "aggravatedHandDamage";
+    /** Optional UUID of the most recently burned minion during an action or combat. */
+    String BURNED_MINION_ID = "burnedMinionId";
+    /** Optional UUID of the Methuselah who controlled the most recently burned minion during an action or combat. */
+    String BURNED_MINION_CONTROLLER = "burnedMinionController";
+    /** Capacity of the most recently burned minion during an action or combat. */
+    String BURNED_MINION_CAPACITY = "burnedMinionCapacity";
+    /** Boolean flag indicating whether the most recently burned minion during an action or combat was a vampire. */
+    String BURNED_MINION_IS_VAMPIRE = "burnedMinionIsVampire";
+    /** Optional UUID of the minion credited with burning the most recently burned minion during an action or combat. */
+    String BURNED_BY_MINION = "burnedByMinion";
+    /** Capacity of the vampire diablerized during the current action or combat (0 if no diablerie occurred). */
+    String DIABLERIZED_CAPACITY = "diablerizedCapacity";
+    /** Positive blood amount most recently gained by an in-play minion (used by {@code Slake the Thirst}). */
+    String LAST_BLOOD_GAINED = "lastBloodGained";
+    /** Integer clot counter count on {@code Blade Clot} or on an affected minion. */
+    String CLOT_COUNTERS = "clotCounters";
+    /** Boolean flag on {@code CombatView} indicating the acting minion inflicted hand or melee weapon damage this round. */
+    String HAND_MELEE_DAMAGE_DEALT_BY_ACTING = "handMeleeDamageDealtByActing";
+    /** Boolean flag on {@code CombatView} indicating the defending minion inflicted hand or melee weapon damage this round. */
+    String HAND_MELEE_DAMAGE_DEALT_BY_DEFENDING = "handMeleeDamageDealtByDefending";
+    /** Boolean flag on a Blood Hunt {@code ReferendumView} when its passed burn is deferred to {@code POST_REFERENDUM} for {@code Lay Low}. */
+    String BLOOD_HUNT_BURN_PENDING = "bloodHuntBurnPending";
+    /** Integer count of extra bleed actions granted to a minion this turn (e.g., {@code Taking the Skin: Minion}). */
+    String EXTRA_BLEED_ACTIONS_THIS_TURN = "extraBleedActionsThisTurn";
+    /** Optional Methuselah UUID on an attached {@code Draught of the Soul [AUS][QUI]} marking the burned vampire's controller. */
+    String DRAUGHT_TARGET_PLAYER = "draughtTargetPlayer";
+    /** Boolean flag on {@code ReferendumView} forbidding minions with corruption counters from casting votes or ballots ({@code Velvet Tongue [SER]}). */
+    String CORRUPTED_CANNOT_VOTE = "corruptedCannotVote";
+    /** Boolean flag on {@code ReferendumView} doubling the acting vampire's cast votes when tallying ({@code Hall of Hades' Court [TEM]}). */
+    String DOUBLE_ACTING_VOTES = "doubleActingVotes";
+    /** Boolean flag on {@code ActionView} enforcing at most one Multiplier card on the acting vampire per action. */
+    String MULTIPLIER_PLAYED = "multiplierPlayed";
+    /** Optional UUID of the Brujah antitribu who played {@code Unexpected Coalition} on this referendum. */
+    String UNEXPECTED_COALITION_SUBJECT = "unexpectedCoalitionSubject";
+    /** Boolean flag on {@code ReferendumView} allowing capacity 5+ vampires to burn blood for votes ({@code Mob Rule}). */
+    String MOB_RULE_ACTIVE = "mobRuleActive";
+    /** Optional UUID of a Contract card attached to one combatant targeting the other combatant in this combat. */
+    String CONTRACT_CARD_ID = "contractCardId";
+    /** Optional UUID of the hunter minion chosen on a Contract card in this combat. */
+    String CONTRACT_HUNTER_ID = "contractHunterId";
+    /** Optional UUID on a ready Banu Haqim recording the Contract card from a just-finished combat for {@code Provision of the Silsila}. */
+    String PROVISION_SILSILA_CONTRACT_CARD = "provisionSilsilaContractCard";
+    /** Optional discipline key elevated from inferior to superior until controller's next master phase ({@code Camarilla Vitae Slave}). */
+    String VITAE_SLAVE_BOOSTED_DISCIPLINE = "vitaeSlaveBoostedDiscipline";
+    /** Boolean flag marking a retainer as immune to non-aggravated damage ({@code Masquer}, {@code Spiritual Protector}). */
+    String IMMUNE_TO_NON_AGGRAVATED = "immuneToNonAggravated";
+    /** Boolean flag on a vampire marking that it unlocks at the end of the current turn ({@code Ghoul Messenger}). */
+    String GHOUL_MESSENGER_UNLOCK_EOT = "ghoulMessengerUnlockEot";
+    /** Optional integer hand-size bonus applied during combat by {@code Nar-Sheptha} and restored when combat ends. */
+    String NAR_SHEPTHA_HAND_BONUS = "narShepthaHandBonus";
 }

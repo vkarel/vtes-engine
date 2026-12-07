@@ -44,19 +44,30 @@ public final class CardCostCalculator {
     public static final String PAY_REMAINING_COST_ACTION_ID = "payRemainingCost";
 
     /**
-     * Effective blood and pool cost after applying all active {@link CostModifier}s.
+     * Effective blood, pool, and conviction cost after applying all active {@link CostModifier}s.
      *
-     * @param bloodCost effective blood cost (non-negative)
-     * @param poolCost  effective pool cost (non-negative)
+     * @param bloodCost      effective blood cost (non-negative)
+     * @param poolCost       effective pool cost (non-negative)
+     * @param convictionCost effective conviction cost (non-negative)
      */
-    public record EffectiveCost(int bloodCost, int poolCost) {
+    public record EffectiveCost(int bloodCost, int poolCost, int convictionCost) {
         /**
-         * Returns {@code true} if both effective blood and pool costs are zero.
+         * Creates an effective cost with zero conviction cost.
+         *
+         * @param bloodCost effective blood cost (non-negative)
+         * @param poolCost  effective pool cost (non-negative)
+         */
+        public EffectiveCost(int bloodCost, int poolCost) {
+            this(bloodCost, poolCost, 0);
+        }
+
+        /**
+         * Returns {@code true} if effective blood, pool, and conviction costs are all zero.
          *
          * @return {@code true} when nothing needs to be paid
          */
         public boolean isZero() {
-            return bloodCost <= 0 && poolCost <= 0;
+            return bloodCost <= 0 && poolCost <= 0 && convictionCost <= 0;
         }
     }
 
@@ -111,6 +122,7 @@ public final class CardCostCalculator {
         Objects.requireNonNull(context, "CostContext is null");
         int blood = context.baseBloodCost() + context.variableBloodCost();
         int pool = context.basePoolCost() + context.variablePoolCost();
+        int conviction = context.baseConvictionCost() + context.variableConvictionCost();
 
         Game game = context.game();
         if (game != null) {
@@ -171,7 +183,7 @@ public final class CardCostCalculator {
                 }
             }
         }
-        return new EffectiveCost(Math.max(0, blood), Math.max(0, pool));
+        return new EffectiveCost(Math.max(0, blood), Math.max(0, pool), Math.max(0, conviction));
     }
 
     private static boolean isLibertasSurchargeApplicable(Game game, View libertasView, CostContext context) {
@@ -240,7 +252,10 @@ public final class CardCostCalculator {
                 }
             }
         }
-        return availableBlood >= effective.bloodCost() && availablePool >= effective.poolCost();
+        int availableConviction = StandardGameActions.convictionCount(context.payingMinion());
+        return availableBlood >= effective.bloodCost()
+                && availablePool >= effective.poolCost()
+                && availableConviction >= effective.convictionCost();
     }
 
     /**
@@ -350,7 +365,9 @@ public final class CardCostCalculator {
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST),
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetActionView.definition().variableBloodCost(game, targetActionView),
-                targetActionView.definition().variablePoolCost(game, targetActionView) + secureHavenSurcharge);
+                targetActionView.definition().variablePoolCost(game, targetActionView) + secureHavenSurcharge,
+                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.CONVICTION_COST),
+                0);
 
         return openOrAutoPay(game, context, targetActionView, null);
     }
@@ -425,7 +442,9 @@ public final class CardCostCalculator {
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST),
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetAction.definition().variableBloodCost(game, targetAction),
-                targetAction.definition().variablePoolCost(game, targetAction));
+                targetAction.definition().variablePoolCost(game, targetAction),
+                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.CONVICTION_COST),
+                0);
 
         return openOrAutoPay(game, context, null, targetAction);
     }
@@ -472,6 +491,7 @@ public final class CardCostCalculator {
                 .attribute(Attributes.ACTION_STATE, GameActionState.GATHERING_ARGUMENTS)
                 .attribute(Attributes.BLOOD_COST_REMAINING, Integer.toString(effective.bloodCost()))
                 .attribute(Attributes.POOL_COST_REMAINING, Integer.toString(effective.poolCost()))
+                .attribute(Attributes.CONVICTION_COST_REMAINING, Integer.toString(effective.convictionCost()))
                 .attribute(Attributes.COST_PAYING_PLAYER, payingPlayerId)
                 .attribute(Attributes.PREVIOUS_GAME_WINDOW, prevWindow);
 
@@ -543,6 +563,7 @@ public final class CardCostCalculator {
         }
         int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
         int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
+        int remConviction = payCostView.optionalInteger(Attributes.CONVICTION_COST_REMAINING, 0);
         if (remBlood > 0) {
             View minion = payCostView.optionalId(Attributes.COST_PAYING_MINION)
                     .map(game::getView)
@@ -556,6 +577,14 @@ public final class CardCostCalculator {
                     .map(id -> game.getView(id, PlayerView.class))
                     .orElse(null);
             if (player == null || player.pool() < remPool) {
+                return false;
+            }
+        }
+        if (remConviction > 0) {
+            View minion = payCostView.optionalId(Attributes.COST_PAYING_MINION)
+                    .map(game::getView)
+                    .orElse(null);
+            if (minion == null || StandardGameActions.convictionCount(minion) < remConviction) {
                 return false;
             }
         }
@@ -608,7 +637,8 @@ public final class CardCostCalculator {
         }
         int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
         int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
-        if (remBlood <= 0 && remPool <= 0) {
+        int remConviction = payCostView.optionalInteger(Attributes.CONVICTION_COST_REMAINING, 0);
+        if (remBlood <= 0 && remPool <= 0 && remConviction <= 0) {
             completePayCost(game, payCostView, false);
             return;
         }
@@ -656,6 +686,7 @@ public final class CardCostCalculator {
     private static void deductRemainingFromDefault(Game game, GameActionView payCostView) {
         int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
         int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
+        int remConviction = payCostView.optionalInteger(Attributes.CONVICTION_COST_REMAINING, 0);
         if (remBlood > 0) {
             payCostView.optionalId(Attributes.COST_PAYING_MINION)
                     .map(game::getView)
@@ -667,6 +698,12 @@ public final class CardCostCalculator {
                     .map(id -> game.getView(id, PlayerView.class))
                     .ifPresent(player -> StandardGameActions.payPool(game, player, remPool));
             payCostView.set(Attributes.POOL_COST_REMAINING, 0);
+        }
+        if (remConviction > 0) {
+            payCostView.optionalId(Attributes.COST_PAYING_MINION)
+                    .map(game::getView)
+                    .ifPresent(minion -> StandardGameActions.payConviction(minion, remConviction));
+            payCostView.set(Attributes.CONVICTION_COST_REMAINING, 0);
         }
     }
 

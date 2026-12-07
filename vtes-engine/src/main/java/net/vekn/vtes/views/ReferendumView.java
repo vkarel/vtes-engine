@@ -637,10 +637,15 @@ public class ReferendumView extends View {
                         && "100061".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
                 ? 1
                 : 0;
+        int unexpectedCoalitionBonus = optionalId(Attributes.UNEXPECTED_COALITION_SUBJECT).isPresent()
+                && CardRequirements.hasClan("Brujah antitribu").test(game(), minion)
+                ? 1
+                : 0;
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
-                        + versaillesBonus + carterBonus + newCarthageDelta + ancestorSpiritBonus - nonPathPenalty);
+                        + versaillesBonus + carterBonus + newCarthageDelta
+                        + ancestorSpiritBonus + unexpectedCoalitionBonus - nonPathPenalty);
     }
 
     /**
@@ -761,6 +766,10 @@ public class ReferendumView extends View {
 
     private boolean requiresBloodToVoteAgainst(View minion, VoteSide side) {
         if (minion == null || side != VoteSide.AGAINST || game() == null) {
+            return false;
+        }
+        if (optionalBoolean(Attributes.CORRUPTED_CANNOT_VOTE, false)
+                && net.vekn.vtes.effects.StandardGameActions.totalCorruptionCounters(minion) > 0) {
             return false;
         }
         if (!CardRequirements.isVampire().test(game(), minion)) {
@@ -997,6 +1006,10 @@ public class ReferendumView extends View {
         if (minion == null || game() == null) {
             return false;
         }
+        if (optionalBoolean(Attributes.CORRUPTED_CANNOT_VOTE, false)
+                && net.vekn.vtes.effects.StandardGameActions.totalCorruptionCounters(minion) > 0) {
+            return false;
+        }
         if (!CardRequirements.isVampire().test(game(), minion)) {
             return true;
         }
@@ -1108,7 +1121,9 @@ public class ReferendumView extends View {
      */
     public int effectiveVotesFor() {
         int politicalActionVote = actionId().isPresent() ? 1 : 0;
-        return politicalActionVote + castVotesFor() + priscusVotesFor();
+        return Math.max(0, politicalActionVote + castVotesFor() + priscusVotesFor()
+                + doubledActingVotesForSide(VoteSide.FOR)
+                - unexpectedCoalitionVoidedBonus(VoteSide.FOR));
     }
 
     /**
@@ -1118,7 +1133,97 @@ public class ReferendumView extends View {
      * @return effective votes against
      */
     public int effectiveVotesAgainst() {
-        return castVotesAgainst() + priscusVotesAgainst();
+        return Math.max(0, castVotesAgainst() + priscusVotesAgainst()
+                + doubledActingVotesForSide(VoteSide.AGAINST)
+                - unexpectedCoalitionVoidedBonus(VoteSide.AGAINST));
+    }
+
+    private int doubledActingVotesForSide(VoteSide side) {
+        if (!optionalBoolean(Attributes.DOUBLE_ACTING_VOTES, false)) {
+            return 0;
+        }
+        UUID actingId = action().map(ActionView::actingMinionId).or(this::callingMinionId).orElse(null);
+        if (actingId == null) {
+            return 0;
+        }
+        return parseCastVotes().stream()
+                .filter(e -> e.kind() == VoteKind.MINION && actingId.equals(e.sourceId()) && e.side() == side)
+                .mapToInt(VoteEntry::amount)
+                .sum();
+    }
+
+    private int unexpectedCoalitionVoidedBonus(VoteSide side) {
+        UUID subjectId = optionalId(Attributes.UNEXPECTED_COALITION_SUBJECT).orElse(null);
+        if (subjectId == null || state() != ReferendumState.RESOLVING) {
+            return 0;
+        }
+        VoteSide subjectSide = primaryVoteSideOfMinion(subjectId);
+        boolean coalitionBroken = subjectSide == null;
+        if (!coalitionBroken) {
+            for (VoteEntry e : parseCastVotes()) {
+                if (e.kind() == VoteKind.MINION && e.sourceId() != null && e.side() != subjectSide
+                        && game().hasView(e.sourceId())
+                        && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(e.sourceId()))) {
+                    coalitionBroken = true;
+                    break;
+                }
+            }
+        }
+        if (!coalitionBroken) {
+            for (BallotEntry b : parseCastBallots()) {
+                if (b.minionId() != null && b.side() != subjectSide
+                        && game().hasView(b.minionId())
+                        && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(b.minionId()))) {
+                    coalitionBroken = true;
+                    break;
+                }
+            }
+        }
+        if (!coalitionBroken) {
+            return 0;
+        }
+        Set<UUID> brujahOnSide = new LinkedHashSet<>();
+        for (VoteEntry e : parseCastVotes()) {
+            if (e.kind() == VoteKind.MINION && e.sourceId() != null && e.side() == side && e.amount() > 0
+                    && game().hasView(e.sourceId())
+                    && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(e.sourceId()))) {
+                brujahOnSide.add(e.sourceId());
+            }
+        }
+        int voided = 0;
+        for (UUID bid : brujahOnSide) {
+            int castTotal = votesCastByMinion(bid);
+            int maxWithCoalition = totalVotesForMinion(game().getView(bid));
+            int maxWithoutCoalition = Math.max(0, maxWithCoalition - 1);
+            if (castTotal > maxWithoutCoalition) {
+                voided += 1;
+            }
+        }
+        return voided;
+    }
+
+    /**
+     * Returns the primary {@link VoteSide} on which {@code minionId} cast votes or Priscus ballots,
+     * or {@code null} if {@code minionId} abstained.
+     *
+     * @param minionId minion UUID to inspect
+     * @return {@link VoteSide#FOR}, {@link VoteSide#AGAINST}, or {@code null}
+     */
+    public VoteSide primaryVoteSideOfMinion(UUID minionId) {
+        if (minionId == null) {
+            return null;
+        }
+        for (VoteEntry e : parseCastVotes()) {
+            if (e.kind() == VoteKind.MINION && minionId.equals(e.sourceId()) && e.amount() > 0) {
+                return e.side();
+            }
+        }
+        for (BallotEntry b : parseCastBallots()) {
+            if (minionId.equals(b.minionId())) {
+                return b.side();
+            }
+        }
+        return null;
     }
 
     /**
@@ -1755,6 +1860,12 @@ public class ReferendumView extends View {
      * resolution.
      */
     public void completeAndCleanup() {
+        if (optionalBoolean(Attributes.BLOOD_HUNT_BURN_PENDING, false)) {
+            set(Attributes.BLOOD_HUNT_BURN_PENDING, false);
+            targetMinion()
+                    .filter(View::isInPlay)
+                    .ifPresent(diablerist -> diablerist.burn(Region.ASH_HEAP));
+        }
         Optional<ActionView> parentAction = action();
         cleanupReferendumEntity();
         if (parentAction.isPresent()) {
