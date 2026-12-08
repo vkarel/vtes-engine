@@ -78,6 +78,24 @@ class StandardCardsTest {
         assertThat(cards).containsOnlyKeys("test-1", "test-2");
     }
 
+    @Test
+    void shouldRejectDuplicateCardIdAcrossRegistrars() {
+        Map<String, Card> cards = new HashMap<>();
+        List<java.util.function.Consumer<Map<String, Card>>> registrars = List.of(
+                map -> {
+                    Card first = CardBuilder.create("dup-1").name("First").type("Master").build();
+                    map.put(first.id(), first);
+                },
+                map -> {
+                    Card duplicate = CardBuilder.create("dup-1").name("Duplicate").type("Master").build();
+                    map.put(duplicate.id(), duplicate);
+                });
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> StandardCards.runRegistrars(cards, registrars))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("dup-1");
+    }
+
     @ParameterizedTest(name = "card {0} ({1}) attributes")
     @CsvSource(
             useHeadersInDisplayName = false,

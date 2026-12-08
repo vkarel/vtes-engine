@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.CombatWave15Factories;
 import net.vekn.vtes.effects.CombatWave19Factories;
 import net.vekn.vtes.effects.CombatWave23Factories;
@@ -62,26 +61,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsCombatPart2 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsCombatPart2::registerPart6,
-            StandardCardsCombatPart2::registerPart7,
-            StandardCardsCombatPart2::registerPart8,
-            StandardCardsCombatPart2::registerPart9,
-            StandardCardsCombatPart2::registerPart10);
-
     private StandardCardsCombatPart2() {
     }
 
-    /**
-     * Registers the second half of standard Combat cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart6(Map<String, Card> cards) {
+    static void registerPart6(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CombatCardFactories.meldWithTheLand("101196"));
 
         StandardCardsCombat.add(cards, CombatCardFactories.mercurysArrow("101202"));
@@ -700,7 +683,7 @@ final class StandardCardsCombatPart2 {
         StandardCardsCombat.add(cards, CombatWave9Factories.quickMeld("101530"));
     }
 
-    private static void registerPart7(Map<String, Card> cards) {
+    static void registerPart7(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CardBuilder.create("101532")
                 .name("Quickness")
                 .type("Combat")
@@ -1174,7 +1157,7 @@ final class StandardCardsCombatPart2 {
         StandardCardsCombat.add(cards, CombatWave19Factories.shoulderDrop("101771"));
     }
 
-    private static void registerPart8(Map<String, Card> cards) {
+    static void registerPart8(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CardBuilder.create("101778")
                 .name("Side Strike")
                 .type("Combat")
@@ -1683,7 +1666,7 @@ final class StandardCardsCombatPart2 {
                         .usable(allOf(canPayBlood(1), inCombatRange(CombatRange.LONG)))));
     }
 
-    private static void registerPart9(Map<String, Card> cards) {
+    static void registerPart9(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CardBuilder.create("101945")
                 .name("Taste of Vitae")
                 .type("Combat")
@@ -2357,7 +2340,7 @@ final class StandardCardsCombatPart2 {
                         .usable((g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false))));
     }
 
-    private static void registerPart10(Map<String, Card> cards) {
+    static void registerPart10(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CardBuilder.create("102347")
                 .name("Wall of Filth")
                 .type("Combat")

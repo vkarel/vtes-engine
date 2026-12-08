@@ -1,8 +1,6 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import net.vekn.vtes.views.View;
 
 /**
@@ -10,20 +8,7 @@ import net.vekn.vtes.views.View;
  */
 final class StandardCardsAlliesAndRetainers {
 
-        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-                        StandardCardsAlliesAndRetainersPart1::register,
-                        StandardCardsAlliesAndRetainersPart2::register);
-
         private StandardCardsAlliesAndRetainers() {
-        }
-
-        /**
-         * Registers all standard Ally and Retainer cards into the provided map.
-         *
-         * @param cards destination map keyed by card id
-         */
-        static void register(Map<String, Card> cards) {
-                StandardCards.runRegistrars(cards, PARTS);
         }
 
         static int printedLife(View ally) {

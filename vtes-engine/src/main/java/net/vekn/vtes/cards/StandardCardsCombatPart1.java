@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.CombatWave15Factories;
 import net.vekn.vtes.effects.CombatWave19Factories;
 import net.vekn.vtes.effects.CombatWave23Factories;
@@ -55,26 +54,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsCombatPart1 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsCombatPart1::registerPart1,
-            StandardCardsCombatPart1::registerPart2,
-            StandardCardsCombatPart1::registerPart3,
-            StandardCardsCombatPart1::registerPart4,
-            StandardCardsCombatPart1::registerPart5);
-
     private StandardCardsCombatPart1() {
     }
 
-    /**
-     * Registers the first half of standard Combat cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CombatWave15Factories.absorbTheMind("100013"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("100020")
@@ -643,7 +626,7 @@ final class StandardCardsCombatPart1 {
         StandardCardsCombat.add(cards, CombatWave15Factories.bloodform("100219"));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CardBuilder.create("100227")
                 .name("Blur")
                 .type("Combat")
@@ -1177,7 +1160,7 @@ final class StandardCardsCombatPart1 {
         StandardCardsCombat.add(cards, CombatCardFactories.conflagration("100403"));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CombatWave23Factories.conquerTheBeast("100408"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102352")
@@ -1605,7 +1588,7 @@ final class StandardCardsCombatPart1 {
         StandardCardsCombat.add(cards, CombatWave25Factories.expiate("100674"));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CombatCardFactories.exudingBlood("100677"));
 
         StandardCardsCombat.add(cards, CombatWave15Factories.eyeOfUnforgivingHeaven("100679"));
@@ -1961,7 +1944,7 @@ final class StandardCardsCombatPart1 {
                         .usable(canPayBlood(1))));
     }
 
-    private static void registerPart5(Map<String, Card> cards) {
+    static void registerPart5(Map<String, Card> cards) {
         StandardCardsCombat.add(cards, CombatWave23Factories.horridReality("100935"));
 
         StandardCardsCombat.add(cards, CardBuilder.create("102227")

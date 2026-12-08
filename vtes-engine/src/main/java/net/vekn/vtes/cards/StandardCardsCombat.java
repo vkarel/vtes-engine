@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.CombatEffectDefinition;
@@ -40,20 +39,7 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsCombat {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsCombatPart1::register,
-            StandardCardsCombatPart2::register);
-
     private StandardCardsCombat() {
-    }
-
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
     }
 
     static CombatEffectDefinition.Builder rageOfApedemakEffect(int bonus) {

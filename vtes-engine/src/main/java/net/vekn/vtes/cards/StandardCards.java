@@ -1,8 +1,10 @@
 package net.vekn.vtes.cards;
 
+import java.util.AbstractMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import com.google.common.collect.ImmutableMap;
@@ -90,7 +92,17 @@ public final class StandardCards {
             StandardCardsReactions::registerPart3,
             StandardCardsReactions::registerPart4,
             StandardCardsReactions::registerPart5,
-            StandardCardsCombat::register,
+            // Library — Combat
+            StandardCardsCombatPart1::registerPart1,
+            StandardCardsCombatPart1::registerPart2,
+            StandardCardsCombatPart1::registerPart3,
+            StandardCardsCombatPart1::registerPart4,
+            StandardCardsCombatPart1::registerPart5,
+            StandardCardsCombatPart2::registerPart6,
+            StandardCardsCombatPart2::registerPart7,
+            StandardCardsCombatPart2::registerPart8,
+            StandardCardsCombatPart2::registerPart9,
+            StandardCardsCombatPart2::registerPart10,
             // Library — Political Actions
             StandardCardsPoliticalActions::registerPart1,
             StandardCardsPoliticalActions::registerPart2,
@@ -103,7 +115,12 @@ public final class StandardCards {
             StandardCardsEquipment::registerPart3,
             StandardCardsEquipment::registerPart4,
             StandardCardsEquipment::registerPart5,
-            StandardCardsAlliesAndRetainers::register,
+            // Library — Allies & Retainers
+            StandardCardsAlliesAndRetainersPart1::registerPart1,
+            StandardCardsAlliesAndRetainersPart1::registerPart2,
+            StandardCardsAlliesAndRetainersPart1::registerPart3,
+            StandardCardsAlliesAndRetainersPart2::registerPart4,
+            StandardCardsAlliesAndRetainersPart2::registerPart5,
             // Library — Events & Others
             StandardCardsEventsAndOthers::registerPart1,
             StandardCardsEventsAndOthers::registerPart2);
@@ -125,14 +142,29 @@ public final class StandardCards {
     /**
      * Executes each card registrar in order through a shared megamorphic dispatch loop so
      * GraalVM native-image single-callsite inlining does not collapse all card registrations
-     * into a single oversized compiler graph.
+     * into a single oversized compiler graph, rejecting duplicate card IDs.
      *
      * @param cards      destination map keyed by card id
      * @param registrars ordered list of shard registrars to invoke
      */
     static void runRegistrars(Map<String, Card> cards, List<Consumer<Map<String, Card>>> registrars) {
+        Map<String, Card> uniqueCards = new AbstractMap<>() {
+            @Override
+            public Card put(String key, Card value) {
+                Card previous = cards.putIfAbsent(key, value);
+                if (previous != null) {
+                    throw new IllegalStateException("Duplicate standard card ID registered: " + key);
+                }
+                return null;
+            }
+
+            @Override
+            public Set<Entry<String, Card>> entrySet() {
+                return cards.entrySet();
+            }
+        };
         for (Consumer<Map<String, Card>> registrar : registrars) {
-            registrar.accept(cards);
+            registrar.accept(uniqueCards);
         }
     }
 }
