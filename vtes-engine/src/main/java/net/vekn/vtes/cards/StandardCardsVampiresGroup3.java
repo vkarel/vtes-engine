@@ -22,9 +22,12 @@ import net.vekn.vtes.effects.VampireWave10CFactories;
 import net.vekn.vtes.effects.VampireWave10DFactories;
 import net.vekn.vtes.effects.VampireWave10EFactories;
 import net.vekn.vtes.effects.VampireWave10FFactories;
+import net.vekn.vtes.effects.VampireWave10GFactories;
+import net.vekn.vtes.effects.VampireWave10HFactories;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
@@ -85,6 +88,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("aus pro ANI OBF POT")
                 .combatEffect(VampireWave10AFactories.aeronCombatEffect()));
 
+        // Alan Sovereign (ADV) (200041): equip pool cost from controlled investments; MERGED master phase move 1 counter from any investment to pool
         add(cards, CardBuilder.create("200041")
                 .name("Alan Sovereign (G3 ADV)")
                 .type("Vampire")
@@ -93,8 +97,11 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .disciplines("for pre AUS DOM")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave10HFactories.alanAdvEquipFromInvestment())
+                .providedGameAction(VampireWave10HFactories.alanAdvMergedMasterWithdraw()));
 
+        // Alan Sovereign (200040): +1 counter on played investment cards (via VampireSpecialRules)
         add(cards, CardBuilder.create("200040")
                 .name("Alan Sovereign (G3)")
                 .type("Vampire")
@@ -225,6 +232,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("ani cel dom AUS THA")
                 .combatEffect(VampireWave10AFactories.anastaszRangedStealStrike()));
 
+        // Angelo (200094): wildcard Blood Brother circle; D action burn location; cannot have/use retainers (via VampireSpecialRules)
         add(cards, CardBuilder.create("200094")
                 .name("Angelo (G3)")
                 .type("Vampire")
@@ -234,7 +242,8 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("pot vic CEL FOR SAN")
                 .redList()
-                .sterile());
+                .sterile()
+                .gameAction(VampireWave10HFactories.angeloBurnLocationAction()));
 
         // Annabelle Triabell (200103): +1 stealth action (1 blood) giving Toreador +1 bleed this turn and unlocking on success
         add(cards, CardBuilder.create("200103")
@@ -280,6 +289,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("obf CEL POT PRE")
                 .providedGameAction(VampireWave10AFactories.antonioDiscardUnlock()));
 
+        // Ardan Lane (200128): steals +1 additional blood on [tha] blood-stealing strikes (via VampireSpecialRules)
         add(cards, CardBuilder.create("200128")
                 .name("Ardan Lane (G3)")
                 .type("Vampire")
@@ -504,6 +514,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("cel dem ANI OBF POT")
                 .gameAction(VampireWave10AFactories.casinoTransferBloodAction()));
 
+        // Castiel (200255): before range without melee weapon, equip melee weapon from hand
         add(cards, CardBuilder.create("200255")
                 .name("Castiel (G3)")
                 .type("Vampire")
@@ -511,7 +522,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(6)
                 .group(3)
                 .sect(Sect.SABBAT)
-                .disciplines("for AUS VAL"));
+                .disciplines("for AUS VAL")
+                .providedGameAction(VampireWave10HFactories.castielCombatEquipMelee()));
 
         add(cards, CardBuilder.create("200256")
                 .name("Catherine du Bois (G3)")
@@ -830,6 +842,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani cel vic AUS"));
 
+        // Ellison Humboldt (200417): Princes cannot block (via VampireSpecialRules); once/referendum burn 1 blood to force ready Prince's votes/ballots
         add(cards, CardBuilder.create("200417")
                 .name("Ellison Humboldt (G3)")
                 .type("Vampire")
@@ -838,7 +851,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("pro ANI OBF POT PRE"));
+                .disciplines("pro ANI OBF POT PRE")
+                .providedGameAction(VampireWave10HFactories.ellisonForcePrinceVotes()));
 
         add(cards, CardBuilder.create("200418")
                 .name("Ember Wright (G3)")
@@ -905,6 +919,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("cel obf AUS DOM THA")
                 .costModifier(VampireWave10BFactories.erichthoMageDiscount()));
 
+        // Erlik (200434): as enters play, distribute up to 5 blood to uncontrolled Harbingers of Skulls; +1 bleed; +1 hand size (via VampireSpecialRules)
         add(cards, CardBuilder.create("200434")
                 .name("Erlik (G3)")
                 .type("Vampire")
@@ -913,7 +928,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.SABBAT)
                 .disciplines("AUS CEL FOR NEC THN")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave10HFactories.erlikEnterPlayDistribute()));
 
         // Esau (200436): when declaring bleed, burn 1 blood to flip a coin (heads -> +1 bleed); +1 bleed
         add(cards, CardBuilder.create("200436")
@@ -989,6 +1005,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("aus")
                 .providedGameAction(VampireWave10BFactories.feoRamosOpponentLock()));
 
+        // Fleurdumal (200470): if blocked, burn 1 blood before combat for opposing controller open hand
         add(cards, CardBuilder.create("200470")
                 .name("Fleurdumal (G3)")
                 .type("Vampire")
@@ -998,7 +1015,8 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Miami")
-                .disciplines("cel tha AUS DEM PRE"));
+                .disciplines("cel tha AUS DEM PRE")
+                .providedGameAction(VampireWave10HFactories.fleurdumalOpenHand()));
 
         // Gemini (200499): during unlock phase, move 1 blood from prey's uncontrolled minion to prey's pool
         add(cards, CardBuilder.create("200499")
@@ -1011,6 +1029,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("ani obt pot OBF")
                 .providedGameAction(VampireWave10BFactories.geminiUnlockMoveBloodToPool()));
 
+        // General Perfidio Díos (200500): burn 1 blood to unlock and attempt to block action directed at controlled location
         add(cards, CardBuilder.create("200500")
                 .name("General Perfidio D\u00edos (G3)")
                 .type("Vampire")
@@ -1019,7 +1038,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
-                .disciplines("dem obf AUS"));
+                .disciplines("dem obf AUS")
+                .providedGameAction(VampireWave10GFactories.perfidioUnlockToBlockLocation()));
 
         // Gengis (ADV) (200503): blocked by titled vampire -> skips next unlock via VampireSpecialRules; MERGED +1 level aus & cel
         add(cards, CardBuilder.create("200503")
@@ -1075,6 +1095,7 @@ final class StandardCardsVampiresGroup3 {
                                 && isReadyAndUnlocked().test(game, subject)
                                 && !subject.controllerId().equals(provider.controllerId()))));
 
+        // Genina, The Red Poet (200504): Blood Hunt -> torpor instead of burn; +1 stealth on diablerie & undirected (via VampireSpecialRules)
         add(cards, CardBuilder.create("200504")
                 .name("Genina, The Red Poet (G3)")
                 .type("Vampire")
@@ -1158,6 +1179,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani cel for"));
 
+        // Hanna Redmonds (200564): older opposing vampire gets 1 optional maneuver or press on round 1
         add(cards, CardBuilder.create("200564")
                 .name("Hanna Redmonds (G3)")
                 .type("Vampire")
@@ -1165,7 +1187,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(2)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("obf tha"));
+                .disciplines("obf tha")
+                .combatEffect(VampireWave10GFactories.hannaOpponentRound1Grant()));
 
         // Harry Reese (200574): +1 damage on damage-dealing strikes vs non-mortal allies (via VampireSpecialRules)
         add(cards, CardBuilder.create("200574")
@@ -1177,6 +1200,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .disciplines("cel obf FOR PRO"));
 
+        // Hartmut Stover (200575): vampires voting against his referendum burn 1 blood (via VampireSpecialRules); discard phase burn Edge for +1 pool
         add(cards, CardBuilder.create("200575")
                 .name("Hartmut Stover (G3)")
                 .type("Vampire")
@@ -1186,8 +1210,10 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("Berlin")
-                .disciplines("dom for CEL OBF PRO"));
+                .disciplines("dom for CEL OBF PRO")
+                .providedGameAction(VampireWave10HFactories.hartmutDiscardEdgeForPool()));
 
+        // Helena (ADV) (200587): no blood cost for [aus]/[dom] reactions; MERGED immune to demon damage & +1 level [dai]/[obt]
         add(cards, CardBuilder.create("200587")
                 .name("Helena (G3 ADV)")
                 .type("Vampire")
@@ -1197,8 +1223,14 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("dai obf pre tha AUS CEL DOM")
                 .advanced()
-                .infernal());
+                .infernal()
+                .costModifier(VampireWave10HFactories.helenaAdvFreeAusDomReactions())
+                .attributeEffect(VampireWave10HFactories.helenaAdvMergedDisciplinePlusOne(
+                        Disciplines.DAIMOINON, "Helena (ADV) [MERGED: +1 Daimoinon]"))
+                .attributeEffect(VampireWave10HFactories.helenaAdvMergedDisciplinePlusOne(
+                        Disciplines.OBTENEBRATION, "Helena (ADV) [MERGED: +1 Obtenebration]")));
 
+        // Helena (200586): locked & ready burn 1 blood to wake for blocking / [aus] reactions; +1 bleed
         add(cards, CardBuilder.create("200586")
                 .name("Helena (G3)")
                 .type("Vampire")
@@ -1207,7 +1239,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .disciplines("obf pre tha AUS CEL DOM")
-                .bleed(2));
+                .bleed(2)
+                .gameAction(VampireWave10HFactories.helenaWakeForAus()));
 
         // Henri Lavenant (200589): +1 hand size while in combat via VampireSpecialRules
         add(cards, CardBuilder.create("200589")
@@ -1336,6 +1369,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("ani pot AUS OBF")
                 .blackHand());
 
+        // Ira Rivers (200639): +1 intercept vs political actions (via VampireSpecialRules); on playing [aus] card, draw 1 extra card & discard down
         add(cards, CardBuilder.create("200639")
                 .name("Ira Rivers (G3)")
                 .type("Vampire")
@@ -1345,7 +1379,8 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Dallas")
-                .disciplines("ani pre AUS CEL"));
+                .disciplines("ani pre AUS CEL")
+                .providedGameAction(VampireWave10HFactories.iraAusExtraDraw()));
 
         // J. Oswald "Ozzy" Hyde-White (200651): unlock d6 (1-2: +1 stealth; 5-6: -1 bleed & +1 strength)
         add(cards, CardBuilder.create("200651")
@@ -1371,6 +1406,7 @@ final class StandardCardsVampiresGroup3 {
                 .attributeEffect(VampireWave10CFactories.jacobControlledCapacityBonus())
                 .providedGameAction(VampireWave10CFactories.jacobPredatorHandWipe()));
 
+        // Jalan-Aajav (200667): once/round burn 1 blood to treat agg damage as normal; 1 optional press each combat
         add(cards, CardBuilder.create("200667")
                 .name("Jalan-Aajav (G3)")
                 .type("Vampire")
@@ -1380,8 +1416,13 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani CEL FOR POT PRO")
                 .blackHand()
-                .seraph());
+                .seraph()
+                .combatEffect(VampireWave10GFactories.jalanOptionalPress())
+                .providedGameAction(VampireWave10GFactories.roundTreatAggravatedAsNormal(
+                        "200667:agg_as_normal",
+                        "Jalan-Aajav: Burn 1 Blood to Treat Aggravated Damage as Normal This Round")));
 
+        // Jara Drory (200677): unlock phase burn 1 blood to swap random predator hand card with predator ash heap card
         add(cards, CardBuilder.create("200677")
                 .name("Jara Drory (G3)")
                 .type("Vampire")
@@ -1390,7 +1431,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("aus pot ANI OBF"));
+                .disciplines("aus pot ANI OBF")
+                .providedGameAction(VampireWave10HFactories.jaraUnlockSwapPredatorCard()));
 
         // Jaroslav Pascek (200678): +2 damage with melee weapons (via VampireSpecialRules); D action: 1 damage to each of prey's Sabbat vampires; +1 intercept
         add(cards, CardBuilder.create("200678")
@@ -1459,6 +1501,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("dem obf"));
 
+        // Jesse Menks (200698): unlocks when controller plays a Gehenna card (via VampireSpecialRules)
         add(cards, CardBuilder.create("200698")
                 .name("Jesse Menks (G3)")
                 .type("Vampire")
@@ -1571,6 +1614,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("ANI CEL FOR POT PRO")
                 .advanced());
 
+        // Karsh (200757): D enter combat with locked opponent non-Camarilla vampire; once/round burn 1 blood to treat agg as normal
         add(cards, CardBuilder.create("200757")
                 .name("Karsh (G3)")
                 .type("Vampire")
@@ -1578,7 +1622,11 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(10)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("ANI CEL FOR POT PRO"));
+                .disciplines("ANI CEL FOR POT PRO")
+                .gameAction(VampireWave10GFactories.karshEnterCombatLockedNonCamarilla())
+                .providedGameAction(VampireWave10GFactories.roundTreatAggravatedAsNormal(
+                        "200757:agg_as_normal",
+                        "Karsh: Burn 1 Blood to Treat Aggravated Damage as Normal This Round")));
 
         // Katarina Kornfeld (200762): +1 stealth if controller controls another ready prince via VampireSpecialRules
         add(cards, CardBuilder.create("200762")
@@ -1669,6 +1717,7 @@ final class StandardCardsVampiresGroup3 {
                 .intercept(1)
                 .providedGameAction(VampireWave10FFactories.kurtUnlockScryBottom()));
 
+        // Kyoko Shinsegawa (200798): cannot hunt normally (via VampireSpecialRules); +1 stealth D special hunt stealing 1 blood from another ready vampire
         add(cards, CardBuilder.create("200798")
                 .name("Kyoko Shinsegawa (G3)")
                 .type("Vampire")
@@ -1676,7 +1725,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(5)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus cel dom for"));
+                .disciplines("aus cel dom for")
+                .gameAction(VampireWave10GFactories.kyokoSpecialHuntAction()));
 
         add(cards, CardBuilder.create("200803")
                 .name("Ladislas Toth, The Torch (G3)")
@@ -1700,6 +1750,7 @@ final class StandardCardsVampiresGroup3 {
     }
 
     private static void registerPart3(Map<String, Card> cards) {
+        // Len Konopka (201622): +1 transfer if ready at start of influence phase
         add(cards, CardBuilder.create("201622")
                 .name("Len Konopka (G3)")
                 .type("Vampire")
@@ -1708,7 +1759,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.SABBAT)
                 .disciplines("dom ser ANI OBF POT")
-                .blackHand());
+                .blackHand()
+                .attributeEffect(Attributes.INFLUENCE_BONUS_TRANSFERS, 1));
 
         add(cards, CardBuilder.create("200834")
                 .name("Lia Milliner (G3)")
@@ -1742,6 +1794,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("ani")
                 .attributeEffect(VampireWave10CFactories.lisaNobleRound1StrengthPenalty()));
 
+        // Lisandro Giovanni (200840): play cards requiring Samedi or Ventrue antitribu; +1 stealth
         add(cards, CardBuilder.create("200840")
                 .name("Lisandro Giovanni (G3)")
                 .type("Vampire")
@@ -1750,7 +1803,9 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("DOM FOR NEC POT THN")
-                .stealth(1));
+                .stealth(1)
+                .playAsClan("Samedi")
+                .playAsClan("Ventrue antitribu"));
 
         add(cards, CardBuilder.create("200853")
                 .name("Lord Ashton (G3)")
@@ -1804,6 +1859,7 @@ final class StandardCardsVampiresGroup3 {
                                         .anyMatch(c -> Set.of("100070", "100774", "101498")
                                                 .contains(c.optionalString(Attributes.CARD_ID).orElse(""))))));
 
+        // Lucas Halton (200868): once/turn burn 1 blood instead of locking for a successful block
         add(cards, CardBuilder.create("200868")
                 .name("Lucas Halton (G3)")
                 .type("Vampire")
@@ -1813,7 +1869,8 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Houston")
-                .disciplines("qui AUS CEL DOM THA"));
+                .disciplines("qui AUS CEL DOM THA")
+                .providedGameAction(VampireWave10GFactories.lucasBurnBloodStayUnlocked()));
 
         // Lucina (200872): +1 strength vs cap <= 4 vampire; unlock with Edge -> +1 blood via VampireSpecialRules
         add(cards, CardBuilder.create("200872")
@@ -1875,6 +1932,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("for pre AUS")
                 .providedGameAction(VampireWave10CFactories.maldavisPrimogenBurnBlood()));
 
+        // Marcel de Breau (200909): after Gehenna event played, if controller has The Edge, gain 1 pool; +1 bleed
         add(cards, CardBuilder.create("200909")
                 .name("Marcel de Breau (G3)")
                 .type("Vampire")
@@ -1885,7 +1943,8 @@ final class StandardCardsVampiresGroup3 {
                 .title(Title.ARCHBISHOP)
                 .city("Paris")
                 .disciplines("ani pro CEL POT PRE")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave10HFactories.marcelGehennaPool()));
 
         // Marcus Vitel (ADV) (200916): Sabbat; any Brujah D enter combat with Marcus; MERGED ready Sabbat -> controlled Sabbat +1 bleed vs Camarilla
         add(cards, CardBuilder.create("200916")
@@ -1972,6 +2031,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("ani AUS DOM NEC THA")
                 .bleed(2));
 
+        // Maris Streck (200935): burn 1 blood for +1 intercept on blocking minion; +1 stealth action peek/rearrange top 5 library cards
         add(cards, CardBuilder.create("200935")
                 .name("Maris Streck (G3)")
                 .type("Vampire")
@@ -1980,7 +2040,9 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .title(Title.JUSTICAR)
-                .disciplines("ani dem dom AUS OBF"));
+                .disciplines("ani dem dom AUS OBF")
+                .providedGameAction(VampireWave10GFactories.marisBurnBloodForIntercept())
+                .gameAction(VampireWave10GFactories.marisRearrangeTop5Action()));
 
         // Mark Decker (200937): additional +1 strength in combat with a werewolf; +1 strength
         add(cards, CardBuilder.create("200937")
@@ -1996,6 +2058,7 @@ final class StandardCardsVampiresGroup3 {
                 .strength(2)
                 .attributeEffect(VampireWave10FFactories.markDeckerWerewolfStrength()));
 
+        // Marlena (200939): does not lock on recruit ally action; max 1 recruit ally action/turn (via VampireSpecialRules)
         add(cards, CardBuilder.create("200939")
                 .name("Marlena (G3)")
                 .type("Vampire")
@@ -2328,6 +2391,7 @@ final class StandardCardsVampiresGroup3 {
                 .city("Boston")
                 .disciplines("obf pre AUS DEM"));
 
+        // Quincy, The Trapper (201144): burn predator/prey ally with two +1 stealth D actions
         add(cards, CardBuilder.create("201144")
                 .name("Quincy, The Trapper (G3)")
                 .type("Vampire")
@@ -2335,7 +2399,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(4)
                 .group(3)
                 .sect(Sect.SABBAT)
-                .disciplines("dom myt obt"));
+                .disciplines("dom myt obt")
+                .gameAction(VampireWave10GFactories.quincyTrapAllyAction()));
 
         add(cards, CardBuilder.create("201148")
                 .name("Rachel Brandywine (G3)")
@@ -2443,6 +2508,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.LAIBON)
                 .disciplines("abo chi ANI FOR"));
 
+        // Sarah Raines (201239): optional maneuver and optional press vs mage ally
         add(cards, CardBuilder.create("201239")
                 .name("Sarah Raines (G3)")
                 .type("Vampire")
@@ -2450,7 +2516,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(2)
                 .group(3)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("for"));
+                .disciplines("for")
+                .combatEffect(VampireWave10GFactories.sarahVsMageAllyCombat()));
 
         add(cards, CardBuilder.create("201251")
                 .name("Scarlet Carson O'Toole (G3)")
@@ -2461,6 +2528,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .disciplines("pro CEL"));
 
+        // Selena (201261): damage inflicted by a werewolf is aggravated (via VampireSpecialRules)
         add(cards, CardBuilder.create("201261")
                 .name("Selena (G3)")
                 .type("Vampire")
@@ -2651,6 +2719,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("nec tha ANI OBF POT")
                 .combatEffect(VampireWave10DFactories.tammyOptionalManeuver()));
 
+        // Tarbaby Jack (201343): +1 transfer if ready at start of influence phase
         add(cards, CardBuilder.create("201343")
                 .name("Tarbaby Jack (G3)")
                 .type("Vampire")
@@ -2660,7 +2729,8 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .disciplines("dom ser ANI OBF POT")
                 .banned()
-                .blackHand());
+                .blackHand()
+                .attributeEffect(Attributes.INFLUENCE_BONUS_TRANSFERS, 1));
 
         add(cards, CardBuilder.create("201350")
                 .name("Tayshawn Kearns (G3)")
@@ -2754,6 +2824,7 @@ final class StandardCardsVampiresGroup3 {
                 .strength(2)
                 .providedGameAction(VampireWave10EFactories.torvusBurnEdgeUnlock()));
 
+        // Tupdog (201393): [vis] -1 blood; D enter combat with any minion; non-unique; Flight; end of minion phase burns & replaces from crypt
         add(cards, CardBuilder.create("201393")
                 .name("Tupdog (G3)")
                 .type("Vampire")
@@ -2762,7 +2833,12 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.SABBAT)
                 .disciplines("POT VIS")
-                .slave("Tremere antitribu"));
+                .slave("Tremere antitribu")
+                .nonUnique()
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("201393", "vis", false))
+                .gameAction(VampireWave10GFactories.tupdogEnterCombatAnyMinion())
+                .trigger(VampireWave10GFactories.tupdogEndMinionPhaseTrigger()));
 
         // Tyler (201397): diablerie unlocks & +1 blood (via VampireSpecialRules); once/turn burn 1 blood for +1 bleed or +1 vote
         add(cards, CardBuilder.create("201397")
@@ -2858,6 +2934,7 @@ final class StandardCardsVampiresGroup3 {
                 .providedGameAction(VampireWave10EFactories.victorineBurnEdgeFailBleed())
                 .combatEffect(VampireWave10EFactories.victorineOptionalPress()));
 
+        // Virstania, The Great Mother (201454): slave Gargoyle +1 stealth remove slave & become Independent; non-slave Gargoyle +1 bleed costing 1 blood
         add(cards, CardBuilder.create("201454")
                 .name("Virstania, The Great Mother (G3)")
                 .type("Vampire")
@@ -2865,7 +2942,9 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(7)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("dom pre vic AUS THA"));
+                .disciplines("dom pre vic AUS THA")
+                .providedGameAction(VampireWave10GFactories.virstaniaFreeSlaveGargoyleAction())
+                .providedGameAction(VampireWave10GFactories.virstaniaNonSlaveGargoyleBleed()));
 
         add(cards, CardBuilder.create("201456")
                 .name("Vlad Tepes (G3)")
@@ -3068,6 +3147,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani"));
 
+        // Étienne Fauberge (200439): directed actions at Étienne cost +1 blood; hand strikes agg vs Baali/Ministry (via VampireSpecialRules)
         add(cards, CardBuilder.create("200439")
                 .name("\u00c9tienne Fauberge (G3)")
                 .type("Vampire")

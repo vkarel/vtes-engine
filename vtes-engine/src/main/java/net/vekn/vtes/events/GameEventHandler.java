@@ -606,6 +606,7 @@ public class GameEventHandler {
                                         .collect(java.util.stream.Collectors.toSet())
                                 : null;
                 actionView.definition().evaluate(game, actionView);
+                net.vekn.vtes.effects.VampireSpecialRules.onGameActionEvaluated(game, actionView, controllerView);
                 if (handBeforeDraw != null && controllerView instanceof PlayerView drawnPlayer) {
                     drawnPlayer.hand().stream()
                             .filter(c -> !handBeforeDraw.contains(c.id()))

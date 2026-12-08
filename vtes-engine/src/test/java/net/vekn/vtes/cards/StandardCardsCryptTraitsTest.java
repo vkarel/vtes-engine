@@ -261,7 +261,7 @@ class StandardCardsCryptTraitsTest {
         assertThat(vampires.stream().filter(c -> "true".equals(c.get(Card.INFERNAL))).count()).isEqualTo(24);
         assertThat(vampires.stream().filter(c -> "true".equals(c.get(Card.RED_LIST))).count()).isEqualTo(22);
         assertThat(vampires.stream().filter(c -> "true".equals(c.get(Card.STERILE))).count()).isEqualTo(42);
-        assertThat(vampires.stream().filter(c -> !c.isUnique()).count()).isEqualTo(5);
+        assertThat(vampires.stream().filter(c -> !c.isUnique()).count()).isEqualTo(6);
         assertThat(vampires.stream().filter(c -> c.get(Card.BLEED) != null).count()).isEqualTo(150);
         assertThat(vampires.stream().filter(c -> c.get(Card.STEALTH) != null).count()).isEqualTo(23);
         assertThat(vampires.stream().filter(c -> c.get(Card.INTERCEPT) != null).count()).isEqualTo(22);

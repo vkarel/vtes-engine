@@ -190,11 +190,11 @@ public class ActionView extends View {
                     });
         }
 
-        if (actionDef.locksActingMinion()) {
+        ActionView actionView = builder.build();
+        if (actionDef.locksActingMinion()
+                && !net.vekn.vtes.effects.VampireSpecialRules.shouldSkipActorLock(game, actionView, actingMinion)) {
             actingMinion.set(Attributes.LOCKED, true);
         }
-
-        ActionView actionView = builder.build();
         if (!chosenDisciplines.isEmpty()) {
             actionView.setEffectDisciplines(chosenDisciplines);
         }

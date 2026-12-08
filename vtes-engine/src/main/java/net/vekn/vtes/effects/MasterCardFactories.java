@@ -201,6 +201,7 @@ public final class MasterCardFactories {
                 .filter(v -> SWISS_CUT_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .filter(v -> !playedId.equals(v.id()))
                 .forEach(sc -> sc.set(Attributes.BLOOD, sc.optionalInteger(Attributes.BLOOD, 0) + 1));
+        VampireSpecialRules.onInvestmentPlayed(game, playedCard);
     }
 
     /**

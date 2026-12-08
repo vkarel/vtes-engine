@@ -983,7 +983,7 @@ public final class CardRequirements {
      * @return optional master clan name
      */
     public static Optional<String> slaveClanOf(View subject) {
-        if (subject == null) {
+        if (subject == null || subject.optionalBoolean("slaveFreed", false)) {
             return Optional.empty();
         }
         return subject.optionalString(Card.SLAVE_CLAN)

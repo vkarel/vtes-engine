@@ -845,6 +845,9 @@ public class CombatView extends View {
                 .argument("packet", packet)
                 .requireNonNull(packet, "DamagePacket is null");
         View target = findViewById(packet.targetMinionId()).orElse(null);
+        if (target != null && VampireSpecialRules.isImmuneToDamage(game(), this, packet, target)) {
+            return;
+        }
         if (target != null
                 && target.isInPlay()
                 && "100335".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
@@ -868,6 +871,10 @@ public class CombatView extends View {
                         }
                     }
                 }
+            }
+            if (!upgradeToAggravated
+                    && VampireSpecialRules.shouldUpgradeDamageToAggravated(game(), this, packet, target)) {
+                upgradeToAggravated = true;
             }
             if (upgradeToAggravated) {
                 effectivePacket = new DamagePacket(
@@ -1853,6 +1860,9 @@ public class CombatView extends View {
                     && eff.definition().aggravatedHandDamage()) {
                 return DamageType.AGGRAVATED;
             }
+        }
+        if (VampireSpecialRules.isHandStrikeAggravated(game(), this, minionId)) {
+            return DamageType.AGGRAVATED;
         }
         View minion = game().views().filter(v -> minionId.equals(v.id())).findFirst().orElse(null);
         if (minion != null && !minion.isContested()

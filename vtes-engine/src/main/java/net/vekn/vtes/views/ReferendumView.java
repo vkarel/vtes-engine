@@ -1988,6 +1988,54 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Forces {@code targetMinionId} to cast all of its votes and ballots on {@code side}, changing
+     * any already-cast votes/ballots and casting any remaining uncast votes on {@code side}
+     * (used by {@code Ellison Humboldt} {@code 200417} and {@code Michael Luther} {@code 200982}).
+     *
+     * @param targetMinionId target voting minion UUID
+     * @param side           forced vote side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST})
+     */
+    public void forceMinionVotesAndBallots(UUID targetMinionId, VoteSide side) {
+        if (targetMinionId == null || side == null || !game().hasView(targetMinionId)) {
+            return;
+        }
+        View target = game().getView(targetMinionId);
+        List<VoteEntry> votes = parseCastVotes();
+        List<VoteEntry> updatedVotes = new ArrayList<>(votes.size() + 1);
+        int castByMinion = 0;
+        for (VoteEntry entry : votes) {
+            if (entry.kind() == VoteKind.MINION && targetMinionId.equals(entry.sourceId())) {
+                updatedVotes.add(new VoteEntry(entry.kind(), entry.sourceId(), entry.playerId(), side, entry.amount()));
+                castByMinion += entry.amount();
+            } else {
+                updatedVotes.add(entry);
+            }
+        }
+        int totalAllowed = totalVotesForMinion(target);
+        int remaining = Math.max(0, totalAllowed - castByMinion);
+        if (remaining > 0) {
+            UUID ctrlId = target.optionalId(Attributes.CONTROLLER).orElse(callingPlayerId());
+            updatedVotes.add(new VoteEntry(VoteKind.MINION, targetMinionId, ctrlId, side, remaining));
+        }
+        writeCastVotes(updatedVotes);
+
+        List<BallotEntry> ballots = parseCastBallots();
+        boolean ballotsChanged = false;
+        List<BallotEntry> updatedBallots = new ArrayList<>(ballots.size());
+        for (BallotEntry ballot : ballots) {
+            if (targetMinionId.equals(ballot.minionId()) && ballot.side() != side) {
+                updatedBallots.add(new BallotEntry(ballot.minionId(), ballot.playerId(), side));
+                ballotsChanged = true;
+            } else {
+                updatedBallots.add(ballot);
+            }
+        }
+        if (ballotsChanged) {
+            writeCastBallots(updatedBallots);
+        }
+    }
+
+    /**
      * Applies {@code Astrid Thomas} ({@code 200148}): when results are tallied during a referendum,
      * any Tremere who are not abstaining cast their votes and ballots with Astrid (unless Astrid
      * abstains or cast no votes).

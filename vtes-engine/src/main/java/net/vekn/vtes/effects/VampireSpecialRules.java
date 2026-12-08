@@ -13,6 +13,7 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.Region;
@@ -26,6 +27,7 @@ import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
@@ -117,7 +119,85 @@ public final class VampireSpecialRules {
                 return Optional.of("Valkyrie cannot perform directed actions unless Brunhilde is ready");
             }
         }
+        // Kyoko Shinsegawa (200798): cannot hunt as normal
+        if ("200798".equals(cardId) && StandardGameActions.HUNT.equals(actionView.definition().id())) {
+            return Optional.of("Kyoko Shinsegawa cannot hunt as normal");
+        }
+        // Étienne Fauberge (200439): actions directed at Étienne cost 1 additional blood (allies cannot pay blood)
+        if (actionView.isDirected()
+                && actionView.targetMinion()
+                        .filter(t -> t.isInPlay() && !t.isContested()
+                                && "200439".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .isPresent()) {
+            if (!CardRequirements.isVampire().test(game, actingMinion)
+                    || actingMinion.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                return Optional.of("Actions directed at Étienne Fauberge cost 1 additional blood");
+            }
+        }
+        // Marlena (200939): can perform only 1 recruit ally action each turn
+        if ("200939".equals(cardId) && isRecruitAllyAction(game, actionView)) {
+            if (actingMinion.optionalBoolean(VampireWave10GFactories.MARLENA_RECRUIT_USED, false)) {
+                return Optional.of("Marlena can perform only 1 recruit ally action each turn");
+            }
+            actingMinion.set(VampireWave10GFactories.MARLENA_RECRUIT_USED, true);
+        }
+        // Angelo (200094): cannot have or use retainers
+        if ("200094".equals(cardId) && isEmployRetainerAction(game, actionView)) {
+            return Optional.of("Angelo cannot have or use retainers");
+        }
         return Optional.empty();
+    }
+
+    private static boolean isEmployRetainerAction(Game game, ActionView action) {
+        if (action.actionKind() == ActionKind.EMPLOY) {
+            return true;
+        }
+        return action.sourceCard().flatMap(View::optionalCard)
+                .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+    }
+
+    /**
+     * Tests whether {@code minion} counts as a member of any Blood Brother circle for Sanguinus
+     * {@code [san]} cards ({@code Angelo} {@code 200094}).
+     *
+     * @param minion minion view, may be null
+     * @return {@code true} if {@code minion} is a wildcard Blood Brother circle member
+     */
+    public static boolean isWildcardBloodBrotherCircle(View minion) {
+        return minion != null
+                && !minion.isContested()
+                && minion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && "200094".equals(minion.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
+    /**
+     * Tests whether {@code actingMinion} skips locking when announcing {@code action} (e.g.,
+     * {@code Marlena} performing a recruit ally action).
+     *
+     * @param game         current game instance
+     * @param action       announced action view
+     * @param actingMinion acting minion view
+     * @return {@code true} if {@code actingMinion} does not lock
+     */
+    public static boolean shouldSkipActorLock(Game game, ActionView action, View actingMinion) {
+        if (game == null || action == null || actingMinion == null || actingMinion.isContested()) {
+            return false;
+        }
+        // Marlena (200939): does not lock when performing a recruit ally action
+        return "200939".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && isRecruitAllyAction(game, action);
+    }
+
+    private static boolean isRecruitAllyAction(Game game, ActionView action) {
+        if (action.actionKind() == ActionKind.RECRUIT) {
+            return true;
+        }
+        return action.sourceCard().flatMap(View::optionalCard)
+                .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .map(Card::isAlly)
+                .orElse(false);
     }
 
     /**
@@ -334,6 +414,10 @@ public final class VampireSpecialRules {
         if ("200835".equals(actorCardId) && controlsReadySabbatVampire(game, targetPid)) {
             delta += 1;
         }
+        // Virstania, The Great Mother (201454): non-slave Gargoyle bleed action gets +1 bleed
+        if (VampireWave10GFactories.VIRSTANIA_GARGOYLE_BLEED.equals(action.actionDefinitionId())) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -514,6 +598,12 @@ public final class VampireSpecialRules {
                 && "200785".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta -= 1;
         }
+        // Genina, The Red Poet (200504): +1 stealth on diablerie actions and on undirected actions
+        if (!actingMinion.isContested()
+                && "200504".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && (action.actionKind() == ActionKind.DIABLERIE || !action.isDirected())) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -641,7 +731,7 @@ public final class VampireSpecialRules {
         }
         return extra + switch (blockerCardId) {
             case "201545" -> action.isDirected() ? 1 : 0;
-            case "201656", "200741" -> action.definition().actionKind() == ActionKind.POLITICAL ? 1 : 0;
+            case "201656", "200741", "200639" -> action.definition().actionKind() == ActionKind.POLITICAL ? 1 : 0;
             case "201538" -> (actor != null && CardRequirements.isVampire().test(game, actor)
                     && CardRequirements.isTitled().test(game, actor)) ? -1 : 0;
             case "201710" -> {
@@ -746,6 +836,14 @@ public final class VampireSpecialRules {
             if ("200594".equals(blockerId) || "201591".equals(blockerId)) {
                 return true;
             }
+        }
+        // Ellison Humboldt (200417): Princes cannot block Ellison
+        if (actor != null && !actor.isContested()
+                && "200417".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, candidateBlocker)
+                && !candidateBlocker.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && candidateBlocker.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE) {
+            return true;
         }
         // Navar McClaren (201039), Marie-Pierre (200928) & Sajid al Misbah (201223): cannot block older vampires
         // Toy (201385): cannot block
@@ -949,6 +1047,13 @@ public final class VampireSpecialRules {
                 && CardRequirements.isVampire().test(game, blocker)) {
             actor.set(VampireWave10CFactories.JASON_BLOCKER_TO_BURN, blocker.id());
         }
+        // Lucas Halton (200868): once/turn eligible to burn 1 blood to unlock before combat if locked by block
+        if (blocker != null && !blocker.isContested()
+                && "200868".equals(blocker.optionalString(Attributes.CARD_ID).orElse(null))
+                && blocker.optionalBoolean(Attributes.LOCKED, false)
+                && !blocker.isUsedThisTurn("200868:block_stay_unlocked")) {
+            blocker.set(VampireWave10GFactories.LUCAS_BLOCK_UNLOCK_READY, true);
+        }
         lockGracisFailedBlockers(game, action);
     }
 
@@ -1144,7 +1249,156 @@ public final class VampireSpecialRules {
             combat.set(Attributes.MERRILL_AGG_TREATED_NORMAL, true);
             return 1;
         }
+        // Jalan-Aajav (200667) & Karsh (200757): once/round burned 1 blood to treat aggravated damage as normal
+        if (combat.id().toString().equals(target.optionalString(VampireWave10GFactories.AGG_NORMAL_COMBAT).orElse(null))
+                && target.optionalInteger(VampireWave10GFactories.AGG_NORMAL_ROUND, 0) == combat.round()) {
+            return aggTotal;
+        }
         return 0;
+    }
+
+    /**
+     * Tests whether {@code minionId}'s hand strikes deal aggravated damage due to vampire special
+     * text (e.g., {@code Étienne Fauberge} in combat with a Baali or Ministry).
+     *
+     * @param game     current game instance
+     * @param combat   active combat view
+     * @param minionId striking minion UUID
+     * @return {@code true} if hand strikes are aggravated
+     */
+    public static boolean isHandStrikeAggravated(Game game, CombatView combat, UUID minionId) {
+        if (game == null || combat == null || minionId == null || !game.hasView(minionId)) {
+            return false;
+        }
+        View striker = game.getView(minionId);
+        if (striker.isContested() || !"200439".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return false;
+        }
+        UUID oppId = combat.opposingMinionId(minionId);
+        if (oppId == null || !game.hasView(oppId)) {
+            return false;
+        }
+        View opp = game.getView(oppId);
+        return CardRequirements.hasClan("Baali").test(game, opp)
+                || CardRequirements.hasClan("Ministry").test(game, opp);
+    }
+
+    /**
+     * Returns additional blood stolen by {@code striker} when resolving a blood-stealing strike
+     * backed by {@code source} / {@code strikeId} ({@code Ardan Lane} {@code 200128}: {@code +1}
+     * blood on {@code [tha]} blood-steal strikes).
+     *
+     * @param game     current game instance
+     * @param striker  striking minion view
+     * @param source   backing strike source view, may be null
+     * @param strikeId strike definition identifier, may be null
+     * @return non-negative extra blood stolen
+     */
+    public static int stealBloodStrikeBonus(Game game, View striker, View source, String strikeId) {
+        if (game == null || striker == null || striker.isContested()) {
+            return 0;
+        }
+        // Ardan Lane (200128): steals +1 additional blood with a strike requiring Blood Sorcery [tha]
+        if ("200128".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            Card card = null;
+            if (source != null) {
+                card = source.optionalCard()
+                        .or(() -> source.optionalString(Attributes.CARD_ID).map(id -> safeCardById(game, id)))
+                        .or(() -> source.optionalId(Attributes.SOURCE_CARD)
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .flatMap(View::optionalCard))
+                        .orElse(null);
+            }
+            if (card == null && strikeId != null && !strikeId.isBlank()) {
+                int colon = strikeId.indexOf(':');
+                String prefix = colon > 0 ? strikeId.substring(0, colon) : strikeId;
+                card = safeCardById(game, prefix);
+            }
+            if (card != null && card.get(Disciplines.BLOOD_SORCERY) != null
+                    && !card.get(Disciplines.BLOOD_SORCERY).isBlank()) {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    private static Card safeCardById(Game game, String id) {
+        if (game == null || id == null || id.isBlank()) {
+            return null;
+        }
+        try {
+            return game.cards().byId(id);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Tests whether {@code target} is immune to {@code packet} due to vampire special text
+     * ({@code Helena (ADV)} {@code 200587} {@code [MERGED]} immune to damage from demons).
+     *
+     * @param game   current game instance
+     * @param combat active combat view
+     * @param packet incoming damage packet
+     * @param target target minion view
+     * @return {@code true} if damage is ignored completely
+     */
+    public static boolean isImmuneToDamage(Game game, CombatView combat, DamagePacket packet, View target) {
+        if (game == null || packet == null || target == null || target.isContested()) {
+            return false;
+        }
+        // Helena (ADV) (200587) [MERGED]: immune to damage from demons
+        if ("200587".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && target.optionalBoolean(Attributes.MERGED, false)) {
+            UUID sourceId = packet.sourceEntityId();
+            if (sourceId != null && game.hasView(sourceId)) {
+                View source = game.getView(sourceId);
+                return source.optionalCard().map(c -> {
+                    String sub = c.get(Card.SUBTYPE);
+                    if (sub != null && sub.toLowerCase(Locale.ROOT).contains("demon")) {
+                        return true;
+                    }
+                    String name = c.name();
+                    return name != null && name.toLowerCase(Locale.ROOT).contains("demon");
+                }).orElse(false);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether a normal damage packet inflicted on {@code target} is upgraded to aggravated
+     * by vampire special text (e.g., {@code Selena} taking damage from a werewolf).
+     *
+     * @param game   current game instance
+     * @param combat active combat view
+     * @param packet incoming damage packet
+     * @param target target minion view
+     * @return {@code true} if damage should be upgraded to aggravated
+     */
+    public static boolean shouldUpgradeDamageToAggravated(
+            Game game, CombatView combat, DamagePacket packet, View target) {
+        if (game == null || packet == null || target == null || target.isContested()) {
+            return false;
+        }
+        // Selena (201261): damage inflicted on Selena by a werewolf is aggravated
+        if (!"201261".equals(target.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return false;
+        }
+        UUID sourceId = packet.sourceEntityId();
+        if (sourceId == null || !game.hasView(sourceId)) {
+            return false;
+        }
+        View source = game.getView(sourceId);
+        return source.optionalCard().map(c -> {
+            String sub = c.get(Card.SUBTYPE);
+            if (sub != null && sub.toLowerCase(Locale.ROOT).contains("werewolf")) {
+                return true;
+            }
+            String name = c.name();
+            return name != null && name.toLowerCase(Locale.ROOT).contains("werewolf");
+        }).orElse(false);
     }
 
     // =========================================================================
@@ -1425,6 +1679,104 @@ public final class VampireSpecialRules {
                     .filter(v -> !v.isContested())
                     .filter(v -> "201478".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .ifPresent(xaviar -> xaviar.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, true));
+        }
+        // Hartmut Stover (200575): any vampire casting votes or ballots against a referendum called by Hartmut burns 1 blood
+        if (wasTallied) {
+            boolean calledByHartmut = referendum.callingMinionId()
+                    .filter(game::hasView)
+                    .map(game::getView)
+                    .filter(v -> !v.isContested()
+                            && "200575".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .isPresent();
+            if (calledByHartmut) {
+                referendum.castVotes().stream()
+                        .filter(cv -> cv.side() == VoteSide.AGAINST && cv.sourceId() != null)
+                        .map(ReferendumView.CastVote::sourceId)
+                        .distinct()
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .filter(v -> v.isInPlay() && CardRequirements.isVampire().test(game, v))
+                        .forEach(voter -> {
+                            if (voter.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                StandardGameActions.payBlood(voter, 1);
+                            }
+                        });
+            }
+        }
+    }
+
+    /**
+     * Fires vampire reactions when an Investment master card enters play ({@code Alan Sovereign}
+     * {@code 200040}: add 1 additional counter from the blood bank).
+     *
+     * @param game       current game instance
+     * @param playedCard newly played Investment card view
+     */
+    public static void onInvestmentPlayed(Game game, View playedCard) {
+        if (game == null || playedCard == null || !playedCard.isInPlay()) {
+            return;
+        }
+        UUID ctrlId = playedCard.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null) {
+            return;
+        }
+        int alanCount = (int) game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "200040".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+        if (alanCount > 0) {
+            playedCard.set(Attributes.BLOOD, playedCard.optionalInteger(Attributes.BLOOD, 0) + alanCount);
+        }
+    }
+
+    /**
+     * Fires vampire reactions immediately after a {@link GameActionView} finishes evaluating
+     * ({@code Jesse Menks} {@code 200698}, {@code Marcel de Breau} {@code 200909}, and
+     * {@code Ira Rivers} {@code 200639}).
+     *
+     * @param game           current game instance
+     * @param actionView     evaluated game action view
+     * @param controllerView acting controller view
+     */
+    public static void onGameActionEvaluated(Game game, GameActionView actionView, View controllerView) {
+        if (game == null || actionView == null) {
+            return;
+        }
+        Card playedCard = actionView.provider().flatMap(View::optionalCard).orElse(null);
+        if (playedCard == null) {
+            return;
+        }
+        // Jesse Menks (200698): if controller plays a Gehenna card and Jesse is ready, Jesse unlocks
+        if (playedCard.isGehenna() && controllerView != null) {
+            UUID playerId = controllerView.id();
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "200698".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .forEach(jesse -> jesse.set(Attributes.LOCKED, false));
+        }
+        // Marcel de Breau (200909): after a Gehenna event is played, controller with The Edge can gain 1 pool
+        if (playedCard.isGehenna() && actionView.definition().type() == GameActionType.EVENT) {
+            UUID edgeHolder = game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null);
+            if (edgeHolder != null) {
+                game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> edgeHolder.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> "200909".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .forEach(marcel -> marcel.set(VampireWave10HFactories.MARCEL_POOL_READY, true));
+            }
+        }
+        // Ira Rivers (200639): when Ira plays a card requiring Auspex [aus], controller may draw 1 extra card & discard down
+        if (playedCard.get(Disciplines.AUSPEX) != null && !playedCard.get(Disciplines.AUSPEX).isBlank()) {
+            actionView.subject()
+                    .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(s -> !s.isContested())
+                    .filter(s -> "200639".equals(s.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .ifPresent(ira -> ira.set(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, true));
         }
     }
 
@@ -1808,8 +2160,15 @@ public final class VampireSpecialRules {
         if (game == null || action == null || blocker == null || blocker.isContested()) {
             return false;
         }
+        String blockerId = blocker.optionalString(Attributes.CARD_ID).orElse(null);
+        // Lucas Halton (200868): burned 1 blood instead of locking for successful block
+        if ("200868".equals(blockerId)
+                && blocker.optionalBoolean(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, false)) {
+            blocker.set(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, (String) null);
+            return true;
+        }
         // Justine, Elder of Dallas (200739): does not lock when successfully blocking a vampire of capacity < 4
-        return "200739".equals(blocker.optionalString(Attributes.CARD_ID).orElse(null))
+        return "200739".equals(blockerId)
                 && action.actingMinion()
                         .filter(actor -> CardRequirements.isVampire().test(game, actor))
                         .map(actor -> actor.integerValue(Attributes.CAPACITY, 0).value() < 4)
@@ -1831,6 +2190,15 @@ public final class VampireSpecialRules {
             String actorCardId = actor.optionalString(Attributes.CARD_ID).orElse(null);
             // Daria (201639): directed actions cost her +1 blood
             if (!actor.isContested() && "201639".equals(actorCardId) && action.isDirected()
+                    && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                StandardGameActions.payBlood(actor, 1);
+            }
+            // Étienne Fauberge (200439): actions directed at Étienne cost 1 additional blood
+            if (action.isDirected()
+                    && action.targetMinion()
+                            .filter(t -> t.isInPlay() && !t.isContested()
+                                    && "200439".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .isPresent()
                     && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                 StandardGameActions.payBlood(actor, 1);
             }
@@ -2259,7 +2627,7 @@ public final class VampireSpecialRules {
         if (game == null || playerId == null) {
             return 0;
         }
-        // Mikael Birkholm (200988), Chavi Oraczko (200270), Unmada (201410) & Hagar Stone (200560): +1 hand size while ready
+        // Mikael Birkholm (200988), Chavi Oraczko (200270), Unmada (201410), Hagar Stone (200560) & Erlik (200434): +1 hand size while ready
         int bonus = (int) game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
@@ -2269,7 +2637,8 @@ public final class VampireSpecialRules {
                     return "200988".equals(cardId)
                             || "200270".equals(cardId)
                             || "201410".equals(cardId)
-                            || "200560".equals(cardId);
+                            || "200560".equals(cardId)
+                            || "200434".equals(cardId);
                 })
                 .count();
         // Beckett (ADV) (200184): while ready, +X hand size where X = number of Gehenna cards in play
@@ -2472,6 +2841,19 @@ public final class VampireSpecialRules {
                 && "200570".equals(victim.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
+    /**
+     * Tests whether a passed Blood Hunt referendum sends {@code diablerist} to torpor instead of
+     * burning them ({@code Genina, The Red Poet} {@code 200504}).
+     *
+     * @param game       current game instance
+     * @param diablerist diablerist targeted by the passed Blood Hunt
+     * @return {@code true} if {@code diablerist} goes to torpor instead of being burned
+     */
+    public static boolean bloodHuntSendsToTorporInsteadOfBurn(Game game, View diablerist) {
+        return diablerist != null && !diablerist.isContested()
+                && "200504".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
     // =========================================================================
     // Turn-Phase Hooks (StandardTriggers)
     // =========================================================================
@@ -2632,7 +3014,12 @@ public final class VampireSpecialRules {
                         || v.optionalBoolean(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, false)
                         || v.optionalBoolean(VampireWave10EFactories.JOLAN_UNLOCK_READY, false)
                         || v.optionalBoolean(VampireWave10EFactories.XAVIAR_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, false))
+                        || v.optionalBoolean(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, false)
+                        || v.optionalBoolean(VampireWave10GFactories.MARLENA_RECRUIT_USED, false)
+                        || v.optionalBoolean(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, false)
+                        || v.optionalBoolean(VampireWave10GFactories.LUCAS_BLOCK_UNLOCK_READY, false)
+                        || v.optionalBoolean(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, false)
+                        || v.optionalBoolean(VampireWave10HFactories.MARCEL_POOL_READY, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -2653,6 +3040,11 @@ public final class VampireSpecialRules {
                     v.set(VampireWave10EFactories.JOLAN_UNLOCK_READY, (String) null);
                     v.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, (String) null);
                     v.set(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, (String) null);
+                    v.set(VampireWave10GFactories.MARLENA_RECRUIT_USED, (String) null);
+                    v.set(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, (String) null);
+                    v.set(VampireWave10GFactories.LUCAS_BLOCK_UNLOCK_READY, (String) null);
+                    v.set(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, (String) null);
+                    v.set(VampireWave10HFactories.MARCEL_POOL_READY, (String) null);
                 });
     }
 }

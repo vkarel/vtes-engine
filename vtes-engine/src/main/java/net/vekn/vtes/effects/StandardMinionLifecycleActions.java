@@ -1752,7 +1752,11 @@ public final class StandardMinionLifecycleActions {
                                             .map(p -> p.hand().stream().anyMatch(
                                                     c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null))))
                                             .orElse(false);
-                            if (deferForLayLow) {
+                            if (VampireSpecialRules.bloodHuntSendsToTorporInsteadOfBurn(game, diablerist)) {
+                                game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
+                                        diablerist.id(), Region.TORPOR,
+                                        net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+                            } else if (deferForLayLow) {
                                 referendum.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
                             } else {
                                 diablerist.burn(Region.ASH_HEAP);

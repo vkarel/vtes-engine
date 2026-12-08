@@ -465,7 +465,9 @@ final class StandardCardsCombat {
                     int available = isAlly().test(game, opponent)
                             ? opponent.optionalInteger(Attributes.LIFE, 0)
                             : opponent.optionalInteger(Attributes.BLOOD, 0);
-                    int stolen = Math.min(amount, available);
+                    int effectiveAmount = amount
+                            + net.vekn.vtes.effects.VampireSpecialRules.stealBloodStrikeBonus(game, striker, source, id);
+                    int stolen = Math.min(effectiveAmount, available);
                     if (stolen > 0) {
                         if (isAlly().test(game, opponent)) {
                             opponent.set(Attributes.LIFE, available - stolen);
