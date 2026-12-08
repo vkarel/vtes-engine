@@ -241,6 +241,17 @@ public interface FrontendClusterClient {
     ProxyHttpResponse listPreconstructedDecks(String backendBaseUrl, GameLobby.DeckValidatorType validator);
 
     /**
+     * Retrieves all bundled preconstructed decks regardless of format validator from a
+     * {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    default ProxyHttpResponse listAllPreconstructedDecks(String backendBaseUrl) {
+        return listPreconstructedDecks(backendBaseUrl, GameLobby.DeckValidatorType.STANDARD);
+    }
+
+    /**
      * Retrieves lightweight card metadata for all cards registered in the engine catalog from a
      * {@code vtes-backend} instance.
      *

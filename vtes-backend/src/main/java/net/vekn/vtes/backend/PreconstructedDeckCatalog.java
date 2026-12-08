@@ -138,6 +138,45 @@ public class PreconstructedDeckCatalog {
     }
 
     /**
+     * Lists all bundled preconstructed decks regardless of format validator (used by the Scenario
+     * Builder so any official precon can seed a scenario player).
+     *
+     * @param cards engine card definitions repository, must not be null
+     * @return immutable list of all bundled {@link GameLobby.PreconstructedDeckSummary} entries
+     */
+    public List<GameLobby.PreconstructedDeckSummary> listAll(Cards cards) {
+        Objects.requireNonNull(cards, "cards is null");
+        List<GameLobby.PreconstructedDeckSummary> result = new ArrayList<>(entries.size());
+        for (CatalogEntry entry : entries) {
+            int[] counts = countCryptAndLibrary(entry.deck(), cards);
+            result.add(new GameLobby.PreconstructedDeckSummary(
+                    entry.id(),
+                    entry.setCode(),
+                    entry.setName(),
+                    entry.name(),
+                    entry.vdbUrl(),
+                    counts[0],
+                    counts[1]));
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Looks up a bundled preconstructed {@link Deck} directly by its catalog identifier (for
+     * example {@code V5:PV} or {@code 2P:BH}), matching case-insensitively.
+     *
+     * @param deckId preconstructed deck identifier, may be null or blank
+     * @return matching {@link Deck}, or {@link Optional#empty()} if unknown
+     */
+    public Optional<Deck> findDeckById(String deckId) {
+        if (deckId == null || deckId.isBlank()) {
+            return Optional.empty();
+        }
+        CatalogEntry entry = byIdLower.get(deckId.trim().toLowerCase(Locale.ROOT));
+        return entry == null ? Optional.empty() : Optional.of(entry.deck());
+    }
+
+    /**
      * Attempts to resolve a {@code vdb.im} preconstructed deck URL directly from the bundled
      * catalog and validates it against {@code validator}.
      *

@@ -275,6 +275,13 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
     }
 
     @Override
+    public ProxyHttpResponse listAllPreconstructedDecks(String backendBaseUrl) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/precons?validator=ALL";
+        return proxyToBackend("GET", url, null, null);
+    }
+
+    @Override
     public ProxyHttpResponse listCards(String backendBaseUrl) {
         Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
         String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/cards";

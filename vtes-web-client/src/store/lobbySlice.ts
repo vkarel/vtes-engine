@@ -5,9 +5,9 @@ import type {
   CreateGameResponse,
   CreateLobbyPayload,
   CreateScenarioPayload,
-  DeckValidatorType,
   JoinLobbyPayload,
   LobbyState,
+  PreconCatalogFilter,
   PreconstructedDeckSummary,
   ScenarioSeatIdentity,
   SelectLobbyDeckPayload,
@@ -21,7 +21,7 @@ export interface LobbyUiState {
   activeLobby: LobbyState | null;
   openLobbies: LobbyState[];
   loadingLobbies: boolean;
-  preconsByValidator: Partial<Record<DeckValidatorType, PreconstructedDeckSummary[]>>;
+  preconsByValidator: Partial<Record<PreconCatalogFilter, PreconstructedDeckSummary[]>>;
   loadingPrecons: boolean;
   playerExternalId: string;
   playerName: string;
@@ -90,8 +90,8 @@ async function lobbyApiRequest<T>(
 }
 
 export const fetchPreconstructedDecks = createAsyncThunk<
-  { validator: DeckValidatorType; precons: PreconstructedDeckSummary[] },
-  { validator: DeckValidatorType; apiBaseUrl?: string }
+  { validator: PreconCatalogFilter; precons: PreconstructedDeckSummary[] },
+  { validator: PreconCatalogFilter; apiBaseUrl?: string }
 >('lobby/fetchPrecons', async ({ validator, apiBaseUrl }) => {
   const precons = await lobbyApiRequest<PreconstructedDeckSummary[]>(
     apiUrl(`/api/v1/frontend/precons?validator=${encodeURIComponent(validator)}`, apiBaseUrl),

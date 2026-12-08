@@ -583,6 +583,15 @@ public class GameLobbyManager {
         return preconCatalog.listForValidator(validatorType, gameManager.environment().cards());
     }
 
+    /**
+     * Lists all bundled preconstructed decks regardless of format validator.
+     *
+     * @return immutable list of all bundled preconstructed deck summaries
+     */
+    public List<GameLobby.PreconstructedDeckSummary> listAllPreconstructedDecks() {
+        return preconCatalog.listAll(gameManager.environment().cards());
+    }
+
     private VdbDeckResolver.ResolvedDeck resolveDeck(String deckUrl, DeckValidatorType validatorType) {
         Environment env = gameManager.environment();
         DeckValidator validator = resolveValidator(validatorType);

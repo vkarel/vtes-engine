@@ -794,11 +794,15 @@ export interface ScenarioCardPayload {
   attachedToClientId?: string;
 }
 
+export type PreconCatalogFilter = DeckValidatorType | 'ALL';
+
 export interface ScenarioPlayerPayload {
   playerExternalId: string;
   name: string;
   attributes?: Record<string, string>;
   cards: ScenarioCardPayload[];
+  preconstructedDeckId?: string;
+  dealStartingCards?: boolean;
 }
 
 export interface CreateScenarioPayload {

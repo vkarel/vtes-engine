@@ -19,6 +19,8 @@ export interface DraftPlayer {
   uid: string;
   playerExternalId: string;
   name: string;
+  preconstructedDeckId: string;
+  dealStartingCards: boolean;
   attributes: AttributeEntry[];
   cards: DraftCard[];
   cardSearch: string;
@@ -45,6 +47,8 @@ export interface ScenarioFileCardV1 {
 
 export interface ScenarioFilePlayerV1 {
   name: string;
+  preconstructedDeckId?: string;
+  dealStartingCards?: boolean;
   attributes?: Record<string, string>;
   cards?: ScenarioFileCardV1[];
 }
@@ -127,6 +131,12 @@ export function serializeScenarioDraft(draft: ScenarioDraft): ScenarioFileV1 {
     gameAttributes: attributesToRecord(draft.gameAttributes),
     players: draft.players.map((p) => ({
       name: p.name,
+      ...(p.preconstructedDeckId.trim()
+        ? {
+            preconstructedDeckId: p.preconstructedDeckId.trim(),
+            dealStartingCards: p.dealStartingCards,
+          }
+        : {}),
       attributes: attributesToRecord(p.attributes),
       cards: p.cards.map((c) => ({
         clientId: c.uid,
@@ -180,6 +190,8 @@ export function parseScenarioFile(
   const cardUidMap = new Map<string, string>();
   const pendingPlayers: Array<{
     name: string;
+    preconstructedDeckId: string;
+    dealStartingCards: boolean;
     attributes: AttributeEntry[];
     cards: Array<{
       uid: string;
@@ -199,6 +211,9 @@ export function parseScenarioFile(
       typeof pObj.name === 'string' && pObj.name.trim().length > 0
         ? pObj.name
         : `Player ${playerIdx + 1}`;
+    const preconstructedDeckId =
+      typeof pObj.preconstructedDeckId === 'string' ? pObj.preconstructedDeckId.trim() : '';
+    const dealStartingCards = pObj.dealStartingCards !== false;
     const attributes = recordToAttributes(pObj.attributes, 'player', createUid);
     const rawCards = Array.isArray(pObj.cards) ? pObj.cards : [];
     const cards: Array<{
@@ -240,7 +255,7 @@ export function parseScenarioFile(
       });
     }
 
-    pendingPlayers.push({ name, attributes, cards });
+    pendingPlayers.push({ name, preconstructedDeckId, dealStartingCards, attributes, cards });
   });
 
   // Second pass: resolve cross-player or intra-player attachment links
@@ -248,6 +263,8 @@ export function parseScenarioFile(
     uid: createUid(),
     playerExternalId: createUid(),
     name: p.name,
+    preconstructedDeckId: p.preconstructedDeckId,
+    dealStartingCards: p.dealStartingCards,
     attributes: p.attributes,
     cards: p.cards.map((c) => {
       const resolvedHost = c.rawAttachedTo ? (cardUidMap.get(c.rawAttachedTo) ?? '') : '';

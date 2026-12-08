@@ -45,16 +45,39 @@ public record CreateScenarioRequest(
     /**
      * Player seat definition within a custom scenario.
      *
-     * @param playerExternalId external client UUID controlling this player
-     * @param name             display name for this Methuselah
-     * @param attributes       optional arbitrary attribute overrides on the {@code PLAYER} entity
-     * @param cards            initial cards/minions placed under this player's control
+     * @param playerExternalId     external client UUID controlling this player
+     * @param name                 display name for this Methuselah
+     * @param attributes           optional arbitrary attribute overrides on the {@code PLAYER} entity
+     * @param cards                initial cards/minions placed under this player's control
+     * @param preconstructedDeckId optional bundled preconstructed deck identifier (e.g. {@code V5:PV})
+     *                             used to populate this player's deck alongside any explicit {@code cards}
+     * @param dealStartingCards    when {@code preconstructedDeckId} is set, whether to automatically deal
+     *                             starting cards up to hand size and 4 uncontrolled crypt cards
+     *                             (defaults to {@code true} when {@code null})
      */
     public record ScenarioPlayer(
             UUID playerExternalId,
             String name,
             Map<String, String> attributes,
-            List<ScenarioCard> cards) {
+            List<ScenarioCard> cards,
+            String preconstructedDeckId,
+            Boolean dealStartingCards) {
+
+        /**
+         * Creates a {@link ScenarioPlayer} without a preconstructed deck.
+         *
+         * @param playerExternalId external client UUID controlling this player
+         * @param name             display name for this Methuselah
+         * @param attributes       optional arbitrary attribute overrides on the {@code PLAYER} entity
+         * @param cards            initial cards/minions placed under this player's control
+         */
+        public ScenarioPlayer(
+                UUID playerExternalId,
+                String name,
+                Map<String, String> attributes,
+                List<ScenarioCard> cards) {
+            this(playerExternalId, name, attributes, cards, null, null);
+        }
 
         /**
          * Validates and normalizes scenario player fields.
@@ -67,6 +90,19 @@ public record CreateScenarioRequest(
             name = name.trim();
             attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
             cards = cards == null ? List.of() : List.copyOf(cards);
+            preconstructedDeckId = (preconstructedDeckId == null || preconstructedDeckId.isBlank())
+                    ? null
+                    : preconstructedDeckId.trim();
+        }
+
+        /**
+         * Returns whether starting hand and uncontrolled crypt cards should be dealt automatically
+         * when {@link #preconstructedDeckId()} is configured.
+         *
+         * @return {@code true} when {@link #dealStartingCards()} is {@code null} or {@code true}
+         */
+        public boolean shouldDealStartingCards() {
+            return dealStartingCards == null || dealStartingCards;
         }
     }
 

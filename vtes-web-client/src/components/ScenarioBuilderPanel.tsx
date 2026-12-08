@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { translatePhase, translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards } from '../store/cardsSlice';
-import { clearLobbyError, createScenario } from '../store/lobbySlice';
+import { clearLobbyError, createScenario, fetchPreconstructedDecks } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
+import type { PreconstructedDeckSummary } from '../types/protocol';
 import { searchCards } from './cardSearch';
 import {
   type AttributeScope,
@@ -40,6 +41,24 @@ function newUid(): string {
   return globalThis.crypto.randomUUID();
 }
 
+function groupPreconsBySet(
+  precons: PreconstructedDeckSummary[] | undefined,
+): Array<[string, PreconstructedDeckSummary[]]> {
+  if (!precons || precons.length === 0) {
+    return [];
+  }
+  const grouped = new Map<string, PreconstructedDeckSummary[]>();
+  for (const precon of precons) {
+    const list = grouped.get(precon.setName);
+    if (list) {
+      list.push(precon);
+    } else {
+      grouped.set(precon.setName, [precon]);
+    }
+  }
+  return Array.from(grouped.entries());
+}
+
 function createDefaultPlayer(index: number): DraftPlayer {
   const defaultNames = ['Alice', 'Bob', 'Charles', 'Diana', 'Eve'];
   const name = defaultNames[index] ?? `Player ${index + 1}`;
@@ -47,6 +66,8 @@ function createDefaultPlayer(index: number): DraftPlayer {
     uid: newUid(),
     playerExternalId: newUid(),
     name,
+    preconstructedDeckId: '',
+    dealStartingCards: true,
     attributes: [
       { uid: newUid(), key: 'pool', value: '30' },
       { uid: newUid(), key: 'transfers', value: '4' },
@@ -190,9 +211,19 @@ export function ScenarioBuilderPanel() {
   const dispatch = useAppDispatch();
   const busy = useAppSelector((state) => state.lobby.busy);
   const error = useAppSelector((state) => state.lobby.error);
+  const allPrecons = useAppSelector((state) => state.lobby.preconsByValidator.ALL);
+  const loadingPrecons = useAppSelector((state) => state.lobby.loadingPrecons);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const cardsStatus = useAppSelector((state) => state.cards.status);
   const cardsError = useAppSelector((state) => state.cards.error);
+
+  useEffect(() => {
+    if (!allPrecons) {
+      void dispatch(fetchPreconstructedDecks({ validator: 'ALL' }));
+    }
+  }, [allPrecons, dispatch]);
+
+  const preconGroups = useMemo(() => groupPreconsBySet(allPrecons), [allPrecons]);
 
   const [phase, setPhase] = useState<string>('MINION');
   const [round, setRound] = useState<number>(1);
@@ -278,6 +309,12 @@ export function ScenarioBuilderPanel() {
         players: players.map((p) => ({
           playerExternalId: p.playerExternalId,
           name: p.name.trim() || 'Player',
+          ...(p.preconstructedDeckId.trim()
+            ? {
+                preconstructedDeckId: p.preconstructedDeckId.trim(),
+                dealStartingCards: p.dealStartingCards,
+              }
+            : {}),
           attributes: toAttributeMap(p.attributes),
           cards: p.cards.map((c) => ({
             cardId: c.cardId.trim(),
@@ -591,6 +628,59 @@ export function ScenarioBuilderPanel() {
                     updatePlayer(player.uid, (p) => ({ ...p, name: e.target.value }))
                   }
                 />
+              </div>
+
+              <div className="form-row">
+                <label htmlFor={`player-precon-${player.uid}`}>
+                  {t('scenario.preconDeckOptional')}
+                </label>
+                <select
+                  id={`player-precon-${player.uid}`}
+                  value={player.preconstructedDeckId}
+                  onChange={(e) =>
+                    updatePlayer(player.uid, (p) => ({
+                      ...p,
+                      preconstructedDeckId: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="">
+                    {loadingPrecons && preconGroups.length === 0
+                      ? t('scenario.preconLoading')
+                      : t('scenario.preconNone')}
+                  </option>
+                  {preconGroups.map(([setName, precons]) => (
+                    <optgroup key={setName} label={setName}>
+                      {precons.map((precon) => (
+                        <option key={precon.id} value={precon.id}>
+                          {t('scenario.preconOption', {
+                            name: precon.name,
+                            crypt: precon.cryptCount,
+                            library: precon.libraryCount,
+                          })}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                {player.preconstructedDeckId && (
+                  <>
+                    <label className="checkbox-inline">
+                      <input
+                        type="checkbox"
+                        checked={player.dealStartingCards}
+                        onChange={(e) =>
+                          updatePlayer(player.uid, (p) => ({
+                            ...p,
+                            dealStartingCards: e.target.checked,
+                          }))
+                        }
+                      />
+                      {t('scenario.preconDealStarting')}
+                    </label>
+                    <span className="hint">{t('scenario.preconHint')}</span>
+                  </>
+                )}
               </div>
 
               <div className="scenario-attr-section">

@@ -88,14 +88,18 @@ public class BackendResource {
 
     /**
      * Lists all bundled official preconstructed decks eligible for the requested
-     * {@link GameLobby.DeckValidatorType} (defaults to {@link GameLobby.DeckValidatorType#STANDARD}).
+     * {@link GameLobby.DeckValidatorType} (defaults to {@link GameLobby.DeckValidatorType#STANDARD}),
+     * or all bundled preconstructed decks when {@code validator=ALL}.
      *
-     * @param validatorParam optional deck validator enum name
+     * @param validatorParam optional deck validator enum name or {@code ALL}
      * @return {@code 200 OK} with list of {@link GameLobby.PreconstructedDeckSummary}, or {@code 400 Bad Request}
      */
     @GET
     @Path("/precons")
     public Response listPreconstructedDecks(@QueryParam("validator") String validatorParam) {
+        if (validatorParam != null && "ALL".equalsIgnoreCase(validatorParam.trim())) {
+            return Response.ok(lobbyManager.listAllPreconstructedDecks()).build();
+        }
         GameLobby.DeckValidatorType validatorType;
         if (validatorParam == null || validatorParam.isBlank()) {
             validatorType = GameLobby.DeckValidatorType.STANDARD;

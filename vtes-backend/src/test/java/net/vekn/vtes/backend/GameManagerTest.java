@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.GameMessage;
 import net.vekn.vtes.messages.GameStateMessage;
@@ -592,6 +593,136 @@ class GameManagerTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(aliceCustomAfter.attributes().get("transfers")).isEqualTo("3");
+    }
+
+    @Test
+    void shouldSetupScenarioPlayersFromPreconstructedDecks() {
+        InMemoryGameStore store = new InMemoryGameStore();
+        StubClusterClient cluster = new StubClusterClient();
+        Clock clock = Clock.fixed(Instant.parse("2026-04-12T12:00:00Z"), ZoneOffset.UTC);
+        GameManager manager = new GameManager(
+                store, cluster, "backend-1", "http://backend-1:8082", 30_000L, clock);
+
+        PreconstructedDeckCatalog catalog = new PreconstructedDeckCatalog();
+        var allPrecons = catalog.listAll(manager.environment().cards());
+        assertThat(allPrecons).hasSizeGreaterThanOrEqualTo(90);
+
+        String preconId = "2P:BH";
+        var preconDeck = catalog.findDeckById(preconId).orElseThrow();
+        int expectedCrypt = preconDeck.cards().entrySet().stream()
+                .filter(e -> manager.environment().cards().byId(e.getKey()).isCrypt())
+                .mapToInt(Map.Entry::getValue)
+                .sum();
+        int expectedLibrary = preconDeck.cards().entrySet().stream()
+                .filter(e -> !manager.environment().cards().byId(e.getKey()).isCrypt())
+                .mapToInt(Map.Entry::getValue)
+                .sum();
+        String preconVampId = preconDeck.cards().keySet().stream()
+                .filter(id -> manager.environment().cards().byId(id).isCrypt())
+                .findFirst()
+                .orElseThrow();
+        String preconLibCardId = preconDeck.cards().keySet().stream()
+                .filter(id -> !manager.environment().cards().byId(id).isCrypt())
+                .findFirst()
+                .orElseThrow();
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        UUID carolExt = UUID.randomUUID();
+        cluster.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 1L);
+        cluster.registerPlayerRoute(bobExt, "fe-1", "http://fe-1:8080", 1L);
+        cluster.registerPlayerRoute(carolExt, "fe-1", "http://fe-1:8080", 1L);
+
+        // Alice: full precon with default dealStartingCards (7 HAND, 4 UNCONTROLLED)
+        // Bob: precon + 1 overlapping vampire in READY and 1 overlapping library card in HAND (subtracted, no duplicates)
+        // Carol: precon with dealStartingCards = false (all cards in LIBRARY and CRYPT)
+        CreateScenarioRequest request = new CreateScenarioRequest(
+                null,
+                "MINION",
+                0,
+                1,
+                Map.of(),
+                List.of(
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                aliceExt, "Alice", Map.of(), List.of(), preconId, null),
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                bobExt,
+                                "Bob",
+                                Map.of(),
+                                List.of(
+                                        new CreateScenarioRequest.ScenarioCard(preconVampId, "READY", Map.of()),
+                                        new CreateScenarioRequest.ScenarioCard(preconLibCardId, "HAND", Map.of())),
+                                preconId,
+                                true),
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                carolExt, "Carol", Map.of(), List.of(), preconId, false)));
+
+        CreateGameResponse created = manager.createScenario(request);
+        UUID gameId = created.gameId();
+
+        // Inspect persisted game state via each player's own subscription
+        manager.subscribe(new SubscribeGameRequest(aliceExt, gameId, created.leaseEpoch(), false));
+        GameStateMessage aliceSnap = assertStateMessage(cluster.delivered.getLast().payloadJson());
+        var aliceSeat = aliceSnap.state().players().stream()
+                .filter(p -> "Alice".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+        var bobSeat = aliceSnap.state().players().stream()
+                .filter(p -> "Bob".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+        var carolSeat = aliceSnap.state().players().stream()
+                .filter(p -> "Carol".equals(p.attributes().get("name")))
+                .findFirst()
+                .orElseThrow();
+
+        long aliceUncontrolled = aliceSnap.state().entities().stream()
+                .filter(e -> aliceSeat.id().equals(e.controllerId()) && e.region() == Region.UNCONTROLLED)
+                .count();
+        long bobReady = aliceSnap.state().entities().stream()
+                .filter(e -> bobSeat.id().equals(e.controllerId()) && e.region() == Region.READY)
+                .count();
+        long bobUncontrolled = aliceSnap.state().entities().stream()
+                .filter(e -> bobSeat.id().equals(e.controllerId()) && e.region() == Region.UNCONTROLLED)
+                .count();
+        long carolUncontrolled = aliceSnap.state().entities().stream()
+                .filter(e -> carolSeat.id().equals(e.controllerId()) && e.region() == Region.UNCONTROLLED)
+                .count();
+
+        // Alice: 7 in hand, rest in library; 4 in uncontrolled, rest in crypt
+        assertThat(aliceSeat.handCount()).isEqualTo(7);
+        assertThat(aliceSeat.libraryCount()).isEqualTo(expectedLibrary - 7);
+        assertThat(aliceUncontrolled).isEqualTo(4);
+        assertThat(aliceSeat.cryptCount()).isEqualTo(expectedCrypt - 4);
+
+        // Bob: 1 in READY (subtracted from crypt), 4 in UNCONTROLLED, remaining in CRYPT;
+        // 7 total in HAND (1 explicit + 6 dealt), remaining in LIBRARY (total library still == expectedLibrary)
+        assertThat(bobReady).isEqualTo(1);
+        assertThat(bobUncontrolled).isEqualTo(4);
+        assertThat(bobSeat.cryptCount()).isEqualTo(expectedCrypt - 5);
+        assertThat(bobSeat.handCount()).isEqualTo(7);
+        assertThat(bobSeat.libraryCount()).isEqualTo(expectedLibrary - 7);
+
+        // Carol: dealStartingCards = false -> 0 in HAND/UNCONTROLLED, all in LIBRARY/CRYPT
+        assertThat(carolSeat.handCount()).isZero();
+        assertThat(carolUncontrolled).isZero();
+        assertThat(carolSeat.libraryCount()).isEqualTo(expectedLibrary);
+        assertThat(carolSeat.cryptCount()).isEqualTo(expectedCrypt);
+
+        // Unknown preconstructedDeckId is rejected
+        CreateScenarioRequest badRequest = new CreateScenarioRequest(
+                null,
+                "MINION",
+                0,
+                1,
+                Map.of(),
+                List.of(
+                        new CreateScenarioRequest.ScenarioPlayer(
+                                aliceExt, "Alice", Map.of(), List.of(), "NO_SUCH_PRECON", true),
+                        new CreateScenarioRequest.ScenarioPlayer(bobExt, "Bob", Map.of(), List.of())));
+        assertThatThrownBy(() -> manager.createScenario(badRequest))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unknown preconstructedDeckId");
     }
 
     private static GameStateMessage assertStateMessage(String json) {

@@ -25,6 +25,8 @@ describe('scenarioSerialization', () => {
           uid: 'p-1',
           playerExternalId: 'ext-1',
           name: 'Alice',
+          preconstructedDeckId: '2P:BH',
+          dealStartingCards: true,
           attributes: [
             { uid: 'pa-1', key: 'pool', value: '24' },
             { uid: 'pa-2', key: 'transfers', value: '4' },
@@ -54,6 +56,8 @@ describe('scenarioSerialization', () => {
           uid: 'p-2',
           playerExternalId: 'ext-2',
           name: 'Bob',
+          preconstructedDeckId: 'V5:PV',
+          dealStartingCards: false,
           attributes: [{ uid: 'pa-3', key: 'pool', value: '30' }],
           cards: [],
           cardSearch: '',
@@ -75,6 +79,10 @@ describe('scenarioSerialization', () => {
     ]);
     expect(loaded.players).toHaveLength(2);
     expect(loaded.players[0].name).toBe('Alice');
+    expect(loaded.players[0].preconstructedDeckId).toBe('2P:BH');
+    expect(loaded.players[0].dealStartingCards).toBe(true);
+    expect(loaded.players[1].preconstructedDeckId).toBe('V5:PV');
+    expect(loaded.players[1].dealStartingCards).toBe(false);
     expect(loaded.players[0].attributes).toEqual([
       { uid: 'uid-2', key: 'pool', value: '24' },
       { uid: 'uid-3', key: 'transfers', value: '4' },
@@ -125,5 +133,7 @@ describe('scenarioSerialization', () => {
     expect(parsed.activePlayerIndex).toBe(1);
     expect(parsed.players[0].cards[0].region).toBe('READY');
     expect(parsed.players[0].cards[0].attachedToUid).toBe('');
+    expect(parsed.players[0].preconstructedDeckId).toBe('');
+    expect(parsed.players[0].dealStartingCards).toBe(true);
   });
 });

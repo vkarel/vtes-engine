@@ -95,26 +95,31 @@ public class FrontendResource {
 
     /**
      * Lists bundled official preconstructed decks eligible for the requested
-     * {@link GameLobby.DeckValidatorType} (defaults to {@link GameLobby.DeckValidatorType#STANDARD}).
+     * {@link GameLobby.DeckValidatorType} (defaults to {@link GameLobby.DeckValidatorType#STANDARD}),
+     * or all bundled preconstructed decks when {@code validator=ALL}.
      *
-     * @param validatorParam optional deck validator enum name
+     * @param validatorParam optional deck validator enum name or {@code ALL}
      * @return backend response containing {@link GameLobby.PreconstructedDeckSummary} list or error JSON
      */
     @GET
     @Path("/precons")
     public Response listPreconstructedDecks(@QueryParam("validator") String validatorParam) {
-        GameLobby.DeckValidatorType validatorType;
-        if (validatorParam == null || validatorParam.isBlank()) {
-            validatorType = GameLobby.DeckValidatorType.STANDARD;
-        } else {
-            try {
-                validatorType = GameLobby.DeckValidatorType.valueOf(validatorParam.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
-                return errorResponse(
-                        Response.Status.BAD_REQUEST,
-                        "INVALID_VALIDATOR",
-                        "Unsupported deck validator: " + validatorParam,
-                        null);
+        boolean all = validatorParam != null && "ALL".equalsIgnoreCase(validatorParam.trim());
+        GameLobby.DeckValidatorType validatorType = null;
+        if (!all) {
+            if (validatorParam == null || validatorParam.isBlank()) {
+                validatorType = GameLobby.DeckValidatorType.STANDARD;
+            } else {
+                try {
+                    validatorType = GameLobby.DeckValidatorType.valueOf(
+                            validatorParam.trim().toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    return errorResponse(
+                            Response.Status.BAD_REQUEST,
+                            "INVALID_VALIDATOR",
+                            "Unsupported deck validator: " + validatorParam,
+                            null);
+                }
             }
         }
         List<BackendInstanceRegistration> backends = clusterClient.listBackends();
@@ -125,7 +130,10 @@ public class FrontendResource {
                     "No healthy backend available to list preconstructed decks",
                     null);
         }
-        return proxyResponse(clusterClient.listPreconstructedDecks(backends.getFirst().baseUrl(), validatorType));
+        String backendUrl = backends.getFirst().baseUrl();
+        return proxyResponse(all
+                ? clusterClient.listAllPreconstructedDecks(backendUrl)
+                : clusterClient.listPreconstructedDecks(backendUrl, validatorType));
     }
 
     /**

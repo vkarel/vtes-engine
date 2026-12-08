@@ -118,6 +118,7 @@ public class GameManager {
     private final GameStore gameStore;
     private final BackendClusterClient clusterClient;
     private final VdbDeckResolver deckResolver;
+    private final PreconstructedDeckCatalog preconCatalog;
     private final MeterRegistry meterRegistry;
     private volatile Environment environment;
     private volatile List<Map<String, Object>> cachedCardSummaries;
@@ -151,6 +152,7 @@ public class GameManager {
      * @param gameStore           snapshot store, must not be null
      * @param clusterClient       registry and frontend client, must not be null
      * @param deckResolver        resolver for {@code vdb.im} deck URLs, must not be null
+     * @param preconCatalog       bundled official preconstructed deck catalog, must not be null
      * @param meterRegistry       Micrometer meter registry, must not be null
      * @param vertx               Vert.x instance for periodic heartbeats
      * @param instanceId          unique backend instance ID
@@ -164,6 +166,7 @@ public class GameManager {
             GameStore gameStore,
             BackendClusterClient clusterClient,
             VdbDeckResolver deckResolver,
+            PreconstructedDeckCatalog preconCatalog,
             MeterRegistry meterRegistry,
             Vertx vertx,
             @ConfigProperty(name = "vtes.backend.instance-id", defaultValue = "backend-1") String instanceId,
@@ -176,6 +179,7 @@ public class GameManager {
                 gameStore,
                 clusterClient,
                 deckResolver,
+                preconCatalog,
                 meterRegistry,
                 Clock.systemUTC(),
                 vertx,
@@ -237,6 +241,7 @@ public class GameManager {
                 gameStore,
                 clusterClient,
                 deckResolver,
+                new PreconstructedDeckCatalog(),
                 new SimpleMeterRegistry(),
                 clock,
                 null,
@@ -251,6 +256,7 @@ public class GameManager {
             GameStore gameStore,
             BackendClusterClient clusterClient,
             VdbDeckResolver deckResolver,
+            PreconstructedDeckCatalog preconCatalog,
             MeterRegistry meterRegistry,
             Clock clock,
             Vertx vertx,
@@ -262,6 +268,7 @@ public class GameManager {
         this.gameStore = Objects.requireNonNull(gameStore, "gameStore is null");
         this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
         this.deckResolver = Objects.requireNonNull(deckResolver, "deckResolver is null");
+        this.preconCatalog = Objects.requireNonNull(preconCatalog, "preconCatalog is null");
         this.meterRegistry = Objects.requireNonNull(meterRegistry, "meterRegistry is null");
         this.clock = Objects.requireNonNull(clock, "clock is null");
         this.vertx = vertx;
@@ -414,6 +421,14 @@ public class GameManager {
         Environment env = environment();
         Phase phase = Phase.valueOf(request.phase());
         for (CreateScenarioRequest.ScenarioPlayer player : request.players()) {
+            if (player.preconstructedDeckId() != null) {
+                Deck precon = preconCatalog.findDeckById(player.preconstructedDeckId())
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Unknown preconstructedDeckId: " + player.preconstructedDeckId()));
+                for (String cardId : precon.cards().keySet()) {
+                    env.cards().byId(cardId);
+                }
+            }
             for (CreateScenarioRequest.ScenarioCard card : player.cards()) {
                 Region.valueOf(card.region());
                 env.cards().byId(card.cardId());
@@ -429,7 +444,7 @@ public class GameManager {
             GameRoute route = clusterClient.claimGame(gameId, instanceId, leaseTtlMs)
                     .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for game " + gameId));
 
-            Game game = buildScenarioGame(gameId, env, phase, request);
+            Game game = buildScenarioGame(gameId, env, phase, request, preconCatalog);
             return persistAndCacheGame(
                     gameId,
                     route.leaseEpoch(),
@@ -946,7 +961,8 @@ public class GameManager {
             UUID gameId,
             Environment env,
             Phase phase,
-            CreateScenarioRequest request) {
+            CreateScenarioRequest request,
+            PreconstructedDeckCatalog preconCatalog) {
         Game.Builder builder = new Game.Builder()
                 .environment(env)
                 .id(gameId);
@@ -1012,10 +1028,12 @@ public class GameManager {
             builder.entity(playerEntity.build());
 
             Map<Region, Integer> regionCounts = new EnumMap<>(Region.class);
+            Map<String, Integer> placedByCardId = new HashMap<>();
             for (CreateScenarioRequest.ScenarioCard card : player.cards()) {
                 Region region = Region.valueOf(card.region());
                 int index = regionCounts.merge(region, 1, Integer::sum) - 1;
                 Card cardDef = env.cards().byId(card.cardId());
+                placedByCardId.merge(cardDef.id(), 1, Integer::sum);
                 UUID cardEntityId = cardUuids.get(card);
                 Entity.Builder cardEntity = Entity.builder()
                         .id(cardEntityId)
@@ -1049,6 +1067,11 @@ public class GameManager {
                 applyScenarioAttributes(cardEntity, card.attributes());
                 builder.entity(cardEntity.build());
             }
+
+            if (player.preconstructedDeckId() != null) {
+                populateScenarioPreconstructedDeck(
+                        builder, env, playerEntityId, player, preconCatalog, regionCounts, placedByCardId);
+            }
         }
 
         Game game = builder.build();
@@ -1071,6 +1094,103 @@ public class GameManager {
         }
         game.clearDirty();
         return game;
+    }
+
+    private static void populateScenarioPreconstructedDeck(
+            Game.Builder builder,
+            Environment env,
+            UUID playerEntityId,
+            CreateScenarioRequest.ScenarioPlayer player,
+            PreconstructedDeckCatalog preconCatalog,
+            Map<Region, Integer> regionCounts,
+            Map<String, Integer> placedByCardId) {
+        Deck precon = preconCatalog.findDeckById(player.preconstructedDeckId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unknown preconstructedDeckId: " + player.preconstructedDeckId()));
+        List<String> remainingCrypt = new ArrayList<>();
+        List<String> remainingLibrary = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : precon.cards().entrySet()) {
+            String cardId = entry.getKey();
+            int remaining = Math.max(0, entry.getValue() - placedByCardId.getOrDefault(cardId, 0));
+            if (remaining == 0) {
+                continue;
+            }
+            Card cardDef = env.cards().byId(cardId);
+            List<String> target = cardDef.isCrypt() ? remainingCrypt : remainingLibrary;
+            for (int c = 0; c < remaining; c++) {
+                target.add(cardDef.id());
+            }
+        }
+        Collections.shuffle(remainingCrypt);
+        Collections.shuffle(remainingLibrary);
+
+        int handToDeal = 0;
+        int uncontrolledToDeal = 0;
+        if (player.shouldDealStartingCards()) {
+            int configuredHandSize = parseScenarioIntAttribute(
+                    player.attributes(), Attributes.HAND_SIZE, Constants.HAND_SIZE);
+            handToDeal = Math.min(
+                    remainingLibrary.size(),
+                    Math.max(0, configuredHandSize - regionCounts.getOrDefault(Region.HAND, 0)));
+            uncontrolledToDeal = Math.min(
+                    remainingCrypt.size(),
+                    Math.max(0, Constants.STARTING_UNCONTROLLED_SIZE
+                            - regionCounts.getOrDefault(Region.UNCONTROLLED, 0)));
+        }
+
+        appendScenarioDeckCards(builder, playerEntityId, remainingLibrary.subList(0, handToDeal), Region.HAND, regionCounts);
+        appendScenarioDeckCards(
+                builder,
+                playerEntityId,
+                remainingLibrary.subList(handToDeal, remainingLibrary.size()),
+                Region.LIBRARY,
+                regionCounts);
+        appendScenarioDeckCards(
+                builder,
+                playerEntityId,
+                remainingCrypt.subList(0, uncontrolledToDeal),
+                Region.UNCONTROLLED,
+                regionCounts);
+        appendScenarioDeckCards(
+                builder,
+                playerEntityId,
+                remainingCrypt.subList(uncontrolledToDeal, remainingCrypt.size()),
+                Region.CRYPT,
+                regionCounts);
+    }
+
+    private static void appendScenarioDeckCards(
+            Game.Builder builder,
+            UUID playerEntityId,
+            List<String> cardIds,
+            Region region,
+            Map<Region, Integer> regionCounts) {
+        for (String cardId : cardIds) {
+            int index = regionCounts.merge(region, 1, Integer::sum) - 1;
+            builder.entity(Entity.builder()
+                    .type(EntityType.CARD)
+                    .attribute(Attributes.OWNER, playerEntityId)
+                    .attribute(Attributes.CONTROLLER, playerEntityId)
+                    .attribute(Attributes.CARD_ID, cardId)
+                    .attribute(Attributes.REGION, region)
+                    .attribute(Attributes.INDEX, index)
+                    .build());
+        }
+    }
+
+    private static int parseScenarioIntAttribute(Map<String, String> attributes, String key, int defaultValue) {
+        if (attributes == null) {
+            return defaultValue;
+        }
+        String raw = attributes.get(key);
+        if (raw == null || raw.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(raw.trim()));
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
     }
 
     private static void applyScenarioAttributes(Entity.Builder builder, Map<String, String> attributes) {
