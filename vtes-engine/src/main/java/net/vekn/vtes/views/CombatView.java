@@ -1319,6 +1319,9 @@ public class CombatView extends View {
             inflictor.set(Attributes.ELIE_CORRUPTION_COMBAT_ID, id().toString());
             net.vekn.vtes.effects.StandardGameActions.addCorruptionCounter(target, inflictor.controllerId(), 1);
         }
+        if (target != null) {
+            net.vekn.vtes.effects.VampireSpecialRules.onCombatDamageInflicted(game(), this, target, amount);
+        }
     }
 
     /**

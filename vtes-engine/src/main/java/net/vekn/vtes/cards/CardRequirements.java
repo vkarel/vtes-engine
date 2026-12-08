@@ -282,7 +282,39 @@ public final class CardRequirements {
                 && key.equals(subject.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).orElse(null))) {
             return DisciplineLevel.SUPERIOR;
         }
+        // Ian Forestal (200616): plays Discipline cards as basic; each attached Master: Discipline gives superior
+        if (!subject.isContested()
+                && "200616".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+            if (base == DisciplineLevel.SUPERIOR) {
+                return DisciplineLevel.SUPERIOR;
+            }
+            boolean hasMasterDiscForKey = subject.attachedViews().stream()
+                    .filter(att -> att.isInPlay() && !att.isContested())
+                    .anyMatch(att -> att.optionalCard()
+                            .filter(Card::isDisciplineMaster)
+                            .map(c -> c.get(Card.DISCIPLINE_GRANTED))
+                            .filter(g -> g != null && !g.isBlank())
+                            .map(CardRequirements::resolveDisciplineKey)
+                            .map(key::equals)
+                            .orElse(false));
+            if (hasMasterDiscForKey) {
+                return DisciplineLevel.SUPERIOR;
+            }
+            if (base == DisciplineLevel.INFERIOR && subject.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay() && !att.isContested()
+                            && att.optionalCard().map(Card::isDisciplineMaster).orElse(false))) {
+                return DisciplineLevel.SUPERIOR;
+            }
+            return DisciplineLevel.INFERIOR;
+        }
         return base;
+    }
+
+    private static boolean isMergedKemintiriAdv(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && subject.optionalBoolean(Attributes.MERGED, false)
+                && "200770".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
     /**
@@ -639,7 +671,9 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> hasClan(String clan) {
         Objects.requireNonNull(clan, "clan is null");
-        return (game, subject) -> subject != null && clan.equals(subject.value(Attributes.CLAN).value());
+        return (game, subject) -> subject != null
+                && (clan.equals(subject.value(Attributes.CLAN).value())
+                        || ("Ventrue".equals(clan) && isMergedKemintiriAdv(subject)));
     }
 
     /**
@@ -658,7 +692,8 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
-            if (clan.equals(subject.value(Attributes.CLAN).value())) {
+            if (clan.equals(subject.value(Attributes.CLAN).value())
+                    || ("Ventrue".equals(clan) && isMergedKemintiriAdv(subject))) {
                 return true;
             }
             String playAs = subject.get(Attributes.PLAY_AS_CLAN);
@@ -683,8 +718,16 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> hasAnyClan(String... clans) {
         Objects.requireNonNull(clans, "clans is null");
-        return (game, subject) -> subject != null
-                && Arrays.asList(clans).contains(subject.value(Attributes.CLAN).value());
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            java.util.List<String> allowed = Arrays.asList(clans);
+            if (allowed.contains("Ventrue") && isMergedKemintiriAdv(subject)) {
+                return true;
+            }
+            return allowed.contains(subject.value(Attributes.CLAN).value());
+        };
     }
 
     /**
@@ -740,6 +783,7 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && ((!subject.isContested()
                         && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
+                        || (sect == Sect.CAMARILLA && isMergedKemintiriAdv(subject))
                         || subject.enumValue(Attributes.SECT, Sect.class).value() == sect);
     }
 
@@ -760,8 +804,12 @@ public final class CardRequirements {
                     && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
+            java.util.List<Sect> allowed = Arrays.asList(sects);
+            if (allowed.contains(Sect.CAMARILLA) && isMergedKemintiriAdv(subject)) {
+                return true;
+            }
             Sect actual = subject.enumValue(Attributes.SECT, Sect.class).value();
-            return actual != null && Arrays.asList(sects).contains(actual);
+            return actual != null && allowed.contains(actual);
         };
     }
 
@@ -803,6 +851,9 @@ public final class CardRequirements {
                     && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
+            if (title == Title.JUSTICAR && isMergedKemintiriAdv(subject)) {
+                return true;
+            }
             return subject.enumValue(Attributes.TITLE, Title.class).value() == title;
         };
     }
@@ -829,6 +880,9 @@ public final class CardRequirements {
                     && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
+            if (allowed.contains(Title.JUSTICAR) && isMergedKemintiriAdv(subject)) {
+                return true;
+            }
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
             return actual != null && allowed.contains(actual);
         };
@@ -844,6 +898,7 @@ public final class CardRequirements {
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && ((!subject.isContested()
                         && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
+                        || isMergedKemintiriAdv(subject)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
 
@@ -854,6 +909,7 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> isNonTitled() {
         return (game, subject) -> subject != null
+                && !isMergedKemintiriAdv(subject)
                 && (subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() == null);
     }

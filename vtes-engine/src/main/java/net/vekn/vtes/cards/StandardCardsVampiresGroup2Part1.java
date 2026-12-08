@@ -17,6 +17,7 @@ import net.vekn.vtes.effects.VampireWave11CFactories;
 import net.vekn.vtes.effects.VampireWave11DFactories;
 import net.vekn.vtes.effects.VampireWave11EFactories;
 import net.vekn.vtes.effects.VampireWave11FFactories;
+import net.vekn.vtes.effects.VampireWave11GFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
@@ -1289,6 +1290,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                 .gameAction(VampireWave11CFactories.feroxEnterCombatNosferatuAction()));
 
+        // Fida'i (200466): does not unlock as normal (VampireLifecycleRules); unlock by burning 1 blood from a ready controlled Banu Haqim (cap >= 7)
         add(cards, CardBuilder.create("200466")
                 .name("Fida'i (G2)")
                 .type("Vampire")
@@ -1298,7 +1300,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("cel qui")
                 .bloodCursed()
-                .nonUnique());
+                .nonUnique()
+                .providedGameAction(VampireWave11GFactories.fidaiUnlockByElderBanuHaqim()));
 
         // Fidus, The Shrunken Beast (200467): +1 stealth on undirected actions (via VampireActionRules); -1 strength; Flight
         add(cards, CardBuilder.create("200467")
@@ -1335,6 +1338,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .gameAction(VampireAbilityFactories.burnBloodForBleed(
                         "200476", "Francisco Domingo de Polonia", 1, 1, UsageLimit.ONCE_PER_TURN)));
 
+        // Franciscus (200477): burned without going into torpor if taking > 3 damage in a single combat (VampireCombatRules)
         add(cards, CardBuilder.create("200477")
                 .name("Franciscus (G2)")
                 .type("Vampire")
@@ -1750,6 +1754,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .bleed(2)
                 .providedGameAction(VampireWave11DFactories.huitzilopochtliBurnPoolMasterAction()));
 
+        // Husamettin (200614): after burning a vampire with a contract on them, search library for a Master: Discipline card and put it on him
         add(cards, CardBuilder.create("200614")
                 .name("Husamettin (G2)")
                 .type("Vampire")
@@ -1758,8 +1763,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("pot pre CEL OBF QUI")
-                .bloodCursed());
+                .bloodCursed()
+                .providedGameAction(VampireWave11GFactories.husamettinSearchDiscipline()));
 
+        // Ian Forestal (200616): plays Discipline cards as basic; each attached Master: Discipline card gives superior (CardRequirements)
         add(cards, CardBuilder.create("200616")
                 .name("Ian Forestal (G2)")
                 .type("Vampire")
@@ -1926,6 +1933,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .providedGameAction(VampireWave11FFactories.jackLockLocationDiscount())
                 .costModifier(VampireWave11FFactories.jackLocationCostModifier()));
 
+        // Jack Dawson (ADV) (200654): burn 1 blood for 1 limited additional strike with weapon used this round; first strike vs werewolves (VampireCombatRules)
         add(cards, CardBuilder.create("200654")
                 .name("Jack Dawson (G2 ADV)")
                 .type("Vampire")
@@ -1934,8 +1942,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("cel nec qui thn FOR OBF")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave11GFactories.jackDawsonAdvWeaponAdditionalStrike()));
 
+        // Jack Dawson (200653): when moved from uncontrolled to ready, may equip a weapon card from hand paying normal cost
         add(cards, CardBuilder.create("200653")
                 .name("Jack Dawson (G2)")
                 .type("Vampire")
@@ -1943,7 +1953,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel nec qui thn FOR OBF"));
+                .disciplines("cel nec qui thn FOR OBF")
+                .providedGameAction(VampireWave11GFactories.jackDawsonEquipWeaponOnReady()));
 
         add(cards, CardBuilder.create("200659")
                 .name("Jacko (G2)")
@@ -1975,15 +1986,17 @@ final class StandardCardsVampiresGroup2Part1 {
                 .bloodCursed()
                 .providedGameAction(VampireWave11FFactories.jalalRematchCombat()));
 
+        // Jan Pieterzoon (ADV) (200670): burn 3 blood to cancel a Gehenna card as played; [MERGED] +3 votes while Independent or Anarch and Gehenna in play (VampireReferendumRules)
         add(cards, CardBuilder.create("200670")
                 .name("Jan Pieterzoon (G2 ADV)")
                 .type("Vampire")
                 .clan("Ventrue")
                 .capacity(7)
                 .group(2)
-                .sect(Sect.ANARCH)
+                .sect(Sect.INDEPENDENT)
                 .disciplines("pot pre DOM FOR")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave11GFactories.janPieterzoonAdvCancelGehenna()));
 
         // Jan Pieterzoon (200669): while ready, every Methuselah's hand size is reduced by 1 (VampireLifecycleRules)
         add(cards, CardBuilder.create("200669")
@@ -2061,6 +2074,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .title(Title.BISHOP)
                 .disciplines("AUS CEL OBT PRE"));
 
+        // Jimmy Dunn (200705): cannot be contested; if a second Jimmy enters play, burn the first Jimmy instead (Game.checkContest / VampireLifecycleRules)
         add(cards, CardBuilder.create("200705")
                 .name("Jimmy Dunn (G2)")
                 .type("Vampire")
@@ -2252,13 +2266,14 @@ final class StandardCardsVampiresGroup2Part1 {
                                                 && hasClan("Ravnos").test(host.game(), v)))
                                         .isPresent())));
 
+        // Kemintiri (ADV) (200770): Red List, +1 stealth; [MERGED] 3 votes titled (VampireReferendumRules) & meets Camarilla/Ventrue/Justicar requirements (CardRequirements)
         add(cards, CardBuilder.create("200770")
                 .name("Kemintiri (G2 ADV)")
                 .type("Vampire")
                 .clan("Ministry")
                 .capacity(10)
                 .group(2)
-                .sect(Sect.CAMARILLA)
+                .sect(Sect.INDEPENDENT)
                 .disciplines("aus dom OBF PRE SER THA")
                 .advanced()
                 .redList()
@@ -2358,6 +2373,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("obf pre AUS DEM")
                 .intercept(1));
 
+        // Klaus van der Veken (200788): cancel the effects of one of your prey's hunting grounds during prey's unlock phase
         add(cards, CardBuilder.create("200788")
                 .name("Klaus van der Veken (G2)")
                 .type("Vampire")
@@ -2367,7 +2383,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("Amsterdam")
-                .disciplines("aus obf tha CEL PRE"));
+                .disciplines("aus obf tha CEL PRE")
+                .providedGameAction(VampireWave11GFactories.klausCancelPreyHuntingGround()));
     }
 
 

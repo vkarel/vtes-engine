@@ -64,13 +64,57 @@ final class VampireCombatRules {
         if (game == null || striker == null || opposing == null || striker.isContested()) {
             return false;
         }
+        String strikerCardId = striker.optionalString(Attributes.CARD_ID).orElse(null);
         // Wise Frog (201472): strikes with first strike in combat with a younger vampire
-        if ("201472".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if ("201472".equals(strikerCardId)) {
             return CardRequirements.isVampire().test(game, opposing)
                     && opposing.integerValue(Attributes.CAPACITY, 0).value()
                             < striker.integerValue(Attributes.CAPACITY, 0).value();
         }
+        // Jack Dawson (ADV) (200654): first strike in combat with a werewolf
+        if ("200654".equals(strikerCardId)) {
+            return isWerewolf(opposing);
+        }
         return false;
+    }
+
+    private static boolean isWerewolf(View minion) {
+        if (minion == null) {
+            return false;
+        }
+        String sub = minion.optionalString(Card.SUBTYPE)
+                .or(() -> minion.optionalCard().map(c -> c.get(Card.SUBTYPE)))
+                .orElse("");
+        if (sub != null && sub.toLowerCase(Locale.ROOT).contains("werewolf")) {
+            return true;
+        }
+        String name = minion.optionalCard().map(Card::name).orElse("");
+        return name != null && name.toLowerCase(Locale.ROOT).contains("werewolf");
+    }
+
+    /**
+     * Fires vampire reactions whenever unprevented combat damage is recorded against {@code target}
+     * in {@code combat} ({@code Franciscus} {@code 200477}: burned without going to torpor if he
+     * takes more than 3 damage during a single combat).
+     *
+     * @param game   current game instance
+     * @param combat active combat view
+     * @param target damaged combatant view
+     * @param amount unprevented damage points recorded
+     */
+    static void onCombatDamageInflicted(Game game, CombatView combat, View target, int amount) {
+        if (game == null || combat == null || target == null || amount <= 0 || target.isContested()) {
+            return;
+        }
+        // Franciscus (200477): burned (without going into torpor) if he takes > 3 damage in a single combat
+        if ("200477".equals(target.optionalString(Attributes.CARD_ID).orElse(null))) {
+            int total = combat.optionalInteger(VampireWave11GFactories.FRANCISCUS_COMBAT_DAMAGE, 0) + amount;
+            combat.set(VampireWave11GFactories.FRANCISCUS_COMBAT_DAMAGE, total);
+            if (total > 3) {
+                combat.recordPendingRegionChange(
+                        new PendingRegionChange(target.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
+            }
+        }
     }
 
     /**

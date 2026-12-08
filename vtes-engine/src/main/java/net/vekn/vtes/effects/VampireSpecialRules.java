@@ -863,4 +863,18 @@ public final class VampireSpecialRules {
     public static int minionReferendumBallotBonus(Game game, ReferendumView referendum, View minion) {
         return VampireReferendumRules.minionReferendumBallotBonus(game, referendum, minion);
     }
+
+    /**
+     * Fires vampire reactions whenever unprevented combat damage is recorded against {@code target}
+     * in {@code combat} ({@code Franciscus} {@code 200477}: burned without going to torpor if
+     * taking more than 3 damage during a single combat).
+     *
+     * @param game   current game instance
+     * @param combat active combat view
+     * @param target damaged combatant view
+     * @param amount unprevented damage points recorded
+     */
+    public static void onCombatDamageInflicted(Game game, CombatView combat, View target, int amount) {
+        VampireCombatRules.onCombatDamageInflicted(game, combat, target, amount);
+    }
 }

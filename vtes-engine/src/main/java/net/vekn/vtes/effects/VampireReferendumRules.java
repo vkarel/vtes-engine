@@ -4,10 +4,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.events.Events;
@@ -187,6 +189,20 @@ final class VampireReferendumRules {
         // Aziz, Dammar of Istanbul (200155): +1 vote for each status counter on him
         if ("200155".equals(cardId)) {
             bonus += minion.optionalInteger(VampireWave11BFactories.AZIZ_STATUS_COUNTERS, 0);
+        }
+        // Jan Pieterzoon (ADV) (200670): [MERGED] while Independent or Anarch and any Gehenna cards are in play, +3 votes
+        if ("200670".equals(cardId) && minion.optionalBoolean(Attributes.MERGED, false)) {
+            Sect sect = minion.enumValue(Attributes.SECT, Sect.class, null).value();
+            if ((sect == Sect.INDEPENDENT || sect == Sect.ANARCH)
+                    && game.views().anyMatch(v -> v.isInPlay()
+                            && !v.isContested()
+                            && v.optionalCard().map(Card::isGehenna).orElse(false))) {
+                bonus += 3;
+            }
+        }
+        // Kemintiri (ADV) (200770): [MERGED] 3 votes (titled)
+        if ("200770".equals(cardId) && minion.optionalBoolean(Attributes.MERGED, false)) {
+            bonus += 3;
         }
         return bonus;
     }

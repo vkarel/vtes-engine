@@ -613,6 +613,15 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .toList();
 
         if (!matches.isEmpty()) {
+            // Jimmy Dunn (200705): cannot be contested; if a second Jimmy enters play,
+            // burn the first Jimmy in play instead of contesting him.
+            if ("200705".equals(cardId)) {
+                for (View match : matches) {
+                    match.burn(Region.ASH_HEAP);
+                }
+                checkTitleContest(enteringView);
+                return context.leave(false);
+            }
             boolean twoPlayerVampire = view().gameMode() == GameMode.TWO_PLAYER && card.isVampire();
             for (View match : matches) {
                 if (twoPlayerVampire) {

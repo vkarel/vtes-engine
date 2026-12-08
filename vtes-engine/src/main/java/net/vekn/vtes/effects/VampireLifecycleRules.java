@@ -93,6 +93,17 @@ final class VampireLifecycleRules {
                                 rachel, VampireWave10IFactories.RACHEL_DISCARDED_CARDS, discardedId));
             }
         }
+        // Jack Dawson (200653): when moved from uncontrolled to ready via influenceOut, arm weapon equip from hand
+        if (StandardGameActions.INFLUENCE_OUT.equals(actionView.definition().id())) {
+            actionView.subject()
+                    .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(s -> !s.isContested())
+                    .filter(s -> "200653".equals(s.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .ifPresent(jack -> {
+                        jack.set(VampireWave11GFactories.JACK_DAWSON_EQUIP_HANDLED, true);
+                        jack.set(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, true);
+                    });
+        }
         Card playedCard = actionView.provider().flatMap(View::optionalCard).orElse(null);
         if (playedCard == null) {
             return;
@@ -351,6 +362,45 @@ final class VampireLifecycleRules {
                     seter.set(VampireWave9EFactories.SETERPENRE_ENTER_SEEN, true);
                     seter.set(VampireWave9EFactories.SETERPENRE_ENTER_PENDING, true);
                 });
+        // Jack Dawson (200653): track uncontrolled state and arm equip-weapon trigger when entering ready
+        game.views()
+                .filter(v -> "200653".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList()
+                .forEach(jack -> {
+                    Region r = jack.optionalEnum(Attributes.REGION, Region.class, null);
+                    if (r == Region.UNCONTROLLED) {
+                        jack.set(VampireWave11GFactories.JACK_DAWSON_WAS_UNCONTROLLED, true);
+                    } else if (r == Region.READY
+                            && !jack.isContested()
+                            && jack.optionalBoolean(VampireWave11GFactories.JACK_DAWSON_WAS_UNCONTROLLED, false)
+                            && !jack.optionalBoolean(VampireWave11GFactories.JACK_DAWSON_EQUIP_HANDLED, false)) {
+                        jack.set(VampireWave11GFactories.JACK_DAWSON_EQUIP_HANDLED, true);
+                        jack.set(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, true);
+                    }
+                });
+        // Jimmy Dunn (200705): cannot be contested; if a second Jimmy enters play, burn the older copy instead
+        List<View> jimmiesInPlay = game.views()
+                .filter(View::isInPlay)
+                .filter(v -> "200705".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList();
+        for (View jimmy : jimmiesInPlay) {
+            if (jimmy.optionalInteger(VampireWave11GFactories.JIMMY_DUNN_ENTER_SEQ, 0) == 0) {
+                int nextSeq = game.view().optionalInteger(VampireWave11GFactories.JIMMY_DUNN_ENTER_SEQ, 0) + 1;
+                game.view().set(VampireWave11GFactories.JIMMY_DUNN_ENTER_SEQ, nextSeq);
+                jimmy.set(VampireWave11GFactories.JIMMY_DUNN_ENTER_SEQ, nextSeq);
+            }
+        }
+        if (jimmiesInPlay.size() > 1) {
+            int maxSeq = jimmiesInPlay.stream()
+                    .mapToInt(v -> v.optionalInteger(VampireWave11GFactories.JIMMY_DUNN_ENTER_SEQ, 0))
+                    .max()
+                    .orElse(0);
+            for (View jimmy : jimmiesInPlay) {
+                if (jimmy.optionalInteger(VampireWave11GFactories.JIMMY_DUNN_ENTER_SEQ, 0) < maxSeq) {
+                    jimmy.burn(Region.ASH_HEAP);
+                }
+            }
+        }
         // Verbruch (201436): mark enter-play Tremere crypt search once before contest
         game.views()
                 .filter(View::isInPlay)
@@ -640,13 +690,6 @@ final class VampireLifecycleRules {
                     .toList()
                     .forEach(mina -> StandardGameActions.gainBloodCapped(mina, 3));
         }
-        if (permanent.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
-            return;
-        }
-        Title title = permanent.enumValue(Attributes.TITLE, Title.class, null).value();
-        if (title == null) {
-            return;
-        }
         UUID burnerId = game.view().currentCombat()
                 .filter(c -> c.isCombatant(permanent.id()))
                 .map(c -> c.opposingMinionId(permanent.id()))
@@ -654,6 +697,26 @@ final class VampireLifecycleRules {
                         ? game.view().currentAction().map(ActionView::actingMinionId)
                         : Optional.empty())
                 .orElse(null);
+        // Husamettin (200614): after burning a vampire with a contract on them, search library for a Master: Discipline card
+        if (burnerId != null && game.hasView(burnerId) && !burnerId.equals(permanent.id())) {
+            View burnerCand = game.getView(burnerId);
+            boolean hasContract = permanent.attachedViews().stream()
+                    .anyMatch(VampireWave11GFactories::isContractCard);
+            if (hasContract
+                    && burnerCand.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !burnerCand.isContested()
+                    && "200614".equals(burnerCand.optionalString(Attributes.CARD_ID).orElse(null))) {
+                burnerCand.set(VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT,
+                        burnerCand.optionalInteger(VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT, 0) + 1);
+            }
+        }
+        if (permanent.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            return;
+        }
+        Title title = permanent.enumValue(Attributes.TITLE, Title.class, null).value();
+        if (title == null) {
+            return;
+        }
         if (burnerId == null || !game.hasView(burnerId) || burnerId.equals(permanent.id())) {
             return;
         }
@@ -981,6 +1044,13 @@ final class VampireLifecycleRules {
         if (game == null || activePlayer == null) {
             return;
         }
+        // Fida'i (200466): do not unlock as normal during controller's unlock phase
+        activePlayer.controlledPermanents().stream()
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && v.optionalBoolean(Attributes.LOCKED, false)
+                        && "200466".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .forEach(fidai -> fidai.set(Attributes.SKIP_NEXT_UNLOCK, true));
         // Dr. Jest (200375): track whether he was unlocked at the start of controller's turn
         activePlayer.controlledPermanents().stream()
                 .filter(v -> v.isInPlay()
@@ -1257,7 +1327,9 @@ final class VampireLifecycleRules {
                         || v.optionalBoolean(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, false)
                         || v.optionalBoolean(VampireWave11BFactories.BLANCHE_UNLOCK_READY, false)
                         || v.optionalBoolean(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, false)
-                        || v.optionalId(VampireWave11FFactories.JALAL_REMATCH_TARGET).isPresent())
+                        || v.optionalId(VampireWave11FFactories.JALAL_REMATCH_TARGET).isPresent()
+                        || v.optionalBoolean(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, false)
+                        || v.optionalBoolean(VampireWave11GFactories.KLAUS_CANCELLED_THIS_TURN, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1293,6 +1365,8 @@ final class VampireLifecycleRules {
                     v.set(VampireWave11BFactories.BLANCHE_UNLOCK_READY, (String) null);
                     v.set(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, (String) null);
                     v.set(VampireWave11FFactories.JALAL_REMATCH_TARGET, (UUID) null);
+                    v.set(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, (String) null);
+                    v.set(VampireWave11GFactories.KLAUS_CANCELLED_THIS_TURN, (String) null);
                 });
     }
 }
