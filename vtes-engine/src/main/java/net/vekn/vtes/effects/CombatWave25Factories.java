@@ -1,8 +1,6 @@
 package net.vekn.vtes.effects;
 
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -39,13 +37,6 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  * </ul>
  */
 public final class CombatWave25Factories {
-
-    private static final Set<String> ELECTRONIC_EQUIPMENT_IDS = Set.of(
-            "100287", // Camera Phone
-            "101007", // IR Goggles
-            "101073", // Laptop Computer
-            "101398"  // Phased Motion Detector
-    );
 
     private CombatWave25Factories() {
     }
@@ -514,20 +505,7 @@ public final class CombatWave25Factories {
                 continue;
             }
             Card card = att.optionalCard().orElse(null);
-            if (card == null || !"Equipment".equals(card.get(Card.TYPE))) {
-                continue;
-            }
-            String lower = card.name() != null ? card.name().toLowerCase(Locale.ROOT) : "";
-            boolean electronic = ELECTRONIC_EQUIPMENT_IDS.contains(card.id())
-                    || lower.contains("ir goggles")
-                    || lower.contains("laptop")
-                    || lower.contains("phased motion")
-                    || lower.contains("camera phone")
-                    || lower.contains("cell phone")
-                    || lower.contains("electronic")
-                    || lower.contains("computer")
-                    || lower.contains("radar");
-            if (electronic) {
+            if (card != null && card.isElectronic()) {
                 StandardGameActions.burnPermanentToAshHeap(game, att);
                 burnedAny = true;
             }

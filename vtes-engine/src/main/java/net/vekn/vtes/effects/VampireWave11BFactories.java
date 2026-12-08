@@ -16,15 +16,20 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionOutcome;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
@@ -68,9 +73,6 @@ public final class VampireWave11BFactories {
 
     /** Serialized combat-round marker for {@code Bajazet al-Nasir} ({@code 200162}) aggravated hand strikes. */
     public static final String BAJAZET_AGG_ROUND = "bajazetAggRound";
-
-    /** Serialized flag set on {@code Blanche Hill} ({@code 200206}) after successfully hunting. */
-    public static final String BLANCHE_UNLOCK_READY = "blancheUnlockReady";
 
     /** Argument key storing the ash-heap library card chosen by {@code Carlotta Giovanni} ({@code 200245}). */
     public static final String CARLOTTA_ASH_CARD = "carlottaAshCard";
@@ -237,7 +239,9 @@ public final class VampireWave11BFactories {
     }
 
     /**
-     * Builds the once-per-turn post-hunt unlock ability of {@code Blanche Hill} ({@code 200206}).
+     * Builds the once-per-turn post-hunt unlock ability of {@code Blanche Hill} ({@code 200206}):
+     * during the resolve-action ({@link ActionState#POST_ACTION}) step of a successful hunt action
+     * performed by Blanche, her controller may unlock her.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -247,18 +251,30 @@ public final class VampireWave11BFactories {
                 .name("Blanche Hill: Unlock After Successfully Hunting (Once/Turn)")
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && provider.optionalBoolean(Attributes.LOCKED, false)
-                        && provider.optionalBoolean(BLANCHE_UNLOCK_READY, false)
-                        && !provider.isUsedThisTurn(actionId)
-                        && subject != null
-                        && subject.id().equals(provider.controllerId()))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !provider.optionalBoolean(Attributes.LOCKED, false)
+                            || provider.isUsedThisTurn(actionId)
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (action == null
+                            || action.actionKind() != ActionKind.HUNT
+                            || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL
+                            || !provider.id().equals(action.actingMinionId())) {
+                        return false;
+                    }
+                    return action.state() == ActionState.POST_ACTION
+                            || game.view().currentWindow() == GameWindow.POST_ACTION;
+                })
                 .evaluate((game, av) -> av.provider().ifPresent(blanche -> {
-                    blanche.set(BLANCHE_UNLOCK_READY, (String) null);
                     blanche.set(Attributes.LOCKED, false);
                     blanche.markUsedThisTurn(actionId);
+                    game.reconcile();
                 }));
     }
 

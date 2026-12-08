@@ -6,8 +6,10 @@ import net.vekn.vtes.effects.MinionActionResolvers;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave13AFactories;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.VoteSide;
@@ -164,14 +166,22 @@ class VampireWave13ATest {
         t.resolveCurrentActionUnblocked();
         assertThat(bob.pool()).isEqualTo(bobPoolBeforeArr - 1);
 
-        // Baron Dieudonne (200168): burn 1 blood to unlock after successful action
+        // Baron Dieudonne (200168): burn 1 blood during POST_ACTION to unlock after successful action
         t.declareBleed(alice, dieudonne);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(ActionState.POST_ACTION);
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.POST_ACTION);
         assertThat(dieudonne.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         int dieuBlood = dieudonne.blood();
         t.playAction(alice, "200168:unlock", alice, dieudonne);
+        t.passActionImpulse(alice);
         assertThat(dieudonne.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(dieudonne.blood()).isEqualTo(dieuBlood - 1);
+        // Outside POST_ACTION, Baron Dieudonne cannot unlock
+        dieudonne.set(Attributes.LOCKED, true);
+        assertThat(alice.gameActionEntries().stream()
+                .filter(e -> "200168:unlock".equals(e.definition().id()))
+                .anyMatch(e -> e.definition().isUsable(t.game(), dieudonne, alice)))
+                .isFalse();
 
         // Black Annis (200200): D enter combat with predator/prey minion (free); other non-hunt actions cost +1 blood
         int annisBlood = blackAnnis.blood();

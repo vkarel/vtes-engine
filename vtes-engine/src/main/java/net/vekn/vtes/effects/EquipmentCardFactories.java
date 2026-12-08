@@ -843,6 +843,7 @@ public final class EquipmentCardFactories {
     public static CardBuilder cameraPhone(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return baseEquipBuilder(id, "Camera Phone", 0, false, isMinion(), false, null)
+                .electronic()
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bleed")
                         .name("Camera Phone: Bleed (+1 Bleed)")
                         .action(ActionDefinition.builder()

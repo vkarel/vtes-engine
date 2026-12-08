@@ -290,4 +290,16 @@ class EquipmentWave2BTest {
         // Base bleed (1) + Camera Phone (+1) = 2 (Laptop Computer's +1 is suppressed)
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 2);
     }
+
+    @Test
+    void electronicEquipmentAttributeIsMarkedOnAllElectronicCards() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        for (String electronicId : java.util.List.of("100287", "101007", "101073", "101106", "101398")) {
+            assertThat(t.cards().byId(electronicId).isElectronic())
+                    .as("Expected card %s to be marked electronic", electronicId)
+                    .isTrue();
+        }
+        assertThat(t.cards().byId("100898").isElectronic()).isFalse();
+        assertThat(t.cards().byId("100139").isElectronic()).isFalse();
+    }
 }

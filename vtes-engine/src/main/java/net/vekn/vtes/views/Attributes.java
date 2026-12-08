@@ -921,8 +921,6 @@ public interface Attributes {
     String TEMP_HAND_SIZE_EOT = "tempHandSizeEot";
     /** Boolean flag on {@code Bolesław Gutowski} ({@code 201528}) granting +1 strength until end of turn after revealing a non-Bolesław crypt card. */
     String BOLESLAW_STRENGTH_BONUS = "boleslawStrengthBonus";
-    /** Boolean flag on {@code Aline Gädeke} ({@code 201576}) marking that another controlled Anarch just performed a successful action so Aline may burn 1 blood to unlock. */
-    String ALINE_UNLOCK_READY = "alineUnlockReady";
     /** Optional deterministic coin-flip override ({@code "HEADS"} or {@code "TAILS"}) on {@code Evan Klein} ({@code 201627}) for testing. */
     String EVAN_KLEIN_FORCED_FLIP = "evanKleinForcedFlip";
     /** Optional UUID of the acting minion from a just-resolved bleed against {@code The Guardian}'s ({@code 201641}) controller. */
@@ -931,6 +929,4 @@ public interface Attributes {
     String REGINA_LOCATION_DISCOUNT = "reginaLocationDiscount";
     /** Optional UUID of the Methuselah just bled by {@code Richard de Worde} ({@code 201649}). */
     String RICHARD_BLEED_TARGET_PLAYER = "richardBleedTargetPlayer";
-    /** Boolean flag on {@code Keegan} ({@code 201659}) marking that he just performed a successful action requiring a Gangrel. */
-    String KEEGAN_UNLOCK_READY = "keeganUnlockReady";
 }

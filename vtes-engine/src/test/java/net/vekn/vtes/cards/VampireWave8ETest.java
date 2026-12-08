@@ -3,8 +3,10 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -170,12 +172,21 @@ class VampireWave8ETest {
         assertThat(richard.blood()).isEqualTo(7);
         assertThat(bobCard.region()).isEqualTo(Region.ASH_HEAP);
 
-        // Keegan unlocks after performing successful Gangrel action
+        // Keegan unlocks optionally during POST_ACTION of a successful Gangrel action (once per turn)
         t.playCardAction(t.alice(), gangrelAct, 0, keegan);
-        t.resolveCurrentActionUnblocked();
-        assertThat(keegan.optionalBoolean(Attributes.KEEGAN_UNLOCK_READY, false)).isTrue();
+        t.advanceActionTo(ActionState.POST_ACTION);
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.POST_ACTION);
+        assertThat(keegan.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         t.playAction(t.alice(), "201659:unlock", t.alice(), keegan);
+        t.passActionImpulse(t.alice());
         assertThat(keegan.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+
+        // Outside POST_ACTION / after once-per-turn use, Keegan cannot unlock even if locked again
+        keegan.set(Attributes.LOCKED, true);
+        assertThat(t.alice().gameActionEntries().stream()
+                .filter(e -> "201659:unlock".equals(e.definition().id()))
+                .anyMatch(e -> e.definition().isUsable(t.game(), keegan, t.alice())))
+                .isFalse();
 
         // Rowena has 1 non-agg prevention per round AND combat-ends strike vs Werewolf
         CombatView cRow = t.startCombatAtStep(rowena, werewolf, CombatStep.CHOOSE_STRIKES, t.alice());

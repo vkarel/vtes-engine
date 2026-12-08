@@ -3,6 +3,7 @@ package net.vekn.vtes.effects;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
@@ -10,6 +11,7 @@ import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
@@ -457,7 +459,9 @@ public final class VampireWave8EFactories {
     }
 
     /**
-     * Builds the post-Gangrel-action unlock ability of {@code Keegan} ({@code 201659}).
+     * Builds the post-Gangrel-action unlock ability of {@code Keegan} ({@code 201659}): once each
+     * turn during the resolve-action ({@link ActionState#POST_ACTION}) step of a successful action
+     * performed by Keegan requiring a Gangrel, unlock Keegan.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -467,18 +471,35 @@ public final class VampireWave8EFactories {
                 .name("Keegan: Unlock After Successful Gangrel Action")
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && provider.optionalBoolean(Attributes.LOCKED, false)
-                        && provider.optionalBoolean(Attributes.KEEGAN_UNLOCK_READY, false)
-                        && !provider.isUsedThisTurn(actionId)
-                        && subject != null
-                        && subject.id().equals(provider.controllerId()))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !provider.optionalBoolean(Attributes.LOCKED, false)
+                            || provider.isUsedThisTurn(actionId)
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (action == null
+                            || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL
+                            || !provider.id().equals(action.actingMinionId())) {
+                        return false;
+                    }
+                    if (action.state() != ActionState.POST_ACTION
+                            && game.view().currentWindow() != GameWindow.POST_ACTION) {
+                        return false;
+                    }
+                    return action.sourceCard().flatMap(View::optionalCard)
+                            .or(() -> action.optionalCardId().map(game.cards()::byId))
+                            .map(c -> "Gangrel".equalsIgnoreCase(c.get(Card.CLAN)))
+                            .orElse(false);
+                })
                 .evaluate((game, av) -> av.provider().ifPresent(keegan -> {
                     keegan.set(Attributes.LOCKED, false);
-                    keegan.set(Attributes.KEEGAN_UNLOCK_READY, (String) null);
                     keegan.markUsedThisTurn(actionId);
+                    game.reconcile();
                 }));
     }
 

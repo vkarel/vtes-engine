@@ -1066,10 +1066,6 @@ final class VampireLifecycleRules {
         if ("200156".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
             actor.set(Attributes.AZRAEL_HUNT_REDIRECT_READY, true);
         }
-        // Blanche Hill (200206): once each turn, can unlock after successfully hunting
-        if ("200206".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
-            actor.set(VampireWave11BFactories.BLANCHE_UNLOCK_READY, true);
-        }
         // The Ankou (200101): if any vampire successfully hunts while ready and unlocked, can burn it this turn
         if (game != null && CardRequirements.isVampire().test(game, actor)) {
             String hunterId = actor.id().toString();
@@ -1585,8 +1581,6 @@ final class VampireLifecycleRules {
         }
         game.views()
                 .filter(v -> v.optionalBoolean(Attributes.BOLESLAW_STRENGTH_BONUS, false)
-                        || v.optionalBoolean(Attributes.ALINE_UNLOCK_READY, false)
-                        || v.optionalBoolean(Attributes.KEEGAN_UNLOCK_READY, false)
                         || v.optionalId(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET).isPresent()
                         || v.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).isPresent()
                         || v.optionalId(Attributes.RICHARD_BLEED_TARGET_PLAYER).isPresent()
@@ -1595,12 +1589,10 @@ final class VampireLifecycleRules {
                         || v.optionalId(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER).isPresent()
                         || v.optionalBoolean(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, false)
                         || v.optionalId(VampireWave9BFactories.HECATE_BLEED_TARGET).isPresent()
-                        || v.optionalBoolean(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, false)
                         || v.optionalString(VampireWave9EFactories.ANKOU_HUNTED_TARGETS).isPresent()
                         || v.optionalId(VampireWave9FFactories.LORENZO_STEAL_TARGET).isPresent()
                         || v.optionalBoolean(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, false)
                         || v.optionalBoolean(VampireWave10EFactories.JOLAN_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave10EFactories.XAVIAR_UNLOCK_READY, false)
                         || v.optionalBoolean(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, false)
                         || v.optionalBoolean(VampireWave10GFactories.MARLENA_RECRUIT_USED, false)
                         || v.optionalBoolean(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, false)
@@ -1614,7 +1606,6 @@ final class VampireLifecycleRules {
                         || v.optionalId(VampireWave11AFactories.AKRAM_REMATCH_TARGET).isPresent()
                         || v.optionalBoolean(VampireWave11AFactories.ALVARO_ABSTAIN_READY, false)
                         || v.optionalBoolean(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave11BFactories.BLANCHE_UNLOCK_READY, false)
                         || v.optionalBoolean(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, false)
                         || v.optionalId(VampireWave11FFactories.JALAL_REMATCH_TARGET).isPresent()
                         || v.optionalBoolean(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, false)
@@ -1629,13 +1620,10 @@ final class VampireLifecycleRules {
                         || v.optionalBoolean(VampireWave12EFactories.TORI_POST_MINION_CHECKED, false)
                         || v.optionalBoolean(VampireWave12EFactories.VULTURE_UNLOCK_USED, false)
                         || v.optionalId(VampireWave12EFactories.VIOLET_CAP_TARGET).isPresent()
-                        || v.optionalBoolean(VampireWave13AFactories.DIEUDONNE_UNLOCK_READY, false)
                         || v.optionalId(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID).isPresent())
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
-                    v.set(Attributes.ALINE_UNLOCK_READY, (String) null);
-                    v.set(Attributes.KEEGAN_UNLOCK_READY, (String) null);
                     v.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, (UUID) null);
                     v.set(Attributes.GUARDIAN_RETALIATE_TARGET, (UUID) null);
                     v.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, (UUID) null);
@@ -1644,12 +1632,10 @@ final class VampireLifecycleRules {
                     v.set(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER, (UUID) null);
                     v.set(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, (String) null);
                     v.set(VampireWave9BFactories.HECATE_BLEED_TARGET, (UUID) null);
-                    v.set(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, (String) null);
                     v.set(VampireWave9EFactories.ANKOU_HUNTED_TARGETS, (String) null);
                     v.set(VampireWave9FFactories.LORENZO_STEAL_TARGET, (UUID) null);
                     v.set(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, (String) null);
                     v.set(VampireWave10EFactories.JOLAN_UNLOCK_READY, (String) null);
-                    v.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, (String) null);
                     v.set(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, (String) null);
                     v.set(VampireWave10GFactories.MARLENA_RECRUIT_USED, (String) null);
                     v.set(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, (String) null);
@@ -1663,7 +1649,6 @@ final class VampireLifecycleRules {
                     v.set(VampireWave11AFactories.AKRAM_REMATCH_TARGET, (UUID) null);
                     v.set(VampireWave11AFactories.ALVARO_ABSTAIN_READY, (String) null);
                     v.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, (String) null);
-                    v.set(VampireWave11BFactories.BLANCHE_UNLOCK_READY, (String) null);
                     v.set(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, (String) null);
                     v.set(VampireWave11FFactories.JALAL_REMATCH_TARGET, (UUID) null);
                     v.set(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, (String) null);
@@ -1678,7 +1663,6 @@ final class VampireLifecycleRules {
                     v.set(VampireWave12EFactories.TORI_POST_MINION_CHECKED, (String) null);
                     v.set(VampireWave12EFactories.VULTURE_UNLOCK_USED, (String) null);
                     v.set(VampireWave12EFactories.VIOLET_CAP_TARGET, (UUID) null);
-                    v.set(VampireWave13AFactories.DIEUDONNE_UNLOCK_READY, (String) null);
                     v.set(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID, (UUID) null);
                 });
     }

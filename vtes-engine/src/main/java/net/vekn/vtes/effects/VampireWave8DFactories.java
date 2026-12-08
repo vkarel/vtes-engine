@@ -3,10 +3,12 @@ package net.vekn.vtes.effects;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -651,8 +653,9 @@ public final class VampireWave8DFactories {
 
     /**
      * Builds the post-Anarch-action unlock ability of {@code Aline Gädeke} ({@code 201576}): once
-     * each turn (even in torpor), burn 1 blood to unlock after another controlled Anarch performs
-     * a successful action.
+     * each turn during the resolve-action ({@link ActionState#POST_ACTION}) step of a successful
+     * action performed by another Anarch vampire controlled by Aline's controller, burn 1 blood to
+     * unlock Aline.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -662,20 +665,37 @@ public final class VampireWave8DFactories {
                 .name("Aline G\u00e4deke: Burn 1 Blood to Unlock After Controlled Anarch Action")
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isContested()
-                        && provider.optionalBoolean(Attributes.LOCKED, false)
-                        && provider.optionalBoolean(Attributes.ALINE_UNLOCK_READY, false)
-                        && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
-                        && !provider.isUsedThisTurn(actionId)
-                        && subject != null
-                        && subject.id().equals(provider.controllerId()))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !provider.optionalBoolean(Attributes.LOCKED, false)
+                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
+                            || provider.isUsedThisTurn(actionId)
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (action == null || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL) {
+                        return false;
+                    }
+                    if (action.state() != ActionState.POST_ACTION
+                            && game.view().currentWindow() != GameWindow.POST_ACTION) {
+                        return false;
+                    }
+                    View actor = action.actingMinion().orElse(null);
+                    return actor != null
+                            && !actor.id().equals(provider.id())
+                            && subject.id().equals(actor.controllerId())
+                            && isVampire().test(game, actor)
+                            && hasSect(Sect.ANARCH).test(game, actor);
+                })
                 .evaluate((game, av) -> av.provider().ifPresent(aline -> {
                     StandardGameActions.payBlood(aline, 1);
                     aline.set(Attributes.LOCKED, false);
-                    aline.set(Attributes.ALINE_UNLOCK_READY, (String) null);
                     aline.markUsedThisTurn(actionId);
+                    game.reconcile();
                 }));
     }
 

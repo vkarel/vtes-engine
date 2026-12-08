@@ -1,9 +1,7 @@
 package net.vekn.vtes.effects;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -63,13 +61,6 @@ public final class VampireWave9BFactories {
 
     /** Serialized boolean attribute marking a master location as already seen for {@code Joseph DiGiaccomo}. */
     public static final String LOCATION_ENTERED_TRACKED = "locationEnteredTracked";
-
-    private static final Set<String> ELECTRONIC_EQUIPMENT_IDS = Set.of(
-            "100287", // Camera Phone
-            "101007", // IR Goggles
-            "101073", // Laptop Computer
-            "101398"  // Phased Motion Detector
-    );
 
     private VampireWave9BFactories() {
     }
@@ -205,22 +196,7 @@ public final class VampireWave9BFactories {
         if (card == null || !isEquipmentCard(card)) {
             return false;
         }
-        return card.weaponDefinition().isEmpty() && !card.isVehicle() && !isElectronicEquipment(card);
-    }
-
-    private static boolean isElectronicEquipment(Card card) {
-        if (ELECTRONIC_EQUIPMENT_IDS.contains(card.id())) {
-            return true;
-        }
-        String lower = card.name() != null ? card.name().toLowerCase(Locale.ROOT) : "";
-        return lower.contains("ir goggles")
-                || lower.contains("laptop")
-                || lower.contains("phased motion")
-                || lower.contains("camera phone")
-                || lower.contains("cell phone")
-                || lower.contains("electronic")
-                || lower.contains("computer")
-                || lower.contains("radar");
+        return card.weaponDefinition().isEmpty() && !card.isVehicle() && !card.isElectronic();
     }
 
     /**

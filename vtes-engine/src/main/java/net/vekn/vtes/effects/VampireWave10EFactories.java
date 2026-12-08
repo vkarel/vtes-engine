@@ -22,8 +22,10 @@ import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
+import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -69,9 +71,6 @@ public final class VampireWave10EFactories {
 
     /** Serialized vampire attribute flag granting {@code Szechenyi Jolán} ({@code 201333}) a discard-phase unlock. */
     public static final String JOLAN_UNLOCK_READY = "jolanUnlockReady";
-
-    /** Serialized vampire attribute flag granting {@code Xaviar (ADV)} ({@code 201478}) a post-referendum unlock. */
-    public static final String XAVIAR_UNLOCK_READY = "xaviarUnlockReady";
 
     private static final String TYLER_ONCE_PER_TURN = "201397:once_per_turn";
     private static final String VELYA_USED_COMBAT = "velyaUsedCombat";
@@ -618,8 +617,9 @@ public final class VampireWave10EFactories {
     }
 
     /**
-     * Builds the post-referendum unlock ability of {@code Xaviar (ADV)} ({@code 201478}): unlock
-     * Xaviar after a referendum called by him passes.
+     * Builds the post-referendum unlock ability of {@code Xaviar (ADV)} ({@code 201478}): during
+     * the {@link ReferendumState#POST_REFERENDUM} window after a referendum called by Xaviar
+     * passes, his controller may unlock him.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -628,16 +628,30 @@ public final class VampireWave10EFactories {
                 .name("Xaviar (ADV): Unlock After Passing Referendum")
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && provider.optionalBoolean(Attributes.LOCKED, false)
-                        && provider.optionalBoolean(XAVIAR_UNLOCK_READY, false)
-                        && subject != null
-                        && subject.id().equals(provider.controllerId()))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !provider.optionalBoolean(Attributes.LOCKED, false)
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (ref == null || ref.outcome().orElse(null) != ReferendumOutcome.PASSED) {
+                        return false;
+                    }
+                    if (ref.state() != ReferendumState.POST_REFERENDUM
+                            && game.view().currentWindow() != GameWindow.REFERENDUM_POST) {
+                        return false;
+                    }
+                    return ref.callingMinionId()
+                            .map(provider.id()::equals)
+                            .orElse(false);
+                })
                 .evaluate((game, av) -> av.provider().ifPresent(xaviar -> {
-                    xaviar.set(XAVIAR_UNLOCK_READY, (String) null);
                     xaviar.set(Attributes.LOCKED, false);
+                    game.reconcile();
                 }));
     }
 

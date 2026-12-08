@@ -3,9 +3,11 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave11BFactories;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
@@ -194,14 +196,18 @@ class VampireWave11BTest {
         assertThat(libArcane.region()).isEqualTo(Region.IN_PLAY);
         assertThat(t.alice().pool()).isEqualTo(alicePoolBeforeBind - 2);
 
-        // Blanche Hill (200206): once/turn unlock after successfully hunting
+        // Blanche Hill (200206): once/turn optionally unlocks during POST_ACTION after successfully hunting
         t.playAction(t.alice(), StandardGameActions.HUNT, blanche, blanche);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(ActionState.POST_ACTION);
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.POST_ACTION);
         assertThat(blanche.blood()).isEqualTo(5);
         assertThat(blanche.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(isProvidedUsable(t, blanche, "200206:hunt_unlock", t.alice())).isTrue();
         t.playAction(t.alice(), "200206:hunt_unlock", t.alice(), blanche);
+        t.passActionImpulse(t.alice());
         assertThat(blanche.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        // Outside POST_ACTION / after once-per-turn use, Blanche cannot unlock even if locked again
+        blanche.set(Attributes.LOCKED, true);
         assertThat(isProvidedUsable(t, blanche, "200206:hunt_unlock", t.alice())).isFalse();
 
         // Blythe Candeleria (200210): -1 strength vs Malkavian

@@ -2,8 +2,10 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
@@ -223,27 +225,39 @@ class VampireWave8DTest {
         CardView krc = t.spawnHandCard(t.alice(), CARD_KRC);
         t.game().reconcile();
 
-        // Boleslaw: burn 1 blood during action, reveals copy of Boleslaw -> +1 stealth; action succeeds -> Aline unlocks!
+        // Boleslaw: burn 1 blood during action, reveals copy of Boleslaw -> +1 stealth; action enters POST_ACTION for Aline!
         t.enterMinionPhase(t.alice());
         ActionView b1 = t.declareBleed(t.alice(), boleslaw);
         t.playAction(t.alice(), "201528:reveal_crypt", boleslaw, null);
         assertThat(boleslaw.blood()).isEqualTo(5);
         assertThat(b1.stealth()).isEqualTo(1);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(ActionState.POST_ACTION);
 
-        // Aline: another controlled Anarch succeeded -> burn 1 blood to unlock
-        assertThat(aline.optionalBoolean(Attributes.ALINE_UNLOCK_READY, false)).isTrue();
+        // Aline: POST_ACTION opens for another controlled Anarch vampire's successful action -> player decides to burn 1 blood to unlock
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.POST_ACTION);
+        assertThat(aline.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         t.playAction(t.alice(), "201576:unlock", t.alice(), aline);
+        t.passActionImpulse(t.alice());
         assertThat(aline.blood()).isEqualTo(6);
         assertThat(aline.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
-        // Abraham DuSable: discard [tha] card for +1 stealth while acting
+        // Outside POST_ACTION (and once-per-turn already spent), Aline cannot unlock even if locked again
+        aline.set(Attributes.LOCKED, true);
+        assertThat(t.alice().gameActionEntries().stream()
+                .filter(e -> "201576:unlock".equals(e.definition().id()))
+                .anyMatch(e -> e.definition().isUsable(t.game(), aline, t.alice())))
+                .isFalse();
+
+        // Abraham DuSable (non-Anarch): succeeding does NOT open POST_ACTION for Aline even on a fresh turn
+        t.enterMinionPhase(t.alice());
+        aline.set(Attributes.LOCKED, true);
         ActionView b2 = t.declareBleed(t.alice(), abraham);
         t.playAction(t.alice(), "201623:discard_tha", t.alice(), abraham,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, thaCard));
         assertThat(b2.stealth()).isEqualTo(1);
         assertThat(thaCard.region()).isEqualTo(Region.ASH_HEAP);
         t.resolveCurrentActionUnblocked();
+        assertThat(aline.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
         // Cedrick Calhoun: referendum fails -> goes to torpor after resolution
         t.playAction(t.alice(), CARD_KRC, cedrick, krc);

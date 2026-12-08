@@ -1,9 +1,7 @@
 package net.vekn.vtes.effects;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import net.vekn.vtes.Game;
@@ -1019,6 +1017,10 @@ final class VampireActionRules {
                 }
             }
         }
+        return actionCardRequiresDiscipline(game, action, disciplineKey);
+    }
+
+    private static boolean actionCardRequiresDiscipline(Game game, ActionView action, String disciplineKey) {
         return action.sourceCard().flatMap(View::optionalCard)
                 .or(() -> action.optionalCardId().map(game.cards()::byId))
                 .map(c -> c.get(disciplineKey) != null && !c.get(disciplineKey).isBlank())
@@ -1904,10 +1906,6 @@ final class VampireActionRules {
                                 VampireWave13AFactories.AMENOPHOBIS_SER_DRAW_COUNT,
                                 am.optionalInteger(VampireWave13AFactories.AMENOPHOBIS_SER_DRAW_COUNT, 0) + 1));
             }
-            // Baron Dieudonne (200168): during minion phase, burn 1 blood to unlock after successful action
-            if (!actor.isContested() && "200168".equals(actorCardId)) {
-                actor.set(VampireWave13AFactories.DIEUDONNE_UNLOCK_READY, true);
-            }
             // Black Annis (200200): non-hunt actions other than her enter-combat cost 1 additional blood
             if (!actor.isContested()
                     && "200200".equals(actorCardId)
@@ -1930,16 +1928,6 @@ final class VampireActionRules {
                                 && "201399".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
                 if (ctrl != null && !ctrl.isOusted() && preyId != null && preyId.equals(targetPid) && ubendeReady) {
                     ctrl.set(Attributes.POOL, ctrl.pool() + 1);
-                }
-            }
-            // Keegan (201659): once each turn, unlock after successful action requiring a Gangrel
-            if (!actor.isContested() && "201659".equals(actorCardId)) {
-                boolean requiresGangrel = action.optionalCardId()
-                        .map(game.cards()::byId)
-                        .map(c -> "Gangrel".equalsIgnoreCase(c.get(Card.CLAN)))
-                        .orElse(false);
-                if (requiresGangrel) {
-                    actor.set(Attributes.KEEGAN_UNLOCK_READY, true);
                 }
             }
             // Idalia, Prophet of Guadalajara (200620): after successful equip action, may unlock in next discard phase
@@ -2015,17 +2003,6 @@ final class VampireActionRules {
                             .forEach(g -> g.set(Attributes.GUARDIAN_RETALIATE_TARGET, actor.id()));
                 });
             }
-            // Aline Gadeke (201576): burn 1 blood to unlock after another controlled Anarch succeeds
-            if (CardRequirements.hasSect(Sect.ANARCH).test(game, actor)) {
-                UUID ctrlId = actor.controllerId();
-                game.views()
-                        .filter(View::isInPlay)
-                        .filter(v -> !v.isContested())
-                        .filter(v -> !v.id().equals(actor.id()))
-                        .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .filter(v -> "201576".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                        .forEach(aline -> aline.set(Attributes.ALINE_UNLOCK_READY, true));
-            }
             // Shemti (201282): while ready and unlocked, minions take 1 environmental damage after
             // performing a successful action directed at you (or a card you control)
             if (action.isDirected()) {
@@ -2042,15 +2019,6 @@ final class VampireActionRules {
                     }
                 }
             }
-            // Synner-G (201332): can unlock after successfully equipping with an electronic equipment
-            if (!actor.isContested()
-                    && "201332".equals(actorCardId)
-                    && action.sourceCard().flatMap(View::optionalCard)
-                            .or(() -> action.optionalCardId().map(game.cards()::byId))
-                            .map(VampireActionRules::isElectronicEquipmentCard)
-                            .orElse(false)) {
-                actor.set(VampireWave9DFactories.SYNNER_G_UNLOCK_READY, true);
-            }
             // Eze, The Demon Prince (200448): once each turn (mandatory), unlocks after a successful non-hunt action
             if (!actor.isContested()
                     && "200448".equals(actorCardId)
@@ -2066,12 +2034,12 @@ final class VampireActionRules {
                     && isRecruitOrEmployAction(game, action)) {
                 actor.set(VampireWave10EFactories.JOLAN_UNLOCK_READY, true);
             }
-            // Cock Robin (200284): once per turn, unlocks at end of a successful action requiring Animalism [ani]
+            // Cock Robin (200284): once per turn, unlocks automatically at end of first successful action requiring [ani]
             if (!actor.isContested()
                     && "200284".equals(actorCardId)
                     && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                     && !actor.optionalBoolean(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, false)
-                    && actionRequiresDiscipline(game, action, Disciplines.ANIMALISM)) {
+                    && actionCardRequiresDiscipline(game, action, Disciplines.ANIMALISM)) {
                 actor.set(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, true);
                 actor.set(Attributes.LOCKED, false);
             }
@@ -2090,26 +2058,5 @@ final class VampireActionRules {
                         }
                     });
         });
-    }
-
-    private static final Set<String> ELECTRONIC_EQUIP_IDS = Set.of(
-            "100287", "101007", "101073", "101398");
-
-    private static boolean isElectronicEquipmentCard(Card card) {
-        if (card == null) {
-            return false;
-        }
-        if (ELECTRONIC_EQUIP_IDS.contains(card.id())) {
-            return true;
-        }
-        String lower = card.name() != null ? card.name().toLowerCase(Locale.ROOT) : "";
-        return lower.contains("ir goggles")
-                || lower.contains("laptop")
-                || lower.contains("phased motion")
-                || lower.contains("camera phone")
-                || lower.contains("cell phone")
-                || lower.contains("electronic")
-                || lower.contains("computer")
-                || lower.contains("radar");
     }
 }

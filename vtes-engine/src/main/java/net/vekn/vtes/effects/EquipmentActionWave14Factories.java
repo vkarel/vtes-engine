@@ -322,6 +322,7 @@ public final class EquipmentActionWave14Factories {
      */
     public static CardBuilder irGoggles(String id) {
         return baseEquipBuilder(id, "IR Goggles", 0, 0, false, false, false, null, isMinion(), null)
+                .electronic()
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .maneuverGrant(ManeuverGrant.builder(id + ":maneuver")
                                 .direction(CombatRangeDirection.EITHER)

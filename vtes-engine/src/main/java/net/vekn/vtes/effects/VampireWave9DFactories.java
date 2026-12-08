@@ -10,6 +10,8 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionOutcome;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -23,6 +25,7 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
@@ -55,9 +58,6 @@ public final class VampireWave9DFactories {
 
     /** Serialized boolean attribute marking a wraith ally as seen for {@code Paolo Sardenzo}. */
     public static final String WRAITH_ENTERED_TRACKED = "wraithEnteredTracked";
-
-    /** Serialized boolean attribute on {@code Synner-G} when eligible to unlock after equipping. */
-    public static final String SYNNER_G_UNLOCK_READY = "synnerGUnlockReady";
 
     /** KRCG card IDs of Blood Brothers belonging to the Kiev circle. */
     private static final Set<String> KIEV_CIRCLE_IDS = Set.of(
@@ -453,8 +453,9 @@ public final class VampireWave9DFactories {
     }
 
     /**
-     * Builds the post-equip unlock ability of {@code Synner-G} ({@code 201332}): unlock after
-     * successfully equipping with an electronic equipment.
+     * Builds the post-equip unlock ability of {@code Synner-G} ({@code 201332}): during the
+     * resolve-action ({@link ActionState#POST_ACTION}) step of a successful action in which
+     * Synner-G equipped with an electronic equipment, unlock Synner-G.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -464,16 +465,33 @@ public final class VampireWave9DFactories {
                 .name("Synner-G: Unlock After Equipping Electronic Equipment")
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && provider.optionalBoolean(Attributes.LOCKED, false)
-                        && provider.optionalBoolean(SYNNER_G_UNLOCK_READY, false)
-                        && subject != null
-                        && subject.id().equals(provider.controllerId()))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !provider.optionalBoolean(Attributes.LOCKED, false)
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (action == null
+                            || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL
+                            || !provider.id().equals(action.actingMinionId())) {
+                        return false;
+                    }
+                    if (action.state() != ActionState.POST_ACTION
+                            && game.view().currentWindow() != GameWindow.POST_ACTION) {
+                        return false;
+                    }
+                    return action.sourceCard().flatMap(View::optionalCard)
+                            .or(() -> action.optionalCardId().map(game.cards()::byId))
+                            .map(Card::isElectronic)
+                            .orElse(false);
+                })
                 .evaluate((game, av) -> av.provider().ifPresent(synner -> {
                     synner.set(Attributes.LOCKED, false);
-                    synner.set(SYNNER_G_UNLOCK_READY, (String) null);
+                    game.reconcile();
                 }));
     }
 

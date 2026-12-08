@@ -2,8 +2,10 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
@@ -161,12 +163,20 @@ class VampireWave9DTest {
         assertThat(shiloh.blood()).isLessThan(shilohBloodBefore - 1); // combat hand strike + Shemti 1 dmg
         assertThat(shemti.isInPlay()).isTrue();
 
-        // Synner-G: unlocks after equipping with an electronic equipment (IR Goggles)
+        // Synner-G: unlocks optionally during POST_ACTION after equipping with an electronic equipment (IR Goggles)
         t.playAction(t.alice(), irGoggles.card().gameActionIds().getFirst(), synnerG, irGoggles);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(ActionState.POST_ACTION);
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.POST_ACTION);
         assertThat(synnerG.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         t.playAction(t.alice(), "201332:equip_unlock", t.alice(), synnerG);
+        t.passActionImpulse(t.alice());
         assertThat(synnerG.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        // Outside POST_ACTION, Synner-G cannot unlock
+        synnerG.set(Attributes.LOCKED, true);
+        assertThat(t.alice().gameActionEntries().stream()
+                .filter(e -> "201332:equip_unlock".equals(e.definition().id()))
+                .anyMatch(e -> e.definition().isUsable(t.game(), synnerG, t.alice())))
+                .isFalse();
     }
 
     @Test

@@ -452,7 +452,7 @@ final class VampireReferendumRules {
                 }
             }
         }
-        // Xaviar (ADV) (201478) & Antonio Delgado (200117): passed political action unlock flags
+        // Antonio Delgado (200117) & Armin Brenner (200138): passed political action triggers
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.callingMinionId()
                     .filter(game::hasView)
@@ -461,9 +461,7 @@ final class VampireReferendumRules {
                     .filter(v -> !v.isContested())
                     .ifPresent(caller -> {
                         String cid = caller.optionalString(Attributes.CARD_ID).orElse(null);
-                        if ("201478".equals(cid)) {
-                            caller.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, true);
-                        } else if ("200117".equals(cid)) {
+                        if ("200117".equals(cid)) {
                             caller.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, true);
                         } else if ("200138".equals(cid)) {
                             // Armin Brenner (200138): controller gains 1 pool after a referendum called by Armin passes

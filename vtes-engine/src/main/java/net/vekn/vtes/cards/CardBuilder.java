@@ -1206,6 +1206,16 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this equipment card as {@code Electronic} equipment.
+     *
+     * @return this builder
+     */
+    public CardBuilder electronic() {
+        attributes.put(Card.ELECTRONIC, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
      * Marks this Master card with the {@code Trophy} keyword.
      *
      * @return this builder

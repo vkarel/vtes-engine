@@ -18,6 +18,9 @@
 - [ ] Implement remaining library waves: `Action Modifier` (78 stubs), `Equipment` (84 stubs), `Master` (147 stubs), `Action` (204 stubs), `Ally` special abilities (73 partial), `Event` (40 stubs), `Power` (14 stubs) (`Conviction` complete: 3/3)
 - [ ] Implement remaining crypt special abilities across Groups 2–4 + Imbued (**Groups 1, 5, 6, and 7 are 100% complete**; 556 remaining across Groups 2–4 + Imbued — Waves 9A–9F completed all 113 Group 5 special-text vampires)
 
+## Cards
+- [ ] Spying Mission is playeable for stealth even when stealth is not needed
+
 ## Operations & Deployment
 - [ ] Verify partial-rebuild `Build & Deploy` workflow ([deploy.yml](../.github/workflows/deploy.yml)) in production (e.g. `build_backend` + `build_web_client` only) and confirm `Caddyfile` reload + live `inf`/`sup` mode badges and Rumor Mill fix
 - [ ] Run live production playtest with scenario mode enabled and log any rules or UX issues here

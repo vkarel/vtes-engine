@@ -68,10 +68,16 @@ class VampireWave10FTest {
 
         t.enterMinionPhase(t.alice());
 
-        // Cock Robin (200284): once/turn unlocks at end of successful [ani] action (Deep Song bleed)
+        // Cock Robin (200284): once/turn automatically unlocks at end of first successful [ani] action (Deep Song bleed)
         t.playFirstUsableAction(t.alice(), cockRobin, deepSong);
         t.resolveCurrentActionUnblocked();
         assertThat(cockRobin.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        // Second [ani] action in the same turn does NOT unlock Cock Robin again
+        CardView secondDeepSong = t.spawnHandCard(t.alice(), CARD_DEEP_SONG);
+        cockRobin.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null);
+        t.playFirstUsableAction(t.alice(), cockRobin, secondDeepSong);
+        t.resolveCurrentActionUnblocked();
+        assertThat(cockRobin.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
         // Esau (200436): coin flip on bleed (base bleed 2 + 1 on HEADS = 3)
         esau.set(VampireWave10FFactories.ESAU_FORCED_FLIP, "HEADS");

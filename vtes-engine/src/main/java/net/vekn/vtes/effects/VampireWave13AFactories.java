@@ -20,18 +20,22 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.enums.ActionOutcome;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
@@ -79,9 +83,6 @@ public final class VampireWave13AFactories {
 
     /** Integer counter on {@code Amenophobis} ({@code 200073}) tracking pending draws after successful [ser] actions. */
     public static final String AMENOPHOBIS_SER_DRAW_COUNT = "amenophobisSerDrawCount";
-
-    /** Boolean flag on {@code Baron Dieudonne} ({@code 200168}) arming 1-blood unlock after successful action. */
-    public static final String DIEUDONNE_UNLOCK_READY = "dieudonneUnlockReady";
 
     /** UUID attribute on {@code Cagliostro} ({@code 200231}) recording the blocking minion for post-combat corruption counter. */
     public static final String CAGLIOSTRO_BLOCKER_ID = "cagliostroBlockerId";
@@ -528,8 +529,9 @@ public final class VampireWave13AFactories {
     }
 
     /**
-     * Builds the minion-phase unlock ability of {@code Baron Dieudonne} ({@code 200168}): burn 1
-     * blood to unlock after performing a successful action.
+     * Builds the post-action unlock ability of {@code Baron Dieudonne} ({@code 200168}): during
+     * controller's minion phase, in the resolve-action ({@link ActionState#POST_ACTION}) step of
+     * a successful action Dieudonne performed, burn 1 blood to unlock him.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -538,23 +540,34 @@ public final class VampireWave13AFactories {
                 .name("Baron Dieudonne: Burn 1 Blood to Unlock After Successful Action")
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && provider.optionalBoolean(Attributes.LOCKED, false)
-                        && provider.optionalBoolean(DIEUDONNE_UNLOCK_READY, false)
-                        && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && game.view().phase() == Phase.MINION
-                        && isActivePlayer().test(game, subject))
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !provider.optionalBoolean(Attributes.LOCKED, false)
+                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())
+                            || game.view().phase() != Phase.MINION
+                            || !isActivePlayer().test(game, subject)) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (action == null
+                            || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL
+                            || !provider.id().equals(action.actingMinionId())) {
+                        return false;
+                    }
+                    return action.state() == ActionState.POST_ACTION
+                            || game.view().currentWindow() == GameWindow.POST_ACTION;
+                })
                 .evaluate((game, av) -> av.provider().ifPresent(baron -> {
                     if (baron.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
                     }
                     StandardGameActions.payBlood(baron, 1);
                     baron.set(Attributes.LOCKED, false);
-                    baron.set(DIEUDONNE_UNLOCK_READY, (String) null);
+                    game.reconcile();
                 }));
     }
 

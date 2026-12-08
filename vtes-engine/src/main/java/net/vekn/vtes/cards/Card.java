@@ -67,6 +67,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String SLAVE_CLAN = "slaveClan";
     /** Vehicle equipment subtype attribute key (a minion may have only one vehicle). */
     String VEHICLE = "vehicle";
+    /** Electronic equipment subtype attribute key. */
+    String ELECTRONIC = "electronic";
     /** Trophy master keyword attribute key (paired with Red List). */
     String TROPHY = "trophy";
     /** Boon keyword attribute key. */
@@ -326,6 +328,15 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isVehicle() {
         return Boolean.parseBoolean(get(VEHICLE));
+    }
+
+    /**
+     * Checks whether this equipment card is {@code Electronic} equipment.
+     *
+     * @return {@code true} if electronic equipment, {@code false} otherwise
+     */
+    default boolean isElectronic() {
+        return Boolean.parseBoolean(get(ELECTRONIC));
     }
 
     /**

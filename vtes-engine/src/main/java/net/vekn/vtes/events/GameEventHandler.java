@@ -2345,8 +2345,13 @@ public class GameEventHandler {
                                 .orElse(false)))
                 .findFirst()
                 .isPresent();
-        boolean hasPlayableAnjaUnlock = actingPlayer.gameActionEntries().stream()
-                .filter(e -> "201725:unlock_hecata".equals(e.definition().id())
+        boolean hasPlayablePostActionUnlock = actingPlayer.gameActionEntries().stream()
+                .filter(e -> "200168:unlock".equals(e.definition().id())
+                        || "200206:hunt_unlock".equals(e.definition().id())
+                        || "201332:equip_unlock".equals(e.definition().id())
+                        || "201576:unlock".equals(e.definition().id())
+                        || "201659:unlock".equals(e.definition().id())
+                        || "201725:unlock_hecata".equals(e.definition().id())
                         || "201788:unlock".equals(e.definition().id())
                         || "201771:unlock".equals(e.definition().id())
                         || "201811:corruption".equals(e.definition().id()))
@@ -2380,7 +2385,7 @@ public class GameEventHandler {
                                                 && def.isUsable(game, v, actingPlayer))))
                         .orElse(false));
         if (hasPlayablePostAction || hasPlayableAttachedPostAction
-                || hasPlayableControlledPostAction || hasPlayableAnjaUnlock) {
+                || hasPlayableControlledPostAction || hasPlayablePostActionUnlock) {
             return true;
         }
         for (UUID candidate : action.impulseOrder()) {

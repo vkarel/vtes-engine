@@ -3,6 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
@@ -302,7 +303,7 @@ class VampireWave10ETest {
         assertThat(isProvidedUsable(t, william, "201469:burn_for_stealth", t.alice())).isFalse();
         t.resolveCurrentActionUnblocked();
 
-        // Xaviar (ADV) (201478): can unlock after a referendum called by him passes
+        // Xaviar (ADV) (201478): can unlock optionally during POST_REFERENDUM after a referendum called by him passes
         t.playFirstUsableAction(t.alice(), xaviar, ancilla);
         t.resolveCurrentActionUnblocked();
         t.passCancelWindow();
@@ -310,12 +311,17 @@ class VampireWave10ETest {
         t.castVotes(t.alice(), xaviar, VoteSide.FOR, 3);
         t.passReferendumImpulse(t.alice());
         t.passReferendumImpulse(t.bob());
-        t.passReferendumImpulse(t.alice());
-        t.passReferendumImpulse(t.bob());
+        // Referendum passed and entered POST_REFERENDUM window -> player decides whether to unlock Xaviar
+        assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.REFERENDUM_POST);
         assertThat(xaviar.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(isProvidedUsable(t, xaviar, "201478:post_ref_unlock", t.alice())).isTrue();
         t.playAction(t.alice(), "201478:post_ref_unlock", t.alice(), xaviar);
         assertThat(xaviar.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        t.passReferendumImpulse(t.alice());
+        t.passReferendumImpulse(t.bob());
+        // Outside POST_REFERENDUM, Xaviar's post-referendum unlock is no longer usable
+        xaviar.set(Attributes.LOCKED, true);
+        assertThat(isProvidedUsable(t, xaviar, "201478:post_ref_unlock", t.alice())).isFalse();
 
         // Yazid Tamari (ADV) (201486): +1 stealth during directed actions; MERGED Anarch
         ActionView yazidBleed = t.declareBleed(t.alice(), yazid);
