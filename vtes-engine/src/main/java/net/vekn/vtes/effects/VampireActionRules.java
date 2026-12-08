@@ -271,6 +271,29 @@ final class VampireActionRules {
                         || CardRequirements.hasClan("Ventrue").test(game, v)))) {
             delta += 1;
         }
+        // Al-Ashrad, Amr of Alamut (ADV) (200036) [MERGED]: Banu Haqim Inner Circle: +1 bleed
+        if ("200036".equals(actorCardId) && actingMinion.optionalBoolean(Attributes.MERGED, false)) {
+            delta += 1;
+        }
+        // Luther (200889): +1 bleed when bleeding a Methuselah who controls a ready Pander
+        if ("200889".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Pander").test(game, v))) {
+            delta += 1;
+        }
+        // Matthias (200963): while ready, Baali and Ministries get -1 bleed against his controller
+        if (CardRequirements.hasClan("Baali").test(game, actingMinion)
+                || CardRequirements.hasClan("Ministry").test(game, actingMinion)) {
+            delta -= (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "200963".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
         // Fairuza (200454): -1 bleed against a Methuselah controlling a ready minion
         if ("200454".equals(actorCardId) && game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -624,6 +647,18 @@ final class VampireActionRules {
                 && "200395".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta += 1;
         }
+        // Lithrac (200843): +1 stealth when taking an action to enter combat with another minion
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.ENTER_COMBAT
+                && "200843".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
+        // Nettie Hale (201051): +1 stealth when employing retainers and recruiting allies
+        if (!actingMinion.isContested()
+                && (action.actionKind() == ActionKind.EMPLOY || action.actionKind() == ActionKind.RECRUIT)
+                && "201051".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
         // Fidus, The Shrunken Beast (200467): +1 stealth on undirected actions
         if (!actingMinion.isContested()
                 && !action.isDirected()
@@ -834,6 +869,18 @@ final class VampireActionRules {
         if ("201092".equals(actorCardId) && CardRequirements.hasClan("Giovanni").test(game, blocker)) {
             return 1;
         }
+        // Leon (200832): Gangrel antitribu get -1 intercept when attempting to block Leon
+        if ("200832".equals(actorCardId) && CardRequirements.hasClan("Gangrel antitribu").test(game, blocker)) {
+            return -1;
+        }
+        // Lucita (200874): younger Sabbat vampires get -1 intercept against Lucita
+        if ("200874".equals(actorCardId)
+                && CardRequirements.isVampire().test(game, blocker)
+                && CardRequirements.hasSect(Sect.SABBAT).test(game, blocker)
+                && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                        < actor.integerValue(Attributes.CAPACITY, 0).value()) {
+            return -1;
+        }
         return 0;
     }
 
@@ -962,6 +1009,10 @@ final class VampireActionRules {
                         || actorTitle == Title.INNER_CIRCLE;
                 yield excludedTitle ? 0 : 1;
             }
+            // Lisette Vizquel (200842): +1 intercept during diablerie actions
+            case "200842" -> action.definition().actionKind() == ActionKind.DIABLERIE ? 1 : 0;
+            // Mark (200936): +1 intercept when attempting to block a bleed action
+            case "200936" -> action.definition().actionKind() == ActionKind.BLEED ? 1 : 0;
             default -> 0;
         };
     }

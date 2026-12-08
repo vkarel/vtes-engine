@@ -657,6 +657,37 @@ final class VampireLifecycleRules {
                 StandardGameActions.payPool(game, ctrl, Math.min(2, ctrl.pool()));
             }
         }
+        // Nakova, Advocate of Golconda (201034): if burned in combat, opposing minion takes 4 unpreventable damage
+        if ("201034".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
+                && !permanent.isContested()) {
+            game.view().currentCombat()
+                    .filter(c -> c.isCombatant(permanent.id()))
+                    .map(c -> c.opposingMinionId(permanent.id()))
+                    .filter(game::hasView)
+                    .map(game::getView)
+                    .filter(View::isInPlay)
+                    .ifPresent(opp -> {
+                        if (CardRequirements.isVampire().test(game, opp)) {
+                            int blood = opp.optionalInteger(Attributes.BLOOD, 0);
+                            if (blood >= 4) {
+                                StandardGameActions.payBlood(opp, 4);
+                            } else {
+                                opp.set(Attributes.BLOOD, 0);
+                                if (opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                    opp.moveTo(Region.TORPOR);
+                                }
+                            }
+                        } else {
+                            int life = opp.optionalInteger(Attributes.LIFE, 0) - 4;
+                            if (life <= 0) {
+                                opp.set(Attributes.LIFE, 0);
+                                opp.burn(Region.ASH_HEAP);
+                            } else {
+                                opp.set(Attributes.LIFE, life);
+                            }
+                        }
+                    });
+        }
         // Aziz, Dammar of Istanbul (200155): +1 status counter after opposing vampire burned in combat
         game.view().currentCombat()
                 .filter(c -> c.isCombatant(permanent.id()))
@@ -965,6 +996,15 @@ final class VampireLifecycleRules {
                 && "200100".equals(target.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta -= 2;
         }
+        // Miriam Benyona (200995): rescuing a vampire from torpor costs Miriam -1 blood
+        if ("200995".equals(actorCardId) && !actor.id().equals(target.id())) {
+            delta -= 1;
+        }
+        // Mitchell, The Headhunter (201000): rescuing Mitchell from torpor costs +1 blood
+        if (!target.isContested()
+                && "201000".equals(target.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -1011,9 +1051,12 @@ final class VampireLifecycleRules {
      * @return {@code true} if no Blood Hunt may be called
      */
     static boolean forbidsBloodHuntOnVictim(Game game, View diablerist, View victim) {
-        // Harlan Graves (200570): if Harlan is diablerized, no blood hunt can be called
-        return victim != null && !victim.isContested()
-                && "200570".equals(victim.optionalString(Attributes.CARD_ID).orElse(null));
+        // Harlan Graves (200570) & March Halcyon (200911): if diablerized, no blood hunt can be called
+        if (victim == null || victim.isContested()) {
+            return false;
+        }
+        String victimId = victim.optionalString(Attributes.CARD_ID).orElse(null);
+        return "200570".equals(victimId) || "200911".equals(victimId);
     }
 
     /**
@@ -1182,6 +1225,23 @@ final class VampireLifecycleRules {
                                 StandardGameActions.payPool(game, activePlayer, 1);
                             }
                         });
+            }
+        }
+        // Marianna (200925): while Marianna is ready, any other Methuselah controlling a ready Giovanni burns 1 pool during their unlock phase
+        boolean activeControlsReadyGiovanni = activePlayer.controlledPermanents().stream()
+                .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Giovanni").test(game, v));
+        if (activeControlsReadyGiovanni) {
+            int mariannaCount = (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> !activePlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "200925".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+            if (mariannaCount > 0 && activePlayer.pool() > 0) {
+                StandardGameActions.payPool(game, activePlayer, Math.min(mariannaCount, activePlayer.pool()));
             }
         }
         // Egothha (200405): during controller's unlock phase while ready, prey burns top library card; if Master, Egothha gains 1 blood

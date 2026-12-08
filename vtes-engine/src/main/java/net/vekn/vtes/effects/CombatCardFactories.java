@@ -310,8 +310,8 @@ public final class CombatCardFactories {
      */
     public static CardBuilder drainEssence(String id) {
         return combatCard(id, "Drain Essence", "tha", 1)
-                .gameAction(discOption(stealBloodEffect(id + ":inf", 2, BOTH_RANGES, false), "tha", false, 1, roundAtLeast(2)))
-                .gameAction(discOption(stealBloodEffect(id + ":sup", 4, BOTH_RANGES, false), "tha", true, 1, roundAtLeast(2)));
+                .gameAction(discOption(stealBloodEffect(id + ":inf", 2, BOTH_RANGES, false), "tha", false, 1, thaRoundAtLeast(2)))
+                .gameAction(discOption(stealBloodEffect(id + ":sup", 4, BOTH_RANGES, false), "tha", true, 1, thaRoundAtLeast(2)));
     }
 
     /**
@@ -542,8 +542,8 @@ public final class CombatCardFactories {
      */
     public static CardBuilder cauldronOfBlood(String id) {
         return combatCard(id, "Cauldron of Blood", "tha", 1)
-                .gameAction(discOption(handStrikeEffect(id + ":inf", 2, false), "tha", false, 1, roundAtLeast(2)))
-                .gameAction(discOption(handStrikeEffect(id + ":sup", 4, false), "tha", true, 1, roundAtLeast(2)));
+                .gameAction(discOption(handStrikeEffect(id + ":inf", 2, false), "tha", false, 1, thaRoundAtLeast(2)))
+                .gameAction(discOption(handStrikeEffect(id + ":sup", 4, false), "tha", true, 1, thaRoundAtLeast(2)));
     }
 
     /**
@@ -999,6 +999,15 @@ public final class CombatCardFactories {
     private static BiPredicate<Game, View> roundAtLeast(int minRound) {
         return (game, subject) -> game != null
                 && game.view().currentCombat().map(c -> c.round() >= minRound).orElse(false);
+    }
+
+    private static BiPredicate<Game, View> thaRoundAtLeast(int minRound) {
+        return (game, subject) -> game != null
+                && game.view().currentCombat()
+                        .map(c -> c.round() >= minRound
+                                || (c.round() == 1
+                                        && VampireSpecialRules.allowsFirstRoundBloodSorceryStrike(game, subject)))
+                        .orElse(false);
     }
 
     private static BiPredicate<Game, View> atRange(CombatRange range) {

@@ -679,7 +679,7 @@ public final class CombatWave15Factories {
                         .max(av -> av.subject().map(s -> Math.max(0, s.optionalInteger(Attributes.BLOOD, 0) - 1)).orElse(0))
                         .build())
                 .assignable(assignable)
-                .usable(allOf(canPayBlood(1), roundAtLeast(2)));
+                .usable(allOf(canPayBlood(1), thaRoundAtLeast(2)));
     }
 
     /**
@@ -2833,6 +2833,14 @@ public final class CombatWave15Factories {
     private static BiPredicate<Game, View> roundAtLeast(int minRound) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> c.round() >= minRound)
+                .orElse(false);
+    }
+
+    private static BiPredicate<Game, View> thaRoundAtLeast(int minRound) {
+        return (game, subject) -> game.view().currentCombat()
+                .map(c -> c.round() >= minRound
+                        || (c.round() == 1
+                                && VampireSpecialRules.allowsFirstRoundBloodSorceryStrike(game, subject)))
                 .orElse(false);
     }
 

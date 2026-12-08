@@ -2324,7 +2324,12 @@ final class StandardCardsCombatPart2 {
                                         Set.of(CombatRange.CLOSE, CombatRange.LONG),
                                         false)))
                         .assignable(vampireWith("tha"))
-                        .usable((g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false)))
+                        .usable((g, s) -> g.view().currentCombat()
+                                .map(c -> c.round() > 1
+                                        || (c.round() == 1
+                                                && net.vekn.vtes.effects.VampireSpecialRules
+                                                        .allowsFirstRoundBloodSorceryStrike(g, s)))
+                                .orElse(false)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102139:sup")
                                 .duration(CombatEffectDuration.ROUND)
@@ -2337,7 +2342,12 @@ final class StandardCardsCombatPart2 {
                                         Set.of(CombatRange.CLOSE, CombatRange.LONG),
                                         false)))
                         .assignable(vampireWithSuperior("tha"))
-                        .usable((g, s) -> g.view().currentCombat().map(c -> c.round() > 1).orElse(false))));
+                        .usable((g, s) -> g.view().currentCombat()
+                                .map(c -> c.round() > 1
+                                        || (c.round() == 1
+                                                && net.vekn.vtes.effects.VampireSpecialRules
+                                                        .allowsFirstRoundBloodSorceryStrike(g, s)))
+                                .orElse(false))));
     }
 
     static void registerPart10(Map<String, Card> cards) {

@@ -204,6 +204,12 @@ final class VampireReferendumRules {
         if ("200770".equals(cardId) && minion.optionalBoolean(Attributes.MERGED, false)) {
             bonus += 3;
         }
+        // Al-Ashrad, Amr of Alamut (ADV) (200036): [MERGED] Banu Haqim Inner Circle (4 votes)
+        if ("200036".equals(cardId)
+                && minion.optionalBoolean(Attributes.MERGED, false)
+                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            bonus += Title.INNER_CIRCLE.votes();
+        }
         return bonus;
     }
 
@@ -261,11 +267,14 @@ final class VampireReferendumRules {
         }
         boolean isBloodHunt = referendum.isBloodHunt()
                 || StandardGameActions.BLOOD_HUNT_REFERENDUM.equals(referendum.definition().id());
-        // Ilyana Ravidovich (200629): controller gets +2 votes in any referendum to call a blood hunt on Ilyana
+        // Ilyana Ravidovich (200629) & Lithrac (200843): controller gets +2 votes in any referendum to call a blood hunt on them
         if (isBloodHunt
                 && referendum.targetMinion()
                         .filter(t -> !t.isContested())
-                        .filter(t -> "200629".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .filter(t -> {
+                            String tid = t.optionalString(Attributes.CARD_ID).orElse(null);
+                            return "200629".equals(tid) || "200843".equals(tid);
+                        })
                         .filter(t -> playerId.equals(t.optionalId(Attributes.CONTROLLER).orElse(null)))
                         .isPresent()) {
             return 2;

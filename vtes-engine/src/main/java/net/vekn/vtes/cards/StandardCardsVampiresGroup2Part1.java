@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,16 +23,26 @@ import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
 import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Registry shard 1 (parts 1-3) for standard Vampire crypt cards of Group 2.
  */
 final class StandardCardsVampiresGroup2Part1 {
+
+    /** Boolean flag on {@code Agaitas} ({@code 200019}) opting to draw the next card replacement from prey's library. */
+    static final String AGAITAS_PREY_DRAW_ARMED = "agaitasPreyDrawArmed";
+
+    /** Boolean flag marking a card drawn from prey's library face-up in front of {@code Agaitas}'s controller. */
+    static final String AGAITAS_FACE_UP = "agaitasFaceUp";
 
     private StandardCardsVampiresGroup2Part1() {
     }
@@ -78,6 +89,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .bleed(2)
                 .gameAction(VampireWave11AFactories.adonaiEnterCombatCamarilla()));
 
+        // Agaitas, The Scholar of Antiquities (200019): optional card replacement drawn face-up from prey's library into hand
         add(cards, CardBuilder.create("200019")
                 .name("Agaitas, The Scholar of Antiquities (G2)")
                 .type("Vampire")
@@ -85,7 +97,9 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(6)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("for AUS NEC"));
+                .disciplines("for AUS NEC")
+                .providedGameAction(agaitasArmPreyDraw())
+                .providedGameAction(agaitasDrawFromPreyLibrary()));
 
         add(cards, CardBuilder.create("200020")
                 .name("Agatha (G2)")
@@ -129,6 +143,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("pot pre CEL QUI")
                 .providedGameAction(VampireWave11AFactories.akramRematchCombat()));
 
+        // Al-Ashrad, Amr of Alamut (ADV) (200036): round-1 [tha] strikes (VampireCombatRules); blood cursed; [MERGED] Banu Haqim Inner Circle (CardRequirements/VampireReferendumRules) +1 bleed (VampireActionRules)
         add(cards, CardBuilder.create("200036")
                 .name("Al-Ashrad, Amr of Alamut (G2 ADV)")
                 .type("Vampire")
@@ -2387,6 +2402,73 @@ final class StandardCardsVampiresGroup2Part1 {
                 .providedGameAction(VampireWave11GFactories.klausCancelPreyHuntingGround()));
     }
 
+
+    private static GameActionDefinitionBuilder agaitasArmPreyDraw() {
+        return GameActionDefinitionBuilder.create("200019:arm_prey_library_draw")
+                .name("Agaitas: Draw Next Replacement Card from Prey's Library")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    PlayerView ctrl = game.view().player(provider.controllerId());
+                    PlayerView prey = ctrl != null ? ctrl.prey() : null;
+                    return prey != null && !prey.isOusted() && !prey.library().isEmpty();
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(agaitas -> {
+                    boolean currentlyArmed = agaitas.optionalBoolean(AGAITAS_PREY_DRAW_ARMED, false);
+                    agaitas.set(AGAITAS_PREY_DRAW_ARMED, currentlyArmed ? (String) null : Boolean.TRUE.toString());
+                }));
+    }
+
+    private static GameActionDefinitionBuilder agaitasDrawFromPreyLibrary() {
+        return GameActionDefinitionBuilder.create("200019:draw_from_prey_library")
+                .name("Agaitas: Draw Replacement Face-Up from Prey's Library")
+                .use()
+                .replacementDraw()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !provider.optionalBoolean(AGAITAS_PREY_DRAW_ARMED, false)
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    PlayerView ctrl = game.view().player(provider.controllerId());
+                    PlayerView prey = ctrl != null ? ctrl.prey() : null;
+                    return prey != null && !prey.isOusted() && !prey.library().isEmpty();
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(agaitas -> {
+                    agaitas.set(AGAITAS_PREY_DRAW_ARMED, (String) null);
+                    PlayerView ctrl = game.view().player(agaitas.controllerId());
+                    PlayerView prey = ctrl != null ? ctrl.prey() : null;
+                    if (ctrl == null || prey == null || prey.isOusted() || prey.library().isEmpty()) {
+                        return;
+                    }
+                    CardView top = prey.library().stream()
+                            .min(Comparator.comparingInt(c -> c.optionalInteger(Attributes.INDEX, 0)))
+                            .orElse(prey.library().getFirst());
+                    int nextHandIndex = ctrl.hand().stream()
+                            .mapToInt(c -> c.optionalInteger(Attributes.INDEX, -1))
+                            .max()
+                            .orElse(-1) + 1;
+                    top.set(Attributes.CONTROLLER, ctrl.id());
+                    top.set(AGAITAS_FACE_UP, true);
+                    top.moveTo(Region.HAND);
+                    top.set(Attributes.INDEX, nextHandIndex);
+                    ctrl.reconcile();
+                    prey.reconcile();
+                }));
+    }
 
     private static void add(Map<String, Card> cards, CardBuilder builder) {
         Card card = builder.build();

@@ -877,4 +877,18 @@ public final class VampireSpecialRules {
     public static void onCombatDamageInflicted(Game game, CombatView combat, View target, int amount) {
         VampireCombatRules.onCombatDamageInflicted(game, combat, target, amount);
     }
+
+    /**
+     * Tests whether {@code subject} may use strikes requiring Blood Sorcery ({@code [tha]}) during
+     * the first round of combat even when the strike normally forbids first-round use
+     * ({@code Al-Ashrad (ADV)} {@code 200036}, {@code Hector Trelane} {@code 200582}, or
+     * {@code Shotgun Ritual} {@code 101770}).
+     *
+     * @param game    current game instance, may be null
+     * @param subject striking minion view, may be null
+     * @return {@code true} if round-1 Blood Sorcery strikes are allowed
+     */
+    public static boolean allowsFirstRoundBloodSorceryStrike(Game game, View subject) {
+        return VampireCombatRules.allowsFirstRoundBloodSorceryStrike(game, subject);
+    }
 }

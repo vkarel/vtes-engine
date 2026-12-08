@@ -317,6 +317,13 @@ public final class CardRequirements {
                 && "200770".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
+    private static boolean isMergedAlAshradAdv(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && subject.optionalBoolean(Attributes.MERGED, false)
+                && "200036".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
     /**
      * Combines multiple predicates using logical AND (short-circuiting).
      *
@@ -854,6 +861,9 @@ public final class CardRequirements {
             if (title == Title.JUSTICAR && isMergedKemintiriAdv(subject)) {
                 return true;
             }
+            if (title == Title.INNER_CIRCLE && isMergedAlAshradAdv(subject)) {
+                return true;
+            }
             return subject.enumValue(Attributes.TITLE, Title.class).value() == title;
         };
     }
@@ -883,6 +893,9 @@ public final class CardRequirements {
             if (allowed.contains(Title.JUSTICAR) && isMergedKemintiriAdv(subject)) {
                 return true;
             }
+            if (allowed.contains(Title.INNER_CIRCLE) && isMergedAlAshradAdv(subject)) {
+                return true;
+            }
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
             return actual != null && allowed.contains(actual);
         };
@@ -899,6 +912,7 @@ public final class CardRequirements {
                 && ((!subject.isContested()
                         && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
                         || isMergedKemintiriAdv(subject)
+                        || isMergedAlAshradAdv(subject)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
 
@@ -910,6 +924,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isNonTitled() {
         return (game, subject) -> subject != null
                 && !isMergedKemintiriAdv(subject)
+                && !isMergedAlAshradAdv(subject)
                 && (subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() == null);
     }

@@ -118,6 +118,30 @@ final class VampireCombatRules {
     }
 
     /**
+     * Tests whether {@code subject} is allowed to use strikes requiring Blood Sorcery
+     * ({@code [tha]}) during the first round of combat even when the strike card normally forbids
+     * first-round use ({@code Al-Ashrad, Amr of Alamut (ADV)} {@code 200036}, {@code Hector
+     * Trelane} {@code 200582}, or active {@code Shotgun Ritual} {@code 101770}).
+     *
+     * @param game    current game instance, may be null
+     * @param subject striking minion view, may be null
+     * @return {@code true} if round-1 Blood Sorcery strikes are allowed for {@code subject}
+     */
+    static boolean allowsFirstRoundBloodSorceryStrike(Game game, View subject) {
+        if (game == null || subject == null || subject.isContested()) {
+            return false;
+        }
+        String cardId = subject.optionalString(Attributes.CARD_ID).orElse(null);
+        if ("200036".equals(cardId) || "200582".equals(cardId)) {
+            return true;
+        }
+        String token = "shotgunRitual:" + subject.id();
+        return game.view().currentCombat()
+                .map(c -> token.equals(c.optionalString(Attributes.OPTION).orElse(null)))
+                .orElse(false);
+    }
+
+    /**
      * Returns extra hand-strike damage granted by {@code strikerId}'s vampire special text
      * (e.g., {@code Harry Reese}'s {@code +1} damage against non-mortal allies).
      *
@@ -191,6 +215,11 @@ final class VampireCombatRules {
         if ("200268".equals(strikerCardId) && opp != null
                 && CardRequirements.isVampire().test(game, opp)
                 && CardRequirements.isTitled().test(game, opp)) {
+            bonus += 1;
+        }
+        // Marianna (200925): +1 strength in combat with a Giovanni
+        if ("200925".equals(strikerCardId) && opp != null
+                && CardRequirements.hasClan("Giovanni").test(game, opp)) {
             bonus += 1;
         }
         return bonus;
@@ -341,10 +370,18 @@ final class VampireCombatRules {
             return false;
         }
         String strikerCardId = striker.optionalString(Attributes.CARD_ID).orElse(null);
-        // Bajazet al-Nasir (200162): hand strikes aggravated for current round when activated
+        // Bajazet al-Nasir (200162), Lambach (200810), Mary the Black (200948): hand strikes aggravated for current round when activated
+        String roundToken = combat.id() + ":" + combat.round();
         if ("200162".equals(strikerCardId)
-                && (combat.id() + ":" + combat.round()).equals(
-                        striker.optionalString(VampireWave11BFactories.BAJAZET_AGG_ROUND).orElse(null))) {
+                && roundToken.equals(striker.optionalString(VampireWave11BFactories.BAJAZET_AGG_ROUND).orElse(null))) {
+            return true;
+        }
+        if ("200810".equals(strikerCardId)
+                && roundToken.equals(striker.optionalString(VampireWave12AFactories.LAMBACH_AGG_ROUND).orElse(null))) {
+            return true;
+        }
+        if ("200948".equals(strikerCardId)
+                && roundToken.equals(striker.optionalString(VampireWave12AFactories.MARY_BLACK_AGG_ROUND).orElse(null))) {
             return true;
         }
         if (!"200439".equals(strikerCardId)) {
