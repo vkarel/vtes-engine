@@ -516,6 +516,18 @@ public final class VampireSpecialRules {
     }
 
     /**
+     * Computes bonus votes against added to {@code referendum} by vampire special text (e.g.,
+     * {@code Enzo Giovanni (ADV)} ({@code 200426}) burning 1 blood for {@code +4} votes against).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @return non-negative extra votes against
+     */
+    public static int referendumExtraVotesAgainst(Game game, ReferendumView referendum) {
+        return VampireReferendumRules.referendumExtraVotesAgainst(game, referendum);
+    }
+
+    /**
      * Captures ready uncontested {@code Donald Cargill} ({@code 200365}) entities whose controller's
      * predator called {@code referendum}, prior to referendum effects resolving (so Donald still
      * burns 1 blood even if the predator is ousted by the referendum).

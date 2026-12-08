@@ -1004,6 +1004,31 @@ final class VampireLifecycleRules {
                         });
             }
         }
+        // Egothha (200405): during controller's unlock phase while ready, prey burns top library card; if Master, Egothha gains 1 blood
+        PlayerView prey = activePlayer.prey();
+        if (prey != null && !prey.isOusted() && !prey.id().equals(activePlayer.id())) {
+            activePlayer.controlledPermanents().stream()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "200405".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .toList()
+                    .forEach(egothha -> {
+                        List<CardView> preyLib = prey.library();
+                        if (!preyLib.isEmpty()) {
+                            CardView top = preyLib.stream()
+                                    .min(java.util.Comparator.comparingInt(c -> c.optionalInteger(Attributes.INDEX, 0)))
+                                    .orElse(preyLib.getFirst());
+                            boolean isMaster = top.optionalCard()
+                                    .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)))
+                                    .orElse(false);
+                            top.moveTo(Region.ASH_HEAP);
+                            prey.reconcile();
+                            if (isMaster) {
+                                StandardGameActions.gainBloodCapped(egothha, 1);
+                            }
+                        }
+                    });
+        }
     }
 
     /**

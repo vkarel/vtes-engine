@@ -52,10 +52,10 @@ final class VampireActionRules {
         if ("201385".equals(cardId)) {
             return Optional.of("Toy cannot perform actions");
         }
-        // Pedrag Hasek (201107): cannot commit diablerie
-        if ("201107".equals(cardId)
+        // Pedrag Hasek (201107) & Ferox, The Rock Lord (200464): cannot commit diablerie
+        if (("201107".equals(cardId) || "200464".equals(cardId))
                 && StandardGameActions.DIABLERIE.equals(actionView.definition().id())) {
-            return Optional.of("Pedrag Hasek cannot commit diablerie");
+            return Optional.of("This vampire cannot commit diablerie");
         }
         // Boss Callihan (200212): cannot rescue other vampires from torpor
         if ("200212".equals(cardId)
@@ -446,6 +446,15 @@ final class VampireActionRules {
                         && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA)) {
             delta += 1;
         }
+        // Elisabetta Romano (200412): +1 bleed when bleeding a Methuselah who controls a ready Ministry
+        if ("200412".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Ministry").test(game, v))) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -583,6 +592,18 @@ final class VampireActionRules {
                 && action.actionKind() == ActionKind.HUNT
                 && "201459".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta -= 1;
+        }
+        // Dylan (ADV) (200395): +1 stealth when bleeding
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.BLEED
+                && "200395".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
+        // Fidus, The Shrunken Beast (200467): +1 stealth on undirected actions
+        if (!actingMinion.isContested()
+                && !action.isDirected()
+                && "200467".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
         }
         // J. Oswald "Ozzy" Hyde-White (200651): roll 1-2 gives +1 stealth until next unlock
         if (!actingMinion.isContested()
@@ -844,6 +865,10 @@ final class VampireActionRules {
                     && CardRequirements.hasSect(Sect.CAMARILLA).test(game, actor)) ? 1 : 0;
             // Céleste (200258) & Christine Boscacci (200273): -1 intercept during bleed actions
             case "200258", "200273" -> action.definition().actionKind() == ActionKind.BLEED ? -1 : 0;
+            // Delilah Monroe (200331): -1 intercept against older vampires
+            case "200331" -> (actor != null && CardRequirements.isVampire().test(game, actor)
+                    && actor.integerValue(Attributes.CAPACITY, 0).value()
+                            > blocker.integerValue(Attributes.CAPACITY, 0).value()) ? -1 : 0;
             default -> 0;
         };
     }
@@ -974,9 +999,10 @@ final class VampireActionRules {
                         > blocker.integerValue(Attributes.CAPACITY, 0).value()) {
             extra += 1;
         }
-        // Dr. Julius Sutphen (200378): younger vampires must burn 1 blood to attempt to block Julius
+        // Dr. Julius Sutphen (200378) & Ferox, The Rock Lord (200464): younger vampires must burn 1 blood to attempt to block
         if (actor != null && !actor.isContested()
-                && "200378".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && ("200378".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "200464".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
                 && blocker.integerValue(Attributes.CAPACITY, 0).value()
                         < actor.integerValue(Attributes.CAPACITY, 0).value()) {
             extra += 1;
@@ -1127,6 +1153,12 @@ final class VampireActionRules {
         if ("200679".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
                 && CardRequirements.isVampire().test(game, blocker)) {
             actor.set(VampireWave10CFactories.JASON_BLOCKER_TO_BURN, blocker.id());
+        }
+        // Dónal O'Connor (200364): any vampire blocking Dónal burns 1 blood (before combat begins, if any)
+        if ("200364".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, blocker)
+                && blocker.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+            StandardGameActions.payBlood(blocker, 1);
         }
         // Lucas Halton (200868): once/turn eligible to burn 1 blood to unlock before combat if locked by block
         if (blocker != null && !blocker.isContested()

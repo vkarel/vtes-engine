@@ -1143,7 +1143,9 @@ public class ReferendumView extends View {
      * @return effective votes against
      */
     public int effectiveVotesAgainst() {
+        int vampireBonus = net.vekn.vtes.effects.VampireSpecialRules.referendumExtraVotesAgainst(game(), this);
         return Math.max(0, castVotesAgainst() + priscusVotesAgainst()
+                + vampireBonus
                 + doubledActingVotesForSide(VoteSide.AGAINST)
                 - unexpectedCoalitionVoidedBonus(VoteSide.AGAINST));
     }

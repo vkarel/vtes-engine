@@ -225,6 +225,21 @@ final class VampireReferendumRules {
     }
 
     /**
+     * Computes bonus votes against added to {@code referendum} by vampire special text (e.g.,
+     * {@code Enzo Giovanni (ADV)} ({@code 200426}) burning 1 blood for {@code +4} votes against).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @return non-negative extra votes against
+     */
+    static int referendumExtraVotesAgainst(Game game, ReferendumView referendum) {
+        if (game == null || referendum == null) {
+            return 0;
+        }
+        return Math.max(0, referendum.optionalInteger(VampireWave11CFactories.ENZO_ADV_AGAINST_VOTES, 0));
+    }
+
+    /**
      * Captures ready uncontested {@code Donald Cargill} ({@code 200365}) entities whose controller's
      * predator called {@code referendum}, prior to referendum effects resolving (so Donald still
      * burns 1 blood even if the predator is ousted by the referendum).
@@ -357,6 +372,22 @@ final class VampireReferendumRules {
                             }
                         });
             }
+        }
+        // Enzo Giovanni (ADV) (200426) [MERGED]: if a referendum fails, controller's prey burns 1 pool
+        if (outcome == ReferendumOutcome.FAILED) {
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "200426".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> v.optionalBoolean(Attributes.MERGED, false))
+                    .toList()
+                    .forEach(enzo -> {
+                        PlayerView ctrl = game.view().player(enzo.controllerId());
+                        PlayerView prey = ctrl != null ? ctrl.prey() : null;
+                        if (prey != null && !prey.isOusted() && !prey.id().equals(ctrl.id())) {
+                            StandardGameActions.payPool(game, prey, 1);
+                        }
+                    });
         }
     }
 

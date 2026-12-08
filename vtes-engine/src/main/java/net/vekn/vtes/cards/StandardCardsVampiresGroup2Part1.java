@@ -11,11 +11,14 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
+import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.effects.VampireWave11AFactories;
 import net.vekn.vtes.effects.VampireWave11BFactories;
+import net.vekn.vtes.effects.VampireWave11CFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.ActionView;
@@ -874,13 +877,14 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("nec pot"));
 
+        // Cynthia Ingold (200306): Sabbat; +1 strength in combat with a Camarilla vampire (via VampireCombatRules); Sterile
         add(cards, CardBuilder.create("200306")
                 .name("Cynthia Ingold (G2)")
                 .type("Vampire")
                 .clan("Ahrimane")
                 .capacity(6)
                 .group(2)
-                .sect(Sect.CAMARILLA)
+                .sect(Sect.SABBAT)
                 .disciplines("ani for pre SPI")
                 .sterile());
 
@@ -921,6 +925,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani"));
 
+        // Danny Larkshill (200318): +1 strength in combat with a younger vampire (via VampireCombatRules)
         add(cards, CardBuilder.create("200318")
                 .name("Danny Larkshill (G2)")
                 .type("Vampire")
@@ -930,6 +935,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("obf obt pot PRE SER"));
 
+        // Darius Styx (200320): D action look at 1 random card from another Methuselah's hand; if equipment or retainer, put on Darius
         add(cards, CardBuilder.create("200320")
                 .name("Darius Styx (G2)")
                 .type("Vampire")
@@ -937,7 +943,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(9)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani tha CHI FOR PRO"));
+                .disciplines("ani tha CHI FOR PRO")
+                .gameAction(VampireWave11CFactories.dariusLookHandStealAction()));
 
         add(cards, CardBuilder.create("200323")
                 .name("Darrell Boyce, Consul (G2)")
@@ -948,15 +955,17 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("CEL OBF PRO"));
 
+        // Dedefra (200328): Independent; +1 strength in combat with a Camarilla vampire (via VampireCombatRules)
         add(cards, CardBuilder.create("200328")
                 .name("Dedefra (G2)")
                 .type("Vampire")
                 .clan("Ministry")
                 .capacity(5)
                 .group(2)
-                .sect(Sect.CAMARILLA)
+                .sect(Sect.INDEPENDENT)
                 .disciplines("nec obf SER"));
 
+        // Delilah Monroe (200331): -1 intercept against older vampires (via VampireActionRules)
         add(cards, CardBuilder.create("200331")
                 .name("Delilah Monroe (G2)")
                 .type("Vampire")
@@ -993,6 +1002,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("AUS DEM OBF"));
 
+        // Dominique (ADV) (200358): unlock phase burn controlled location to gain X pool = printed cost; MERGED Anarch Baron of Paris
         add(cards, CardBuilder.create("200358")
                 .name("Dominique (G2 ADV)")
                 .type("Vampire")
@@ -1001,8 +1011,14 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("ani dom vic AUS FOR")
-                .advanced());
+                .advanced()
+                .attributeEffect(VampireWave11CFactories.dominiqueAdvMergedAnarchSect())
+                .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
+                        Title.BARON, "Dominique (ADV) [MERGED: Baron of Paris]"))
+                .attributeEffect(VampireWave11CFactories.dominiqueAdvMergedCityParis())
+                .providedGameAction(VampireWave11CFactories.dominiqueAdvBurnLocationForPool()));
 
+        // Dominique (200357): D action place vandal counter on a location; burn when counters reach printed cost (or 1 if costless)
         add(cards, CardBuilder.create("200357")
                 .name("Dominique (G2)")
                 .type("Vampire")
@@ -1010,7 +1026,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("ani dom vic AUS FOR"));
+                .disciplines("ani dom vic AUS FOR")
+                .gameAction(VampireWave11CFactories.dominiqueVandalLocationAction()));
 
         add(cards, CardBuilder.create("200367")
                 .name("Donatien (G2)")
@@ -1032,6 +1049,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("val"));
 
+        // Dragos (200386): does not burn blood to pay the cost of combat cards he plays
         add(cards, CardBuilder.create("200386")
                 .name("Dragos (G2)")
                 .type("Vampire")
@@ -1039,8 +1057,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("vic ANI AUS"));
+                .disciplines("vic ANI AUS")
+                .costModifier(VampireWave11CFactories.dragosCombatCostModifier()));
 
+        // Dylan (ADV) (200395): +1 stealth when bleeding (via VampireActionRules); +1 strength; Red List; Infernal
         add(cards, CardBuilder.create("200395")
                 .name("Dylan (G2 ADV)")
                 .type("Vampire")
@@ -1064,6 +1084,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("aus cel dom for pro")
                 .bleed(2));
 
+        // Dónal O'Connor (200364): any vampire blocking Dónal burns 1 blood before combat begins (via VampireActionRules)
         add(cards, CardBuilder.create("200364")
                 .name("D\u00f3nal O'Connor (G2)")
                 .type("Vampire")
@@ -1075,6 +1096,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .city("Dublin")
                 .disciplines("CEL DOM POT"));
 
+        // Egothha (200405): unlock phase prey burns top library card; if Master, Egothha gains 1 blood (via VampireLifecycleRules)
         add(cards, CardBuilder.create("200405")
                 .name("Egothha (G2)")
                 .type("Vampire")
@@ -1084,6 +1106,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("obf AUS FOR NEC"));
 
+        // Elisabetta Romano (200412): +1 bleed vs Methuselah controlling a ready Ministry (via VampireActionRules)
         add(cards, CardBuilder.create("200412")
                 .name("Elisabetta Romano (G2)")
                 .type("Vampire")
@@ -1109,6 +1132,7 @@ final class StandardCardsVampiresGroup2Part1 {
                                 && isLocked().test(actor.game(), target)
                                 && VampireAbilityFactories.isControlledByPredatorOrPrey(actor, target))));
 
+        // Enzo Giovanni (ADV) (200426): polling step burn 1 blood for +4 votes against; MERGED failed referendum burns 1 prey pool (via VampireReferendumRules)
         add(cards, CardBuilder.create("200426")
                 .name("Enzo Giovanni, Pentex Board of Directors (G2 ADV)")
                 .type("Vampire")
@@ -1117,7 +1141,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani pre tha DOM NEC POT")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave11CFactories.enzoAdvBurnForAgainstVotes()));
 
         add(cards, CardBuilder.create("200425")
                 .name("Enzo Giovanni, Pentex Board of Directors (G2)")
@@ -1128,6 +1153,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani pot tha DOM NEC"));
 
+        // Erinyi (200433): -1 strength in combat with a Gangrel antitribu (via VampireCombatRules); Flight
         add(cards, CardBuilder.create("200433")
                 .name("Erinyi (G2)")
                 .type("Vampire")
@@ -1135,8 +1161,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(3)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("pot vis"));
+                .disciplines("pot vis")
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR));
 
+        // Ethan Locke (200438): D action steal a Discipline master card from another vampire if Ethan does not possess superior of that Discipline
         add(cards, CardBuilder.create("200438")
                 .name("Ethan Locke (G2)")
                 .type("Vampire")
@@ -1146,8 +1174,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("Toronto")
-                .disciplines("aus cel pot DOM THA"));
+                .disciplines("aus cel pot DOM THA")
+                .gameAction(VampireWave11CFactories.ethanStealDisciplineAction()));
 
+        // Etrius (200440): +1 stealth D action steal up to 3 blood from a Tremere vampire; +2 bleed
         add(cards, CardBuilder.create("200440")
                 .name("Etrius (G2)")
                 .type("Vampire")
@@ -1157,7 +1187,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.INNER_CIRCLE)
                 .disciplines("pro AUS DOM OBF THA")
-                .bleed(3));
+                .bleed(3)
+                .gameAction(VampireWave11CFactories.etriusStealBloodTremereAction()));
 
         add(cards, CardBuilder.create("200446")
                 .name("Evangeline (G2)")
@@ -1168,6 +1199,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("cel pot pre"));
 
+        // Ezmerelda (200450): unlock phase remove Ezmerelda from game to gain 11 pool; +1 bleed
         add(cards, CardBuilder.create("200450")
                 .name("Ezmerelda (G2)")
                 .type("Vampire")
@@ -1177,7 +1209,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
                 .disciplines("dom tha ANI CHI FOR PRE")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave11CFactories.ezmereldaRemoveForPool()));
 
         add(cards, CardBuilder.create("200457")
                 .name("Faruq (G2)")
@@ -1239,6 +1272,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("ani FOR POT VIS")
                 .advanced());
 
+        // Ferox, The Rock Lord (200464): D enter combat with Nosferatu; younger vampires burn 1 blood to block & cannot commit diablerie (via VampireActionRules); Flight
         add(cards, CardBuilder.create("200464")
                 .name("Ferox, The Rock Lord (G2)")
                 .type("Vampire")
@@ -1246,7 +1280,9 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani FOR POT VIS"));
+                .disciplines("ani FOR POT VIS")
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .gameAction(VampireWave11CFactories.feroxEnterCombatNosferatuAction()));
 
         add(cards, CardBuilder.create("200466")
                 .name("Fida'i (G2)")
@@ -1259,6 +1295,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .bloodCursed()
                 .nonUnique());
 
+        // Fidus, The Shrunken Beast (200467): +1 stealth on undirected actions (via VampireActionRules); -1 strength; Flight
         add(cards, CardBuilder.create("200467")
                 .name("Fidus, The Shrunken Beast (G2)")
                 .type("Vampire")
@@ -1267,6 +1304,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.CAMARILLA)
                 .disciplines("for tha vis")
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                 .slave("Tremere")
                 .strength(0));
 
@@ -1301,6 +1339,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus"));
 
+        // François Villon (200478): +1 stealth D action steal up to 2 blood from a younger vampire; +1 bleed
         add(cards, CardBuilder.create("200478")
                 .name("Fran\u00e7ois Villon (G2)")
                 .type("Vampire")
@@ -1311,7 +1350,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .title(Title.PRINCE)
                 .city("Paris")
                 .disciplines("chi obf pot AUS CEL PRE")
-                .bleed(2));
+                .bleed(2)
+                .gameAction(VampireWave11CFactories.francoisStealBloodYoungerAction()));
 
         add(cards, CardBuilder.create("200483")
                 .name("Frederick the Weak (G2)")

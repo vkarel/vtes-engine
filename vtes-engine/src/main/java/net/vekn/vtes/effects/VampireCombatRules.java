@@ -10,6 +10,7 @@ import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -122,6 +123,25 @@ final class VampireCombatRules {
                 && striker.integerValue(Attributes.CAPACITY, 0).value()
                         > opp.integerValue(Attributes.CAPACITY, 0).value()) {
             bonus += 1;
+        }
+        // Cynthia Ingold (200306) & Dedefra (200328): +1 strength in combat with a Camarilla vampire
+        if (("200306".equals(strikerCardId) || "200328".equals(strikerCardId))
+                && opp != null
+                && CardRequirements.isVampire().test(game, opp)
+                && CardRequirements.hasSect(Sect.CAMARILLA).test(game, opp)) {
+            bonus += 1;
+        }
+        // Danny Larkshill (200318): +1 strength in combat with a younger vampire
+        if ("200318".equals(strikerCardId) && opp != null
+                && CardRequirements.isVampire().test(game, opp)
+                && opp.integerValue(Attributes.CAPACITY, 0).value()
+                        < striker.integerValue(Attributes.CAPACITY, 0).value()) {
+            bonus += 1;
+        }
+        // Erinyi (200433): -1 strength in combat with a Gangrel antitribu
+        if ("200433".equals(strikerCardId) && opp != null
+                && CardRequirements.hasClan("Gangrel antitribu").test(game, opp)) {
+            bonus -= 1;
         }
         return bonus;
     }
