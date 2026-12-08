@@ -11,6 +11,7 @@ import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.effects.VampireWave12AFactories;
 import net.vekn.vtes.effects.VampireWave12BFactories;
 import net.vekn.vtes.effects.VampireWave12CFactories;
+import net.vekn.vtes.effects.VampireWave12DFactories;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
@@ -52,6 +53,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("cel dom ANI CHI FOR")
                 .providedGameAction(VampireWave12AFactories.kostantinStealEquipment()));
 
+        // Krassimir (200793): once/turn unlock & end blocked action; cannot use [cel] cards (VampireLifecycleRules)
         add(cards, CardBuilder.create("200793")
                 .name("Krassimir (G2)")
                 .type("Vampire")
@@ -60,7 +62,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("dom nec pre POT TEM")
-                .scarce());
+                .scarce()
+                .providedGameAction(VampireWave12DFactories.krassimirEscapeBlock()));
 
         add(cards, CardBuilder.create("200796")
                 .name("Kurt Strauss (G2)")
@@ -103,6 +106,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ser"));
 
+        // Lambach (ADV) (200811): +1 stealth search library for Eye of Hazimel & equip free; [MERGED] unlock after putting vampire in play (VampireActionRules)
         add(cards, CardBuilder.create("200811")
                 .name("Lambach (G2 ADV)")
                 .type("Vampire")
@@ -112,7 +116,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
                 .disciplines("pre ANI AUS DOM VIC")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave12DFactories.lambachAdvSearchEyeOfHazimel()));
 
         // Lambach (200810): once/combat burn 1 blood for aggravated hand strikes this round (VampireCombatRules); +1 strength
         add(cards, CardBuilder.create("200810")
@@ -160,6 +165,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("pro AUS DOM FOR POT")
                 .strength(3));
 
+        // Le Dinh Tho (200824): +1 stealth D discard 1 card from another Methuselah's hand; -1 stealth hunting (VampireActionRules)
         add(cards, CardBuilder.create("200824")
                 .name("Le Dinh Tho (G2)")
                 .type("Vampire")
@@ -168,8 +174,10 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus dom NEC")
-                .scarce());
+                .scarce()
+                .providedGameAction(VampireWave12DFactories.leDinhThoDiscardHandCard()));
 
+        // Leandro (200826): other Methuselah's unlock phase burn 1 pool or lose transfers next influence phase
         add(cards, CardBuilder.create("200826")
                 .name("Leandro (G2)")
                 .type("Vampire")
@@ -179,8 +187,10 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.INNER_CIRCLE)
                 .disciplines("cel dom AUS OBF PRE")
-                .bleed(3));
+                .bleed(3)
+                .providedGameAction(VampireWave12DFactories.leandroUnlockChoice()));
 
+        // Lena Rowe (200830): cannot receive any title (VampireLifecycleRules)
         add(cards, CardBuilder.create("200830")
                 .name("Lena Rowe (G2)")
                 .type("Vampire")
@@ -313,6 +323,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("THA")
                 .costModifier(VampireWave12CFactories.magdelenaThaStrikeSurcharge()));
 
+        // Makarios, The Seducer (200899): D put seduction counter on prey's Ventrue/Brujah; burn as action; seduced cannot block (VampireActionRules)
         add(cards, CardBuilder.create("200899")
                 .name("Makarios, The Seducer (G2)")
                 .type("Vampire")
@@ -321,7 +332,9 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.CAMARILLA)
                 .disciplines("dom AUS PRE SER")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave12DFactories.makariosPutSeductionCounter())
+                .providedGameAction(VampireWave12DFactories.makariosBurnSeductionCounter()));
 
         // Marcellus (200910): while ready, political actions cost Nosferatu +1 blood
         add(cards, CardBuilder.create("200910")
@@ -347,14 +360,17 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("for"));
 
+        // Marciana Giovanni, Investigator (200913): Independent; bleed costs +1 blood (VampireActionRules); lock to allow non-Sabbat vampire burn 1 blood for +1 intercept
         add(cards, CardBuilder.create("200913")
                 .name("Marciana Giovanni, Investigator (G2)")
                 .type("Vampire")
                 .clan("Giovanni")
                 .capacity(2)
                 .group(2)
-                .sect(Sect.SABBAT)
-                .disciplines("dom"));
+                .sect(Sect.INDEPENDENT)
+                .disciplines("dom")
+                .providedGameAction(VampireWave12DFactories.marcianaGrantIntercept())
+                .providedGameAction(VampireWave12DFactories.marcianaUseIntercept()));
 
         // Marconius (200914): [myt] cards cost -1 blood; +1 strength
         add(cards, CardBuilder.create("200914")
@@ -623,6 +639,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("chi dom for ANI")
                 .bleed(2));
 
+        // Nefertiti (ADV) (201520): +1 stealth search crypt for Aabbt Kindred to uncontrolled; [MERGED] unlock during minion phase
         add(cards, CardBuilder.create("201520")
                 .name("Nefertiti (G2 ADV)")
                 .type("Vampire")
@@ -631,7 +648,9 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("cel pot DOM OBF PRE SER")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave12DFactories.nefertitiAdvSearchAabbtKindred())
+                .providedGameAction(VampireWave12DFactories.nefertitiAdvMergedUnlock()));
 
         // Nefertiti (201042): +1 stealth D action (1 blood): put 1 corruption counter on prey's minion
         add(cards, CardBuilder.create("201042")
@@ -770,6 +789,7 @@ final class StandardCardsVampiresGroup2Part2 {
     }
 
     static void registerPart5(Map<String, Card> cards) {
+        // Pariah (201094): master phase discard master or lock; no undirected actions except hunt (VampireActionRules); D enter combat with any minion
         add(cards, CardBuilder.create("201094")
                 .name("Pariah (G2)")
                 .type("Vampire")
@@ -780,7 +800,12 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("pot pre OBF PRO")
                 .scarce()
                 .sterile()
-                .strength(2));
+                .strength(2)
+                .providedGameAction(VampireWave12DFactories.pariahMasterPhaseUpkeep())
+                .providedGameAction(VampireAbilityFactories.enterCombatAction(
+                        "201094", "Pariah: Enter Combat with Any Minion", 0, 0,
+                        (actor, cand) -> !actor.id().equals(cand.id())
+                                && isMinion().test(actor.game(), cand))));
 
         add(cards, CardBuilder.create("201095")
                 .name("Parmenides (G2)")
@@ -873,6 +898,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("cel dom NEC OBF POT")
                 .providedGameAction(VampireWave12CFactories.pochtliAshToLibrary()));
 
+        // Pugfar (201136): Flight; burn 1 blood to give controlled Tremere antitribu a press
         add(cards, CardBuilder.create("201136")
                 .name("Pugfar (G2)")
                 .type("Vampire")
@@ -881,8 +907,11 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("aus for vis POT")
-                .slave("Tremere antitribu"));
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .slave("Tremere antitribu")
+                .providedGameAction(VampireWave12DFactories.pugfarGrantTremereAntiPress()));
 
+        // Qadir ul-Ghani (201137): +1 stealth 1-blood action change clan to any other clan
         add(cards, CardBuilder.create("201137")
                 .name("Qadir ul-Ghani (G2)")
                 .type("Vampire")
@@ -892,7 +921,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("nec tha CEL OBF QUI")
                 .bloodCursed()
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave12DFactories.qadirChangeClan()));
 
         // Queen Anne (201139): +1 additional bleed vs controller of ready Tremere (VampireActionRules)
         add(cards, CardBuilder.create("201139")
@@ -917,6 +947,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .title(Title.BISHOP)
                 .disciplines("cel obt AUS DOM FOR"));
 
+        // Qufur am-Heru (201143): if burned from play (VampireLifecycleRules), return from ash heap to uncontrolled in next influence phase
         add(cards, CardBuilder.create("201143")
                 .name("Qufur am-Heru (G2)")
                 .type("Vampire")
@@ -924,7 +955,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel tha OBF PRE SER"));
+                .disciplines("cel tha OBF PRE SER")
+                .providedGameAction(VampireWave12DFactories.qufurReturnToUncontrolled()));
 
         add(cards, CardBuilder.create("201146")
                 .name("Quira, The Bitch Queen (G2)")
@@ -1087,6 +1119,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("pot AUS PRE THA"));
 
+        // Reg Driscoll (201173): after successful equip (VampireActionRules), move equipment to any controlled ready minion
         add(cards, CardBuilder.create("201173")
                 .name("Reg Driscoll (G2)")
                 .type("Vampire")
@@ -1095,7 +1128,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus for pre OBF THN")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave12DFactories.regDriscollMoveEquipment()));
 
         add(cards, CardBuilder.create("201174")
                 .name("Regilio, The Seeker of Akhenaten (G2)")
@@ -1306,6 +1340,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("chi dom ANI FOR"));
 
+        // Sarrasine (ADV) (201243): [MERGED] unlock phase put 1 corruption counter on prey's minion
         add(cards, CardBuilder.create("201243")
                 .name("Sarrasine (G2 ADV)")
                 .type("Vampire")
@@ -1316,7 +1351,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .title(Title.PRINCE)
                 .city("Sydney")
                 .disciplines("aus nec OBF PRE SER")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave12DFactories.sarrasineAdvMergedCorruption()));
 
         // Sarrasine (201242): master phase burn the Edge for +1 master phase action
         add(cards, CardBuilder.create("201242")
@@ -1329,6 +1365,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("aus nec ser OBF PRE")
                 .providedGameAction(VampireWave12BFactories.sarrasineBurnEdgeMasterAction()));
 
+        // Sascha Vykos (ADV) (201245): draw 1 card after another Methuselah plays a master; [MERGED] Sabbat Cardinal (CardRequirements/VampireReferendumRules)
         add(cards, CardBuilder.create("201245")
                 .name("Sascha Vykos, The Angel of Caine (G2 ADV)")
                 .type("Vampire")
@@ -1339,8 +1376,10 @@ final class StandardCardsVampiresGroup2Part2 {
                 .title(Title.ARCHBISHOP)
                 .city("Washington")
                 .disciplines("ani dom AUS THA VIC")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave12DFactories.saschaAdvDrawAfterMaster()));
 
+        // Sascha Vykos (201244): once/turn after opposing vampire in combat goes to torpor (VampireCombatRules), +2 hand size until EOT
         add(cards, CardBuilder.create("201244")
                 .name("Sascha Vykos, The Angel of Caine (G2)")
                 .type("Vampire")
@@ -1349,7 +1388,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("ani dom AUS THA VIC"));
+                .disciplines("ani dom AUS THA VIC")
+                .providedGameAction(VampireWave12DFactories.saschaTorporHandSize()));
 
         add(cards, CardBuilder.create("201246")
                 .name("Sasha Miklos (G2)")
@@ -1496,6 +1536,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani chi"));
 
+        // Stanislava (201312): retainers on opposing combatant lose abilities (VampireCombatRules); allies cannot block her (VampireActionRules)
         add(cards, CardBuilder.create("201312")
                 .name("Stanislava (G2)")
                 .type("Vampire")
@@ -1544,6 +1585,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("pot ser FOR OBF")
                 .bleed(2));
 
+        // Sutekh, The Dark God (201327): +1 pool after any successful mummy ally recruit (VampireActionRules); unlock phase move 1 blood between Sutekh & another Ministry
         add(cards, CardBuilder.create("201327")
                 .name("Sutekh, The Dark God (G2)")
                 .type("Vampire")
@@ -1553,7 +1595,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
                 .disciplines("cel pot NEC OBF PRE SER")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave12DFactories.sutekhUnlockMoveBlood()));
 
         // Synesios (201331): burn 1 pool after playing an OOT master for +1 master action next turn; cannot use [cel] cards (VampireLifecycleRules)
         add(cards, CardBuilder.create("201331")
@@ -1653,6 +1696,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani aus vic"));
 
+        // Terry (201359): once/combat burn 1 blood for a press
         add(cards, CardBuilder.create("201359")
                 .name("Terry (G2)")
                 .type("Vampire")
@@ -1661,7 +1705,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("aus dom san POT")
-                .sterile());
+                .sterile()
+                .providedGameAction(VampireWave12DFactories.terryCombatPress()));
 
         add(cards, CardBuilder.create("200167")
                 .name("The Baron (G2)")
@@ -1751,6 +1796,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("ani aus val")
                 .providedGameAction(VampireWave12CFactories.thomasSteedSearchMeleeWeapon()));
 
+        // Tom (201378): cards requiring [san] cost +1 blood
         add(cards, CardBuilder.create("201378")
                 .name("Tom (G2)")
                 .type("Vampire")
@@ -1759,7 +1805,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("for pot san")
-                .sterile());
+                .sterile()
+                .costModifier(VampireWave12DFactories.tomSanguinusSurcharge()));
 
         add(cards, CardBuilder.create("201380")
                 .name("Tommy (G2)")

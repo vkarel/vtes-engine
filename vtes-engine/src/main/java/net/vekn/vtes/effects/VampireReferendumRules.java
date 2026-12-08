@@ -210,6 +210,12 @@ final class VampireReferendumRules {
                 && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             bonus += Title.INNER_CIRCLE.votes();
         }
+        // Sascha Vykos (ADV) (201245): [MERGED] Sabbat Cardinal (3 votes vs printed Archbishop 2 -> +1 vote)
+        if ("201245".equals(cardId)
+                && minion.optionalBoolean(Attributes.MERGED, false)
+                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            bonus += 1;
+        }
         return bonus;
     }
 

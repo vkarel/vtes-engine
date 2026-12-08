@@ -61,6 +61,18 @@ final class VampireActionRules {
         if ("200519".equals(cardId) && actionView.actionKind() == ActionKind.POLITICAL) {
             return Optional.of("Gillian Krader cannot perform political actions");
         }
+        // Pariah (201094): cannot take undirected actions other than hunting
+        if ("201094".equals(cardId)
+                && !actionView.isDirected()
+                && !StandardGameActions.HUNT.equals(actionView.definition().id())) {
+            return Optional.of("Pariah cannot take undirected actions other than hunting");
+        }
+        // Marciana Giovanni, Investigator (200913): bleed actions cost Marciana 1 additional blood
+        if ("200913".equals(cardId)
+                && actionView.actionKind() == ActionKind.BLEED
+                && actingMinion.optionalInteger(Attributes.BLOOD, 0) < 1) {
+            return Optional.of("Bleed actions cost Marciana Giovanni 1 additional blood");
+        }
         // Boss Callihan (200212): cannot rescue other vampires from torpor
         if ("200212".equals(cardId)
                 && StandardGameActions.RESCUE.equals(actionView.definition().id())) {
@@ -740,6 +752,12 @@ final class VampireActionRules {
                 delta -= 1;
             }
         }
+        // Le Dinh Tho (200824): -1 stealth when hunting
+        if (!actingMinion.isContested()
+                && "200824".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && StandardGameActions.HUNT.equals(action.actionDefinitionId())) {
+            delta -= 1;
+        }
         // Suhailah (201322): +1 stealth on each action if prey controls a ready prince or justicar
         if (!actingMinion.isContested()
                 && "201322".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
@@ -1173,7 +1191,11 @@ final class VampireActionRules {
             // Unre, Keeper of Golgotha (201412): +1 intercept for each trap counter on her
             case "201412" -> blocker.optionalInteger(VampireWave12CFactories.UNRE_TRAP_COUNTERS, 0);
             default -> 0;
-        };
+        } + (action.optionalId(VampireWave12DFactories.MARCIANA_INTERCEPT_RECIPIENT)
+                .map(blocker.id()::equals)
+                .orElse(false)
+                ? action.optionalInteger(VampireWave12DFactories.MARCIANA_INTERCEPT_BONUS, 0)
+                : 0);
     }
 
     /**
@@ -1268,6 +1290,19 @@ final class VampireActionRules {
                 && CardRequirements.hasClan("Tremere").test(game, candidateBlocker)
                 && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value()
                         < actor.integerValue(Attributes.CAPACITY, 0).value()) {
+            return true;
+        }
+        // Makarios, The Seducer (200899): cannot be blocked by a vampire with a seduction counter
+        if (actor != null && !actor.isContested()
+                && "200899".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, candidateBlocker)
+                && candidateBlocker.optionalInteger(VampireWave12DFactories.MAKARIOS_SEDUCTION_COUNTERS, 0) > 0) {
+            return true;
+        }
+        // Stanislava (201312): allies cannot block her
+        if (actor != null && !actor.isContested()
+                && "201312".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isAlly().test(game, candidateBlocker)) {
             return true;
         }
         // Navar McClaren (201039), Marie-Pierre (200928) & Sajid al Misbah (201223): cannot block older vampires
@@ -1657,6 +1692,52 @@ final class VampireActionRules {
                         && "Equipment".equalsIgnoreCase(eqCard.get(Card.TYPE))
                         && "Banu Haqim".equalsIgnoreCase(eqCard.get(Card.CLAN))) {
                     actor.set(VampireWave12CFactories.YUSUF_UNLOCK_READY, true);
+                }
+            }
+            // Marciana Giovanni, Investigator (200913): bleed actions cost Marciana 1 additional blood
+            if (!actor.isContested()
+                    && "200913".equals(actorCardId)
+                    && action.actionKind() == ActionKind.BLEED
+                    && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                StandardGameActions.payBlood(actor, 1);
+            }
+            // Lambach (ADV) (200811) [MERGED]: unlock after successfully performing an action to put a vampire in play
+            if (!actor.isContested()
+                    && "200811".equals(actorCardId)
+                    && actor.optionalBoolean(Attributes.MERGED, false)
+                    && action.definition().putsVampireInPlay()) {
+                actor.set(Attributes.LOCKED, false);
+            }
+            // Reg Driscoll (201173): after successful equip action, may move the equipment to any ready minion you control
+            if (!actor.isContested() && "201173".equals(actorCardId)) {
+                View srcView = action.sourceCard().orElse(null);
+                Card srcCard = srcView != null ? srcView.optionalCard().orElse(null) : null;
+                if (srcView != null && srcCard != null
+                        && "Equipment".equalsIgnoreCase(srcCard.get(Card.TYPE))
+                        && srcView.isInPlay()
+                        && actor.id().equals(srcView.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
+                    actor.set(VampireWave12DFactories.REG_DRISCOLL_EQUIPPED_CARD, srcView.id());
+                }
+            }
+            // Sutekh, The Dark God (201327): gain 1 pool after resolution of any successful action to recruit a mummy ally
+            Card resolvedCard = action.sourceCard().flatMap(View::optionalCard)
+                    .or(() -> action.optionalCardId().map(game.cards()::byId))
+                    .orElse(null);
+            if (resolvedCard != null && "Ally".equalsIgnoreCase(resolvedCard.get(Card.TYPE))) {
+                String sub = resolvedCard.get(Card.SUBTYPE);
+                String name = resolvedCard.name();
+                boolean isMummy = (sub != null && sub.toLowerCase(java.util.Locale.ROOT).contains("mummy"))
+                        || (name != null && name.toLowerCase(java.util.Locale.ROOT).contains("mummy"));
+                if (isMummy) {
+                    game.views()
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                            .filter(v -> !v.isContested())
+                            .filter(v -> "201327".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .toList()
+                            .forEach(sutekh -> sutekh.optionalId(Attributes.CONTROLLER)
+                                    .map(game.view()::player)
+                                    .filter(p -> !p.isOusted())
+                                    .ifPresent(p -> p.set(Attributes.POOL, p.pool() + 1)));
                 }
             }
             // Keegan (201659): once each turn, unlock after successful action requiring a Gangrel

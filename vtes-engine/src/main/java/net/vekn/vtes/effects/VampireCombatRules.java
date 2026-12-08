@@ -573,6 +573,30 @@ final class VampireCombatRules {
         promoteMartheCombatCards(game, actingMinionId);
         promoteMartheCombatCards(game, defendingMinionId);
         markAkramRematchIfApplicable(game, actingMinionId, defendingMinionId);
+        markSaschaTorporHandSizeIfApplicable(game, actingMinionId, defendingMinionId);
+    }
+
+    private static void markSaschaTorporHandSizeIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (actingMinionId == null || defendingMinionId == null
+                || !game.hasView(actingMinionId) || !game.hasView(defendingMinionId)) {
+            return;
+        }
+        View m1 = game.getView(actingMinionId);
+        View m2 = game.getView(defendingMinionId);
+        armSaschaIfOpponentInTorpor(game, m1, m2);
+        armSaschaIfOpponentInTorpor(game, m2, m1);
+    }
+
+    private static void armSaschaIfOpponentInTorpor(Game game, View candidate, View opponent) {
+        if (!candidate.isContested()
+                && candidate.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && "201244".equals(candidate.optionalString(Attributes.CARD_ID).orElse(null))
+                && !candidate.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_USED, false)
+                && opponent.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                && CardRequirements.isVampire().test(game, opponent)) {
+            candidate.set(VampireWave12DFactories.SASCHA_HAND_SIZE_READY, true);
+        }
     }
 
     private static void markAkramRematchIfApplicable(
@@ -630,6 +654,22 @@ final class VampireCombatRules {
         Card card = retainer.optionalCard().orElse(null);
         if (card == null || !"Retainer".equalsIgnoreCase(card.get(Card.TYPE))) {
             return false;
+        }
+        // Stanislava (201312): retainers employed by minions opposing Stanislava in combat lose their abilities
+        UUID hostId = retainer.optionalId(Attributes.ATTACHED_TO).orElse(null);
+        if (hostId != null) {
+            boolean opposingStanislava = game.view().currentCombat()
+                    .filter(c -> c.isCombatant(hostId))
+                    .map(c -> c.opposingMinionId(hostId))
+                    .filter(game::hasView)
+                    .map(game::getView)
+                    .filter(opp -> !opp.isContested()
+                            && opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && "201312".equals(opp.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .isPresent();
+            if (opposingStanislava) {
+                return true;
+            }
         }
         String sub = card.get(Card.SUBTYPE);
         if (sub == null || !sub.toLowerCase(Locale.ROOT).contains("animal")) {

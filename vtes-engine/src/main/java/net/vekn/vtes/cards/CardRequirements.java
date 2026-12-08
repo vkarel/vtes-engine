@@ -324,6 +324,13 @@ public final class CardRequirements {
                 && "200036".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
+    private static boolean isMergedSaschaAdv(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && subject.optionalBoolean(Attributes.MERGED, false)
+                && "201245".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
     private static boolean isPhilipVanVermeer(View subject) {
         return subject != null
                 && !subject.isContested()
@@ -883,6 +890,9 @@ public final class CardRequirements {
             if (title == Title.INNER_CIRCLE && isMergedAlAshradAdv(subject)) {
                 return true;
             }
+            if (title == Title.CARDINAL && isMergedSaschaAdv(subject)) {
+                return true;
+            }
             return subject.enumValue(Attributes.TITLE, Title.class).value() == title;
         };
     }
@@ -915,6 +925,9 @@ public final class CardRequirements {
                 return true;
             }
             if (allowed.contains(Title.INNER_CIRCLE) && isMergedAlAshradAdv(subject)) {
+                return true;
+            }
+            if (allowed.contains(Title.CARDINAL) && isMergedSaschaAdv(subject)) {
                 return true;
             }
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();

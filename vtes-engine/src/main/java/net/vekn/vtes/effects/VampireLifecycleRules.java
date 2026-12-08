@@ -195,6 +195,16 @@ final class VampireLifecycleRules {
                         .filter(v -> "201331".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                         .forEach(syn -> syn.set(VampireWave12CFactories.SYNESIOS_OOT_READY, true));
             }
+            // Sascha Vykos (ADV) (201245): draw 1 card after another Methuselah plays a master card
+            UUID playingPlayerId = controllerView.id();
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> !playingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "201245".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .forEach(sascha -> sascha.set(
+                            VampireWave12DFactories.SASCHA_ADV_DRAW_COUNT,
+                            sascha.optionalInteger(VampireWave12DFactories.SASCHA_ADV_DRAW_COUNT, 0) + 1));
         }
     }
 
@@ -404,6 +414,28 @@ final class VampireLifecycleRules {
                                 .forEach(b -> StandardGameActions.payBlood(b, 1));
                     }
                 });
+        // Lena Rowe (200830): cannot receive any title
+        game.views()
+                .filter(View::isInPlay)
+                .filter(v -> "200830".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.optionalString(Attributes.TITLE).isPresent())
+                .toList()
+                .forEach(lena -> {
+                    lena.set(Attributes.TITLE, (String) null);
+                    lena.set(Attributes.CITY, (String) null);
+                });
+        // Leandro (200826): enforce lose-all-transfers penalty upon entering influence phase
+        if (game.view().phase() == Phase.INFLUENCE) {
+            game.view().optionalId(Attributes.ACTIVE_PLAYER)
+                    .map(game.view()::player)
+                    .filter(p -> p.optionalBoolean(VampireWave12DFactories.LEANDRO_LOSE_TRANSFERS, false))
+                    .ifPresent(p -> {
+                        if (p.transfers() > 0) {
+                            p.set(Attributes.TRANSFERS, 0);
+                        }
+                        p.set(VampireWave12DFactories.LEANDRO_LOSE_TRANSFERS, (String) null);
+                    });
+        }
         // Jack Dawson (200653): track uncontrolled state and arm equip-weapon trigger when entering ready
         game.views()
                 .filter(v -> "200653".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
@@ -748,6 +780,10 @@ final class VampireLifecycleRules {
                                 opp.optionalInteger(VampireWave12CFactories.UNRE_TRAP_COUNTERS, 0) + 1);
                     }
                 });
+        // Qufur am-Heru (201143): if burned from play, may move from ash heap to uncontrolled in next influence phase
+        if ("201143".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))) {
+            permanent.set(VampireWave12DFactories.QUFUR_RETURN_ELIGIBLE, true);
+        }
         // Mina Grotius (200992): whenever a vampire controlled by your predator or prey is burned, Mina gains 3 blood
         if (victimCtrl != null) {
             game.views()
@@ -909,9 +945,9 @@ final class VampireLifecycleRules {
             return false;
         }
         String id = subject.optionalString(Attributes.CARD_ID).orElse(null);
-        // True Brujah Celerity restriction: Al-Muntathir (200038), Lydia (200891), Mikael Birkholm (200988), Nu (201067), Shalmath (201274), Synesios (201331)
+        // True Brujah Celerity restriction: Al-Muntathir (200038), Krassimir (200793), Lydia (200891), Mikael Birkholm (200988), Nu (201067), Shalmath (201274), Synesios (201331)
         if (Disciplines.CELERITY.equals(disciplineKey)
-                && ("200038".equals(id) || "200891".equals(id) || "200988".equals(id)
+                && ("200038".equals(id) || "200793".equals(id) || "200891".equals(id) || "200988".equals(id)
                         || "201067".equals(id) || "201274".equals(id) || "201331".equals(id))) {
             return true;
         }
@@ -1316,6 +1352,15 @@ final class VampireLifecycleRules {
                 StandardGameActions.payPool(game, activePlayer, Math.min(mariannaCount, activePlayer.pool()));
             }
         }
+        // Leandro (200826): during each other Methuselah's unlock phase while ready, prompt burn 1 pool or lose transfers
+        boolean otherControlsLeandro = game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && !activePlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && "200826".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (otherControlsLeandro) {
+            activePlayer.set(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, true);
+        }
         // Egothha (200405): during controller's unlock phase while ready, prey burns top library card; if Master, Egothha gains 1 blood
         PlayerView prey = activePlayer.prey();
         if (prey != null && !prey.isOusted() && !prey.id().equals(activePlayer.id())) {
@@ -1395,10 +1440,20 @@ final class VampireLifecycleRules {
                 if (pv.optionalBoolean(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, false)) {
                     pv.set(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, (String) null);
                 }
+                if (pv.optionalBoolean(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, false)) {
+                    pv.set(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, (String) null);
+                }
             }
         }
         UUID activePlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
         if (activePlayerId != null) {
+            // Qufur am-Heru (201143): expire ash-heap revival window after owner's turn finishes
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                    .filter(v -> activePlayerId.equals(v.ownerId()))
+                    .filter(v -> v.optionalBoolean(VampireWave12DFactories.QUFUR_RETURN_ELIGIBLE, false))
+                    .toList()
+                    .forEach(q -> q.set(VampireWave12DFactories.QUFUR_RETURN_ELIGIBLE, (String) null));
             PlayerView activePlayer = game.view().player(activePlayerId);
             if (activePlayer != null
                     && activePlayer.optionalString(VampireWave11FFactories.AUGUSTUS_BURNED_VAMPIRES).isPresent()) {
@@ -1464,7 +1519,10 @@ final class VampireLifecycleRules {
                         || v.optionalBoolean(VampireWave11GFactories.KLAUS_CANCELLED_THIS_TURN, false)
                         || v.optionalBoolean(VampireWave12CFactories.SAQQAF_POOL_USED, false)
                         || v.optionalBoolean(VampireWave12CFactories.SYNESIOS_OOT_READY, false)
-                        || v.optionalBoolean(VampireWave12CFactories.YUSUF_UNLOCK_READY, false))
+                        || v.optionalBoolean(VampireWave12CFactories.YUSUF_UNLOCK_READY, false)
+                        || v.optionalId(VampireWave12DFactories.REG_DRISCOLL_EQUIPPED_CARD).isPresent()
+                        || v.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_READY, false)
+                        || v.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_USED, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1505,6 +1563,9 @@ final class VampireLifecycleRules {
                     v.set(VampireWave12CFactories.SAQQAF_POOL_USED, (String) null);
                     v.set(VampireWave12CFactories.SYNESIOS_OOT_READY, (String) null);
                     v.set(VampireWave12CFactories.YUSUF_UNLOCK_READY, (String) null);
+                    v.set(VampireWave12DFactories.REG_DRISCOLL_EQUIPPED_CARD, (UUID) null);
+                    v.set(VampireWave12DFactories.SASCHA_HAND_SIZE_READY, (String) null);
+                    v.set(VampireWave12DFactories.SASCHA_HAND_SIZE_USED, (String) null);
                 });
     }
 }
