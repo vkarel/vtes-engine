@@ -15,6 +15,7 @@ import net.vekn.vtes.effects.VampireWave11AFactories;
 import net.vekn.vtes.effects.VampireWave11BFactories;
 import net.vekn.vtes.effects.VampireWave11CFactories;
 import net.vekn.vtes.effects.VampireWave11DFactories;
+import net.vekn.vtes.effects.VampireWave11EFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
@@ -1808,7 +1809,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("Miami")
-                .disciplines("obf pro vic AUS DEM"));
+                .disciplines("obf pro vic AUS DEM")
+                .gameAction(VampireWave11EFactories.imogenExchangeHandAshAction()));
 
         add(cards, CardBuilder.create("200634")
                 .name("Ingrid Rossler (G2)")
@@ -1838,7 +1840,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel pot OBF PRE SER"));
+                .disciplines("cel pot OBF PRE SER")
+                .providedGameAction(VampireWave11EFactories.intisarUnlockPayLock()));
 
         add(cards, CardBuilder.create("200643")
                 .name("Isabel Giovanni (G2)")
@@ -1876,7 +1879,9 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("obf ANI CHI FOR POT")
                 .advanced()
-                .bleed(2));
+                .bleed(2)
+                .costModifier(VampireWave11EFactories.ivanAdvEquipmentDiscount())
+                .attributeEffect(VampireWave11EFactories.ivanAdvMergedStrength()));
 
         add(cards, CardBuilder.create("200648")
                 .name("Ivan Krenyenko (G2)")
@@ -1886,7 +1891,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("obf ANI CHI FOR POT")
-                .strength(2));
+                .strength(2)
+                .providedGameAction(VampireWave11EFactories.ivanUnlockSearchEquipment()));
 
         add(cards, CardBuilder.create("200652")
                 .name("Jack (G2)")
@@ -1956,6 +1962,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("pot pre DOM FOR")
                 .advanced());
 
+        // Jan Pieterzoon (200669): while ready, every Methuselah's hand size is reduced by 1 (VampireLifecycleRules)
         add(cards, CardBuilder.create("200669")
                 .name("Jan Pieterzoon (G2)")
                 .type("Vampire")
@@ -1974,8 +1981,14 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.ANARCH)
                 .disciplines("ani cel AUS PRE THA")
-                .advanced());
+                .advanced()
+                .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
+                        Title.BARON, "Javier Montoya (ADV) [MERGED]"))
+                .attributeEffect(VampireWave11EFactories.mergedCityEffect(
+                        "Barcelona", "Javier Montoya (ADV) [MERGED]"))
+                .providedGameAction(VampireWave11EFactories.javierAdvUnlockYoungerAnarch()));
 
+        // Javier Montoya (200680): burns 1 less blood when rescuing a vampire in torpor (VampireLifecycleRules)
         add(cards, CardBuilder.create("200680")
                 .name("Javier Montoya (G2)")
                 .type("Vampire")
@@ -1996,8 +2009,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("cel for pot SAN")
-                .sterile());
+                .sterile()
+                .providedGameAction(VampireWave11EFactories.jerryChicagoCircleMoveBlood()));
 
+        // Jessica (ADV) (200700): +1 stealth on political actions (VampireActionRules); [MERGED] Archbishop of Brussels
         add(cards, CardBuilder.create("200700")
                 .name("Jessica (G2 ADV)")
                 .type("Vampire")
@@ -2007,7 +2022,11 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
                 .disciplines("AUS CEL OBT PRE")
-                .advanced());
+                .advanced()
+                .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
+                        Title.ARCHBISHOP, "Jessica (ADV) [MERGED]"))
+                .attributeEffect(VampireWave11EFactories.mergedCityEffect(
+                        "Brussels", "Jessica (ADV) [MERGED]")));
 
         add(cards, CardBuilder.create("200699")
                 .name("Jessica (G2)")
@@ -2028,6 +2047,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("for CEL POT"));
 
+        // Joaquina Amaya (200709): +1 stealth during equip actions (VampireActionRules)
         add(cards, CardBuilder.create("200709")
                 .name("Joaquina Amaya (G2)")
                 .type("Vampire")
@@ -2037,6 +2057,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ANI CHI FOR"));
 
+        // Jorge De La Muerte, The Agent (200718): +1 bleed vs Methuselah controlling a ready Sabbat vampire (VampireActionRules)
         add(cards, CardBuilder.create("200718")
                 .name("Jorge De La Muerte, The Agent (G2)")
                 .type("Vampire")
@@ -2101,7 +2122,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("aus myt DOM OBT"));
+                .disciplines("aus myt DOM OBT")
+                .gameAction(VampireWave11EFactories.juliaBleedAnyMethuselahAction())
+                .gameAction(VampireAbilityFactories.burnBloodForBleed(
+                        "200734", "Julia Prima", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
         add(cards, CardBuilder.create("200735")
                 .name("Julian Sanders (G2)")
@@ -2110,8 +2134,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(6)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("pot CEL PRE"));
+                .disciplines("pot CEL PRE")
+                .combatEffect(VampireWave11EFactories.julianOncePerCombatPress()));
 
+        // Julius (200737): if Julius goes into torpor, burn him (VampireLifecycleRules)
         add(cards, CardBuilder.create("200737")
                 .name("Julius (G2)")
                 .type("Vampire")
@@ -2121,6 +2147,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("qui ser"));
 
+        // Kalinda (200745): +1 bleed delta in VampireActionRules
         add(cards, CardBuilder.create("200745")
                 .name("Kalinda (G2)")
                 .type("Vampire")
@@ -2129,8 +2156,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("tha CEL OBF")
-                .bloodCursed());
+                .bloodCursed()
+                .gameAction(VampireWave11EFactories.kalindaBleedPlusOneAction()));
 
+        // Kanimana Belghazi (200751): +X hand size while ready in VampireLifecycleRules
         add(cards, CardBuilder.create("200751")
                 .name("Kanimana Belghazi (G2)")
                 .type("Vampire")
@@ -2139,7 +2168,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("pro AUS DOM NEC")
-                .scarce());
+                .scarce()
+                .gameAction(VampireWave11EFactories.kanimanaAddResearchCounterAction()));
 
         add(cards, CardBuilder.create("200752")
                 .name("Kanya Akhtar (G2)")
@@ -2168,7 +2198,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(6)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("dom for MYT OBT"));
+                .disciplines("dom for MYT OBT")
+                .providedGameAction(VampireWave11EFactories.kassiymUnlockMoveBloodToPander()));
 
         add(cards, CardBuilder.create("200761")
                 .name("Katarina (G2)")
@@ -2210,6 +2241,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .redList()
                 .stealth(1));
 
+        // Kemintiri (200769): +1 bleed & +1 stealth vs controller of a Ventrue (VampireActionRules)
         add(cards, CardBuilder.create("200769")
                 .name("Kemintiri (G2)")
                 .type("Vampire")
@@ -2217,7 +2249,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(10)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("aus dom OBF PRE SER THA"));
+                .disciplines("aus dom OBF PRE SER THA")
+                .gameAction(VampireWave11EFactories.kemintiriEnterCombatVentrueAction())
+                .providedGameAction(VampireAbilityFactories.othersCanEnterCombatAction(
+                        "200769", "Kemintiri", "Ventrue")));
 
         add(cards, CardBuilder.create("200771")
                 .name("Kendrick (G2)")
@@ -2227,7 +2262,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("aus obf ANI POT"));
+                .disciplines("aus obf ANI POT")
+                .providedGameAction(VampireWave11EFactories.kendrickMasterPeekDiscardPol()));
 
         add(cards, CardBuilder.create("200773")
                 .name("Kephamos, High Priest of Marrakech (G2)")
@@ -2258,6 +2294,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("pre ser"));
 
+        // Khalil Ravana (200778): +1 stealth during diablerie actions (VampireActionRules)
         add(cards, CardBuilder.create("200778")
                 .name("Khalil Ravana (G2)")
                 .type("Vampire")

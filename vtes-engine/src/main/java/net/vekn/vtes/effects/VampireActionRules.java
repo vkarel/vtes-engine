@@ -468,6 +468,18 @@ final class VampireActionRules {
                         && CardRequirements.hasSect(Sect.CAMARILLA).test(game, v))) {
             delta += 1;
         }
+        // Jorge De La Muerte, The Agent (200718): +1 bleed when bleeding a Methuselah controlling a ready Sabbat vampire
+        if ("200718".equals(actorCardId) && controlsReadySabbatVampire(game, targetPid)) {
+            delta += 1;
+        }
+        // Kalinda (200745): innate +1 bleed, +1 stealth directed bleed action
+        if (VampireWave11EFactories.KALINDA_BLEED_ACTION.equals(action.actionDefinitionId())) {
+            delta += 1;
+        }
+        // Kemintiri (200769): +1 bleed when bleeding a Methuselah who controls a Ventrue
+        if ("200769".equals(actorCardId) && controlsInPlayVentrue(game, targetPid)) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -678,6 +690,41 @@ final class VampireActionRules {
                 && (action.actionKind() == ActionKind.DIABLERIE || !action.isDirected())) {
             delta += 1;
         }
+        // Jessica (ADV) (200700): +1 stealth on political actions
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.POLITICAL
+                && "200700".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
+        // Joaquina Amaya (200709): +1 stealth during equip actions
+        if (!actingMinion.isContested()
+                && "200709".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && (action.actionKind() == ActionKind.EQUIP
+                        || action.sourceCard().flatMap(View::optionalCard)
+                                .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                                .orElse(false))) {
+            delta += 1;
+        }
+        // Kemintiri (200769): +1 stealth when bleeding a Methuselah who controls a Ventrue
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.BLEED
+                && "200769".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID targetPid = action.effectiveTargetPlayerId()
+                    .or(() -> Optional.ofNullable(actingMinion.controllerId())
+                            .map(game.view()::player)
+                            .map(PlayerView::prey)
+                            .map(PlayerView::id))
+                    .orElse(null);
+            if (targetPid != null && controlsInPlayVentrue(game, targetPid)) {
+                delta += 1;
+            }
+        }
+        // Khalil Ravana (200778): +1 stealth during diablerie actions
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.DIABLERIE
+                && "200778".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -719,6 +766,14 @@ final class VampireActionRules {
                 && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                 && CardRequirements.isVampire().test(game, v)
                 && CardRequirements.hasSect(Sect.SABBAT).test(game, v));
+    }
+
+    private static boolean controlsInPlayVentrue(Game game, UUID playerId) {
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isContested()
+                && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && CardRequirements.isVampire().test(game, v)
+                && CardRequirements.hasClan("Ventrue").test(game, v));
     }
 
     /**

@@ -367,6 +367,14 @@ final class VampireLifecycleRules {
                     hagar.optionalId(Attributes.CONTROLLER)
                             .ifPresent(ctrlId -> GameEventHandler.enqueueDrawToHandSize(game, ctrlId));
                 });
+        // Julius (200737): if Julius goes into torpor, burn him
+        game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.isContested())
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                .filter(v -> "200737".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList()
+                .forEach(julius -> julius.burn(Region.ASH_HEAP));
     }
 
     /**
@@ -673,6 +681,20 @@ final class VampireLifecycleRules {
                     .filter(v -> "200597".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .count();
         }
+        // Jan Pieterzoon (200669): while ready, every Methuselah's hand size is reduced by 1
+        bonus -= (int) game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200669".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+        // Kanimana Belghazi (200751): while ready, controller's hand size is +X (X = research counters on her)
+        bonus += game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "200751".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .mapToInt(v -> v.optionalInteger(VampireWave11EFactories.KANIMANA_RESEARCH_COUNTERS, 0))
+                .sum();
         return bonus;
     }
 
@@ -804,23 +826,30 @@ final class VampireLifecycleRules {
         if (actor == null || target == null || actor.isContested()) {
             return 0;
         }
+        int delta = 0;
+        String actorCardId = actor.optionalString(Attributes.CARD_ID).orElse(null);
         // Adelino Da Silva (201635): rescuing an older vampire from torpor costs -2 blood
-        if ("201635".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+        if ("201635".equals(actorCardId)
                 && target.integerValue(Attributes.CAPACITY, 0).value()
                         > actor.integerValue(Attributes.CAPACITY, 0).value()) {
-            return -2;
+            delta -= 2;
         }
         // Zhara (201505): leave torpor action costs Zhara 1 less blood
-        if ("201505".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+        if ("201505".equals(actorCardId)
                 && actor.id().equals(target.id())) {
-            return -1;
+            delta -= 1;
+        }
+        // Javier Montoya (200680): burns 1 less blood when rescuing a vampire in torpor
+        if ("200680".equals(actorCardId)
+                && !actor.id().equals(target.id())) {
+            delta -= 1;
         }
         // Ankla Hotep (200100): rescuing Ankla from torpor costs 2 fewer blood
         if (!target.isContested()
                 && "200100".equals(target.optionalString(Attributes.CARD_ID).orElse(null))) {
-            return -2;
+            delta -= 2;
         }
-        return 0;
+        return delta;
     }
 
     /**
