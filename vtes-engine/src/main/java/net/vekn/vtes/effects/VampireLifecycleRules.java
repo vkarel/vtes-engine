@@ -179,6 +179,23 @@ final class VampireLifecycleRules {
                 && "Master".equalsIgnoreCase(playedCard.get(Card.TYPE))) {
             ctrl.set(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, (String) null);
         }
+        // Synesios (201331): arm 1-pool bonus master action prompt when controller plays an out-of-turn master card
+        if (controllerView != null && "Master".equalsIgnoreCase(playedCard.get(Card.TYPE))) {
+            boolean outOfTurn = (playedCard.get(Card.SUBTYPE) != null
+                    && playedCard.get(Card.SUBTYPE).toLowerCase(java.util.Locale.ROOT).contains("out-of-turn"))
+                    || game.view().optionalId(Attributes.ACTIVE_PLAYER)
+                            .map(activeId -> !controllerView.id().equals(activeId))
+                            .orElse(false);
+            if (outOfTurn) {
+                UUID pid = controllerView.id();
+                game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> pid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> "201331".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .forEach(syn -> syn.set(VampireWave12CFactories.SYNESIOS_OOT_READY, true));
+            }
+        }
     }
 
     // =========================================================================
@@ -361,6 +378,31 @@ final class VampireLifecycleRules {
                 .forEach(seter -> {
                     seter.set(VampireWave9EFactories.SETERPENRE_ENTER_SEEN, true);
                     seter.set(VampireWave9EFactories.SETERPENRE_ENTER_PENDING, true);
+                });
+        // Sela (201259): after Sela becomes an archbishop, each ready bishop controlled by prey burns 1 blood
+        game.views()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> "201259".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.optionalBoolean(VampireWave12CFactories.SELA_ARCHBISHOP_FIRED, false))
+                .filter(v -> CardRequirements.hasTitle(Title.ARCHBISHOP).test(game, v))
+                .toList()
+                .forEach(sela -> {
+                    sela.set(VampireWave12CFactories.SELA_ARCHBISHOP_FIRED, true);
+                    PlayerView ctrl = sela.optionalId(Attributes.CONTROLLER)
+                            .map(game.view()::player)
+                            .orElse(null);
+                    PlayerView prey = ctrl != null ? ctrl.prey() : null;
+                    if (prey != null && !prey.isOusted()) {
+                        game.views()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                .filter(v -> !v.isContested())
+                                .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> CardRequirements.isVampire().test(game, v))
+                                .filter(v -> CardRequirements.hasTitle(Title.BISHOP).test(game, v))
+                                .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                                .toList()
+                                .forEach(b -> StandardGameActions.payBlood(b, 1));
+                    }
                 });
         // Jack Dawson (200653): track uncontrolled state and arm equip-weapon trigger when entering ready
         game.views()
@@ -689,15 +731,23 @@ final class VampireLifecycleRules {
                     });
         }
         // Aziz, Dammar of Istanbul (200155): +1 status counter after opposing vampire burned in combat
+        // Unre, Keeper of Golgotha (201412): +1 trap counter after opposing minion burned in combat
         game.view().currentCombat()
                 .filter(c -> c.isCombatant(permanent.id()))
                 .map(c -> c.opposingMinionId(permanent.id()))
                 .filter(game::hasView)
                 .map(game::getView)
-                .filter(opp -> opp.isInPlay() && !opp.isContested()
-                        && "200155".equals(opp.optionalString(Attributes.CARD_ID).orElse(null)))
-                .ifPresent(aziz -> aziz.set(VampireWave11BFactories.AZIZ_STATUS_COUNTERS,
-                        aziz.optionalInteger(VampireWave11BFactories.AZIZ_STATUS_COUNTERS, 0) + 1));
+                .filter(opp -> opp.isInPlay() && !opp.isContested())
+                .ifPresent(opp -> {
+                    String oppCardId = opp.optionalString(Attributes.CARD_ID).orElse(null);
+                    if ("200155".equals(oppCardId)) {
+                        opp.set(VampireWave11BFactories.AZIZ_STATUS_COUNTERS,
+                                opp.optionalInteger(VampireWave11BFactories.AZIZ_STATUS_COUNTERS, 0) + 1);
+                    } else if ("201412".equals(oppCardId)) {
+                        opp.set(VampireWave12CFactories.UNRE_TRAP_COUNTERS,
+                                opp.optionalInteger(VampireWave12CFactories.UNRE_TRAP_COUNTERS, 0) + 1);
+                    }
+                });
         // Mina Grotius (200992): whenever a vampire controlled by your predator or prey is burned, Mina gains 3 blood
         if (victimCtrl != null) {
             game.views()
@@ -859,10 +909,10 @@ final class VampireLifecycleRules {
             return false;
         }
         String id = subject.optionalString(Attributes.CARD_ID).orElse(null);
-        // True Brujah Celerity restriction: Al-Muntathir (200038), Lydia (200891), Mikael Birkholm (200988), Nu (201067), Shalmath (201274)
+        // True Brujah Celerity restriction: Al-Muntathir (200038), Lydia (200891), Mikael Birkholm (200988), Nu (201067), Shalmath (201274), Synesios (201331)
         if (Disciplines.CELERITY.equals(disciplineKey)
                 && ("200038".equals(id) || "200891".equals(id) || "200988".equals(id)
-                        || "201067".equals(id) || "201274".equals(id))) {
+                        || "201067".equals(id) || "201274".equals(id) || "201331".equals(id))) {
             return true;
         }
         // Arnulf Jormungandrsson (200140): acting minion cannot play action modifiers requiring dem/dom/nec/pre
@@ -1411,7 +1461,10 @@ final class VampireLifecycleRules {
                         || v.optionalBoolean(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, false)
                         || v.optionalId(VampireWave11FFactories.JALAL_REMATCH_TARGET).isPresent()
                         || v.optionalBoolean(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, false)
-                        || v.optionalBoolean(VampireWave11GFactories.KLAUS_CANCELLED_THIS_TURN, false))
+                        || v.optionalBoolean(VampireWave11GFactories.KLAUS_CANCELLED_THIS_TURN, false)
+                        || v.optionalBoolean(VampireWave12CFactories.SAQQAF_POOL_USED, false)
+                        || v.optionalBoolean(VampireWave12CFactories.SYNESIOS_OOT_READY, false)
+                        || v.optionalBoolean(VampireWave12CFactories.YUSUF_UNLOCK_READY, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1449,6 +1502,9 @@ final class VampireLifecycleRules {
                     v.set(VampireWave11FFactories.JALAL_REMATCH_TARGET, (UUID) null);
                     v.set(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, (String) null);
                     v.set(VampireWave11GFactories.KLAUS_CANCELLED_THIS_TURN, (String) null);
+                    v.set(VampireWave12CFactories.SAQQAF_POOL_USED, (String) null);
+                    v.set(VampireWave12CFactories.SYNESIOS_OOT_READY, (String) null);
+                    v.set(VampireWave12CFactories.YUSUF_UNLOCK_READY, (String) null);
                 });
     }
 }

@@ -320,7 +320,35 @@ final class VampireCombatRules {
         if ("200958".equals(strikerId) && combat != null && combat.range() == CombatRange.LONG) {
             bonus -= 1;
         }
+        // Reverend Blackwood (201182): damaging strikes requiring Blood Sorcery [tha] inflict +1 damage
+        if ("201182".equals(strikerId) && isBloodSorceryStrike(game, combat, striker, strikeDef)) {
+            bonus += 1;
+        }
         return bonus;
+    }
+
+    private static boolean isBloodSorceryStrike(
+            Game game, CombatView combat, View striker, StrikeDefinition strikeDef) {
+        if (combat != null) {
+            Card src = combat.declaredStrike(striker.id())
+                    .flatMap(DeclaredStrike::optionalSourceCardId)
+                    .filter(game::hasView)
+                    .map(game::getView)
+                    .flatMap(View::optionalCard)
+                    .orElse(null);
+            if (src != null && src.get(Disciplines.BLOOD_SORCERY) != null
+                    && !src.get(Disciplines.BLOOD_SORCERY).isBlank()) {
+                return true;
+            }
+        }
+        String defId = strikeDef.id();
+        int colon = defId != null ? defId.indexOf(':') : -1;
+        if (colon > 0) {
+            Card card = game.cards().byId(defId.substring(0, colon));
+            return card != null && card.get(Disciplines.BLOOD_SORCERY) != null
+                    && !card.get(Disciplines.BLOOD_SORCERY).isBlank();
+        }
+        return false;
     }
 
     /**

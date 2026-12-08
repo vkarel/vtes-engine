@@ -324,6 +324,18 @@ public final class CardRequirements {
                 && "200036".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
+    private static boolean isPhilipVanVermeer(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && "201121".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
+    private static boolean isVictorGerard(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && "201439".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
     /**
      * Combines multiple predicates using logical AND (short-circuiting).
      *
@@ -680,7 +692,8 @@ public final class CardRequirements {
         Objects.requireNonNull(clan, "clan is null");
         return (game, subject) -> subject != null
                 && (clan.equals(subject.value(Attributes.CLAN).value())
-                        || ("Ventrue".equals(clan) && isMergedKemintiriAdv(subject)));
+                        || ("Ventrue".equals(clan)
+                                && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject))));
     }
 
     /**
@@ -700,7 +713,8 @@ public final class CardRequirements {
                 return false;
             }
             if (clan.equals(subject.value(Attributes.CLAN).value())
-                    || ("Ventrue".equals(clan) && isMergedKemintiriAdv(subject))) {
+                    || ("Ventrue".equals(clan)
+                            && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject)))) {
                 return true;
             }
             String playAs = subject.get(Attributes.PLAY_AS_CLAN);
@@ -730,7 +744,8 @@ public final class CardRequirements {
                 return false;
             }
             java.util.List<String> allowed = Arrays.asList(clans);
-            if (allowed.contains("Ventrue") && isMergedKemintiriAdv(subject)) {
+            if (allowed.contains("Ventrue")
+                    && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject))) {
                 return true;
             }
             return allowed.contains(subject.value(Attributes.CLAN).value());
@@ -790,7 +805,8 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && ((!subject.isContested()
                         && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
-                        || (sect == Sect.CAMARILLA && isMergedKemintiriAdv(subject))
+                        || (sect == Sect.CAMARILLA
+                                && (isMergedKemintiriAdv(subject) || isVictorGerard(subject)))
                         || subject.enumValue(Attributes.SECT, Sect.class).value() == sect);
     }
 
@@ -812,7 +828,8 @@ public final class CardRequirements {
                 return true;
             }
             java.util.List<Sect> allowed = Arrays.asList(sects);
-            if (allowed.contains(Sect.CAMARILLA) && isMergedKemintiriAdv(subject)) {
+            if (allowed.contains(Sect.CAMARILLA)
+                    && (isMergedKemintiriAdv(subject) || isVictorGerard(subject))) {
                 return true;
             }
             Sect actual = subject.enumValue(Attributes.SECT, Sect.class).value();
@@ -851,7 +868,9 @@ public final class CardRequirements {
                 return false;
             }
             if (title == Title.PRINCE && !subject.isContested()
-                    && "201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && ("201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                            || (isVictorGerard(subject)
+                                    && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
                 return true;
             }
             if (!subject.isContested()
@@ -883,7 +902,9 @@ public final class CardRequirements {
             }
             java.util.List<Title> allowed = Arrays.asList(titles);
             if (allowed.contains(Title.PRINCE) && !subject.isContested()
-                    && "201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && ("201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                            || (isVictorGerard(subject)
+                                    && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
                 return true;
             }
             if (!subject.isContested()

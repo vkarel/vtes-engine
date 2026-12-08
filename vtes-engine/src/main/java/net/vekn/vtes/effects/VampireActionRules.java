@@ -346,6 +346,12 @@ final class VampireActionRules {
                     .filter(v -> "201428".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .count();
         }
+        // Yong-Sun, Harmonist (ADV) (201489): +X bleed where X = number of vampires in target Methuselah's ash heap
+        if ("201489".equals(actorCardId)) {
+            delta += (int) targetPlayer.ashHeap().stream()
+                    .filter(c -> c.optionalCard().map(Card::isVampire).orElse(false))
+                    .count();
+        }
         // Fairuza (200454): -1 bleed against a Methuselah controlling a ready minion
         if ("200454".equals(actorCardId) && game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -718,6 +724,20 @@ final class VampireActionRules {
                             && CardRequirements.isVampire().test(game, v)
                             && CardRequirements.hasTitle(Title.BISHOP).test(game, v))) {
                 delta += 1;
+            }
+        }
+        // Sarah Brando (201237): -1 stealth during actions directed at a Methuselah controlling a ready bishop or archbishop
+        if (!actingMinion.isContested()
+                && action.isDirected()
+                && "201237".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID targetPid = resolveDirectedTargetPlayerId(action);
+            if (targetPid != null && game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasAnyTitle(Title.BISHOP, Title.ARCHBISHOP).test(game, v))) {
+                delta -= 1;
             }
         }
         // Suhailah (201322): +1 stealth on each action if prey controls a ready prince or justicar
@@ -1150,6 +1170,8 @@ final class VampireActionRules {
             }
             // Vaclav Petalengro (201420): +1 intercept against Gangrel
             case "201420" -> (actor != null && CardRequirements.hasClan("Gangrel").test(game, actor)) ? 1 : 0;
+            // Unre, Keeper of Golgotha (201412): +1 intercept for each trap counter on her
+            case "201412" -> blocker.optionalInteger(VampireWave12CFactories.UNRE_TRAP_COUNTERS, 0);
             default -> 0;
         };
     }
@@ -1382,6 +1404,32 @@ final class VampireActionRules {
         if (actor == null || actor.isContested()) {
             return;
         }
+        // Rigby, Crusade Vanguard (201190): if Rigby attempts to block a Sabbat vampire and fails, move 1 blood to predator's bishop not at full capacity
+        View failedBlocker = game.getView(blockerId);
+        if (!failedBlocker.isContested()
+                && "201190".equals(failedBlocker.optionalString(Attributes.CARD_ID).orElse(null))
+                && failedBlocker.optionalInteger(Attributes.BLOOD, 0) >= 1
+                && CardRequirements.isVampire().test(game, actor)
+                && CardRequirements.hasSect(Sect.SABBAT).test(game, actor)) {
+            PlayerView rigbyCtrl = failedBlocker.optionalId(Attributes.CONTROLLER)
+                    .map(game.view()::player)
+                    .orElse(null);
+            PlayerView pred = rigbyCtrl != null ? rigbyCtrl.predator() : null;
+            if (pred != null && !pred.isOusted()) {
+                game.views()
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> pred.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> CardRequirements.isVampire().test(game, v))
+                        .filter(v -> CardRequirements.hasTitle(Title.BISHOP).test(game, v))
+                        .filter(v -> v.optionalInteger(Attributes.BLOOD, 0)
+                                < v.integerValue(Attributes.CAPACITY, 0).value())
+                        .findFirst()
+                        .ifPresent(bishop -> {
+                            StandardGameActions.payBlood(failedBlocker, 1);
+                            StandardGameActions.gainBloodCapped(bishop, 1);
+                        });
+            }
+        }
         // Ogwon (201072): any ally or younger vampire who attempts to block Ogwon and fails burns 1 blood or life
         if ("201072".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
             View blocker = game.getView(blockerId);
@@ -1458,6 +1506,14 @@ final class VampireActionRules {
         View actor = action.actingMinion().orElse(null);
         if (actor == null || actor.isContested()) {
             return;
+        }
+        // Spleen, Georgio Gutterpunk (201311): if blocked by an older vampire, burns 1 blood before block resolution
+        if ("201311".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, blocker)
+                && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                        > actor.integerValue(Attributes.CAPACITY, 0).value()
+                && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+            StandardGameActions.payBlood(actor, 1);
         }
         // Iris Bennett (200641): if an older vampire blocks Iris, their controller can look at your hand
         if ("200641".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
@@ -1578,6 +1634,30 @@ final class VampireActionRules {
             // Sargon (201240): after Sargon performs a successful action, controller gains the Edge
             if (!actor.isContested() && "201240".equals(actorCardId) && actor.controllerId() != null) {
                 game.view().set(Attributes.EDGE_HOLDER, actor.controllerId());
+            }
+            // Saqqaf, Keeper of the Grand Temple of Set (201236): once/turn gain 1 pool after successful action requiring [ser]
+            if (!actor.isContested()
+                    && "201236".equals(actorCardId)
+                    && !actor.optionalBoolean(VampireWave12CFactories.SAQQAF_POOL_USED, false)
+                    && actionRequiresDiscipline(game, action, Disciplines.SERPENTIS)) {
+                PlayerView saqCtrl = actor.optionalId(Attributes.CONTROLLER)
+                        .map(game.view()::player)
+                        .orElse(null);
+                if (saqCtrl != null && !saqCtrl.isOusted()) {
+                    saqCtrl.set(Attributes.POOL, saqCtrl.pool() + 1);
+                    actor.set(VampireWave12CFactories.SAQQAF_POOL_USED, true);
+                }
+            }
+            // Yusuf, Scribe of Alamut (201495): after successful equip of Banu Haqim equipment, unlock during discard phase
+            if (!actor.isContested() && "201495".equals(actorCardId)) {
+                Card eqCard = action.sourceCard().flatMap(View::optionalCard)
+                        .or(() -> action.optionalCardId().map(game.cards()::byId))
+                        .orElse(null);
+                if (eqCard != null
+                        && "Equipment".equalsIgnoreCase(eqCard.get(Card.TYPE))
+                        && "Banu Haqim".equalsIgnoreCase(eqCard.get(Card.CLAN))) {
+                    actor.set(VampireWave12CFactories.YUSUF_UNLOCK_READY, true);
+                }
             }
             // Keegan (201659): once each turn, unlock after successful action requiring a Gangrel
             if (!actor.isContested() && "201659".equals(actorCardId)) {
