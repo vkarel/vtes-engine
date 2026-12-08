@@ -12,6 +12,7 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
+import net.vekn.vtes.effects.VampireWave11AFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
@@ -81,15 +82,17 @@ final class StandardCardsVampiresGroup2 {
                 .disciplines("obf CEL QUI")
                 .bloodCursed());
 
+        // Adonai (200014): Sabbat; D action enter combat with another Methuselah's Camarilla vampire; +1 strength vs Tremere (via VampireSpecialRules); +1 bleed
         add(cards, CardBuilder.create("200014")
                 .name("Adonai (G2)")
                 .type("Vampire")
                 .clan("Salubri antitribu")
                 .capacity(7)
                 .group(2)
-                .sect(Sect.CAMARILLA)
+                .sect(Sect.SABBAT)
                 .disciplines("for AUS VAL")
-                .bleed(2));
+                .bleed(2)
+                .gameAction(VampireWave11AFactories.adonaiEnterCombatCamarilla()));
 
         add(cards, CardBuilder.create("200019")
                 .name("Agaitas, The Scholar of Antiquities (G2)")
@@ -120,6 +123,7 @@ final class StandardCardsVampiresGroup2 {
                 .gameAction(VampireAbilityFactories.burnBloodForIntercept(
                         "200029", "Aisha", 1, 1, UsageLimit.ONCE_PER_TURN)));
 
+        // Aisling Sturbridge (200031): younger Tremere cannot block Aisling (via VampireSpecialRules)
         add(cards, CardBuilder.create("200031")
                 .name("Aisling Sturbridge (G2)")
                 .type("Vampire")
@@ -129,6 +133,7 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("dom AUS THA"));
 
+        // Akram (200033): once/turn after combat, if both ready, burn 1 blood to start another combat with opposing minion
         add(cards, CardBuilder.create("200033")
                 .name("Akram (G2)")
                 .type("Vampire")
@@ -137,7 +142,8 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("pot pre CEL QUI"));
+                .disciplines("pot pre CEL QUI")
+                .providedGameAction(VampireWave11AFactories.akramRematchCombat()));
 
         add(cards, CardBuilder.create("200036")
                 .name("Al-Ashrad, Amr of Alamut (G2 ADV)")
@@ -150,6 +156,7 @@ final class StandardCardsVampiresGroup2 {
                 .bloodCursed()
                 .advanced());
 
+        // Al-Ashrad, Amr of Alamut (200035): D action costing 2 blood to burn a location requiring a clan; blood cursed; +1 bleed
         add(cards, CardBuilder.create("200035")
                 .name("Al-Ashrad, Amr of Alamut (G2)")
                 .type("Vampire")
@@ -159,8 +166,10 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus obf CEL QUI THA")
                 .bloodCursed()
-                .bleed(2));
+                .bleed(2)
+                .gameAction(VampireWave11AFactories.alAshradBurnClanLocation()));
 
+        // Alexandra (200049): once during your turn lock or unlock another ready Toreador; +2 bleed
         add(cards, CardBuilder.create("200049")
                 .name("Alexandra (G2)")
                 .type("Vampire")
@@ -170,8 +179,10 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.INNER_CIRCLE)
                 .disciplines("dom ANI AUS CEL PRE")
-                .bleed(3));
+                .bleed(3)
+                .providedGameAction(VampireWave11AFactories.alexandraLockOrUnlockToreador()));
 
+        // Alvaro, The Scion of Angelica (200063): after political action resolution, if abstained (even in torpor), gain 2 blood; +1 bleed
         add(cards, CardBuilder.create("200063")
                 .name("Alvaro, The Scion of Angelica (G2)")
                 .type("Vampire")
@@ -182,8 +193,10 @@ final class StandardCardsVampiresGroup2 {
                 .title(Title.ARCHBISHOP)
                 .city("Pittsburgh")
                 .disciplines("dom pre OBT POT")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave11AFactories.alvaroAbstainGainBlood()));
 
+        // Amadeo (200064): +1 hunt
         add(cards, CardBuilder.create("200064")
                 .name("Amadeo (G2)")
                 .type("Vampire")
@@ -192,8 +205,10 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
-                .disciplines("ani aus pre OBF POT"));
+                .disciplines("ani aus pre OBF POT")
+                .attributeEffect(Attributes.HUNT_AMOUNT, 1));
 
+        // Ambrogino Giovanni (ADV) (200069): unlock phase remove 7 cards from ash heap to gain 2 blood; MERGED +1 stealth (via VampireSpecialRules)
         add(cards, CardBuilder.create("200069")
                 .name("Ambrogino Giovanni (G2 ADV)")
                 .type("Vampire")
@@ -204,7 +219,8 @@ final class StandardCardsVampiresGroup2 {
                 .disciplines("aus DOM NEC POT THA")
                 .advanced()
                 .redList()
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave11AFactories.ambroginoAdvUnlockRemoveAsh()));
 
         add(cards, CardBuilder.create("200068")
                 .name("Ambrogino Giovanni (G2)")
@@ -217,6 +233,7 @@ final class StandardCardsVampiresGroup2 {
                 .disciplines("aus DOM NEC POT THA")
                 .bleed(2));
 
+        // Ambrosio Luis Monçada, Plenipotentiary (200070): cannot block & directed actions cost +1 pool (via VampireSpecialRules); discard phase unlock another Lasombra
         add(cards, CardBuilder.create("200070")
                 .name("Ambrosio Luis Mon\u00e7ada, Plenipotentiary (G2)")
                 .type("Vampire")
@@ -225,7 +242,8 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
-                .disciplines("aus for DOM OBT POT PRE"));
+                .disciplines("aus for DOM OBT POT PRE")
+                .providedGameAction(VampireWave11AFactories.moncadaDiscardUnlockLasombra()));
 
         add(cards, CardBuilder.create("200071")
                 .name("Amelia (G2)")
@@ -241,6 +259,7 @@ final class StandardCardsVampiresGroup2 {
                         (actor, target) -> isVampire().test(actor.game(), target)
                                 && target.integerValue(Attributes.CAPACITY, 0).value() <= 3)));
 
+        // Amisa (200074): D action lock a vampire with capacity 8 or more
         add(cards, CardBuilder.create("200074")
                 .name("Amisa (G2)")
                 .type("Vampire")
@@ -249,8 +268,10 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
-                .disciplines("pre pro OBF SER"));
+                .disciplines("pre pro OBF SER")
+                .gameAction(VampireWave11AFactories.amisaLockCap8()));
 
+        // Anatole, Prophet of Gehenna (200079): master phase look at & shuffle top 5 cards of library; +1 intercept
         add(cards, CardBuilder.create("200079")
                 .name("Anatole, Prophet of Gehenna (G2)")
                 .type("Vampire")
@@ -259,8 +280,10 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.CAMARILLA)
                 .disciplines("dom for AUS DEM OBF")
-                .intercept(1));
+                .intercept(1)
+                .providedGameAction(VampireWave11AFactories.anatoleMasterShuffleTop5()));
 
+        // Andrea Giovanni (200082): +1 stealth during actions requiring Necromancy [nec] (via VampireSpecialRules)
         add(cards, CardBuilder.create("200082")
                 .name("Andrea Giovanni (G2)")
                 .type("Vampire")
@@ -279,6 +302,7 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani cel chi for"));
 
+        // Angela Decker (200090): after burned in combat, controller burns 2 pool (via VampireSpecialRules)
         add(cards, CardBuilder.create("200090")
                 .name("Angela Decker (G2)")
                 .type("Vampire")
@@ -288,6 +312,7 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.SABBAT)
                 .disciplines("pre"));
 
+        // Angela Preston (200091): influence phase lock to unlock another vampire; +1 blood to attempt to block older vampire (via VampireSpecialRules)
         add(cards, CardBuilder.create("200091")
                 .name("Angela Preston (G2)")
                 .type("Vampire")
@@ -295,8 +320,10 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(5)
                 .group(2)
                 .sect(Sect.CAMARILLA)
-                .disciplines("for MEL PRE"));
+                .disciplines("for MEL PRE")
+                .providedGameAction(VampireWave11AFactories.angelaPrestonInfluenceUnlock()));
 
+        // Angelica, The Canonicus (200092): during an action discard Master card(s) for +1 intercept each
         add(cards, CardBuilder.create("200092")
                 .name("Angelica, The Canonicus (G2)")
                 .type("Vampire")
@@ -305,8 +332,10 @@ final class StandardCardsVampiresGroup2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
-                .disciplines("cel obf DOM OBT POT"));
+                .disciplines("cel obf DOM OBT POT")
+                .providedGameAction(VampireWave11AFactories.angelicaDiscardMasterIntercept()));
 
+        // Anisa Marianna Lopez (200096): D action costing 1 pool to burn a predator/prey vampire with capacity < 4
         add(cards, CardBuilder.create("200096")
                 .name("Anisa Marianna Lopez (G2)")
                 .type("Vampire")
@@ -314,7 +343,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("aus FOR NEC QUI"));
+                .disciplines("aus FOR NEC QUI")
+                .gameAction(VampireWave11AFactories.anisaBurnSmallVamp()));
 
         add(cards, CardBuilder.create("200098")
                 .name("Anka, Priestess of Thorns (G2)")
@@ -329,6 +359,7 @@ final class StandardCardsVampiresGroup2 {
                         (actor, target) -> isVampire().test(actor.game(), target)
                                 && hasClan("Lasombra").test(actor.game(), target))));
 
+        // Ankla Hotep (200100): rescuing Ankla from torpor costs -2 blood (via VampireSpecialRules); 1 optional press each combat
         add(cards, CardBuilder.create("200100")
                 .name("Ankla Hotep (G2)")
                 .type("Vampire")
@@ -336,8 +367,10 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(9)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("pro CHI FOR OBF PRE"));
+                .disciplines("pro CHI FOR OBF PRE")
+                .combatEffect(VampireWave11AFactories.anklaOptionalPressCombatEffect()));
 
+        // Antoinette DuChamp (200112): [cel] action cards and strike cards cost +1 blood
         add(cards, CardBuilder.create("200112")
                 .name("Antoinette DuChamp (G2)")
                 .type("Vampire")
@@ -345,7 +378,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(1)
                 .group(2)
                 .sect(Sect.CAMARILLA)
-                .disciplines("cel pre"));
+                .disciplines("cel pre")
+                .costModifier(VampireWave11AFactories.antoinetteCelExtraBlood()));
 
         add(cards, CardBuilder.create("200113")
                 .name("Anton (G2)")
@@ -357,6 +391,7 @@ final class StandardCardsVampiresGroup2 {
                 .disciplines("cel obf vic ANI AUS")
                 .intercept(1));
 
+        // Antonio Delgado (200117): after his political action passes, may unlock during discard phase
         add(cards, CardBuilder.create("200117")
                 .name("Antonio Delgado (G2)")
                 .type("Vampire")
@@ -366,7 +401,8 @@ final class StandardCardsVampiresGroup2 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("Atlanta")
-                .disciplines("tha DOM OBT POT"));
+                .disciplines("tha DOM OBT POT")
+                .providedGameAction(VampireWave11AFactories.antonioDiscardUnlock()));
 
         add(cards, CardBuilder.create("200121")
                 .name("Anwar (G2)")
@@ -418,6 +454,7 @@ final class StandardCardsVampiresGroup2 {
                 .disciplines("cel pre AUS DOM NEC POT")
                 .bleed(2));
 
+        // Aurora Van Brande, Paladin (200150): innate strike: 1R damage
         add(cards, CardBuilder.create("200150")
                 .name("Aurora Van Brande, Paladin (G2)")
                 .type("Vampire")
@@ -425,7 +462,8 @@ final class StandardCardsVampiresGroup2 {
                 .capacity(6)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("dom for pot OBT"));
+                .disciplines("dom for pot OBT")
+                .combatEffect(VampireWave11AFactories.auroraRangedStrike()));
 
         add(cards, CardBuilder.create("200152")
                 .name("Ayelea, The Manipulator (G2)")

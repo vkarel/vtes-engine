@@ -119,6 +119,19 @@ public final class VampireSpecialRules {
                 return Optional.of("Valkyrie cannot perform directed actions unless Brunhilde is ready");
             }
         }
+        // Ambrosio Luis Monçada (200070): actions directed at him cost 1 additional pool
+        if (actionView.isDirected()
+                && actionView.targetMinion()
+                        .filter(t -> t.isInPlay() && !t.isContested()
+                                && "200070".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .isPresent()) {
+            PlayerView actingCtrl = actingMinion.controllerId() != null
+                    ? game.view().player(actingMinion.controllerId())
+                    : null;
+            if (actingCtrl == null || actingCtrl.pool() < 1) {
+                return Optional.of("Actions directed at Ambrosio Luis Monçada cost 1 additional pool");
+            }
+        }
         // Kyoko Shinsegawa (200798): cannot hunt as normal
         if ("200798".equals(cardId) && StandardGameActions.HUNT.equals(actionView.definition().id())) {
             return Optional.of("Kyoko Shinsegawa cannot hunt as normal");
@@ -486,6 +499,18 @@ public final class VampireSpecialRules {
                 && actionRequiresDiscipline(game, action, Disciplines.SERPENTIS)) {
             delta += 1;
         }
+        // Ambrogino Giovanni (ADV) (200069) [MERGED]: +1 stealth
+        if (!actingMinion.isContested()
+                && "200069".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && actingMinion.optionalBoolean(Attributes.MERGED, false)) {
+            delta += 1;
+        }
+        // Andrea Giovanni (200082): +1 stealth during actions requiring Necromancy [nec]
+        if (!actingMinion.isContested()
+                && "200082".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && actionRequiresDiscipline(game, action, Disciplines.NECROMANCY)) {
+            delta += 1;
+        }
         // Antonio Veradas (200118): +1 stealth during actions to equip with a weapon
         if (!actingMinion.isContested()
                 && "200118".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
@@ -846,11 +871,20 @@ public final class VampireSpecialRules {
                 && candidateBlocker.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE) {
             return true;
         }
+        // Aisling Sturbridge (200031): younger Tremere cannot block Aisling
+        if (actor != null && !actor.isContested()
+                && "200031".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, candidateBlocker)
+                && CardRequirements.hasClan("Tremere").test(game, candidateBlocker)
+                && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value()
+                        < actor.integerValue(Attributes.CAPACITY, 0).value()) {
+            return true;
+        }
         // Navar McClaren (201039), Marie-Pierre (200928) & Sajid al Misbah (201223): cannot block older vampires
-        // Toy (201385): cannot block
+        // Toy (201385) & Ambrosio Luis Monçada (200070): cannot block
         if (!candidateBlocker.isContested()) {
             String candCardId = candidateBlocker.optionalString(Attributes.CARD_ID).orElse(null);
-            if ("201385".equals(candCardId)) {
+            if ("201385".equals(candCardId) || "200070".equals(candCardId)) {
                 return true;
             }
             // Allonzo Montoya (200057): cannot block undirected actions
@@ -906,6 +940,15 @@ public final class VampireSpecialRules {
         // Janet Langer (200672): must burn 1 blood to attempt to block
         if (!blocker.isContested()
                 && "200672".equals(blocker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            extra += 1;
+        }
+        // Angela Preston (200091): must burn 1 blood to attempt to block an older vampire
+        if (!blocker.isContested()
+                && "200091".equals(blocker.optionalString(Attributes.CARD_ID).orElse(null))
+                && actor != null
+                && CardRequirements.isVampire().test(game, actor)
+                && actor.integerValue(Attributes.CAPACITY, 0).value()
+                        > blocker.integerValue(Attributes.CAPACITY, 0).value()) {
             extra += 1;
         }
         // Dr. Julius Sutphen (200378): younger vampires must burn 1 blood to attempt to block Julius
@@ -1141,6 +1184,14 @@ public final class VampireSpecialRules {
         if ("200574".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
                 && isOpposingNonMortalAlly(game, combat, strikerId)) {
             return 1;
+        }
+        // Adonai (200014): +1 strength when in combat with a Tremere
+        if ("200014".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID oppId = combat.opposingMinionId(strikerId);
+            if (oppId != null && game.hasView(oppId)
+                    && CardRequirements.hasClan("Tremere").test(game, game.getView(oppId))) {
+                return 1;
+            }
         }
         return 0;
     }
@@ -1698,16 +1749,31 @@ public final class VampireSpecialRules {
                 }
             }
         }
-        // Xaviar (ADV) (201478): can unlock after a referendum called by him passes
+        // Xaviar (ADV) (201478) & Antonio Delgado (200117): passed political action unlock flags
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.callingMinionId()
                     .filter(game::hasView)
                     .map(game::getView)
                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                     .filter(v -> !v.isContested())
-                    .filter(v -> "201478".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .ifPresent(xaviar -> xaviar.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, true));
+                    .ifPresent(caller -> {
+                        String cid = caller.optionalString(Attributes.CARD_ID).orElse(null);
+                        if ("201478".equals(cid)) {
+                            caller.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, true);
+                        } else if ("200117".equals(cid)) {
+                            caller.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, true);
+                        }
+                    });
         }
+        // Alvaro, The Scion of Angelica (200063): after political action resolves, if abstained (even in torpor), may gain 2 blood
+        game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200063".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> referendum.votesCastByMinion(v.id()) == 0
+                        && referendum.ballotsCastByMinion(v.id()) == 0)
+                .toList()
+                .forEach(alvaro -> alvaro.set(VampireWave11AFactories.ALVARO_ABSTAIN_READY, true));
         // Hartmut Stover (200575): any vampire casting votes or ballots against a referendum called by Hartmut burns 1 blood
         if (wasTallied) {
             boolean calledByHartmut = referendum.callingMinionId()
@@ -2230,8 +2296,18 @@ public final class VampireSpecialRules {
                 || !CardRequirements.isVampire().test(game, permanent)) {
             return;
         }
-        // Mina Grotius (200992): whenever a vampire controlled by your predator or prey is burned, Mina gains 3 blood
+        // Angela Decker (200090): after Angela is burned in combat, controller burns 2 pool
         UUID victimCtrl = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        if ("200090".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
+                && !permanent.isContested()
+                && victimCtrl != null
+                && game.view().currentCombat().isPresent()) {
+            PlayerView ctrl = game.view().player(victimCtrl);
+            if (ctrl != null && !ctrl.isOusted()) {
+                StandardGameActions.payPool(game, ctrl, Math.min(2, ctrl.pool()));
+            }
+        }
+        // Mina Grotius (200992): whenever a vampire controlled by your predator or prey is burned, Mina gains 3 blood
         if (victimCtrl != null) {
             game.views()
                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
@@ -2333,6 +2409,19 @@ public final class VampireSpecialRules {
                             .isPresent()
                     && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                 StandardGameActions.payBlood(actor, 1);
+            }
+            // Ambrosio Luis Monçada (200070): actions directed at Monçada cost 1 additional pool
+            if (action.isDirected()
+                    && action.targetMinion()
+                            .filter(t -> t.isInPlay() && !t.isContested()
+                                    && "200070".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .isPresent()) {
+                PlayerView actingCtrl = actor.controllerId() != null
+                        ? game.view().player(actor.controllerId())
+                        : null;
+                if (actingCtrl != null && actingCtrl.pool() >= 1) {
+                    StandardGameActions.payPool(game, actingCtrl, 1);
+                }
             }
             // Keegan (201659): once each turn, unlock after successful action requiring a Gangrel
             if (!actor.isContested() && "201659".equals(actorCardId)) {
@@ -2556,6 +2645,26 @@ public final class VampireSpecialRules {
         }
         promoteMartheCombatCards(game, actingMinionId);
         promoteMartheCombatCards(game, defendingMinionId);
+        markAkramRematchIfApplicable(game, actingMinionId, defendingMinionId);
+    }
+
+    private static void markAkramRematchIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (actingMinionId == null || defendingMinionId == null
+                || !game.hasView(actingMinionId) || !game.hasView(defendingMinionId)) {
+            return;
+        }
+        View m1 = game.getView(actingMinionId);
+        View m2 = game.getView(defendingMinionId);
+        if (m1.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && m2.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+            if (!m1.isContested() && "200033".equals(m1.optionalString(Attributes.CARD_ID).orElse(null))) {
+                m1.set(VampireWave11AFactories.AKRAM_REMATCH_TARGET, m2.id());
+            }
+            if (!m2.isContested() && "200033".equals(m2.optionalString(Attributes.CARD_ID).orElse(null))) {
+                m2.set(VampireWave11AFactories.AKRAM_REMATCH_TARGET, m1.id());
+            }
+        }
     }
 
     private static void promoteMartheCombatCards(Game game, UUID minionId) {
@@ -3010,6 +3119,11 @@ public final class VampireSpecialRules {
                 && actor.id().equals(target.id())) {
             return -1;
         }
+        // Ankla Hotep (200100): rescuing Ankla from torpor costs 2 fewer blood
+        if (!target.isContested()
+                && "200100".equals(target.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return -2;
+        }
         return 0;
     }
 
@@ -3271,7 +3385,10 @@ public final class VampireSpecialRules {
                         || v.optionalId(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN).isPresent()
                         || v.optionalString(VampireWave10IFactories.RACHEL_DISCARDED_CARDS).isPresent()
                         || v.optionalBoolean(VampireWave10IFactories.YSEULT_MEL_PLAYED, false)
-                        || v.optionalBoolean(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, false))
+                        || v.optionalBoolean(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, false)
+                        || v.optionalId(VampireWave11AFactories.AKRAM_REMATCH_TARGET).isPresent()
+                        || v.optionalBoolean(VampireWave11AFactories.ALVARO_ABSTAIN_READY, false)
+                        || v.optionalBoolean(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -3301,6 +3418,9 @@ public final class VampireSpecialRules {
                     v.set(VampireWave10IFactories.RACHEL_DISCARDED_CARDS, (String) null);
                     v.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, (String) null);
                     v.set(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, (String) null);
+                    v.set(VampireWave11AFactories.AKRAM_REMATCH_TARGET, (UUID) null);
+                    v.set(VampireWave11AFactories.ALVARO_ABSTAIN_READY, (String) null);
+                    v.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, (String) null);
                 });
     }
 }
