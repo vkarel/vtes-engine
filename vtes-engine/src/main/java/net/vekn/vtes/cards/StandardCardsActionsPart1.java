@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionWave16Factories;
 import net.vekn.vtes.effects.ActionWave20Factories;
 import net.vekn.vtes.effects.EquipmentActionWave14Factories;
@@ -47,25 +46,10 @@ import static net.vekn.vtes.cards.StandardCardsActions.add;
  */
 final class StandardCardsActionsPart1 {
 
-        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-                        StandardCardsActionsPart1::registerPart1,
-                        StandardCardsActionsPart1::registerPart2,
-                        StandardCardsActionsPart1::registerPart3,
-                        StandardCardsActionsPart1::registerPart4);
-
         private StandardCardsActionsPart1() {
         }
 
-        /**
-         * Registers cards into the provided map.
-         *
-         * @param cards destination map keyed by card id
-         */
-        static void register(Map<String, Card> cards) {
-                StandardCards.runRegistrars(cards, PARTS);
-        }
-
-        private static void registerPart1(Map<String, Card> cards) {
+        static void registerPart1(Map<String, Card> cards) {
                 add(cards, ActionWave20Factories.operation419("100002"));
                 add(cards, ActionWave20Factories.abactor("100004"));
                 add(cards, CardBuilder.create("100006")
@@ -699,7 +683,7 @@ final class StandardCardsActionsPart1 {
                 add(cards, ActionCardFactories.bloodFeast("100200"));
         }
 
-        private static void registerPart2(Map<String, Card> cards) {
+        static void registerPart2(Map<String, Card> cards) {
                 add(cards, ActionCardFactories.bountyHuntAction(
                                 "100202", "Blood Hunt",
                                 vampireWithTitle(Title.JUSTICAR, Title.PRINCE),
@@ -1123,7 +1107,7 @@ final class StandardCardsActionsPart1 {
                 add(cards, ActionWave16Factories.commandTheLegion("100384"));
         }
 
-        private static void registerPart3(Map<String, Card> cards) {
+        static void registerPart3(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("100387")
                                 .name("Community Justice")
                                 .type("Action")
@@ -1836,7 +1820,7 @@ final class StandardCardsActionsPart1 {
                                                 .usable(isReadyAndUnlocked())));
         }
 
-        private static void registerPart4(Map<String, Card> cards) {
+        static void registerPart4(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("100566")
                                 .name("Divine Sign")
                                 .type("Action")

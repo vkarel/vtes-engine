@@ -3,7 +3,6 @@ package net.vekn.vtes.cards;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.Attributes;
@@ -16,21 +15,7 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsMasters {
 
-        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-                        StandardCardsMastersPart1::register,
-                        StandardCardsMastersPart2::register,
-                        StandardCardsMastersPart3::register);
-
         private StandardCardsMasters() {
-        }
-
-        /**
-         * Registers cards into the provided map.
-         *
-         * @param cards destination map keyed by card id
-         */
-        static void register(Map<String, Card> cards) {
-                StandardCards.runRegistrars(cards, PARTS);
         }
 
         static int smilingJackPaidThisTurn(View provider) {

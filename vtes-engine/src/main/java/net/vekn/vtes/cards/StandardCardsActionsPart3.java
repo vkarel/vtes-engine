@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionWave16Factories;
 import net.vekn.vtes.effects.ActionWave20Factories;
 import net.vekn.vtes.effects.EquipmentActionWave14Factories;
@@ -46,25 +45,10 @@ import static net.vekn.vtes.cards.StandardCardsActions.add;
  */
 final class StandardCardsActionsPart3 {
 
-        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-                        StandardCardsActionsPart3::registerPart9,
-                        StandardCardsActionsPart3::registerPart10,
-                        StandardCardsActionsPart3::registerPart11,
-                        StandardCardsActionsPart3::registerPart12);
-
         private StandardCardsActionsPart3() {
         }
 
-        /**
-         * Registers cards into the provided map.
-         *
-         * @param cards destination map keyed by card id
-         */
-        static void register(Map<String, Card> cards) {
-                StandardCards.runRegistrars(cards, PARTS);
-        }
-
-        private static void registerPart9(Map<String, Card> cards) {
+        static void registerPart9(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("101589")
                                 .name("Reindoctrination")
                                 .type("Action")
@@ -581,7 +565,7 @@ final class StandardCardsActionsPart3 {
                                                 .usable(isReadyAndUnlocked())));
         }
 
-        private static void registerPart10(Map<String, Card> cards) {
+        static void registerPart10(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("101759")
                                 .name("Shattering")
                                 .type("Action")
@@ -1228,7 +1212,7 @@ final class StandardCardsActionsPart3 {
                 add(cards, EquipmentActionWave14Factories.tattooSignal("101946"));
         }
 
-        private static void registerPart11(Map<String, Card> cards) {
+        static void registerPart11(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("101947")
                                 .name("Taunt the Caged Beast")
                                 .type("Action")
@@ -2021,7 +2005,7 @@ final class StandardCardsActionsPart3 {
                 add(cards, ActionWave16Factories.vaticination("102093"));
         }
 
-        private static void registerPart12(Map<String, Card> cards) {
+        static void registerPart12(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("102094")
                                 .name("Vaulderie")
                                 .type("Action")

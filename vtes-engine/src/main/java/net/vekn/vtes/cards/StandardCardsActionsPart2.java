@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionWave16Factories;
 import net.vekn.vtes.effects.ActionWave20Factories;
 import net.vekn.vtes.effects.EquipmentActionWave14Factories;
@@ -60,25 +59,10 @@ import static net.vekn.vtes.cards.StandardCardsActions.add;
  */
 final class StandardCardsActionsPart2 {
 
-        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-                        StandardCardsActionsPart2::registerPart5,
-                        StandardCardsActionsPart2::registerPart6,
-                        StandardCardsActionsPart2::registerPart7,
-                        StandardCardsActionsPart2::registerPart8);
-
         private StandardCardsActionsPart2() {
         }
 
-        /**
-         * Registers cards into the provided map.
-         *
-         * @param cards destination map keyed by card id
-         */
-        static void register(Map<String, Card> cards) {
-                StandardCards.runRegistrars(cards, PARTS);
-        }
-
-        private static void registerPart5(Map<String, Card> cards) {
+        static void registerPart5(Map<String, Card> cards) {
                 add(cards, ActionWave20Factories.fireDance("100733"));
                 add(cards, ActionWave20Factories.fireOnTheMountain("100735"));
                 add(cards, EquipmentActionWave14Factories.fleecingTheGaje("100746"));
@@ -785,7 +769,7 @@ final class StandardCardsActionsPart2 {
                                                 .usable(isReadyAndUnlocked())));
         }
 
-        private static void registerPart6(Map<String, Card> cards) {
+        static void registerPart6(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("102228")
                                 .name("Hunter's Mark")
                                 .type("Action")
@@ -1449,7 +1433,7 @@ final class StandardCardsActionsPart2 {
                                                 .usable(readyWithBlood(1))));
         }
 
-        private static void registerPart7(Map<String, Card> cards) {
+        static void registerPart7(Map<String, Card> cards) {
                 add(cards, ActionWave16Factories.markedTerritory("101170"));
 
                 add(cards, ActionWave16Factories.martialRitus("101173"));
@@ -1983,7 +1967,7 @@ final class StandardCardsActionsPart2 {
                                 .providedGameAction(StandardGameActions.burnInPlayCardAction("102358")));
         }
 
-        private static void registerPart8(Map<String, Card> cards) {
+        static void registerPart8(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("101399")
                                 .name("Phobia")
                                 .type("Action")

@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import net.vekn.vtes.effects.ActionDefinition;
@@ -62,26 +61,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsVampiresGroup6 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsVampiresGroup6::registerPart1,
-            StandardCardsVampiresGroup6::registerPart2,
-            StandardCardsVampiresGroup6::registerPart3,
-            StandardCardsVampiresGroup6::registerPart4,
-            StandardCardsVampiresGroup6::registerPart5);
-
     private StandardCardsVampiresGroup6() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201661")
                 .name("\"Coach\" Tyrone Soros (G6)")
                 .type("Vampire")
@@ -896,7 +879,7 @@ final class StandardCardsVampiresGroup6 {
                 .disciplines("ani aus dom PRO"));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201743")
                 .name("Coco Thorn (G6)")
                 .type("Vampire")
@@ -1782,7 +1765,7 @@ final class StandardCardsVampiresGroup6 {
                 .bleed(2));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200685")
                 .name("Jean Lisle (G6)")
                 .type("Vampire")
@@ -2797,7 +2780,7 @@ final class StandardCardsVampiresGroup6 {
                 .bleed(2));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201562")
                 .name("Naomi Stewart (G6)")
                 .type("Vampire")
@@ -3718,7 +3701,7 @@ final class StandardCardsVampiresGroup6 {
                         "201433", "Veejay Vinod", 2, 1, UsageLimit.ONCE_PER_ACTION)));
     }
 
-    private static void registerPart5(Map<String, Card> cards) {
+    static void registerPart5(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201777")
                 .name("Verrix, Naughty Boy (G6)")
                 .type("Vampire")

@@ -1,9 +1,7 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.AllocationArgument;
 import net.vekn.vtes.effects.EntityChoiceArgument;
@@ -32,26 +30,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsPoliticalActions {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsPoliticalActions::registerPart1,
-            StandardCardsPoliticalActions::registerPart2,
-            StandardCardsPoliticalActions::registerPart3,
-            StandardCardsPoliticalActions::registerPart4,
-            StandardCardsPoliticalActions::registerPart5);
-
     private StandardCardsPoliticalActions() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, PoliticalWave22Factories.alastor("100038"));
 
         add(cards, CardBuilder.create("100056")
@@ -327,7 +309,7 @@ final class StandardCardsPoliticalActions {
         add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100461", "Geneva", "Malkavian antitribu"));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, PoliticalCardFactories.crusade("100462", "Houston"));
         add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100463", "Istanbul", "Tzimisce"));
         add(cards, PoliticalCardFactories.crusadeWithClanUnlock("100464", "London", "Nosferatu antitribu"));
@@ -456,7 +438,7 @@ final class StandardCardsPoliticalActions {
         add(cards, PoliticalWave22Factories.jerichoFounding("101022"));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         add(cards, PoliticalWave13Factories.justicarRetribution("101031"));
 
         add(cards, PoliticalWave22Factories.kindredRestructure("101052"));
@@ -588,7 +570,7 @@ final class StandardCardsPoliticalActions {
         add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101460", "Geneva", "Ventrue"));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, PoliticalCardFactories.praxisSeizureWithClanCapacity("101461", "Glasgow", "Gangrel"));
         add(cards, PoliticalCardFactories.praxisSeizure("101462", "Houston"));
         add(cards, PoliticalCardFactories.praxisSeizureWithClanLockAndVotes("101463", "Istanbul", "Banu Haqim"));
@@ -720,7 +702,7 @@ final class StandardCardsPoliticalActions {
         add(cards, PoliticalWave22Factories.theMeddlingOfSemsith("101192"));
     }
 
-    private static void registerPart5(Map<String, Card> cards) {
+    static void registerPart5(Map<String, Card> cards) {
         add(cards, PoliticalWave13Factories.thePeaceOfKhetamon("101379"));
 
         add(cards, PoliticalWave13Factories.theSecretMustBeKept("101709"));

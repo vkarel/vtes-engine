@@ -56,16 +56,7 @@ final class StandardCardsVampiresGroup7 {
     private StandardCardsVampiresGroup7() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201663")
                 .name("Abaddon (G7)")
                 .type("Vampire")

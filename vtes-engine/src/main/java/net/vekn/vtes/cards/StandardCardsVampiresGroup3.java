@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.DamagePreventionSpec;
@@ -48,25 +47,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsVampiresGroup3 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsVampiresGroup3::registerPart1,
-            StandardCardsVampiresGroup3::registerPart2,
-            StandardCardsVampiresGroup3::registerPart3,
-            StandardCardsVampiresGroup3::registerPart4);
-
     private StandardCardsVampiresGroup3() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200012")
                 .name("Adelaide Davis (G3)")
                 .type("Vampire")
@@ -867,7 +851,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("aus dom"));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200420")
                 .name("Emerson Wilkershire III (G3)")
                 .type("Vampire")
@@ -1761,7 +1745,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("dom for"));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         // Len Konopka (201622): +1 transfer if ready at start of influence phase
         add(cards, CardBuilder.create("201622")
                 .name("Len Konopka (G3)")
@@ -2592,7 +2576,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("aus dom"));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201296")
                 .name("Skryta Zyleta (G3)")
                 .type("Vampire")

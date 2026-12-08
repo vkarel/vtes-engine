@@ -1,9 +1,7 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionResolutionEffect;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
@@ -44,26 +42,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsReactions {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsReactions::registerPart1,
-            StandardCardsReactions::registerPart2,
-            StandardCardsReactions::registerPart3,
-            StandardCardsReactions::registerPart4,
-            StandardCardsReactions::registerPart5);
-
     private StandardCardsReactions() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, ReactionWave25Factories.abandoningTheFlesh("100005"));
 
         add(cards, ModifierReactionWave11Factories.armyOfApparitions("100092"));
@@ -316,7 +298,7 @@ final class StandardCardsReactions {
         add(cards, ModifierReactionWave11Factories.eludingTheArmsOfMorpheus("100628"));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("100644")
                 .name("Enhanced Senses")
                 .type("Reaction")
@@ -584,7 +566,7 @@ final class StandardCardsReactions {
         add(cards, ReactionWave24Factories.legacyOfPower("101088"));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         add(cards, ModifierReactionFactories.legwork("101093"));
 
         add(cards, ModifierReactionWave11Factories.lostInTranslation("101126"));
@@ -1006,7 +988,7 @@ final class StandardCardsReactions {
         add(cards, ReactionWave24Factories.rewindTime("101633"));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, CardBuilder.create("101651")
                 .name("Rooftop Shadow")
                 .type("Reaction")
@@ -1322,7 +1304,7 @@ final class StandardCardsReactions {
         add(cards, ReactionWave24Factories.undyingThirst("102069"));
     }
 
-    private static void registerPart5(Map<String, Card> cards) {
+    static void registerPart5(Map<String, Card> cards) {
         add(cards, ModifierReactionWave18Factories.unseenHibernation("102081"));
 
         add(cards, ModifierReactionWave11Factories.veilOfSilence("102096"));

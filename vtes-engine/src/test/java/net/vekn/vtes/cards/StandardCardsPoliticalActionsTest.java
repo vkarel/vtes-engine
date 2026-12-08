@@ -152,10 +152,10 @@ class StandardCardsPoliticalActionsTest {
     @Test
     void shouldConfigureAll178PoliticalActionCardsAsUndirectedPoliticalActionsWithReferendumDefs() {
         Setup s = createSetup();
-        java.util.Map<String, Card> politicalMap = new java.util.LinkedHashMap<>();
-        StandardCardsPoliticalActions.register(politicalMap);
-        List<Card> politicalCards = List.copyOf(politicalMap.values());
         Cards allStdCards = StandardCards.create();
+        List<Card> politicalCards = allStdCards.all().stream()
+                .filter(c -> "Political Action".equals(c.get(Card.TYPE)))
+                .toList();
         GameActionDefinitions stdGaDefs = StandardGameActions.create(allStdCards);
         ActionDefinitions stdActionDefs = StandardGameActions.actionDefinitions(allStdCards);
         ReferendumDefinitions stdRefDefs = StandardGameActions.referendumDefinitions(allStdCards);

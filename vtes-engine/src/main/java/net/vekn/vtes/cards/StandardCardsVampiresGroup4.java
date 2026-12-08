@@ -1,9 +1,7 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
@@ -42,27 +40,10 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
  */
 final class StandardCardsVampiresGroup4 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsVampiresGroup4::registerPart1,
-            StandardCardsVampiresGroup4::registerPart2,
-            StandardCardsVampiresGroup4::registerPart3,
-            StandardCardsVampiresGroup4::registerPart4,
-            StandardCardsVampiresGroup4::registerPart5,
-            StandardCardsVampiresGroup4::registerPart6);
-
     private StandardCardsVampiresGroup4() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200002")
                 .name("Aaron Bathurst (G4)")
                 .type("Vampire")
@@ -735,7 +716,7 @@ final class StandardCardsVampiresGroup4 {
                 .disciplines("obf pro ser"));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200269")
                 .name("Chaundice (G4)")
                 .type("Vampire")
@@ -1433,7 +1414,7 @@ final class StandardCardsVampiresGroup4 {
                 .disciplines("obt CEL DOM NEC POT"));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200546")
                 .name("Guillermo Arsuaga (G4)")
                 .type("Vampire")
@@ -2204,7 +2185,7 @@ final class StandardCardsVampiresGroup4 {
                 .disciplines("ani pot CHI DEM FOR"));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200787")
                 .name("Klaus Konrecht (G4)")
                 .type("Vampire")
@@ -2885,7 +2866,7 @@ final class StandardCardsVampiresGroup4 {
                 .disciplines("vic CEL NEC OBF PRO"));
     }
 
-    private static void registerPart5(Map<String, Card> cards) {
+    static void registerPart5(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201019")
                 .name("Muhandis (G4)")
                 .type("Vampire")
@@ -3609,7 +3590,7 @@ final class StandardCardsVampiresGroup4 {
                 .sterile());
     }
 
-    private static void registerPart6(Map<String, Card> cards) {
+    static void registerPart6(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201221")
                 .name("Sahira Siraj (G4)")
                 .type("Vampire")

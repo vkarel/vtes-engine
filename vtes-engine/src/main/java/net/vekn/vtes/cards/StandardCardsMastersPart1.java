@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionDefinition;
@@ -53,25 +52,10 @@ import static net.vekn.vtes.cards.StandardCardsMasters.add;
  */
 final class StandardCardsMastersPart1 {
 
-        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-                        StandardCardsMastersPart1::registerPart1,
-                        StandardCardsMastersPart1::registerPart2,
-                        StandardCardsMastersPart1::registerPart3,
-                        StandardCardsMastersPart1::registerPart4);
-
         private StandardCardsMastersPart1() {
         }
 
-        /**
-         * Registers cards into the provided map.
-         *
-         * @param cards destination map keyed by card id
-         */
-        static void register(Map<String, Card> cards) {
-                StandardCards.runRegistrars(cards, PARTS);
-        }
-
-        private static void registerPart1(Map<String, Card> cards) {
+        static void registerPart1(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("100009")
                                 .name("Abombwe")
                                 .type("Master")
@@ -899,7 +883,7 @@ final class StandardCardsMastersPart1 {
                                                 })));
         }
 
-        private static void registerPart2(Map<String, Card> cards) {
+        static void registerPart2(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("100178")
                                 .name("Bleeding the Vine")
                                 .type("Master")
@@ -1507,7 +1491,7 @@ final class StandardCardsMastersPart1 {
                                 .gameAction(StandardGameActions.disciplineMaster("chi")));
         }
 
-        private static void registerPart3(Map<String, Card> cards) {
+        static void registerPart3(Map<String, Card> cards) {
                 add(cards, MasterWave12Factories.churchOfTheOrderOfStBlaise("100347"));
 
                 add(cards, CardBuilder.create("100351")
@@ -2076,7 +2060,7 @@ final class StandardCardsMastersPart1 {
                                                                 }))));
         }
 
-        private static void registerPart4(Map<String, Card> cards) {
+        static void registerPart4(Map<String, Card> cards) {
                 add(cards, MasterWave17Factories.dropPointNetwork("100590"));
 
                 add(cards, CardBuilder.create("100594")

@@ -1,8 +1,6 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.effects.VampireWave8AFactories;
@@ -16,23 +14,10 @@ import net.vekn.vtes.views.Attributes;
  */
 final class StandardCardsVampiresGroup1 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsVampiresGroup1::registerPart1,
-            StandardCardsVampiresGroup1::registerPart2);
-
     private StandardCardsVampiresGroup1() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200016")
                 .name("Adrianne (G1)")
                 .type("Vampire")
@@ -743,7 +728,7 @@ final class StandardCardsVampiresGroup1 {
                 .bleed(2));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200924")
                 .name("Mariana Gilbert (G1)")
                 .type("Vampire")

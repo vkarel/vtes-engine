@@ -10,16 +10,7 @@ final class StandardCardsImbued {
     private StandardCardsImbued() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        registerPart1(cards);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200102")
                 .name("Anna \"Dictatrix11\" Suljic (G4)")
                 .type("Imbued")

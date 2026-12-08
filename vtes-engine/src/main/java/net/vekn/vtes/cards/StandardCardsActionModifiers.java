@@ -1,10 +1,8 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
@@ -57,28 +55,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsActionModifiers {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsActionModifiers::registerPart1,
-            StandardCardsActionModifiers::registerPart2,
-            StandardCardsActionModifiers::registerPart3,
-            StandardCardsActionModifiers::registerPart4,
-            StandardCardsActionModifiers::registerPart5,
-            StandardCardsActionModifiers::registerPart6,
-            StandardCardsActionModifiers::registerPart7);
-
     private StandardCardsActionModifiers() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("102308")
                 .name("Absolute Tyranny")
                 .type("Action Modifier / Reaction")
@@ -609,7 +589,7 @@ final class StandardCardsActionModifiers {
                         .usable(isReady())));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("102288")
                 .name("Consign to Oblivion")
                 .type("Action Modifier")
@@ -1100,7 +1080,7 @@ final class StandardCardsActionModifiers {
                         .usable(allOf(isReady(), inActionState(ActionState.BLOCK_ATTEMPT), hasBlockingMinion()))));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         add(cards, CardBuilder.create("100761")
                 .name("Forced March")
                 .type("Action Modifier")
@@ -1706,7 +1686,7 @@ final class StandardCardsActionModifiers {
                         .usable(isReady())));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, CardBuilder.create("101122")
                 .name("Loose Cannon")
                 .type("Action Modifier")
@@ -2235,7 +2215,7 @@ final class StandardCardsActionModifiers {
                         .usable(isReady())));
     }
 
-    private static void registerPart5(Map<String, Card> cards) {
+    static void registerPart5(Map<String, Card> cards) {
         add(cards, CardBuilder.create("101397")
                 .name("Phantom Speaker")
                 .type("Action Modifier")
@@ -2765,7 +2745,7 @@ final class StandardCardsActionModifiers {
                         .usable(isReady())));
     }
 
-    private static void registerPart6(Map<String, Card> cards) {
+    static void registerPart6(Map<String, Card> cards) {
         add(cards, CardBuilder.create("101774")
                 .name("Shroud of Absence")
                 .type("Action Modifier")
@@ -3328,7 +3308,7 @@ final class StandardCardsActionModifiers {
                         .usable(allOf(isReady(), isBleedAction()))));
     }
 
-    private static void registerPart7(Map<String, Card> cards) {
+    static void registerPart7(Map<String, Card> cards) {
         add(cards, ModifierReactionWave25Factories.touchOfClarity("101998"));
 
         add(cards, CardBuilder.create("102011")

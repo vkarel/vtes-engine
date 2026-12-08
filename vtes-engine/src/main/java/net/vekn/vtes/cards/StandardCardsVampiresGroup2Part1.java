@@ -3,7 +3,6 @@ package net.vekn.vtes.cards;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
@@ -30,24 +29,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsVampiresGroup2Part1 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsVampiresGroup2Part1::registerPart1,
-            StandardCardsVampiresGroup2Part1::registerPart2,
-            StandardCardsVampiresGroup2Part1::registerPart3);
-
     private StandardCardsVampiresGroup2Part1() {
     }
 
-    /**
-     * Registers parts 1-3 of Group 2 vampire crypt cards into {@code cards}.
-     *
-     * @param cards destination map keyed by card ID
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200001")
                 .name("Aabbt Kindred (G2)")
                 .type("Vampire")
@@ -816,7 +801,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("ani obf pot"));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200281")
                 .name("Claven (G2)")
                 .type("Vampire")
@@ -1576,7 +1561,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .strength(2));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200566")
                 .name("Hannibal (G2 ADV)")
                 .type("Vampire")

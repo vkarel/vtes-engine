@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
@@ -45,26 +44,10 @@ import static net.vekn.vtes.cards.StandardCardsMasters.add;
  */
 final class StandardCardsMastersPart3 {
 
-        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-                        StandardCardsMastersPart3::registerPart10,
-                        StandardCardsMastersPart3::registerPart11,
-                        StandardCardsMastersPart3::registerPart12,
-                        StandardCardsMastersPart3::registerPart13,
-                        StandardCardsMastersPart3::registerPart14);
-
         private StandardCardsMastersPart3() {
         }
 
-        /**
-         * Registers cards into the provided map.
-         *
-         * @param cards destination map keyed by card id
-         */
-        static void register(Map<String, Card> cards) {
-                StandardCards.runRegistrars(cards, PARTS);
-        }
-
-        private static void registerPart10(Map<String, Card> cards) {
+        static void registerPart10(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("101711")
                                 .name("Secure Haven")
                                 .type("Master")
@@ -557,7 +540,7 @@ final class StandardCardsMastersPart3 {
                                                                                                 Title.JUSTICAR)))))));
         }
 
-        private static void registerPart11(Map<String, Card> cards) {
+        static void registerPart11(Map<String, Card> cards) {
                 add(cards, MasterWave17Factories.tendTheFlock("101956"));
 
                 add(cards, CardBuilder.create("101958")
@@ -1023,7 +1006,7 @@ final class StandardCardsMastersPart3 {
                                 "101373", "The Path of Typhon", "Ministry", "ser", false));
         }
 
-        private static void registerPart12(Map<String, Card> cards) {
+        static void registerPart12(Map<String, Card> cards) {
                 add(cards, MasterCardFactories.pathCostReductionMaster(
                                 "101370", "The Path of the Feral Heart", "Gangrel antitribu", "pro", false));
 
@@ -1430,7 +1413,7 @@ final class StandardCardsMastersPart3 {
                                                 true)));
         }
 
-        private static void registerPart13(Map<String, Card> cards) {
+        static void registerPart13(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("102052")
                                 .name("Two Wrongs")
                                 .type("Master")
@@ -2253,7 +2236,7 @@ final class StandardCardsMastersPart3 {
                                                 .masterOutOfTurn()));
         }
 
-        private static void registerPart14(Map<String, Card> cards) {
+        static void registerPart14(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("102199")
                                 .name("Yawp Court")
                                 .type("Master")

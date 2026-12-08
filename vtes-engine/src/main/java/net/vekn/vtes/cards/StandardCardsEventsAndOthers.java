@@ -1,10 +1,8 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
@@ -30,23 +28,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsEventsAndOthers {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsEventsAndOthers::registerPart1,
-            StandardCardsEventsAndOthers::registerPart2);
-
     private StandardCardsEventsAndOthers() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("100007")
                 .name("Abjure")
                 .type("Power")
@@ -440,7 +425,7 @@ final class StandardCardsEventsAndOthers {
                         .usable(canPayConviction(2))));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("101886")
                 .name("Strike with Conviction")
                 .type("Conviction")

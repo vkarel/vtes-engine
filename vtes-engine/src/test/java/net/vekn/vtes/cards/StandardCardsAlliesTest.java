@@ -1,8 +1,6 @@
 package net.vekn.vtes.cards;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -114,23 +112,15 @@ class StandardCardsAlliesTest {
     }
 
     private static List<Card> allAllies() {
-        Map<String, Card> raw = new HashMap<>();
-        StandardCardsAlliesAndRetainers.register(raw);
-        return raw.values().stream()
+        return StandardCards.create().all().stream()
                 .filter(Card::isAlly)
                 .toList();
     }
 
     private static List<Card> allVampires() {
-        Map<String, Card> raw = new HashMap<>();
-        StandardCardsVampiresGroup1.register(raw);
-        StandardCardsVampiresGroup2.register(raw);
-        StandardCardsVampiresGroup3.register(raw);
-        StandardCardsVampiresGroup4.register(raw);
-        StandardCardsVampiresGroup5.register(raw);
-        StandardCardsVampiresGroup6.register(raw);
-        StandardCardsVampiresGroup7.register(raw);
-        return List.copyOf(raw.values());
+        return StandardCards.create().all().stream()
+                .filter(Card::isVampire)
+                .toList();
     }
 
     private static String findVampireId(Predicate<Card> filter) {

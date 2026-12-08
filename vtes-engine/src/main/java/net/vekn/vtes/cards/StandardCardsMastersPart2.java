@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
@@ -42,26 +41,10 @@ import static net.vekn.vtes.cards.StandardCardsMasters.add;
  */
 final class StandardCardsMastersPart2 {
 
-        private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-                        StandardCardsMastersPart2::registerPart5,
-                        StandardCardsMastersPart2::registerPart6,
-                        StandardCardsMastersPart2::registerPart7,
-                        StandardCardsMastersPart2::registerPart8,
-                        StandardCardsMastersPart2::registerPart9);
-
         private StandardCardsMastersPart2() {
         }
 
-        /**
-         * Registers cards into the provided map.
-         *
-         * @param cards destination map keyed by card id
-         */
-        static void register(Map<String, Card> cards) {
-                StandardCards.runRegistrars(cards, PARTS);
-        }
-
-        private static void registerPart5(Map<String, Card> cards) {
+        static void registerPart5(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("100800")
                                 .name("Game of Malkav")
                                 .type("Master")
@@ -636,7 +619,7 @@ final class StandardCardsMastersPart2 {
                 add(cards, MasterWave21Factories.inbaseDiscotekFrankfurt("100968"));
         }
 
-        private static void registerPart6(Map<String, Card> cards) {
+        static void registerPart6(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("100969")
                                 .name("Inceptor")
                                 .type("Master")
@@ -880,7 +863,7 @@ final class StandardCardsMastersPart2 {
                                                 .usable(controlsReadyClan("Harbinger of Skulls"))));
         }
 
-        private static void registerPart7(Map<String, Card> cards) {
+        static void registerPart7(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("101139")
                                 .name("Madness Network")
                                 .type("Master")
@@ -1262,7 +1245,7 @@ final class StandardCardsMastersPart2 {
                                 .gameAction(StandardGameActions.disciplineMaster("obf")));
         }
 
-        private static void registerPart8(Map<String, Card> cards) {
+        static void registerPart8(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("102277")
                                 .name("Oblivion")
                                 .type("Master")
@@ -1913,7 +1896,7 @@ final class StandardCardsMastersPart2 {
                                                                                 .equals(subject.controllerId()))));
         }
 
-        private static void registerPart9(Map<String, Card> cards) {
+        static void registerPart9(Map<String, Card> cards) {
                 add(cards, CardBuilder.create("102301")
                                 .name("Powerbase: Munich")
                                 .type("Master")

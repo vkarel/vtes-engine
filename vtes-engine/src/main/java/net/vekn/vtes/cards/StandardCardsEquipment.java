@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.EquipmentActionWave14Factories;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
@@ -55,26 +54,10 @@ final class StandardCardsEquipment {
             "102373", "100850", "100959", "101209", "101771",
             "101938", "101939", "101940", "101941", "101942");
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsEquipment::registerPart1,
-            StandardCardsEquipment::registerPart2,
-            StandardCardsEquipment::registerPart3,
-            StandardCardsEquipment::registerPart4,
-            StandardCardsEquipment::registerPart5);
-
     private StandardCardsEquipment() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("100001")
                 .name(".44 Magnum")
                 .type("Equipment")
@@ -455,7 +438,7 @@ final class StandardCardsEquipment {
                         .usable(readyWithPool(1))));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, EquipmentActionWave14Factories.dartmoorEngland("100499"));
 
         add(cards, EquipmentActionWave14Factories.deerRifle("100516"));
@@ -946,7 +929,7 @@ final class StandardCardsEquipment {
                         .usable(readyWithPool(1))));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         add(cards, CardBuilder.create("101040")
                 .name("Kevlar Vest")
                 .type("Equipment")
@@ -1445,7 +1428,7 @@ final class StandardCardsEquipment {
                         .usable(readyWithBlood(2))));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, EquipmentCardFactories.rangedWeapon(
                 "101682", "Saturday-Night Special", 1, 1, DamageType.NORMAL, true, false, false, 1));
 
@@ -2011,7 +1994,7 @@ final class StandardCardsEquipment {
                 "102179", "White Phosphorus Grenade", 1, 2, DamageType.AGGRAVATED, 1, DamageType.AGGRAVATED));
     }
 
-    private static void registerPart5(Map<String, Card> cards) {
+    static void registerPart5(Map<String, Card> cards) {
         add(cards, CardBuilder.create("102184")
                 .name("Winchester Mansion")
                 .type("Equipment")

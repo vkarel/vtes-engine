@@ -3,7 +3,6 @@ package net.vekn.vtes.cards;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
@@ -24,24 +23,10 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class StandardCardsVampiresGroup2Part2 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsVampiresGroup2Part2::registerPart4,
-            StandardCardsVampiresGroup2Part2::registerPart5,
-            StandardCardsVampiresGroup2Part2::registerPart6);
-
     private StandardCardsVampiresGroup2Part2() {
     }
 
-    /**
-     * Registers parts 4-6 of Group 2 vampire crypt cards into {@code cards}.
-     *
-     * @param cards destination map keyed by card ID
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200791")
                 .name("Korah (G2)")
                 .type("Vampire")
@@ -727,7 +712,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("ani obf"));
     }
 
-    private static void registerPart5(Map<String, Card> cards) {
+    static void registerPart5(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201094")
                 .name("Pariah (G2)")
                 .type("Vampire")
@@ -1470,7 +1455,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .scarce());
     }
 
-    private static void registerPart6(Map<String, Card> cards) {
+    static void registerPart6(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201337")
                 .name("Talley, The Hound (G2)")
                 .type("Vampire")

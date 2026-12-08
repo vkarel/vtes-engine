@@ -1,9 +1,7 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
@@ -56,25 +54,10 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
  */
 final class StandardCardsVampiresGroup5 {
 
-    private static final List<Consumer<Map<String, Card>>> PARTS = List.of(
-            StandardCardsVampiresGroup5::registerPart1,
-            StandardCardsVampiresGroup5::registerPart2,
-            StandardCardsVampiresGroup5::registerPart3,
-            StandardCardsVampiresGroup5::registerPart4);
-
     private StandardCardsVampiresGroup5() {
     }
 
-    /**
-     * Registers cards into the provided map.
-     *
-     * @param cards destination map keyed by card id
-     */
-    static void register(Map<String, Card> cards) {
-        StandardCards.runRegistrars(cards, PARTS);
-    }
-
-    private static void registerPart1(Map<String, Card> cards) {
+    static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200005")
                 .name("Abdelsobek (G5)")
                 .type("Vampire")
@@ -881,7 +864,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("dom pre"));
     }
 
-    private static void registerPart2(Map<String, Card> cards) {
+    static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200389")
                 .name("Drozodny (G5)")
                 .type("Vampire")
@@ -1646,7 +1629,7 @@ final class StandardCardsVampiresGroup5 {
                 .disciplines("aus cel pre POT"));
     }
 
-    private static void registerPart3(Map<String, Card> cards) {
+    static void registerPart3(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200956")
                 .name("Matasuntha (G5)")
                 .type("Vampire")
@@ -2419,7 +2402,7 @@ final class StandardCardsVampiresGroup5 {
                 .slave("Malkavian antitribu"));
     }
 
-    private static void registerPart4(Map<String, Card> cards) {
+    static void registerPart4(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201398")
                 .name("Tyler McGill (G5)")
                 .type("Vampire")
