@@ -139,6 +139,21 @@ final class VampireActionRules {
         if ("200094".equals(cardId) && isEmployRetainerAction(game, actionView)) {
             return Optional.of("Angelo cannot have or use retainers");
         }
+        // Beast, The Leatherface of Detroit (200179): cannot play action cards; cannot have or use equipment or retainers
+        if ("200179".equals(cardId)) {
+            if (isEmployRetainerAction(game, actionView)
+                    || actionView.actionKind() == ActionKind.EQUIP
+                    || actionView.sourceCard().flatMap(View::optionalCard)
+                            .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                            .orElse(false)) {
+                return Optional.of("Beast cannot have or use equipment or retainers");
+            }
+            if (actionView.sourceCard().flatMap(View::optionalCard)
+                    .map(c -> "Action".equalsIgnoreCase(c.get(Card.TYPE)))
+                    .orElse(false)) {
+                return Optional.of("Beast cannot play action cards");
+            }
+        }
         return Optional.empty();
     }
 
@@ -402,6 +417,33 @@ final class VampireActionRules {
         }
         // Virstania, The Great Mother (201454): non-slave Gargoyle bleed action gets +1 bleed
         if (VampireWave10GFactories.VIRSTANIA_GARGOYLE_BLEED.equals(action.actionDefinitionId())) {
+            delta += 1;
+        }
+        // Céleste, The Voice of a Secret (200258): +1 bleed against Methuselahs who control a ready Toreador
+        if ("200258".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Toreador").test(game, v))) {
+            delta += 1;
+        }
+        // Constanza Vinti (200289): +2 bleed when bleeding a Methuselah who controls a ready Ventrue
+        if ("200289".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Ventrue").test(game, v))) {
+            delta += 2;
+        }
+        // Cornelius Ottavio (200291): +1 additional bleed when bleeding a Methuselah who controls a ready non-Camarilla vampire
+        if ("200291".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA)) {
             delta += 1;
         }
         return delta;
@@ -800,6 +842,8 @@ final class VampireActionRules {
             // Teresita, The Godmother (201354): +1 intercept against Camarilla vampires
             case "201354" -> (actor != null && CardRequirements.isVampire().test(game, actor)
                     && CardRequirements.hasSect(Sect.CAMARILLA).test(game, actor)) ? 1 : 0;
+            // Céleste (200258) & Christine Boscacci (200273): -1 intercept during bleed actions
+            case "200258", "200273" -> action.definition().actionKind() == ActionKind.BLEED ? -1 : 0;
             default -> 0;
         };
     }
@@ -858,6 +902,12 @@ final class VampireActionRules {
         if (!candidateBlocker.isContested()) {
             String candCardId = candidateBlocker.optionalString(Attributes.CARD_ID).orElse(null);
             if ("201385".equals(candCardId) || "200070".equals(candCardId)) {
+                return true;
+            }
+            // Calebros, The Martyr (200235): cannot block the action to steal his Prince of New York title
+            if ("200235".equals(candCardId)
+                    && action != null
+                    && VampireWave11BFactories.CALEBROS_STEAL_TITLE_ACTION.equals(action.actionDefinitionId())) {
                 return true;
             }
             // Allonzo Montoya (200057): cannot block undirected actions

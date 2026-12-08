@@ -12,6 +12,7 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
 import net.vekn.vtes.effects.VampireWave11AFactories;
+import net.vekn.vtes.effects.VampireWave11BFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
@@ -405,6 +406,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("cel obf qui")
                 .bloodCursed());
 
+        // Arika (200135): prey's unlock phase taxes prey's locations (1 pool or burn) via VampireLifecycleRules; +2 bleed
         add(cards, CardBuilder.create("200135")
                 .name("Arika (G2)")
                 .type("Vampire")
@@ -466,6 +468,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .title(Title.CARDINAL)
                 .disciplines("pre AUS DOM OBT THA"));
 
+        // Aziz, Dammar of Istanbul (200155): status counter on opposing vampire burned in combat; +1 vote per counter (via VampireLifecycleRules/VampireReferendumRules)
         add(cards, CardBuilder.create("200155")
                 .name("Aziz, Dammar of Istanbul (G2)")
                 .type("Vampire")
@@ -488,6 +491,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("cel dom qui OBF")
                 .bloodCursed());
 
+        // Bajazet al-Nasir (200162): once/combat burn 1 blood for aggravated hand strikes this round
         add(cards, CardBuilder.create("200162")
                 .name("Bajazet al-Nasir (G2)")
                 .type("Vampire")
@@ -496,8 +500,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("cel for pre OBF QUI")
-                .bloodCursed());
+                .bloodCursed()
+                .providedGameAction(VampireWave11BFactories.bajazetAggHandStrike()));
 
+        // Barry (200170): +1 strength vs ally or younger vampire (via VampireCombatRules); Sterile
         add(cards, CardBuilder.create("200170")
                 .name("Barry (G2)")
                 .type("Vampire")
@@ -508,6 +514,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("ani for pot san vic")
                 .sterile());
 
+        // Bartholomew (200172): if unlocked at start of controller's turn, +1 pool (via VampireLifecycleRules)
         add(cards, CardBuilder.create("200172")
                 .name("Bartholomew (G2)")
                 .type("Vampire")
@@ -517,6 +524,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("dom obt AUS MYT NEC"));
 
+        // Basil (200173): older vampires get +1 strength in combat with Basil (via VampireCombatRules)
         add(cards, CardBuilder.create("200173")
                 .name("Basil (G2)")
                 .type("Vampire")
@@ -526,6 +534,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("obf"));
 
+        // Beast, The Leatherface of Detroit (200179): cannot play action cards or have equipment/retainers (via VampireActionRules); D enter combat with any other Methuselah's minion
         add(cards, CardBuilder.create("200179")
                 .name("Beast, The Leatherface of Detroit (G2)")
                 .type("Vampire")
@@ -534,7 +543,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("ani cel OBF POT")
-                .strength(2));
+                .strength(2)
+                .gameAction(VampireWave11BFactories.beastEnterCombatAny()));
 
         add(cards, CardBuilder.create("200198")
                 .name("Billy (G2)")
@@ -545,6 +555,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("dom for AUS"));
 
+        // Bindusara, Historian of the Kindred (200199): search library for Arcane Library / Elder Library / Fragment of the Book of Nod
         add(cards, CardBuilder.create("200199")
                 .name("Bindusara, Historian of the Kindred (G2)")
                 .type("Vampire")
@@ -553,7 +564,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.CAMARILLA)
                 .disciplines("tha AUS DOM FOR PRE")
-                .bleed(2));
+                .bleed(2)
+                .gameAction(VampireWave11BFactories.bindusaraSearchLibraryMaster()));
 
         add(cards, CardBuilder.create("200205")
                 .name("Blaise (G2)")
@@ -565,6 +577,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("obf vic ANI CEL")
                 .strength(2));
 
+        // Blanche Hill (200206): once/turn unlock after successfully hunting; Scarce
         add(cards, CardBuilder.create("200206")
                 .name("Blanche Hill (G2)")
                 .type("Vampire")
@@ -573,8 +586,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus FOR OBE")
-                .scarce());
+                .scarce()
+                .providedGameAction(VampireWave11BFactories.blancheHuntUnlock()));
 
+        // Blythe Candeleria (200210): -1 strength vs Malkavian (via VampireCombatRules)
         add(cards, CardBuilder.create("200210")
                 .name("Blythe Candeleria (G2)")
                 .type("Vampire")
@@ -602,6 +617,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("for CEL PRE"));
 
+        // Bronwen (200220): once/combat strike: dodge
         add(cards, CardBuilder.create("200220")
                 .name("Bronwen (G2)")
                 .type("Vampire")
@@ -610,7 +626,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("dom obt CEL POT PRE"));
+                .disciplines("dom obt CEL POT PRE")
+                .combatEffect(VampireWave11BFactories.bronwenDodgeCombatEffect()));
 
         add(cards, CardBuilder.create("200221")
                 .name("Brooke (G2)")
@@ -640,6 +657,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("aus dom nec MYT"));
 
+        // Cailean (200232): before range, set range for the round and skip Determine Range
         add(cards, CardBuilder.create("200232")
                 .name("Cailean (G2)")
                 .type("Vampire")
@@ -649,7 +667,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .title(Title.ARCHBISHOP)
                 .city("Detroit")
-                .disciplines("dom ANI OBF POT PRE"));
+                .disciplines("dom ANI OBF POT PRE")
+                .providedGameAction(VampireWave11BFactories.caileanSetRange()));
 
         add(cards, CardBuilder.create("200233")
                 .name("Caitlin (G2)")
@@ -672,6 +691,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("cel ANI OBF POT")
                 .strength(2));
 
+        // Calebros, The Martyr (200235): older Camarilla vampire controlled by another Methuselah may steal Prince of New York title (unblockable by Calebros)
         add(cards, CardBuilder.create("200235")
                 .name("Calebros, The Martyr (G2)")
                 .type("Vampire")
@@ -681,7 +701,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRINCE)
                 .city("New York")
-                .disciplines("obf pot ANI"));
+                .disciplines("obf pot ANI")
+                .providedGameAction(VampireWave11BFactories.calebrosStealPrinceTitle()));
 
         add(cards, CardBuilder.create("200236")
                 .name("Caliban (G2)")
@@ -701,6 +722,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("dom pot"));
 
+        // Carlotta Giovanni (200245): +1 stealth action costing 1 blood to exchange 1 card in hand for 1 library card in ash heap
         add(cards, CardBuilder.create("200245")
                 .name("Carlotta Giovanni (G2)")
                 .type("Vampire")
@@ -708,7 +730,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("dom obf NEC POT"));
+                .disciplines("dom obf NEC POT")
+                .gameAction(VampireWave11BFactories.carlottaExchangeHandAsh()));
 
         add(cards, CardBuilder.create("200251")
                 .name("Carter (G2)")
@@ -758,6 +781,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("DOM POT"));
 
+        // Christanius Lionel, The Mad Chronicler (200272): +1 hand size while ready (via VampireLifecycleRules)
         add(cards, CardBuilder.create("200272")
                 .name("Christanius Lionel, The Mad Chronicler (G2)")
                 .type("Vampire")
@@ -767,6 +791,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("pot ANI OBF"));
 
+        // Christine Boscacci (200273): -1 intercept during bleed actions (via VampireActionRules)
         add(cards, CardBuilder.create("200273")
                 .name("Christine Boscacci (G2)")
                 .type("Vampire")
@@ -776,6 +801,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("dom vic"));
 
+        // Cicatriz (200275): +1 discard phase action while ready (via VampireLifecycleRules)
         add(cards, CardBuilder.create("200275")
                 .name("Cicatriz (G2)")
                 .type("Vampire")
@@ -797,6 +823,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("aus dem obf"));
 
+        // Constanza Vinti (200289): +2 bleed vs controller of ready Ventrue (via VampireActionRules)
         add(cards, CardBuilder.create("200289")
                 .name("Constanza Vinti (G2)")
                 .type("Vampire")
@@ -818,6 +845,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("ani AUS VIC")
                 .strength(2));
 
+        // Cornelius Ottavio (200291): +1 bleed; +1 additional bleed vs controller of ready non-Camarilla vampire (via VampireActionRules)
         add(cards, CardBuilder.create("200291")
                 .name("Cornelius Ottavio (G2)")
                 .type("Vampire")
@@ -856,6 +884,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("ani for pre SPI")
                 .sterile());
 
+        // Céleste, The Voice of a Secret (200258): +1 bleed vs controller of ready Toreador; -1 intercept during bleed actions (via VampireActionRules)
         add(cards, CardBuilder.create("200258")
                 .name("C\u00e9leste, The Voice of a Secret (G2)")
                 .type("Vampire")

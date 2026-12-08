@@ -545,6 +545,16 @@ final class VampireLifecycleRules {
                 StandardGameActions.payPool(game, ctrl, Math.min(2, ctrl.pool()));
             }
         }
+        // Aziz, Dammar of Istanbul (200155): +1 status counter after opposing vampire burned in combat
+        game.view().currentCombat()
+                .filter(c -> c.isCombatant(permanent.id()))
+                .map(c -> c.opposingMinionId(permanent.id()))
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(opp -> opp.isInPlay() && !opp.isContested()
+                        && "200155".equals(opp.optionalString(Attributes.CARD_ID).orElse(null)))
+                .ifPresent(aziz -> aziz.set(VampireWave11BFactories.AZIZ_STATUS_COUNTERS,
+                        aziz.optionalInteger(VampireWave11BFactories.AZIZ_STATUS_COUNTERS, 0) + 1));
         // Mina Grotius (200992): whenever a vampire controlled by your predator or prey is burned, Mina gains 3 blood
         if (victimCtrl != null) {
             game.views()
@@ -620,7 +630,8 @@ final class VampireLifecycleRules {
                             || "200270".equals(cardId)
                             || "201410".equals(cardId)
                             || "200560".equals(cardId)
-                            || "200434".equals(cardId);
+                            || "200434".equals(cardId)
+                            || "200272".equals(cardId);
                 })
                 .count();
         // Beckett (ADV) (200184): while ready, +X hand size where X = number of Gehenna cards in play
@@ -705,6 +716,10 @@ final class VampireLifecycleRules {
         // Azrael (200156): may move 1 of the blood he gained from a hunt to another controlled vampire
         if ("200156".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
             actor.set(Attributes.AZRAEL_HUNT_REDIRECT_READY, true);
+        }
+        // Blanche Hill (200206): once each turn, can unlock after successfully hunting
+        if ("200206".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+            actor.set(VampireWave11BFactories.BLANCHE_UNLOCK_READY, true);
         }
         // The Ankou (200101): if any vampire successfully hunts while ready and unlocked, can burn it this turn
         if (game != null && CardRequirements.isVampire().test(game, actor)) {
@@ -958,6 +973,37 @@ final class VampireLifecycleRules {
                         }
                     }
                 });
+        // Bartholomew (200172): if unlocked and ready at start of controller's turn, gain 1 pool
+        activePlayer.controlledPermanents().stream()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
+                .filter(v -> "200172".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .forEach(b -> activePlayer.set(Attributes.POOL, activePlayer.pool() + 1));
+        // Arika (200135): if predator controls a ready Arika, active player pays 1 pool or burns each location
+        PlayerView predator = activePlayer.predator();
+        if (predator != null && !predator.isOusted() && !predator.id().equals(activePlayer.id())) {
+            boolean predHasArika = game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && predator.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && "200135".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (predHasArika) {
+                activePlayer.controlledPermanents().stream()
+                        .filter(View::isInPlay)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> v.optionalCard().map(Card::isLocation).orElse(false))
+                        .toList()
+                        .forEach(loc -> {
+                            boolean preferBurn = loc.optionalBoolean(VampireWave11BFactories.ARIKA_PREFER_BURN, false);
+                            if (preferBurn || activePlayer.pool() < 1) {
+                                loc.burn(Region.ASH_HEAP);
+                            } else {
+                                StandardGameActions.payPool(game, activePlayer, 1);
+                            }
+                        });
+            }
+        }
     }
 
     /**
@@ -979,7 +1025,7 @@ final class VampireLifecycleRules {
                 .filter(v -> activePlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> {
                     String cardId = v.optionalString(Attributes.CARD_ID).orElse(null);
-                    return "201404".equals(cardId) || "201410".equals(cardId);
+                    return "201404".equals(cardId) || "201410".equals(cardId) || "200275".equals(cardId);
                 })
                 .count();
     }
@@ -1041,7 +1087,8 @@ final class VampireLifecycleRules {
                         || v.optionalBoolean(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, false)
                         || v.optionalId(VampireWave11AFactories.AKRAM_REMATCH_TARGET).isPresent()
                         || v.optionalBoolean(VampireWave11AFactories.ALVARO_ABSTAIN_READY, false)
-                        || v.optionalBoolean(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, false))
+                        || v.optionalBoolean(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, false)
+                        || v.optionalBoolean(VampireWave11BFactories.BLANCHE_UNLOCK_READY, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1074,6 +1121,7 @@ final class VampireLifecycleRules {
                     v.set(VampireWave11AFactories.AKRAM_REMATCH_TARGET, (UUID) null);
                     v.set(VampireWave11AFactories.ALVARO_ABSTAIN_READY, (String) null);
                     v.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, (String) null);
+                    v.set(VampireWave11BFactories.BLANCHE_UNLOCK_READY, (String) null);
                 });
     }
 }

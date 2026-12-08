@@ -127,6 +127,10 @@ final class VampireReferendumRules {
         if ("201001".equals(cardId)) {
             bonus += 2;
         }
+        // Aziz, Dammar of Istanbul (200155): +1 vote for each status counter on him
+        if ("200155".equals(cardId)) {
+            bonus += minion.optionalInteger(VampireWave11BFactories.AZIZ_STATUS_COUNTERS, 0);
+        }
         return bonus;
     }
 

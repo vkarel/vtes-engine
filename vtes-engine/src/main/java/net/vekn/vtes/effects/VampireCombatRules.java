@@ -89,20 +89,41 @@ final class VampireCombatRules {
         if (striker.isContested()) {
             return 0;
         }
+        int bonus = 0;
+        String strikerCardId = striker.optionalString(Attributes.CARD_ID).orElse(null);
+        UUID oppId = combat.opposingMinionId(strikerId);
+        View opp = (oppId != null && game.hasView(oppId)) ? game.getView(oppId) : null;
         // Harry Reese (200574): damage-dealing strikes against non-mortal allies are at +1 damage
-        if ("200574".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
-                && isOpposingNonMortalAlly(game, combat, strikerId)) {
-            return 1;
+        if ("200574".equals(strikerCardId) && isOpposingNonMortalAlly(game, combat, strikerId)) {
+            bonus += 1;
         }
         // Adonai (200014): +1 strength when in combat with a Tremere
-        if ("200014".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
-            UUID oppId = combat.opposingMinionId(strikerId);
-            if (oppId != null && game.hasView(oppId)
-                    && CardRequirements.hasClan("Tremere").test(game, game.getView(oppId))) {
-                return 1;
-            }
+        if ("200014".equals(strikerCardId) && opp != null
+                && CardRequirements.hasClan("Tremere").test(game, opp)) {
+            bonus += 1;
         }
-        return 0;
+        // Barry (200170): +1 strength when in combat with an ally or a younger vampire
+        if ("200170".equals(strikerCardId) && opp != null
+                && (CardRequirements.isAlly().test(game, opp)
+                        || (CardRequirements.isVampire().test(game, opp)
+                                && opp.integerValue(Attributes.CAPACITY, 0).value()
+                                        < striker.integerValue(Attributes.CAPACITY, 0).value()))) {
+            bonus += 1;
+        }
+        // Blythe Candeleria (200210): -1 strength when in combat with a Malkavian
+        if ("200210".equals(strikerCardId) && opp != null
+                && CardRequirements.hasClan("Malkavian").test(game, opp)) {
+            bonus -= 1;
+        }
+        // Basil (200173): older vampires get +1 strength in combat with Basil
+        if (opp != null && !opp.isContested()
+                && "200173".equals(opp.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, striker)
+                && striker.integerValue(Attributes.CAPACITY, 0).value()
+                        > opp.integerValue(Attributes.CAPACITY, 0).value()) {
+            bonus += 1;
+        }
+        return bonus;
     }
 
     private static boolean isOpposingNonMortalAlly(Game game, CombatView combat, UUID strikerId) {
@@ -246,7 +267,17 @@ final class VampireCombatRules {
             return false;
         }
         View striker = game.getView(minionId);
-        if (striker.isContested() || !"200439".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (striker.isContested()) {
+            return false;
+        }
+        String strikerCardId = striker.optionalString(Attributes.CARD_ID).orElse(null);
+        // Bajazet al-Nasir (200162): hand strikes aggravated for current round when activated
+        if ("200162".equals(strikerCardId)
+                && (combat.id() + ":" + combat.round()).equals(
+                        striker.optionalString(VampireWave11BFactories.BAJAZET_AGG_ROUND).orElse(null))) {
+            return true;
+        }
+        if (!"200439".equals(strikerCardId)) {
             return false;
         }
         UUID oppId = combat.opposingMinionId(minionId);
