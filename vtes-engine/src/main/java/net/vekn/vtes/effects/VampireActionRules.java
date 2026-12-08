@@ -52,10 +52,14 @@ final class VampireActionRules {
         if ("201385".equals(cardId)) {
             return Optional.of("Toy cannot perform actions");
         }
-        // Pedrag Hasek (201107) & Ferox, The Rock Lord (200464): cannot commit diablerie
-        if (("201107".equals(cardId) || "200464".equals(cardId))
+        // Pedrag Hasek (201107), Ferox (200464) & Ferox (ADV) (200465): cannot commit diablerie
+        if (("201107".equals(cardId) || "200464".equals(cardId) || "200465".equals(cardId))
                 && StandardGameActions.DIABLERIE.equals(actionView.definition().id())) {
             return Optional.of("This vampire cannot commit diablerie");
+        }
+        // Gillian Krader (200519): cannot perform political actions
+        if ("200519".equals(cardId) && actionView.actionKind() == ActionKind.POLITICAL) {
+            return Optional.of("Gillian Krader cannot perform political actions");
         }
         // Boss Callihan (200212): cannot rescue other vampires from torpor
         if ("200212".equals(cardId)
@@ -453,6 +457,15 @@ final class VampireActionRules {
                         && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && CardRequirements.isVampire().test(game, v)
                         && CardRequirements.hasClan("Ministry").test(game, v))) {
+            delta += 1;
+        }
+        // Gillespi Giovanni (200518): +1 bleed against a Methuselah who controls a ready Camarilla vampire
+        if ("200518".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasSect(Sect.CAMARILLA).test(game, v))) {
             delta += 1;
         }
         return delta;
@@ -869,6 +882,12 @@ final class VampireActionRules {
             case "200331" -> (actor != null && CardRequirements.isVampire().test(game, actor)
                     && actor.integerValue(Attributes.CAPACITY, 0).value()
                             > blocker.integerValue(Attributes.CAPACITY, 0).value()) ? -1 : 0;
+            // Ferox (ADV) (200465) [MERGED]: +1 intercept when attempting to block directed actions
+            case "200465" -> (blocker.optionalBoolean(Attributes.MERGED, false) && action.isDirected()) ? 1 : 0;
+            // Hugo (200610): -1 intercept against Lasombra and Tzimisce
+            case "200610" -> (actor != null
+                    && (CardRequirements.hasClan("Lasombra").test(game, actor)
+                            || CardRequirements.hasClan("Tzimisce").test(game, actor))) ? -1 : 0;
             default -> 0;
         };
     }
@@ -1005,6 +1024,11 @@ final class VampireActionRules {
                         || "200464".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
                 && blocker.integerValue(Attributes.CAPACITY, 0).value()
                         < actor.integerValue(Attributes.CAPACITY, 0).value()) {
+            extra += 1;
+        }
+        // Giotto Verducci (200520): vampires must burn 1 blood to attempt to block Giotto
+        if (actor != null && !actor.isContested()
+                && "200520".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
             extra += 1;
         }
         return extra;
@@ -1245,6 +1269,16 @@ final class VampireActionRules {
                         .orElse(false);
                 if (requiresGangrel) {
                     actor.set(Attributes.KEEGAN_UNLOCK_READY, true);
+                }
+            }
+            // Idalia, Prophet of Guadalajara (200620): after successful equip action, may unlock in next discard phase
+            if (!actor.isContested() && "200620".equals(actorCardId)) {
+                boolean isEquipAction = action.actionKind() == ActionKind.EQUIP
+                        || action.sourceCard().flatMap(View::optionalCard)
+                                .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                                .orElse(false);
+                if (isEquipAction) {
+                    actor.set(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, true);
                 }
             }
             // Richard de Worde (201649), The Guardian (201641), Alex Wilkins (200048), Hecate (200580) on successful bleed

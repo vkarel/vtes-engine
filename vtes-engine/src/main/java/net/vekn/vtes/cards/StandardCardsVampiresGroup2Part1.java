@@ -14,6 +14,7 @@ import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.effects.VampireWave11AFactories;
 import net.vekn.vtes.effects.VampireWave11BFactories;
 import net.vekn.vtes.effects.VampireWave11CFactories;
+import net.vekn.vtes.effects.VampireWave11DFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
@@ -1247,6 +1248,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("aus for CEL OBF QUI")
                 .bloodCursed());
 
+        // Ferox, The Rock Lord (ADV) (200465): opposing combatant cannot play [nec]/[tha] (via VampireLifecycleRules); cannot diablerize & MERGED +1 intercept on directed actions (via VampireActionRules); Flight
         add(cards, CardBuilder.create("200465")
                 .name("Ferox, The Rock Lord (G2 ADV)")
                 .type("Vampire")
@@ -1255,6 +1257,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani FOR POT VIS")
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                 .advanced());
 
         // Ferox, The Rock Lord (200464): D enter combat with Nosferatu; younger vampires burn 1 blood to block & cannot commit diablerie (via VampireActionRules); Flight
@@ -1347,6 +1350,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("pre"));
 
+        // Gabrin (200490): [chi] cards cost 1 fewer blood; +1 stealth D action lock an ally or younger vampire
         add(cards, CardBuilder.create("200490")
                 .name("Gabrin (G2)")
                 .type("Vampire")
@@ -1354,8 +1358,11 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("dom for ANI CHI"));
+                .disciplines("dom for ANI CHI")
+                .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("200490", "chi", false))
+                .gameAction(VampireWave11DFactories.gabrinLockAllyOrYoungerAction()));
 
+        // Gaspare Giovanni (200495): master phase burn 2 blood to move vampire from ash heap to top of crypt; +1 strength
         add(cards, CardBuilder.create("200495")
                 .name("Gaspare Giovanni (G2)")
                 .type("Vampire")
@@ -1364,7 +1371,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("cel nec POT")
-                .strength(2));
+                .strength(2)
+                .providedGameAction(VampireWave11DFactories.gaspareReturnVampireToCrypt()));
 
         add(cards, CardBuilder.create("200491")
                 .name("Ga\u00ebl Pilet (G2)")
@@ -1375,6 +1383,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("chi pre FOR MEL"));
 
+        // Genevieve (200501): +1 additional vote during each political action (via VampireReferendumRules)
         add(cards, CardBuilder.create("200501")
                 .name("Genevieve (G2)")
                 .type("Vampire")
@@ -1412,15 +1421,17 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani aus chi FOR"));
 
+        // Gillespi Giovanni (200518): Independent; +1 bleed vs Methuselah controlling a ready Camarilla vampire (via VampireActionRules)
         add(cards, CardBuilder.create("200518")
                 .name("Gillespi Giovanni (G2)")
                 .type("Vampire")
                 .clan("Giovanni")
                 .capacity(7)
                 .group(2)
-                .sect(Sect.CAMARILLA)
+                .sect(Sect.INDEPENDENT)
                 .disciplines("aus DOM NEC POT"));
 
+        // Gillian Krader (200519): cannot perform political actions (via VampireActionRules)
         add(cards, CardBuilder.create("200519")
                 .name("Gillian Krader (G2)")
                 .type("Vampire")
@@ -1430,6 +1441,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani dem"));
 
+        // Giotto Verducci (200520): another Methuselah's discard phase discard 1 card & draw up; vampires burn 1 blood to attempt to block (via VampireActionRules); Infernal
         add(cards, CardBuilder.create("200520")
                 .name("Giotto Verducci (G2)")
                 .type("Vampire")
@@ -1438,8 +1450,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("for pot pre DAI OBF")
-                .infernal());
+                .infernal()
+                .providedGameAction(VampireWave11DFactories.giottoOtherDiscardCycle()));
 
+        // Gisela Harden, The Winnower (200522): D action costing X blood to burn uncontrolled minion with X blood in prey's uncontrolled region, returning X blood to prey's pool
         add(cards, CardBuilder.create("200522")
                 .name("Gisela Harden, The Winnower (G2)")
                 .type("Vampire")
@@ -1448,7 +1462,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("aus dem FOR NEC"));
+                .disciplines("aus dem FOR NEC")
+                .gameAction(VampireWave11DFactories.giselaBurnUncontrolledAction()));
 
         add(cards, CardBuilder.create("200525")
                 .name("Gloria Giovanni (G2)")
@@ -1459,6 +1474,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("nec DOM"));
 
+        // Goratrix (ADV) (200529): D action burn Tremere antitribu; MERGED once/action burn 1 blood for +1 bleed
         add(cards, CardBuilder.create("200529")
                 .name("Goratrix (G2 ADV)")
                 .type("Vampire")
@@ -1467,8 +1483,11 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.CAMARILLA)
                 .disciplines("vic ANI AUS DOM THA")
-                .advanced());
+                .advanced()
+                .gameAction(VampireWave11DFactories.goratrixAdvBurnTremereAntiAction())
+                .providedGameAction(VampireWave11DFactories.goratrixAdvMergedBurnBleed()));
 
+        // Goratrix (200528): ranged strike steal 2 blood; +1 bleed
         add(cards, CardBuilder.create("200528")
                 .name("Goratrix (G2)")
                 .type("Vampire")
@@ -1477,7 +1496,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("vic ANI AUS DOM THA")
-                .bleed(2));
+                .bleed(2)
+                .combatEffect(VampireWave11DFactories.goratrixRangedStealBloodEffect()));
 
         add(cards, CardBuilder.create("200534")
                 .name("Gratiano (G2)")
@@ -1501,6 +1521,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .city("Stockholm")
                 .disciplines("dom pro AUS OBF"));
 
+        // Greta Kircher (200540): once/action burn 1 blood to reduce bleed by an ally or younger vampire by 1
         add(cards, CardBuilder.create("200540")
                 .name("Greta Kircher (G2)")
                 .type("Vampire")
@@ -1508,7 +1529,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("obf AUS CEL PRE"));
+                .disciplines("obf AUS CEL PRE")
+                .providedGameAction(VampireWave11DFactories.gretaReduceBleed()));
 
         add(cards, CardBuilder.create("200544")
                 .name("Guido Lucciano (G2)")
@@ -1519,6 +1541,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("dom obf OBT"));
 
+        // Gustav Mallenhous (200551): D action remove a bishop's or archbishop's title; +1 bleed
         add(cards, CardBuilder.create("200551")
                 .name("Gustav Mallenhous (G2)")
                 .type("Vampire")
@@ -1528,7 +1551,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
                 .disciplines("for obt AUS DOM")
-                .bleed(2));
+                .bleed(2)
+                .gameAction(VampireWave11DFactories.gustavRemoveTitleAction()));
 
         add(cards, CardBuilder.create("200554")
                 .name("Gwendolyn (G2)")
@@ -1541,6 +1565,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("aus tha CEL FOR POT PRE")
                 .bleed(3));
 
+        // Haakon Mortensen (200557): unlock phase move 1 blood to uncontrolled Gangrel/Gangrel antitribu; action grant 1 blood to unlocked vampire
         add(cards, CardBuilder.create("200557")
                 .name("Haakon Mortensen (G2)")
                 .type("Vampire")
@@ -1548,7 +1573,9 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("ANI FOR PRO"));
+                .disciplines("ANI FOR PRO")
+                .providedGameAction(VampireWave11DFactories.haakonUnlockMoveBlood())
+                .gameAction(VampireWave11DFactories.haakonGrantBloodUnlockedAction()));
 
         add(cards, CardBuilder.create("200558")
                 .name("Hadrian Garrick (G2)")
@@ -1562,6 +1589,7 @@ final class StandardCardsVampiresGroup2Part1 {
     }
 
     static void registerPart3(Map<String, Card> cards) {
+        // Hannibal (ADV) (200566): during any Methuselah's minion phase burn 2 blood to unlock
         add(cards, CardBuilder.create("200566")
                 .name("Hannibal (G2 ADV)")
                 .type("Vampire")
@@ -1571,8 +1599,10 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
                 .disciplines("cel dom AUS DEM OBF")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave11DFactories.hannibalAdvBurnToUnlock()));
 
+        // Hannibal (200565): D action steal up to 2 blood from a Sabbat vampire
         add(cards, CardBuilder.create("200565")
                 .name("Hannibal (G2)")
                 .type("Vampire")
@@ -1581,7 +1611,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
-                .disciplines("cel dom AUS DEM OBF"));
+                .disciplines("cel dom AUS DEM OBF")
+                .gameAction(VampireWave11DFactories.hannibalStealBloodSabbatAction()));
 
         add(cards, CardBuilder.create("200567")
                 .name("Hannigan (G2)")
@@ -1602,6 +1633,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .disciplines("QUI")
                 .bloodCursed());
 
+        // Harrod (200573): unlock phase look at a card in prey's uncontrolled region; +2 bleed
         add(cards, CardBuilder.create("200573")
                 .name("Harrod (G2)")
                 .type("Vampire")
@@ -1611,7 +1643,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.CAMARILLA)
                 .title(Title.INNER_CIRCLE)
                 .disciplines("aus pre ANI CEL OBF POT")
-                .bleed(3));
+                .bleed(3)
+                .providedGameAction(VampireWave11DFactories.harrodPeekPreyUncontrolled()));
 
         add(cards, CardBuilder.create("200583")
                 .name("Heinrick Schlempt (G2)")
@@ -1631,6 +1664,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani obf pre SER"));
 
+        // High Priest Angra Mainyu (200597): prey -1 hand size while ready (via VampireLifecycleRules); burn Edge on non-bleed action for +1 stealth; Infernal
         add(cards, CardBuilder.create("200597")
                 .name("High Priest Angra Mainyu (G2)")
                 .type("Vampire")
@@ -1639,7 +1673,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("dem ser DAI OBF PRE")
-                .infernal());
+                .infernal()
+                .providedGameAction(VampireWave11DFactories.angraBurnEdgeForStealth()));
 
         add(cards, CardBuilder.create("200603")
                 .name("Horatio (G2)")
@@ -1672,6 +1707,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .providedGameAction(VampireAbilityFactories.othersCanEnterCombatAction(
                         "200609", "Huang, Blood Cultist", "Gangrel antitribu")));
 
+        // Hugo (200610): -1 intercept against Lasombra and Tzimisce (via VampireActionRules)
         add(cards, CardBuilder.create("200610")
                 .name("Hugo (G2)")
                 .type("Vampire")
@@ -1681,6 +1717,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("pre vic POT"));
 
+        // Huitzilopochtli (200611): master phase burn 1 pool for +1 master phase action; Infernal; +1 bleed
         add(cards, CardBuilder.create("200611")
                 .name("Huitzilopochtli (G2)")
                 .type("Vampire")
@@ -1690,7 +1727,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("AUS DAI DOM OBF POT PRE")
                 .infernal()
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave11DFactories.huitzilopochtliBurnPoolMasterAction()));
 
         add(cards, CardBuilder.create("200614")
                 .name("Husamettin (G2)")
@@ -1721,6 +1759,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .title(Title.BISHOP)
                 .disciplines("aus CEL PRE"));
 
+        // Idalia, Prophet of Guadalajara (200620): after successful equip action, may unlock in next discard phase
         add(cards, CardBuilder.create("200620")
                 .name("Idalia, Prophet of Guadalajara (G2)")
                 .type("Vampire")
@@ -1728,7 +1767,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(4)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("dem AUS"));
+                .disciplines("dem AUS")
+                .providedGameAction(VampireWave11DFactories.idaliaDiscardUnlock()));
 
         add(cards, CardBuilder.create("200622")
                 .name("Ignacio, The Black Priest (G2)")

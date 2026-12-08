@@ -17,6 +17,7 @@ import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
@@ -661,6 +662,17 @@ final class VampireLifecycleRules {
                 .filter(v -> "201030".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .mapToInt(v -> v.optionalInteger(VampireWave10FFactories.NAHIR_RESEARCH_COUNTERS, 0))
                 .sum();
+        // High Priest Angra Mainyu (200597): while ready, controller's prey gets -1 hand size
+        PlayerView targetPlayer = game.view().player(playerId);
+        PlayerView predator = targetPlayer != null ? targetPlayer.predator() : null;
+        if (predator != null && !predator.isOusted() && !predator.id().equals(playerId)) {
+            bonus -= (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> predator.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "200597".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
         return bonus;
     }
 
@@ -692,6 +704,22 @@ final class VampireLifecycleRules {
                     && currentAction.optionalBoolean(VampireWave9FFactories.ARNULF_BLOCKED_ACTION, false)
                     && subject.id().equals(currentAction.actingMinionId())) {
                 return true;
+            }
+        }
+        // Ferox, The Rock Lord (ADV) (200465): opposing combatant cannot play cards requiring [nec] or [tha]
+        if (game != null
+                && (Disciplines.NECROMANCY.equals(disciplineKey)
+                        || Disciplines.BLOOD_SORCERY.equals(disciplineKey))) {
+            CombatView combat = game.view().currentCombat().orElse(null);
+            if (combat != null && combat.isCombatant(subject.id())) {
+                UUID oppId = combat.opposingMinionId(subject.id());
+                if (oppId != null && game.hasView(oppId)) {
+                    View opp = game.getView(oppId);
+                    if (!opp.isContested()
+                            && "200465".equals(opp.optionalString(Attributes.CARD_ID).orElse(null))) {
+                        return true;
+                    }
+                }
             }
         }
         return false;
@@ -1113,7 +1141,8 @@ final class VampireLifecycleRules {
                         || v.optionalId(VampireWave11AFactories.AKRAM_REMATCH_TARGET).isPresent()
                         || v.optionalBoolean(VampireWave11AFactories.ALVARO_ABSTAIN_READY, false)
                         || v.optionalBoolean(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave11BFactories.BLANCHE_UNLOCK_READY, false))
+                        || v.optionalBoolean(VampireWave11BFactories.BLANCHE_UNLOCK_READY, false)
+                        || v.optionalBoolean(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1147,6 +1176,7 @@ final class VampireLifecycleRules {
                     v.set(VampireWave11AFactories.ALVARO_ABSTAIN_READY, (String) null);
                     v.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, (String) null);
                     v.set(VampireWave11BFactories.BLANCHE_UNLOCK_READY, (String) null);
+                    v.set(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, (String) null);
                 });
     }
 }

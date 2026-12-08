@@ -37,7 +37,7 @@ class ModifierReactionWave18Test {
     private static final String VAMP_VAL = "200014";            // Adonai (cap 7, Salubri anti, AUS VAL for)
     private static final String VAMP_OBE_AUS = "200963";        // Matthias (cap 7, Salubri, AUS FOR OBE nec)
     private static final String VAMP_CHI_AUS = "200578";        // Hazimel (cap 11, Ravnos, ANI AUS CHI FOR POT dem)
-    private static final String VAMP_DAI_BAALI = "200520";      // Giotto Verducci (cap 7, Baali, infernal, DAI OBF for pot pre)
+    private static final String VAMP_DAI_BAALI = "200597";      // High Priest Angra Mainyu (cap 8, Baali, infernal, dem ser DAI OBF PRE)
     private static final String VAMP_GURUHI = "200448";         // Eze (cap 11, Guruhi, Laibon, ANI NEC POT PRE THA aus)
     private static final String VAMP_VENTRUE_ANTI = "200198";   // Billy (cap 5, Ventrue antitribu, Sabbat, AUS dom for)
     private static final String VAMP_MINISTRY_OBF = "200074";   // Amisa (cap 8, Ministry, OBF SER pre pro)

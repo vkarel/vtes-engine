@@ -73,6 +73,10 @@ final class VampireReferendumRules {
         if ("200448".equals(cardId)) {
             bonus += 1;
         }
+        // Genevieve (200501): +1 additional vote during each political action
+        if ("200501".equals(cardId) && referendum.actionId().isPresent()) {
+            bonus += 1;
+        }
         // Carter (201793): +1 vote per other ready controlled Primogen in referendums he calls
         if ("201793".equals(cardId) && isCaller) {
             UUID ctrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
