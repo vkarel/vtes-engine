@@ -115,6 +115,25 @@ final class VampireCombatRules {
                         new PendingRegionChange(target.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
             }
         }
+        // Violet Tremain (201449): if Violet inflicts >= 2 damage with a hand strike to an opposing vampire, -1 capacity at end of combat
+        if (CardRequirements.isVampire().test(game, target)) {
+            UUID oppId = combat.opposingMinionId(target.id());
+            if (oppId != null && game.hasView(oppId)) {
+                View opp = game.getView(oppId);
+                boolean isHandStrike = combat.declaredStrike(oppId)
+                        .map(ds -> ds.kind() == net.vekn.vtes.enums.StrikeKind.HAND_STRIKE)
+                        .orElse(false);
+                if (!opp.isContested()
+                        && "201449".equals(opp.optionalString(Attributes.CARD_ID).orElse(null))
+                        && isHandStrike) {
+                    int total = combat.optionalInteger(VampireWave12EFactories.VIOLET_HAND_DAMAGE, 0) + amount;
+                    combat.set(VampireWave12EFactories.VIOLET_HAND_DAMAGE, total);
+                    if (total >= 2) {
+                        opp.set(VampireWave12EFactories.VIOLET_CAP_TARGET, target.id());
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -222,6 +241,25 @@ final class VampireCombatRules {
                 && CardRequirements.hasClan("Giovanni").test(game, opp)) {
             bonus += 1;
         }
+        // Dominique Santo Paulo (200359): +1 strength in combat with Nosferatu or Nosferatu antitribu
+        if ("200359".equals(strikerCardId) && opp != null
+                && CardRequirements.hasAnyClan("Nosferatu", "Nosferatu antitribu").test(game, opp)) {
+            bonus += 1;
+        }
+        // Don Michael Antonio Giovanni (200363): +1 strength on any round of combat after the first
+        if ("200363".equals(strikerCardId) && combat.round() > 1) {
+            bonus += 1;
+        }
+        // Echo (200399): +1 strength in combat with a Red List minion
+        if ("200399".equals(strikerCardId) && opp != null
+                && CardRequirements.isRedList().test(game, opp)) {
+            bonus += 1;
+        }
+        // Francis Milliner (200475): +1 strength in combat with a Toreador or Toreador antitribu
+        if ("200475".equals(strikerCardId) && opp != null
+                && CardRequirements.hasAnyClan("Toreador", "Toreador antitribu").test(game, opp)) {
+            bonus += 1;
+        }
         return bonus;
     }
 
@@ -262,8 +300,9 @@ final class VampireCombatRules {
         if ("201069".equals(strikerId) && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE) {
             bonus += 1;
         }
-        // Jaroslav Pascek (200678): +2 damage with melee weapons
-        if ("200678".equals(strikerId) && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE) {
+        // Jaroslav Pascek (200678) & Elihu (200409): +2 damage with melee weapons
+        if (("200678".equals(strikerId) || "200409".equals(strikerId))
+                && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE) {
             bonus += 2;
         }
         // Casino Reeds (200252): +1 damage with ranged strikes (even at close range)
@@ -287,6 +326,26 @@ final class VampireCombatRules {
             bonus -= 1;
         }
         return bonus;
+    }
+
+    /**
+     * Returns {@code true} if {@code striker}'s vampire special text makes strikes with
+     * {@code weapon} undodgeable (e.g., {@code Elihu} {@code 200409} with melee weapons).
+     *
+     * @param game    current game instance
+     * @param combat  active combat view
+     * @param striker striking minion view
+     * @param weapon  resolved weapon definition
+     * @return {@code true} when this weapon strike cannot be dodged
+     */
+    static boolean isWeaponStrikeUndodgeable(
+            Game game, CombatView combat, View striker, WeaponDefinition weapon) {
+        if (game == null || striker == null || weapon == null || striker.isContested()) {
+            return false;
+        }
+        String strikerId = striker.optionalString(Attributes.CARD_ID).orElse(null);
+        // Elihu (200409): strikes with melee weapons cannot be dodged
+        return "200409".equals(strikerId) && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE;
     }
 
     /**
@@ -574,6 +633,47 @@ final class VampireCombatRules {
         promoteMartheCombatCards(game, defendingMinionId);
         markAkramRematchIfApplicable(game, actingMinionId, defendingMinionId);
         markSaschaTorporHandSizeIfApplicable(game, actingMinionId, defendingMinionId);
+        applyVioletTremainCapacityReduction(game, actingMinionId);
+        applyVioletTremainCapacityReduction(game, defendingMinionId);
+        applyCagliostroPostCombatCorruption(game, actingMinionId, defendingMinionId);
+        applyCagliostroPostCombatCorruption(game, defendingMinionId, actingMinionId);
+    }
+
+    private static void applyCagliostroPostCombatCorruption(Game game, UUID candidateId, UUID opposingId) {
+        if (candidateId == null || opposingId == null
+                || !game.hasView(candidateId) || !game.hasView(opposingId)) {
+            return;
+        }
+        View cag = game.getView(candidateId);
+        if (!cag.isContested()
+                && "200231".equals(cag.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID blockerId = cag.optionalId(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID).orElse(null);
+            cag.set(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID, (UUID) null);
+            if (opposingId.equals(blockerId)) {
+                View opp = game.getView(opposingId);
+                if (opp.isInPlay() && cag.controllerId() != null) {
+                    StandardGameActions.addCorruptionCounter(opp, cag.controllerId(), 1);
+                }
+            }
+        }
+    }
+
+    private static void applyVioletTremainCapacityReduction(Game game, UUID minionId) {
+        if (minionId == null || !game.hasView(minionId)) {
+            return;
+        }
+        View m = game.getView(minionId);
+        if ("201449".equals(m.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID targetId = m.optionalId(VampireWave12EFactories.VIOLET_CAP_TARGET).orElse(null);
+            m.set(VampireWave12EFactories.VIOLET_CAP_TARGET, (UUID) null);
+            if (targetId != null && game.hasView(targetId)) {
+                View victim = game.getView(targetId);
+                if (victim.isInPlay() && CardRequirements.isVampire().test(game, victim)) {
+                    int cap = victim.integerValue(Attributes.CAPACITY, 1).value();
+                    victim.set(Attributes.CAPACITY, Math.max(1, cap - 1));
+                }
+            }
+        }
     }
 
     private static void markSaschaTorporHandSizeIfApplicable(

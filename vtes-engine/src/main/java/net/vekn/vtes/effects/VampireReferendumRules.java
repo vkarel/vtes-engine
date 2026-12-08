@@ -216,6 +216,45 @@ final class VampireReferendumRules {
                 && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             bonus += 1;
         }
+        // Lucita (ADV) (200875): [MERGED] Archbishop of Aragon (2 votes)
+        if ("200875".equals(cardId)
+                && minion.optionalBoolean(Attributes.MERGED, false)
+                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            bonus += Title.ARCHBISHOP.votes();
+        }
+        // Tegyrius, Vizier (ADV) (201353): [MERGED] Banu Haqim Justicar (3 votes)
+        if ("201353".equals(cardId)
+                && minion.optionalBoolean(Attributes.MERGED, false)
+                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            bonus += Title.JUSTICAR.votes();
+        }
+        // Ayo Igoli (200153): +1 additional vote for each ready titled vampire controlled by Ayo's controller
+        if ("200153".equals(cardId) && minion.controllerId() != null) {
+            UUID ctrlId = minion.controllerId();
+            bonus += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> CardRequirements.isVampire().test(game, v))
+                    .filter(v -> CardRequirements.isTitled().test(game, v))
+                    .count();
+        }
+        // Fabrizia Contreraz (200452): -2 votes while controller's prey controls no ready Camarilla vampires
+        if ("200452".equals(cardId) && minion.controllerId() != null) {
+            PlayerView ctrl = game.view().player(minion.controllerId());
+            UUID preyId = ctrl != null ? ctrl.preyId() : null;
+            if (preyId != null) {
+                boolean preyHasCamarilla = game.views().anyMatch(v ->
+                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested()
+                                && preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && CardRequirements.isVampire().test(game, v)
+                                && CardRequirements.hasSect(Sect.CAMARILLA).test(game, v));
+                if (!preyHasCamarilla) {
+                    bonus -= 2;
+                }
+            }
+        }
         return bonus;
     }
 
@@ -426,6 +465,12 @@ final class VampireReferendumRules {
                             caller.set(VampireWave10EFactories.XAVIAR_UNLOCK_READY, true);
                         } else if ("200117".equals(cid)) {
                             caller.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, true);
+                        } else if ("200138".equals(cid)) {
+                            // Armin Brenner (200138): controller gains 1 pool after a referendum called by Armin passes
+                            caller.optionalId(Attributes.CONTROLLER)
+                                    .map(game.view()::player)
+                                    .filter(p -> !p.isOusted())
+                                    .ifPresent(p -> p.set(Attributes.POOL, p.pool() + 1));
                         }
                     });
         }
@@ -438,15 +483,16 @@ final class VampireReferendumRules {
                         && referendum.ballotsCastByMinion(v.id()) == 0)
                 .toList()
                 .forEach(alvaro -> alvaro.set(VampireWave11AFactories.ALVARO_ABSTAIN_READY, true));
-        // Hartmut Stover (200575): any vampire casting votes or ballots against a referendum called by Hartmut burns 1 blood
+        // Hartmut Stover (200575) & Aren, Priest of Eshu (200130): opposing voters burn 1 blood when tallied
         if (wasTallied) {
-            boolean calledByHartmut = referendum.callingMinionId()
+            boolean calledByPunisher = referendum.callingMinionId()
                     .filter(game::hasView)
                     .map(game::getView)
                     .filter(v -> !v.isContested()
-                            && "200575".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            && ("200575".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    || "200130".equals(v.optionalString(Attributes.CARD_ID).orElse(null))))
                     .isPresent();
-            if (calledByHartmut) {
+            if (calledByPunisher) {
                 referendum.castVotes().stream()
                         .filter(cv -> cv.side() == VoteSide.AGAINST && cv.sourceId() != null)
                         .map(ReferendumView.CastVote::sourceId)

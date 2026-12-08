@@ -1498,7 +1498,8 @@ public class ReferendumView extends View {
             game().view().set(Attributes.EDGE_HOLDER, (UUID) null);
             set(Attributes.EDGE_BURNED, true);
             net.vekn.vtes.effects.VampireSpecialRules.onEdgeBurnedForVote(game(), this, playerId);
-            int edgeVotes = StandardGameActions.hasInPlayVampire(game(), playerId, "201616") ? 2 : 1;
+            int edgeVotes = (StandardGameActions.hasInPlayVampire(game(), playerId, "201616")
+                    || StandardGameActions.hasInPlayVampire(game(), playerId, "201448")) ? 2 : 1;
             entries.add(new VoteEntry(VoteKind.EDGE, playerId, playerId, side, edgeVotes));
         } else {
             context.require(() -> sourceId != null, "Vote source ID is required when not burning The Edge");

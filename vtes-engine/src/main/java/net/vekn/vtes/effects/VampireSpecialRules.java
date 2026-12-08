@@ -295,6 +295,21 @@ public final class VampireSpecialRules {
     }
 
     /**
+     * Returns {@code true} if {@code striker}'s vampire special text makes strikes with
+     * {@code weapon} undodgeable (e.g., {@code Elihu} {@code 200409} with melee weapons).
+     *
+     * @param game    current game instance
+     * @param combat  active combat view
+     * @param striker striking minion view
+     * @param weapon  resolved weapon definition
+     * @return {@code true} when this weapon strike cannot be dodged
+     */
+    public static boolean isWeaponStrikeUndodgeable(
+            Game game, CombatView combat, View striker, WeaponDefinition weapon) {
+        return VampireCombatRules.isWeaponStrikeUndodgeable(game, combat, striker, weapon);
+    }
+
+    /**
      * Returns extra strike damage granted by {@code striker}'s vampire special text when resolving
      * a non-weapon effect {@link StrikeDefinition} that inflicts positive damage (e.g.,
      * {@code Casino Reeds}'s {@code +1} damage with ranged strikes).

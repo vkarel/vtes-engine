@@ -73,6 +73,17 @@ final class VampireActionRules {
                 && actingMinion.optionalInteger(Attributes.BLOOD, 0) < 1) {
             return Optional.of("Bleed actions cost Marciana Giovanni 1 additional blood");
         }
+        // Tori Longwood (201383): record that she performed an action this turn
+        if ("201383".equals(cardId)) {
+            actingMinion.set(VampireWave12EFactories.TORI_ACTED_THIS_TURN, true);
+        }
+        // Black Annis (200200): non-hunt actions other than her innate enter-combat cost 1 additional blood
+        if ("200200".equals(cardId)
+                && !StandardGameActions.HUNT.equals(actionView.definition().id())
+                && !"200200:enter_combat".equals(actionView.definition().id())
+                && actingMinion.optionalInteger(Attributes.BLOOD, 0) < 1) {
+            return Optional.of("Non-hunt actions cost Black Annis 1 additional blood");
+        }
         // Boss Callihan (200212): cannot rescue other vampires from torpor
         if ("200212".equals(cardId)
                 && StandardGameActions.RESCUE.equals(actionView.definition().id())) {
@@ -364,6 +375,25 @@ final class VampireActionRules {
                     .filter(c -> c.optionalCard().map(Card::isVampire).orElse(false))
                     .count();
         }
+        // Alexis Sorokin (200050): +1 bleed vs controller of a ready Toreador
+        if ("200050".equals(actorCardId) && controlsReadyClanVampire(game, targetPid, "Toreador")) {
+            delta += 1;
+        }
+        // Amenophobis (200073): +1 bleed against the Methuselah who has the Edge
+        if ("200073".equals(actorCardId)
+                && game.view().optionalId(Attributes.EDGE_HOLDER).map(targetPid::equals).orElse(false)) {
+            delta += 1;
+        }
+        // Arriette Sylla (200141): -1 bleed if she has no Orun attached
+        if ("200141".equals(actorCardId)) {
+            boolean hasOrun = actingMinion.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && VampireWave13AFactories.CARD_ORUN.equals(
+                                    att.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (!hasOrun) {
+                delta -= 1;
+            }
+        }
         // Fairuza (200454): -1 bleed against a Methuselah controlling a ready minion
         if ("200454".equals(actorCardId) && game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -573,6 +603,30 @@ final class VampireActionRules {
         if ("200769".equals(actorCardId) && controlsInPlayVentrue(game, targetPid)) {
             delta += 1;
         }
+        // Count Germaine (ADV) (200293): +2 bleed against a Methuselah controlling a titled non-Independent, non-Anarch vampire
+        if ("200293".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.isTitled().test(game, v)
+                        && !CardRequirements.hasSect(Sect.INDEPENDENT).test(game, v)
+                        && !CardRequirements.hasSect(Sect.ANARCH).test(game, v))) {
+            delta += 2;
+        }
+        // Cybele (200305): innate +2 bleed action costing 1 blood
+        if (VampireWave13BFactories.CYBELE_BLEED_ACTION.equals(action.actionDefinitionId())) {
+            delta += 2;
+        }
+        // Gentha Shale (200505): +1 bleed when bleeding a Methuselah who controls a ready Ministry
+        if ("200505".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Ministry").test(game, v))) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -758,6 +812,31 @@ final class VampireActionRules {
                 && StandardGameActions.HUNT.equals(action.actionDefinitionId())) {
             delta -= 1;
         }
+        // Abiku (200008): +1 stealth when hunting
+        if (!actingMinion.isContested()
+                && "200008".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && StandardGameActions.HUNT.equals(action.actionDefinitionId())) {
+            delta += 1;
+        }
+        // Adhiambo (200013): +1 stealth during actions to equip a weapon from hand or enter combat with a minion
+        if (!actingMinion.isContested()
+                && "200013".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            boolean isWeaponEquip = action.sourceCard()
+                    .flatMap(View::optionalCard)
+                    .flatMap(Card::weaponDefinition)
+                    .isPresent();
+            boolean isEnterCombat = action.actionKind() == ActionKind.ENTER_COMBAT
+                    || (action.actionDefinitionId() != null && action.actionDefinitionId().endsWith(":enter_combat"));
+            if (isWeaponEquip || isEnterCombat) {
+                delta += 1;
+            }
+        }
+        // Aren, Priest of Eshu (200130): +1 stealth on political actions
+        if (!actingMinion.isContested()
+                && "200130".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && action.actionKind() == ActionKind.POLITICAL) {
+            delta += 1;
+        }
         // Suhailah (201322): +1 stealth on each action if prey controls a ready prince or justicar
         if (!actingMinion.isContested()
                 && "201322".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
@@ -913,6 +992,14 @@ final class VampireActionRules {
                 && "200780".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta += 1;
         }
+        // Eurayle Gelasia Mylonas (200443): +2 stealth when unlocking a minion you control
+        if (!actingMinion.isContested()
+                && VampireWave13BFactories.EURAYLE_UNLOCK_ACTION.equals(action.actionDefinitionId())
+                && action.targetMinion()
+                        .map(t -> java.util.Objects.equals(actingMinion.controllerId(), t.controllerId()))
+                        .orElse(false)) {
+            delta += 2;
+        }
         return delta;
     }
 
@@ -1036,6 +1123,12 @@ final class VampireActionRules {
                 && blocker.integerValue(Attributes.CAPACITY, 0).value()
                         < actor.integerValue(Attributes.CAPACITY, 0).value()) {
             return -1;
+        }
+        // Dirk (200347): titled vampires get +1 intercept when attempting to block Dirk
+        if ("200347".equals(actorCardId)
+                && CardRequirements.isVampire().test(game, blocker)
+                && CardRequirements.isTitled().test(game, blocker)) {
+            return 1;
         }
         return 0;
     }
@@ -1190,6 +1283,25 @@ final class VampireActionRules {
             case "201420" -> (actor != null && CardRequirements.hasClan("Gangrel").test(game, actor)) ? 1 : 0;
             // Unre, Keeper of Golgotha (201412): +1 intercept for each trap counter on her
             case "201412" -> blocker.optionalInteger(VampireWave12CFactories.UNRE_TRAP_COUNTERS, 0);
+            // Matteus, Flesh Sculptor (200960): burned 1 blood for +1 intercept vs archbishop/cardinal/regent political action
+            case "200960" -> action.optionalInteger(VampireWave12EFactories.MATTEUS_INTERCEPT_BONUS, 0);
+            // Antara (200108): +1 intercept against Sabbat vampires
+            case "200108" -> (actor != null && CardRequirements.isVampire().test(game, actor)
+                    && CardRequirements.hasSect(Sect.SABBAT).test(game, actor)) ? 1 : 0;
+            // Céleste Lamontagne (200259): +1 intercept against Camarilla vampires whose controller controls any Gehenna cards
+            case "200259" -> {
+                if (actor != null
+                        && CardRequirements.isVampire().test(game, actor)
+                        && CardRequirements.hasSect(Sect.CAMARILLA).test(game, actor)
+                        && actor.controllerId() != null) {
+                    UUID actorCtrl = actor.controllerId();
+                    boolean controlsGehenna = game.views().anyMatch(v -> v.isInPlay()
+                            && actorCtrl.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && v.optionalCard().map(Card::isGehenna).orElse(false));
+                    yield controlsGehenna ? 1 : 0;
+                }
+                yield 0;
+            }
             default -> 0;
         } + (action.optionalId(VampireWave12DFactories.MARCIANA_INTERCEPT_RECIPIENT)
                 .map(blocker.id()::equals)
@@ -1305,6 +1417,13 @@ final class VampireActionRules {
                 && CardRequirements.isAlly().test(game, candidateBlocker)) {
             return true;
         }
+        // Antoinette Dubois (200111): Toreador and Toreador antitribu cannot block Antoinette
+        if (actor != null && !actor.isContested()
+                && "200111".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, candidateBlocker)
+                && CardRequirements.hasAnyClan("Toreador", "Toreador antitribu").test(game, candidateBlocker)) {
+            return true;
+        }
         // Navar McClaren (201039), Marie-Pierre (200928) & Sajid al Misbah (201223): cannot block older vampires
         // Toy (201385) & Ambrosio Luis Monçada (200070): cannot block
         if (!candidateBlocker.isContested()) {
@@ -1341,6 +1460,13 @@ final class VampireActionRules {
                     && actor != null
                     && CardRequirements.isVampire().test(game, actor)
                     && CardRequirements.hasTitle(Title.PRIMOGEN).test(game, actor)) {
+                return true;
+            }
+            // Caroline Bishops (200250): cannot block non-Camarilla vampires
+            if ("200250".equals(candCardId)
+                    && actor != null
+                    && CardRequirements.isVampire().test(game, actor)
+                    && !CardRequirements.hasSect(Sect.CAMARILLA).test(game, actor)) {
                 return true;
             }
             if (("201039".equals(candCardId) || "200928".equals(candCardId) || "201223".equals(candCardId))
@@ -1550,6 +1676,14 @@ final class VampireActionRules {
                 && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
             StandardGameActions.payBlood(actor, 1);
         }
+        // Assad Salhoum (200147): gains 1 blood when he successfully blocks (before combat begins)
+        if (!blocker.isContested() && "200147".equals(blocker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            StandardGameActions.gainBloodCapped(blocker, 1);
+        }
+        // Cagliostro, The Grand Copht (200231): record blocking minion for post-combat corruption counter
+        if ("200231".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+            actor.set(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID, blocker.id());
+        }
         // Iris Bennett (200641): if an older vampire blocks Iris, their controller can look at your hand
         if ("200641".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
                 && CardRequirements.isVampire().test(game, blocker)
@@ -1738,6 +1872,64 @@ final class VampireActionRules {
                                     .map(game.view()::player)
                                     .filter(p -> !p.isOusted())
                                     .ifPresent(p -> p.set(Attributes.POOL, p.pool() + 1)));
+                }
+            }
+            // Vulture (201460): once/turn a controlled Anarch can unlock after successfully equipping a vehicle from hand
+            if (!actor.isContested()
+                    && actor.controllerId() != null
+                    && resolvedCard != null
+                    && resolvedCard.isVehicle()
+                    && CardRequirements.hasSect(Sect.ANARCH).test(game, actor)) {
+                UUID actorCtrl = actor.controllerId();
+                game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> actorCtrl.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> "201460".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .filter(v -> !v.optionalBoolean(VampireWave12EFactories.VULTURE_UNLOCK_USED, false))
+                        .findFirst()
+                        .ifPresent(vulture -> {
+                            actor.set(Attributes.LOCKED, false);
+                            vulture.set(VampireWave12EFactories.VULTURE_UNLOCK_USED, true);
+                        });
+            }
+            // Amenophobis (200073): draw 1 card (discard down) after resolution of any successful action requiring [ser]
+            if (actionRequiresDiscipline(game, action, Disciplines.SERPENTIS)) {
+                game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> "200073".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .toList()
+                        .forEach(am -> am.set(
+                                VampireWave13AFactories.AMENOPHOBIS_SER_DRAW_COUNT,
+                                am.optionalInteger(VampireWave13AFactories.AMENOPHOBIS_SER_DRAW_COUNT, 0) + 1));
+            }
+            // Baron Dieudonne (200168): during minion phase, burn 1 blood to unlock after successful action
+            if (!actor.isContested() && "200168".equals(actorCardId)) {
+                actor.set(VampireWave13AFactories.DIEUDONNE_UNLOCK_READY, true);
+            }
+            // Black Annis (200200): non-hunt actions other than her enter-combat cost 1 additional blood
+            if (!actor.isContested()
+                    && "200200".equals(actorCardId)
+                    && !StandardGameActions.HUNT.equals(action.actionDefinitionId())
+                    && !"200200:enter_combat".equals(action.actionDefinitionId())
+                    && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                StandardGameActions.payBlood(actor, 1);
+            }
+            // Ganhuru (200493): if Ubende (201399) is ready, controller gains 1 pool when Ganhuru bleeds prey
+            if (!actor.isContested()
+                    && "200493".equals(actorCardId)
+                    && action.actionKind() == ActionKind.BLEED
+                    && actor.controllerId() != null) {
+                PlayerView ctrl = game.view().player(actor.controllerId());
+                UUID preyId = ctrl != null ? ctrl.preyId() : null;
+                UUID targetPid = action.effectiveTargetPlayerId().orElse(preyId);
+                boolean ubendeReady = game.views().anyMatch(v ->
+                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested()
+                                && "201399".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                if (ctrl != null && !ctrl.isOusted() && preyId != null && preyId.equals(targetPid) && ubendeReady) {
+                    ctrl.set(Attributes.POOL, ctrl.pool() + 1);
                 }
             }
             // Keegan (201659): once each turn, unlock after successful action requiring a Gangrel

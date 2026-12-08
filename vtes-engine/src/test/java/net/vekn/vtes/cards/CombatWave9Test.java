@@ -151,7 +151,8 @@ class CombatWave9Test {
             // Bob takes first-strike damage and goes to torpor before dealing damage back
             t.passCombatStep();
             assertThat(c.isGoingToTorpor(b.id())).isTrue();
-            assertThat(a.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4); // only paid 1 for Shadow Feint
+            // Shadow Feint (1 blood) is free for Adana de Sforza (-1 combat card cost); Bob deals no damage back
+            assertThat(a.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
         }
 
         // 5. Silence of Death [QUI] (101782): first strike for hand & melee + maneuver

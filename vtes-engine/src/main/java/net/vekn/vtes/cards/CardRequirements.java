@@ -331,6 +331,55 @@ public final class CardRequirements {
                 && "201245".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
+    private static boolean isMergedLucitaAdv(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && subject.optionalBoolean(Attributes.MERGED, false)
+                && "200875".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
+    private static boolean isMergedTegyriusAdv(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && subject.optionalBoolean(Attributes.MERGED, false)
+                && "201353".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
+    private static boolean isMergedTariqAdv(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && subject.optionalBoolean(Attributes.MERGED, false)
+                && "201345".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
+    private static boolean isTegyriusAllegianceCamarilla(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && subject.optionalInteger(
+                        net.vekn.vtes.effects.VampireWave12EFactories.TEGYRIUS_ALLEGIANCE_COUNTERS, 0) > 0
+                && "Banu Haqim".equals(subject.value(Attributes.CLAN).value());
+    }
+
+    private static boolean isTheronDerangedMalkavianAnti(View subject) {
+        if (subject == null || subject.isContested()) {
+            return false;
+        }
+        int counters = subject.optionalInteger(
+                net.vekn.vtes.effects.VampireWave12EFactories.THERON_DERANGEMENT_COUNTERS, 0);
+        if (counters <= 0) {
+            return false;
+        }
+        int cap = subject.integerValue(Attributes.CAPACITY, 0).value();
+        return cap > 0 && counters >= cap;
+    }
+
+    private static boolean isMatteusFleshSculptor(View subject) {
+        return subject != null
+                && !subject.isContested()
+                && "200960".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                && subject.optionalInteger(Attributes.BLOOD, 0) >= 1;
+    }
+
     private static boolean isPhilipVanVermeer(View subject) {
         return subject != null
                 && !subject.isContested()
@@ -700,7 +749,9 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && (clan.equals(subject.value(Attributes.CLAN).value())
                         || ("Ventrue".equals(clan)
-                                && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject))));
+                                && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject)))
+                        || ("Malkavian antitribu".equals(clan)
+                                && isTheronDerangedMalkavianAnti(subject)));
     }
 
     /**
@@ -721,7 +772,9 @@ public final class CardRequirements {
             }
             if (clan.equals(subject.value(Attributes.CLAN).value())
                     || ("Ventrue".equals(clan)
-                            && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject)))) {
+                            && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject)))
+                    || ("Malkavian antitribu".equals(clan)
+                            && isTheronDerangedMalkavianAnti(subject))) {
                 return true;
             }
             String playAs = subject.get(Attributes.PLAY_AS_CLAN);
@@ -753,6 +806,9 @@ public final class CardRequirements {
             java.util.List<String> allowed = Arrays.asList(clans);
             if (allowed.contains("Ventrue")
                     && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject))) {
+                return true;
+            }
+            if (allowed.contains("Malkavian antitribu") && isTheronDerangedMalkavianAnti(subject)) {
                 return true;
             }
             return allowed.contains(subject.value(Attributes.CLAN).value());
@@ -809,12 +865,24 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> hasSect(Sect sect) {
         Objects.requireNonNull(sect, "sect is null");
-        return (game, subject) -> subject != null
-                && ((!subject.isContested()
-                        && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
-                        || (sect == Sect.CAMARILLA
-                                && (isMergedKemintiriAdv(subject) || isVictorGerard(subject)))
-                        || subject.enumValue(Attributes.SECT, Sect.class).value() == sect);
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            if (isMergedTariqAdv(subject)) {
+                return sect == Sect.INDEPENDENT;
+            }
+            if (!subject.isContested()
+                    && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                return true;
+            }
+            if (sect == Sect.CAMARILLA
+                    && (isMergedKemintiriAdv(subject) || isVictorGerard(subject)
+                            || isTegyriusAllegianceCamarilla(subject))) {
+                return true;
+            }
+            return subject.enumValue(Attributes.SECT, Sect.class).value() == sect;
+        };
     }
 
     /**
@@ -830,13 +898,17 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
+            java.util.List<Sect> allowed = Arrays.asList(sects);
+            if (isMergedTariqAdv(subject)) {
+                return allowed.contains(Sect.INDEPENDENT);
+            }
             if (!subject.isContested()
                     && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
-            java.util.List<Sect> allowed = Arrays.asList(sects);
             if (allowed.contains(Sect.CAMARILLA)
-                    && (isMergedKemintiriAdv(subject) || isVictorGerard(subject))) {
+                    && (isMergedKemintiriAdv(subject) || isVictorGerard(subject)
+                            || isTegyriusAllegianceCamarilla(subject))) {
                 return true;
             }
             Sect actual = subject.enumValue(Attributes.SECT, Sect.class).value();
@@ -884,7 +956,15 @@ public final class CardRequirements {
                     && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
-            if (title == Title.JUSTICAR && isMergedKemintiriAdv(subject)) {
+            if (title == Title.JUSTICAR && (isMergedKemintiriAdv(subject) || isMergedTegyriusAdv(subject))) {
+                return true;
+            }
+            if (title == Title.ARCHBISHOP && isMergedLucitaAdv(subject)) {
+                return true;
+            }
+            if ((title == Title.ARCHBISHOP || title == Title.CARDINAL)
+                    && isMatteusFleshSculptor(subject)
+                    && (game == null || game.view().currentReferendum().isEmpty())) {
                 return true;
             }
             if (title == Title.INNER_CIRCLE && isMergedAlAshradAdv(subject)) {
@@ -921,7 +1001,16 @@ public final class CardRequirements {
                     && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
-            if (allowed.contains(Title.JUSTICAR) && isMergedKemintiriAdv(subject)) {
+            if (allowed.contains(Title.JUSTICAR)
+                    && (isMergedKemintiriAdv(subject) || isMergedTegyriusAdv(subject))) {
+                return true;
+            }
+            if (allowed.contains(Title.ARCHBISHOP) && isMergedLucitaAdv(subject)) {
+                return true;
+            }
+            if ((allowed.contains(Title.ARCHBISHOP) || allowed.contains(Title.CARDINAL))
+                    && isMatteusFleshSculptor(subject)
+                    && (game == null || game.view().currentReferendum().isEmpty())) {
                 return true;
             }
             if (allowed.contains(Title.INNER_CIRCLE) && isMergedAlAshradAdv(subject)) {
@@ -947,6 +1036,8 @@ public final class CardRequirements {
                         && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
                         || isMergedKemintiriAdv(subject)
                         || isMergedAlAshradAdv(subject)
+                        || isMergedLucitaAdv(subject)
+                        || isMergedTegyriusAdv(subject)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
 
@@ -959,6 +1050,8 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && !isMergedKemintiriAdv(subject)
                 && !isMergedAlAshradAdv(subject)
+                && !isMergedLucitaAdv(subject)
+                && !isMergedTegyriusAdv(subject)
                 && (subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() == null);
     }

@@ -206,6 +206,33 @@ final class VampireLifecycleRules {
                             VampireWave12DFactories.SASCHA_ADV_DRAW_COUNT,
                             sascha.optionalInteger(VampireWave12DFactories.SASCHA_ADV_DRAW_COUNT, 0) + 1));
         }
+        // Antara (200108): burns 1 blood after any Methuselah plays a Gehenna event
+        if (playedCard.isGehenna()) {
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "200108".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                    .toList()
+                    .forEach(antara -> StandardGameActions.payBlood(antara, 1));
+        }
+        // Cyscek (200307): if ready after any Methuselah plays a Gehenna event, controller gains Edge and caster burns 1 pool
+        if (playedCard.isGehenna() && actionView.definition().type() == GameActionType.EVENT) {
+            PlayerView caster = controllerView instanceof PlayerView pv ? pv : null;
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "200307".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .toList()
+                    .forEach(cyscek -> {
+                        if (cyscek.controllerId() != null) {
+                            game.view().set(Attributes.EDGE_HOLDER, cyscek.controllerId());
+                        }
+                        if (caster != null && !caster.isOusted()) {
+                            StandardGameActions.payPool(game, caster, 1);
+                        }
+                    });
+        }
     }
 
     // =========================================================================
@@ -435,6 +462,44 @@ final class VampireLifecycleRules {
                         }
                         p.set(VampireWave12DFactories.LEANDRO_LOSE_TRANSFERS, (String) null);
                     });
+        }
+        // Parmenides (201095): on entering play from uncontrolled, predator takes control until owner's next unlock phase
+        game.views()
+                .filter(v -> "201095".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList()
+                .forEach(parm -> {
+                    Region r = parm.optionalEnum(Attributes.REGION, Region.class, null);
+                    if (r == Region.UNCONTROLLED) {
+                        parm.set(VampireWave12EFactories.PARMENIDES_WAS_UNCONTROLLED, true);
+                    } else if (r == Region.READY
+                            && parm.optionalBoolean(VampireWave12EFactories.PARMENIDES_WAS_UNCONTROLLED, false)) {
+                        parm.set(VampireWave12EFactories.PARMENIDES_WAS_UNCONTROLLED, (String) null);
+                        PlayerView owner = parm.ownerId() != null ? game.view().player(parm.ownerId()) : null;
+                        PlayerView pred = owner != null ? owner.predator() : null;
+                        if (pred != null && !pred.isOusted() && !pred.id().equals(owner.id())) {
+                            parm.set(Attributes.CONTROLLER, pred.id());
+                            parm.set(VampireWave12EFactories.PARMENIDES_RETURN_ON_UNLOCK, true);
+                        }
+                    }
+                });
+        // Tori Longwood (201383): after controller's minion phase ends, lock Tori if she did not act this turn
+        Phase curPhase = game.view().phase();
+        if (curPhase == Phase.INFLUENCE || curPhase == Phase.DISCARD) {
+            UUID activeId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+            if (activeId != null) {
+                game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> activeId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> "201383".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .filter(v -> !v.optionalBoolean(VampireWave12EFactories.TORI_ACTED_THIS_TURN, false))
+                        .filter(v -> !v.optionalBoolean(VampireWave12EFactories.TORI_POST_MINION_CHECKED, false))
+                        .toList()
+                        .forEach(tori -> {
+                            tori.set(Attributes.LOCKED, true);
+                            tori.set(VampireWave12EFactories.TORI_POST_MINION_CHECKED, true);
+                        });
+            }
         }
         // Jack Dawson (200653): track uncontrolled state and arm equip-weapon trigger when entering ready
         game.views()
@@ -1083,8 +1148,9 @@ final class VampireLifecycleRules {
                 && "200100".equals(target.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta -= 2;
         }
-        // Miriam Benyona (200995): rescuing a vampire from torpor costs Miriam -1 blood
-        if ("200995".equals(actorCardId) && !actor.id().equals(target.id())) {
+        // Miriam Benyona (200995) & Frondator (200485): rescuing a vampire from torpor costs -1 blood
+        if (("200995".equals(actorCardId) || "200485".equals(actorCardId))
+                && !actor.id().equals(target.id())) {
             delta -= 1;
         }
         // Mitchell, The Headhunter (201000): rescuing Mitchell from torpor costs +1 blood
@@ -1145,10 +1211,10 @@ final class VampireLifecycleRules {
                 return true;
             }
         }
-        // Muaziz (201017) & Samat Ramal-Ra (201229): blood hunts cannot be called on them
+        // Muaziz (201017), Samat Ramal-Ra (201229) & Tariq, The Silent (201344): blood hunts cannot be called on them
         if (diablerist != null && !diablerist.isContested()) {
             String diabId = diablerist.optionalString(Attributes.CARD_ID).orElse(null);
-            if ("201017".equals(diabId) || "201229".equals(diabId)) {
+            if ("201017".equals(diabId) || "201229".equals(diabId) || "201344".equals(diabId)) {
                 return true;
             }
             // Theo Bell (201362): if controller controls a ready prince or justicar, blood hunts cannot be called on Theo
@@ -1361,6 +1427,41 @@ final class VampireLifecycleRules {
         if (otherControlsLeandro) {
             activePlayer.set(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, true);
         }
+        // Parmenides (201095): return control to owner on owner's next unlock phase
+        game.views()
+                .filter(View::isInPlay)
+                .filter(v -> "201095".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> activePlayer.id().equals(v.ownerId()))
+                .filter(v -> v.optionalBoolean(VampireWave12EFactories.PARMENIDES_RETURN_ON_UNLOCK, false))
+                .toList()
+                .forEach(parm -> {
+                    parm.set(Attributes.CONTROLLER, activePlayer.id());
+                    parm.set(VampireWave12EFactories.PARMENIDES_RETURN_ON_UNLOCK, (String) null);
+                });
+        // Wilhelm Waldburg (201468): if Wilhelm's title is contested, contesting cost is +1 blood for other vampires
+        boolean wilhelmContestedTitle = game.views().anyMatch(v ->
+                v.isInPlay()
+                        && !v.isContested()
+                        && "201468".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.optionalBoolean(Attributes.CONTESTED_TITLE, false));
+        if (wilhelmContestedTitle) {
+            activePlayer.controlledPermanents().stream()
+                    .filter(v -> v.isInPlay() && !v.isContested())
+                    .filter(v -> !"201468".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                    .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE
+                            && "Berlin".equalsIgnoreCase(v.optionalString(Attributes.CITY).orElse("").trim()))
+                    .toList()
+                    .forEach(other -> {
+                        if (other.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                            StandardGameActions.payBlood(other, 1);
+                        } else {
+                            other.set(Attributes.TITLE, (String) null);
+                            other.set(Attributes.CITY, (String) null);
+                            other.set(Attributes.CONTESTED_TITLE, false);
+                        }
+                    });
+        }
         // Egothha (200405): during controller's unlock phase while ready, prey burns top library card; if Master, Egothha gains 1 blood
         PlayerView prey = activePlayer.prey();
         if (prey != null && !prey.isOusted() && !prey.id().equals(activePlayer.id())) {
@@ -1400,14 +1501,15 @@ final class VampireLifecycleRules {
         if (game == null || activePlayer == null) {
             return 0;
         }
-        // Ulugh Beg, The Watcher (201404) & Unmada (201410): ready during discard phase -> +1 discard phase action
+        // Ulugh Beg (201404), Unmada (201410), Christopher Houghton (200275), Cagliostro (200231): +1 discard phase action
         return (int) game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> activePlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> {
                     String cardId = v.optionalString(Attributes.CARD_ID).orElse(null);
-                    return "201404".equals(cardId) || "201410".equals(cardId) || "200275".equals(cardId);
+                    return "201404".equals(cardId) || "201410".equals(cardId)
+                            || "200275".equals(cardId) || "200231".equals(cardId);
                 })
                 .count();
     }
@@ -1522,7 +1624,13 @@ final class VampireLifecycleRules {
                         || v.optionalBoolean(VampireWave12CFactories.YUSUF_UNLOCK_READY, false)
                         || v.optionalId(VampireWave12DFactories.REG_DRISCOLL_EQUIPPED_CARD).isPresent()
                         || v.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_READY, false)
-                        || v.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_USED, false))
+                        || v.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_USED, false)
+                        || v.optionalBoolean(VampireWave12EFactories.TORI_ACTED_THIS_TURN, false)
+                        || v.optionalBoolean(VampireWave12EFactories.TORI_POST_MINION_CHECKED, false)
+                        || v.optionalBoolean(VampireWave12EFactories.VULTURE_UNLOCK_USED, false)
+                        || v.optionalId(VampireWave12EFactories.VIOLET_CAP_TARGET).isPresent()
+                        || v.optionalBoolean(VampireWave13AFactories.DIEUDONNE_UNLOCK_READY, false)
+                        || v.optionalId(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID).isPresent())
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1566,6 +1674,12 @@ final class VampireLifecycleRules {
                     v.set(VampireWave12DFactories.REG_DRISCOLL_EQUIPPED_CARD, (UUID) null);
                     v.set(VampireWave12DFactories.SASCHA_HAND_SIZE_READY, (String) null);
                     v.set(VampireWave12DFactories.SASCHA_HAND_SIZE_USED, (String) null);
+                    v.set(VampireWave12EFactories.TORI_ACTED_THIS_TURN, (String) null);
+                    v.set(VampireWave12EFactories.TORI_POST_MINION_CHECKED, (String) null);
+                    v.set(VampireWave12EFactories.VULTURE_UNLOCK_USED, (String) null);
+                    v.set(VampireWave12EFactories.VIOLET_CAP_TARGET, (UUID) null);
+                    v.set(VampireWave13AFactories.DIEUDONNE_UNLOCK_READY, (String) null);
+                    v.set(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID, (UUID) null);
                 });
     }
 }

@@ -12,6 +12,7 @@ import net.vekn.vtes.effects.VampireWave12AFactories;
 import net.vekn.vtes.effects.VampireWave12BFactories;
 import net.vekn.vtes.effects.VampireWave12CFactories;
 import net.vekn.vtes.effects.VampireWave12DFactories;
+import net.vekn.vtes.effects.VampireWave12EFactories;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
@@ -261,6 +262,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("aus VIC"));
 
+        // Lucita (ADV) (200875): burn 2 blood during her action to cancel reaction by cap <= 5 vampire; [MERGED] Archbishop of Aragon (CardRequirements/VampireReferendumRules)
         add(cards, CardBuilder.create("200875")
                 .name("Lucita (G2 ADV)")
                 .type("Vampire")
@@ -269,7 +271,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("cel pot DOM FOR OBT")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave12EFactories.lucitaAdvCancelReaction()));
 
         // Lucita (200874): younger Sabbat vampires get -1 intercept against Lucita (VampireActionRules)
         add(cards, CardBuilder.create("200874")
@@ -438,6 +441,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .infernal()
                 .providedGameAction(VampireWave12AFactories.maryTheBlackAggHandStrike()));
 
+        // Matteus, Flesh Sculptor (200960): burn +1 blood to play action cards requiring archbishop/cardinal (CardRequirements); burn 1 blood for +1 intercept vs archbishop/cardinal/regent political action
         add(cards, CardBuilder.create("200960")
                 .name("Matteus, Flesh Sculptor (G2)")
                 .type("Vampire")
@@ -446,7 +450,9 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.PRISCUS)
-                .disciplines("AUS CEL PRE VIC"));
+                .disciplines("AUS CEL PRE VIC")
+                .costModifier(VampireWave12EFactories.matteusArchbishopCardinalActionSurcharge())
+                .providedGameAction(VampireWave12EFactories.matteusBurnBloodForIntercept()));
 
         // Matthias (200963): while ready, Baali and Ministries get -1 bleed against controller (VampireActionRules); Scarce; +1 intercept
         add(cards, CardBuilder.create("200963")
@@ -807,6 +813,7 @@ final class StandardCardsVampiresGroup2Part2 {
                         (actor, cand) -> !actor.id().equals(cand.id())
                                 && isMinion().test(actor.game(), cand))));
 
+        // Parmenides (201095): on entering play, predator takes control until owner's next unlock phase (VampireLifecycleRules)
         add(cards, CardBuilder.create("201095")
                 .name("Parmenides (G2)")
                 .type("Vampire")
@@ -829,6 +836,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .bloodCursed()
                 .strength(2));
 
+        // Patrizia Giovanni, Collector of Secrets (201098): employ retainer from ash heap at +1 blood cost
         add(cards, CardBuilder.create("201098")
                 .name("Patrizia Giovanni, Collector of Secrets (G2)")
                 .type("Vampire")
@@ -836,7 +844,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .capacity(5)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("nec qui tha"));
+                .disciplines("nec qui tha")
+                .providedGameAction(VampireWave12EFactories.patriziaEmployAshRetainer()));
 
         add(cards, CardBuilder.create("201101")
                 .name("Paul DiCarlo, The Alpha (G2)")
@@ -937,6 +946,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("aus obf DOM FOR PRE")
                 .bleed(2));
 
+        // Quentin (201140): once/political action burn 1 blood to force a vampire to abstain
         add(cards, CardBuilder.create("201140")
                 .name("Quentin (G2)")
                 .type("Vampire")
@@ -945,7 +955,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
-                .disciplines("cel obt AUS DOM FOR"));
+                .disciplines("cel obt AUS DOM FOR")
+                .providedGameAction(VampireWave12EFactories.quentinForceAbstain()));
 
         // Qufur am-Heru (201143): if burned from play (VampireLifecycleRules), return from ash heap to uncontrolled in next influence phase
         add(cards, CardBuilder.create("201143")
@@ -1633,6 +1644,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("cel OBF")
                 .bloodCursed());
 
+        // Tariq, The Silent (ADV) (201345): -4 capacity while controlled unless MERGED; ranged strike steal 1 blood/life; [MERGED] Independent (CardRequirements)
         add(cards, CardBuilder.create("201345")
                 .name("Tariq, The Silent (G2 ADV)")
                 .type("Vampire")
@@ -1643,8 +1655,11 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("cel AUS FOR OBF QUI")
                 .advanced()
                 .blackHand()
-                .redList());
+                .redList()
+                .attributeEffect(VampireWave12EFactories.tariqCapacityReduction(true))
+                .combatEffect(VampireWave12EFactories.tariqAdvRangedStealStrike()));
 
+        // Tariq, The Silent (201344): -4 capacity while controlled; D enter combat with a vampire; no blood hunts (VampireLifecycleRules)
         add(cards, CardBuilder.create("201344")
                 .name("Tariq, The Silent (G2)")
                 .type("Vampire")
@@ -1652,8 +1667,14 @@ final class StandardCardsVampiresGroup2Part2 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("cel AUS FOR OBF QUI"));
+                .disciplines("cel AUS FOR OBF QUI")
+                .attributeEffect(VampireWave12EFactories.tariqCapacityReduction(false))
+                .providedGameAction(VampireAbilityFactories.enterCombatAction(
+                        "201344", "Tariq: Enter Combat with a Vampire", 0, 0,
+                        (actor, cand) -> !actor.id().equals(cand.id())
+                                && isVampire().test(actor.game(), cand))));
 
+        // Tegyrius, Vizier (ADV) (201353): Camarilla Banu Haqim burn 1 blood for +1 vote in polling; [MERGED] Banu Haqim Justicar (CardRequirements/VampireReferendumRules)
         add(cards, CardBuilder.create("201353")
                 .name("Tegyrius, Vizier (G2 ADV)")
                 .type("Vampire")
@@ -1663,8 +1684,10 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("AUS CEL FOR PRE QUI")
                 .bloodCursed()
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave12EFactories.tegyriusAdvCamarillaBanuVote()));
 
+        // Tegyrius, Vizier (201352): any Banu Haqim +1 stealth action put 1 allegiance counter -> Camarilla (CardRequirements)
         add(cards, CardBuilder.create("201352")
                 .name("Tegyrius, Vizier (G2)")
                 .type("Vampire")
@@ -1674,7 +1697,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("pre AUS CEL FOR QUI")
                 .bloodCursed()
-                .strength(2));
+                .strength(2)
+                .providedGameAction(VampireWave12EFactories.tegyriusPutAllegianceCounter()));
 
         // Tereza Rostas (201355): D action (2 blood): steal the Edge
         add(cards, CardBuilder.create("201355")
@@ -1708,6 +1732,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sterile()
                 .providedGameAction(VampireWave12DFactories.terryCombatPress()));
 
+        // The Baron (200167): unlock phase look at hand of each Methuselah controlling a ready Giovanni
         add(cards, CardBuilder.create("200167")
                 .name("The Baron (G2)")
                 .type("Vampire")
@@ -1717,7 +1742,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
                 .disciplines("dom FOR NEC OBF THN")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave12EFactories.theBaronLookAtGiovanniHands()));
 
         add(cards, CardBuilder.create("201285")
                 .name("The Siamese (G2)")
@@ -1739,6 +1765,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("aus dom tha"));
 
+        // Theo Bell (ADV) (201363): if Gehenna in play, Justicar/Inner Circle +1 stealth political action to burn Theo
         add(cards, CardBuilder.create("201363")
                 .name("Theo Bell (G2 ADV)")
                 .type("Vampire")
@@ -1748,7 +1775,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus dom CEL POT PRE")
                 .advanced()
-                .strength(2));
+                .strength(2)
+                .providedGameAction(VampireWave12EFactories.theoBellAdvGehennaBurnReferendum()));
 
         // Theo Bell (201362): D action enter combat with any ready minion controlled by another Methuselah; no Blood Hunt while controlling a ready prince or justicar (VampireLifecycleRules)
         add(cards, CardBuilder.create("201362")
@@ -1764,6 +1792,7 @@ final class StandardCardsVampiresGroup2Part2 {
                         (actor, cand) -> !actor.controllerId().equals(cand.controllerId())
                                 && isMinion().test(actor.game(), cand))));
 
+        // Theron (201364): D put 1 derangement counter on vampire; counters >= capacity -> Malkavian antitribu (CardRequirements)
         add(cards, CardBuilder.create("201364")
                 .name("Theron (G2)")
                 .type("Vampire")
@@ -1771,7 +1800,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("for obt AUS DEM OBF"));
+                .disciplines("for obt AUS DEM OBF")
+                .providedGameAction(VampireWave12EFactories.theronPutDerangementCounter()));
 
         add(cards, CardBuilder.create("201365")
                 .name("Thetmes, Caliph of Alamut (G2)")
@@ -1817,6 +1847,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani pot"));
 
+        // Tori Longwood (201383): lock after controller's minion phase if she did not act this turn (VampireActionRules/VampireLifecycleRules)
         add(cards, CardBuilder.create("201383")
                 .name("Tori Longwood (G2)")
                 .type("Vampire")
@@ -1985,6 +2016,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .disciplines("aus cel dom PRE")
                 .providedGameAction(VampireWave12BFactories.victoriaAshLockYoungerVampire()));
 
+        // Vincent Day, Paladin and Paragon (201448): burning The Edge for a vote grants +1 additional vote (ReferendumView)
         add(cards, CardBuilder.create("201448")
                 .name("Vincent Day, Paladin and Paragon (G2)")
                 .type("Vampire")
@@ -1994,6 +2026,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("aus dom for pot tha"));
 
+        // Violet Tremain (201449): hand strike inflicting >= 2 damage to opposing vampire gives -1 capacity at end of combat (VampireCombatRules)
         add(cards, CardBuilder.create("201449")
                 .name("Violet Tremain (G2)")
                 .type("Vampire")
@@ -2004,6 +2037,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .title(Title.BISHOP)
                 .disciplines("dom pre tha vic"));
 
+        // Virgil (201451): D steal a retainer; +1 stealth steal all life from attached retainer as blood
         add(cards, CardBuilder.create("201451")
                 .name("Virgil (G2)")
                 .type("Vampire")
@@ -2012,7 +2046,9 @@ final class StandardCardsVampiresGroup2Part2 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
-                .disciplines("cel AUS DEM OBF"));
+                .disciplines("cel AUS DEM OBF")
+                .providedGameAction(VampireWave12EFactories.virgilStealRetainer())
+                .providedGameAction(VampireWave12EFactories.virgilDrainRetainer()));
 
         add(cards, CardBuilder.create("201455")
                 .name("Vittorio Giovanni (G2)")
@@ -2035,6 +2071,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .city("Frankfurt")
                 .disciplines("pot CEL"));
 
+        // Vulture (201460): once/turn controlled Anarch unlocks after equipping a vehicle from hand (VampireActionRules)
         add(cards, CardBuilder.create("201460")
                 .name("Vulture (G2)")
                 .type("Vampire")
@@ -2044,6 +2081,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.ANARCH)
                 .disciplines("for pre ANI POT PRO"));
 
+        // Watenda (201464): once/combat cancel opposing combat card by burning blood equal to its blood/pool cost
         add(cards, CardBuilder.create("201464")
                 .name("Watenda (G2)")
                 .type("Vampire")
@@ -2051,7 +2089,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .capacity(3)
                 .group(2)
                 .sect(Sect.CAMARILLA)
-                .disciplines("obf"));
+                .disciplines("obf")
+                .providedGameAction(VampireWave12EFactories.watendaCancelCombatCard()));
 
         add(cards, CardBuilder.create("201466")
                 .name("Wendy Wade (G2)")
@@ -2062,6 +2101,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("ani aus"));
 
+        // Wilhelm Waldburg (201468): if title is contested, contesting cost is +1 blood for other vampires (VampireLifecycleRules)
         add(cards, CardBuilder.create("201468")
                 .name("Wilhelm Waldburg (G2)")
                 .type("Vampire")

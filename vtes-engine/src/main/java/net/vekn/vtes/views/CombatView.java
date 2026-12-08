@@ -3239,8 +3239,14 @@ public class CombatView extends View {
                         boolean suppressed = isWeaponDamageSuppressedThisRound(strikerId);
                         List<DamagePacket> snapshot = pendingDamagePackets();
                         Optional<WeaponDefinition> weaponOpt = weaponView.optionalCard().flatMap(Card::weaponDefinition);
-                        weaponOpt.ifPresent(weapon -> weapon.strike().resolve(
-                                game(), this, striker, weaponView, declared, effectiveOpposing));
+                        weaponOpt.ifPresent(weapon -> {
+                            DeclaredStrike weaponOpposing = (effectiveOpposing.kind() == StrikeKind.DODGE
+                                    && VampireSpecialRules.isWeaponStrikeUndodgeable(game(), this, striker, weapon))
+                                    ? DeclaredStrike.none()
+                                    : effectiveOpposing;
+                            weapon.strike().resolve(
+                                    game(), this, striker, weaponView, declared, weaponOpposing);
+                        });
                         if (suppressed) {
                             set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(snapshot));
                         } else {
