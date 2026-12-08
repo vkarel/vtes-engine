@@ -732,6 +732,7 @@ public final class VampireSpecialRules {
         return extra + switch (blockerCardId) {
             case "201545" -> action.isDirected() ? 1 : 0;
             case "201656", "200741", "200639" -> action.definition().actionKind() == ActionKind.POLITICAL ? 1 : 0;
+            case "200758" -> blocker.optionalBoolean(Attributes.MERGED, false) ? 1 : 0;
             case "201538" -> (actor != null && CardRequirements.isVampire().test(game, actor)
                     && CardRequirements.isTitled().test(game, actor)) ? -1 : 0;
             case "201710" -> {
@@ -854,6 +855,20 @@ public final class VampireSpecialRules {
             }
             // Allonzo Montoya (200057): cannot block undirected actions
             if ("200057".equals(candCardId) && action != null && !action.isDirected()) {
+                return true;
+            }
+            // Karsh (ADV) (200758): cannot block infernal vampires
+            if ("200758".equals(candCardId)
+                    && actor != null
+                    && CardRequirements.isVampire().test(game, actor)
+                    && CardRequirements.isInfernal().test(game, actor)) {
+                return true;
+            }
+            // Yseult (201492): cannot block vampires with capacity 5 or more
+            if ("201492".equals(candCardId)
+                    && actor != null
+                    && CardRequirements.isVampire().test(game, actor)
+                    && actor.integerValue(Attributes.CAPACITY, 0).value() >= 5) {
                 return true;
             }
             if (("201039".equals(candCardId) || "200928".equals(candCardId) || "201223".equals(candCardId))
@@ -1491,6 +1506,19 @@ public final class VampireSpecialRules {
                         .isPresent()) {
             bonus += 1;
         }
+        // Karsh (ADV) (200758): +3 votes in blood hunt referendums; [MERGED] Imperator (3 votes)
+        if ("200758".equals(cardId)) {
+            if (referendum.isBloodHunt()) {
+                bonus += 3;
+            }
+            if (minion.optionalBoolean(Attributes.MERGED, false)) {
+                bonus += 3;
+            }
+        }
+        // Mithras (201001): +2 votes
+        if ("201001".equals(cardId)) {
+            bonus += 2;
+        }
         return bonus;
     }
 
@@ -1744,9 +1772,59 @@ public final class VampireSpecialRules {
         if (game == null || actionView == null) {
             return;
         }
+        // Rachel Brandywine (201148): track cards discarded during controller's discard phase
+        if (StandardGameActions.DISCARD_CARD.equals(actionView.definition().id())
+                && game.view().phase() == Phase.DISCARD
+                && controllerView != null) {
+            UUID discardedId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
+            UUID playerId = controllerView.id();
+            if (discardedId != null && playerId.equals(game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null))) {
+                game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> "201148".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .forEach(rachel -> VampireWave10IFactories.appendCardId(
+                                rachel, VampireWave10IFactories.RACHEL_DISCARDED_CARDS, discardedId));
+            }
+        }
         Card playedCard = actionView.provider().flatMap(View::optionalCard).orElse(null);
         if (playedCard == null) {
             return;
+        }
+        UUID playedCardEntityId = actionView.provider().map(View::id).orElse(null);
+        // Henry Taylor (200590) & Nedal, The Careless (201040): track combat cards played by subject
+        if (actionView.definition().type() == GameActionType.COMBAT && playedCardEntityId != null) {
+            actionView.subject()
+                    .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(s -> !s.isContested())
+                    .ifPresent(sub -> {
+                        String subCardId = sub.optionalString(Attributes.CARD_ID).orElse(null);
+                        if ("200590".equals(subCardId)) {
+                            VampireWave10IFactories.appendCardId(
+                                    sub, VampireWave10IFactories.HENRY_COMBAT_CARDS, playedCardEntityId);
+                        } else if ("201040".equals(subCardId) && controllerView instanceof PlayerView ctrl) {
+                            ctrl.set(VampireWave10IFactories.NEDAL_DELAYED_DRAWS,
+                                    ctrl.optionalInteger(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0) + 1);
+                        }
+                    });
+        }
+        // Marthe Dizier (200942): record cards she plays during combat
+        if (game.view().currentCombat().isPresent() && playedCardEntityId != null) {
+            actionView.subject()
+                    .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(s -> !s.isContested())
+                    .filter(s -> "200942".equals(s.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .ifPresent(marthe -> VampireWave10IFactories.appendCardId(
+                            marthe, VampireWave10IFactories.MARTHE_COMBAT_CARDS, playedCardEntityId));
+        }
+        // Yseult (201492): flag when Yseult plays a card requiring Melpominee [mel]
+        if (playedCard.get(Disciplines.MELPOMINEE) != null && !playedCard.get(Disciplines.MELPOMINEE).isBlank()) {
+            actionView.subject()
+                    .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(s -> !s.isContested())
+                    .filter(s -> "201492".equals(s.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .ifPresent(yseult -> yseult.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, true));
         }
         // Jesse Menks (200698): if controller plays a Gehenna card and Jesse is ready, Jesse unlocks
         if (playedCard.isGehenna() && controllerView != null) {
@@ -1853,6 +1931,17 @@ public final class VampireSpecialRules {
             if (salubriCount >= 4) {
                 ob.burn(Region.ASH_HEAP);
             }
+        }
+        // Smallpox Griet (201299): burn all pox counters when Smallpox leaves the ready region
+        boolean smallpoxReady = game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && "201299".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (!smallpoxReady) {
+            game.views()
+                    .filter(v -> v.optionalInteger(VampireWave10IFactories.SMALLPOX_POX_COUNTERS, 0) > 0)
+                    .toList()
+                    .forEach(v -> v.set(VampireWave10IFactories.SMALLPOX_POX_COUNTERS, (String) null));
         }
         // Dr. Solomon Grey (200383): burn 1 pool as Solomon enters play (before contest)
         List<View> solomons = game.views()
@@ -2053,15 +2142,58 @@ public final class VampireSpecialRules {
     }
 
     /**
-     * Fires vampire hooks immediately after {@code player} replaces a card (draws to hand size),
-     * revealing replacements during a referendum to ready {@code Slag} ({@code 201298}).
+     * Computes the effective replacement draw cap for {@code player}, accounting for
+     * {@code Nedal, The Careless} ({@code 201040}) delaying combat-card replacement until
+     * controller's next unlock phase.
+     *
+     * @param game   current game instance
+     * @param player Methuselah drawing to hand size
+     * @return effective hand-size target for automatic card replacement
+     */
+    public static int effectiveReplacementHandSize(Game game, PlayerView player) {
+        if (player == null) {
+            return 0;
+        }
+        int base = player.effectiveHandSize();
+        int delayed = player.optionalInteger(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0);
+        return Math.max(0, base - Math.max(0, delayed));
+    }
+
+    /**
+     * Fires vampire hooks immediately after {@code player} draws or replaces a card:
+     * {@code Slag} ({@code 201298}) referendum reveal, {@code Blackhorse Tanner} ({@code 200204})
+     * once-per-turn bottom-and-redraw tracking, and {@code Yseult} ({@code 201492}) Melpominee
+     * replacement extra-draw trigger.
      *
      * @param game   current game instance
      * @param player Methuselah who just drew a replacement card
      * @param drawn  the newly drawn replacement card view
      */
     public static void onCardReplaced(Game game, PlayerView player, CardView drawn) {
-        if (game == null || player == null || drawn == null || game.view().currentReferendum().isEmpty()) {
+        if (game == null || player == null || drawn == null) {
+            return;
+        }
+        UUID playerId = player.id();
+        // Blackhorse Tanner (200204): remember just-drawn card for optional once/turn bottom & redraw
+        game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "200204".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.isUsedThisTurn("200204:bottom_redraw"))
+                .forEach(bh -> bh.set(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN, drawn.id()));
+        // Yseult (201492): after replacing a [mel] card Yseult played, unlock optional +1 draw
+        game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "201492".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.optionalBoolean(VampireWave10IFactories.YSEULT_MEL_PLAYED, false))
+                .forEach(yseult -> {
+                    yseult.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, (String) null);
+                    yseult.set(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, true);
+                });
+        if (game.view().currentReferendum().isEmpty()) {
             return;
         }
         String drawnName = drawn.optionalCard().map(Card::name).orElse(drawn.id().toString());
@@ -2422,6 +2554,94 @@ public final class VampireSpecialRules {
         if (!amaranthResolved) {
             markLorenzoStealIfApplicable(game, actingMinionId, defendingMinionId);
         }
+        promoteMartheCombatCards(game, actingMinionId);
+        promoteMartheCombatCards(game, defendingMinionId);
+    }
+
+    private static void promoteMartheCombatCards(Game game, UUID minionId) {
+        if (minionId == null || !game.hasView(minionId)) {
+            return;
+        }
+        View m = game.getView(minionId);
+        if ("200942".equals(m.optionalString(Attributes.CARD_ID).orElse(null))) {
+            String played = m.optionalString(VampireWave10IFactories.MARTHE_COMBAT_CARDS).orElse("");
+            m.set(VampireWave10IFactories.MARTHE_COMBAT_CARDS, (String) null);
+            if (!played.isBlank()) {
+                m.set(VampireWave10IFactories.MARTHE_RECOVERABLE_CARDS, played);
+            }
+        }
+    }
+
+    /**
+     * Tests whether an animal retainer's abilities are currently suppressed by {@code Midget}
+     * ({@code 200985}) acting or being in combat.
+     *
+     * @param game     current game instance
+     * @param retainer candidate permanent view
+     * @return {@code true} if {@code retainer} is an animal retainer suppressed by Midget
+     */
+    public static boolean isAnimalRetainerSuppressed(Game game, View retainer) {
+        if (game == null || retainer == null || retainer.isContested()) {
+            return false;
+        }
+        Card card = retainer.optionalCard().orElse(null);
+        if (card == null || !"Retainer".equalsIgnoreCase(card.get(Card.TYPE))) {
+            return false;
+        }
+        String sub = card.get(Card.SUBTYPE);
+        if (sub == null || !sub.toLowerCase(Locale.ROOT).contains("animal")) {
+            return false;
+        }
+        boolean midgetActing = game.view().currentAction()
+                .flatMap(ActionView::actingMinion)
+                .filter(a -> !a.isContested()
+                        && "200985".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                .isPresent();
+        if (midgetActing) {
+            return true;
+        }
+        return game.view().currentCombat()
+                .map(c -> isReadyMidget(game, c.actingMinionId()) || isReadyMidget(game, c.defendingMinionId()))
+                .orElse(false);
+    }
+
+    private static boolean isReadyMidget(Game game, UUID minionId) {
+        if (minionId == null || !game.hasView(minionId)) {
+            return false;
+        }
+        View v = game.getView(minionId);
+        return !v.isContested()
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && "200985".equals(v.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
+    /**
+     * Tracks consecutive-round hand damage inflicted by {@code Smallpox Griet} ({@code 201299}),
+     * placing a pox counter on {@code target} whenever Smallpox inflicts hand damage in
+     * consecutive rounds of a combat.
+     *
+     * @param game      current game instance
+     * @param combat    active combat view
+     * @param strikerId striking minion UUID
+     * @param target    damaged opposing minion view
+     */
+    public static void onCombatHandDamageInflicted(
+            Game game, CombatView combat, UUID strikerId, View target) {
+        if (game == null || combat == null || strikerId == null || target == null || !game.hasView(strikerId)) {
+            return;
+        }
+        View striker = game.getView(strikerId);
+        if (striker.isContested()
+                || !"201299".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return;
+        }
+        int round = combat.round();
+        int lastRound = combat.optionalInteger(VampireWave10IFactories.SMALLPOX_LAST_HAND_ROUND, -1);
+        if (lastRound == round - 1) {
+            target.set(VampireWave10IFactories.SMALLPOX_POX_COUNTERS,
+                    target.optionalInteger(VampireWave10IFactories.SMALLPOX_POX_COUNTERS, 0) + 1);
+        }
+        combat.set(VampireWave10IFactories.SMALLPOX_LAST_HAND_ROUND, round);
     }
 
     private static void applyJasonBlockerBurnIfApplicable(
@@ -2943,6 +3163,34 @@ public final class VampireSpecialRules {
                         StandardGameActions.gainBloodCapped(rosa, 1);
                     }
                 });
+        // Nedal, The Careless (201040): replace delayed combat cards at start of controller's unlock phase
+        if (activePlayer.optionalInteger(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0) > 0) {
+            activePlayer.set(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, (String) null);
+            GameEventHandler.enqueueDrawToHandSize(game, activePlayer.id());
+        }
+        // Smallpox Griet (201299): minions with any pox counters take 1 damage during their controller's unlock phase
+        activePlayer.controlledPermanents().stream()
+                .filter(View::isInPlay)
+                .filter(v -> v.optionalInteger(VampireWave10IFactories.SMALLPOX_POX_COUNTERS, 0) > 0)
+                .toList()
+                .forEach(infected -> {
+                    if (CardRequirements.isVampire().test(game, infected)) {
+                        int blood = infected.optionalInteger(Attributes.BLOOD, 0);
+                        if (blood >= 1) {
+                            StandardGameActions.payBlood(infected, 1);
+                        } else if (infected.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                            infected.moveTo(Region.TORPOR);
+                        }
+                    } else if (CardRequirements.isAlly().test(game, infected)) {
+                        int life = infected.optionalInteger(Attributes.LIFE, 0);
+                        if (life <= 1) {
+                            infected.set(Attributes.LIFE, 0);
+                            infected.burn(Region.ASH_HEAP);
+                        } else {
+                            infected.set(Attributes.LIFE, life - 1);
+                        }
+                    }
+                });
     }
 
     /**
@@ -3019,7 +3267,11 @@ public final class VampireSpecialRules {
                         || v.optionalBoolean(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, false)
                         || v.optionalBoolean(VampireWave10GFactories.LUCAS_BLOCK_UNLOCK_READY, false)
                         || v.optionalBoolean(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, false)
-                        || v.optionalBoolean(VampireWave10HFactories.MARCEL_POOL_READY, false))
+                        || v.optionalBoolean(VampireWave10HFactories.MARCEL_POOL_READY, false)
+                        || v.optionalId(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN).isPresent()
+                        || v.optionalString(VampireWave10IFactories.RACHEL_DISCARDED_CARDS).isPresent()
+                        || v.optionalBoolean(VampireWave10IFactories.YSEULT_MEL_PLAYED, false)
+                        || v.optionalBoolean(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -3045,6 +3297,10 @@ public final class VampireSpecialRules {
                     v.set(VampireWave10GFactories.LUCAS_BLOCK_UNLOCK_READY, (String) null);
                     v.set(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, (String) null);
                     v.set(VampireWave10HFactories.MARCEL_POOL_READY, (String) null);
+                    v.set(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN, (UUID) null);
+                    v.set(VampireWave10IFactories.RACHEL_DISCARDED_CARDS, (String) null);
+                    v.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, (String) null);
+                    v.set(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, (String) null);
                 });
     }
 }

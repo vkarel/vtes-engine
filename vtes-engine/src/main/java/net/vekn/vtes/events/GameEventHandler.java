@@ -260,7 +260,9 @@ public class GameEventHandler {
             return;
         }
         PlayerView player = game.view().player(event.playerId());
-        if (player.isOusted() || player.hand().size() >= player.effectiveHandSize()) {
+        if (player.isOusted()
+                || player.hand().size() >= net.vekn.vtes.effects.VampireSpecialRules
+                        .effectiveReplacementHandSize(game, player)) {
             context.leave();
             return;
         }
@@ -599,7 +601,6 @@ public class GameEventHandler {
             }
             if (!actionView.optionalBoolean(Attributes.COST_FIZZLED, false)) {
                 java.util.Set<UUID> handBeforeDraw = (drawRole != DrawActionRole.NONE
-                        && game.view().currentReferendum().isPresent()
                         && controllerView instanceof PlayerView drawingPlayer)
                                 ? drawingPlayer.hand().stream()
                                         .map(CardView::id)

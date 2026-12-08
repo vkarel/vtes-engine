@@ -3111,7 +3111,8 @@ public class CombatView extends View {
         }
         View owner = game().getView(ownerMinionId);
         for (View attached : List.copyOf(owner.attachedViews())) {
-            if (!attached.isInPlay() || attached.isContested()) {
+            if (!attached.isInPlay() || attached.isContested()
+                    || VampireSpecialRules.isAnimalRetainerSuppressed(game(), attached)) {
                 continue;
             }
             String attachedCardId = attached.optionalString(Attributes.CARD_ID).orElse(null);
@@ -3702,6 +3703,7 @@ public class CombatView extends View {
                 .anyMatch(e -> "101942:aim".equals(e.definition().id())
                         && strikerId.equals(e.subjectId().orElse(null)));
         boolean dealtHandOrMelee = false;
+        boolean dealtHandDamage = false;
         for (DamagePacket packet : packets) {
             if (packet.damageType() == DamageType.NORMAL) {
                 normalTotal += packet.remaining();
@@ -3711,6 +3713,9 @@ public class CombatView extends View {
             if (packet.remaining() > 0 && strikerId != null && packet.sourceKind() == DamageSourceKind.MINION) {
                 if (strikerId.equals(packet.sourceEntityId())) {
                     dealtHandOrMelee = true;
+                    if (packet.sourceCardId() == null) {
+                        dealtHandDamage = true;
+                    }
                 } else if (packet.sourceEntityId() != null
                         && findViewById(packet.sourceEntityId())
                                 .flatMap(View::optionalCard)
@@ -3781,6 +3786,9 @@ public class CombatView extends View {
             set(isActingMinion(strikerId)
                     ? Attributes.HAND_MELEE_DAMAGE_DEALT_BY_ACTING
                     : Attributes.HAND_MELEE_DAMAGE_DEALT_BY_DEFENDING, true);
+        }
+        if (dealtHandDamage && strikerId != null && isCombatant(targetId)) {
+            VampireSpecialRules.onCombatHandDamageInflicted(game(), this, strikerId, targetView);
         }
 
         if (targetView.type() != EntityType.MINION && !isCombatant(targetId)) {

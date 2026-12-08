@@ -738,7 +738,9 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasSect(Sect sect) {
         Objects.requireNonNull(sect, "sect is null");
         return (game, subject) -> subject != null
-                && subject.enumValue(Attributes.SECT, Sect.class).value() == sect;
+                && ((!subject.isContested()
+                        && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
+                        || subject.enumValue(Attributes.SECT, Sect.class).value() == sect);
     }
 
     /**
@@ -753,6 +755,10 @@ public final class CardRequirements {
         return (game, subject) -> {
             if (subject == null) {
                 return false;
+            }
+            if (!subject.isContested()
+                    && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                return true;
             }
             Sect actual = subject.enumValue(Attributes.SECT, Sect.class).value();
             return actual != null && Arrays.asList(sects).contains(actual);
@@ -793,6 +799,10 @@ public final class CardRequirements {
                     && "201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
+            if (!subject.isContested()
+                    && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                return true;
+            }
             return subject.enumValue(Attributes.TITLE, Title.class).value() == title;
         };
     }
@@ -815,6 +825,10 @@ public final class CardRequirements {
                     && "201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
+            if (!subject.isContested()
+                    && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                return true;
+            }
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
             return actual != null && allowed.contains(actual);
         };
@@ -828,7 +842,9 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isTitled() {
         return (game, subject) -> subject != null
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                && subject.enumValue(Attributes.TITLE, Title.class).value() != null;
+                && ((!subject.isContested()
+                        && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
+                        || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
 
     /**

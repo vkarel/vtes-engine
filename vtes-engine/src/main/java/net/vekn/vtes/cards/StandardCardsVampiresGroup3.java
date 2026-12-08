@@ -24,6 +24,7 @@ import net.vekn.vtes.effects.VampireWave10EFactories;
 import net.vekn.vtes.effects.VampireWave10FFactories;
 import net.vekn.vtes.effects.VampireWave10GFactories;
 import net.vekn.vtes.effects.VampireWave10HFactories;
+import net.vekn.vtes.effects.VampireWave10IFactories;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatStep;
@@ -411,6 +412,7 @@ final class StandardCardsVampiresGroup3 {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())));
 
+        // Blackhorse Tanner (200204): once/turn place just-drawn card on bottom of library & draw a new card
         add(cards, CardBuilder.create("200204")
                 .name("Blackhorse Tanner (G3)")
                 .type("Vampire")
@@ -419,7 +421,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.SABBAT)
                 .disciplines("AUS DOM FOR")
-                .blackHand());
+                .blackHand()
+                .providedGameAction(VampireWave10IFactories.blackhorseBottomRedraw()));
 
         add(cards, CardBuilder.create("200211")
                 .name("Bobby Lemon (G3)")
@@ -1253,6 +1256,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("pot qui DOM OBT")
                 .blackHand());
 
+        // Henry Taylor (200590): after action resolution, move a combat card Henry played from ash heap to top of library
         add(cards, CardBuilder.create("200590")
                 .name("Henry Taylor (G3)")
                 .type("Vampire")
@@ -1260,7 +1264,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(6)
                 .group(3)
                 .sect(Sect.SABBAT)
-                .disciplines("cel pre pro POT"));
+                .disciplines("cel pre pro POT")
+                .providedGameAction(VampireWave10IFactories.henryRecoverCombatCard()));
 
         add(cards, CardBuilder.create("200595")
                 .name("Hester Reed (G3)")
@@ -1570,6 +1575,7 @@ final class StandardCardsVampiresGroup3 {
                 .costModifier(VampireWave10CFactories.joshuaAllyRetainerDiscount())
                 .attributeEffect(VampireWave10CFactories.joshuaSabbatStrengthBonus()));
 
+        // Juggler (200733): once/combat burn 1 blood for maneuver; once/combat at long range burn 1 blood to dodge + limited additional strike
         add(cards, CardBuilder.create("200733")
                 .name("Juggler (G3)")
                 .type("Vampire")
@@ -1577,7 +1583,9 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(7)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("obf pot CEL DOM"));
+                .disciplines("obf pot CEL DOM")
+                .combatEffect(VampireWave10IFactories.jugglerManeuverCombatEffect())
+                .gameAction(VampireWave10IFactories.jugglerLongRangeDodgeAndStrike()));
 
         // Julio Martinez (200736): Sabbat bishop; burn 1 blood for +1 intercept blocking Camarilla vampire (repeatable); +1 strength
         add(cards, CardBuilder.create("200736")
@@ -1604,6 +1612,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("nec pre AUS DOM OBF SER")
                 .gameAction(VampireWave10CFactories.kahinaCorruptionReferendum()));
 
+        // Karsh (ADV) (200758): play Blood Hunt from hand/ash heap as prince; +3 votes in blood hunts; cannot block infernal; MERGED Imperator (3 votes) +1 intercept
         add(cards, CardBuilder.create("200758")
                 .name("Karsh (G3 ADV)")
                 .type("Vampire")
@@ -1612,7 +1621,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .disciplines("ANI CEL FOR POT PRO")
-                .advanced());
+                .advanced()
+                .gameAction(VampireWave10IFactories.karshAdvPlayBloodHunt()));
 
         // Karsh (200757): D enter combat with locked opponent non-Camarilla vampire; once/round burn 1 blood to treat agg as normal
         add(cards, CardBuilder.create("200757")
@@ -1676,6 +1686,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("tha ANI AUS OBF POT")
                 .providedGameAction(VampireWave10FFactories.khalidMasterDiscardObfForPool()));
 
+        // Khalu (200779): burn 5 blood reflex to cancel a minion card played by predator or prey (no cost paid)
         add(cards, CardBuilder.create("200779")
                 .name("Khalu (G3)")
                 .type("Vampire")
@@ -1683,7 +1694,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(7)
                 .group(3)
                 .sect(Sect.LAIBON)
-                .disciplines("ani pro AUS CEL POT"));
+                .disciplines("ani pro AUS CEL POT")
+                .providedGameAction(VampireWave10IFactories.khaluCancelPredPreyCard()));
 
         // Kisha Bhimji (200785): -1 stealth on non-hunt actions (via VampireSpecialRules)
         add(cards, CardBuilder.create("200785")
@@ -2068,6 +2080,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("cel pre POT"));
 
+        // Marthe Dizier (200942): when combat involving Marthe ends, burn 1 blood to move a card she played from ash heap to hand; +1 bleed
         add(cards, CardBuilder.create("200942")
                 .name("Marthe Dizier (G3)")
                 .type("Vampire")
@@ -2077,7 +2090,8 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.SABBAT)
                 .disciplines("pro AUS CEL OBF PRE")
                 .blackHand()
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave10IFactories.martheRecoverCombatCard()));
 
         // Martin Franckel (200943): -1 bleed vs Methuselah controlling neither ready Tremere nor ready Tremere antitribu (via VampireSpecialRules)
         add(cards, CardBuilder.create("200943")
@@ -2167,6 +2181,7 @@ final class StandardCardsVampiresGroup3 {
                 .bleed(2)
                 .providedGameAction(VampireWave10FFactories.meneleUnlockMoveBloodToUncontrolled()));
 
+        // Michael Luther (200982): lock during referendum to force a Camarilla vampire's votes/ballots; draw 1 & discard down when entering combat
         add(cards, CardBuilder.create("200982")
                 .name("Michael Luther (G3)")
                 .type("Vampire")
@@ -2174,8 +2189,11 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(4)
                 .group(3)
                 .sect(Sect.CAMARILLA)
-                .disciplines("aus pre"));
+                .disciplines("aus pre")
+                .providedGameAction(VampireWave10IFactories.michaelLockForceCamarillaVotes())
+                .providedGameAction(VampireWave10IFactories.michaelCombatDraw()));
 
+        // Midget (200985): while acting or in combat, animal retainers lose their abilities (via VampireSpecialRules); Infernal
         add(cards, CardBuilder.create("200985")
                 .name("Midget (G3)")
                 .type("Vampire")
@@ -2217,6 +2235,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("cel FOR NEC")
                 .providedGameAction(VampireWave10DFactories.minaBurnBloodForBleed()));
 
+        // Mithras (201001): +2 votes (via VampireSpecialRules); once/action burn 2 blood reflex to cancel younger vampire's reaction card; +2 bleed; +1 strength
         add(cards, CardBuilder.create("201001")
                 .name("Mithras (G3)")
                 .type("Vampire")
@@ -2226,7 +2245,8 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("DOM FOR POT PRE QUI")
                 .bleed(3)
-                .strength(2));
+                .strength(2)
+                .providedGameAction(VampireWave10IFactories.mithrasCancelYoungerReaction()));
 
         // Montano (201006): [obt] cards cost -1 blood; burn 1 blood to give controlled acting minion +1 stealth (even locked/torpor); +1 bleed
         add(cards, CardBuilder.create("201006")
@@ -2273,6 +2293,7 @@ final class StandardCardsVampiresGroup3 {
                 .bleed(2)
                 .providedGameAction(VampireWave10FFactories.nahirMasterResearchCounter()));
 
+        // Nedal, The Careless (201040): combat cards Nedal plays are not replaced until controller's next unlock phase (via VampireSpecialRules)
         add(cards, CardBuilder.create("201040")
                 .name("Nedal, The Careless (G3)")
                 .type("Vampire")
@@ -2402,6 +2423,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("dom myt obt")
                 .gameAction(VampireWave10GFactories.quincyTrapAllyAction()));
 
+        // Rachel Brandywine (201148): end of discard phase shuffle discarded cards back into library; +1 bleed
         add(cards, CardBuilder.create("201148")
                 .name("Rachel Brandywine (G3)")
                 .type("Vampire")
@@ -2412,7 +2434,8 @@ final class StandardCardsVampiresGroup3 {
                 .title(Title.PRINCE)
                 .city("Cleveland")
                 .disciplines("ani AUS DEM OBF PRO")
-                .bleed(2));
+                .bleed(2)
+                .providedGameAction(VampireWave10IFactories.rachelShuffleDiscarded()));
 
         // Rebekah (201170): polling step discard [aus] card from hand for +2 votes (once/referendum); Blood cursed
         add(cards, CardBuilder.create("201170")
@@ -2580,6 +2603,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("obf pot pro CEL")
                 .blackHand());
 
+        // Smallpox Griet (201299): consecutive-round hand damage adds pox counter; 1 damage on unlock; burn counters if Smallpox leaves ready (via VampireSpecialRules)
         add(cards, CardBuilder.create("201299")
                 .name("Smallpox Griet (G3)")
                 .type("Vampire")
@@ -2630,6 +2654,7 @@ final class StandardCardsVampiresGroup3 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("pot pre pro CEL"));
 
+        // Sundown (ADV) (201326): [MERGED] polling step discard a political action card to force any vampire to abstain
         add(cards, CardBuilder.create("201326")
                 .name("Sundown (G3 ADV)")
                 .type("Vampire")
@@ -2638,7 +2663,8 @@ final class StandardCardsVampiresGroup3 {
                 .group(3)
                 .sect(Sect.ANARCH)
                 .disciplines("obf pre ANI POT")
-                .advanced());
+                .advanced()
+                .providedGameAction(VampireWave10IFactories.sundownAdvMergedAbstain()));
 
         // Sundown (201325): polling step burn 1 blood for +1 vote (once/referendum)
         add(cards, CardBuilder.create("201325")
@@ -2946,6 +2972,7 @@ final class StandardCardsVampiresGroup3 {
                 .providedGameAction(VampireWave10GFactories.virstaniaFreeSlaveGargoyleAction())
                 .providedGameAction(VampireWave10GFactories.virstaniaNonSlaveGargoyleBleed()));
 
+        // Vlad Tepes (201456): plays/uses cards requiring a title or sect as if meeting that requirement (via CardRequirements); +1 bleed
         add(cards, CardBuilder.create("201456")
                 .name("Vlad Tepes (G3)")
                 .type("Vampire")
@@ -3097,6 +3124,7 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("pre AUS CEL THA")
                 .gameAction(VampireWave10EFactories.yitzakLockYoungerAction()));
 
+        // Yseult (201492): after replacing a [mel] card Yseult played, draw 1 extra card; cannot block vampires capacity 5+ (via VampireSpecialRules)
         add(cards, CardBuilder.create("201492")
                 .name("Yseult (G3)")
                 .type("Vampire")
@@ -3104,7 +3132,8 @@ final class StandardCardsVampiresGroup3 {
                 .capacity(6)
                 .group(3)
                 .sect(Sect.SABBAT)
-                .disciplines("FOR MEL PRE"));
+                .disciplines("FOR MEL PRE")
+                .providedGameAction(VampireWave10IFactories.yseultMelExtraDraw()));
 
         add(cards, CardBuilder.create("201496")
                 .name("Yvette, The Hopeless (G3)")
