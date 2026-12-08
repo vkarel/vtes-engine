@@ -859,9 +859,10 @@ final class VampireLifecycleRules {
             return false;
         }
         String id = subject.optionalString(Attributes.CARD_ID).orElse(null);
-        // True Brujah Celerity restriction: Al-Muntathir (200038), Lydia (200891), Mikael Birkholm (200988), Shalmath (201274)
+        // True Brujah Celerity restriction: Al-Muntathir (200038), Lydia (200891), Mikael Birkholm (200988), Nu (201067), Shalmath (201274)
         if (Disciplines.CELERITY.equals(disciplineKey)
-                && ("200038".equals(id) || "200891".equals(id) || "200988".equals(id) || "201274".equals(id))) {
+                && ("200038".equals(id) || "200891".equals(id) || "200988".equals(id)
+                        || "201067".equals(id) || "201274".equals(id))) {
             return true;
         }
         // Arnulf Jormungandrsson (200140): acting minion cannot play action modifiers requiring dem/dom/nec/pre
@@ -1052,11 +1053,32 @@ final class VampireLifecycleRules {
      */
     static boolean forbidsBloodHuntOnVictim(Game game, View diablerist, View victim) {
         // Harlan Graves (200570) & March Halcyon (200911): if diablerized, no blood hunt can be called
-        if (victim == null || victim.isContested()) {
-            return false;
+        if (victim != null && !victim.isContested()) {
+            String victimId = victim.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("200570".equals(victimId) || "200911".equals(victimId)) {
+                return true;
+            }
         }
-        String victimId = victim.optionalString(Attributes.CARD_ID).orElse(null);
-        return "200570".equals(victimId) || "200911".equals(victimId);
+        // Muaziz (201017) & Samat Ramal-Ra (201229): blood hunts cannot be called on them
+        if (diablerist != null && !diablerist.isContested()) {
+            String diabId = diablerist.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("201017".equals(diabId) || "201229".equals(diabId)) {
+                return true;
+            }
+            // Theo Bell (201362): if controller controls a ready prince or justicar, blood hunts cannot be called on Theo
+            if ("201362".equals(diabId) && game != null) {
+                UUID ctrlId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
+                if (ctrlId != null && game.views().anyMatch(v ->
+                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested()
+                                && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && CardRequirements.isVampire().test(game, v)
+                                && CardRequirements.hasAnyTitle(Title.PRINCE, Title.JUSTICAR).test(game, v))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

@@ -294,6 +294,58 @@ final class VampireActionRules {
                     .filter(v -> "200963".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .count();
         }
+        // Peter Blaine (201114): +1 bleed vs controller of ready Ventrue
+        if ("201114".equals(actorCardId) && controlsReadyClanVampire(game, targetPid, "Ventrue")) {
+            delta += 1;
+        }
+        // Queen Anne (201139): +1 additional bleed vs controller of ready Tremere
+        if ("201139".equals(actorCardId) && controlsReadyClanVampire(game, targetPid, "Tremere")) {
+            delta += 1;
+        }
+        // Ranjan Rishi (201162): +1 bleed vs controller of ready Brujah
+        if ("201162".equals(actorCardId) && controlsReadyClanVampire(game, targetPid, "Brujah")) {
+            delta += 1;
+        }
+        // Rebekka, Chantry Elder of Munich (201171): +1 bleed vs controller of ready Malkavian
+        if ("201171".equals(actorCardId) && controlsReadyClanVampire(game, targetPid, "Malkavian")) {
+            delta += 1;
+        }
+        // Sigrid Bekker (201286): +1 bleed vs controller of ready Nosferatu
+        if ("201286".equals(actorCardId) && controlsReadyClanVampire(game, targetPid, "Nosferatu")) {
+            delta += 1;
+        }
+        // Stravinsky (201319): +1 additional bleed vs controller of a younger ready Tzimisce
+        if ("201319".equals(actorCardId)) {
+            int stravCap = actingMinion.integerValue(Attributes.CAPACITY, 0).value();
+            boolean hasYoungerTzimisce = game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasClan("Tzimisce").test(game, v)
+                            && v.integerValue(Attributes.CAPACITY, 0).value() < stravCap);
+            if (hasYoungerTzimisce) {
+                delta += 1;
+            }
+        }
+        // Ublo-Satha (201400): Brujah get +1 bleed when bleeding Ublo-Satha's controller
+        if (CardRequirements.hasClan("Brujah").test(game, actingMinion)) {
+            delta += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "201400".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
+        // Vasilis, The Traitor of Don Cruez (201428): while ready, all Giovanni get +1 bleed vs controller of ready Brujah
+        if (CardRequirements.hasClan("Giovanni").test(game, actingMinion)
+                && controlsReadyClanVampire(game, targetPid, "Brujah")) {
+            delta += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "201428".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
         // Fairuza (200454): -1 bleed against a Methuselah controlling a ready minion
         if ("200454".equals(actorCardId) && game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -635,11 +687,68 @@ final class VampireActionRules {
                         || "201131".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null)))) {
             delta += 1;
         }
-        // Volo (201459): -1 stealth when hunting
+        // Volo (201459) & Zöe (201509): -1 stealth when hunting
         if (!actingMinion.isContested()
                 && action.actionKind() == ActionKind.HUNT
-                && "201459".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+                && ("201459".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "201509".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null)))) {
             delta -= 1;
+        }
+        // Muaziz, Archon of Ulugh Beg (201017) & Rebekka, Chantry Elder of Munich (201171): +1 stealth on each action
+        if (!actingMinion.isContested()
+                && ("201017".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "201171".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            delta += 1;
+        }
+        // Royce (201208): -1 stealth when bleeding
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.BLEED
+                && "201208".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta -= 1;
+        }
+        // Sela (ADV) (201260): +1 stealth during actions directed at a Methuselah controlling a ready bishop
+        if (!actingMinion.isContested()
+                && action.isDirected()
+                && "201260".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID targetPid = resolveDirectedTargetPlayerId(action);
+            if (targetPid != null && game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasTitle(Title.BISHOP).test(game, v))) {
+                delta += 1;
+            }
+        }
+        // Suhailah (201322): +1 stealth on each action if prey controls a ready prince or justicar
+        if (!actingMinion.isContested()
+                && "201322".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            PlayerView ctrl = actingMinion.optionalId(Attributes.CONTROLLER)
+                    .map(game.view()::player)
+                    .orElse(null);
+            PlayerView prey = ctrl != null ? ctrl.prey() : null;
+            if (prey != null && !prey.isOusted() && game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasAnyTitle(Title.PRINCE, Title.JUSTICAR).test(game, v))) {
+                delta += 1;
+            }
+        }
+        // Vasantasena (201427): +1 stealth bleeding a Methuselah controlling no ready titled vampire
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.BLEED
+                && "201427".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID targetPid = resolveDirectedTargetPlayerId(action);
+            if (targetPid != null && game.views().noneMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.isTitled().test(game, v))) {
+                delta += 1;
+            }
         }
         // Dylan (ADV) (200395): +1 stealth when bleeding
         if (!actingMinion.isContested()
@@ -799,6 +908,15 @@ final class VampireActionRules {
                 .or(() -> action.optionalCardId().map(game.cards()::byId))
                 .map(c -> c.isAlly() || "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
                 .orElse(false);
+    }
+
+    private static boolean controlsReadyClanVampire(Game game, UUID playerId, String clan) {
+        return game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan(clan).test(game, v));
     }
 
     private static boolean controlsReadySabbatVampire(Game game, UUID playerId) {
@@ -1013,6 +1131,25 @@ final class VampireActionRules {
             case "200842" -> action.definition().actionKind() == ActionKind.DIABLERIE ? 1 : 0;
             // Mark (200936): +1 intercept when attempting to block a bleed action
             case "200936" -> action.definition().actionKind() == ActionKind.BLEED ? 1 : 0;
+            // Richard Tauber, Ayelea's Puppet (201186): -1 intercept against Lasombra and Tzimisce
+            case "201186" -> (actor != null
+                    && (CardRequirements.hasClan("Lasombra").test(game, actor)
+                            || CardRequirements.hasClan("Tzimisce").test(game, actor))) ? -1 : 0;
+            // Samantha (201228): +1 intercept against Lasombra
+            case "201228" -> (actor != null && CardRequirements.hasClan("Lasombra").test(game, actor)) ? 1 : 0;
+            // Talley, The Hound (201337): +1 intercept during actions directed at another minion you control
+            case "201337" -> {
+                if (!action.isDirected()) {
+                    yield 0;
+                }
+                UUID ctrlId = blocker.controllerId();
+                boolean directedAtOtherControlledMinion = action.targetMinion()
+                        .filter(t -> !t.id().equals(blocker.id()) && ctrlId.equals(t.controllerId()))
+                        .isPresent();
+                yield directedAtOtherControlledMinion ? 1 : 0;
+            }
+            // Vaclav Petalengro (201420): +1 intercept against Gangrel
+            case "201420" -> (actor != null && CardRequirements.hasClan("Gangrel").test(game, actor)) ? 1 : 0;
             default -> 0;
         };
     }
@@ -1140,6 +1277,13 @@ final class VampireActionRules {
                     && actor != null
                     && CardRequirements.isVampire().test(game, actor)
                     && actor.integerValue(Attributes.CAPACITY, 0).value() >= 5) {
+                return true;
+            }
+            // Volker, The Puppet Prince (201458): cannot attempt to block primogen
+            if ("201458".equals(candCardId)
+                    && actor != null
+                    && CardRequirements.isVampire().test(game, actor)
+                    && CardRequirements.hasTitle(Title.PRIMOGEN).test(game, actor)) {
                 return true;
             }
             if (("201039".equals(candCardId) || "200928".equals(candCardId) || "201223".equals(candCardId))
@@ -1430,6 +1574,10 @@ final class VampireActionRules {
                 if (actingCtrl != null && actingCtrl.pool() >= 1) {
                     StandardGameActions.payPool(game, actingCtrl, 1);
                 }
+            }
+            // Sargon (201240): after Sargon performs a successful action, controller gains the Edge
+            if (!actor.isContested() && "201240".equals(actorCardId) && actor.controllerId() != null) {
+                game.view().set(Attributes.EDGE_HOLDER, actor.controllerId());
             }
             // Keegan (201659): once each turn, unlock after successful action requiring a Gangrel
             if (!actor.isContested() && "201659".equals(actorCardId)) {
