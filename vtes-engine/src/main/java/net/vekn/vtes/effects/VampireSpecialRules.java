@@ -812,4 +812,55 @@ public final class VampireSpecialRules {
     public static void onDiscardPhaseEndCleanup(Game game) {
         VampireLifecycleRules.onDiscardPhaseEndCleanup(game);
     }
+
+    /**
+     * Clamps {@code totalIntercept} for vampire-specific hard intercept caps
+     * ({@code Gaël Pilet} {@code 200491}).
+     *
+     * @param game           current game instance
+     * @param action         ongoing action view
+     * @param blocker        blocking minion view, may be null
+     * @param totalIntercept computed non-negative intercept before clamping
+     * @return effective clamped intercept
+     */
+    public static int clampBlockerIntercept(Game game, ActionView action, View blocker, int totalIntercept) {
+        return VampireActionRules.clampBlockerIntercept(game, action, blocker, totalIntercept);
+    }
+
+    /**
+     * Fires vampire reactions when an action finishes unsuccessfully (blocked or failed),
+     * such as {@code Donatien} ({@code 200367}) recording unsuccessful bleeders.
+     *
+     * @param game   current game instance
+     * @param action unsuccessful action view
+     */
+    public static void onActionUnsuccessful(Game game, ActionView action) {
+        VampireActionRules.onActionUnsuccessful(game, action);
+    }
+
+    /**
+     * Tests whether {@code minion} is forbidden by a vampire special rule from casting votes or
+     * ballots <em>against</em> {@code referendum}.
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param minion     candidate voting minion view
+     * @return {@code true} if {@code minion} cannot cast votes or ballots against {@code referendum}
+     */
+    public static boolean isMinionForbiddenFromVotingAgainst(Game game, ReferendumView referendum, View minion) {
+        return VampireReferendumRules.isMinionForbiddenFromVotingAgainst(game, referendum, minion);
+    }
+
+    /**
+     * Computes bonus Priscus sub-referendum ballots granted to {@code minion} by vampire special
+     * rules ({@code Gratiano} {@code 200534}).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param minion     candidate Priscus minion view
+     * @return bonus ballot count
+     */
+    public static int minionReferendumBallotBonus(Game game, ReferendumView referendum, View minion) {
+        return VampireReferendumRules.minionReferendumBallotBonus(game, referendum, minion);
+    }
 }

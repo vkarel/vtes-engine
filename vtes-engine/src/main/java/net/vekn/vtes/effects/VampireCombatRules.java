@@ -143,6 +143,12 @@ final class VampireCombatRules {
                 && CardRequirements.hasClan("Gangrel antitribu").test(game, opp)) {
             bonus -= 1;
         }
+        // Chas Giovanni Tello (200268): +1 strength in combat with a titled vampire
+        if ("200268".equals(strikerCardId) && opp != null
+                && CardRequirements.isVampire().test(game, opp)
+                && CardRequirements.isTitled().test(game, opp)) {
+            bonus += 1;
+        }
         return bonus;
     }
 
@@ -475,6 +481,13 @@ final class VampireCombatRules {
             }
             if (!m2.isContested() && "200033".equals(m2.optionalString(Attributes.CARD_ID).orElse(null))) {
                 m2.set(VampireWave11AFactories.AKRAM_REMATCH_TARGET, m1.id());
+            }
+            // Jalal Sayad (200666): once each turn after combat ends, burn 1 blood to start a new combat
+            if (!m1.isContested() && "200666".equals(m1.optionalString(Attributes.CARD_ID).orElse(null))) {
+                m1.set(VampireWave11FFactories.JALAL_REMATCH_TARGET, m2.id());
+            }
+            if (!m2.isContested() && "200666".equals(m2.optionalString(Attributes.CARD_ID).orElse(null))) {
+                m2.set(VampireWave11FFactories.JALAL_REMATCH_TARGET, m1.id());
             }
         }
     }

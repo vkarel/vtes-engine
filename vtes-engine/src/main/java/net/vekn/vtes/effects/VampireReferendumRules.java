@@ -51,6 +51,59 @@ final class VampireReferendumRules {
     }
 
     /**
+     * Tests whether {@code minion} is forbidden by a vampire special rule from casting votes or
+     * ballots <em>against</em> {@code referendum} ({@code Samira} {@code 201815} vs Prince,
+     * {@code Khay'tall, Snake of Eden} {@code 200780} vs vampires with corruption counters).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param minion     candidate voting minion view
+     * @return {@code true} if {@code minion} cannot cast votes or ballots against {@code referendum}
+     */
+    static boolean isMinionForbiddenFromVotingAgainst(Game game, ReferendumView referendum, View minion) {
+        if (game == null || referendum == null || minion == null || minion.isContested()) {
+            return false;
+        }
+        Optional<View> callerOpt = referendum.callingMinionId().filter(game::hasView).map(game::getView);
+        if (callerOpt.isEmpty()) {
+            return false;
+        }
+        View caller = callerOpt.get();
+        // Samira (201815): cannot cast votes or ballots against referendums called by a Prince
+        if ("201815".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, caller)
+                && !caller.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && caller.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE) {
+            return true;
+        }
+        // Khay'tall, Snake of Eden (200780): vampires with any corruption counters cannot cast votes or ballots against referendums called by Khay'tall
+        return !caller.isContested()
+                && "200780".equals(caller.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game, minion)
+                && StandardGameActions.totalCorruptionCounters(minion) > 0;
+    }
+
+    /**
+     * Computes bonus Priscus sub-referendum ballots granted to {@code minion} by vampire special
+     * rules ({@code Gratiano} {@code 200534}: {@code +1} ballot).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param minion     candidate Priscus minion view
+     * @return bonus ballot count
+     */
+    static int minionReferendumBallotBonus(Game game, ReferendumView referendum, View minion) {
+        if (game == null || referendum == null || minion == null || minion.isContested()) {
+            return 0;
+        }
+        // Gratiano (200534): +1 ballot
+        if ("200534".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return 1;
+        }
+        return 0;
+    }
+
+    /**
      * Computes bonus votes granted to {@code minion} in {@code referendum} by vampire special rules.
      *
      * @param game       current game instance

@@ -725,6 +725,12 @@ final class VampireActionRules {
                 && "200778".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
             delta += 1;
         }
+        // Khay'tall, Snake of Eden (200780): +1 stealth during political actions
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.POLITICAL
+                && "200780".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            delta += 1;
+        }
         return delta;
     }
 
@@ -943,8 +949,66 @@ final class VampireActionRules {
             case "200610" -> (actor != null
                     && (CardRequirements.hasClan("Lasombra").test(game, actor)
                             || CardRequirements.hasClan("Tzimisce").test(game, actor))) ? -1 : 0;
+            // Enzo Giovanni, Pentex Board of Directors (200425): +1 intercept during political actions not performed by prince, justicar, or Inner Circle
+            case "200425" -> {
+                if (action.definition().actionKind() != ActionKind.POLITICAL) {
+                    yield 0;
+                }
+                Title actorTitle = (actor != null && !actor.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                        ? actor.enumValue(Attributes.TITLE, Title.class, null).value()
+                        : null;
+                boolean excludedTitle = actorTitle == Title.PRINCE
+                        || actorTitle == Title.JUSTICAR
+                        || actorTitle == Title.INNER_CIRCLE;
+                yield excludedTitle ? 0 : 1;
+            }
             default -> 0;
         };
+    }
+
+    /**
+     * Clamps {@code totalIntercept} for vampire-specific hard intercept caps
+     * ({@code Gaël Pilet} {@code 200491}: can never have more than 1 intercept).
+     *
+     * @param game           current game instance
+     * @param action         ongoing action view
+     * @param blocker        blocking minion view, may be null
+     * @param totalIntercept computed non-negative intercept before clamping
+     * @return effective clamped intercept
+     */
+    static int clampBlockerIntercept(Game game, ActionView action, View blocker, int totalIntercept) {
+        if (blocker == null || blocker.isContested()) {
+            return totalIntercept;
+        }
+        // Gaël Pilet (200491): can never have more than 1 intercept; any additional intercept is lost
+        if ("200491".equals(blocker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return Math.min(1, totalIntercept);
+        }
+        return totalIntercept;
+    }
+
+    /**
+     * Fires vampire reactions when an action is unsuccessful (blocked or failed), such as
+     * {@code Donatien} ({@code 200367}) recording Methuselahs who attempted an unsuccessful bleed.
+     *
+     * @param game   current game instance
+     * @param action unsuccessful action view
+     */
+    static void onActionUnsuccessful(Game game, ActionView action) {
+        if (game == null || action == null || action.actionKind() != ActionKind.BLEED) {
+            return;
+        }
+        UUID actingPlayerId = action.actingPlayerId();
+        if (actingPlayerId == null) {
+            return;
+        }
+        // Donatien (200367): record Methuselah who attempted an unsuccessful bleed since controller's last turn
+        game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200367".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .forEach(d -> VampireWave11FFactories.appendUuidToCsv(
+                        d, VampireWave11FFactories.DONATIEN_FAILED_BLEEDERS, actingPlayerId));
     }
 
     /**

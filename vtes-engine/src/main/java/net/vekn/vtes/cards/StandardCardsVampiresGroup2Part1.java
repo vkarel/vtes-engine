@@ -16,6 +16,7 @@ import net.vekn.vtes.effects.VampireWave11BFactories;
 import net.vekn.vtes.effects.VampireWave11CFactories;
 import net.vekn.vtes.effects.VampireWave11DFactories;
 import net.vekn.vtes.effects.VampireWave11EFactories;
+import net.vekn.vtes.effects.VampireWave11FFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
@@ -435,7 +436,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .title(Title.VOTES_2)
                 .disciplines("cel pre AUS DOM NEC POT")
-                .bleed(2));
+                .bleed(2)
+                .gameAction(VampireWave11FFactories.augustusReviveAction()));
 
         // Aurora Van Brande, Paladin (200150): innate strike: 1R damage
         add(cards, CardBuilder.create("200150")
@@ -456,7 +458,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
-                .disciplines("pre AUS DOM OBT THA"));
+                .disciplines("pre AUS DOM OBT THA")
+                .gameAction(VampireWave11FFactories.ayeleaStealTremereAntiAction()));
 
         // Aziz, Dammar of Istanbul (200155): status counter on opposing vampire burned in combat; +1 vote per counter (via VampireLifecycleRules/VampireReferendumRules)
         add(cards, CardBuilder.create("200155")
@@ -762,6 +765,7 @@ final class StandardCardsVampiresGroup2Part1 {
                                                 && hasClan("Gangrel").test(host.game(), actor))
                                         .isPresent())));
 
+        // Chas Giovanni Tello (200268): +1 strength vs titled vampire (VampireCombatRules)
         add(cards, CardBuilder.create("200268")
                 .name("Chas Giovanni Tello (G2)")
                 .type("Vampire")
@@ -769,7 +773,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(4)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("DOM POT"));
+                .disciplines("DOM POT")
+                .providedGameAction(VampireWave11FFactories.chasCancelAction()));
 
         // Christanius Lionel, The Mad Chronicler (200272): +1 hand size while ready (via VampireLifecycleRules)
         add(cards, CardBuilder.create("200272")
@@ -894,6 +899,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("obf PRO"));
 
+        // Damaskenos, Herald of Leandro (200310): Prince of Cairo / Malkavian Justicar Ministry blood burn (VampireLifecycleRules)
         add(cards, CardBuilder.create("200310")
                 .name("Damaskenos, Herald of Leandro (G2)")
                 .type("Vampire")
@@ -1025,7 +1031,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .title(Title.CARDINAL)
                 .disciplines("cel pot AUS PRE")
-                .bleed(2));
+                .bleed(2)
+                .gameAction(VampireWave11FFactories.donatienBleedFailedBleederAction()));
 
         add(cards, CardBuilder.create("200369")
                 .name("Doris McMillon (G2)")
@@ -1131,6 +1138,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .advanced()
                 .providedGameAction(VampireWave11CFactories.enzoAdvBurnForAgainstVotes()));
 
+        // Enzo Giovanni, Pentex Board of Directors (200425): +1 intercept vs non-Prince/Justicar/Inner Circle political actions (VampireActionRules)
         add(cards, CardBuilder.create("200425")
                 .name("Enzo Giovanni, Pentex Board of Directors (G2)")
                 .type("Vampire")
@@ -1138,7 +1146,14 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.INDEPENDENT)
-                .disciplines("ani pot tha DOM NEC"));
+                .disciplines("ani pot tha DOM NEC")
+                .allowsCrossTableBlock((game, action, minion) ->
+                        action != null
+                                && action.actionKind() == ActionKind.POLITICAL
+                                && action.actingMinion()
+                                        .filter(actor -> !minion.controllerId().equals(actor.controllerId()))
+                                        .filter(actor -> CardRequirements.isVampire().test(game, actor))
+                                        .isPresent()));
 
         // Erinyi (200433): -1 strength in combat with a Gangrel antitribu (via VampireCombatRules); Flight
         add(cards, CardBuilder.create("200433")
@@ -1247,7 +1262,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("aus for CEL OBF QUI")
-                .bloodCursed());
+                .bloodCursed()
+                .providedGameAction(VampireWave11FFactories.fatimaBeforeRangeEquipWeapon()));
 
         // Ferox, The Rock Lord (ADV) (200465): opposing combatant cannot play [nec]/[tha] (via VampireLifecycleRules); cannot diablerize & MERGED +1 intercept on directed actions (via VampireActionRules); Flight
         add(cards, CardBuilder.create("200465")
@@ -1375,6 +1391,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .strength(2)
                 .providedGameAction(VampireWave11DFactories.gaspareReturnVampireToCrypt()));
 
+        // Gaël Pilet (200491): intercept capped at 1 (VampireActionRules)
         add(cards, CardBuilder.create("200491")
                 .name("Ga\u00ebl Pilet (G2)")
                 .type("Vampire")
@@ -1500,6 +1517,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .bleed(2)
                 .combatEffect(VampireWave11DFactories.goratrixRangedStealBloodEffect()));
 
+        // Gratiano (200534): +1 Priscus ballot (VampireReferendumRules)
         add(cards, CardBuilder.create("200534")
                 .name("Gratiano (G2)")
                 .type("Vampire")
@@ -1695,7 +1713,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("obf ANI PRE SPI")
                 .sterile()
-                .strength(2));
+                .strength(2)
+                .combatEffect(VampireWave11FFactories.howlerCombatEffect()));
 
         add(cards, CardBuilder.create("200609")
                 .name("Huang, Blood Cultist (G2)")
@@ -1903,7 +1922,9 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.SABBAT)
                 .disciplines("cel for pot san")
                 .sterile()
-                .strength(2));
+                .strength(2)
+                .providedGameAction(VampireWave11FFactories.jackLockLocationDiscount())
+                .costModifier(VampireWave11FFactories.jackLocationCostModifier()));
 
         add(cards, CardBuilder.create("200654")
                 .name("Jack Dawson (G2 ADV)")
@@ -1931,7 +1952,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .capacity(8)
                 .group(2)
                 .sect(Sect.SABBAT)
-                .disciplines("obt CEL POT PRE"));
+                .disciplines("obt CEL POT PRE")
+                .gameAction(VampireWave11FFactories.jackoRound1AdditionalStrike()));
 
         add(cards, CardBuilder.create("200662")
                 .name("Jacob Bragg (G2)")
@@ -1950,7 +1972,8 @@ final class StandardCardsVampiresGroup2Part1 {
                 .group(2)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("pot CEL QUI")
-                .bloodCursed());
+                .bloodCursed()
+                .providedGameAction(VampireWave11FFactories.jalalRematchCombat()));
 
         add(cards, CardBuilder.create("200670")
                 .name("Jan Pieterzoon (G2 ADV)")
@@ -2304,6 +2327,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani for pre CHI"));
 
+        // Khay'tall, Snake of Eden (200780): +1 stealth on political actions (VampireActionRules); corrupted vampires cannot vote/ballot against his referendums (VampireReferendumRules)
         add(cards, CardBuilder.create("200780")
                 .name("Khay'tall, Snake of Eden (G2)")
                 .type("Vampire")

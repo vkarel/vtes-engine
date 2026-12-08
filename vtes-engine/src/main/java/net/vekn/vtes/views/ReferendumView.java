@@ -738,15 +738,7 @@ public class ReferendumView extends View {
         if (minion == null || side != VoteSide.AGAINST || game() == null || minion.isContested()) {
             return false;
         }
-        if (!"201815".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))) {
-            return false;
-        }
-        return callingMinion()
-                .filter(caller -> CardRequirements.isVampire().test(game(), caller))
-                .filter(caller -> !caller.optionalBoolean(Attributes.CONTESTED_TITLE, false))
-                .map(caller -> caller.enumValue(Attributes.TITLE, Title.class, null).value())
-                .filter(title -> title == Title.PRINCE)
-                .isPresent();
+        return net.vekn.vtes.effects.VampireSpecialRules.isMinionForbiddenFromVotingAgainst(game(), this, minion);
     }
 
     private boolean requiresBloodToVoteAgainst(View minion, VoteSide side) {
@@ -941,7 +933,9 @@ public class ReferendumView extends View {
             return 0;
         }
         Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
-        return title != null ? Math.max(0, title.ballots()) : 0;
+        int baseBallots = title != null ? Math.max(0, title.ballots()) : 0;
+        int bonusBallots = net.vekn.vtes.effects.VampireSpecialRules.minionReferendumBallotBonus(game(), this, minion);
+        return Math.max(0, baseBallots + bonusBallots);
     }
 
     /**
@@ -1612,7 +1606,7 @@ public class ReferendumView extends View {
                 "Player does not control Priscus minion");
         boolean needsBlood = requiresBloodToVoteAgainst(minion, side);
         context.require(() -> !isForbiddenFromVotingAgainst(minion, side),
-                "Samira cannot cast ballots against referendums called by a prince");
+                "Minion is forbidden from casting ballots against this referendum");
         context.require(() -> !needsBlood || minion.optionalInteger(Attributes.BLOOD, 0) >= 1,
                 "Vampire must burn 1 blood to cast ballot against this referendum");
         context.require(() -> availableBallotsForMinion(minion) >= 1,

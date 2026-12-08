@@ -1125,9 +1125,10 @@ public class ActionView extends View {
                         .orElse(false)
                         ? -1
                         : 0;
-        return Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus
+        int total = Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus
                 + fiendishTonguePenalty + blockerCardIntercept + guardianAngelBonus
                 + stolenPoliceCruiserPenalty + priestessPenalty);
+        return net.vekn.vtes.effects.VampireSpecialRules.clampBlockerIntercept(game(), this, blockerView, total);
     }
 
     /**
@@ -2554,6 +2555,9 @@ public class ActionView extends View {
         if (outcome == ActionOutcome.BLOCKED) {
             burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop();
         }
+        if (outcome == ActionOutcome.BLOCKED || outcome == ActionOutcome.FAILED) {
+            net.vekn.vtes.effects.VampireSpecialRules.onActionUnsuccessful(game(), this);
+        }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && actionKind() == ActionKind.POLITICAL
                 && state() != ActionState.REFERENDUM) {
@@ -3183,11 +3187,8 @@ public class ActionView extends View {
                     .attribute(Attributes.BLOCK_ATTEMPT, 0)
                     .attribute(Attributes.CONSECUTIVE_PASSES, 0)
                     .attribute(Attributes.EFFECT_SEQUENCE, 0)
-                    .attribute(Attributes.STEALTH, baseStealth);
-
-            if (baseBleed != 0) {
-                entityBuilder.attribute(Attributes.BLEED_AMOUNT, baseBleed);
-            }
+                    .attribute(Attributes.STEALTH, baseStealth)
+                    .attribute(Attributes.BLEED_AMOUNT, baseBleed);
 
             if (cardId != null) {
                 entityBuilder.attribute(Attributes.CARD_ID, cardId);

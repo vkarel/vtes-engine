@@ -161,6 +161,13 @@ final class VampireLifecycleRules {
                     .filter(s -> "200639".equals(s.optionalString(Attributes.CARD_ID).orElse(null)))
                     .ifPresent(ira -> ira.set(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, true));
         }
+        // Jack (200652): consume Master location pool discount when controller plays a Master location
+        if (controllerView instanceof PlayerView ctrl
+                && ctrl.optionalBoolean(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, false)
+                && playedCard.isLocation()
+                && "Master".equalsIgnoreCase(playedCard.get(Card.TYPE))) {
+            ctrl.set(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, (String) null);
+        }
     }
 
     // =========================================================================
@@ -375,6 +382,44 @@ final class VampireLifecycleRules {
                 .filter(v -> "200737".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .toList()
                 .forEach(julius -> julius.burn(Region.ASH_HEAP));
+        // Damaskenos, Herald of the Sun (200310): Prince of Cairo -> ready Ministry burn 1 blood; Malkavian Justicar -> burn 2 blood
+        game.views()
+                .filter(View::isInPlay)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200310".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                .toList()
+                .forEach(dam -> {
+                    Title title = dam.enumValue(Attributes.TITLE, Title.class, null).value();
+                    String city = dam.optionalString(Attributes.CITY).orElse("");
+                    if (title == Title.PRINCE
+                            && "Cairo".equalsIgnoreCase(city.trim())
+                            && !dam.optionalBoolean(VampireWave11FFactories.DAMASKENOS_PRINCE_CAIRO_FIRED, false)) {
+                        dam.set(VampireWave11FFactories.DAMASKENOS_PRINCE_CAIRO_FIRED, true);
+                        burnBloodFromReadyMinistry(game, 1);
+                    }
+                    if (title == Title.JUSTICAR
+                            && CardRequirements.hasClan("Malkavian").test(game, dam)
+                            && !dam.optionalBoolean(VampireWave11FFactories.DAMASKENOS_JUSTICAR_FIRED, false)) {
+                        dam.set(VampireWave11FFactories.DAMASKENOS_JUSTICAR_FIRED, true);
+                        burnBloodFromReadyMinistry(game, 2);
+                    }
+                });
+    }
+
+    private static void burnBloodFromReadyMinistry(Game game, int amount) {
+        game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> CardRequirements.isVampire().test(game, v))
+                .filter(v -> CardRequirements.hasClan("Ministry").test(game, v))
+                .toList()
+                .forEach(min -> {
+                    int burn = Math.min(amount, min.optionalInteger(Attributes.BLOOD, 0));
+                    if (burn > 0) {
+                        StandardGameActions.payBlood(min, burn);
+                    }
+                });
     }
 
     /**
@@ -545,6 +590,14 @@ final class VampireLifecycleRules {
         }
         // Angela Decker (200090): after Angela is burned in combat, controller burns 2 pool
         UUID victimCtrl = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        // Augustus Giovanni (200149): record controlled vampire burned since controller's last turn
+        if (targetRegion == Region.ASH_HEAP && victimCtrl != null) {
+            PlayerView ctrlPlayer = game.view().player(victimCtrl);
+            if (ctrlPlayer != null) {
+                VampireWave11FFactories.appendUuidToCsv(
+                        ctrlPlayer, VampireWave11FFactories.AUGUSTUS_BURNED_VAMPIRES, permanent.id());
+            }
+        }
         if ("200090".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
                 && !permanent.isContested()
                 && victimCtrl != null
@@ -1137,7 +1190,39 @@ final class VampireLifecycleRules {
                 if (pv.optionalBoolean(Attributes.REGINA_LOCATION_DISCOUNT, false)) {
                     pv.set(Attributes.REGINA_LOCATION_DISCOUNT, (String) null);
                 }
+                if (pv.optionalBoolean(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, false)) {
+                    pv.set(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, (String) null);
+                }
             }
+        }
+        UUID activePlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+        if (activePlayerId != null) {
+            PlayerView activePlayer = game.view().player(activePlayerId);
+            if (activePlayer != null
+                    && activePlayer.optionalString(VampireWave11FFactories.AUGUSTUS_BURNED_VAMPIRES).isPresent()) {
+                activePlayer.set(VampireWave11FFactories.AUGUSTUS_BURNED_VAMPIRES, (String) null);
+            }
+            game.views()
+                    .filter(v -> activePlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> v.optionalString(VampireWave11FFactories.DONATIEN_FAILED_BLEEDERS).isPresent())
+                    .toList()
+                    .forEach(d -> d.set(VampireWave11FFactories.DONATIEN_FAILED_BLEEDERS, (String) null));
+            // Ayelea, The Manipulator (200152): return stolen Tremere antitribu at the end of stealer's next turn
+            game.views()
+                    .filter(v -> activePlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> v.optionalInteger(VampireWave11FFactories.AYELEA_RETURN_TURNS, 0) > 0)
+                    .toList()
+                    .forEach(stolen -> {
+                        int rem = stolen.optionalInteger(VampireWave11FFactories.AYELEA_RETURN_TURNS, 0) - 1;
+                        if (rem <= 0) {
+                            stolen.optionalId(VampireWave11FFactories.AYELEA_ORIGINAL_CONTROLLER)
+                                    .ifPresent(orig -> stolen.set(Attributes.CONTROLLER, orig));
+                            stolen.set(VampireWave11FFactories.AYELEA_ORIGINAL_CONTROLLER, (UUID) null);
+                            stolen.set(VampireWave11FFactories.AYELEA_RETURN_TURNS, (String) null);
+                        } else {
+                            stolen.set(VampireWave11FFactories.AYELEA_RETURN_TURNS, rem);
+                        }
+                    });
         }
         game.views()
                 .filter(v -> v.optionalBoolean(Attributes.BOLESLAW_STRENGTH_BONUS, false)
@@ -1171,7 +1256,8 @@ final class VampireLifecycleRules {
                         || v.optionalBoolean(VampireWave11AFactories.ALVARO_ABSTAIN_READY, false)
                         || v.optionalBoolean(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, false)
                         || v.optionalBoolean(VampireWave11BFactories.BLANCHE_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, false))
+                        || v.optionalBoolean(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, false)
+                        || v.optionalId(VampireWave11FFactories.JALAL_REMATCH_TARGET).isPresent())
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
@@ -1206,6 +1292,7 @@ final class VampireLifecycleRules {
                     v.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, (String) null);
                     v.set(VampireWave11BFactories.BLANCHE_UNLOCK_READY, (String) null);
                     v.set(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, (String) null);
+                    v.set(VampireWave11FFactories.JALAL_REMATCH_TARGET, (UUID) null);
                 });
     }
 }
