@@ -603,6 +603,34 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Configures this action as a mandatory Layer 2a {@link DrawActionRole#DRAW_SOURCE} action
+     * substituting the source of a single drawn card while preserving composite draw stacking
+     * (e.g., armed {@code Agaitas} drawing from prey's library).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder drawSource() {
+        this.drawRole = DrawActionRole.DRAW_SOURCE;
+        this.drawReplacementMandatory = true;
+        this.drawReplacementSelfDeclinable = false;
+        return this;
+    }
+
+    /**
+     * Configures this action as an optional Layer 2a {@link DrawActionRole#DRAW_SOURCE} action
+     * substituting any library draw (including {@link DrawCause#DIRECT_LIBRARY_DRAW}), such as
+     * {@code Black Market Cache} and {@code Shilmulo Tarot}.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder optionalLibraryDrawSource() {
+        this.drawRole = DrawActionRole.DRAW_SOURCE;
+        this.drawReplacementMandatory = false;
+        this.drawCauses = DrawCause.ALL_CAUSES;
+        return this;
+    }
+
+    /**
      * Configures this action as a mandatory {@link DrawActionRole#REPLACEMENT} draw action
      * that overrides standard drawing while usable.
      *

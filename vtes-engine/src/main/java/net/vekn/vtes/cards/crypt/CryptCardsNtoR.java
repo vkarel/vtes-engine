@@ -29,6 +29,8 @@ import net.vekn.vtes.effects.VampireWave12BFactories;
 import net.vekn.vtes.effects.VampireWave12CFactories;
 import net.vekn.vtes.effects.VampireWave12DFactories;
 import net.vekn.vtes.effects.VampireWave12EFactories;
+import net.vekn.vtes.effects.VampireWave13DFactories;
+import net.vekn.vtes.effects.VampireWave13FFactories;
 import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.effects.VampireWave8BFactories;
 import net.vekn.vtes.effects.VampireWave8DFactories;
@@ -155,7 +157,7 @@ public final class CryptCardsNtoR {
                         .disciplines("OBF PRE SER")
                         .strength(2));
 
-        // Nakova, Advocate of Golconda (201034): if burned in combat, opposing minion takes 4 unpreventable damage (VampireLifecycleRules)
+        // Nakova, Advocate of Golconda (201034): if burned in combat, opposing minion takes 4 unpreventable damage
                 add(cards, CardBuilder.create("201034")
                         .name("Nakova, Advocate of Golconda (G2)")
                         .type("Vampire")
@@ -164,7 +166,8 @@ public final class CryptCardsNtoR {
                         .group(2)
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
-                        .disciplines("pot FOR"));
+                        .disciplines("pot FOR")
+                        .trigger(CryptCardHelpers.nakovaCombatBurnDamageTrigger()));
 
         add(cards, CardBuilder.create("201035")
                         .name("Nana Buruku (G4)")
@@ -375,6 +378,7 @@ public final class CryptCardsNtoR {
                         .providedGameAction(VampireAbilityFactories.burnBloodForStealth(
                                 "201049", "Nergal (ADV)", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
+        // Nergal (201048): once/turn reduce blood cost of played card by 1; Infernal; +2 bleed
         add(cards, CardBuilder.create("201048")
                         .name("Nergal (G5)")
                         .type("Vampire")
@@ -384,7 +388,9 @@ public final class CryptCardsNtoR {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("AUS DAI FOR OBF PRE THA")
                         .infernal()
-                        .bleed(3));
+                        .bleed(3)
+                        .alternateCostSource(VampireWave13FFactories.nergalAlternateCostSource())
+                        .providedGameAction(VampireWave13FFactories.nergalPayBlood()));
 
         add(cards, CardBuilder.create("201678")
                         .name("Neserian (G6)")
@@ -423,6 +429,7 @@ public final class CryptCardsNtoR {
                         .disciplines("ani cel pre pro spi")
                         .sterile());
 
+        // New Blood (201052): on entering play during influence phase, choose circle and draw 1 crypt card; Sterile
         add(cards, CardBuilder.create("201052")
                         .name("New Blood (ANY)")
                         .type("Vampire")
@@ -431,7 +438,8 @@ public final class CryptCardsNtoR {
                         .group("ANY")
                         .sect(Sect.SABBAT)
                         .disciplines("san")
-                        .sterile());
+                        .sterile()
+                        .providedGameAction(VampireWave13DFactories.newBloodChooseCircle()));
 
         add(cards, CardBuilder.create("201053")
                         .name("Ngozi Ekwensu (G5)")
@@ -1502,13 +1510,14 @@ public final class CryptCardsNtoR {
                         .disciplines("ani for CHI SER")
                         .providedGameAction(VampireWave12BFactories.petruStealTorporBlood()));
 
+        // Phaedyme (201118): Independent; +1 stealth bleeding Methuselah controlling ready Camarilla vampire; +1 strength
         add(cards, CardBuilder.create("201118")
                         .name("Phaedyme (G5)")
                         .type("Vampire")
                         .clan("Ravnos")
                         .capacity(10)
                         .group(5)
-                        .sect(Sect.CAMARILLA)
+                        .sect(Sect.INDEPENDENT)
                         .disciplines("pre tha ANI CHI DEM FOR")
                         .strength(2));
 
@@ -1658,6 +1667,7 @@ public final class CryptCardsNtoR {
                         .city("New York")
                         .disciplines("for pot AUS DOM THA"));
 
+        // Porphyrion (201129): on entering play, search library for Treaty of Laibach (102018); +1 stealth
         add(cards, CardBuilder.create("201129")
                         .name("Porphyrion (G5)")
                         .type("Vampire")
@@ -1666,7 +1676,8 @@ public final class CryptCardsNtoR {
                         .group(5)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for CHI OBF PRE SER")
-                        .stealth(1));
+                        .stealth(1)
+                        .providedGameAction(VampireWave13FFactories.porphyrionSearchTreaty()));
 
         add(cards, CardBuilder.create("201130")
                         .name("Porphyry (G6)")
@@ -1827,6 +1838,7 @@ public final class CryptCardsNtoR {
                         .bleed(2)
                         .providedGameAction(VampireWave12DFactories.qadirChangeClan()));
 
+        // Qawiyya el-Ghaduba (201138): once/minion phase burn 2 blood to unlock; Red List; +2 strength
         add(cards, CardBuilder.create("201138")
                         .name("Qawiyya el-Ghaduba (G5)")
                         .type("Vampire")
@@ -1836,7 +1848,8 @@ public final class CryptCardsNtoR {
                         .sect(Sect.SABBAT)
                         .disciplines("aus pre FOR POT VAL")
                         .redList()
-                        .strength(3));
+                        .strength(3)
+                        .providedGameAction(VampireWave13FFactories.qawiyyaMinionPhaseUnlock()));
 
         // Queen Anne (201139): +1 additional bleed vs controller of ready Tremere (VampireActionRules)
                 add(cards, CardBuilder.create("201139")
@@ -1899,7 +1912,7 @@ public final class CryptCardsNtoR {
                         .city("Boston")
                         .disciplines("obf pre AUS DEM"));
 
-        // Qufur am-Heru (201143): if burned from play (VampireLifecycleRules), return from ash heap to uncontrolled in next influence phase
+        // Qufur am-Heru (201143): if burned from play, return from ash heap to uncontrolled in next influence phase
                 add(cards, CardBuilder.create("201143")
                         .name("Qufur am-Heru (G2)")
                         .type("Vampire")
@@ -1908,6 +1921,7 @@ public final class CryptCardsNtoR {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("cel tha OBF PRE SER")
+                        .trigger(CryptCardHelpers.qufurBurnedEligibleTrigger())
                         .providedGameAction(VampireWave12DFactories.qufurReturnToUncontrolled()));
 
         // Quincy, The Trapper (201144): burn predator/prey ally with two +1 stealth D actions

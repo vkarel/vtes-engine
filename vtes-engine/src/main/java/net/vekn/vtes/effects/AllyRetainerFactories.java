@@ -1386,8 +1386,12 @@ public final class AllyRetainerFactories {
                         .onCardBurned()
                         .subjectScope(TriggerSubjectScope.SELF)
                         .matchSubject(true)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .ifPresent(qetu -> shuffleIntoOwnerLibrary(game, qetu))));
+                        .effect((game, trigger, context) -> {
+                            if (context.toRegion().orElse(null) != Region.ASH_HEAP) {
+                                return;
+                            }
+                            trigger.source(game).ifPresent(qetu -> shuffleIntoOwnerLibrary(game, qetu));
+                        }));
     }
 
     /**

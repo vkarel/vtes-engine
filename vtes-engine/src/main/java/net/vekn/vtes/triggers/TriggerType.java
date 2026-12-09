@@ -18,6 +18,8 @@ public enum TriggerType {
     CARD_LEAVE_PLAY,
     /** Trigger fired when a card, permanent, or minion is burned to the ash heap. */
     CARD_BURNED,
+    /** Trigger fired whenever a drawn or replacement card enters a Methuselah's hand. */
+    CARD_PUT_IN_HAND,
     /** Trigger fired when a minion action is declared. */
     ACTION_DECLARED,
     /** Trigger fired when a minion action resolves. */

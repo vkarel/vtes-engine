@@ -190,6 +190,12 @@ public final class TimedMinionRestrictions {
         if (minion == null || restriction == null) {
             return false;
         }
+        if (restriction == MinionRestriction.CANNOT_PLAY_REACTION_CARDS && !minion.isContested()) {
+            String cardId = minion.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("200026".equals(cardId) || "200175".equals(cardId)) {
+                return true;
+            }
+        }
         return entries(minion).stream().anyMatch(e -> e.restriction() == restriction);
     }
 

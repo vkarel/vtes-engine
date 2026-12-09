@@ -249,6 +249,33 @@ final class VampireReferendumRules {
                 }
             }
         }
+        // Molly MacDonald (201704): +1 vote if your prey controls a non-Camarilla vampire
+        if ("201704".equals(cardId) && minion.controllerId() != null) {
+            PlayerView ctrl = game.view().player(minion.controllerId());
+            UUID preyId = ctrl != null ? ctrl.preyId() : null;
+            if (preyId != null && game.views().anyMatch(v ->
+                    (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                            && !v.isContested()
+                            && preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA)) {
+                bonus += 1;
+            }
+        }
+        // Gerald Windham (200508): while untitled, +1 vote for each ready titled vampire controlled by other Methuselahs
+        if ("200508".equals(cardId)
+                && minion.controllerId() != null
+                && !CardRequirements.isTitled().test(game, minion)) {
+            UUID ctrlId = minion.controllerId();
+            bonus += (int) game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.isTitled().test(game, v))
+                    .count();
+        }
         return bonus;
     }
 

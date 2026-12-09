@@ -2,7 +2,9 @@ package net.vekn.vtes.events;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -34,6 +36,7 @@ import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.triggers.Trigger;
@@ -343,28 +346,47 @@ public class GameEventHandler {
         }
 
         final DrawContext ctx = activeCtx;
-        var usableReplacements = collectUsableReplacements(game, player, ctx);
+        var usableOverrides = collectUsableDrawOverrides(game, player, ctx);
 
-        var mandatory = usableReplacements.stream()
-                .filter(entry -> entry.definition().drawReplacementMandatory())
+        var mandatoryLayer1 = usableOverrides.stream()
+                .filter(entry -> entry.definition().drawRole() == DrawActionRole.REPLACEMENT
+                        && entry.definition().drawReplacementMandatory())
                 .toList();
-        var optional = usableReplacements.stream()
+        var mandatoryLayer2a = usableOverrides.stream()
+                .filter(entry -> entry.definition().drawRole() == DrawActionRole.DRAW_SOURCE
+                        && entry.definition().drawReplacementMandatory())
+                .toList();
+        var optional = usableOverrides.stream()
                 .filter(entry -> !entry.definition().drawReplacementMandatory())
                 .toList();
 
         boolean hasChoiceAction = game.gameActionDefinitions() != null
                 && game.gameActionDefinitions().findById(StandardGameActions.CHOOSE_DRAW_REPLACEMENT).isPresent();
 
-        if (mandatory.size() == 1) {
-            startDrawCandidate(game, player, mandatory.getFirst());
+        if (mandatoryLayer1.size() == 1) {
+            startDrawCandidate(game, player, mandatoryLayer1.getFirst());
             context.leave();
             return;
         }
-        if (mandatory.size() > 1) {
+        if (mandatoryLayer1.size() > 1) {
             if (hasChoiceAction) {
-                openDrawReplacementChoice(game, player, mandatory, false);
+                openDrawReplacementChoice(game, player, mandatoryLayer1, false);
             } else {
-                startDrawCandidate(game, player, mandatory.getFirst());
+                startDrawCandidate(game, player, mandatoryLayer1.getFirst());
+            }
+            context.leave();
+            return;
+        }
+        if (mandatoryLayer2a.size() == 1) {
+            startDrawCandidate(game, player, mandatoryLayer2a.getFirst());
+            context.leave();
+            return;
+        }
+        if (mandatoryLayer2a.size() > 1) {
+            if (hasChoiceAction) {
+                openDrawReplacementChoice(game, player, mandatoryLayer2a, false);
+            } else {
+                startDrawCandidate(game, player, mandatoryLayer2a.getFirst());
             }
             context.leave();
             return;
@@ -392,12 +414,16 @@ public class GameEventHandler {
     private record DrawCandidate(GameActionDefinition definition, UUID providerId) {
     }
 
-    private static List<DrawCandidate> collectUsableReplacements(Game game, PlayerView player, DrawContext ctx) {
+    private static boolean isDrawOverrideRole(DrawActionRole role) {
+        return role == DrawActionRole.REPLACEMENT || role == DrawActionRole.DRAW_SOURCE;
+    }
+
+    private static List<DrawCandidate> collectUsableDrawOverrides(Game game, PlayerView player, DrawContext ctx) {
         List<DrawCandidate> result = new ArrayList<>();
         Set<String> seenKeys = new HashSet<>();
         for (var entry : player.gameActionEntries()) {
             GameActionDefinition def = entry.definition();
-            if (def.drawRole() != DrawActionRole.REPLACEMENT || !def.drawCauses().contains(ctx.cause())) {
+            if (!isDrawOverrideRole(def.drawRole()) || !def.drawCauses().contains(ctx.cause())) {
                 continue;
             }
             String key = StandardMinionLifecycleActions.formatDrawReplacementKey(def.id(), entry.providerId());
@@ -412,7 +438,7 @@ public class GameEventHandler {
         if (ctx.sourceCardId() != null && game.hasView(ctx.sourceCardId())) {
             View sourceCard = game.getView(ctx.sourceCardId());
             sourceCard.optionalCard().ifPresent(card -> card.providedGameActions(game)
-                    .filter(def -> def.drawRole() == DrawActionRole.REPLACEMENT
+                    .filter(def -> isDrawOverrideRole(def.drawRole())
                             && def.drawCauses().contains(ctx.cause()))
                     .forEach(def -> {
                         String key = StandardMinionLifecycleActions.formatDrawReplacementKey(def.id(), sourceCard.id());
@@ -462,7 +488,7 @@ public class GameEventHandler {
 
     private static boolean dispatchChosenReplacement(Game game, PlayerView player, String choiceKey) {
         DrawContext ctx = player.activeDrawContext().orElseGet(DrawContext::handSizeRefill);
-        for (DrawCandidate candidate : collectUsableReplacements(game, player, ctx)) {
+        for (DrawCandidate candidate : collectUsableDrawOverrides(game, player, ctx)) {
             String key = StandardMinionLifecycleActions.formatDrawReplacementKey(
                     candidate.definition().id(), candidate.providerId());
             if (choiceKey.equals(key)) {
@@ -584,8 +610,12 @@ public class GameEventHandler {
                 charigger.set(Attributes.COUNTERS, charigger.optionalInteger(Attributes.COUNTERS, 0) + 1);
             }
         }
-        if (wasMinion && (effectiveTargetRegion == Region.ASH_HEAP || effectiveTargetRegion == Region.REMOVED)) {
-            net.vekn.vtes.effects.VampireSpecialRules.onPermanentBurning(game, permanent, effectiveTargetRegion);
+        boolean isBurnDestination = effectiveTargetRegion == Region.ASH_HEAP
+                || effectiveTargetRegion == Region.REMOVED;
+        TriggerContext burnContext = isBurnDestination
+                ? buildCardBurnedContext(game, permanent, previousControllerId, effectiveTargetRegion, wasMinion, wasVampire)
+                : null;
+        if (wasMinion && isBurnDestination) {
             if (game.view().currentReferendum().isEmpty()) {
                 game.view().currentAction().ifPresent(activeAction -> {
                     activeAction.set(Attributes.BURNED_MINION_ID, permanent.id());
@@ -639,6 +669,11 @@ public class GameEventHandler {
             dispatchTriggersNow(game, TriggerContext.of(TriggerType.CARD_LEAVE_PLAY, permanent.id()));
         }
 
+        List<Trigger> selfBurnTriggers = burnContext == null ? List.of()
+                : game.view().matchingTriggers(burnContext).stream()
+                        .filter(t -> permanent.id().equals(t.sourceId()) && t.definition().matchSubject())
+                        .toList();
+
         for (View stale : List.copyOf(permanent.attachedViews())) {
             permanent.detachView(stale);
         }
@@ -691,8 +726,8 @@ public class GameEventHandler {
             permanent.set(Attributes.MERGED_CARD_ID, (String) null);
             permanent.set(Attributes.MERGED_ENTITY_ID, (UUID) null);
         }
-        if (finalTargetRegion == Region.ASH_HEAP) {
-            dispatchTriggersNow(game, TriggerContext.cardBurned(permanent.id(), previousControllerId));
+        if (burnContext != null) {
+            dispatchCardBurnedTriggers(game, permanent.id(), selfBurnTriggers, burnContext);
         }
 
         if (ownerPlayer != null) {
@@ -789,6 +824,12 @@ public class GameEventHandler {
                                         .map(CardView::id)
                                         .collect(java.util.stream.Collectors.toSet())
                                 : null;
+                java.util.Set<UUID> ownLibraryBeforeDraw = (drawRole != DrawActionRole.NONE
+                        && controllerView instanceof PlayerView drawingPlayer)
+                                ? drawingPlayer.library().stream()
+                                        .map(CardView::id)
+                                        .collect(java.util.stream.Collectors.toSet())
+                                : null;
                 actionView.definition().evaluate(game, actionView);
                 net.vekn.vtes.effects.VampireSpecialRules.onGameActionEvaluated(game, actionView, controllerView);
                 if (drawRole != DrawActionRole.NONE && controllerView instanceof PlayerView drawnPlayer) {
@@ -803,11 +844,18 @@ public class GameEventHandler {
                         if (handBeforeDraw != null) {
                             drawnPlayer.hand().stream()
                                     .filter(c -> !handBeforeDraw.contains(c.id()))
-                                    .forEach(drawn -> net.vekn.vtes.effects.VampireSpecialRules.onCardReplaced(
-                                            game, drawnPlayer, drawn, completedCtx));
+                                    .toList()
+                                    .forEach(drawn -> dispatchTriggersNow(
+                                            game,
+                                            TriggerContext.cardPutInHand(
+                                                    drawn.id(),
+                                                    drawnPlayer.id(),
+                                                    completedCtx,
+                                                    ownLibraryBeforeDraw != null
+                                                            && ownLibraryBeforeDraw.contains(drawn.id()))));
                         }
                         if (completedCtx.isReplacement()) {
-                            onReplacementDrawCompleted(game, drawnPlayer, completedCtx);
+                            applyCombatReplacementExtraDraws(game, drawnPlayer);
                         }
                     }
                 }
@@ -991,8 +1039,9 @@ public class GameEventHandler {
         }
     }
 
-    private static void onReplacementDrawCompleted(Game game, PlayerView player, DrawContext completedCtx) {
-        // Infernal Pursuit [CEL] (100980): each time you replace a card this combat, draw 1 additional card & discard down
+    private static void applyCombatReplacementExtraDraws(Game game, PlayerView player) {
+        // Combat-scoped mandatory replacement extra draws (e.g., Infernal Pursuit [CEL]):
+        // each time you replace a card this combat, draw 1 additional card & discard down
         game.view().currentCombat().ifPresent(combat -> {
             String raw = combat.optionalString(Attributes.INFERNAL_PURSUIT_PLAYERS).orElse("");
             if (!raw.isBlank()) {
@@ -1005,21 +1054,6 @@ public class GameEventHandler {
                 }
             }
         });
-        // Learjet (101080): after replacing a card the bearer played as an acting minion, optional +1 draw & discard down
-        if (completedCtx.cause() == DrawCause.CARD_PLAY_REPLACEMENT && completedCtx.playingMinionId() != null) {
-            UUID playingMinionId = completedCtx.playingMinionId();
-            boolean isActingMinion = game.view().currentAction()
-                    .map(a -> playingMinionId.equals(a.actingMinionId()))
-                    .orElse(false);
-            if (isActingMinion && game.hasView(playingMinionId)) {
-                View actor = game.getView(playingMinionId);
-                actor.attachedViews().stream()
-                        .filter(att -> att.isInPlay() && !att.isContested())
-                        .filter(att -> "101080".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
-                        .filter(att -> player.id().equals(att.controllerId()))
-                        .forEach(learjet -> learjet.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true));
-            }
-        }
     }
 
     private static void maybeOpenPendingDiscardDown(Game game) {
@@ -1183,6 +1217,13 @@ public class GameEventHandler {
         }
 
         if (targetRegion == Region.ASH_HEAP || targetRegion == Region.REMOVED) {
+            boolean wasMinion = CardRequirements.isMinion().test(game, minionView);
+            boolean wasVampire = CardRequirements.isVampire().test(game, minionView);
+            TriggerContext burnContext = buildCardBurnedContext(
+                    game, minionView, previousControllerId, targetRegion, wasMinion, wasVampire);
+            List<Trigger> selfBurnTriggers = game.view().matchingTriggers(burnContext).stream()
+                    .filter(t -> minionView.id().equals(t.sourceId()) && t.definition().matchSubject())
+                    .toList();
             boolean hasOtherReadyMinion = targetRegion == Region.ASH_HEAP
                     && game.views().anyMatch(v -> !v.id().equals(minionView.id())
                             && CardRequirements.isMinion().and(CardRequirements.isReady()).test(game, v));
@@ -1238,22 +1279,8 @@ public class GameEventHandler {
                 minionView.set(Attributes.CONTROLLER, ownerId);
             }
 
-            TriggerContext burnContext = targetRegion == Region.ASH_HEAP
-                    ? TriggerContext.cardBurned(minionView.id(), previousControllerId)
-                    : null;
-            List<Trigger> selfBurnTriggers = burnContext == null ? List.of()
-                    : game.view().matchingTriggers(burnContext).stream()
-                            .filter(t -> minionView.id().equals(t.sourceId()))
-                            .toList();
             minionView.moveTo(targetRegion);
-            if (burnContext != null) {
-                for (Trigger selfTrigger : selfBurnTriggers) {
-                    if (selfTrigger.definition().condition().test(game, selfTrigger)) {
-                        selfTrigger.definition().effect().execute(game, selfTrigger, burnContext);
-                    }
-                }
-                dispatchTriggersNow(game, burnContext);
-            }
+            dispatchCardBurnedTriggers(game, minionView.id(), selfBurnTriggers, burnContext);
             reconcileAffectedPlayers(ownerPlayer, previousController);
             enqueueCheckGameState(game);
             context.leave();
@@ -1421,6 +1448,73 @@ public class GameEventHandler {
             }
         }
         context.leave();
+    }
+
+    private static TriggerContext buildCardBurnedContext(
+            Game game,
+            View permanent,
+            UUID previousControllerId,
+            Region targetRegion,
+            boolean wasMinion,
+            boolean wasVampire) {
+        Map<String, String> meta = new LinkedHashMap<>();
+        if (wasMinion) {
+            meta.put(TriggerContext.META_WAS_MINION, Boolean.TRUE.toString());
+        }
+        if (wasVampire) {
+            meta.put(TriggerContext.META_WAS_VAMPIRE, Boolean.TRUE.toString());
+        }
+        if (permanent.isContested()) {
+            meta.put(TriggerContext.META_WAS_CONTESTED, Boolean.TRUE.toString());
+        }
+        UUID combatOpponentId = game.view().currentCombat()
+                .filter(c -> c.isCombatant(permanent.id()))
+                .map(c -> c.opposingMinionId(permanent.id()))
+                .orElse(null);
+        if (combatOpponentId != null) {
+            meta.put(TriggerContext.META_COMBAT_OPPONENT_ID, combatOpponentId.toString());
+        }
+        UUID burnerId = combatOpponentId != null
+                ? combatOpponentId
+                : (game.view().currentReferendum().isEmpty()
+                        ? game.view().currentAction().map(ActionView::actingMinionId).orElse(null)
+                        : null);
+        if (burnerId != null) {
+            meta.put(TriggerContext.META_BURNER_ID, burnerId.toString());
+        }
+        boolean hadContract = permanent.attachedViews().stream()
+                .anyMatch(v -> v.isInPlay()
+                        && v.optionalCard().map(c -> c.hasSubtype("Contract")).orElse(false));
+        if (hadContract) {
+            meta.put(TriggerContext.META_HAD_CONTRACT, Boolean.TRUE.toString());
+        }
+        if (!permanent.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            Title title = permanent.enumValue(Attributes.TITLE, Title.class, null).value();
+            if (title != null) {
+                meta.put(TriggerContext.META_TITLE_VOTES, Integer.toString(title.votes()));
+            }
+        }
+        return TriggerContext.cardBurned(permanent.id(), previousControllerId, targetRegion, meta);
+    }
+
+    private static void dispatchCardBurnedTriggers(
+            Game game,
+            UUID burnedId,
+            List<Trigger> selfBurnTriggers,
+            TriggerContext burnContext) {
+        for (Trigger selfTrigger : selfBurnTriggers) {
+            if (selfTrigger.definition().condition().test(game, selfTrigger)) {
+                selfTrigger.definition().effect().execute(game, selfTrigger, burnContext);
+            }
+        }
+        for (Trigger trigger : game.view().matchingTriggers(burnContext)) {
+            if (burnedId.equals(trigger.sourceId())) {
+                continue;
+            }
+            game.view().trigger(trigger.id())
+                    .filter(t -> t.definition().condition().test(game, t))
+                    .ifPresent(t -> t.definition().effect().execute(game, t, burnContext));
+        }
     }
 
     private static void dispatchTriggersNow(Game game, TriggerContext context) {

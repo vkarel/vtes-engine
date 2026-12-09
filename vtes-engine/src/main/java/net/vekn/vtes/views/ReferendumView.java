@@ -783,7 +783,10 @@ public class ReferendumView extends View {
         }
         return callingMinion()
                 .filter(caller -> !caller.isContested())
-                .filter(caller -> "201530".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(caller -> {
+                    String cid = caller.optionalString(Attributes.CARD_ID).orElse(null);
+                    return "201530".equals(cid) || "200327".equals(cid);
+                })
                 .isPresent();
     }
 

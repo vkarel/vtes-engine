@@ -31,6 +31,8 @@ import net.vekn.vtes.effects.VampireWave11FFactories;
 import net.vekn.vtes.effects.VampireWave11GFactories;
 import net.vekn.vtes.effects.VampireWave13AFactories;
 import net.vekn.vtes.effects.VampireWave13BFactories;
+import net.vekn.vtes.effects.VampireWave13DFactories;
+import net.vekn.vtes.effects.VampireWave13FFactories;
 import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.effects.VampireWave8CFactories;
 import net.vekn.vtes.effects.VampireWave8EFactories;
@@ -234,6 +236,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.SABBAT)
                         .disciplines("SER"));
 
+        // The Capuchin (200242): +2 hand size while ready; if burned -> owner's uncontrolled & +3 transfers next influence phase
         add(cards, CardBuilder.create("200242")
                         .name("The Capuchin (G5)")
                         .type("Vampire")
@@ -243,7 +246,9 @@ public final class CryptCardsCtoF {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("AUS DOM FOR NEC THA THN")
                         .bleed(2)
-                        .intercept(1));
+                        .intercept(1)
+                        .attributeEffect(Attributes.HAND_SIZE, 2)
+                        .trigger(CryptCardHelpers.capuchinBurnedReturnTrigger()));
 
         add(cards, CardBuilder.create("200243")
                         .name("Cardano (G1)")
@@ -397,6 +402,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.CAMARILLA)
                         .disciplines("dem"));
 
+        // Cassandra, Magus Prime (200253): +1 hand size while ready; +1 strength
         add(cards, CardBuilder.create("200253")
                         .name("Cassandra, Magus Prime (G1)")
                         .type("Vampire")
@@ -406,7 +412,8 @@ public final class CryptCardsCtoF {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("cel pre AUS DOM THA")
-                        .strength(2));
+                        .strength(2)
+                        .attributeEffect(Attributes.HAND_SIZE, 1));
 
         add(cards, CardBuilder.create("201668")
                         .name("Castellan (G7)")
@@ -642,6 +649,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("nec ANI CHI FOR")
                         .redList()
+                        .attributeEffect(Attributes.HAND_SIZE, 1)
                         .providedGameAction(VampireAbilityFactories.burnBloodForStealth(
                                 "200270", "Chavi Oraczko", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
@@ -672,7 +680,8 @@ public final class CryptCardsCtoF {
                         .capacity(6)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("pot ANI OBF"));
+                        .disciplines("pot ANI OBF")
+                        .attributeEffect(Attributes.HAND_SIZE, 1));
 
         // Christine Boscacci (200273): -1 intercept during bleed actions (via VampireActionRules)
                 add(cards, CardBuilder.create("200273")
@@ -998,6 +1007,7 @@ public final class CryptCardsCtoF {
                         .group(4)
                         .sect(Sect.SABBAT)
                         .disciplines("dom pot pro ANI AUS VIC fli")
+                        .trigger(CryptCardHelpers.vladimirCombatReplaceTrigger())
                         .providedGameAction(GameActionDefinitionBuilder.create("200296:extra_draw")
                                 .name("Count Vladimir Rustovitch: Draw 1 Additional Card (Discard Down)")
                                 .use()
@@ -1120,6 +1130,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.ANARCH)
                         .disciplines("for pro tha ANI"));
 
+        // Crusher (200304): once/combat dodge strike costing 1 blood; +1 strength
         add(cards, CardBuilder.create("200304")
                         .name("Crusher (G1)")
                         .type("Vampire")
@@ -1129,7 +1140,8 @@ public final class CryptCardsCtoF {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("for CEL POT PRE")
-                        .strength(2));
+                        .strength(2)
+                        .gameAction(VampireWave13DFactories.crusherDodgeStrike()));
 
         add(cards, CardBuilder.create("201582")
                         .name("Crystal Lynn (G6)")
@@ -1619,6 +1631,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus ANI CHI"));
 
+        // Diana Iadanza (201694): during her referendum, burn 1 blood to cancel a reaction card as played; +1 bleed
         add(cards, CardBuilder.create("201694")
                         .name("Diana Iadanza (G7)")
                         .type("Vampire")
@@ -1628,7 +1641,8 @@ public final class CryptCardsCtoF {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("AUS CEL FOR PRE")
-                        .bleed(2));
+                        .bleed(2)
+                        .providedGameAction(VampireWave13DFactories.dianaCancelReferendumReaction()));
 
         add(cards, CardBuilder.create("200342")
                         .name("Diana Vick (G3)")
@@ -1686,6 +1700,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.CAMARILLA)
                         .disciplines("pre"));
 
+        // Djeneba (201782): in combat, strike cards cost the opposing minion +1 blood or life; +1 stealth
         add(cards, CardBuilder.create("201782")
                         .name("Djeneba (G7)")
                         .type("Vampire")
@@ -1694,7 +1709,8 @@ public final class CryptCardsCtoF {
                         .group(7)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("obf ANI AUS DOM FOR")
-                        .stealth(1));
+                        .stealth(1)
+                        .costModifier(VampireWave13DFactories.djenebaStrikeCardCostModifier()));
 
         add(cards, CardBuilder.create("200348")
                         .name("Djuhah, The Bronze Bow (G5)")
@@ -2246,6 +2262,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ani aus FOR PRO"));
 
+        // The Dracon (200385): [vic] cards cost -1 blood; +1 dmg/steal with ranged strikes; Flight; +1 bleed; +2 strength
         add(cards, CardBuilder.create("200385")
                         .name("The Dracon (G5)")
                         .type("Vampire")
@@ -2254,8 +2271,10 @@ public final class CryptCardsCtoF {
                         .group(5)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ANI AUS POT THA VIC")
+                        .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                         .bleed(2)
-                        .strength(3));
+                        .strength(3)
+                        .costModifier(VampireWave13FFactories.theDraconVicDiscount()));
 
         // Dragos (200386): does not burn blood to pay the cost of combat cards he plays
                 add(cards, CardBuilder.create("200386")
@@ -2316,6 +2335,7 @@ public final class CryptCardsCtoF {
                         .group(4)
                         .sect(Sect.SABBAT)
                         .disciplines("ani AUS VIC")
+                        .trigger(CryptCardHelpers.dualityVicissitudeReplaceTrigger())
                         .providedGameAction(GameActionDefinitionBuilder.create("200391:extra_draw")
                                 .name("Duality: Draw 1 Additional Card (Discard Down)")
                                 .use()
@@ -2971,6 +2991,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.SABBAT)
                         .disciplines("AUS CEL FOR NEC THN")
                         .bleed(2)
+                        .attributeEffect(Attributes.HAND_SIZE, 1)
                         .providedGameAction(VampireWave10HFactories.erlikEnterPlayDistribute()));
 
         add(cards, CardBuilder.create("200435")

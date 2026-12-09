@@ -18,6 +18,7 @@ import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.DisciplineLevel;
+import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.ReferendumState;
@@ -26,6 +27,8 @@ import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.ReferendumView;
@@ -717,6 +720,29 @@ public final class EquipmentCardFactories {
     public static CardBuilder learjet(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return baseVehicleBuilder(id, "Learjet", 1, null)
+                .trigger(TriggerDefinitionBuilder.create(id + ":acting_replace_extra_draw")
+                        .name("Learjet: Unlock Extra Draw After Acting Minion Replaces Card")
+                        .onCardPutInHand()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(false)
+                        .effect((game, trigger, context) -> trigger.source(game)
+                                .filter(v -> v.isInPlay() && !v.isContested())
+                                .ifPresent(learjet -> {
+                                    UUID drawingPlayerId = context.drawingPlayerId().orElse(null);
+                                    UUID playingMinionId = context.playingMinionId().orElse(null);
+                                    if (drawingPlayerId == null || playingMinionId == null
+                                            || context.drawCause().orElse(null) != DrawCause.CARD_PLAY_REPLACEMENT
+                                            || !drawingPlayerId.equals(learjet.controllerId())
+                                            || !learjet.attachedToId().filter(playingMinionId::equals).isPresent()) {
+                                        return;
+                                    }
+                                    boolean isActingMinion = game.view().currentAction()
+                                            .map(a -> playingMinionId.equals(a.actingMinionId()))
+                                            .orElse(false);
+                                    if (isActingMinion) {
+                                        learjet.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true);
+                                    }
+                                })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":extra_draw")
                         .name("Learjet: Draw 1 Additional Card (Discard Down)")
                         .use()

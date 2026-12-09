@@ -29,6 +29,8 @@ import net.vekn.vtes.effects.VampireWave12BFactories;
 import net.vekn.vtes.effects.VampireWave12CFactories;
 import net.vekn.vtes.effects.VampireWave12DFactories;
 import net.vekn.vtes.effects.VampireWave12EFactories;
+import net.vekn.vtes.effects.VampireWave13DFactories;
+import net.vekn.vtes.effects.VampireWave13FFactories;
 import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.effects.VampireWave8BFactories;
 import net.vekn.vtes.effects.VampireWave8DFactories;
@@ -571,6 +573,7 @@ public final class CryptCardsStoZ {
                         .group(2)
                         .sect(Sect.CAMARILLA)
                         .disciplines("pot pre FOR VIS")
+                        .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                         .slave("Tremere"));
 
         add(cards, CardBuilder.create("201250")
@@ -799,6 +802,7 @@ public final class CryptCardsStoZ {
                         .scarce()
                         .providedGameAction(VampireWave8DFactories.serennaReduceBleed()));
 
+        // Sergei Voshkov, The Eye (201267): when blocking, look at acting player's hand & burn 1 blood to discard 1 action card; +1 intercept
         add(cards, CardBuilder.create("201267")
                         .name("Sergei Voshkov, The Eye (G5)")
                         .type("Vampire")
@@ -807,7 +811,8 @@ public final class CryptCardsStoZ {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("dom pro ANI AUS OBF POT")
-                        .intercept(1));
+                        .intercept(1)
+                        .providedGameAction(VampireWave13FFactories.sergeiBlockDiscardAction()));
 
         add(cards, CardBuilder.create("201662")
                         .name("Sergio Bueno (G6)")
@@ -1166,7 +1171,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .disciplines("ani OBF"));
 
-        // Slag (201298): referendum card replacements revealed to Slag's controller via VampireSpecialRules
+        // Slag (201298): referendum card replacements revealed to Slag's controller
                 add(cards, CardBuilder.create("201298")
                         .name("Slag (G5)")
                         .type("Vampire")
@@ -1174,7 +1179,8 @@ public final class CryptCardsStoZ {
                         .capacity(4)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("ani obf pot"));
+                        .disciplines("ani obf pot")
+                        .trigger(CryptCardHelpers.slagReferendumRevealTrigger()));
 
         // Smallpox Griet (201299): consecutive-round hand damage adds pox counter; 1 damage on unlock; burn counters if Smallpox leaves ready (via VampireSpecialRules)
                 add(cards, CardBuilder.create("201299")
@@ -1408,6 +1414,7 @@ public final class CryptCardsStoZ {
                         .disciplines("pot ANI AUS VIC")
                         .bleed(2));
 
+        // Strohmann (201320): while acting, reaction cards requiring [aus] cost +1 blood; +1 bleed
         add(cards, CardBuilder.create("201320")
                         .name("Strohmann (G5)")
                         .type("Vampire")
@@ -1418,7 +1425,8 @@ public final class CryptCardsStoZ {
                         .title(Title.ARCHBISHOP)
                         .city("Berlin")
                         .disciplines("dom ANI OBF POT THA")
-                        .bleed(2));
+                        .bleed(2)
+                        .costModifier(VampireWave13FFactories.strohmannAuspexReactionTax()));
 
         // Styles Margs (201321): Blood Hunts called on Styles get +2 votes in favor via VampireSpecialRules
                 add(cards, CardBuilder.create("201321")
@@ -2792,7 +2800,8 @@ public final class CryptCardsStoZ {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
-                        .disciplines("cel for AUS DEM OBF VIC"));
+                        .disciplines("cel for AUS DEM OBF VIC")
+                        .attributeEffect(Attributes.HAND_SIZE, 1));
 
         add(cards, CardBuilder.create("201411")
                         .name("The unnamed (G6)")
@@ -2804,7 +2813,7 @@ public final class CryptCardsStoZ {
                         .disciplines("CEL DAI OBF PRE PRO")
                         .infernal());
 
-        // Unre, Keeper of Golgotha (201412): +1 trap counter when opposing minion burned in combat (VampireLifecycleRules); +1 intercept per trap counter (VampireActionRules)
+        // Unre, Keeper of Golgotha (201412): +1 trap counter when opposing minion burned in combat; +1 intercept per trap counter (VampireActionRules)
                 add(cards, CardBuilder.create("201412")
                         .name("Unre, Keeper of Golgotha (G2)")
                         .type("Vampire")
@@ -2814,7 +2823,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
                         .disciplines("dom ser thn AUS FOR NEC")
-                        .bleed(2));
+                        .bleed(2)
+                        .trigger(CryptCardHelpers.unreCombatBurnCounterTrigger()));
 
         // Ur-Shulgi, The Shepherd (201413): unlock phase search library for Tajdid to hand
                 add(cards, CardBuilder.create("201413")
@@ -3084,6 +3094,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("pre"));
 
+        // Vasiliy Vasilevich (201429): optional unlock after successfully bleeding prey; +1 bleed
         add(cards, CardBuilder.create("201429")
                         .name("Vasiliy Vasilevich (G5)")
                         .type("Vampire")
@@ -3092,7 +3103,8 @@ public final class CryptCardsStoZ {
                         .group(5)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for pro ANI CHI")
-                        .bleed(2));
+                        .bleed(2)
+                        .providedGameAction(VampireWave13FFactories.vasiliyPostBleedUnlock()));
 
         add(cards, CardBuilder.create("201430")
                         .name("Vasily (G5)")
@@ -3321,6 +3333,7 @@ public final class CryptCardsStoZ {
                         .disciplines("aus cel dom PRE")
                         .providedGameAction(VampireWave12BFactories.victoriaAshLockYoungerVampire()));
 
+        // Victoria Ash (201619): while ready, discard 1 card during bleed action to give acting Banu Haqim +1 bleed; +1 bleed
         add(cards, CardBuilder.create("201619")
                         .name("Victoria Ash (G7)")
                         .type("Vampire")
@@ -3329,7 +3342,8 @@ public final class CryptCardsStoZ {
                         .group(7)
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus cel dom PRE")
-                        .bleed(2));
+                        .bleed(2)
+                        .providedGameAction(VampireWave13DFactories.victoriaAshDiscardForBleed()));
 
         // Victorine Lafourcade (201445): burn The Edge to fail bleed by cap <= 4 vampire; 1 optional press each combat
                 add(cards, CardBuilder.create("201445")
@@ -3345,6 +3359,7 @@ public final class CryptCardsStoZ {
                         .providedGameAction(VampireWave10EFactories.victorineBurnEdgeFailBleed())
                         .combatEffect(VampireWave10EFactories.victorineOptionalPress()));
 
+        // Vidal Jarbeaux (201446): once per requirement per game, meet clan/sect/non-infernal trait requirement; +1 bleed
         add(cards, CardBuilder.create("201446")
                         .name("Vidal Jarbeaux (G5)")
                         .type("Vampire")
@@ -3353,7 +3368,8 @@ public final class CryptCardsStoZ {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus cel obf pot PRE")
-                        .bleed(2));
+                        .bleed(2)
+                        .providedGameAction(VampireWave13FFactories.vidalClaimRequirement()));
 
         add(cards, CardBuilder.create("201447")
                         .name("Viktor, The Night General (G5)")
@@ -3891,6 +3907,7 @@ public final class CryptCardsStoZ {
                         .disciplines("obf pre")
                         .path("Cathari"));
 
+        // Xipe Totec (201482): +1 stealth D action costing 1 blood to steal an ally or retainer; +1 strength
         add(cards, CardBuilder.create("201482")
                         .name("Xipe Totec (G5)")
                         .type("Vampire")
@@ -3901,7 +3918,8 @@ public final class CryptCardsStoZ {
                         .title(Title.ARCHBISHOP)
                         .city("Guatemala City")
                         .disciplines("ANI AUS PRO VIC")
-                        .strength(2));
+                        .strength(2)
+                        .gameAction(VampireWave13FFactories.xipeStealAllyOrRetainer()));
 
         add(cards, CardBuilder.create("201691")
                         .name("Yael (G7)")
@@ -4035,6 +4053,7 @@ public final class CryptCardsStoZ {
                         .group(3)
                         .sect(Sect.SABBAT)
                         .disciplines("FOR MEL PRE")
+                        .trigger(CryptCardHelpers.yseultMelReplaceTrigger())
                         .providedGameAction(VampireWave10IFactories.yseultMelExtraDraw()));
 
         add(cards, CardBuilder.create("201779")
@@ -4238,6 +4257,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus dom pro OBF"));
 
+        // Zelios (201504): while ready, lock Zelios to pay location pool cost with his blood instead; +1 strength
         add(cards, CardBuilder.create("201504")
                         .name("Zelios (G5)")
                         .type("Vampire")
@@ -4247,7 +4267,9 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("pro ANI OBF POT")
-                        .strength(2));
+                        .strength(2)
+                        .alternateCostSource(VampireWave13FFactories.zeliosAlternateCostSource())
+                        .providedGameAction(VampireWave13FFactories.zeliosPayLocationPool()));
 
         // Zhara (201505): leave torpor action costs Zhara 1 less blood (via VampireSpecialRules)
                 add(cards, CardBuilder.create("201505")

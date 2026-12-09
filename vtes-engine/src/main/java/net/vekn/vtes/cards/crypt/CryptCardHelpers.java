@@ -20,9 +20,14 @@ import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireWave10AFactories;
 import net.vekn.vtes.effects.VampireWave10CFactories;
+import net.vekn.vtes.effects.VampireWave10IFactories;
 import net.vekn.vtes.effects.VampireWave11BFactories;
+import net.vekn.vtes.effects.VampireWave11FFactories;
+import net.vekn.vtes.effects.VampireWave11GFactories;
+import net.vekn.vtes.effects.VampireWave12CFactories;
 import net.vekn.vtes.effects.VampireWave12DFactories;
 import net.vekn.vtes.effects.VampireWave12EFactories;
+import net.vekn.vtes.effects.VampireWave9FFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -103,7 +108,7 @@ public final class CryptCardHelpers {
         return GameActionDefinitionBuilder.create("200019:draw_from_prey_library")
                 .name("Agaitas: Draw Replacement Face-Up from Prey's Library")
                 .use()
-                .replacementDraw()
+                .drawSource()
                 .drawCauses(DrawCause.CARD_PLAY_REPLACEMENT)
                 .allowOutOfTurn()
                 .assignable(isPlayer())
@@ -722,6 +727,367 @@ public final class CryptCardHelpers {
                                 if (isMaster) {
                                     StandardGameActions.gainBloodCapped(egothha, 1);
                                 }
+                            }
+                        }));
+    }
+
+    static TriggerDefinitionBuilder angelaDeckerBurnedTrigger() {
+        return TriggerDefinitionBuilder.create("200090:burned_in_combat_pool_loss")
+                .name("Angela Decker: Burn 2 Pool When Burned in Combat")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> {
+                    if (context.wasContested()
+                            || (context.combatOpponentId().isEmpty() && game.view().currentCombat().isEmpty())) {
+                        return;
+                    }
+                    context.previousControllerId()
+                            .map(game.view()::player)
+                            .filter(ctrl -> !ctrl.isOusted())
+                            .ifPresent(ctrl -> StandardGameActions.payPool(game, ctrl, Math.min(2, ctrl.pool())));
+                });
+    }
+
+    static TriggerDefinitionBuilder augustusRecordBurnedVampireTrigger() {
+        return TriggerDefinitionBuilder.create("200149:record_burned_vampire")
+                .name("Augustus Giovanni: Record Controlled Vampire Burned")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .ifPresent(augustus -> {
+                            UUID burnedId = context.subjectId();
+                            UUID prevCtrl = context.previousControllerId().orElse(null);
+                            if (burnedId == null || prevCtrl == null
+                                    || context.toRegion().orElse(null) != Region.ASH_HEAP
+                                    || !context.wasVampire()
+                                    || !prevCtrl.equals(augustus.controllerId())) {
+                                return;
+                            }
+                            PlayerView ctrlPlayer = game.view().player(prevCtrl);
+                            if (ctrlPlayer != null) {
+                                VampireWave11FFactories.appendUuidToCsv(
+                                        ctrlPlayer, VampireWave11FFactories.AUGUSTUS_BURNED_VAMPIRES, burnedId);
+                            }
+                        }));
+    }
+
+    static TriggerDefinitionBuilder azizCombatBurnCounterTrigger() {
+        return TriggerDefinitionBuilder.create("200155:combat_burn_status_counter")
+                .name("Aziz: Gain Status Counter on Opposing Vampire Burned in Combat")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .ifPresent(aziz -> {
+                            if (!context.wasVampire()
+                                    || !context.combatOpponentId().filter(aziz.id()::equals).isPresent()) {
+                                return;
+                            }
+                            aziz.set(VampireWave11BFactories.AZIZ_STATUS_COUNTERS,
+                                    aziz.optionalInteger(VampireWave11BFactories.AZIZ_STATUS_COUNTERS, 0) + 1);
+                        }));
+    }
+
+    static TriggerDefinitionBuilder capuchinBurnedReturnTrigger() {
+        return TriggerDefinitionBuilder.create("200242:burned_return_uncontrolled")
+                .name("The Capuchin: Return to Uncontrolled and Grant +3 Transfers")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> {
+                    if (context.toRegion().orElse(null) != Region.ASH_HEAP) {
+                        return;
+                    }
+                    trigger.source(game).ifPresent(capuchin -> {
+                        capuchin.moveTo(Region.UNCONTROLLED);
+                        context.previousControllerId()
+                                .map(game.view()::player)
+                                .filter(ctrl -> !ctrl.isOusted())
+                                .ifPresent(ctrl -> ctrl.set(Attributes.BONUS_TRANSFERS_THIS_TURN,
+                                        ctrl.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0) + 3));
+                    });
+                });
+    }
+
+    static TriggerDefinitionBuilder husamettinContractBurnTrigger() {
+        return TriggerDefinitionBuilder.create("200614:contract_burn_discipline_search")
+                .name("Husamettin: Search Library for Master Discipline After Burning Contracted Vampire")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(husamettin -> {
+                            UUID burnedId = context.subjectId();
+                            if (burnedId == null || burnedId.equals(husamettin.id())
+                                    || !context.wasVampire()
+                                    || !context.hadContract()
+                                    || !context.burnerId().filter(husamettin.id()::equals).isPresent()) {
+                                return;
+                            }
+                            husamettin.set(VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT,
+                                    husamettin.optionalInteger(
+                                            VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT, 0) + 1);
+                        }));
+    }
+
+    static TriggerDefinitionBuilder minaGrotiusBurnGainBloodTrigger() {
+        return TriggerDefinitionBuilder.create("200992:predator_prey_vampire_burned")
+                .name("Mina Grotius: Gain 3 Blood When Predator or Prey Vampire Is Burned")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(mina -> {
+                            UUID burnedId = context.subjectId();
+                            UUID prevCtrl = context.previousControllerId().orElse(null);
+                            UUID minaCtrl = mina.optionalId(Attributes.CONTROLLER).orElse(null);
+                            if (burnedId == null || burnedId.equals(mina.id())
+                                    || !context.wasVampire()
+                                    || prevCtrl == null || minaCtrl == null || minaCtrl.equals(prevCtrl)) {
+                                return;
+                            }
+                            PlayerView mp = game.view().player(minaCtrl);
+                            if (mp == null || mp.isOusted()) {
+                                return;
+                            }
+                            boolean isPrey = mp.prey() != null && prevCtrl.equals(mp.prey().id());
+                            boolean isPred = mp.predator() != null && prevCtrl.equals(mp.predator().id());
+                            if (isPrey || isPred) {
+                                StandardGameActions.gainBloodCapped(mina, 3);
+                            }
+                        }));
+    }
+
+    static TriggerDefinitionBuilder montyCovenTitledBurnTrigger() {
+        return TriggerDefinitionBuilder.create("201008:titled_vampire_burned")
+                .name("Monty Coven: Gain Bishop or Priscus Eligibility After Burning Titled Vampire")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(monty -> {
+                            UUID burnedId = context.subjectId();
+                            if (burnedId == null || burnedId.equals(monty.id())
+                                    || !context.wasVampire()
+                                    || !context.burnerId().filter(monty.id()::equals).isPresent()) {
+                                return;
+                            }
+                            context.titleVotes().ifPresent(votes -> monty.set(
+                                    VampireWave9FFactories.MONTY_PENDING_TITLE_VOTES, votes));
+                        }));
+    }
+
+    static TriggerDefinitionBuilder nakovaCombatBurnDamageTrigger() {
+        return TriggerDefinitionBuilder.create("201034:combat_burn_unpreventable_damage")
+                .name("Nakova: Inflict 4 Unpreventable Damage When Burned in Combat")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> {
+                    if (context.wasContested()) {
+                        return;
+                    }
+                    context.combatOpponentId()
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .filter(View::isInPlay)
+                            .ifPresent(opp -> {
+                                if (CardRequirements.isVampire().test(game, opp)) {
+                                    int blood = opp.optionalInteger(Attributes.BLOOD, 0);
+                                    if (blood >= 4) {
+                                        StandardGameActions.payBlood(opp, 4);
+                                    } else {
+                                        opp.set(Attributes.BLOOD, 0);
+                                        if (opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                            opp.moveTo(Region.TORPOR);
+                                        }
+                                    }
+                                } else {
+                                    int life = opp.optionalInteger(Attributes.LIFE, 0) - 4;
+                                    if (life <= 0) {
+                                        opp.set(Attributes.LIFE, 0);
+                                        opp.burn(Region.ASH_HEAP);
+                                    } else {
+                                        opp.set(Attributes.LIFE, life);
+                                    }
+                                }
+                            });
+                });
+    }
+
+    static TriggerDefinitionBuilder qufurBurnedEligibleTrigger() {
+        return TriggerDefinitionBuilder.create("201143:burned_return_eligible")
+                .name("Qufur am-Heru: Mark Eligible to Return to Uncontrolled")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .ifPresent(qufur -> qufur.set(VampireWave12DFactories.QUFUR_RETURN_ELIGIBLE, true)));
+    }
+
+    static TriggerDefinitionBuilder unreCombatBurnCounterTrigger() {
+        return TriggerDefinitionBuilder.create("201412:combat_burn_trap_counter")
+                .name("Unre: Gain Trap Counter on Opposing Minion Burned in Combat")
+                .onCardBurned()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .ifPresent(unre -> {
+                            if (!context.wasMinion()
+                                    || !context.combatOpponentId().filter(unre.id()::equals).isPresent()) {
+                                return;
+                            }
+                            unre.set(VampireWave12CFactories.UNRE_TRAP_COUNTERS,
+                                    unre.optionalInteger(VampireWave12CFactories.UNRE_TRAP_COUNTERS, 0) + 1);
+                        }));
+    }
+
+    static TriggerDefinitionBuilder blackhorseCardPutInHandTrigger() {
+        return TriggerDefinitionBuilder.create("200204:track_drawn_card")
+                .name("Blackhorse Tanner: Track Own-Library Card Drawn Into Hand")
+                .onCardPutInHand()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(blackhorse -> {
+                            UUID drawnId = context.subjectId();
+                            UUID drawingPlayerId = context.drawingPlayerId().orElse(null);
+                            if (drawnId == null || drawingPlayerId == null
+                                    || !context.fromOwnLibrary()
+                                    || !drawingPlayerId.equals(blackhorse.controllerId())
+                                    || blackhorse.isUsedThisTurn("200204:bottom_redraw")) {
+                                return;
+                            }
+                            blackhorse.set(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN, drawnId);
+                        }));
+    }
+
+    static TriggerDefinitionBuilder slagReferendumRevealTrigger() {
+        return TriggerDefinitionBuilder.create("201298:referendum_reveal_replacement")
+                .name("Slag: Reveal Referendum Replacement Card")
+                .onCardPutInHand()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(slag -> {
+                            UUID drawnId = context.subjectId();
+                            if (drawnId == null || !context.isReplacementDraw()
+                                    || game.view().currentReferendum().isEmpty()
+                                    || !game.hasView(drawnId)) {
+                                return;
+                            }
+                            View drawn = game.getView(drawnId);
+                            String drawnName = drawn.optionalCard().map(Card::name).orElse(drawnId.toString());
+                            slag.set(VampireWave9FFactories.SLAG_LAST_REVEALED_CARD, drawnId);
+                            slag.set(VampireWave9FFactories.SLAG_LAST_REVEALED_NAME, drawnName);
+                            slag.optionalId(Attributes.CONTROLLER).ifPresent(slagCtrl ->
+                                    game.view().recordActionStatusLog(
+                                            slagCtrl,
+                                            slag.id(),
+                                            "slag_reveal_replacement",
+                                            "Slag: referendum replacement revealed",
+                                            drawnName));
+                        }));
+    }
+
+    static TriggerDefinitionBuilder yseultMelReplaceTrigger() {
+        return TriggerDefinitionBuilder.create("201492:mel_replace_extra_draw")
+                .name("Yseult: Unlock Extra Draw After Replacing [mel] Card")
+                .onCardPutInHand()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(yseult -> {
+                            UUID drawingPlayerId = context.drawingPlayerId().orElse(null);
+                            if (drawingPlayerId == null
+                                    || !context.isReplacementDraw()
+                                    || !drawingPlayerId.equals(yseult.controllerId())) {
+                                return;
+                            }
+                            boolean matchedByContext = context.drawCause().orElse(null) == DrawCause.CARD_PLAY_REPLACEMENT
+                                    && context.playingMinionId().filter(yseult.id()::equals).isPresent()
+                                    && context.sourceCardDefId()
+                                            .map(defId -> game.cards().byId(defId))
+                                            .map(card -> card.get(Disciplines.MELPOMINEE))
+                                            .filter(mel -> !mel.isBlank())
+                                            .isPresent();
+                            if (matchedByContext
+                                    || yseult.optionalBoolean(VampireWave10IFactories.YSEULT_MEL_PLAYED, false)) {
+                                yseult.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, (String) null);
+                                yseult.set(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, true);
+                            }
+                        }));
+    }
+
+    static TriggerDefinitionBuilder vladimirCombatReplaceTrigger() {
+        return TriggerDefinitionBuilder.create("200296:combat_replace_extra_draw")
+                .name("Count Vladimir Rustovitch: Unlock Extra Draw After Replacing Combat Card")
+                .onCardPutInHand()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(vladimir -> {
+                            UUID drawingPlayerId = context.drawingPlayerId().orElse(null);
+                            if (drawingPlayerId == null
+                                    || context.drawCause().orElse(null) != DrawCause.CARD_PLAY_REPLACEMENT
+                                    || !drawingPlayerId.equals(vladimir.controllerId())
+                                    || !context.playingMinionId().filter(vladimir.id()::equals).isPresent()) {
+                                return;
+                            }
+                            boolean isCombatCard = context.sourceCardDefId()
+                                    .map(defId -> game.cards().byId(defId))
+                                    .map(card -> card.get(Card.TYPE))
+                                    .filter(type -> type.contains("Combat"))
+                                    .isPresent();
+                            if (isCombatCard) {
+                                vladimir.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true);
+                            }
+                        }));
+    }
+
+    static TriggerDefinitionBuilder dualityVicissitudeReplaceTrigger() {
+        return TriggerDefinitionBuilder.create("200391:vic_replace_extra_draw")
+                .name("Duality: Unlock Extra Draw After Replacing [vic] Card")
+                .onCardPutInHand()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(duality -> {
+                            UUID drawingPlayerId = context.drawingPlayerId().orElse(null);
+                            if (drawingPlayerId == null
+                                    || context.drawCause().orElse(null) != DrawCause.CARD_PLAY_REPLACEMENT
+                                    || !drawingPlayerId.equals(duality.controllerId())
+                                    || !context.playingMinionId().filter(duality.id()::equals).isPresent()) {
+                                return;
+                            }
+                            boolean isVicCard = context.sourceCardDefId()
+                                    .map(defId -> game.cards().byId(defId))
+                                    .map(card -> card.get(Disciplines.VICISSITUDE))
+                                    .filter(vic -> !vic.isBlank())
+                                    .isPresent();
+                            if (isVicCard) {
+                                duality.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true);
                             }
                         }));
     }

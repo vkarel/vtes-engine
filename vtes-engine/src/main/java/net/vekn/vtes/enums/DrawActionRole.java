@@ -16,8 +16,16 @@ public enum DrawActionRole {
     STANDARD,
 
     /**
-     * Replacement effect that overrides {@link #STANDARD} when usable
-     * (e.g., Visit from the Capuchin counter burn or Infernal Pursuit replacement).
+     * Layer 2a draw-source substitution that draws a single card from an alternative source
+     * instead of the player's own library while still composing with composite extra draws
+     * and {@link net.vekn.vtes.triggers.TriggerType#CARD_PUT_IN_HAND} triggers
+     * (e.g., {@code Agaitas}, {@code Shilmulo Tarot}, {@code Black Market Cache}).
+     */
+    DRAW_SOURCE,
+
+    /**
+     * Layer 1 full draw-step replacement that overrides the entire draw step when usable
+     * (e.g., {@code Visit from the Capuchin} counter burn, {@code Development}, {@code Roll}).
      */
     REPLACEMENT
 }

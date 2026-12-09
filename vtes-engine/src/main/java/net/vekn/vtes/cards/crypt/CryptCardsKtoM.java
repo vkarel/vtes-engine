@@ -33,6 +33,9 @@ import net.vekn.vtes.effects.VampireWave12AFactories;
 import net.vekn.vtes.effects.VampireWave12CFactories;
 import net.vekn.vtes.effects.VampireWave12DFactories;
 import net.vekn.vtes.effects.VampireWave12EFactories;
+import net.vekn.vtes.effects.VampireWave13DFactories;
+import net.vekn.vtes.effects.VampireWave13EFactories;
+import net.vekn.vtes.effects.VampireWave13CFactories;
 import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.effects.VampireWave8CFactories;
 import net.vekn.vtes.effects.VampireWave8DFactories;
@@ -48,6 +51,7 @@ import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
@@ -407,6 +411,7 @@ public final class CryptCardsKtoM {
                         .city("Houston")
                         .disciplines("obf pre CEL POT"));
 
+        // Karif al Numair (200754): during your turn (even in torpor), lock or unlock another ready Black Hand vampire; Black Hand; +1 bleed; +1 strength
         add(cards, CardBuilder.create("200754")
                         .name("Karif al Numair (G5)")
                         .type("Vampire")
@@ -417,7 +422,8 @@ public final class CryptCardsKtoM {
                         .disciplines("for AUS CEL OBF QUI")
                         .blackHand()
                         .bleed(2)
-                        .strength(2));
+                        .strength(2)
+                        .providedGameAction(VampireWave13EFactories.karifLockOrUnlockBlackHand()));
 
         add(cards, CardBuilder.create("200755")
                         .name("Karl (G2)")
@@ -2000,6 +2006,7 @@ public final class CryptCardsKtoM {
                         .disciplines("cel dom obf OBT POT")
                         .combatEffect(VampireWave9CFactories.leopoldRangedStealStrike()));
 
+        // Lord Tremere (200856): [tha] cards cost -1 blood; minion phase lock/unlock another ready Tremere/Tremere antitribu; +2 bleed; +1 intercept
         add(cards, CardBuilder.create("200856")
                         .name("Lord Tremere (G5)")
                         .type("Vampire")
@@ -2009,7 +2016,9 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("obe ANI AUS DOM THA VIC")
                         .bleed(3)
-                        .intercept(1));
+                        .intercept(1)
+                        .costModifier(VampireWave13EFactories.lordTremereThaDiscount())
+                        .providedGameAction(VampireWave13EFactories.lordTremereLockOrUnlock()));
 
         add(cards, CardBuilder.create("200857")
                         .name("Lord Vauxhall (G4)")
@@ -2301,6 +2310,7 @@ public final class CryptCardsKtoM {
                         .gameAction(VampireWave10CFactories.lucindeEnterCombatAction())
                         .providedGameAction(VampireWave10CFactories.lucindeUnlockBurnEdgeForBlood()));
 
+        // Lucinde, Alastor (201700): master phase burn 1 blood to mark a vampire; controlled Camarilla vampires can enter combat (D); +1 bleed
         add(cards, CardBuilder.create("201700")
                         .name("Lucinde, Alastor (G7)")
                         .type("Vampire")
@@ -2310,7 +2320,10 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("obf pot tha DOM FOR PRE")
-                        .bleed(2));
+                        .bleed(2)
+                        .providedGameAction(VampireWave13DFactories.lucindeMarkVampire())
+                        .providedGameAction(VampireWave13DFactories.lucindeEnterCombatMarked("201700:enter_combat_marked"))
+                        .gameAction(VampireWave13DFactories.lucindeEnterCombatMarked("201700:self_enter_combat_marked")));
 
         // Lucita (ADV) (200875): burn 2 blood during her action to cancel reaction by cap <= 5 vampire; [MERGED] Archbishop of Aragon
                 add(cards, CardBuilder.create("200875")
@@ -2426,6 +2439,7 @@ public final class CryptCardsKtoM {
                         .group(2)
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus pot vis FOR")
+                        .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                         .slave("Tremere"));
 
         add(cards, CardBuilder.create("200884")
@@ -3406,6 +3420,7 @@ public final class CryptCardsKtoM {
                         .attributeEffect(VampireWave8AFactories.mergedCityEffect("Lisbon", "Prince of Lisbon (Merged)"))
                         .providedGameAction(VampireWave8AFactories.masikaDiscardForIntercept()));
 
+        // Masika (200950): during any Methuselah's discard phase, may unlock (even in torpor); +1 bleed
         add(cards, CardBuilder.create("200950")
                         .name("Masika (G1)")
                         .type("Vampire")
@@ -3415,7 +3430,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("AUS CEL PRE")
-                        .bleed(2));
+                        .bleed(2)
+                        .providedGameAction(VampireWave13DFactories.masikaDiscardUnlock()));
 
         add(cards, CardBuilder.create("200952")
                         .name("Masika St. John (G3)")
@@ -3485,6 +3501,7 @@ public final class CryptCardsKtoM {
                         .disciplines("aus for qui CHI OBF")
                         .redList());
 
+        // Matasuntha (200956): after a minion in combat with Matasuntha leaves ready region, may gain 1 pool; +2 strength
         add(cards, CardBuilder.create("200956")
                         .name("Matasuntha (G5)")
                         .type("Vampire")
@@ -3493,7 +3510,8 @@ public final class CryptCardsKtoM {
                         .group(5)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ANI AUS CEL FOR PRO")
-                        .strength(3));
+                        .strength(3)
+                        .providedGameAction(VampireWave13EFactories.matasunthaGainPool()));
 
         // Matata (200957): 1 optional press each combat; +1 strength
                 add(cards, CardBuilder.create("200957")
@@ -3718,6 +3736,7 @@ public final class CryptCardsKtoM {
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "melissaEdgeBurnBlood", "Gains 1 blood whenever any Methuselah burns The Edge for a vote")));
 
+        // Mélusine d'Anjou (200974): during her action, burn 1 blood for -2 intercept on younger blocking vampire
         add(cards, CardBuilder.create("200974")
                         .name("M\u00e9lusine d'Anjou (G5)")
                         .type("Vampire")
@@ -3727,7 +3746,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .title(Title.ARCHBISHOP)
                         .city("London")
-                        .disciplines("dem AUS CEL PRE"));
+                        .disciplines("dem AUS CEL PRE")
+                        .gameAction(VampireWave13CFactories.melusineReduceIntercept()));
 
         // Menele (ADV) (200976): while Helena ready, minion cards cost -1 blood; MERGED strike: steal 2 blood/life
                 add(cards, CardBuilder.create("200976")
@@ -3864,6 +3884,7 @@ public final class CryptCardsKtoM {
      * @param cards destination map keyed by card ID
      */
     public static void registerPart6(Map<String, Card> cards) {
+        // Miguel Cordovera (200986): during predator's minion phase, predator can burn 1 pool to unlock and take control until end of minion phase; +1 bleed
         add(cards, CardBuilder.create("200986")
                         .name("Miguel Cordovera (G5)")
                         .type("Vampire")
@@ -3872,7 +3893,9 @@ public final class CryptCardsKtoM {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("AUS DOM POT THA")
-                        .bleed(2));
+                        .bleed(2)
+                        .providedGameAction(VampireWave13EFactories.miguelPredatorBorrow())
+                        .trigger(VampireWave13EFactories.miguelReturnControlTrigger()));
 
         // Miguel Santo Domingo (200987): during bleed, burn 1 blood to give another controlled acting Sabbat vampire +1 bleed
                 add(cards, CardBuilder.create("200987")
@@ -3894,6 +3917,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus for pot PRE TEM")
                         .scarce()
+                        .attributeEffect(Attributes.HAND_SIZE, 1)
                         .providedGameAction(VampireWave8DFactories.mikaelSearchAimAbility()));
 
         // Miller Delmardigan, Teacher of Bahari (200989): [cel] cards cost -1 blood; +1 strength
@@ -3947,7 +3971,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus cel"));
 
-        // Mina Grotius (200992): predator/prey vampire burned -> +3 blood (via VampireSpecialRules); once/action burn 1 blood for +1 bleed
+        // Mina Grotius (200992): predator/prey vampire burned -> +3 blood; once/action burn 1 blood for +1 bleed
                 add(cards, CardBuilder.create("200992")
                         .name("Mina Grotius (G3)")
                         .type("Vampire")
@@ -3956,6 +3980,7 @@ public final class CryptCardsKtoM {
                         .group(3)
                         .sect(Sect.LAIBON)
                         .disciplines("cel FOR NEC")
+                        .trigger(CryptCardHelpers.minaGrotiusBurnGainBloodTrigger())
                         .providedGameAction(VampireWave10DFactories.minaBurnBloodForBleed()));
 
         add(cards, CardBuilder.create("200993")
@@ -4182,6 +4207,7 @@ public final class CryptCardsKtoM {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("dom for pre CEL OBF QUI")
+                        .trigger(CryptCardHelpers.montyCovenTitledBurnTrigger())
                         .providedGameAction(VampireWave9FFactories.montyBecomeBishop())
                         .providedGameAction(VampireWave9FFactories.montyBecomePriscus()));
 

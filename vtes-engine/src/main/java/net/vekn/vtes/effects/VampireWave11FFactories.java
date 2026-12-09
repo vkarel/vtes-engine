@@ -594,7 +594,7 @@ public final class VampireWave11FFactories {
      * @param attribute serialized attribute key
      * @param id        UUID to append
      */
-    static void appendUuidToCsv(View target, String attribute, UUID id) {
+    public static void appendUuidToCsv(View target, String attribute, UUID id) {
         if (target == null || id == null) {
             return;
         }

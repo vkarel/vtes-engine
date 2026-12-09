@@ -8,9 +8,11 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -70,6 +72,10 @@ final class VampireCombatRules {
             return CardRequirements.isVampire().test(game, opposing)
                     && opposing.integerValue(Attributes.CAPACITY, 0).value()
                             < striker.integerValue(Attributes.CAPACITY, 0).value();
+        }
+        // Elimelech the Twice-Damned (200410): strikes with first strike
+        if ("200410".equals(strikerCardId)) {
+            return true;
         }
         // Jack Dawson (ADV) (200654): first strike in combat with a werewolf
         if ("200654".equals(strikerCardId)) {
@@ -222,6 +228,13 @@ final class VampireCombatRules {
                 && CardRequirements.hasSect(Sect.CAMARILLA).test(game, opp)) {
             bonus += 1;
         }
+        // Jamal (200668): +1 strength in combat with an ally or a Camarilla vampire
+        if ("200668".equals(strikerCardId) && opp != null
+                && (CardRequirements.isAlly().test(game, opp)
+                        || (CardRequirements.isVampire().test(game, opp)
+                                && CardRequirements.hasSect(Sect.CAMARILLA).test(game, opp)))) {
+            bonus += 1;
+        }
         // Danny Larkshill (200318): +1 strength in combat with a younger vampire
         if ("200318".equals(strikerCardId) && opp != null
                 && CardRequirements.isVampire().test(game, opp)
@@ -309,8 +322,8 @@ final class VampireCombatRules {
                 && weapon.weaponType() == WeaponDefinition.WeaponType.MELEE) {
             bonus += 2;
         }
-        // Casino Reeds (200252): +1 damage with ranged strikes (even at close range)
-        if ("200252".equals(strikerId)
+        // Casino Reeds (200252) & The Dracon (200385): +1 damage with ranged strikes (even at close range)
+        if (("200252".equals(strikerId) || "200385".equals(strikerId))
                 && weapon.strike().allowedRanges().contains(CombatRange.LONG)) {
             bonus += 1;
         }
@@ -370,8 +383,8 @@ final class VampireCombatRules {
         }
         String strikerId = striker.optionalString(Attributes.CARD_ID).orElse(null);
         int bonus = 0;
-        // Casino Reeds (200252): +1 damage with ranged strikes (even at close range)
-        if ("200252".equals(strikerId)
+        // Casino Reeds (200252) & The Dracon (200385): +1 damage with ranged strikes (even at close range)
+        if (("200252".equals(strikerId) || "200385".equals(strikerId))
                 && strikeDef.allowedRanges().contains(CombatRange.LONG)) {
             bonus += 1;
         }
@@ -475,6 +488,10 @@ final class VampireCombatRules {
                 && roundToken.equals(striker.optionalString(VampireWave12AFactories.MARY_BLACK_AGG_ROUND).orElse(null))) {
             return true;
         }
+        if ("200157".equals(strikerCardId)
+                && roundToken.equals(striker.optionalString(VampireWave13EFactories.BABA_YAGA_AGG_ROUND).orElse(null))) {
+            return true;
+        }
         if (!"200439".equals(strikerCardId)) {
             return false;
         }
@@ -524,7 +541,38 @@ final class VampireCombatRules {
                 return 1;
             }
         }
+        // The Dracon (200385): steals +1 additional blood/life with ranged strikes (even at close range)
+        if ("200385".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))) {
+            Card card = resolveStrikeCard(game, source, strikeId);
+            boolean ranged = card != null && card.gameActions(game)
+                    .anyMatch(d -> d.combatEffectDefinition()
+                            .flatMap(CombatEffectDefinition::strikeDefinition)
+                            .map(sd -> sd.allowedRanges().contains(CombatRange.LONG))
+                            .orElse(false));
+            if (ranged) {
+                return 1;
+            }
+        }
         return 0;
+    }
+
+    private static Card resolveStrikeCard(Game game, View source, String strikeId) {
+        Card card = null;
+        if (source != null) {
+            card = source.optionalCard()
+                    .or(() -> source.optionalString(Attributes.CARD_ID).map(id -> safeCardById(game, id)))
+                    .or(() -> source.optionalId(Attributes.SOURCE_CARD)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .flatMap(View::optionalCard))
+                    .orElse(null);
+        }
+        if (card == null && strikeId != null && !strikeId.isBlank()) {
+            int colon = strikeId.indexOf(':');
+            String prefix = colon > 0 ? strikeId.substring(0, colon) : strikeId;
+            card = safeCardById(game, prefix);
+        }
+        return card;
     }
 
     private static Card safeCardById(Game game, String id) {
@@ -552,8 +600,38 @@ final class VampireCombatRules {
         if (game == null || packet == null || target == null || target.isContested()) {
             return false;
         }
+        String targetCardId = target.optionalString(Attributes.CARD_ID).orElse(null);
+        // Carolina Vález (200249): immune to damage from allies and retainers (combat and non-combat)
+        if ("200249".equals(targetCardId)) {
+            UUID sourceId = packet.sourceEntityId();
+            if (sourceId != null && game.hasView(sourceId)) {
+                View source = game.getView(sourceId);
+                if (isAllyOrRetainer(game, source)) {
+                    return true;
+                }
+            }
+        }
+        // Mictlantecuhtli (200984): immune to damage from weapons (combat and non-combat)
+        if ("200984".equals(targetCardId)) {
+            UUID sourceId = packet.sourceEntityId();
+            if (sourceId != null && game.hasView(sourceId)) {
+                View source = game.getView(sourceId);
+                if (source.optionalCard().map(c -> c.weaponDefinition().isPresent()).orElse(false)) {
+                    return true;
+                }
+            }
+            if (combat != null && packet.sourceKind() == DamageSourceKind.MINION) {
+                UUID oppId = combat.opposingMinionId(target.id());
+                boolean oppWeaponStrike = oppId != null && combat.declaredStrike(oppId)
+                        .map(s -> s.kind() == StrikeKind.WEAPON_STRIKE || s.weaponCardId() != null)
+                        .orElse(false);
+                if (oppWeaponStrike) {
+                    return true;
+                }
+            }
+        }
         // Helena (ADV) (200587) [MERGED]: immune to damage from demons
-        if ("200587".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+        if ("200587".equals(targetCardId)
                 && target.optionalBoolean(Attributes.MERGED, false)) {
             UUID sourceId = packet.sourceEntityId();
             if (sourceId != null && game.hasView(sourceId)) {
@@ -569,6 +647,36 @@ final class VampireCombatRules {
             }
         }
         return false;
+    }
+
+    /**
+     * Tests whether {@code target} is immune to damage from {@code source} outside combat as well
+     * (e.g. {@code Carolina Vález} {@code 200249} immune to damage from allies and retainers).
+     *
+     * @param game   current game instance
+     * @param target damaged minion view
+     * @param source damage source view (ally or retainer)
+     * @return {@code true} if {@code target} is immune to damage from {@code source}
+     */
+    static boolean isImmuneToSourceDamage(Game game, View target, View source) {
+        if (game == null || target == null || source == null || target.isContested()) {
+            return false;
+        }
+        String targetCardId = target.optionalString(Attributes.CARD_ID).orElse(null);
+        if ("200249".equals(targetCardId) && isAllyOrRetainer(game, source)) {
+            return true;
+        }
+        return "200984".equals(targetCardId)
+                && source.optionalCard().map(c -> c.weaponDefinition().isPresent()).orElse(false);
+    }
+
+    private static boolean isAllyOrRetainer(Game game, View source) {
+        if (CardRequirements.isAlly().test(game, source)) {
+            return true;
+        }
+        return source.optionalCard()
+                .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
     }
 
     /**
@@ -628,6 +736,8 @@ final class VampireCombatRules {
         }
         markMariePierreFollowupIfApplicable(game, actingMinionId, defendingMinionId);
         markGoldPanDanUnlockIfApplicable(game, actingMinionId, defendingMinionId);
+        markIanCarfaxUnlockIfApplicable(game, actingMinionId, defendingMinionId);
+        markMatasunthaPoolIfApplicable(game, actingMinionId, defendingMinionId);
         applyAmeliaPostCombatBurnIfApplicable(game, actingMinionId, defendingMinionId);
         applyJasonBlockerBurnIfApplicable(game, actingMinionId, defendingMinionId);
         if (!amaranthResolved) {
@@ -946,6 +1056,48 @@ final class VampireCombatRules {
                 && "200527".equals(danCand.optionalString(Attributes.CARD_ID).orElse(null))
                 && opposing.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
             danCand.set(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, true);
+        }
+    }
+
+    private static void markIanCarfaxUnlockIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (actingMinionId == null || defendingMinionId == null
+                || !game.hasView(actingMinionId) || !game.hasView(defendingMinionId)) {
+            return;
+        }
+        View m1 = game.getView(actingMinionId);
+        View m2 = game.getView(defendingMinionId);
+        markIanCarfaxForPair(m1, m2);
+        markIanCarfaxForPair(m2, m1);
+    }
+
+    private static void markIanCarfaxForPair(View ianCand, View opposing) {
+        if (!ianCand.isContested()
+                && ianCand.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && "201697".equals(ianCand.optionalString(Attributes.CARD_ID).orElse(null))
+                && opposing.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+            ianCand.set(VampireWave13DFactories.IAN_CARFAX_UNLOCK_READY, true);
+        }
+    }
+
+    private static void markMatasunthaPoolIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId) {
+        if (actingMinionId == null || defendingMinionId == null
+                || !game.hasView(actingMinionId) || !game.hasView(defendingMinionId)) {
+            return;
+        }
+        View m1 = game.getView(actingMinionId);
+        View m2 = game.getView(defendingMinionId);
+        markMatasunthaForPair(m1, m2);
+        markMatasunthaForPair(m2, m1);
+    }
+
+    private static void markMatasunthaForPair(View mataCand, View opposing) {
+        if (!mataCand.isContested()
+                && mataCand.isInPlay()
+                && "200956".equals(mataCand.optionalString(Attributes.CARD_ID).orElse(null))
+                && opposing.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+            mataCand.set(VampireWave13EFactories.MATASUNTHA_POOL_READY, true);
         }
     }
 

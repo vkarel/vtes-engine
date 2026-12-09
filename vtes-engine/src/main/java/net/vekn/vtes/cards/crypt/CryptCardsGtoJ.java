@@ -29,6 +29,8 @@ import net.vekn.vtes.effects.VampireWave11EFactories;
 import net.vekn.vtes.effects.VampireWave11FFactories;
 import net.vekn.vtes.effects.VampireWave11GFactories;
 import net.vekn.vtes.effects.VampireWave13BFactories;
+import net.vekn.vtes.effects.VampireWave13DFactories;
+import net.vekn.vtes.effects.VampireWave13EFactories;
 import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.effects.VampireWave8CFactories;
 import net.vekn.vtes.effects.VampireWave8DFactories;
@@ -777,6 +779,7 @@ public final class CryptCardsGtoJ {
                         .disciplines("ani AUS DOM FOR PRE")
                         .frenzyImmune());
 
+        // Gracetius (200531): while controller has The Edge, can wake; +1 strength
         add(cards, CardBuilder.create("200531")
                         .name("Gracetius (G5)")
                         .type("Vampire")
@@ -785,7 +788,8 @@ public final class CryptCardsGtoJ {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("ANI CEL POT PRE QUI")
-                        .strength(2));
+                        .strength(2)
+                        .gameAction(VampireWave13EFactories.gracetiusWakeWithEdge()));
 
         // Gracis Nostinus (200532): younger vampire failing to block locks at end of action (via VampireSpecialRules)
                 add(cards, CardBuilder.create("200532")
@@ -1209,7 +1213,8 @@ public final class CryptCardsGtoJ {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("obf AUS DEM")
-                        .blackHand());
+                        .blackHand()
+                        .attributeEffect(Attributes.HAND_SIZE, 1));
 
         add(cards, CardBuilder.create("200561")
                         .name("Halim Bey (G4)")
@@ -2008,6 +2013,7 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pot pre CEL OBF QUI")
                         .bloodCursed()
+                        .trigger(CryptCardHelpers.husamettinContractBurnTrigger())
                         .providedGameAction(VampireWave11GFactories.husamettinSearchDiscipline()));
 
         add(cards, CardBuilder.create("200615")
@@ -2020,6 +2026,7 @@ public final class CryptCardsGtoJ {
                         .disciplines("ANI CHI FOR OBT")
                         .intercept(1));
 
+        // Ian Carfax (201697): once/turn after combat ends, may unlock if opposing minion is not ready; +1 intercept
         add(cards, CardBuilder.create("201697")
                         .name("Ian Carfax (G7)")
                         .type("Vampire")
@@ -2029,7 +2036,8 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("for pro AUS DOM THA")
-                        .intercept(1));
+                        .intercept(1)
+                        .providedGameAction(VampireWave13DFactories.ianCarfaxPostCombatUnlock()));
 
         // Ian Forestal (200616): plays Discipline cards as basic; each attached Master: Discipline card gives superior (CardRequirements)
                 add(cards, CardBuilder.create("200616")
@@ -2618,13 +2626,14 @@ public final class CryptCardsGtoJ {
                                 "200667:agg_as_normal",
                                 "Jalan-Aajav: Burn 1 Blood to Treat Aggravated Damage as Normal This Round")));
 
+        // Jamal (200668): Independent; 2 votes; +1 strength in combat with ally or Camarilla vampire; Blood cursed; Red List; +1 bleed
         add(cards, CardBuilder.create("200668")
                         .name("Jamal (G5)")
                         .type("Vampire")
                         .clan("Banu Haqim")
                         .capacity(10)
                         .group(5)
-                        .sect(Sect.CAMARILLA)
+                        .sect(Sect.INDEPENDENT)
                         .title(Title.VOTES_2)
                         .disciplines("pot CEL OBF PRE PRO QUI")
                         .bloodCursed()

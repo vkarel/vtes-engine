@@ -96,6 +96,12 @@ public final class CardRequirements {
             return false;
         }
         var def = actionView.definition();
+        // Mimir (200991): other Methuselahs cannot play master cards targeting Mimir
+        if (def.type() == net.vekn.vtes.enums.GameActionType.MASTER
+                && "200991".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))) {
+            return true;
+        }
         if (def.type() == net.vekn.vtes.enums.GameActionType.ACTION
                 && !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
                 && target.attachedViews().stream().anyMatch(att -> att.isInPlay()
@@ -767,7 +773,8 @@ public final class CardRequirements {
                     || ("Ventrue".equals(clan)
                             && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject)))
                     || ("Malkavian antitribu".equals(clan)
-                            && isTheronDerangedMalkavianAnti(subject))) {
+                            && isTheronDerangedMalkavianAnti(subject))
+                    || net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsClan(subject, clan)) {
                 return true;
             }
             String playAs = subject.get(Attributes.PLAY_AS_CLAN);
@@ -867,6 +874,9 @@ public final class CardRequirements {
             }
             if (!subject.isContested()
                     && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                return true;
+            }
+            if (net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsSect(subject, sect)) {
                 return true;
             }
             if (sect == Sect.CAMARILLA
@@ -991,6 +1001,10 @@ public final class CardRequirements {
                     && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
+            if (allowed.stream().anyMatch(t ->
+                    net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsTitle(subject, t))) {
+                return true;
+            }
             if (allowed.contains(Title.JUSTICAR)
                     && (isMergedKemintiriAdv(subject) || isMergedTegyriusAdv(subject))) {
                 return true;
@@ -1021,6 +1035,7 @@ public final class CardRequirements {
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && ((!subject.isContested()
                         && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
+                        || net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsAnyTitle(subject)
                         || isMergedKemintiriAdv(subject)
                         || isMergedAlAshradAdv(subject)
                         || isMergedTegyriusAdv(subject)
@@ -1091,7 +1106,8 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasTrait(String traitAttribute) {
         Objects.requireNonNull(traitAttribute, "traitAttribute is null");
         return (game, subject) -> subject != null
-                && subject.booleanValue(traitAttribute, false).value();
+                && (subject.booleanValue(traitAttribute, false).value()
+                        || net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsTrait(subject, traitAttribute));
     }
 
     /**

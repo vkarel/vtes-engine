@@ -1,7 +1,6 @@
 package net.vekn.vtes.effects;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.vekn.vtes.Game;
@@ -76,6 +75,17 @@ final class VampireLifecycleRules {
         if (game == null || actionView == null) {
             return;
         }
+        // Vidal Jarbeaux (201446): clear active claimed requirement after a card play evaluates
+        if (!"201446:claim_requirement".equals(actionView.definition().id())
+                && actionView.provider().flatMap(View::optionalCard).isPresent()
+                && controllerView != null) {
+            UUID ctrlId = controllerView.id();
+            game.views()
+                    .filter(v -> "201446".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> v.optionalString(VampireWave13FFactories.VIDAL_ACTIVE_REQUIREMENT).isPresent())
+                    .forEach(v -> v.set(VampireWave13FFactories.VIDAL_ACTIVE_REQUIREMENT, (String) null));
+        }
         // Rachel Brandywine (201148): track cards discarded during controller's discard phase
         if (StandardGameActions.DISCARD_CARD.equals(actionView.definition().id())
                 && game.view().phase() == Phase.DISCARD
@@ -132,14 +142,6 @@ final class VampireLifecycleRules {
                     .filter(s -> "200942".equals(s.optionalString(Attributes.CARD_ID).orElse(null)))
                     .ifPresent(marthe -> VampireWave10IFactories.appendCardId(
                             marthe, VampireWave10IFactories.MARTHE_COMBAT_CARDS, playedCardEntityId));
-        }
-        // Yseult (201492): flag when Yseult plays a card requiring Melpominee [mel]
-        if (playedCard.get(Disciplines.MELPOMINEE) != null && !playedCard.get(Disciplines.MELPOMINEE).isBlank()) {
-            actionView.subject()
-                    .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .filter(s -> !s.isContested())
-                    .filter(s -> "201492".equals(s.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .ifPresent(yseult -> yseult.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, true));
         }
         // Jesse Menks (200698): if controller plays a Gehenna card and Jesse is ready, Jesse unlocks
         if (playedCard.isGehenna() && controllerView != null) {
@@ -214,6 +216,41 @@ final class VampireLifecycleRules {
                     .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                     .toList()
                     .forEach(antara -> StandardGameActions.payBlood(antara, 1));
+        }
+        // Afifa, The Herald (200018): when you put a Gehenna card in play, prey burns 1 pool; mark turn flag
+        if (playedCard.isGehenna() && controllerView instanceof PlayerView ctrlPlayer) {
+            ctrlPlayer.set(VampireWave13CFactories.AFIFA_GEHENNA_PLAYED_THIS_TURN, true);
+            PlayerView prey = ctrlPlayer.prey();
+            if (prey != null && !prey.isOusted() && !prey.id().equals(ctrlPlayer.id())) {
+                long afifaCount = game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> ctrlPlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> "200018".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .count();
+                if (afifaCount > 0) {
+                    StandardGameActions.payPool(game, prey, (int) afifaCount);
+                }
+            }
+        }
+        // Basir (200175): gains 1 blood after controller uses a master phase action to put a Master: Discipline card on him
+        if (actionView.definition().type() == GameActionType.MASTER
+                && (playedCard.isDisciplineMaster()
+                        || actionView.provider().map(StandardGameActions::isDisciplineCard).orElse(false))) {
+            actionView.optionalId(Attributes.TARGET_MINION)
+                    .filter(game::hasView)
+                    .map(game::getView)
+                    .filter(v -> v.isInPlay() && !v.isContested())
+                    .filter(v -> "200175".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .ifPresent(basir -> StandardGameActions.gainBloodCapped(basir, 1));
+        }
+        // Al-Muntaquim, The Avenger (200037): after a Gehenna event is played, he can unlock
+        if (playedCard.isGehenna() && actionView.definition().type() == GameActionType.EVENT) {
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "200037".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .forEach(al -> al.set(VampireWave13CFactories.AL_MUNTAQUIM_UNLOCK_READY, true));
         }
         // Cyscek (200307): if ready after any Methuselah plays a Gehenna event, controller gains Edge and caster burns 1 pool
         if (playedCard.isGehenna() && actionView.definition().type() == GameActionType.EVENT) {
@@ -334,6 +371,31 @@ final class VampireLifecycleRules {
                     StandardGameActions.payPool(game, ctrl, 1);
                 }
             }
+        }
+        // New Blood (201052): entering play during controller's influence phase arms mandatory circle choice + crypt draw
+        if (game.view().phase() == Phase.INFLUENCE) {
+            UUID activeId = game.view().activePlayerId();
+            List<View> newBloods = game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "201052".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> !v.optionalBoolean(VampireWave13DFactories.NEW_BLOOD_ENTER_PLAY_HANDLED, false))
+                    .filter(v -> activeId != null && activeId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .toList();
+            for (View nb : newBloods) {
+                nb.set(VampireWave13DFactories.NEW_BLOOD_ENTER_PLAY_HANDLED, true);
+                nb.set(VampireWave13DFactories.NEW_BLOOD_CIRCLE_PENDING, true);
+            }
+        }
+        // Porphyrion (201129): as Porphyrion enters play (even before contest), arm optional search for Treaty of Laibach
+        List<View> porphyrions = game.views()
+                .filter(v -> v.isInPlay() || v.isAnyContested())
+                .filter(v -> "201129".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> !v.optionalBoolean(VampireWave13FFactories.PORPHYRION_ENTER_PLAY_HANDLED, false))
+                .toList();
+        for (View p : porphyrions) {
+            p.set(VampireWave13FFactories.PORPHYRION_ENTER_PLAY_HANDLED, true);
+            p.set(VampireWave13FFactories.PORPHYRION_SEARCH_READY, true);
         }
         // Joseph DiGiaccomo (200722): unlock Joseph after any Methuselah puts a master location in play
         List<View> newMasterLocations = game.views()
@@ -693,257 +755,6 @@ final class VampireLifecycleRules {
         return player.effectiveHandSize();
     }
 
-    /**
-     * Fires vampire hooks immediately after {@code player} draws or replaces a card:
-     * {@code Slag} ({@code 201298}) referendum reveal, {@code Blackhorse Tanner} ({@code 200204})
-     * once-per-turn bottom-and-redraw tracking, and {@code Yseult} ({@code 201492}) Melpominee
-     * replacement extra-draw trigger.
-     *
-     * @param game   current game instance
-     * @param player Methuselah who just drew a replacement card
-     * @param drawn  the newly drawn replacement card view
-     */
-    static void onCardReplaced(Game game, PlayerView player, CardView drawn) {
-        onCardReplaced(game, player, drawn, DrawContext.handSizeRefill());
-    }
-
-    /**
-     * Fires vampire hooks immediately after {@code player} draws or replaces a card, carrying
-     * the completed {@link DrawContext}: {@code Slag} ({@code 201298}) referendum reveal,
-     * {@code Blackhorse Tanner} ({@code 200204}) once-per-turn bottom-and-redraw tracking (on
-     * own-library draws), and {@code Yseult} ({@code 201492}) Melpominee replacement extra-draw
-     * trigger.
-     *
-     * @param game    current game instance
-     * @param player  Methuselah who just drew a card
-     * @param drawn   the newly drawn card view
-     * @param context draw context describing why the draw occurred, may be null
-     */
-    static void onCardReplaced(Game game, PlayerView player, CardView drawn, DrawContext context) {
-        if (game == null || player == null || drawn == null) {
-            return;
-        }
-        DrawContext ctx = context != null ? context : DrawContext.handSizeRefill();
-        UUID playerId = player.id();
-        // Blackhorse Tanner (200204): remember just-drawn own-library card for optional once/turn bottom & redraw
-        if (playerId.equals(drawn.ownerId())) {
-            game.views()
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .filter(v -> !v.isContested())
-                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                    .filter(v -> "200204".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .filter(v -> !v.isUsedThisTurn("200204:bottom_redraw"))
-                    .forEach(bh -> bh.set(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN, drawn.id()));
-        }
-        if (!ctx.isReplacement()) {
-            return;
-        }
-        // Yseult (201492): after replacing a [mel] card Yseult played, unlock optional +1 draw
-        game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> "201492".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> v.optionalBoolean(VampireWave10IFactories.YSEULT_MEL_PLAYED, false))
-                .forEach(yseult -> {
-                    yseult.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, (String) null);
-                    yseult.set(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, true);
-                });
-        // Count Vladimir Rustovitch (200296) & Duality (200391): optional +1 draw & discard down after replacing
-        if (ctx.cause() == net.vekn.vtes.enums.DrawCause.CARD_PLAY_REPLACEMENT
-                && ctx.playingMinionId() != null
-                && ctx.sourceCardDefId() != null
-                && game.hasView(ctx.playingMinionId())) {
-            View playingMinion = game.getView(ctx.playingMinionId());
-            if (playingMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                    && !playingMinion.isContested()
-                    && playerId.equals(playingMinion.optionalId(Attributes.CONTROLLER).orElse(null))) {
-                String minionCardId = playingMinion.optionalString(Attributes.CARD_ID).orElse(null);
-                Card replacedDef = game.cards().byId(ctx.sourceCardDefId());
-                if ("200296".equals(minionCardId) && replacedDef != null) {
-                    String type = replacedDef.get(Card.TYPE);
-                    if (type != null && type.contains("Combat")) {
-                        playingMinion.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true);
-                    }
-                } else if ("200391".equals(minionCardId) && replacedDef != null) {
-                    String vic = replacedDef.get(Disciplines.VICISSITUDE);
-                    if (vic != null && !vic.isBlank()) {
-                        playingMinion.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true);
-                    }
-                }
-            }
-        }
-        if (game.view().currentReferendum().isEmpty()) {
-            return;
-        }
-        String drawnName = drawn.optionalCard().map(Card::name).orElse(drawn.id().toString());
-        game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> "201298".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .toList()
-                .forEach(slag -> {
-                    slag.set(VampireWave9FFactories.SLAG_LAST_REVEALED_CARD, drawn.id());
-                    slag.set(VampireWave9FFactories.SLAG_LAST_REVEALED_NAME, drawnName);
-                    slag.optionalId(Attributes.CONTROLLER).ifPresent(slagCtrl ->
-                            game.view().recordActionStatusLog(
-                                    slagCtrl,
-                                    slag.id(),
-                                    "slag_reveal_replacement",
-                                    "Slag: referendum replacement revealed",
-                                    drawnName));
-                });
-    }
-
-    /**
-     * Fires vampire hooks immediately before {@code permanent} is burned and its in-play attributes
-     * are reset ({@code Monty Coven} gaining Bishop/Priscus eligibility after burning a titled
-     * vampire).
-     *
-     * @param game         current game instance
-     * @param permanent    permanent being burned
-     * @param targetRegion destination region ({@link Region#ASH_HEAP} or {@link Region#REMOVED})
-     */
-    static void onPermanentBurning(Game game, View permanent, Region targetRegion) {
-        if (game == null || permanent == null
-                || (targetRegion != Region.ASH_HEAP && targetRegion != Region.REMOVED)
-                || !CardRequirements.isVampire().test(game, permanent)) {
-            return;
-        }
-        // Angela Decker (200090): after Angela is burned in combat, controller burns 2 pool
-        UUID victimCtrl = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
-        // Augustus Giovanni (200149): record controlled vampire burned since controller's last turn
-        if (targetRegion == Region.ASH_HEAP && victimCtrl != null) {
-            PlayerView ctrlPlayer = game.view().player(victimCtrl);
-            if (ctrlPlayer != null) {
-                VampireWave11FFactories.appendUuidToCsv(
-                        ctrlPlayer, VampireWave11FFactories.AUGUSTUS_BURNED_VAMPIRES, permanent.id());
-            }
-        }
-        if ("200090".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
-                && !permanent.isContested()
-                && victimCtrl != null
-                && game.view().currentCombat().isPresent()) {
-            PlayerView ctrl = game.view().player(victimCtrl);
-            if (ctrl != null && !ctrl.isOusted()) {
-                StandardGameActions.payPool(game, ctrl, Math.min(2, ctrl.pool()));
-            }
-        }
-        // Nakova, Advocate of Golconda (201034): if burned in combat, opposing minion takes 4 unpreventable damage
-        if ("201034".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
-                && !permanent.isContested()) {
-            game.view().currentCombat()
-                    .filter(c -> c.isCombatant(permanent.id()))
-                    .map(c -> c.opposingMinionId(permanent.id()))
-                    .filter(game::hasView)
-                    .map(game::getView)
-                    .filter(View::isInPlay)
-                    .ifPresent(opp -> {
-                        if (CardRequirements.isVampire().test(game, opp)) {
-                            int blood = opp.optionalInteger(Attributes.BLOOD, 0);
-                            if (blood >= 4) {
-                                StandardGameActions.payBlood(opp, 4);
-                            } else {
-                                opp.set(Attributes.BLOOD, 0);
-                                if (opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
-                                    opp.moveTo(Region.TORPOR);
-                                }
-                            }
-                        } else {
-                            int life = opp.optionalInteger(Attributes.LIFE, 0) - 4;
-                            if (life <= 0) {
-                                opp.set(Attributes.LIFE, 0);
-                                opp.burn(Region.ASH_HEAP);
-                            } else {
-                                opp.set(Attributes.LIFE, life);
-                            }
-                        }
-                    });
-        }
-        // Aziz, Dammar of Istanbul (200155): +1 status counter after opposing vampire burned in combat
-        // Unre, Keeper of Golgotha (201412): +1 trap counter after opposing minion burned in combat
-        game.view().currentCombat()
-                .filter(c -> c.isCombatant(permanent.id()))
-                .map(c -> c.opposingMinionId(permanent.id()))
-                .filter(game::hasView)
-                .map(game::getView)
-                .filter(opp -> opp.isInPlay() && !opp.isContested())
-                .ifPresent(opp -> {
-                    String oppCardId = opp.optionalString(Attributes.CARD_ID).orElse(null);
-                    if ("200155".equals(oppCardId)) {
-                        opp.set(VampireWave11BFactories.AZIZ_STATUS_COUNTERS,
-                                opp.optionalInteger(VampireWave11BFactories.AZIZ_STATUS_COUNTERS, 0) + 1);
-                    } else if ("201412".equals(oppCardId)) {
-                        opp.set(VampireWave12CFactories.UNRE_TRAP_COUNTERS,
-                                opp.optionalInteger(VampireWave12CFactories.UNRE_TRAP_COUNTERS, 0) + 1);
-                    }
-                });
-        // Qufur am-Heru (201143): if burned from play, may move from ash heap to uncontrolled in next influence phase
-        if ("201143".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))) {
-            permanent.set(VampireWave12DFactories.QUFUR_RETURN_ELIGIBLE, true);
-        }
-        // Mina Grotius (200992): whenever a vampire controlled by your predator or prey is burned, Mina gains 3 blood
-        if (victimCtrl != null) {
-            game.views()
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .filter(v -> !v.isContested())
-                    .filter(v -> !v.id().equals(permanent.id()))
-                    .filter(v -> "200992".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .filter(v -> {
-                        UUID minaCtrl = v.optionalId(Attributes.CONTROLLER).orElse(null);
-                        if (minaCtrl == null || minaCtrl.equals(victimCtrl)) {
-                            return false;
-                        }
-                        PlayerView mp = game.view().player(minaCtrl);
-                        if (mp == null || mp.isOusted()) {
-                            return false;
-                        }
-                        boolean isPrey = mp.prey() != null && victimCtrl.equals(mp.prey().id());
-                        boolean isPred = mp.predator() != null && victimCtrl.equals(mp.predator().id());
-                        return isPrey || isPred;
-                    })
-                    .toList()
-                    .forEach(mina -> StandardGameActions.gainBloodCapped(mina, 3));
-        }
-        UUID burnerId = game.view().currentCombat()
-                .filter(c -> c.isCombatant(permanent.id()))
-                .map(c -> c.opposingMinionId(permanent.id()))
-                .or(() -> game.view().currentReferendum().isEmpty()
-                        ? game.view().currentAction().map(ActionView::actingMinionId)
-                        : Optional.empty())
-                .orElse(null);
-        // Husamettin (200614): after burning a vampire with a contract on them, search library for a Master: Discipline card
-        if (burnerId != null && game.hasView(burnerId) && !burnerId.equals(permanent.id())) {
-            View burnerCand = game.getView(burnerId);
-            boolean hasContract = permanent.attachedViews().stream()
-                    .anyMatch(VampireWave11GFactories::isContractCard);
-            if (hasContract
-                    && burnerCand.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                    && !burnerCand.isContested()
-                    && "200614".equals(burnerCand.optionalString(Attributes.CARD_ID).orElse(null))) {
-                burnerCand.set(VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT,
-                        burnerCand.optionalInteger(VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT, 0) + 1);
-            }
-        }
-        if (permanent.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
-            return;
-        }
-        Title title = permanent.enumValue(Attributes.TITLE, Title.class, null).value();
-        if (title == null) {
-            return;
-        }
-        if (burnerId == null || !game.hasView(burnerId) || burnerId.equals(permanent.id())) {
-            return;
-        }
-        View burner = game.getView(burnerId);
-        // Monty Coven (201008): after Monty burns a titled vampire, he can become a Bishop (or Priscus if >= 3 votes)
-        if (burner.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !burner.isContested()
-                && "201008".equals(burner.optionalString(Attributes.CARD_ID).orElse(null))) {
-            burner.set(VampireWave9FFactories.MONTY_PENDING_TITLE_VOTES, title.votes());
-        }
-    }
-
     // =========================================================================
     // Player & Card Requirement Hooks (PlayerView, CardRequirements)
     // =========================================================================
@@ -959,21 +770,7 @@ final class VampireLifecycleRules {
         if (game == null || playerId == null) {
             return 0;
         }
-        // Mikael Birkholm (200988), Chavi Oraczko (200270), Unmada (201410), Hagar Stone (200560) & Erlik (200434): +1 hand size while ready
-        int bonus = (int) game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> {
-                    String cardId = v.optionalString(Attributes.CARD_ID).orElse(null);
-                    return "200988".equals(cardId)
-                            || "200270".equals(cardId)
-                            || "201410".equals(cardId)
-                            || "200560".equals(cardId)
-                            || "200434".equals(cardId)
-                            || "200272".equals(cardId);
-                })
-                .count();
+        int bonus = 0;
         // Beckett (ADV) (200184): while ready, +X hand size where X = number of Gehenna cards in play
         boolean beckettAdvReady = game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -1026,6 +823,11 @@ final class VampireLifecycleRules {
                 .filter(v -> "200751".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .mapToInt(v -> v.optionalInteger(VampireWave11EFactories.KANIMANA_RESEARCH_COUNTERS, 0))
                 .sum();
+        // Babalawo Alafin (200158): -1 hand size on each other Methuselah until their next unlock phase
+        PlayerView alafinTarget = game.view().player(playerId);
+        if (alafinTarget != null) {
+            bonus -= alafinTarget.optionalInteger(VampireWave13CFactories.ALAFIN_HAND_PENALTY, 0);
+        }
         return bonus;
     }
 
@@ -1043,10 +845,10 @@ final class VampireLifecycleRules {
             return false;
         }
         String id = subject.optionalString(Attributes.CARD_ID).orElse(null);
-        // True Brujah Celerity restriction: Al-Muntathir (200038), Krassimir (200793), Lydia (200891), Mikael Birkholm (200988), Nu (201067), Shalmath (201274), Synesios (201331)
+        // True Brujah Celerity restriction: Al-Muntaquim (200037), Al-Muntathir (200038), Krassimir (200793), Lydia (200891), Mikael Birkholm (200988), Nu (201067), Shalmath (201274), Synesios (201331)
         if (Disciplines.CELERITY.equals(disciplineKey)
-                && ("200038".equals(id) || "200793".equals(id) || "200891".equals(id) || "200988".equals(id)
-                        || "201067".equals(id) || "201274".equals(id) || "201331".equals(id))) {
+                && ("200037".equals(id) || "200038".equals(id) || "200793".equals(id) || "200891".equals(id)
+                        || "200988".equals(id) || "201067".equals(id) || "201274".equals(id) || "201331".equals(id))) {
             return true;
         }
         // Arnulf Jormungandrsson (200140): acting minion cannot play action modifiers requiring dem/dom/nec/pre
@@ -1222,6 +1024,20 @@ final class VampireLifecycleRules {
             diablerist.set(Attributes.LOCKED, false);
             StandardGameActions.gainBloodCapped(diablerist, 1);
         }
+        // Mictlantecuhtli (200984): after committing diablerie (before blood hunt), each other ready controlled vampire gains 1 blood
+        if (game != null
+                && "200984".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null))
+                && diablerist.controllerId() != null) {
+            UUID ctrlId = diablerist.controllerId();
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> !v.id().equals(diablerist.id()))
+                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> CardRequirements.isVampire().test(game, v))
+                    .toList()
+                    .forEach(other -> StandardGameActions.gainBloodCapped(other, 1));
+        }
     }
 
     /**
@@ -1321,6 +1137,41 @@ final class VampireLifecycleRules {
     }
 
     /**
+     * Computes additional pool cost imposed on {@code contestedView}'s controller when paying to
+     * avoid yielding a contested unique permanent ({@code Democritus} {@code 200335}: while ready,
+     * any Methuselah contesting a card with Democritus's controller burns 1 extra pool).
+     *
+     * @param game          current game instance
+     * @param contestedView contested permanent view being paid for
+     * @return extra pool cost (non-negative)
+     */
+    static int extraPermanentContestPoolCost(Game game, View contestedView) {
+        if (game == null || contestedView == null) {
+            return 0;
+        }
+        String cardId = contestedView.optionalString(Attributes.CARD_ID).orElse(null);
+        UUID payerId = contestedView.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (cardId == null || payerId == null) {
+            return 0;
+        }
+        boolean democritusTax = game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> "200335".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .map(v -> v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(ctrlId -> ctrlId != null && !ctrlId.equals(payerId))
+                .anyMatch(demCtrlId -> game.views()
+                        .filter(other -> !other.id().equals(contestedView.id()))
+                        .filter(other -> demCtrlId.equals(other.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(other -> cardId.equals(other.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .anyMatch(other -> other.isInPlay()
+                                || other.isAnyContested()
+                                || (other.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                        && other.optionalCard().map(Card::isAlly).orElse(false))));
+        return democritusTax ? 1 : 0;
+    }
+
+    /**
      * Computes extra discard-phase actions granted to {@code activePlayer} by ready uncontested
      * vampires.
      *
@@ -1332,7 +1183,7 @@ final class VampireLifecycleRules {
         if (game == null || activePlayer == null) {
             return 0;
         }
-        // Ulugh Beg (201404), Unmada (201410), Christopher Houghton (200275), Cagliostro (200231): +1 discard phase action
+        // Ulugh Beg (201404), Unmada (201410), Christopher Houghton (200275), Cagliostro (200231) & Sreelekha (201687): +1 discard phase action
         return (int) game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
@@ -1340,9 +1191,64 @@ final class VampireLifecycleRules {
                 .filter(v -> {
                     String cardId = v.optionalString(Attributes.CARD_ID).orElse(null);
                     return "201404".equals(cardId) || "201410".equals(cardId)
-                            || "200275".equals(cardId) || "200231".equals(cardId);
+                            || "200275".equals(cardId) || "200231".equals(cardId)
+                            || "201687".equals(cardId);
                 })
                 .count();
+    }
+
+    /**
+     * Checks whether a vampire as-played rule cancels {@code actionView} immediately before the
+     * cancel window opens (e.g. {@code Andrew Stuart} {@code 200086} playing a {@code [tha]} card
+     * while the top library card also requires {@code [tha]}).
+     *
+     * @param game       current game instance
+     * @param actionView game action about to enter the cancel window
+     * @return {@code true} if the action was cancelled immediately
+     */
+    static boolean checkAsPlayedCancel(Game game, GameActionView actionView) {
+        if (game == null || actionView == null) {
+            return false;
+        }
+        View subject = actionView.subject().orElse(null);
+        View provider = actionView.provider().orElse(null);
+        if (subject == null || provider == null || subject.id().equals(provider.id())
+                || subject.isContested()
+                || !"200086".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return false;
+        }
+        Card playedCard = provider.optionalCard().orElse(null);
+        if (playedCard == null) {
+            return false;
+        }
+        List<String> requiredDiscs = actionView.definition().requiredDisciplines();
+        boolean requiresTha = requiredDiscs.stream().anyMatch("tha"::equalsIgnoreCase)
+                || (requiredDiscs.isEmpty()
+                        && playedCard.get(Disciplines.BLOOD_SORCERY) != null
+                        && !playedCard.get(Disciplines.BLOOD_SORCERY).isBlank());
+        if (!requiresTha) {
+            return false;
+        }
+        PlayerView ctrl = game.view().player(actionView.controllerId());
+        if (ctrl == null || ctrl.library().isEmpty()) {
+            return false;
+        }
+        CardView top = ctrl.library().stream()
+                .min(java.util.Comparator.comparingInt(c -> c.optionalInteger(Attributes.INDEX, 0)))
+                .orElse(ctrl.library().getFirst());
+        Card topCard = top.optionalCard().orElse(null);
+        if (topCard == null) {
+            return false;
+        }
+        subject.set(VampireWave13CFactories.ANDREW_LAST_REVEALED_CARD, topCard.id());
+        if (topCard.get(Disciplines.BLOOD_SORCERY) != null && !topCard.get(Disciplines.BLOOD_SORCERY).isBlank()) {
+            if (subject.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                StandardGameActions.payBlood(subject, 1);
+            }
+            actionView.cancel();
+            return true;
+        }
+        return false;
     }
 
     /**

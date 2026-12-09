@@ -571,6 +571,29 @@ final class VampireActionRules {
                         && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA)) {
             delta += 1;
         }
+        // Molly MacDonald (201704): +1 bleed if your prey controls a non-Camarilla vampire
+        if ("201704".equals(actorCardId) && actingMinion.controllerId() != null) {
+            PlayerView ctrl = game.view().player(actingMinion.controllerId());
+            UUID preyId = ctrl != null ? ctrl.preyId() : null;
+            if (preyId != null && game.views().anyMatch(v ->
+                    (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                            && !v.isContested()
+                            && preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA)) {
+                delta += 1;
+            }
+        }
+        // Stephen Bateson (201315): +1 bleed against a Methuselah who controls a ready Tremere
+        if ("201315".equals(actorCardId) && game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan("Tremere").test(game, v))) {
+            delta += 1;
+        }
         // Elisabetta Romano (200412): +1 bleed when bleeding a Methuselah who controls a ready Ministry
         if ("200412".equals(actorCardId) && game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -662,11 +685,34 @@ final class VampireActionRules {
                         && "200246".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
             delta += 1;
         }
-        // Dark Selina (200321): +1 stealth during political actions
+        // Dark Selina (200321) & Natasha Volfchek (201038): +1 stealth during political actions
         if (!actingMinion.isContested()
                 && action.actionKind() == ActionKind.POLITICAL
-                && "200321".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+                && ("200321".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "201038".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null)))) {
             delta += 1;
+        }
+        // Ondine "Boudicca" Sinclair (201083): while controller has The Edge, +1 stealth when bleeding
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.BLEED
+                && "201083".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && actingMinion.controllerId() != null
+                && actingMinion.controllerId().equals(game.view().edgeHolderId().orElse(null))) {
+            delta += 1;
+        }
+        // Phaedyme (201118): +1 stealth when bleeding a Methuselah who controls a ready Camarilla vampire
+        if (!actingMinion.isContested()
+                && action.actionKind() == ActionKind.BLEED
+                && "201118".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))) {
+            UUID bleedTargetId = action.effectiveTargetPlayerId().orElse(null);
+            if (bleedTargetId != null && game.views().anyMatch(v ->
+                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && bleedTargetId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasSect(Sect.CAMARILLA).test(game, v))) {
+                delta += 1;
+            }
         }
         // Kalila (200744): +1 stealth during actions directed at a location
         if (!actingMinion.isContested()
@@ -1413,9 +1459,10 @@ final class VampireActionRules {
                 && candidateBlocker.optionalInteger(VampireWave12DFactories.MAKARIOS_SEDUCTION_COUNTERS, 0) > 0) {
             return true;
         }
-        // Stanislava (201312): allies cannot block her
+        // Stanislava (201312) & Lord Fianna (200855): allies cannot block them
         if (actor != null && !actor.isContested()
-                && "201312".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && ("201312".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "200855".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
                 && CardRequirements.isAlly().test(game, candidateBlocker)) {
             return true;
         }
@@ -1430,7 +1477,8 @@ final class VampireActionRules {
         // Toy (201385) & Ambrosio Luis Monçada (200070): cannot block
         if (!candidateBlocker.isContested()) {
             String candCardId = candidateBlocker.optionalString(Attributes.CARD_ID).orElse(null);
-            if ("201385".equals(candCardId) || "200070".equals(candCardId)) {
+            // Toy (201385), Ambrosio Luis Monçada (200070) & Basir (200175): cannot block
+            if ("201385".equals(candCardId) || "200070".equals(candCardId) || "200175".equals(candCardId)) {
                 return true;
             }
             // Calebros, The Martyr (200235): cannot block the action to steal his Prince of New York title
@@ -1805,6 +1853,41 @@ final class VampireActionRules {
             // Sargon (201240): after Sargon performs a successful action, controller gains the Edge
             if (!actor.isContested() && "201240".equals(actorCardId) && actor.controllerId() != null) {
                 game.view().set(Attributes.EDGE_HOLDER, actor.controllerId());
+            }
+            // Alonso Petrodon (200060): after bleeding successfully, inflict 1 unpreventable damage on each anarch controlled by bleed target
+            if (!actor.isContested()
+                    && "200060".equals(actorCardId)
+                    && action.actionKind() == ActionKind.BLEED) {
+                UUID bleedTargetId = action.effectiveTargetPlayerId().orElse(null);
+                if (bleedTargetId != null) {
+                    game.views()
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                            .filter(v -> !v.isContested())
+                            .filter(v -> bleedTargetId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .filter(v -> CardRequirements.isVampire().test(game, v)
+                                    && CardRequirements.hasSect(Sect.ANARCH).test(game, v))
+                            .toList()
+                            .forEach(anarch -> VampireWave9DFactories.applyOneDamageToMinion(game, anarch));
+                }
+            }
+            // Baba Yaga, the Iron Hag (200157): once/turn unlock when she successfully recruits an ally or employs a retainer
+            if (!actor.isContested()
+                    && "200157".equals(actorCardId)
+                    && !actor.isUsedThisTurn("200157:recruit_employ_unlock")
+                    && isRecruitOrEmployAction(game, action)) {
+                actor.set(VampireWave13EFactories.BABA_YAGA_UNLOCK_READY, true);
+            }
+            // Vasiliy Vasilevich (201429): optional unlock after successfully bleeding controller's prey
+            if (!actor.isContested()
+                    && "201429".equals(actorCardId)
+                    && action.actionKind() == ActionKind.BLEED
+                    && actor.controllerId() != null) {
+                PlayerView ctrl = game.view().player(actor.controllerId());
+                UUID bleedTargetId = action.effectiveTargetPlayerId().orElse(null);
+                if (ctrl != null && bleedTargetId != null && bleedTargetId.equals(ctrl.preyId())) {
+                    actor.set(VampireWave13FFactories.VASILIY_UNLOCK_READY, true);
+                }
             }
             // Saqqaf, Keeper of the Grand Temple of Set (201236): once/turn gain 1 pool after successful action requiring [ser]
             if (!actor.isContested()

@@ -1406,12 +1406,16 @@ public final class StandardGameActions {
                 .name("Pay Contest")
                 .use()
                 .assignable((game, subject) -> subject != null && subject.isAnyContested())
-                .usable((game, subject) -> isUnresolvedPermanentContestDuringUnlock(game, subject)
-                        && canPayPool(1).test(game, subject))
+                .usable((game, subject) -> {
+                    int cost = 1 + VampireSpecialRules.extraPermanentContestPoolCost(game, subject);
+                    return isUnresolvedPermanentContestDuringUnlock(game, subject)
+                            && canPayPool(cost).test(game, subject);
+                })
                 .mandatory(StandardGameActions::isUnresolvedPermanentContestDuringUnlock)
                 .evaluate((game, actionView) -> actionView.subject().ifPresent(perm -> {
+                    int cost = 1 + VampireSpecialRules.extraPermanentContestPoolCost(game, perm);
                     PlayerView controller = game.getView(perm.controllerId(), PlayerView.class);
-                    controller.set(Attributes.POOL, Math.max(0, controller.pool() - 1));
+                    payPool(game, controller, cost);
                     perm.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, true);
                 }))
                 .build();

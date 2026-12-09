@@ -774,7 +774,7 @@ public final class LibraryCardsB {
                                         .providedGameAction(GameActionDefinitionBuilder.create("102351:draw")
                                                         .name("Black Market Cache: Draw Cached Equipment (or Library)")
                                                         .use()
-                                                        .optionalLibraryDrawReplacement()
+                                                        .optionalLibraryDrawSource()
                                                         .drawReplacementSelfDeclinable(true)
                                                         .assignable(isPlayer())
                                                         .usable((game, provider, subject) -> {

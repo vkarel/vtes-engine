@@ -222,6 +222,13 @@ class GameActionDefinitionTest {
                                 .isEqualTo(DrawActionRole.NONE);
                 assertThat(GameActionDefinitionBuilder.create("std").use().standardDraw().build().drawRole())
                                 .isEqualTo(DrawActionRole.STANDARD);
+                GameActionDefinition sourceDef = GameActionDefinitionBuilder.create("src").use().drawSource().build();
+                assertThat(sourceDef.drawRole()).isEqualTo(DrawActionRole.DRAW_SOURCE);
+                assertThat(sourceDef.drawReplacementMandatory()).isTrue();
+                GameActionDefinition optSourceDef = GameActionDefinitionBuilder.create("opt_src")
+                                .use().optionalLibraryDrawSource().build();
+                assertThat(optSourceDef.drawRole()).isEqualTo(DrawActionRole.DRAW_SOURCE);
+                assertThat(optSourceDef.drawReplacementMandatory()).isFalse();
                 assertThat(GameActionDefinitionBuilder.create("repl").use().replacementDraw().build().drawRole())
                                 .isEqualTo(DrawActionRole.REPLACEMENT);
                 assertThat(GameActionDefinitionBuilder.create("explicit").use()

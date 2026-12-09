@@ -1540,7 +1540,7 @@ public final class LibraryCardsSaToSl {
                         .providedGameAction(GameActionDefinitionBuilder.create("101767:draw")
                                 .name("Shilmulo Tarot: Draw Stored Card (or Library)")
                                 .use()
-                                .optionalLibraryDrawReplacement()
+                                .optionalLibraryDrawSource()
                                 .drawReplacementSelfDeclinable(true)
                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                         .entityTypes(EntityType.CARD)

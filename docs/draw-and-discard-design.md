@@ -240,4 +240,98 @@ Following [AGENTS.md](../AGENTS.md) (`<= 10` files per batch, Fluent Builder + C
   - Core draw-role and queue contracts (`DrawActionRole`, `Attributes.TARGET_CARD`, `GameEventQueue.pushFirst`, `GameActionDefinition.drawRole()`, `GameActionDefinitionBuilder` fluent draw-role helpers, `CardRequirements.hasCardsInLibrary`).
   - `View` intrinsic and provided action assignment for `PlayerView` (`intrinsicGameActionIds`, `canReceiveProvidedGameActions`), dynamic `PlayerView.handSize()`, and `PlayerView.discardCard(...)`.
   - Priority finalization (`pushFirst` in `GameActionView.advanceStateMachine()` and `GameView.closeCancelWindow`), `StandardGameActions.DRAW_CARD` (`STANDARD` role + non-empty library check), requirement-free `StandardGameActions.DISCARD_CARD` (`handCardArgumentValidator()`, moves card to `ASH_HEAP`, immediately queues `DrawToHandSizeEvent`), and `GameEventHandler` draw/finalize orchestration.
-  - Card-specific effects (*Visit from the Capuchin* `102126`, *Infernal Pursuit* `100980`, etc.) remain incremental card-definition work building cleanly atop `DrawActionRole.REPLACEMENT`, dynamic `handSize()`, and `handCardArgumentValidator()`.
+  - `DrawContext` / `DrawCause`, `CHOOSE_DRAW_REPLACEMENT` multi-option arbitration, delayed replacements via temporary `HAND_SIZE` reduction, and automatic end-of-game-action discard-down-to-hand-size enforcement.
+
+---
+
+## 9. Three-Layer Draw Architecture (Target Design)
+
+To eliminate centralized post-draw hooks (`VampireLifecycleRules.onCardReplaced(...)`, `GameEventHandler.onReplacementDrawCompleted(...)`) and make every draw-modifying card live directly on its `CardBuilder`, draw resolution is structured into **three orthogonal layers** (with delayed replacements such as *"Do not replace until..."* remaining outside the draw step via temporary `HAND_SIZE` reduction):
+
+```mermaid
+flowchart TD
+    Start["DrawToHandSizeEvent (active DrawContext)"] --> L1{"Layer 1: Full draw-step replacement usable?"}
+    L1 -- "Yes (mutually exclusive)" --> L1Exec["Execute chosen DrawActionRole.REPLACEMENT GameAction"]
+    L1Exec --> L1Card{"Card placed into HAND?"}
+    L1Card -- "No (e.g. Visit from the Capuchin)" --> NextStep["Finalize & continue refill"]
+    L1Card -- "Yes (e.g. Development, Roll)" --> L3
+    L1 -- No --> L2["Layer 2: Composite DRAW_CARD"]
+    L2 --> L2a["Layer 2a: Select draw source\n(own library OR Agaitas / Shilmulo Tarot / Black Market Cache)"]
+    L2a --> L3["Layer 3: CARD_PUT_IN_HAND trigger\n(Blackhorse Tanner, Slag)"]
+    L3 --> L2b{"Layer 2b: Pending composite extra draws?\n(Infernal Pursuit, Vladimir, Duality, Yseult, Learjet, Ira Rivers)"}
+    L2b -- Yes --> L2a
+    L2b -- No --> Drain{"Action stack drained & hand > effectiveHandSize?"}
+    Drain -- Yes --> DiscardDown["Mandatory discard down to effectiveHandSize()"]
+    Drain -- No --> NextStep
+```
+
+### 9.1 Layer 1 — Full Draw-Step Replacement (`DrawActionRole.REPLACEMENT`, Mutually Exclusive)
+
+Replaces the **entire** draw step with a self-contained alternative `GameActionDefinition`. Only **one** Layer 1 replacement can resolve a given draw step (mandatory replacements supersede optional ones; multiple candidates prompt via `StandardGameActions.CHOOSE_DRAW_REPLACEMENT`).
+
+- **Cards:**
+  - *Visit from the Capuchin* (`102126`) — mandatory: burn 1 counter instead of replacing a card (places 0 cards in hand, so Layer 3 does not fire).
+  - *Development* (`100535`) — optional (on replacing itself): take a card from your research area instead of drawing from library.
+  - *Roll* (`101648`) — optional (on replacing itself): move *Roll* from ash heap to hand instead of drawing from library.
+  - *Lady Constancia* (`200804`) — discard-phase action: discard 1 at random and draw its replacement from ash heap.
+- **Note on atomic multi-card activated abilities** (*Heart of Nizchetus* `100903`, *Fragment of the Book of Nod* `100785`): these are standalone activated `GameAction`s (not `DrawToHandSizeEvent` replacements), and because hand-size discard runs only once the `GameAction` stack drains, they execute atomically without premature mid-action discards.
+
+### 9.2 Layer 2 — Composite Draw (Composable `DRAW_CARD` Modifiers)
+
+Instead of replacing the entire draw step with an opaque one-off `GameActionDefinition`, cards in Layer 2 **compose directly into the `DRAW_CARD` action** along two orthogonal axes:
+
+#### 2a. Draw-Source Substitutions (Single-Card Source Picker)
+
+Offers an alternative source for drawing a single card instead of the top of the player's own library, while keeping the draw inside the composite `DRAW_CARD` pipeline so it composes seamlessly with Layer 2b extra draws and Layer 3 `CARD_PUT_IN_HAND` triggers:
+
+- *Agaitas, The Scholar of Antiquities* (`200019`) — optional (`DrawCause.CARD_PLAY_REPLACEMENT`): draw the replacement card from prey's library instead of own library (marked face-up via `CryptCardHelpers.AGAITAS_FACE_UP`, `fromOwnLibrary = false`).
+- *Shilmulo Tarot* (`101767`) — optional (any library draw while ready bearer is Ravnos): take a card stored on *Shilmulo Tarot* instead of drawing from library (`fromOwnLibrary = false`).
+- *Black Market Cache* (`102351`) — optional (any library draw): take an equipment stored on *Black Market Cache* instead of drawing from library (`fromOwnLibrary = false`).
+
+When one or more Layer 2a source substitutions are usable for the active `DrawContext`, the draw step offers the player a unified source choice (each usable Layer 2a source + standard own library) and moves the chosen card into `Region.HAND`, tagging `fromOwnLibrary` accurately for Layer 3.
+
+#### 2b. Additional-Draw Modifiers (Stackable `+N` Draws)
+
+Attaches one or more additional draws onto a replacement draw step. Unlike Layer 1 (pick 1), **all matching Layer 2b modifiers stack** — mandatory modifiers add immediately, and optional modifiers can each be accepted or declined independently. Each additional draw resolves through Layer 2a (source selection) and Layer 3 (`CARD_PUT_IN_HAND`), and normal end-of-game-action hand-size enforcement discards down to `effectiveHandSize()` once the composite draw finishes:
+
+- *Infernal Pursuit* (`100980` `[CEL]`) — mandatory `+1` card (discard down) on every replacement draw during that combat.
+- *Count Vladimir Rustovitch* (`200296`) — optional `+1` card (discard down) after replacing a combat card Vladimir played.
+- *Duality* (`200391`) — optional `+1` card (discard down) after replacing a `[vic]` card Duality played.
+- *Yseult* (`201492`) — optional `+1` card after replacing a `[mel]` card Yseult played (configurable `discardDown` flag where card text differs from parenthetical discard-down).
+- *Learjet* (`101080`) — optional `+1` card (discard down) after replacing a card the bearer played as an acting minion.
+- *Ira Rivers* (`200639`) — optional `+1` card (discard down) when Ira plays a card requiring `[aus]`.
+
+### 9.3 Layer 3 — Put Card Into Hand (`TriggerType.CARD_PUT_IN_HAND`)
+
+Whenever **any** card lands in `Region.HAND` as the result of a draw (standard draw, Layer 1 replacement that places a card in hand, or Layer 2 source-substituted / additional draw), the engine dispatches `TriggerContext.cardPutInHand(...)`:
+
+- **`TriggerContext` payload:**
+  - `subjectId`: `drawnCardId` (the card entity that just entered `Region.HAND`)
+  - `META_DRAWING_PLAYER`: `drawingPlayerId`
+  - `META_DRAW_CAUSE`: `DrawCause` (`HAND_SIZE_REFILL`, `CARD_PLAY_REPLACEMENT`, `DISCARD_PHASE_REPLACEMENT`, `DIRECT_LIBRARY_DRAW`)
+  - `META_FROM_OWN_LIBRARY`: `"true"` iff the card was drawn from `drawingPlayer`'s own `Region.LIBRARY`
+  - `META_PLAYING_MINION_ID` / `META_SOURCE_CARD_DEF_ID`: copied from `DrawContext` when present
+- **Cards (declared directly via `.trigger(...)` on each `CardBuilder`):**
+  - *Blackhorse Tanner* (`200204`) — `matchSubject(false)`: fires when `fromOwnLibrary == true`, `drawingPlayerId == controllerId`, and `200204:bottom_redraw` is unused this turn; records `BLACKHORSE_LAST_DRAWN = drawnCardId` so controller may invoke the optional once/turn bottom-and-redraw action. (Marking the action used prevents self-recursion while still allowing the redrawn card to fire Layer 3 for other cards like *Slag*.)
+  - *Slag* (`201298`) — `matchSubject(false)`: fires when `isReplacement == true` and `currentReferendum().isPresent()`; reveals `drawnCardId` to Slag's controller regardless of whether the replacement came from own library, *Agaitas*, *Shilmulo Tarot*, or a Layer 1 replacement.
+
+### 9.4 Composition Walkthrough
+
+**Scenario:** Alice controls *Count Vladimir Rustovitch* (`200296`) with *Learjet* (`101080`), *Agaitas* (`200019`), and *Blackhorse Tanner* (`200204`). During combat where Alice also played *Infernal Pursuit* `[CEL]`, Vladimir plays a combat card as the acting minion and replaces it:
+
+1. **Layer 1:** No full draw-step replacement is active.
+2. **Layer 2a (primary draw):** Alice may draw the replacement from her prey's library face-up (*Agaitas*, `fromOwnLibrary = false`) or from her own library (`fromOwnLibrary = true`).
+3. **Layer 3 (primary card):** `CARD_PUT_IN_HAND` fires. If Alice drew from her own library, *Blackhorse Tanner* arms for that card; if she used *Agaitas*, `fromOwnLibrary == false` so *Blackhorse Tanner* does not trigger.
+4. **Layer 2b (stacked extra draws):** *Infernal Pursuit* adds `+1` mandatory library draw, *Vladimir* offers optional `+1`, and *Learjet* offers optional `+1`. Each accepted extra draw executes through Layer 2a (e.g., own library or *Shilmulo Tarot*) and Layer 3 (*Blackhorse Tanner* can trigger on an own-library extra draw).
+5. **Stack drain:** Once the composite draw completes, `hand().size() > effectiveHandSize()` triggers mandatory discard-down-to-hand-size once at the end.
+
+### 9.5 Migration Plan (Eliminating External Draw Hooks)
+
+1. **Batch A — Layer 3 (`TriggerType.CARD_PUT_IN_HAND`) & Trigger Migrations (<= 8 files):**
+   - Add `TriggerType.CARD_PUT_IN_HAND`, `TriggerDefinitionBuilder.onCardPutInHand()`, and `TriggerContext.cardPutInHand(...)`.
+   - Dispatch `CARD_PUT_IN_HAND` inside [GameEventHandler.java](../vtes-engine/src/main/java/net/vekn/vtes/events/GameEventHandler.java) whenever a draw/replacement moves a card into `Region.HAND` (recording `fromOwnLibrary`).
+   - Move *Blackhorse Tanner* (`200204`) and *Slag* (`201298`) onto card-specific `.trigger(...)` definitions in [CryptCardHelpers.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/crypt/CryptCardHelpers.java), [CryptCardsAtoB.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/crypt/CryptCardsAtoB.java), and [CryptCardsStoZ.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/crypt/CryptCardsStoZ.java).
+2. **Batch B — Layer 2 (Composite Draw Source & Additional-Draw Modifiers) & Cleanup (<= 10 files):**
+   - Introduce card-declared Layer 2a draw-source substitution and Layer 2b additional-draw modifier hooks on `CardBuilder` / `GameEventHandler` (integrating *Agaitas* `200019`, *Shilmulo Tarot* `101767`, *Black Market Cache* `102351` as Layer 2a; and *Yseult* `201492`, *Count Vladimir Rustovitch* `200296`, *Duality* `200391`, *Learjet* `101080`, *Infernal Pursuit* `100980`, *Ira Rivers* `200639` as Layer 2b).
+   - Delete `VampireLifecycleRules.onCardReplaced(...)`, `VampireSpecialRules.onCardReplaced(...)`, and `GameEventHandler.onReplacementDrawCompleted(...)`.
+   - Verify with `DrawReplacementPipelineTest`, `VampireWave9FTest`, `VampireWave10ITest`, and the full `vtes-engine` test suite.

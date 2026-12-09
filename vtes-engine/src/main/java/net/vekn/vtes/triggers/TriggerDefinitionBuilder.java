@@ -165,6 +165,17 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Configures this trigger to fire whenever a drawn or replacement card enters a Methuselah's hand.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCardPutInHand() {
+        this.type = TriggerType.CARD_PUT_IN_HAND;
+        this.phase = null;
+        return this;
+    }
+
+    /**
      * Configures this trigger to fire when a card leaves play.
      *
      * @return this builder

@@ -154,6 +154,9 @@ class DrawReplacementPipelineTest {
         for (int i = 0; i < 8; i++) {
             t.spawnHandCard(t.alice(), ENHANCED_SENSES);
         }
+        for (int i = 0; i < 7; i++) {
+            t.spawnHandCard(t.bob(), ENHANCED_SENSES);
+        }
         t.game().reconcile();
 
         // 1. Hand-size replacement -> mandatory Capuchin runs immediately (burns counter 2 -> 1), no prompt!
@@ -599,5 +602,106 @@ class DrawReplacementPipelineTest {
         assertThat(t.bob().effectiveHandSize()).isEqualTo(7);
         assertThat(bobLib.region()).isEqualTo(Region.HAND);
         assertThat(t.bob().hand()).hasSize(7);
+    }
+
+    @Test
+    void threeLayerDrawPipelineComposesLayer1Layer2aLayer2bAndLayer3Cleanly() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        CardView vlad = t.spawnVampire(t.alice(), "200296", 9);      // Layer 2b: extra draw on combat card replace
+        CardView agaitas = t.spawnVampire(t.alice(), "200019", 6);   // Layer 2a: prey library source on card play replace
+        CardView blackhorse = t.spawnVampire(t.alice(), "200204", 7); // Layer 3: track own-library draws into hand
+        CardView ravnos = t.spawnVampire(t.alice(), RAVNOS, 6);
+        ravnos.set(Attributes.CLAN, "Ravnos");
+        CardView learjet = t.attachInPlayCard(t.alice(), vlad, "101080"); // Layer 2b: extra draw on acting minion replace
+        CardView tarot = t.attachInPlayCard(t.alice(), ravnos, "101767"); // Layer 2a: stored card source on any library draw
+        CardView tarotStored = spawnRemoved(t, t.alice(), BLOOD_DOLL);
+        tarot.attachView(tarotStored);
+
+        CardView opp = t.spawnVampire(t.bob(), ANSON, 6);
+        CardView bobPreyLib = t.spawnLibraryCard(t.bob(), MAGNUM);
+        CardView aliceLib1 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
+        CardView aliceLib2 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
+        for (int i = 0; i < 6; i++) {
+            t.spawnHandCard(t.alice(), ENHANCED_SENSES);
+        }
+        for (int i = 0; i < 7; i++) {
+            t.spawnHandCard(t.bob(), ENHANCED_SENSES);
+        }
+        CardView chiropteran = t.spawnHandCard(t.alice(), "100344"); // [vic] combat card
+        t.game().reconcile();
+
+        // Arm Agaitas (Layer 2a mandatory draw source for CARD_PLAY_REPLACEMENT)
+        t.enterMinionPhase(t.alice());
+        t.playAction(t.alice(), "200019:arm_prey_library_draw", t.alice(), agaitas);
+
+        // Vladimir acts, gets blocked, enters combat, and plays Chiropteran Marauder
+        t.declareBleed(t.alice(), vlad);
+        t.passActionImpulseTo(t.bob());
+        t.declareBlock(t.bob(), opp);
+        t.passActionImpulseTo(t.alice());
+        t.declareBlocked(t.alice());
+        t.passActionImpulse(t.bob());
+        t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
+        t.playCardAction(t.alice(), chiropteran, 0, vlad);
+
+        // Layer 2a (Agaitas) drew bobPreyLib face-up from prey's library -> fromOwnLibrary=false so Blackhorse does NOT arm!
+        assertThat(bobPreyLib.region()).isEqualTo(Region.HAND);
+        assertThat(bobPreyLib.controllerId()).isEqualTo(t.alice().id());
+        assertThat(aliceLib1.region()).isEqualTo(Region.LIBRARY);
+        assertThat(blackhorse.optionalId(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN)).isEmpty();
+
+        // Layer 2b (Vladimir AND Learjet) BOTH stack and unlock on top of the Layer 2a Agaitas draw!
+        assertThat(vlad.optionalBoolean(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, false)).isTrue();
+        assertThat(learjet.optionalBoolean(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, false)).isTrue();
+
+        // Take Vladimir's extra draw -> Layer 2a (Shilmulo Tarot) opens; decline it to draw aliceLib1 from own library
+        t.playAction(t.alice(), "200296:extra_draw", t.alice(), vlad);
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id()).isEqualTo("101767:draw");
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, "");
+        // Own-library extra draw arms Layer 3 Blackhorse Tanner and opens discard-down (8 > 7)
+        assertThat(aliceLib1.region()).isEqualTo(Region.HAND);
+        assertThat(blackhorse.optionalId(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN)).contains(aliceLib1.id());
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
+                .isEqualTo(StandardGameActions.FRAGMENT_DISCARD);
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, aliceLib1);
+        assertThat(t.alice().hand()).hasSize(7);
+
+        // Take Learjet's extra draw -> Layer 2a (Shilmulo Tarot) opens again; take tarotStored instead of own library
+        t.playAction(t.alice(), "101080:extra_draw", t.alice(), learjet);
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id()).isEqualTo("101767:draw");
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, tarotStored);
+        assertThat(tarotStored.region()).isEqualTo(Region.HAND);
+        assertThat(aliceLib2.region()).isEqualTo(Region.LIBRARY);
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
+                .isEqualTo(StandardGameActions.FRAGMENT_DISCARD);
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, tarotStored);
+        assertThat(t.alice().hand()).hasSize(7);
+    }
+
+    @Test
+    void layer1MandatoryCapuchinOverridesLayer2aMandatoryAgaitas() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        CardView agaitas = t.spawnVampire(t.alice(), "200019", 6);
+        CardView cap = t.spawnInPlayCard(t.alice(), "102126");
+        cap.set(Attributes.COUNTERS, 2); // handSize 7 + 2 = 9
+        CardView bobPreyLib = t.spawnLibraryCard(t.bob(), MAGNUM);
+        CardView aliceLib = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
+        for (int i = 0; i < 8; i++) {
+            t.spawnHandCard(t.alice(), ENHANCED_SENSES);
+        }
+        for (int i = 0; i < 7; i++) {
+            t.spawnHandCard(t.bob(), ENHANCED_SENSES);
+        }
+        CardView master = t.spawnHandCard(t.alice(), BLOOD_DOLL);
+        t.game().reconcile();
+
+        t.enterMasterPhase(t.alice(), 1);
+        t.playAction(t.alice(), "200019:arm_prey_library_draw", t.alice(), agaitas);
+        t.playMaster(t.alice(), master, CardTestHarness.Arg.of(Attributes.TARGET_MINION, agaitas));
+
+        // Layer 1 mandatory Visit from the Capuchin overrides Layer 2a mandatory Agaitas (burns counter 2 -> 1)
+        assertThat(cap.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
+        assertThat(bobPreyLib.region()).isEqualTo(Region.LIBRARY);
+        assertThat(aliceLib.region()).isEqualTo(Region.LIBRARY);
     }
 }

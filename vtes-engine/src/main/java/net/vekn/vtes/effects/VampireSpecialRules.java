@@ -10,7 +10,6 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.PlayerView;
@@ -647,6 +646,18 @@ public final class VampireSpecialRules {
     }
 
     /**
+     * Computes extra pool cost imposed when paying to continue contesting a unique permanent
+     * ({@code Democritus} {@code 200335}).
+     *
+     * @param game          current game instance
+     * @param contestedView contested permanent view being paid for
+     * @return extra pool cost (non-negative)
+     */
+    public static int extraPermanentContestPoolCost(Game game, View contestedView) {
+        return VampireLifecycleRules.extraPermanentContestPoolCost(game, contestedView);
+    }
+
+    /**
      * Tests whether {@code card} is treated as a trifle by a ready uncontested vampire in play
      * ({@code Reiner Stoschka}: master discipline cards can be played as trifles).
      *
@@ -670,46 +681,6 @@ public final class VampireSpecialRules {
      */
     public static int effectiveReplacementHandSize(Game game, PlayerView player) {
         return VampireLifecycleRules.effectiveReplacementHandSize(game, player);
-    }
-
-    /**
-     * Fires vampire hooks immediately after {@code player} draws or replaces a card:
-     * {@code Slag} ({@code 201298}) referendum reveal, {@code Blackhorse Tanner} ({@code 200204})
-     * once-per-turn bottom-and-redraw tracking, and {@code Yseult} ({@code 201492}) Melpominee
-     * replacement extra-draw trigger.
-     *
-     * @param game   current game instance
-     * @param player Methuselah who just drew a replacement card
-     * @param drawn  the newly drawn replacement card view
-     */
-    public static void onCardReplaced(Game game, PlayerView player, CardView drawn) {
-        VampireLifecycleRules.onCardReplaced(game, player, drawn, DrawContext.handSizeRefill());
-    }
-
-    /**
-     * Fires vampire hooks immediately after {@code player} draws or replaces a card, carrying
-     * the completed {@link DrawContext} (cause, replaced card, and playing minion).
-     *
-     * @param game    current game instance
-     * @param player  Methuselah who just drew a card
-     * @param drawn   the newly drawn card view
-     * @param context draw context describing why the draw occurred, may be null
-     */
-    public static void onCardReplaced(Game game, PlayerView player, CardView drawn, DrawContext context) {
-        VampireLifecycleRules.onCardReplaced(game, player, drawn, context);
-    }
-
-    /**
-     * Fires vampire hooks immediately before {@code permanent} is burned and its in-play attributes
-     * are reset ({@code Monty Coven} gaining Bishop/Priscus eligibility after burning a titled
-     * vampire).
-     *
-     * @param game         current game instance
-     * @param permanent    permanent being burned
-     * @param targetRegion destination region ({@link Region#ASH_HEAP} or {@link Region#REMOVED})
-     */
-    public static void onPermanentBurning(Game game, View permanent, Region targetRegion) {
-        VampireLifecycleRules.onPermanentBurning(game, permanent, targetRegion);
     }
 
     /**
@@ -918,5 +889,30 @@ public final class VampireSpecialRules {
      */
     public static boolean allowsFirstRoundBloodSorceryStrike(Game game, View subject) {
         return VampireCombatRules.allowsFirstRoundBloodSorceryStrike(game, subject);
+    }
+
+    /**
+     * Tests whether {@code target} is immune to damage from {@code source} (combat or non-combat,
+     * e.g. {@code Carolina Vález} {@code 200249} immune to damage from allies and retainers).
+     *
+     * @param game   current game instance
+     * @param target target minion view
+     * @param source damage source view
+     * @return {@code true} if {@code target} is immune to damage from {@code source}
+     */
+    public static boolean isImmuneToSourceDamage(Game game, View target, View source) {
+        return VampireCombatRules.isImmuneToSourceDamage(game, target, source);
+    }
+
+    /**
+     * Checks whether a vampire as-played rule cancels {@code actionView} immediately before the
+     * cancel window opens (e.g. {@code Andrew Stuart} {@code 200086}).
+     *
+     * @param game       current game instance
+     * @param actionView game action about to enter the cancel window
+     * @return {@code true} if the action was cancelled immediately
+     */
+    public static boolean checkAsPlayedCancel(Game game, GameActionView actionView) {
+        return VampireLifecycleRules.checkAsPlayedCancel(game, actionView);
     }
 }

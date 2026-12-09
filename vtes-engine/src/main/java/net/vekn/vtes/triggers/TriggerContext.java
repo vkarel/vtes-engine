@@ -6,6 +6,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import net.vekn.vtes.effects.DrawContext;
+import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 
@@ -29,6 +31,30 @@ public record TriggerContext(
     public static final String META_TO_REGION = "toRegion";
     /** Metadata key storing the previous controller player UUID before a minion or card moved. */
     public static final String META_PREVIOUS_CONTROLLER = "previousControllerId";
+    /** Metadata key recording whether the burned card was a vampire before leaving play. */
+    public static final String META_WAS_VAMPIRE = "wasVampire";
+    /** Metadata key recording whether the burned card was a minion before leaving play. */
+    public static final String META_WAS_MINION = "wasMinion";
+    /** Metadata key recording whether the burned card was contested before leaving play. */
+    public static final String META_WAS_CONTESTED = "wasContested";
+    /** Metadata key storing the opposing combatant UUID when burned during combat. */
+    public static final String META_COMBAT_OPPONENT_ID = "combatOpponentId";
+    /** Metadata key storing the responsible minion UUID (combat opponent or acting minion). */
+    public static final String META_BURNER_ID = "burnerId";
+    /** Metadata key recording whether the burned minion had a {@code Contract} card attached. */
+    public static final String META_HAD_CONTRACT = "hadContract";
+    /** Metadata key storing the uncontested title vote count of a burned titled vampire. */
+    public static final String META_TITLE_VOTES = "titleVotes";
+    /** Metadata key storing the Methuselah UUID whose hand received a drawn card. */
+    public static final String META_DRAWING_PLAYER = "drawingPlayerId";
+    /** Metadata key storing the {@link DrawCause} name of a draw or replacement. */
+    public static final String META_DRAW_CAUSE = "drawCause";
+    /** Metadata key recording whether a drawn card came from the drawing player's own library. */
+    public static final String META_FROM_OWN_LIBRARY = "fromOwnLibrary";
+    /** Metadata key storing the minion UUID that played the card being replaced, if any. */
+    public static final String META_PLAYING_MINION_ID = "playingMinionId";
+    /** Metadata key storing the KRCG card definition ID of the card being replaced, if any. */
+    public static final String META_SOURCE_CARD_DEF_ID = "sourceCardDefId";
 
     /**
      * Validates mandatory trigger context fields and copies metadata immutably.
@@ -103,13 +129,69 @@ public record TriggerContext(
      * @return immutable card-burned {@link TriggerContext}
      */
     public static TriggerContext cardBurned(UUID cardId, UUID previousControllerId) {
+        return cardBurned(cardId, previousControllerId, Region.ASH_HEAP, Map.of());
+    }
+
+    /**
+     * Creates a {@link TriggerType#CARD_BURNED} context for {@code cardId} burned to
+     * {@code toRegion} with optional pre-burn snapshot metadata.
+     *
+     * @param cardId               UUID of the burned card, permanent, or minion, must not be null
+     * @param previousControllerId UUID of the controller at the time of burning, may be null
+     * @param toRegion             destination region ({@link Region#ASH_HEAP} or {@link Region#REMOVED})
+     * @param extraMetadata        additional pre-burn snapshot attributes, may be null or empty
+     * @return immutable card-burned {@link TriggerContext}
+     */
+    public static TriggerContext cardBurned(
+            UUID cardId,
+            UUID previousControllerId,
+            Region toRegion,
+            Map<String, String> extraMetadata) {
         Objects.requireNonNull(cardId, "Card ID is null");
         Map<String, String> meta = new LinkedHashMap<>();
-        meta.put(META_TO_REGION, Region.ASH_HEAP.name());
+        if (extraMetadata != null) {
+            meta.putAll(extraMetadata);
+        }
+        if (toRegion != null) {
+            meta.put(META_TO_REGION, toRegion.name());
+        }
         if (previousControllerId != null) {
             meta.put(META_PREVIOUS_CONTROLLER, previousControllerId.toString());
         }
         return new TriggerContext(TriggerType.CARD_BURNED, null, cardId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#CARD_PUT_IN_HAND} context for {@code cardId} entering
+     * {@code drawingPlayerId}'s hand as a result of a draw or card replacement.
+     *
+     * @param cardId          UUID of the card placed into hand, must not be null
+     * @param drawingPlayerId UUID of the Methuselah receiving the card, must not be null
+     * @param drawContext     completed draw context describing cause and replaced card, may be null
+     * @param fromOwnLibrary  {@code true} if the card moved from {@code drawingPlayerId}'s own library
+     * @return immutable card-put-in-hand {@link TriggerContext}
+     */
+    public static TriggerContext cardPutInHand(
+            UUID cardId,
+            UUID drawingPlayerId,
+            DrawContext drawContext,
+            boolean fromOwnLibrary) {
+        Objects.requireNonNull(cardId, "Card ID is null");
+        Objects.requireNonNull(drawingPlayerId, "Drawing player ID is null");
+        DrawContext ctx = drawContext != null ? drawContext : DrawContext.handSizeRefill();
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_DRAWING_PLAYER, drawingPlayerId.toString());
+        meta.put(META_DRAW_CAUSE, ctx.cause().name());
+        if (fromOwnLibrary) {
+            meta.put(META_FROM_OWN_LIBRARY, Boolean.TRUE.toString());
+        }
+        if (ctx.playingMinionId() != null) {
+            meta.put(META_PLAYING_MINION_ID, ctx.playingMinionId().toString());
+        }
+        if (ctx.sourceCardDefId() != null && !ctx.sourceCardDefId().isBlank()) {
+            meta.put(META_SOURCE_CARD_DEF_ID, ctx.sourceCardDefId());
+        }
+        return new TriggerContext(TriggerType.CARD_PUT_IN_HAND, null, cardId, meta);
     }
 
     /**
@@ -136,7 +218,140 @@ public record TriggerContext(
      * @return optional previous controller UUID
      */
     public Optional<UUID> previousControllerId() {
-        String raw = metadata.get(META_PREVIOUS_CONTROLLER);
+        return parseUuid(metadata.get(META_PREVIOUS_CONTROLLER));
+    }
+
+    /**
+     * Returns {@code true} if the burned entity was a vampire immediately prior to burning.
+     *
+     * @return {@code true} when {@link #META_WAS_VAMPIRE} is {@code "true"}
+     */
+    public boolean wasVampire() {
+        return Boolean.parseBoolean(metadata.get(META_WAS_VAMPIRE));
+    }
+
+    /**
+     * Returns {@code true} if the burned entity was a minion immediately prior to burning.
+     *
+     * @return {@code true} when {@link #META_WAS_MINION} is {@code "true"}
+     */
+    public boolean wasMinion() {
+        return Boolean.parseBoolean(metadata.get(META_WAS_MINION));
+    }
+
+    /**
+     * Returns {@code true} if the burned entity was contested immediately prior to burning.
+     *
+     * @return {@code true} when {@link #META_WAS_CONTESTED} is {@code "true"}
+     */
+    public boolean wasContested() {
+        return Boolean.parseBoolean(metadata.get(META_WAS_CONTESTED));
+    }
+
+    /**
+     * Returns the optional opposing combatant UUID recorded when burned in combat.
+     *
+     * @return optional opposing combatant UUID
+     */
+    public Optional<UUID> combatOpponentId() {
+        return parseUuid(metadata.get(META_COMBAT_OPPONENT_ID));
+    }
+
+    /**
+     * Returns the optional responsible minion UUID (combat opponent or acting minion).
+     *
+     * @return optional burner minion UUID
+     */
+    public Optional<UUID> burnerId() {
+        return parseUuid(metadata.get(META_BURNER_ID));
+    }
+
+    /**
+     * Returns {@code true} if the burned minion had an attached {@code Contract} card in play.
+     *
+     * @return {@code true} when {@link #META_HAD_CONTRACT} is {@code "true"}
+     */
+    public boolean hadContract() {
+        return Boolean.parseBoolean(metadata.get(META_HAD_CONTRACT));
+    }
+
+    /**
+     * Returns the optional vote count of an uncontested title held by the burned vampire.
+     *
+     * @return optional title vote count
+     */
+    public Optional<Integer> titleVotes() {
+        String raw = metadata.get(META_TITLE_VOTES);
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(Integer.valueOf(raw));
+    }
+
+    /**
+     * Returns the optional drawing Methuselah UUID recorded for a {@link TriggerType#CARD_PUT_IN_HAND} event.
+     *
+     * @return optional drawing player UUID
+     */
+    public Optional<UUID> drawingPlayerId() {
+        return parseUuid(metadata.get(META_DRAWING_PLAYER));
+    }
+
+    /**
+     * Returns the optional {@link DrawCause} recorded for a {@link TriggerType#CARD_PUT_IN_HAND} event.
+     *
+     * @return optional draw cause
+     */
+    public Optional<DrawCause> drawCause() {
+        String raw = metadata.get(META_DRAW_CAUSE);
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(DrawCause.valueOf(raw));
+    }
+
+    /**
+     * Returns {@code true} if this {@link TriggerType#CARD_PUT_IN_HAND} event represents a card
+     * replacement (any {@link DrawCause} other than {@link DrawCause#DIRECT_LIBRARY_DRAW}).
+     *
+     * @return {@code true} when this draw is a card replacement
+     */
+    public boolean isReplacementDraw() {
+        return drawCause().map(c -> c != DrawCause.DIRECT_LIBRARY_DRAW).orElse(false);
+    }
+
+    /**
+     * Returns {@code true} if the drawn card came from the drawing player's own library.
+     *
+     * @return {@code true} when {@link #META_FROM_OWN_LIBRARY} is {@code "true"}
+     */
+    public boolean fromOwnLibrary() {
+        return Boolean.parseBoolean(metadata.get(META_FROM_OWN_LIBRARY));
+    }
+
+    /**
+     * Returns the optional minion UUID that played the replaced card, if any.
+     *
+     * @return optional playing minion UUID
+     */
+    public Optional<UUID> playingMinionId() {
+        return parseUuid(metadata.get(META_PLAYING_MINION_ID));
+    }
+
+    /**
+     * Returns the optional KRCG card definition ID of the replaced card, if any.
+     *
+     * @return optional replaced card definition ID
+     */
+    public Optional<String> sourceCardDefId() {
+        String raw = metadata.get(META_SOURCE_CARD_DEF_ID);
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(raw);
+    }
+
+    private static Optional<UUID> parseUuid(String raw) {
         if (raw == null || raw.isBlank()) {
             return Optional.empty();
         }
