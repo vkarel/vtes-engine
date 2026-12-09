@@ -2432,6 +2432,7 @@ final class StandardCardsVampiresGroup2Part1 {
                 .name("Agaitas: Draw Replacement Face-Up from Prey's Library")
                 .use()
                 .replacementDraw()
+                .drawCauses(net.vekn.vtes.enums.DrawCause.CARD_PLAY_REPLACEMENT)
                 .allowOutOfTurn()
                 .assignable(isPlayer())
                 .usable((game, provider, subject) -> {

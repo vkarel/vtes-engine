@@ -846,7 +846,26 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(9)
                 .group(4)
                 .sect(Sect.SABBAT)
-                .disciplines("dom pot pro ANI AUS VIC"));
+                .disciplines("dom pot pro ANI AUS VIC fli")
+                .providedGameAction(GameActionDefinitionBuilder.create("200296:extra_draw")
+                        .name("Count Vladimir Rustovitch: Draw 1 Additional Card (Discard Down)")
+                        .use()
+                        .allowOutOfTurn()
+                        .assignable(CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> game != null
+                                && provider != null
+                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !provider.isContested()
+                                && provider.optionalBoolean(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, false)
+                                && subject instanceof PlayerView player
+                                && player.id().equals(provider.controllerId())
+                                && !player.library().isEmpty())
+                        .evaluate((game, av) -> av.provider().ifPresent(vladimir -> {
+                            vladimir.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, (String) null);
+                            PlayerView player = av.controller().as(PlayerView.class);
+                            player.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                            net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, player.id(), 1);
+                        }))));
 
         add(cards, CardBuilder.create("200300")
                 .name("Cristobal Ghiberti (G4)")
@@ -1097,7 +1116,26 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(6)
                 .group(4)
                 .sect(Sect.SABBAT)
-                .disciplines("ani AUS VIC"));
+                .disciplines("ani AUS VIC")
+                .providedGameAction(GameActionDefinitionBuilder.create("200391:extra_draw")
+                        .name("Duality: Draw 1 Additional Card (Discard Down)")
+                        .use()
+                        .allowOutOfTurn()
+                        .assignable(CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> game != null
+                                && provider != null
+                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !provider.isContested()
+                                && provider.optionalBoolean(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, false)
+                                && subject instanceof PlayerView player
+                                && player.id().equals(provider.controllerId())
+                                && !player.library().isEmpty())
+                        .evaluate((game, av) -> av.provider().ifPresent(duality -> {
+                            duality.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, (String) null);
+                            PlayerView player = av.controller().as(PlayerView.class);
+                            player.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                            net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, player.id(), 1);
+                        }))));
 
         add(cards, CardBuilder.create("200393")
                 .name("Durga Syn (G4)")
@@ -3850,7 +3888,10 @@ final class StandardCardsVampiresGroup4 {
                 .capacity(5)
                 .group(4)
                 .sect(Sect.SABBAT)
-                .disciplines("aus pot FOR OBF"));
+                .disciplines("aus pot FOR OBF")
+                .attributeEffect(net.vekn.vtes.effects.VampireWave8AFactories.passiveAbilityMarker(
+                        "skidmarkDelayedReplacement",
+                        "When Skidmark is acting, do not replace played cards until the end of the action")));
 
         add(cards, CardBuilder.create("201300")
                 .name("Smash (G4)")

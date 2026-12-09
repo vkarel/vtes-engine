@@ -16,9 +16,11 @@ import java.util.stream.IntStream;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.DrawActionRole;
+import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
@@ -259,12 +261,26 @@ public class PlayerView extends View {
      * @param releasePhase the phase at which replacement resumes, must not be null
      */
     public void addDelayedReplacement(Phase releasePhase) {
+        addDelayedReplacement(releasePhase, null);
+    }
+
+    /**
+     * Records one card whose replacement (with optional {@link DrawContext}) is delayed until
+     * the controller's next occurrence of {@code releasePhase}.
+     *
+     * @param releasePhase the phase at which replacement resumes, must not be null
+     * @param context      optional draw context to promote on release
+     */
+    public void addDelayedReplacement(Phase releasePhase, DrawContext context) {
         if (releasePhase == null) {
             return;
         }
         Map<Phase, Integer> counts = parseDelayedReplacements();
         counts.merge(releasePhase, 1, Integer::sum);
         writeDelayedReplacements(counts);
+        if (context != null) {
+            addDelayedDrawContext("PHASE:" + releasePhase.name(), context);
+        }
     }
 
     /**
@@ -274,6 +290,17 @@ public class PlayerView extends View {
      * @param releasePhase the phase whose delayed replacement count should be decremented
      */
     public void removeDelayedReplacement(Phase releasePhase) {
+        removeDelayedReplacement(releasePhase, null);
+    }
+
+    /**
+     * Removes one pending delayed card replacement for {@code releasePhase} and optionally
+     * removes the matching delayed {@link DrawContext} for {@code sourceCardId}.
+     *
+     * @param releasePhase the phase whose delayed replacement count should be decremented
+     * @param sourceCardId optional card entity UUID whose delayed context should be removed
+     */
+    public void removeDelayedReplacement(Phase releasePhase, UUID sourceCardId) {
         if (releasePhase == null) {
             return;
         }
@@ -288,6 +315,9 @@ public class PlayerView extends View {
             counts.put(releasePhase, current - 1);
         }
         writeDelayedReplacements(counts);
+        if (sourceCardId != null) {
+            removeDelayedDrawContext("PHASE:" + releasePhase.name(), sourceCardId);
+        }
     }
 
     /**
@@ -308,12 +338,43 @@ public class PlayerView extends View {
      * (e.g. {@code Elder Intervention}).
      */
     public void addDelayedActionReplacement() {
-        int current = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
-        set(Attributes.DELAYED_ACTION_REPLACEMENTS, current + 1);
+        addDelayedActionReplacement(null);
     }
 
     /**
-     * Releases and clears any card replacements delayed until the end of the current action.
+     * Records one card whose replacement (with optional {@link DrawContext}) is delayed until
+     * the current minion action ends.
+     *
+     * @param context optional draw context to promote when the action ends
+     */
+    public void addDelayedActionReplacement(DrawContext context) {
+        int current = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
+        set(Attributes.DELAYED_ACTION_REPLACEMENTS, current + 1);
+        if (context != null) {
+            addDelayedDrawContext("ACTION", context);
+        }
+    }
+
+    /**
+     * Removes one pending delayed action replacement (e.g. when cancelling argument gathering).
+     *
+     * @param sourceCardId optional card entity UUID whose delayed context should be removed
+     */
+    public void removeDelayedActionReplacement(UUID sourceCardId) {
+        int current = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
+        if (current <= 1) {
+            set(Attributes.DELAYED_ACTION_REPLACEMENTS, (String) null);
+        } else {
+            set(Attributes.DELAYED_ACTION_REPLACEMENTS, current - 1);
+        }
+        if (sourceCardId != null) {
+            removeDelayedDrawContext("ACTION", sourceCardId);
+        }
+    }
+
+    /**
+     * Releases and clears any card replacements delayed until the end of the current action,
+     * promoting any associated delayed {@link DrawContext} entries into the pending draw queue.
      *
      * @return number of delayed action replacements released
      */
@@ -323,20 +384,52 @@ public class PlayerView extends View {
             return 0;
         }
         set(Attributes.DELAYED_ACTION_REPLACEMENTS, (String) null);
+        promoteDelayedDrawContexts("ACTION");
         return current;
     }
 
     /**
      * Records one card whose replacement is delayed until the current combat ends
-     * (e.g. {@code Fake Out}, {@code Lucky Blow}).
+     * (e.g. {@code Fake Out}, {@code Lucky Blow}, {@code Roll}).
      */
     public void addDelayedCombatReplacement() {
-        int current = optionalInteger(Attributes.DELAYED_COMBAT_REPLACEMENTS, 0);
-        set(Attributes.DELAYED_COMBAT_REPLACEMENTS, current + 1);
+        addDelayedCombatReplacement(null);
     }
 
     /**
-     * Releases and clears any card replacements delayed until the end of the current combat.
+     * Records one card whose replacement (with optional {@link DrawContext}) is delayed until
+     * the current combat ends.
+     *
+     * @param context optional draw context to promote when combat ends
+     */
+    public void addDelayedCombatReplacement(DrawContext context) {
+        int current = optionalInteger(Attributes.DELAYED_COMBAT_REPLACEMENTS, 0);
+        set(Attributes.DELAYED_COMBAT_REPLACEMENTS, current + 1);
+        if (context != null) {
+            addDelayedDrawContext("COMBAT", context);
+        }
+    }
+
+    /**
+     * Removes one pending delayed combat replacement (e.g. when cancelling argument gathering).
+     *
+     * @param sourceCardId optional card entity UUID whose delayed context should be removed
+     */
+    public void removeDelayedCombatReplacement(UUID sourceCardId) {
+        int current = optionalInteger(Attributes.DELAYED_COMBAT_REPLACEMENTS, 0);
+        if (current <= 1) {
+            set(Attributes.DELAYED_COMBAT_REPLACEMENTS, (String) null);
+        } else {
+            set(Attributes.DELAYED_COMBAT_REPLACEMENTS, current - 1);
+        }
+        if (sourceCardId != null) {
+            removeDelayedDrawContext("COMBAT", sourceCardId);
+        }
+    }
+
+    /**
+     * Releases and clears any card replacements delayed until the end of the current combat,
+     * promoting any associated delayed {@link DrawContext} entries into the pending draw queue.
      *
      * @return number of delayed combat replacements released
      */
@@ -346,12 +439,13 @@ public class PlayerView extends View {
             return 0;
         }
         set(Attributes.DELAYED_COMBAT_REPLACEMENTS, (String) null);
+        promoteDelayedDrawContexts("COMBAT");
         return current;
     }
 
     /**
-     * Releases and clears any delayed card replacements scheduled for
-     * {@code phase}.
+     * Releases and clears any delayed card replacements scheduled for {@code phase},
+     * promoting any associated delayed {@link DrawContext} entries into the pending draw queue.
      *
      * @param phase the phase being entered, must not be null
      * @return number of delayed replacements released
@@ -366,7 +460,238 @@ public class PlayerView extends View {
             return 0;
         }
         writeDelayedReplacements(counts);
+        promoteDelayedDrawContexts("PHASE:" + phase.name());
         return released;
+    }
+
+    /**
+     * Appends a pending {@link DrawContext} to this player's serialized FIFO draw context queue.
+     *
+     * @param context draw context to enqueue, ignored if null
+     */
+    public void enqueueDrawContext(DrawContext context) {
+        if (context == null) {
+            return;
+        }
+        List<DrawContext> list = DrawContext.decodeList(optionalString(Attributes.PENDING_DRAW_CONTEXTS).orElse(""));
+        list.add(context);
+        set(Attributes.PENDING_DRAW_CONTEXTS, DrawContext.encodeList(list));
+    }
+
+    /**
+     * Removes the most recent pending {@link DrawContext} associated with {@code sourceCardId}
+     * (used when cancelling a card play during argument gathering).
+     *
+     * @param sourceCardId card entity UUID to remove, ignored if null
+     */
+    public void removePendingDrawContextForCard(UUID sourceCardId) {
+        if (sourceCardId == null) {
+            return;
+        }
+        List<DrawContext> list = DrawContext.decodeList(optionalString(Attributes.PENDING_DRAW_CONTEXTS).orElse(""));
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (sourceCardId.equals(list.get(i).sourceCardId())) {
+                list.remove(i);
+                set(Attributes.PENDING_DRAW_CONTEXTS, DrawContext.encodeList(list));
+                return;
+            }
+        }
+    }
+
+    /**
+     * Removes and returns the oldest pending {@link DrawContext} from this player's queue,
+     * if any is present.
+     *
+     * @return the next pending {@link DrawContext}, or empty if none queued
+     */
+    public Optional<DrawContext> pollPendingDrawContext() {
+        List<DrawContext> list = DrawContext.decodeList(optionalString(Attributes.PENDING_DRAW_CONTEXTS).orElse(""));
+        if (list.isEmpty()) {
+            return Optional.empty();
+        }
+        DrawContext next = list.removeFirst();
+        set(Attributes.PENDING_DRAW_CONTEXTS, DrawContext.encodeList(list));
+        return Optional.of(next);
+    }
+
+    /**
+     * Clears any queued non-direct replacement contexts (for instance when a card was played
+     * while above hand size so no hand-size replacement draw occurs).
+     */
+    public void clearNonDirectDrawContexts() {
+        List<DrawContext> list = DrawContext.decodeList(optionalString(Attributes.PENDING_DRAW_CONTEXTS).orElse(""));
+        if (list.isEmpty()) {
+            return;
+        }
+        List<DrawContext> remaining = list.stream()
+                .filter(c -> c.cause() == DrawCause.DIRECT_LIBRARY_DRAW)
+                .toList();
+        set(Attributes.PENDING_DRAW_CONTEXTS, DrawContext.encodeList(remaining));
+    }
+
+    /**
+     * Returns the {@link DrawContext} currently being resolved by the draw replacement pipeline.
+     *
+     * @return optional active draw context
+     */
+    public Optional<DrawContext> activeDrawContext() {
+        return optionalString(Attributes.ACTIVE_DRAW_CONTEXT).flatMap(DrawContext::decode);
+    }
+
+    /**
+     * Sets or clears the currently active {@link DrawContext}.
+     *
+     * @param context draw context to store, or {@code null} to clear
+     */
+    public void setActiveDrawContext(DrawContext context) {
+        set(Attributes.ACTIVE_DRAW_CONTEXT, context != null ? context.encode() : (String) null);
+    }
+
+    /**
+     * Returns and clears the currently active {@link DrawContext}.
+     *
+     * @return optional previously active draw context
+     */
+    public Optional<DrawContext> consumeActiveDrawContext() {
+        Optional<DrawContext> current = activeDrawContext();
+        set(Attributes.ACTIVE_DRAW_CONTEXT, (String) null);
+        return current;
+    }
+
+    /**
+     * Returns the number of explicit library draws queued through the draw replacement pipeline.
+     *
+     * @return pending direct library draw count ({@code >= 0})
+     */
+    public int pendingDirectDraws() {
+        return Math.max(0, optionalInteger(Attributes.PENDING_DIRECT_DRAWS, 0));
+    }
+
+    /**
+     * Adds {@code count} explicit library draws to this player's draw replacement queue.
+     *
+     * @param count number of cards to draw (ignored if {@code <= 0})
+     */
+    public void addPendingDirectDraws(int count) {
+        if (count <= 0) {
+            return;
+        }
+        set(Attributes.PENDING_DIRECT_DRAWS, pendingDirectDraws() + count);
+    }
+
+    /**
+     * Decrements the pending direct library draw count by 1 (clearing the attribute at 0).
+     */
+    public void decrementPendingDirectDraws() {
+        int current = pendingDirectDraws();
+        if (current <= 1) {
+            set(Attributes.PENDING_DIRECT_DRAWS, (String) null);
+        } else {
+            set(Attributes.PENDING_DIRECT_DRAWS, current - 1);
+        }
+    }
+
+    /**
+     * Clears all pending direct library draws (for example when the library is empty and no
+     * replacement draw is available).
+     */
+    public void clearPendingDirectDraws() {
+        set(Attributes.PENDING_DIRECT_DRAWS, (String) null);
+    }
+
+    /**
+     * Records a replacement option key as declined by this player for the current active draw.
+     *
+     * @param key canonical replacement key, ignored if null or blank
+     */
+    public void addDeclinedDrawReplacement(String key) {
+        if (key == null || key.isBlank()) {
+            return;
+        }
+        String raw = optionalString(Attributes.DECLINED_DRAW_REPLACEMENTS).orElse("");
+        if (raw.isBlank()) {
+            set(Attributes.DECLINED_DRAW_REPLACEMENTS, key);
+            return;
+        }
+        for (String existing : raw.split(";")) {
+            if (key.equals(existing)) {
+                return;
+            }
+        }
+        set(Attributes.DECLINED_DRAW_REPLACEMENTS, raw + ";" + key);
+    }
+
+    /**
+     * Tests whether {@code key} was already declined by this player for the current active draw.
+     *
+     * @param key canonical replacement key
+     * @return {@code true} if declined
+     */
+    public boolean isDrawReplacementDeclined(String key) {
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+        String raw = optionalString(Attributes.DECLINED_DRAW_REPLACEMENTS).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        for (String existing : raw.split(";")) {
+            if (key.equals(existing)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Clears all declined replacement keys once the current draw finishes.
+     */
+    public void clearDeclinedDrawReplacements() {
+        set(Attributes.DECLINED_DRAW_REPLACEMENTS, (String) null);
+    }
+
+    private void addDelayedDrawContext(String bucket, DrawContext context) {
+        String entry = bucket + "=" + context.encode();
+        String raw = optionalString(Attributes.DELAYED_DRAW_CONTEXTS).orElse("");
+        set(Attributes.DELAYED_DRAW_CONTEXTS, raw.isBlank() ? entry : raw + ";" + entry);
+    }
+
+    private void removeDelayedDrawContext(String bucket, UUID sourceCardId) {
+        String raw = optionalString(Attributes.DELAYED_DRAW_CONTEXTS).orElse("");
+        if (raw.isBlank()) {
+            return;
+        }
+        List<String> entries = new ArrayList<>(List.of(raw.split(";")));
+        String prefix = bucket + "=";
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            String item = entries.get(i);
+            if (item.startsWith(prefix)) {
+                Optional<DrawContext> decoded = DrawContext.decode(item.substring(prefix.length()));
+                if (decoded.isPresent() && sourceCardId.equals(decoded.get().sourceCardId())) {
+                    entries.remove(i);
+                    set(Attributes.DELAYED_DRAW_CONTEXTS,
+                            entries.isEmpty() ? (String) null : String.join(";", entries));
+                    return;
+                }
+            }
+        }
+    }
+
+    private void promoteDelayedDrawContexts(String bucket) {
+        String raw = optionalString(Attributes.DELAYED_DRAW_CONTEXTS).orElse("");
+        if (raw.isBlank()) {
+            return;
+        }
+        String prefix = bucket + "=";
+        List<String> kept = new ArrayList<>();
+        for (String item : raw.split(";")) {
+            if (item.startsWith(prefix)) {
+                DrawContext.decode(item.substring(prefix.length())).ifPresent(this::enqueueDrawContext);
+            } else if (!item.isBlank()) {
+                kept.add(item);
+            }
+        }
+        set(Attributes.DELAYED_DRAW_CONTEXTS, kept.isEmpty() ? (String) null : String.join(";", kept));
     }
 
     private Map<Phase, Integer> parseDelayedReplacements() {

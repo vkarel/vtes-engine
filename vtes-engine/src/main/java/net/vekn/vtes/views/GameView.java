@@ -535,6 +535,7 @@ public class GameView extends View {
         boolean cancellable = def.drawRole() == DrawActionRole.NONE
                 && def.type() != GameActionType.PAY_COST
                 && def.type() != GameActionType.REFERENDUM
+                && !StandardGameActions.CHOOSE_DRAW_REPLACEMENT.equals(actionId)
                 && !StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(actionId)
                 && !StandardGameActions.GOLCONDA_CANCEL_PROMPT.equals(actionId)
                 && !net.vekn.vtes.effects.CardCostCalculator.PAY_COST_ACTION_ID.equals(actionId);
@@ -567,6 +568,7 @@ public class GameView extends View {
         GameActionDefinition def = actionView.definition();
         String defId = def.id();
         if (def.drawRole() != DrawActionRole.NONE
+                || StandardGameActions.CHOOSE_DRAW_REPLACEMENT.equals(defId)
                 || StandardGameActions.PASS_CANCEL_PRIORITY.equals(defId)
                 || StandardGameActions.TRUE_LOVES_FACE_CANCEL.equals(defId)
                 || StandardGameActions.END_PHASE.equals(defId)

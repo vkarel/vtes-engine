@@ -717,18 +717,40 @@ final class VampireLifecycleRules {
      * @param drawn  the newly drawn replacement card view
      */
     static void onCardReplaced(Game game, PlayerView player, CardView drawn) {
+        onCardReplaced(game, player, drawn, DrawContext.handSizeRefill());
+    }
+
+    /**
+     * Fires vampire hooks immediately after {@code player} draws or replaces a card, carrying
+     * the completed {@link DrawContext}: {@code Slag} ({@code 201298}) referendum reveal,
+     * {@code Blackhorse Tanner} ({@code 200204}) once-per-turn bottom-and-redraw tracking (on
+     * own-library draws), and {@code Yseult} ({@code 201492}) Melpominee replacement extra-draw
+     * trigger.
+     *
+     * @param game    current game instance
+     * @param player  Methuselah who just drew a card
+     * @param drawn   the newly drawn card view
+     * @param context draw context describing why the draw occurred, may be null
+     */
+    static void onCardReplaced(Game game, PlayerView player, CardView drawn, DrawContext context) {
         if (game == null || player == null || drawn == null) {
             return;
         }
+        DrawContext ctx = context != null ? context : DrawContext.handSizeRefill();
         UUID playerId = player.id();
-        // Blackhorse Tanner (200204): remember just-drawn card for optional once/turn bottom & redraw
-        game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> "200204".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> !v.isUsedThisTurn("200204:bottom_redraw"))
-                .forEach(bh -> bh.set(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN, drawn.id()));
+        // Blackhorse Tanner (200204): remember just-drawn own-library card for optional once/turn bottom & redraw
+        if (playerId.equals(drawn.ownerId())) {
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "200204".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> !v.isUsedThisTurn("200204:bottom_redraw"))
+                    .forEach(bh -> bh.set(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN, drawn.id()));
+        }
+        if (!ctx.isReplacement()) {
+            return;
+        }
         // Yseult (201492): after replacing a [mel] card Yseult played, unlock optional +1 draw
         game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
@@ -740,6 +762,30 @@ final class VampireLifecycleRules {
                     yseult.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, (String) null);
                     yseult.set(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, true);
                 });
+        // Count Vladimir Rustovitch (200296) & Duality (200391): optional +1 draw & discard down after replacing
+        if (ctx.cause() == net.vekn.vtes.enums.DrawCause.CARD_PLAY_REPLACEMENT
+                && ctx.playingMinionId() != null
+                && ctx.sourceCardDefId() != null
+                && game.hasView(ctx.playingMinionId())) {
+            View playingMinion = game.getView(ctx.playingMinionId());
+            if (playingMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !playingMinion.isContested()
+                    && playerId.equals(playingMinion.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                String minionCardId = playingMinion.optionalString(Attributes.CARD_ID).orElse(null);
+                Card replacedDef = game.cards().byId(ctx.sourceCardDefId());
+                if ("200296".equals(minionCardId) && replacedDef != null) {
+                    String type = replacedDef.get(Card.TYPE);
+                    if (type != null && type.contains("Combat")) {
+                        playingMinion.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true);
+                    }
+                } else if ("200391".equals(minionCardId) && replacedDef != null) {
+                    String vic = replacedDef.get(Disciplines.VICISSITUDE);
+                    if (vic != null && !vic.isBlank()) {
+                        playingMinion.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true);
+                    }
+                }
+            }
+        }
         if (game.view().currentReferendum().isEmpty()) {
             return;
         }

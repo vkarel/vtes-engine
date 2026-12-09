@@ -2342,22 +2342,8 @@ public final class MasterLocationActions {
                     provider.set(Attributes.LOCKED, true);
                     int toDraw = Math.min(2, player.library().size());
                     if (toDraw > 0) {
-                        List<CardView> drawn = List.copyOf(player.library().subList(0, toDraw));
-                        int nextHandIdx = player.hand().size();
-                        for (CardView card : drawn) {
-                            card.moveTo(Region.HAND);
-                            card.set(Attributes.INDEX, nextHandIdx++);
-                        }
-                        List<CardView> remaining = player.library().stream()
-                                .filter(c -> !drawn.contains(c))
-                                .toList();
-                        for (int i = 0; i < remaining.size(); i++) {
-                            remaining.get(i).set(Attributes.INDEX, i);
-                        }
-                        player.reconcile();
-                    }
-                    if (player.hand().size() > player.handSize()) {
                         player.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                        GameEventHandler.enqueueLibraryDraw(game, player.id(), toDraw);
                     }
                 }));
     }

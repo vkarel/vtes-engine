@@ -15,13 +15,16 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionResolutionEffect;
 import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.ReferendumEffectConsumer;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.StandardMinionLifecycleActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DrawActionRole;
+import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
@@ -90,6 +93,42 @@ public class GameEventHandler {
         if (!alreadyQueued) {
             game.queue().pushFirst(drawEvent);
         }
+    }
+
+    /**
+     * Queues {@code count} explicit library draws for {@code playerId} through the unified
+     * card draw replacement pipeline (allowing "if you would draw a card from your library"
+     * replacement effects and library-draw triggers to intercept each draw, even when already
+     * at or above hand size).
+     *
+     * @param game     the game instance, must not be null
+     * @param playerId the drawing player UUID, must not be null
+     * @param count    number of cards to draw (ignored if {@code <= 0})
+     * @throws NullPointerException if {@code game} or {@code playerId} is null
+     */
+    public static void enqueueLibraryDraw(Game game, UUID playerId, int count) {
+        Objects.requireNonNull(game, "Game is null");
+        Objects.requireNonNull(playerId, "PlayerId is null");
+        if (count <= 0) {
+            return;
+        }
+        PlayerView player = game.view().player(playerId);
+        if (player.isOusted()) {
+            return;
+        }
+        player.addPendingDirectDraws(count);
+        enqueueDrawToHandSize(game, playerId);
+    }
+
+    /**
+     * Convenience overload queuing a single explicit library draw for {@code playerId}
+     * through the unified card draw replacement pipeline.
+     *
+     * @param game     the game instance, must not be null
+     * @param playerId the drawing player UUID, must not be null
+     */
+    public static void enqueueLibraryDraw(Game game, UUID playerId) {
+        enqueueLibraryDraw(game, playerId, 1);
     }
 
     /**
@@ -255,62 +294,211 @@ public class GameEventHandler {
         TraceContext context = TraceContext.of(game, "handleDrawToHandSize")
                 .argument("event", event)
                 .enter();
-        if (game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
+        if (game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                || game.view().currentGameAction().isPresent()) {
             context.leave();
             return;
         }
         PlayerView player = game.view().player(event.playerId());
-        if (player.isOusted()
-                || player.hand().size() >= net.vekn.vtes.effects.VampireSpecialRules
+        if (player.isOusted()) {
+            player.consumeActiveDrawContext();
+            player.clearDeclinedDrawReplacements();
+            player.clearPendingDirectDraws();
+            context.leave();
+            return;
+        }
+
+        // Resolve or establish the DrawContext for this single draw step.
+        DrawContext activeCtx = player.activeDrawContext().orElse(null);
+        if (activeCtx == null) {
+            if (player.pendingDirectDraws() > 0) {
+                activeCtx = DrawContext.directLibraryDraw();
+                player.setActiveDrawContext(activeCtx);
+            } else {
+                if (player.hand().size() >= net.vekn.vtes.effects.VampireSpecialRules
                         .effectiveReplacementHandSize(game, player)) {
+                    player.clearNonDirectDrawContexts();
+                    player.clearDeclinedDrawReplacements();
+                    context.leave();
+                    return;
+                }
+                if (net.vekn.vtes.effects.VampireSpecialRules.shouldDelayCardReplacement(game, player.id())) {
+                    context.leave();
+                    return;
+                }
+                activeCtx = player.pollPendingDrawContext().orElseGet(DrawContext::handSizeRefill);
+                player.setActiveDrawContext(activeCtx);
+            }
+        }
+
+        // Handle an explicit selection previously returned by CHOOSE_DRAW_REPLACEMENT.
+        Optional<String> chosenReplacement = player.optionalString(Attributes.CHOSEN_DRAW_REPLACEMENT);
+        if (chosenReplacement.isPresent()) {
+            String choice = chosenReplacement.get();
+            player.set(Attributes.CHOSEN_DRAW_REPLACEMENT, (String) null);
+            if (StandardGameActions.STANDARD_DRAW_OPTION.equals(choice)) {
+                dispatchStandardDrawOrAbort(game, player, activeCtx);
+                context.leave();
+                return;
+            }
+            if (dispatchChosenReplacement(game, player, choice)) {
+                context.leave();
+                return;
+            }
+        }
+
+        final DrawContext ctx = activeCtx;
+        var usableReplacements = collectUsableReplacements(game, player, ctx);
+
+        var mandatory = usableReplacements.stream()
+                .filter(entry -> entry.definition().drawReplacementMandatory())
+                .toList();
+        var optional = usableReplacements.stream()
+                .filter(entry -> !entry.definition().drawReplacementMandatory())
+                .toList();
+
+        boolean hasChoiceAction = game.gameActionDefinitions() != null
+                && game.gameActionDefinitions().findById(StandardGameActions.CHOOSE_DRAW_REPLACEMENT).isPresent();
+
+        if (mandatory.size() == 1) {
+            startDrawCandidate(game, player, mandatory.getFirst());
             context.leave();
             return;
         }
-        if (net.vekn.vtes.effects.VampireSpecialRules.shouldDelayCardReplacement(game, player.id())) {
+        if (mandatory.size() > 1) {
+            if (hasChoiceAction) {
+                openDrawReplacementChoice(game, player, mandatory, false);
+            } else {
+                startDrawCandidate(game, player, mandatory.getFirst());
+            }
             context.leave();
             return;
         }
-        boolean skipCapuchinReplacement = game.views()
-                .filter(v -> v.isInPlay() && !v.isContested())
-                .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> "102126".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> v.optionalBoolean(Attributes.CAPUCHIN_SKIP_SELF_REPLACE, false))
-                .findFirst()
-                .map(cap -> {
-                    cap.set(Attributes.CAPUCHIN_SKIP_SELF_REPLACE, (String) null);
-                    return true;
-                })
-                .orElse(false);
-        var replacements = skipCapuchinReplacement
-                ? player.gameActionEntries().stream().limit(0).toList()
-                : player.gameActionEntries().stream()
-                        .filter(entry -> entry.definition().drawRole() == DrawActionRole.REPLACEMENT)
-                        .filter(entry -> {
-                            View provider = entry.providerId() != null ? game.getView(entry.providerId()) : null;
-                            return entry.definition().isUsable(game, provider, player);
-                        })
-                        .toList();
-        var candidates = !replacements.isEmpty()
-                ? replacements
-                : player.gameActionEntries().stream()
-                        .filter(entry -> entry.definition().drawRole() == DrawActionRole.STANDARD)
-                        .filter(entry -> {
-                            View provider = entry.providerId() != null ? game.getView(entry.providerId()) : null;
-                            return entry.definition().isUsable(game, provider, player);
-                        })
-                        .toList();
-        if (candidates.isEmpty()) {
+        if (optional.size() == 1 && optional.getFirst().definition().drawReplacementSelfDeclinable()) {
+            startDrawCandidate(game, player, optional.getFirst());
             context.leave();
             return;
         }
-        var drawEntry = candidates.getFirst();
+        if (!optional.isEmpty()) {
+            if (hasChoiceAction) {
+                boolean canStandardDraw = findUsableStandardDraw(game, player).isPresent();
+                openDrawReplacementChoice(game, player, optional, canStandardDraw);
+            } else {
+                startDrawCandidate(game, player, optional.getFirst());
+            }
+            context.leave();
+            return;
+        }
+
+        dispatchStandardDrawOrAbort(game, player, activeCtx);
+        context.leave();
+    }
+
+    private record DrawCandidate(GameActionDefinition definition, UUID providerId) {
+    }
+
+    private static List<DrawCandidate> collectUsableReplacements(Game game, PlayerView player, DrawContext ctx) {
+        List<DrawCandidate> result = new ArrayList<>();
+        Set<String> seenKeys = new HashSet<>();
+        for (var entry : player.gameActionEntries()) {
+            GameActionDefinition def = entry.definition();
+            if (def.drawRole() != DrawActionRole.REPLACEMENT || !def.drawCauses().contains(ctx.cause())) {
+                continue;
+            }
+            String key = StandardMinionLifecycleActions.formatDrawReplacementKey(def.id(), entry.providerId());
+            if (!seenKeys.add(key) || player.isDrawReplacementDeclined(key)) {
+                continue;
+            }
+            View provider = entry.providerId() != null ? game.getView(entry.providerId()) : null;
+            if (def.isUsable(game, provider, player)) {
+                result.add(new DrawCandidate(def, entry.providerId()));
+            }
+        }
+        if (ctx.sourceCardId() != null && game.hasView(ctx.sourceCardId())) {
+            View sourceCard = game.getView(ctx.sourceCardId());
+            sourceCard.optionalCard().ifPresent(card -> card.providedGameActions(game)
+                    .filter(def -> def.drawRole() == DrawActionRole.REPLACEMENT
+                            && def.drawCauses().contains(ctx.cause()))
+                    .forEach(def -> {
+                        String key = StandardMinionLifecycleActions.formatDrawReplacementKey(def.id(), sourceCard.id());
+                        if (seenKeys.add(key)
+                                && !player.isDrawReplacementDeclined(key)
+                                && def.isUsable(game, sourceCard, player)) {
+                            result.add(new DrawCandidate(def, sourceCard.id()));
+                        }
+                    }));
+        }
+        return result;
+    }
+
+    private static void startDrawCandidate(Game game, PlayerView player, DrawCandidate candidate) {
         game.view().newGameAction(ChooseGameAction.builder()
                 .gameId(game.id())
                 .playerId(player.id())
-                .actionId(drawEntry.definition().id())
-                .providerId(drawEntry.providerId())
+                .actionId(candidate.definition().id())
+                .providerId(candidate.providerId())
                 .build());
-        context.leave();
+    }
+
+    private static Optional<DrawCandidate> findUsableStandardDraw(Game game, PlayerView player) {
+        return player.gameActionEntries().stream()
+                .filter(entry -> entry.definition().drawRole() == DrawActionRole.STANDARD)
+                .filter(entry -> {
+                    View provider = entry.providerId() != null ? game.getView(entry.providerId()) : null;
+                    return entry.definition().isUsable(game, provider, player);
+                })
+                .findFirst()
+                .map(entry -> new DrawCandidate(entry.definition(), entry.providerId()));
+    }
+
+    private static void dispatchStandardDrawOrAbort(Game game, PlayerView player, DrawContext activeCtx) {
+        Optional<DrawCandidate> standard = findUsableStandardDraw(game, player);
+        if (standard.isPresent()) {
+            startDrawCandidate(game, player, standard.get());
+            return;
+        }
+        player.consumeActiveDrawContext();
+        player.clearDeclinedDrawReplacements();
+        if (activeCtx.cause() == DrawCause.DIRECT_LIBRARY_DRAW) {
+            player.clearPendingDirectDraws();
+        }
+        maybeOpenPendingDiscardDown(game);
+    }
+
+    private static boolean dispatchChosenReplacement(Game game, PlayerView player, String choiceKey) {
+        DrawContext ctx = player.activeDrawContext().orElseGet(DrawContext::handSizeRefill);
+        for (DrawCandidate candidate : collectUsableReplacements(game, player, ctx)) {
+            String key = StandardMinionLifecycleActions.formatDrawReplacementKey(
+                    candidate.definition().id(), candidate.providerId());
+            if (choiceKey.equals(key)) {
+                startDrawCandidate(game, player, candidate);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void openDrawReplacementChoice(Game game, PlayerView player,
+            List<DrawCandidate> entries, boolean includeStandardDraw) {
+        List<String> encoded = new ArrayList<>();
+        for (DrawCandidate entry : entries) {
+            String key = StandardMinionLifecycleActions.formatDrawReplacementKey(
+                    entry.definition().id(), entry.providerId());
+            String label = entry.definition().name()
+                    .replace(";;", " ")
+                    .replace("=", ":");
+            encoded.add(key + "=" + label);
+        }
+        if (includeStandardDraw) {
+            encoded.add(StandardGameActions.STANDARD_DRAW_OPTION + "=Draw from library");
+        }
+        player.set(Attributes.PENDING_DRAW_REPLACEMENT_OPTIONS, String.join(";;", encoded));
+        game.view().newGameAction(ChooseGameAction.builder()
+                .gameId(game.id())
+                .playerId(player.id())
+                .actionId(StandardGameActions.CHOOSE_DRAW_REPLACEMENT)
+                .subjectId(player.id())
+                .build());
     }
 
     /**
@@ -608,11 +796,25 @@ public class GameEventHandler {
                                 : null;
                 actionView.definition().evaluate(game, actionView);
                 net.vekn.vtes.effects.VampireSpecialRules.onGameActionEvaluated(game, actionView, controllerView);
-                if (handBeforeDraw != null && controllerView instanceof PlayerView drawnPlayer) {
-                    drawnPlayer.hand().stream()
-                            .filter(c -> !handBeforeDraw.contains(c.id()))
-                            .forEach(drawn -> net.vekn.vtes.effects.VampireSpecialRules.onCardReplaced(
-                                    game, drawnPlayer, drawn));
+                if (drawRole != DrawActionRole.NONE && controllerView instanceof PlayerView drawnPlayer) {
+                    boolean declined = actionView.optionalBoolean(Attributes.DRAW_REPLACEMENT_DECLINED, false);
+                    if (!declined) {
+                        DrawContext completedCtx = drawnPlayer.consumeActiveDrawContext()
+                                .orElseGet(DrawContext::handSizeRefill);
+                        drawnPlayer.clearDeclinedDrawReplacements();
+                        if (completedCtx.cause() == DrawCause.DIRECT_LIBRARY_DRAW) {
+                            drawnPlayer.decrementPendingDirectDraws();
+                        }
+                        if (handBeforeDraw != null) {
+                            drawnPlayer.hand().stream()
+                                    .filter(c -> !handBeforeDraw.contains(c.id()))
+                                    .forEach(drawn -> net.vekn.vtes.effects.VampireSpecialRules.onCardReplaced(
+                                            game, drawnPlayer, drawn, completedCtx));
+                        }
+                        if (completedCtx.isReplacement()) {
+                            onReplacementDrawCompleted(game, drawnPlayer, completedCtx);
+                        }
+                    }
                 }
                 if (requiresCardPlayCost) {
                     game.view().currentCombat().ifPresent(combat -> {
@@ -749,25 +951,7 @@ public class GameEventHandler {
             game.view().set(Attributes.PENDING_GOLCONDA_TARGET, (UUID) null);
             game.view().set(Attributes.PENDING_GOLCONDA_CONTROLLER, (UUID) null);
         }
-        if (game.view().currentGameAction().isEmpty()) {
-            game.views()
-                    .filter(PlayerView.class::isInstance)
-                    .map(PlayerView.class::cast)
-                    .filter(p -> p.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false))
-                    .findFirst()
-                    .ifPresent(p -> {
-                        if (p.hand().size() <= p.handSize()) {
-                            p.set(Attributes.FRAGMENT_DISCARD_PENDING, (String) null);
-                        } else {
-                            game.view().newGameAction(ChooseGameAction.builder()
-                                    .gameId(game.id())
-                                    .playerId(p.id())
-                                    .actionId(net.vekn.vtes.effects.StandardGameActions.FRAGMENT_DISCARD)
-                                    .subjectId(p.id())
-                                    .build());
-                        }
-                    });
-        }
+        maybeOpenPendingDiscardDown(game);
         if (game.view().currentGameAction().isEmpty()) {
             game.view().clearCurrentMasterLog();
         }
@@ -778,11 +962,74 @@ public class GameEventHandler {
         }
     }
 
+    private static void onReplacementDrawCompleted(Game game, PlayerView player, DrawContext completedCtx) {
+        // Infernal Pursuit [CEL] (100980): each time you replace a card this combat, draw 1 additional card & discard down
+        game.view().currentCombat().ifPresent(combat -> {
+            String raw = combat.optionalString(Attributes.INFERNAL_PURSUIT_PLAYERS).orElse("");
+            if (!raw.isBlank()) {
+                String playerToken = player.id().toString();
+                for (String token : raw.split(",")) {
+                    if (playerToken.equals(token.trim())) {
+                        enqueueLibraryDraw(game, player.id(), 1);
+                        player.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                    }
+                }
+            }
+        });
+        // Learjet (101080): after replacing a card the bearer played as an acting minion, optional +1 draw & discard down
+        if (completedCtx.cause() == DrawCause.CARD_PLAY_REPLACEMENT && completedCtx.playingMinionId() != null) {
+            UUID playingMinionId = completedCtx.playingMinionId();
+            boolean isActingMinion = game.view().currentAction()
+                    .map(a -> playingMinionId.equals(a.actingMinionId()))
+                    .orElse(false);
+            if (isActingMinion && game.hasView(playingMinionId)) {
+                View actor = game.getView(playingMinionId);
+                actor.attachedViews().stream()
+                        .filter(att -> att.isInPlay() && !att.isContested())
+                        .filter(att -> "101080".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .filter(att -> player.id().equals(att.controllerId()))
+                        .forEach(learjet -> learjet.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true));
+            }
+        }
+    }
+
+    private static void maybeOpenPendingDiscardDown(Game game) {
+        if (game.view().currentGameAction().isPresent()) {
+            return;
+        }
+        game.views()
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .filter(p -> p.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false))
+                .filter(p -> p.pendingDirectDraws() == 0
+                        && p.activeDrawContext().isEmpty()
+                        && p.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) == 0)
+                .findFirst()
+                .ifPresent(p -> {
+                    if (p.hand().size() <= p.handSize()) {
+                        p.set(Attributes.FRAGMENT_DISCARD_PENDING, (String) null);
+                    } else {
+                        game.view().newGameAction(ChooseGameAction.builder()
+                                .gameId(game.id())
+                                .playerId(p.id())
+                                .actionId(net.vekn.vtes.effects.StandardGameActions.FRAGMENT_DISCARD)
+                                .subjectId(p.id())
+                                .build());
+                    }
+                });
+    }
+
+    private static boolean needsDrawProcessing(PlayerView player) {
+        return !player.isOusted()
+                && (player.activeDrawContext().isPresent()
+                        || player.pendingDirectDraws() > 0
+                        || player.hand().size() < player.effectiveHandSize());
+    }
+
     private static void enqueueDrawsAfterStackDrain(Game game, UUID controllerId, View controllerView) {
         List<UUID> playersNeedingDraw = new ArrayList<>();
         if (controllerView instanceof PlayerView controllerPlayer
-                && !controllerPlayer.isOusted()
-                && controllerPlayer.hand().size() < controllerPlayer.effectiveHandSize()) {
+                && needsDrawProcessing(controllerPlayer)) {
             playersNeedingDraw.add(controllerPlayer.id());
         }
         List<PlayerView> gamePlayers = game.view().players();
@@ -793,9 +1040,7 @@ public class GameEventHandler {
                         .map(v -> v.as(PlayerView.class))
                         .toList();
         for (PlayerView player : allPlayers) {
-            if (!player.isOusted()
-                    && !player.id().equals(controllerId)
-                    && player.hand().size() < player.effectiveHandSize()) {
+            if (!player.id().equals(controllerId) && needsDrawProcessing(player)) {
                 playersNeedingDraw.add(player.id());
             }
         }

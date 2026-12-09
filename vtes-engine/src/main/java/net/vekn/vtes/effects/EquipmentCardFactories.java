@@ -707,6 +707,37 @@ public final class EquipmentCardFactories {
     }
 
     /**
+     * Builds {@code Learjet} ({@code 101080}): vehicle costing 1 pool (max 1 vehicle per minion);
+     * each time you draw to replace a card this minion played as an acting minion, you may draw an
+     * additional card (and discard down to hand size afterward).
+     *
+     * @param id KRCG card identifier, must not be null
+     * @return configured {@link CardBuilder}
+     */
+    public static CardBuilder learjet(String id) {
+        Objects.requireNonNull(id, "Card id is null");
+        return baseVehicleBuilder(id, "Learjet", 1, null)
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":extra_draw")
+                        .name("Learjet: Draw 1 Additional Card (Discard Down)")
+                        .use()
+                        .allowOutOfTurn()
+                        .assignable(net.vekn.vtes.cards.CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> game != null
+                                && provider != null && provider.isInPlay() && !provider.isContested()
+                                && provider.optionalBoolean(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, false)
+                                && subject instanceof net.vekn.vtes.views.PlayerView player
+                                && player.id().equals(provider.controllerId())
+                                && !player.library().isEmpty())
+                        .evaluate((game, av) -> av.provider().ifPresent(learjet -> {
+                            learjet.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, (String) null);
+                            net.vekn.vtes.views.PlayerView player = av.controller()
+                                    .as(net.vekn.vtes.views.PlayerView.class);
+                            player.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                            net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, player.id(), 1);
+                        })));
+    }
+
+    /**
      * Builds {@code Agate Talisman} ({@code 100024}): max 1 per vampire; requires capacity 4+;
      * bearer may lock during polling before votes are cast to gain {@code +1} vote.
      *

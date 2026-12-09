@@ -1598,9 +1598,12 @@ public final class CombatWave19Factories {
                                 .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
                                     PlayerView ctrl = game.view().player(combat.controllerOf(sid));
                                     combat.set(Attributes.OPTION, "infernalPursuit:" + ctrl.id());
-                                    if (!ctrl.library().isEmpty()) {
-                                        ctrl.drawCard();
-                                    }
+                                    String existing = combat.optionalString(Attributes.INFERNAL_PURSUIT_PLAYERS)
+                                            .orElse("");
+                                    String updated = existing.isBlank()
+                                            ? ctrl.id().toString()
+                                            : existing + "," + ctrl.id();
+                                    combat.set(Attributes.INFERNAL_PURSUIT_PLAYERS, updated);
                                 }))
                                 .build())
                         .assignable(vampireWithSuperior("cel"))
@@ -2134,18 +2137,35 @@ public final class CombatWave19Factories {
                                         .build())
                                 .onAttach((game, combat, eff) -> eff.subjectId()
                                         .ifPresent(sid -> combat.markRoundUsedAction(sid + ":" + id)))
-                                .onCombatEnd((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
-                                    View subj = game.getView(sid);
-                                    if (isReady().test(game, subj)) {
-                                        eff.optionalId(Attributes.SOURCE_CARD)
-                                                .flatMap(cid -> findView(game, cid))
-                                                .filter(c -> c instanceof CardView cv && cv.region() == Region.ASH_HEAP)
-                                                .ifPresent(c -> ((CardView) c).moveTo(Region.HAND));
-                                    }
-                                }))
                                 .build())
+                        .delayReplacementAfterCombat()
                         .assignable(allOf(isMinion(), hasDiscipline("fli")))
-                        .usable(allOf(isReady(), oncePerRound(id))));
+                        .usable(allOf(isReady(), oncePerRound(id))))
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":replace_self")
+                        .name("Roll: Return from Ash Heap to Hand")
+                        .use()
+                        .optionalReplacementDraw()
+                        .drawCauses(net.vekn.vtes.enums.DrawCause.CARD_PLAY_REPLACEMENT)
+                        .allowOutOfTurn()
+                        .assignable(net.vekn.vtes.cards.CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> provider instanceof CardView cv
+                                && cv.region() == Region.ASH_HEAP
+                                && subject instanceof PlayerView player
+                                && player.activeDrawContext()
+                                        .filter(ctx -> cv.id().equals(ctx.sourceCardId()))
+                                        .filter(ctx -> ctx.playingMinionId() != null
+                                                && game.hasView(ctx.playingMinionId())
+                                                && isReady().test(game, game.getView(ctx.playingMinionId())))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider()
+                                .filter(CardView.class::isInstance)
+                                .map(CardView.class::cast)
+                                .ifPresent(cv -> {
+                                    PlayerView player = av.controller().as(PlayerView.class);
+                                    cv.set(Attributes.INDEX, player.hand().size());
+                                    cv.moveTo(Region.HAND);
+                                    player.reconcile();
+                                })));
     }
 
     /**
@@ -2467,6 +2487,7 @@ public final class CombatWave19Factories {
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build())
                                 .build())
+                        .delayReplacementAfterAction()
                         .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
                         .usable(allOf(isReady(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2474,6 +2495,7 @@ public final class CombatWave19Factories {
                                 .bleed(2)
                                 .directed(true)
                                 .resolveAction(StandardGameActions::resolveBleedAction))
+                        .delayReplacementAfterAction()
                         .assignable(allOf(vampireWith("dom"), hasSect(Sect.ANARCH)))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2481,6 +2503,7 @@ public final class CombatWave19Factories {
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .delayReplacementAfterAction()
                         .assignable(allOf(vampireWith("qui"), hasSect(Sect.ANARCH)))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -2493,7 +2516,29 @@ public final class CombatWave19Factories {
                                                 && isMinion().test(av.game(), v))
                                         .map(View::id)
                                         .toList())
-                                .build()));
+                                .build()))
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":replace_self")
+                        .name("Steely Tenacity: Return from Ash Heap to Hand")
+                        .use()
+                        .optionalReplacementDraw()
+                        .drawCauses(net.vekn.vtes.enums.DrawCause.CARD_PLAY_REPLACEMENT)
+                        .allowOutOfTurn()
+                        .assignable(net.vekn.vtes.cards.CardRequirements.isPlayer())
+                        .usable((game, provider, subject) -> provider instanceof CardView cv
+                                && cv.region() == Region.ASH_HEAP
+                                && subject instanceof PlayerView player
+                                && player.activeDrawContext()
+                                        .filter(ctx -> cv.id().equals(ctx.sourceCardId()))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider()
+                                .filter(CardView.class::isInstance)
+                                .map(CardView.class::cast)
+                                .ifPresent(cv -> {
+                                    PlayerView player = av.controller().as(PlayerView.class);
+                                    cv.set(Attributes.INDEX, player.hand().size());
+                                    cv.moveTo(Region.HAND);
+                                    player.reconcile();
+                                })));
     }
 
     /**

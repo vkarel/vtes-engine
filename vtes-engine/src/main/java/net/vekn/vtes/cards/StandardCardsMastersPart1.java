@@ -829,7 +829,8 @@ final class StandardCardsMastersPart1 {
                                 .providedGameAction(GameActionDefinitionBuilder.create("102351:draw")
                                                 .name("Black Market Cache: Draw Cached Equipment (or Library)")
                                                 .use()
-                                                .replacementDraw()
+                                                .optionalLibraryDrawReplacement()
+                                                .drawReplacementSelfDeclinable(true)
                                                 .assignable(isPlayer())
                                                 .usable((game, provider, subject) -> {
                                                         if (!(subject instanceof PlayerView player)
@@ -874,11 +875,9 @@ final class StandardCardsMastersPart1 {
                                                                         }
                                                                 }
                                                                 player.reconcile();
-                                                        } else if (!player.library().isEmpty()) {
-                                                                View top = player.library().getFirst();
-                                                                top.set(Attributes.INDEX, player.hand().size());
-                                                                top.moveTo(Region.HAND);
-                                                                player.reconcile();
+                                                        } else {
+                                                                StandardGameActions.declineCurrentDrawReplacement(
+                                                                                player, av);
                                                         }
                                                 })));
         }

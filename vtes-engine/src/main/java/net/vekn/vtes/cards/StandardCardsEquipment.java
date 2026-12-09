@@ -1013,15 +1013,7 @@ final class StandardCardsEquipment {
                         .assignable(isMinion())
                         .usable(allOf(readyWithPool(1), notHasAttachedCard("101073")))));
 
-        add(cards, CardBuilder.create("101080")
-                .name("Learjet")
-                .type("Equipment")
-                .vehicle()
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+        add(cards, EquipmentCardFactories.learjet("101080"));
 
         add(cards, EquipmentCardFactories.leatherJacket("101081"));
 
@@ -1512,10 +1504,13 @@ final class StandardCardsEquipment {
                             game.reconcile();
                         })))
                 .providedGameAction(GameActionDefinitionBuilder.create("101767:draw")
-                        .name("Shilmulo Tarot: Draw Stored Card")
+                        .name("Shilmulo Tarot: Draw Stored Card (or Library)")
                         .use()
+                        .optionalLibraryDrawReplacement()
+                        .drawReplacementSelfDeclinable(true)
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)
+                                .selections(0, 1)
                                 .candidates(av -> av.provider()
                                         .map(eq -> eq.attachedViews().stream().map(View::id).toList())
                                         .orElse(List.of()))
@@ -1532,13 +1527,19 @@ final class StandardCardsEquipment {
                                                 && hasClan("Ravnos").test(game, bearer))
                                         .isPresent())
                         .evaluate((game, av) -> {
-                            UUID targetId = av.mandatoryId(Attributes.TARGET_CARD);
-                            View target = game.getView(targetId);
-                            if (target instanceof CardView cv) {
-                                cv.set(Attributes.ATTACHED_TO, (UUID) null);
-                                cv.moveTo(Region.HAND);
-                                game.reconcile();
+                            PlayerView player = av.controller().as(PlayerView.class);
+                            java.util.Optional<UUID> targetOpt = av.optionalId(Attributes.TARGET_CARD);
+                            if (targetOpt.isPresent() && game.hasView(targetOpt.get())) {
+                                View target = game.getView(targetOpt.get());
+                                if (target instanceof CardView cv) {
+                                    cv.set(Attributes.ATTACHED_TO, (UUID) null);
+                                    cv.set(Attributes.INDEX, player.hand().size());
+                                    cv.moveTo(Region.HAND);
+                                    game.reconcile();
+                                    return;
+                                }
                             }
+                            StandardGameActions.declineCurrentDrawReplacement(player, av);
                         })));
 
         add(cards, CardBuilder.create("101785")

@@ -185,6 +185,10 @@ final class VampireCombatRules {
         if ("200574".equals(strikerCardId) && isOpposingNonMortalAlly(game, combat, strikerId)) {
             bonus += 1;
         }
+        // Count Vladimir Rustovitch (200296): +1 strength in combat with a werewolf
+        if ("200296".equals(strikerCardId) && isWerewolf(opp)) {
+            bonus += 1;
+        }
         // Adonai (200014): +1 strength when in combat with a Tremere
         if ("200014".equals(strikerCardId) && opp != null
                 && CardRequirements.hasClan("Tremere").test(game, opp)) {

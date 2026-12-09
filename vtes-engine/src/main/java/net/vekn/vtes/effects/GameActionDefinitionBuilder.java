@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
@@ -21,6 +22,7 @@ import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.DrawActionRole;
+import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.MinionRestriction;
@@ -47,6 +49,9 @@ public class GameActionDefinitionBuilder {
     private List<String> requiredDisciplines;
     private GameActionType type = GameActionType.ACTION;
     private DrawActionRole drawRole = DrawActionRole.NONE;
+    private boolean drawReplacementMandatory = true;
+    private boolean drawReplacementSelfDeclinable;
+    private Set<DrawCause> drawCauses = DrawCause.DEFAULT_REPLACEMENT_CAUSES;
     private boolean outOfTurn;
     private boolean outOfTurnAllowOwnTurn;
     private ActionDefinition actionDefinition;
@@ -74,6 +79,7 @@ public class GameActionDefinitionBuilder {
     private boolean cancelWindow;
     private Phase delayedReplacementUntil;
     private boolean delayReplacementAfterAction;
+    private boolean delayReplacementAfterCombat;
 
     /**
      * Functional predicate evaluating usability against both the action provider and target subject.
@@ -597,13 +603,98 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
-     * Configures this action as a {@link DrawActionRole#REPLACEMENT} draw action
+     * Configures this action as a mandatory {@link DrawActionRole#REPLACEMENT} draw action
      * that overrides standard drawing while usable.
      *
      * @return this builder
      */
     public GameActionDefinitionBuilder replacementDraw() {
         return drawRole(DrawActionRole.REPLACEMENT);
+    }
+
+    /**
+     * Configures this action as an optional {@link DrawActionRole#REPLACEMENT} draw action
+     * for card-replacement draws (the player may choose it or standard library draw).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder optionalReplacementDraw() {
+        this.drawRole = DrawActionRole.REPLACEMENT;
+        this.drawReplacementMandatory = false;
+        this.drawReplacementSelfDeclinable = false;
+        return this;
+    }
+
+    /**
+     * Configures this action as an optional {@link DrawActionRole#REPLACEMENT} draw action
+     * whose own argument prompt allows declining (so it may open directly when it is the sole
+     * optional replacement).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder optionalReplacementDrawSelfDeclinable() {
+        this.drawRole = DrawActionRole.REPLACEMENT;
+        this.drawReplacementMandatory = false;
+        this.drawReplacementSelfDeclinable = true;
+        return this;
+    }
+
+    /**
+     * Configures this action as an optional {@link DrawActionRole#REPLACEMENT} draw action
+     * intercepting all library draws (including {@link DrawCause#DIRECT_LIBRARY_DRAW}), such as
+     * {@code Black Market Cache} and {@code Shilmulo Tarot}.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder optionalLibraryDrawReplacement() {
+        this.drawRole = DrawActionRole.REPLACEMENT;
+        this.drawReplacementMandatory = false;
+        this.drawCauses = DrawCause.ALL_CAUSES;
+        return this;
+    }
+
+    /**
+     * Sets whether a {@link DrawActionRole#REPLACEMENT} action is mandatory or optional.
+     *
+     * @param mandatory {@code true} if mandatory, {@code false} if optional
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder drawReplacementMandatory(boolean mandatory) {
+        this.drawReplacementMandatory = mandatory;
+        return this;
+    }
+
+    /**
+     * Sets whether a single optional {@link DrawActionRole#REPLACEMENT} action handles declining
+     * natively inside its own argument prompt.
+     *
+     * @param selfDeclinable {@code true} if self-declinable
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder drawReplacementSelfDeclinable(boolean selfDeclinable) {
+        this.drawReplacementSelfDeclinable = selfDeclinable;
+        return this;
+    }
+
+    /**
+     * Configures the exact {@link DrawCause} values intercepted by this draw action.
+     *
+     * @param causes one or more draw causes, must not be null or empty
+     * @return this builder
+     * @throws NullPointerException     if {@code causes} or any element is null
+     * @throws IllegalArgumentException if {@code causes} is empty
+     */
+    public GameActionDefinitionBuilder drawCauses(DrawCause... causes) {
+        Objects.requireNonNull(causes, "DrawCauses is null");
+        if (causes.length == 0) {
+            throw new IllegalArgumentException("At least one DrawCause is required");
+        }
+        Set<DrawCause> set = java.util.EnumSet.noneOf(DrawCause.class);
+        for (DrawCause c : causes) {
+            set.add(Objects.requireNonNull(c, "DrawCause element is null"));
+        }
+        this.drawCauses = Set.copyOf(set);
+        return this;
     }
 
     /**
@@ -625,6 +716,16 @@ public class GameActionDefinitionBuilder {
      */
     public GameActionDefinitionBuilder delayReplacementAfterAction() {
         this.delayReplacementAfterAction = true;
+        return this;
+    }
+
+    /**
+     * Marks this action so hand replacement is delayed until after the current combat finishes.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder delayReplacementAfterCombat() {
+        this.delayReplacementAfterCombat = true;
         return this;
     }
 
@@ -1089,6 +1190,10 @@ public class GameActionDefinitionBuilder {
 
         final Phase delayedReplacement = this.delayedReplacementUntil;
         final boolean delayAfterAction = this.delayReplacementAfterAction;
+        final boolean delayAfterCombat = this.delayReplacementAfterCombat;
+        final boolean replacementMandatory = this.drawReplacementMandatory;
+        final boolean replacementSelfDeclinable = this.drawReplacementSelfDeclinable;
+        final Set<DrawCause> actionDrawCauses = this.drawCauses;
         final List<String> resolvedDisciplines = this.requiredDisciplines != null
                 ? List.copyOf(this.requiredDisciplines)
                 : CardRequirements.extractDisciplines(actionAssignability);
@@ -1161,6 +1266,21 @@ public class GameActionDefinitionBuilder {
             }
 
             @Override
+            public boolean drawReplacementMandatory() {
+                return replacementMandatory;
+            }
+
+            @Override
+            public boolean drawReplacementSelfDeclinable() {
+                return replacementSelfDeclinable;
+            }
+
+            @Override
+            public Set<DrawCause> drawCauses() {
+                return actionDrawCauses;
+            }
+
+            @Override
             public Phase delayedReplacementUntil() {
                 return delayedReplacement;
             }
@@ -1168,6 +1288,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public boolean delayReplacementAfterAction() {
                 return delayAfterAction;
+            }
+
+            @Override
+            public boolean delayReplacementAfterCombat() {
+                return delayAfterCombat;
             }
 
             @Override

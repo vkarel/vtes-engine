@@ -1663,8 +1663,6 @@ final class StandardCardsMastersPart3 {
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         card.set(Attributes.COUNTERS, 4);
-                                                                        card.set(Attributes.CAPUCHIN_SKIP_SELF_REPLACE,
-                                                                                        true);
                                                                         card.moveTo(Region.IN_PLAY);
                                                                         game.checkContest(card);
                                                                         game.reconcile();
@@ -1675,7 +1673,7 @@ final class StandardCardsMastersPart3 {
                                                 .replacementDraw()
                                                 .assignable(isPlayer())
                                                 .usable((game, provider, subject) -> {
-                                                        if (subject == null) {
+                                                        if (!(subject instanceof PlayerView player)) {
                                                                 return false;
                                                         }
                                                         View cap = provider != null
@@ -1683,7 +1681,7 @@ final class StandardCardsMastersPart3 {
                                                                         : game.views()
                                                                                         .filter(v -> v.isInPlay() && !v
                                                                                                         .isContested())
-                                                                                        .filter(v -> subject.id()
+                                                                                        .filter(v -> player.id()
                                                                                                         .equals(
                                                                                                                         v.optionalId(Attributes.CONTROLLER)
                                                                                                                                         .orElse(null)))
@@ -1693,10 +1691,16 @@ final class StandardCardsMastersPart3 {
                                                                                                                         .orElse(null)))
                                                                                         .findFirst()
                                                                                         .orElse(null);
+                                                        boolean replacingSelf = cap != null
+                                                                        && player.activeDrawContext()
+                                                                                        .map(ctx -> cap.id().equals(
+                                                                                                        ctx.sourceCardId()))
+                                                                                        .orElse(false);
                                                         return cap != null
+                                                                        && !replacingSelf
                                                                         && cap.isInPlay()
                                                                         && !cap.isContested()
-                                                                        && subject.id().equals(cap.controllerId())
+                                                                        && player.id().equals(cap.controllerId())
                                                                         && cap.optionalInteger(Attributes.COUNTERS,
                                                                                         0) > 0;
                                                 })

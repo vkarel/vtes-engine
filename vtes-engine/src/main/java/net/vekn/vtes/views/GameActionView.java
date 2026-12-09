@@ -13,6 +13,7 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.AllocationArgument;
+import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionArgument;
 import net.vekn.vtes.effects.GameActionDefinition;
@@ -156,21 +157,56 @@ public class GameActionView extends View {
                             set(Attributes.OUT_OF_TURN_MASTER_FLAGGED, true);
                         }
                     }
-                    if (this.definition.delayedReplacementUntil() != null
-                            && controller() instanceof PlayerView player) {
-                        player.addDelayedReplacement(this.definition.delayedReplacementUntil());
-                        set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
-                    }
-                    if (this.definition.delayReplacementAfterAction()
-                            && controller() instanceof PlayerView player) {
-                        player.addDelayedActionReplacement();
-                    }
-                    if (actionType() == GameActionType.REACTION
-                            && game().view().currentAction()
-                                    .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
-                                    .orElse(false)
-                            && controller() instanceof PlayerView player) {
-                        player.addDelayedActionReplacement();
+                    if (controller() instanceof PlayerView player) {
+                        String cardDefId = card.optionalString(Attributes.CARD_ID).orElse(null);
+                        UUID playingMinionId = subject()
+                                .filter(s -> s.type() == EntityType.MINION || s.type() == EntityType.CARD)
+                                .filter(s -> !s.id().equals(card.id()))
+                                .map(View::id)
+                                .orElse(null);
+                        DrawContext drawCtx = DrawContext.cardPlayReplacement(
+                                card.id(), cardDefId, playingMinionId);
+                        boolean delayed = false;
+                        if (this.definition.delayedReplacementUntil() != null) {
+                            player.addDelayedReplacement(this.definition.delayedReplacementUntil(), drawCtx);
+                            set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
+                            delayed = true;
+                        }
+                        boolean skidmarkActingNow = game().view().currentAction()
+                                .flatMap(ActionView::actingMinion)
+                                .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null)
+                                        == Region.READY
+                                        && !actor.isContested()
+                                        && "201295".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                                        && player.id().equals(actor.controllerId()))
+                                .isPresent();
+                        boolean skidmarkStartingAction = actionType() == GameActionType.ACTION
+                                && subject()
+                                        .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null)
+                                                == Region.READY
+                                                && !actor.isContested()
+                                                && "201295".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                                                && player.id().equals(actor.controllerId()))
+                                        .isPresent();
+                        boolean skidmarkDelay = skidmarkActingNow || skidmarkStartingAction;
+                        if (this.definition.delayReplacementAfterAction()
+                                || skidmarkDelay
+                                || (actionType() == GameActionType.REACTION
+                                        && game().view().currentAction()
+                                                .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
+                                                .orElse(false))) {
+                            player.addDelayedActionReplacement(delayed ? null : drawCtx);
+                            set(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, true);
+                            delayed = true;
+                        }
+                        if (this.definition.delayReplacementAfterCombat()) {
+                            player.addDelayedCombatReplacement(delayed ? null : drawCtx);
+                            set(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, true);
+                            delayed = true;
+                        }
+                        if (!delayed) {
+                            player.enqueueDrawContext(drawCtx);
+                        }
                     }
                     if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
                         card.controller().reconcile();
@@ -477,14 +513,25 @@ public class GameActionView extends View {
                 && controller() instanceof PlayerView player) {
             player.set(Attributes.OUT_OF_TURN_MASTER_USED, (String) null);
         }
-        if (optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)
-                && definition().delayedReplacementUntil() != null
-                && controller() instanceof PlayerView player) {
-            player.removeDelayedReplacement(definition().delayedReplacementUntil());
-        }
-        if (definition().delayReplacementAfterAction()
-                && controller() instanceof PlayerView player) {
-            player.releaseDelayedActionReplacements();
+        UUID playedCardId = optionalId(Attributes.PLAYED_FROM_HAND_CARD).orElse(null);
+        if (controller() instanceof PlayerView player) {
+            boolean hadDelayed = false;
+            if (optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)
+                    && definition().delayedReplacementUntil() != null) {
+                player.removeDelayedReplacement(definition().delayedReplacementUntil(), playedCardId);
+                hadDelayed = true;
+            }
+            if (optionalBoolean(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, false)) {
+                player.removeDelayedActionReplacement(playedCardId);
+                hadDelayed = true;
+            }
+            if (optionalBoolean(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, false)) {
+                player.removeDelayedCombatReplacement(playedCardId);
+                hadDelayed = true;
+            }
+            if (!hadDelayed && playedCardId != null) {
+                player.removePendingDrawContextForCard(playedCardId);
+            }
         }
         optionalId(Attributes.ACTION_LOG_ID).ifPresent(logId -> {
             if (game().view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)

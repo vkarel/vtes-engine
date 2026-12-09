@@ -81,6 +81,18 @@ public final class StandardGameActions {
     public static final String DRAW_CARD = "standard_draw_card";
 
     /**
+     * Internal game action identifier for choosing among multiple applicable draw
+     * replacement effects (or declining optional replacements to draw normally).
+     */
+    public static final String CHOOSE_DRAW_REPLACEMENT = "choose_draw_replacement";
+
+    /**
+     * Canonical option token inside {@link #CHOOSE_DRAW_REPLACEMENT} representing a
+     * standard library draw when declining all optional draw replacements.
+     */
+    public static final String STANDARD_DRAW_OPTION = "STANDARD_DRAW";
+
+    /**
      * Standard game action identifier for discarding a card from hand to the ash
      * heap.
      */
@@ -1002,6 +1014,28 @@ public final class StandardGameActions {
     /** Delegates to {@link StandardMinionLifecycleActions#drawCard}. */
     public static GameActionDefinition drawCard() {
         return StandardMinionLifecycleActions.drawCard();
+    }
+
+    /**
+     * Creates the internal prompt definition allowing a player to choose between
+     * multiple applicable draw replacement effects (or standard library draw).
+     *
+     * @return the {@link GameActionDefinition} for choosing a draw replacement
+     */
+    public static GameActionDefinition chooseDrawReplacement() {
+        return StandardMinionLifecycleActions.chooseDrawReplacement();
+    }
+
+    /**
+     * Marks the currently executing optional draw replacement action as declined by
+     * {@code player} so the draw replacement pipeline resumes with any remaining
+     * replacement candidates or falls back to standard library draw.
+     *
+     * @param player     the drawing Methuselah, must not be null
+     * @param actionView the currently executing replacement draw action, must not be null
+     */
+    public static void declineCurrentDrawReplacement(PlayerView player, GameActionView actionView) {
+        StandardMinionLifecycleActions.declineCurrentDrawReplacement(player, actionView);
     }
 
     /** Delegates to {@link StandardMinionLifecycleActions#handCardArgumentValidator}. */
@@ -3096,6 +3130,7 @@ public final class StandardGameActions {
         Objects.requireNonNull(cards, "Cards is null");
         List<GameActionDefinition> definitions = new ArrayList<>(List.of(
                 drawCard(),
+                chooseDrawReplacement(),
                 discardCard(),
                 influenceTo(),
                 influenceFrom(),

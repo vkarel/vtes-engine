@@ -165,7 +165,7 @@ class TwoPlayerEquipmentAndRetainersTest {
         assertThat(tarotView.attachedViews()).hasSize(2);
         assertThat(t.alice().library()).hasSize(1);
 
-        // Unlock phase: store 1 more card
+        // Unlock phase: store 1 more card (lib3)
         t.game().view().set(Attributes.PHASE, Phase.UNLOCK);
         t.game().view().set(Attributes.GAME_WINDOW, GameWindow.UNLOCK_PHASE);
         t.game().view().set(Attributes.ROUND, 2);
@@ -176,11 +176,11 @@ class TwoPlayerEquipmentAndRetainersTest {
         assertThat(tarotView.attachedViews()).hasSize(3);
         assertThat(t.alice().library()).isEmpty();
 
-        // Draw one stored card into hand
-        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .actionId("101767:draw").subjectId(t.alice().id()).providerId(tarotE.id()).build());
+        // Trigger a library draw via the draw replacement pipeline -> choose stored lib1 instead of library
+        net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(t.game(), t.alice().id());
         t.game().handleAllEvents();
+        assertThat(t.game().view().currentGameAction()).isPresent();
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id()).isEqualTo("101767:draw");
         t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .argumentName(Attributes.TARGET_CARD).value(lib1.id().toString()).build());

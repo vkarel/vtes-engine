@@ -929,4 +929,28 @@ public interface Attributes {
     String REGINA_LOCATION_DISCOUNT = "reginaLocationDiscount";
     /** Optional UUID of the Methuselah just bled by {@code Richard de Worde} ({@code 201649}). */
     String RICHARD_BLEED_TARGET_PLAYER = "richardBleedTargetPlayer";
+    /** Semicolon-delimited FIFO queue of pending {@link net.vekn.vtes.effects.DrawContext} entries on {@code PlayerView}. */
+    String PENDING_DRAW_CONTEXTS = "pendingDrawContexts";
+    /** Semicolon-delimited tagged delayed {@link net.vekn.vtes.effects.DrawContext} entries ({@code bucket=encoded}) on {@code PlayerView}. */
+    String DELAYED_DRAW_CONTEXTS = "delayedDrawContexts";
+    /** Currently active encoded {@link net.vekn.vtes.effects.DrawContext} being resolved by the draw replacement pipeline on {@code PlayerView}. */
+    String ACTIVE_DRAW_CONTEXT = "activeDrawContext";
+    /** Integer count of explicit library draws queued via the draw replacement pipeline on {@code PlayerView}. */
+    String PENDING_DIRECT_DRAWS = "pendingDirectDraws";
+    /** Semicolon-delimited replacement keys declined by the player for the currently active draw on {@code PlayerView}. */
+    String DECLINED_DRAW_REPLACEMENTS = "declinedDrawReplacements";
+    /** Encoded selectable replacement choices ({@code value=label;;...}) on {@code PlayerView} for {@code CHOOSE_DRAW_REPLACEMENT}. */
+    String PENDING_DRAW_REPLACEMENT_OPTIONS = "pendingDrawReplacementOptions";
+    /** Encoded replacement choice selected by the player from {@code CHOOSE_DRAW_REPLACEMENT} on {@code PlayerView}. */
+    String CHOSEN_DRAW_REPLACEMENT = "chosenDrawReplacement";
+    /** Boolean flag on {@code GameActionView} indicating the player declined an optional draw replacement so the draw should continue to remaining candidates. */
+    String DRAW_REPLACEMENT_DECLINED = "drawReplacementDeclined";
+    /** Boolean flag on {@code GameActionView} tracking whether a delayed action replacement was added on init. */
+    String DELAYED_ACTION_REPLACEMENT_ADDED = "delayedActionReplacementAdded";
+    /** Boolean flag on {@code GameActionView} tracking whether a delayed combat replacement was added on init. */
+    String DELAYED_COMBAT_REPLACEMENT_ADDED = "delayedCombatReplacementAdded";
+    /** Comma-separated player UUIDs on {@code CombatView} with active superior {@code Infernal Pursuit} ({@code 100980}) extra-draw-on-replace triggers. */
+    String INFERNAL_PURSUIT_PLAYERS = "infernalPursuitPlayers";
+    /** Boolean flag on a permanent or vampire ({@code Learjet}, {@code Count Vladimir Rustovitch}, {@code Duality}) enabling an optional post-replace extra draw (with discard down afterward). */
+    String EXTRA_DRAW_AFTER_REPLACE_READY = "extraDrawAfterReplaceReady";
 }

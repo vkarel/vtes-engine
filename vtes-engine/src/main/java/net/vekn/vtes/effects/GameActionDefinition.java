@@ -2,10 +2,12 @@ package net.vekn.vtes.effects;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.enums.DrawActionRole;
+import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.views.GameActionView;
@@ -146,6 +148,38 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Returns whether a {@link DrawActionRole#REPLACEMENT} action is mandatory ({@code true})
+     * or optional ({@code false}). Mandatory replacements take precedence over optional ones
+     * and execute without offering standard library draw as an alternative.
+     *
+     * @return {@code true} if mandatory (default), {@code false} if optional
+     */
+    default boolean drawReplacementMandatory() {
+        return true;
+    }
+
+    /**
+     * Returns whether a single optional {@link DrawActionRole#REPLACEMENT} action natively allows
+     * declining inside its own argument prompt (for example, choosing 0 cards from a cache) so
+     * the pipeline can open it directly without an extra choice step when it is the sole option.
+     *
+     * @return {@code true} if the action handles decline via its own argument prompt
+     */
+    default boolean drawReplacementSelfDeclinable() {
+        return false;
+    }
+
+    /**
+     * Returns the set of {@link DrawCause} values intercepted by this draw action.
+     * Defaults to {@link DrawCause#DEFAULT_REPLACEMENT_CAUSES} for replacement draws.
+     *
+     * @return non-null immutable set of applicable {@link DrawCause} values
+     */
+    default Set<DrawCause> drawCauses() {
+        return DrawCause.DEFAULT_REPLACEMENT_CAUSES;
+    }
+
+    /**
      * Optional turn phase until which hand replacement is delayed when a card using this
      * definition is played from hand ({@code null} means immediate standard replacement).
      *
@@ -162,6 +196,16 @@ public interface GameActionDefinition {
      * @return {@code true} when replacement is delayed until after the action
      */
     default boolean delayReplacementAfterAction() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if hand replacement for a card played with this definition is delayed
+     * until after the current combat ends (e.g. {@code Roll}, {@code Fake Out}).
+     *
+     * @return {@code true} when replacement is delayed until after combat
+     */
+    default boolean delayReplacementAfterCombat() {
         return false;
     }
 

@@ -197,6 +197,81 @@ public final class StandardMinionLifecycleActions {
     }
 
     /**
+     * Creates the internal prompt definition allowing a player to select among multiple
+     * applicable draw replacement effects (or choose standard library draw for optional
+     * replacements).
+     *
+     * @return the {@link GameActionDefinition} for choosing a draw replacement
+     */
+    public static GameActionDefinition chooseDrawReplacement() {
+        return GameActionDefinitionBuilder.create(CHOOSE_DRAW_REPLACEMENT)
+                .name("Choose Draw Replacement")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> subject instanceof PlayerView player
+                        && player.optionalString(Attributes.PENDING_DRAW_REPLACEMENT_OPTIONS)
+                                .filter(raw -> !raw.isBlank())
+                                .isPresent())
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .options(av -> {
+                            if (!(av.controller() instanceof PlayerView player)) {
+                                return List.of();
+                            }
+                            String raw = player.optionalString(Attributes.PENDING_DRAW_REPLACEMENT_OPTIONS)
+                                    .orElse("");
+                            if (raw.isBlank()) {
+                                return List.of();
+                            }
+                            List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
+                            for (String entry : raw.split(";;")) {
+                                String[] parts = entry.split("=", 2);
+                                if (parts.length == 2 && !parts[0].isBlank()) {
+                                    items.add(new ArgumentPromptSpec.OptionItem(parts[0], parts[1]));
+                                }
+                            }
+                            return items;
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    PlayerView player = actionView.controller().as(PlayerView.class);
+                    String chosen = actionView.mandatoryString(Attributes.OPTION);
+                    player.set(Attributes.PENDING_DRAW_REPLACEMENT_OPTIONS, (String) null);
+                    player.set(Attributes.CHOSEN_DRAW_REPLACEMENT, chosen);
+                })
+                .build();
+    }
+
+    /**
+     * Marks the currently executing optional draw replacement action as declined so the
+     * pipeline preserves the active {@link DrawContext} and evaluates any remaining
+     * replacement candidates or falls back to standard library draw.
+     *
+     * @param player     the drawing Methuselah, must not be null
+     * @param actionView the currently executing replacement draw action, must not be null
+     */
+    public static void declineCurrentDrawReplacement(PlayerView player, GameActionView actionView) {
+        Objects.requireNonNull(player, "Player is null");
+        Objects.requireNonNull(actionView, "ActionView is null");
+        UUID providerId = actionView.optionalId(Attributes.PROVIDER).orElse(null);
+        String key = formatDrawReplacementKey(actionView.definition().id(), providerId);
+        player.addDeclinedDrawReplacement(key);
+        actionView.set(Attributes.DRAW_REPLACEMENT_DECLINED, true);
+    }
+
+    /**
+     * Builds the canonical replacement key for a draw replacement action and optional provider.
+     *
+     * @param actionId   game action definition identifier, must not be null
+     * @param providerId optional provider entity UUID
+     * @return canonical replacement key
+     */
+    public static String formatDrawReplacementKey(String actionId, UUID providerId) {
+        Objects.requireNonNull(actionId, "ActionId is null");
+        return providerId != null ? actionId + "@" + providerId : actionId;
+    }
+
+    /**
      * Returns a reusable argument validator requiring a non-blank UUID referencing
      * a {@link EntityType#CARD} controlled by the acting player in
      * {@link Region#HAND}.
@@ -254,16 +329,18 @@ public final class StandardMinionLifecycleActions {
                         player.set(Attributes.DISCARD_ACTIONS, player.discardActions() - 1);
                     }
                     UUID cardId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                    View discardedView = game.getView(cardId);
+                    String discardedDefId = discardedView.optionalString(Attributes.CARD_ID).orElse(null);
                     int pblaUses = player.optionalInteger(Attributes.POWERBASE_LA_DISCARD_USES, 0);
                     if (pblaUses > 0) {
                         player.set(Attributes.POWERBASE_LA_DISCARD_USES, pblaUses - 1);
-                        View discarded = game.getView(cardId);
-                        if (isAnarchCard(discarded)) {
+                        if (isAnarchCard(discardedView)) {
                             player.set(Attributes.POWERBASE_LA_UNLOCK_PENDING,
                                     player.optionalInteger(Attributes.POWERBASE_LA_UNLOCK_PENDING, 0) + 1);
                         }
                     }
                     player.discardCard(cardId);
+                    player.enqueueDrawContext(DrawContext.discardReplacement(cardId, discardedDefId));
                     GameEventHandler.enqueueDrawToHandSize(game, player.id());
                 })
                 .build();

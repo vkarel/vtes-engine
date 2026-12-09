@@ -683,7 +683,20 @@ public final class VampireSpecialRules {
      * @param drawn  the newly drawn replacement card view
      */
     public static void onCardReplaced(Game game, PlayerView player, CardView drawn) {
-        VampireLifecycleRules.onCardReplaced(game, player, drawn);
+        VampireLifecycleRules.onCardReplaced(game, player, drawn, DrawContext.handSizeRefill());
+    }
+
+    /**
+     * Fires vampire hooks immediately after {@code player} draws or replaces a card, carrying
+     * the completed {@link DrawContext} (cause, replaced card, and playing minion).
+     *
+     * @param game    current game instance
+     * @param player  Methuselah who just drew a card
+     * @param drawn   the newly drawn card view
+     * @param context draw context describing why the draw occurred, may be null
+     */
+    public static void onCardReplaced(Game game, PlayerView player, CardView drawn, DrawContext context) {
+        VampireLifecycleRules.onCardReplaced(game, player, drawn, context);
     }
 
     /**

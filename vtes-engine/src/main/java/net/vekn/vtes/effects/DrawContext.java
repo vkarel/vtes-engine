@@ -1,0 +1,154 @@
+package net.vekn.vtes.effects;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import net.vekn.vtes.enums.DrawCause;
+
+/**
+ * Serializable metadata describing a single pending or in-progress library draw or card replacement.
+ * Persisted compactly inside {@link net.vekn.vtes.views.PlayerView} attributes so replacement
+ * predicates and post-draw triggers know why the draw occurred and which card/minion initiated it.
+ *
+ * @param cause           reason the draw is occurring, must not be null
+ * @param sourceCardId    optional entity UUID of the played or discarded card being replaced
+ * @param sourceCardDefId optional KRCG card definition ID of the card being replaced
+ * @param playingMinionId optional entity UUID of the minion that played the card being replaced
+ */
+public record DrawContext(
+        DrawCause cause,
+        UUID sourceCardId,
+        String sourceCardDefId,
+        UUID playingMinionId) {
+
+    /**
+     * Validates non-null {@link DrawCause}.
+     */
+    public DrawContext {
+        Objects.requireNonNull(cause, "DrawCause is null");
+    }
+
+    /**
+     * Creates a context for replacing a card played from hand.
+     *
+     * @param sourceCardId    entity UUID of the played card, may be null
+     * @param sourceCardDefId KRCG definition ID of the played card, may be null
+     * @param playingMinionId entity UUID of the acting/playing minion, may be null
+     * @return a new {@link DrawCause#CARD_PLAY_REPLACEMENT} context
+     */
+    public static DrawContext cardPlayReplacement(UUID sourceCardId, String sourceCardDefId, UUID playingMinionId) {
+        return new DrawContext(DrawCause.CARD_PLAY_REPLACEMENT, sourceCardId, sourceCardDefId, playingMinionId);
+    }
+
+    /**
+     * Creates a context for replacing a card discarded from hand.
+     *
+     * @param sourceCardId    entity UUID of the discarded card, may be null
+     * @param sourceCardDefId KRCG definition ID of the discarded card, may be null
+     * @return a new {@link DrawCause#DISCARD_REPLACEMENT} context
+     */
+    public static DrawContext discardReplacement(UUID sourceCardId, String sourceCardDefId) {
+        return new DrawContext(DrawCause.DISCARD_REPLACEMENT, sourceCardId, sourceCardDefId, null);
+    }
+
+    /**
+     * Creates a context for a generic hand-size refill draw.
+     *
+     * @return a new {@link DrawCause#HAND_SIZE_REFILL} context
+     */
+    public static DrawContext handSizeRefill() {
+        return new DrawContext(DrawCause.HAND_SIZE_REFILL, null, null, null);
+    }
+
+    /**
+     * Creates a context for an explicit library draw outside hand-size replacement.
+     *
+     * @return a new {@link DrawCause#DIRECT_LIBRARY_DRAW} context
+     */
+    public static DrawContext directLibraryDraw() {
+        return new DrawContext(DrawCause.DIRECT_LIBRARY_DRAW, null, null, null);
+    }
+
+    /**
+     * Returns whether this draw is a card replacement (as opposed to a direct library draw).
+     *
+     * @return {@code true} if {@link #cause()} is not {@link DrawCause#DIRECT_LIBRARY_DRAW}
+     */
+    public boolean isReplacement() {
+        return cause != DrawCause.DIRECT_LIBRARY_DRAW;
+    }
+
+    /**
+     * Encodes this context into a compact, serialization-safe string token.
+     *
+     * @return encoded token
+     */
+    public String encode() {
+        String cardIdStr = sourceCardId != null ? sourceCardId.toString() : "";
+        String defIdStr = sourceCardDefId != null ? sourceCardDefId.replace("|", "").replace(";", "") : "";
+        String minionIdStr = playingMinionId != null ? playingMinionId.toString() : "";
+        return cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr;
+    }
+
+    /**
+     * Decodes a single {@link DrawContext} from its encoded representation.
+     *
+     * @param raw encoded string token, may be null or blank
+     * @return decoded {@link DrawContext}, or empty if blank or malformed
+     */
+    public static Optional<DrawContext> decode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        String[] parts = raw.split("\\|", -1);
+        if (parts.length < 1 || parts[0].isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            DrawCause parsedCause = DrawCause.valueOf(parts[0].trim());
+            UUID cardId = parts.length > 1 && !parts[1].isBlank() ? UUID.fromString(parts[1].trim()) : null;
+            String defId = parts.length > 2 && !parts[2].isBlank() ? parts[2].trim() : null;
+            UUID minionId = parts.length > 3 && !parts[3].isBlank() ? UUID.fromString(parts[3].trim()) : null;
+            return Optional.of(new DrawContext(parsedCause, cardId, defId, minionId));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Encodes an ordered list of {@link DrawContext} items into a semicolon-delimited string.
+     *
+     * @param contexts contexts to encode, may be null or empty
+     * @return encoded string, or {@code null} if empty
+     */
+    public static String encodeList(List<DrawContext> contexts) {
+        if (contexts == null || contexts.isEmpty()) {
+            return null;
+        }
+        return contexts.stream()
+                .filter(Objects::nonNull)
+                .map(DrawContext::encode)
+                .collect(Collectors.joining(";"));
+    }
+
+    /**
+     * Decodes a semicolon-delimited list of {@link DrawContext} items.
+     *
+     * @param raw encoded string, may be null or blank
+     * @return mutable list of decoded contexts in FIFO order
+     */
+    public static List<DrawContext> decodeList(String raw) {
+        List<DrawContext> result = new ArrayList<>();
+        if (raw == null || raw.isBlank()) {
+            return result;
+        }
+        for (String entry : raw.split(";")) {
+            decode(entry).ifPresent(result::add);
+        }
+        return result;
+    }
+}
