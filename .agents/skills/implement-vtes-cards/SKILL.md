@@ -31,7 +31,7 @@ free of boilerplate.
    - Keep each change to **≤ 10 files**. Split larger decks into focused batches.
    - Present the affected cards and files for confirmation before editing.
 3. **Implement using existing engine primitives** (see Section 2 Cookbook & Section 3 GameLog Contract):
-   - Edit the target `StandardCards*.java` files (`vtes-engine/src/main/java/net/vekn/vtes/cards/`).
+   - Edit the target alphabetical shard in `vtes-engine/src/main/java/net/vekn/vtes/cards/crypt/CryptCards*.java` (Vampires & Imbued) or `vtes-engine/src/main/java/net/vekn/vtes/cards/library/LibraryCards*.java` (Library cards, sorted ignoring leading `"The "`).
    - Put reusable multi-card helpers in the matching domain helper class under `vtes-engine/src/main/java/net/vekn/vtes/effects/` (`ArchetypeMasterActions`, `MasterLocationActions`, `PoliticalReferendumActions`, `CombatContinuationActions`, `MinionActionResolvers`, `ActionModifierReactionHelpers`, or `StandardGameActions` facade — with Javadoc on all public methods/constants).
    - Keep all mutable state 100% serializable in `Entity` attributes (IDs/primitives only — never store `View`/`Card` references). Use `View`'s built-in scoped usage trackers (`isUsedThisTurn`, `isUsedInRound`, `isUsedInAction`, `isUsedInCombat`, `isUsedInCombatRound`) instead of adding single-card `Attributes.*_USED_*` constants.
    - Ensure every player-visible game action, dependent/follow-up prompt, and triggered effect produces an accurate `ActionLogView` entry nested under its parent/master entry with all key targets, deltas, and outcomes (see Section 3).
@@ -159,11 +159,11 @@ CardBuilder.create("101171")
 
 ### Combat Cards: Strikes, Maneuvers, Presses
 - Close-range hand strike with Fortitude-unpreventable + opposing weapon suppression:
-  `StrikeDefinition.handStrikeBonus(id, bonusDamage, DamageType.NORMAL, false, false, true)` + `.onAttach(StandardCardsCombat::suppressOpposingWeaponDamage)` (see `Blood Fury` `100201`, `Blood Rage` `100208`).
+  `StrikeDefinition.handStrikeBonus(id, bonusDamage, DamageType.NORMAL, false, false, true)` + `.onAttach(LibraryCombatHelpers::suppressOpposingWeaponDamage)` (see `Blood Fury` `100201`, `Blood Rage` `100208`).
 - Dual maneuver + optional press in the same round:
   Set `.duration(CombatEffectDuration.ROUND)` and `.initialUses(-1)` with both `maneuverGrant` (`SINGLE_USE`) and `pressGrant` (`SINGLE_USE`) (see `Flash` `100744`).
 - Limited additional strike:
-  `StandardCardsCombat.limitedAdditionalStrikeEffect()` + `canGainLimitedAdditionalStrike()`.
+  `LibraryCombatHelpers.limitedAdditionalStrikeEffect()` + `canGainLimitedAdditionalStrike()`.
 
 ### Follow-Up Decision Prompts (Resolution-Time Choices)
 1. Define a constant ID in `StandardGameActions` (e.g. `RUTORS_HAND_DECISION = "101664:decision"`).

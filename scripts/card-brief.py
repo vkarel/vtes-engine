@@ -118,7 +118,7 @@ PRIMITIVE_HINTS: list[tuple[str, str]] = [
     (r"\bmaneuver\b", "ManeuverGrant.builder(...).direction(CombatRangeDirection.*).usage(CombatGrantUsage.*)"),
     (r"\bpress\b", "PressGrant.builder(...).direction(PressDirection.*).usage(CombatGrantUsage.*)"),
     (r"strike:\s*combat ends", "StrikeKind.COMBAT_ENDS / CombatEffectDefinition.forbidsStrike(...) (see Hunter's Mark 102228)"),
-    (r"\badditional strike\b", "StandardCardsCombat.limitedAdditionalStrikeEffect() / CombatView.addLimitedAdditionalStrike"),
+    (r"\badditional strike\b", "LibraryCombatHelpers.limitedAdditionalStrikeEffect() / CombatView.addLimitedAdditionalStrike"),
     (r"\bprevent\b.*\bdamage\b|\bdamage\b.*\bprevent", "CombatEffectDefinition.damagePrevention(...) / CombatStep.DAMAGE_RESOLUTION"),
     (r"\baggravated\b", "DamageType.AGGRAVATED (combat) or StandardGameActions.applyNonCombatAggravatedDamage (non-combat)"),
     (r"\bweapon\b", "WeaponDefinition.builder(...) + StrikeDefinition.fixedDamage / handStrikeBonus"),
@@ -131,7 +131,7 @@ PRIMITIVE_HINTS: list[tuple[str, str]] = [
     (r"\b\+?\d+\s+stealth\b", "ActionEffectDefinition.modifier().delta(Attributes.STEALTH, N, ...) or ActionDefinition.baseStealth(N)"),
     (r"\b\+?\d+\s+bleed\b", "ActionEffectDefinition.modifier().delta(Attributes.BLEED_AMOUNT, N, ...) (note: use .use() for multi-copy in-play masters)"),
     (r"\b\+?\d+\s+strength\b", "CardBuilder.attributeEffect(Attributes.STRENGTH, N) or CombatEffectDefinition strength delta"),
-    (r"\breferendum\b|\bvotes?\b|\bballots?\b", "ReferendumDefinition.builder(...) + ReferendumView (see StandardCardsPoliticalActions.java)"),
+    (r"\breferendum\b|\bvotes?\b|\bballots?\b", "ReferendumDefinition.builder(...) + ReferendumView"),
     (r"\bcancel\b.*\bas\b.*\bplayed\b", "GameWindow.CANCEL_WINDOW + hasPriority() + actionView.cancelParent()"),
     (r"\bminion you control\b|\bvampire you control\b", "EntityChoiceArgument on Attributes.TARGET_MINION filtering controllerId"),
     (r"\bburn option\b", "CardBuilder.burnOption()"),
@@ -224,13 +224,17 @@ def _load_vanilla_crypt_ids() -> set[str]:
 
 
 def parse_java_cards() -> dict[str, dict[str, Any]]:
-    """Parse all StandardCards*.java files to locate each card's file, line, snippet, and status."""
+    """Parse all CryptCards*.java and LibraryCards*.java shards to locate each card's file, line, snippet, and status."""
     partial_doc_ids = _load_partial_allies_from_docs()
     vanilla_crypt_ids = _load_vanilla_crypt_ids()
     cards: dict[str, dict[str, Any]] = {}
-    pattern = re.compile(r'add\(cards,\s*(?:CardBuilder\.create|[A-Z]\w*Factories\.\w+)\(\s*"(\d+)"')
+    pattern = re.compile(r'add\(cards,\s*(?:CardBuilder\.create|feeStakeCard|[A-Z]\w*Factories\.\w+)\(\s*"(\d+)"')
 
-    for path in sorted(glob.glob(str(CARDS_DIR / "StandardCards*.java"))):
+    shard_paths = sorted(
+        glob.glob(str(CARDS_DIR / "crypt" / "CryptCards*.java"))
+        + glob.glob(str(CARDS_DIR / "library" / "LibraryCards*.java"))
+    )
+    for path in shard_paths:
         p = Path(path)
         rel = str(p.relative_to(REPO_ROOT))
         fname = p.name
@@ -242,7 +246,7 @@ def parse_java_cards() -> dict[str, dict[str, Any]]:
             end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
             snippet = _trim_statement(text[start:end])
             line_no = text.count("\n", 0, start) + 1
-            is_crypt = "Vampires" in fname or "Imbued" in fname
+            is_crypt = p.parent.name == "crypt"
             name_m = re.search(r'\.name\("((?:\\.|[^"\\])*)"\)', snippet)
             java_name = bytes(name_m.group(1), "utf-8").decode("unicode_escape") if name_m else cid
             type_m = re.search(r'\.type\("([^"]+)"\)', snippet)
@@ -334,7 +338,7 @@ def _classify_card(
         if cid in vanilla_crypt_ids:
             return "Crypt (Vanilla)"
         return "Crypt (Base Only)"
-    if cid in partial_doc_ids and fname.startswith("StandardCardsAlliesAndRetainers"):
+    if cid in partial_doc_ids and not is_crypt:
         # If bespoke providedGameAction/trigger/combatEffect/Factories was added later, consider it Finished
         if (
             ".providedGameAction(" in snippet

@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.Region;
@@ -49,17 +50,17 @@ class VampireWave11HTest {
 
         // Arm Agaitas so next replacement draw comes face-up from prey's library
         t.playAction(t.alice(), "200019:arm_prey_library_draw", t.alice(), agaitas);
-        assertThat(agaitas.optionalBoolean(StandardCardsVampiresGroup2Part1.AGAITAS_PREY_DRAW_ARMED, false)).isTrue();
+        assertThat(agaitas.optionalBoolean(CryptCardHelpers.AGAITAS_PREY_DRAW_ARMED, false)).isTrue();
 
         // Playing Blood Doll triggers replacement draw -> draws bobPreyLib face-up into Alice's hand
         t.playMaster(t.alice(), playedMaster, CardTestHarness.Arg.of(Attributes.TARGET_MINION, agaitas));
         assertThat(bobPreyLib.region()).isEqualTo(Region.HAND);
         assertThat(bobPreyLib.controllerId()).isEqualTo(t.alice().id());
         assertThat(bobPreyLib.ownerId()).isEqualTo(t.bob().id());
-        assertThat(bobPreyLib.optionalBoolean(StandardCardsVampiresGroup2Part1.AGAITAS_FACE_UP, false)).isTrue();
+        assertThat(bobPreyLib.optionalBoolean(CryptCardHelpers.AGAITAS_FACE_UP, false)).isTrue();
         assertThat(t.alice().hand()).anyMatch(c -> c.id().equals(bobPreyLib.id()));
         assertThat(aliceOwnLib.region()).isEqualTo(Region.LIBRARY);
-        assertThat(agaitas.optionalBoolean(StandardCardsVampiresGroup2Part1.AGAITAS_PREY_DRAW_ARMED, false)).isFalse();
+        assertThat(agaitas.optionalBoolean(CryptCardHelpers.AGAITAS_PREY_DRAW_ARMED, false)).isFalse();
 
         // When not armed, next card played draws normally from Alice's own library
         CardView secondMaster = t.alice().hand().stream()

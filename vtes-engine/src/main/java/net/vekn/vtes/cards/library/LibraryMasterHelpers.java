@@ -1,4 +1,8 @@
-package net.vekn.vtes.cards;
+package net.vekn.vtes.cards.library;
+
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardRequirements;
 
 import java.util.List;
 import java.util.Map;
@@ -13,9 +17,9 @@ import static net.vekn.vtes.cards.CardRequirements.*;
 /**
  * Registry helper for standard Master library cards.
  */
-final class StandardCardsMasters {
+final class LibraryMasterHelpers {
 
-        private StandardCardsMasters() {
+        private LibraryMasterHelpers() {
         }
 
         static int smilingJackPaidThisTurn(View provider) {

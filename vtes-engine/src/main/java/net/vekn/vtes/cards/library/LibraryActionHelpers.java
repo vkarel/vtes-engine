@@ -1,4 +1,8 @@
-package net.vekn.vtes.cards;
+package net.vekn.vtes.cards.library;
+
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardRequirements;
 
 import java.util.List;
 import java.util.Map;
@@ -17,9 +21,9 @@ import static net.vekn.vtes.cards.CardRequirements.*;
 /**
  * Registry helper for standard Action library cards.
  */
-final class StandardCardsActions {
+final class LibraryActionHelpers {
 
-        private StandardCardsActions() {
+        private LibraryActionHelpers() {
         }
 
         static boolean hasEquippableLibraryEquipment(net.vekn.vtes.Game game,
