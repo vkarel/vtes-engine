@@ -35,6 +35,7 @@ import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -85,7 +86,7 @@ public final class VampireWave13AFactories {
     public static final String AMENOPHOBIS_SER_DRAW_COUNT = "amenophobisSerDrawCount";
 
     /** UUID attribute on {@code Cagliostro} ({@code 200231}) recording the blocking minion for post-combat corruption counter. */
-    public static final String CAGLIOSTRO_BLOCKER_ID = "cagliostroBlockerId";
+    public static final String CAGLIOSTRO_BLOCKER_ID = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("cagliostroBlockerId");
 
     private VampireWave13AFactories() {
     }

@@ -26,6 +26,7 @@ import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -73,7 +74,7 @@ public final class VampireWave9FFactories {
     public static final String EPHRAIM_STASHED_CARD = "ephraimStashedCard";
 
     /** Serialized vampire attribute storing the opposing minion UUID eligible for Lorenzo Detuono's steal. */
-    public static final String LORENZO_STEAL_TARGET = "lorenzoStealTarget";
+    public static final String LORENZO_STEAL_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("lorenzoStealTarget");
 
     /** Serialized vampire attribute storing the vote value of a titled vampire recently burned by Monty Coven. */
     public static final String MONTY_PENDING_TITLE_VOTES = "montyPendingTitleVotes";

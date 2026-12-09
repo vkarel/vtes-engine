@@ -18,6 +18,7 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
@@ -354,6 +355,167 @@ class StandardCardsTest {
         // Multi-clan master requires both clans controlled
         gameView.setPhase(Phase.MASTER);
         assertThat(cardActionDefs.byId("102018").isUsable(game, alice)).isFalse();
+    }
+
+    @Test
+    void shouldMarkExactGrappleAndAimKeywordCards() {
+        List<String> grappleIds = standardCards.all().stream()
+                .filter(Card::isGrapple)
+                .map(Card::id)
+                .toList();
+        assertThat(grappleIds).containsExactlyInAnyOrder(
+                "102373", // Chave de Braço
+                "100850", // Grasp of the Python
+                "100959", // Immortal Grapple
+                "101209", // Mighty Grapple
+                "101771"  // Shoulder Drop
+        );
+
+        List<String> aimIds = standardCards.all().stream()
+                .filter(Card::isAim)
+                .map(Card::id)
+                .toList();
+        assertThat(aimIds).containsExactlyInAnyOrder(
+                "101938", // Target Hand
+                "101939", // Target Head
+                "101940", // Target Leg
+                "101941", // Target Retainer
+                "101942"  // Target Vitals
+        );
+    }
+
+    @Test
+    void shouldMatchSubtypesCaseInsensitivelyAndAcrossCommaSeparatedLists() {
+        Card multi = CardBuilder.create("sub-multi")
+                .name("Test Multi Subtype")
+                .type("Master")
+                .subtype("Unique, Contract, Location")
+                .build();
+        Card none = CardBuilder.create("sub-none")
+                .name("Test No Subtype")
+                .type("Master")
+                .build();
+
+        assertThat(multi.hasSubtype("Contract")).isTrue();
+        assertThat(multi.hasSubtype("contract")).isTrue();
+        assertThat(multi.hasSubtype("  LOCATION  ")).isTrue();
+        assertThat(multi.hasSubtype("Unique")).isTrue();
+        assertThat(multi.hasSubtype("Animal")).isFalse();
+        assertThat(multi.hasSubtype("")).isFalse();
+        assertThat(multi.hasSubtype(null)).isFalse();
+        assertThat(none.hasSubtype("Contract")).isFalse();
+    }
+
+    @Test
+    void shouldMarkExactSubtypesCirclesContractsAndLibraryPaths() {
+        List<String> animalRetainerIds = standardCards.all().stream()
+                .filter(c -> "Retainer".equals(c.get(Card.TYPE)) && c.hasSubtype("Animal"))
+                .map(Card::id)
+                .toList();
+        assertThat(animalRetainerIds).containsExactlyInAnyOrder(
+                "100568", "102317", "100593", "100626", "102249", "100956", "101017",
+                "101254", "101340", "101545", "101550", "101914", "102191");
+
+        List<String> wraithIds = standardCards.all().stream()
+                .filter(c -> c.hasSubtype("Wraith"))
+                .map(Card::id)
+                .toList();
+        assertThat(wraithIds).containsExactlyInAnyOrder(
+                "100044", "100254", "100331", "100634", "100719", "102322", "100823",
+                "100832", "102327", "101182", "102386", "101264", "101419", "101519",
+                "102292", "102296", "101853", "102053", "102107");
+
+        List<String> mageIds = standardCards.all().stream()
+                .filter(c -> c.hasSubtype("Mage"))
+                .map(Card::id)
+                .toList();
+        assertThat(mageIds).containsExactlyInAnyOrder(
+                "101194", "101272", "101329", "101337", "101750",
+                "101930", "101937", "101963", "102103");
+
+        List<String> zombieIds = standardCards.all().stream()
+                .filter(c -> c.hasSubtype("Zombie"))
+                .map(Card::id)
+                .toList();
+        assertThat(zombieIds).containsExactlyInAnyOrder(
+                "102286", "102293", "102324", "102326",
+                "101563", "102304", "101751", "102210");
+
+        List<String> contractIds = standardCards.all().stream()
+                .filter(c -> c.hasSubtype("Contract"))
+                .map(Card::id)
+                .toList();
+        assertThat(contractIds).containsExactlyInAnyOrder(
+                "100355", "100420", "100546", "100880", "100884", "101487");
+
+        assertThat(standardCards.all().stream().filter(c -> c.hasSubtype("Chicago")).map(Card::id).toList())
+                .containsExactlyInAnyOrder("200170", "200697", "200814", "201359", "201378");
+        assertThat(standardCards.all().stream().filter(c -> c.hasSubtype("Kiev")).map(Card::id).toList())
+                .containsExactlyInAnyOrder("200319", "200497", "200799", "201105", "201459");
+        assertThat(standardCards.all().stream().filter(c -> c.hasSubtype("Budapest")).map(Card::id).toList())
+                .containsExactlyInAnyOrder("200021", "200370", "200487", "201453", "201508");
+        assertThat(standardCards.all().stream().filter(c -> c.hasSubtype("Torrance")).map(Card::id).toList())
+                .containsExactlyInAnyOrder("200628", "200652", "200755", "200936", "201389");
+        assertThat(standardCards.all().stream().filter(c -> c.hasSubtype("Mexico City")).map(Card::id).toList())
+                .containsExactlyInAnyOrder("200592", "200593");
+
+        List<Card> libraryPathCards = standardCards.all().stream()
+                .filter(c -> !c.isCrypt() && c.get(Card.PATH) != null)
+                .toList();
+        assertThat(libraryPathCards).hasSize(38);
+        assertThat(libraryPathCards.stream()
+                .filter(c -> "Death and the Soul".equals(c.get(Card.PATH)))
+                .map(Card::id)
+                .toList())
+                .containsExactlyInAnyOrder(
+                        "102311", "102313", "102314", "102322", "102324", "102325",
+                        "102326", "102327", "102332", "102335", "102381");
+    }
+
+    @Test
+    void shouldMarkExactAnarchRequiringBaronRequiringAndAnarchMakingLibraryCards() {
+        // Multi-sect helper behavior
+        Card dualSect = standardCards.byId("101567"); // Reckless Agitation (Independent or Anarch)
+        assertThat(dualSect.hasSect(Sect.INDEPENDENT)).isTrue();
+        assertThat(dualSect.hasSect(Sect.ANARCH)).isTrue();
+        assertThat(dualSect.hasSect(Sect.CAMARILLA)).isFalse();
+        assertThat(dualSect.hasSect(null)).isFalse();
+
+        // Exactly 91 library cards require an Anarch (82 requiring Anarch + 9 requiring Baron)
+        List<Card> requiringAnarch = standardCards.all().stream()
+                .filter(Card::requiresAnarch)
+                .toList();
+        assertThat(requiringAnarch).hasSize(91);
+        assertThat(requiringAnarch).noneMatch(Card::isCrypt);
+
+        // Verify the 4 Independent-or-Anarch cards are included
+        assertThat(requiringAnarch.stream().map(Card::id).toList())
+                .contains("100132", "100387", "100790", "101567");
+
+        // Verify all 9 Baron-requiring cards count as requiring an Anarch (per LSJ 20050128)
+        assertThat(requiringAnarch.stream().map(Card::id).toList())
+                .contains("102218", "100320", "102246", "100638", "101324",
+                        "102230", "101377", "101631", "101915");
+
+        // Exactly 5 library cards make a vampire Anarch (for Powerbase: Los Angeles)
+        List<String> makesAnarchIds = standardCards.all().stream()
+                .filter(Card::makesAnarch)
+                .map(Card::id)
+                .toList();
+        assertThat(makesAnarchIds).containsExactlyInAnyOrder(
+                "100057", // Anarch Secession
+                "100798", // Galaric's Legacy
+                "100840", // Go Anarch
+                "101704", // Seattle Committee
+                "102049"  // Twilight Camp
+        );
+
+        // Previous false positives and non-qualifying cards must NOT match
+        for (String nonQualifying : List.of("100051", "100054", "100807", "100229", "101575", "102196")) {
+            Card c = standardCards.byId(nonQualifying);
+            assertThat(c.requiresAnarch()).as("requiresAnarch for %s", nonQualifying).isFalse();
+            assertThat(c.makesAnarch()).as("makesAnarch for %s", nonQualifying).isFalse();
+        }
     }
 
     private record Fixture(

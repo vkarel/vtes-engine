@@ -2,7 +2,6 @@ package net.vekn.vtes.effects;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -16,6 +15,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -63,12 +63,7 @@ public final class VampireWave9EFactories {
     public static final String VERBRUCH_ENTER_SEEN = "verbruchEnterSeen";
 
     /** Serialized comma-separated UUID list of vampires who hunted this turn for {@code The Ankou}. */
-    public static final String ANKOU_HUNTED_TARGETS = "ankouHuntedTargets";
-
-    /** KRCG card IDs of grapple and aim combat cards (matching Sword of the Archangel). */
-    private static final Set<String> GRAPPLE_OR_AIM_CARD_IDS = Set.of(
-            "102373", "100850", "100959", "101209", "101771",
-            "101938", "101939", "101940", "101941", "101942");
+    public static final String ANKOU_HUNTED_TARGETS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("ankouHuntedTargets");
 
     private VampireWave9EFactories() {
     }
@@ -343,10 +338,10 @@ public final class VampireWave9EFactories {
                     if (!oppId.equals(pending.subjectId().orElse(null))) {
                         return false;
                     }
-                    String playedCardId = pending.provider()
-                            .flatMap(p -> p.optionalString(Attributes.CARD_ID))
-                            .orElse(null);
-                    return playedCardId != null && GRAPPLE_OR_AIM_CARD_IDS.contains(playedCardId);
+                    return pending.provider()
+                            .flatMap(View::optionalCard)
+                            .map(c -> c.isGrapple() || c.isAim())
+                            .orElse(false);
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(michaela -> {
                     StandardGameActions.payBlood(michaela, 1);

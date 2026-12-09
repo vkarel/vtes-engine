@@ -26,6 +26,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -64,7 +65,7 @@ import net.vekn.vtes.views.View;
 public final class VampireWave10FFactories {
 
     /** Serialized vampire attribute flag marking {@code Cock Robin} ({@code 200284}) once-per-turn unlock used. */
-    public static final String COCK_ROBIN_UNLOCK_USED = "cockRobinUnlockUsed";
+    public static final String COCK_ROBIN_UNLOCK_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("cockRobinUnlockUsed");
 
     /** Optional deterministic test override ({@code "HEADS"} / {@code "TAILS"}) for {@code Esau} ({@code 200436}). */
     public static final String ESAU_FORCED_FLIP = "esauForcedFlip";

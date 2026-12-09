@@ -74,6 +74,7 @@ import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerPriority;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -369,6 +370,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("100297")
                                         .name("Carfax Abbey")
                                         .type("Master")
+                                        .sect(Sect.ANARCH)
                                         .unique()
                                         .location()
                                         .huntingGround()
@@ -812,6 +814,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("100320")
                                         .name("Chameleon")
                                         .type("Action")
+                                        .title(Title.BARON)
                                         .bloodCost("X")
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action()
@@ -1126,6 +1129,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("102246")
                                         .name("Childe of the Revolution")
                                         .type("Action")
+                                        .title(Title.BARON)
                                         .capacity(1)
                                         .bloodCost(1)
                                         .gameAction(GameActionDefinitionBuilder.create()
@@ -1341,6 +1345,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("100355")
                                         .name("Clandestine Contract")
                                         .type("Action")
+                                        .subtype("Contract")
                                         .clan("Banu Haqim")
                                         .poolCost(1)
                                         .gameAction(GameActionDefinitionBuilder.create()
@@ -1511,7 +1516,29 @@ public final class LibraryCardsC {
                                         .poolCost(4)
                                         .gameAction(StandardGameActions.locationPlay(4, null))
                                         .providedGameAction(StandardGameActions.clubZombieIntercept())
-                                        .providedGameAction(StandardGameActions.clubZombieGainBlood()));
+                                        .providedGameAction(StandardGameActions.clubZombieGainBlood())
+                                        .trigger(TriggerDefinitionBuilder.create("100367:record_unlock_eligibility")
+                                                        .name("Club Zombie: Record Start-of-Turn Unlock Eligibility")
+                                                        .onPhaseBegin(Phase.UNLOCK)
+                                                        .priority(TriggerPriority.BEFORE_STANDARD)
+                                                        .subjectScope(TriggerSubjectScope.CONTROLLER)
+                                                        .matchSubject(true)
+                                                        .effect((game, trigger, context) -> trigger.source(game)
+                                                                        .ifPresent(v -> v.set(
+                                                                                        Attributes.CLUB_ZOMBIE_ELIGIBLE_THIS_TURN,
+                                                                                        !v.isContested() && !v.optionalBoolean(
+                                                                                                        Attributes.LOCKED,
+                                                                                                        false) ? Boolean.TRUE.toString()
+                                                                                                                        : null))))
+                                        .trigger(TriggerDefinitionBuilder.create("100367:clear_unlock_eligibility")
+                                                        .name("Club Zombie: Clear Unlock Eligibility")
+                                                        .onPhaseEnd(Phase.UNLOCK)
+                                                        .subjectScope(TriggerSubjectScope.CONTROLLER)
+                                                        .matchSubject(true)
+                                                        .effect((game, trigger, context) -> trigger.source(game)
+                                                                        .ifPresent(v -> v.set(
+                                                                                        Attributes.CLUB_ZOMBIE_ELIGIBLE_THIS_TURN,
+                                                                                        (String) null)))));
 
         add(cards, CombatCardFactories.coagulateBlood("100368"));
 
@@ -1694,6 +1721,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("100387")
                                         .name("Community Justice")
                                         .type("Action")
+                                        .sect(Sect.INDEPENDENT, Sect.ANARCH)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action()
                                                         .assignable(allOf(isVampire(),
@@ -2061,6 +2089,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("100416")
                                         .name("Constant Revolution")
                                         .type("Action")
+                                        .sect(Sect.ANARCH)
                                         .unique()
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
@@ -2687,6 +2716,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("100475")
                                         .name("Cry Wolf")
                                         .type("Ally")
+                                        .sect(Sect.ANARCH)
                                         .life(3)
                                         .strength(2)
                                         .bleed(0)
@@ -2701,6 +2731,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("100476")
                                         .name("Crypt's Sons")
                                         .type("Retainer")
+                                        .sect(Sect.ANARCH)
                                         .subtype("Mortal")
                                         .life(3)
                                         .unique()
@@ -2786,6 +2817,7 @@ public final class LibraryCardsC {
         add(cards, CardBuilder.create("102313")
                                         .name("Cursed Abattoir")
                                         .type("Master")
+                                        .path("Death and the Soul")
                                         .unique()
                                         .location()
                                         .gameAction(StandardGameActions.locationPlay(

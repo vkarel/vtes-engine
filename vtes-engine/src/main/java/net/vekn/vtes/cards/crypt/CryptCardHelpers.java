@@ -1,8 +1,10 @@
 package net.vekn.vtes.cards.crypt;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
 import net.vekn.vtes.Game;
@@ -16,14 +18,24 @@ import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.VampireWave10AFactories;
+import net.vekn.vtes.effects.VampireWave10CFactories;
+import net.vekn.vtes.effects.VampireWave11BFactories;
+import net.vekn.vtes.effects.VampireWave12DFactories;
+import net.vekn.vtes.effects.VampireWave12EFactories;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerPriority;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -419,5 +431,298 @@ public final class CryptCardHelpers {
                         && ctrlId.equals(host.controllerId())
                         && CardRequirements.isVampire().test(game, host))
                 .isPresent();
+    }
+
+    static TriggerDefinitionBuilder drJestUnlockEligibilityTrigger() {
+        return TriggerDefinitionBuilder.create("200375:unlock_eligibility")
+                .name("Dr. Jest: Record Start-of-Turn Unlock Eligibility")
+                .onPhaseBegin(Phase.UNLOCK)
+                .priority(TriggerPriority.BEFORE_STANDARD)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game).ifPresent(v -> {
+                    boolean eligible = !v.isContested()
+                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.optionalBoolean(Attributes.LOCKED, false);
+                    v.set(Attributes.DR_JEST_ELIGIBLE, eligible ? Boolean.TRUE.toString() : null);
+                }));
+    }
+
+    static TriggerDefinitionBuilder bartholomewUnlockPoolTrigger() {
+        return TriggerDefinitionBuilder.create("200172:unlock_pool")
+                .name("Bartholomew: Gain 1 Pool When Unlocked at Start of Turn")
+                .onPhaseBegin(Phase.UNLOCK)
+                .priority(TriggerPriority.BEFORE_STANDARD)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested()
+                                && !v.optionalBoolean(Attributes.LOCKED, false))
+                        .ifPresent(v -> {
+                            PlayerView ctrl = game.view().player(v.controllerId());
+                            ctrl.set(Attributes.POOL, ctrl.pool() + 1);
+                        }));
+    }
+
+    static TriggerDefinitionBuilder parmenidesReturnControlTrigger() {
+        return TriggerDefinitionBuilder.create("201095:return_control")
+                .name("Parmenides: Return Control on Owner's Unlock Phase")
+                .onPhaseBegin(Phase.UNLOCK)
+                .priority(TriggerPriority.BEFORE_STANDARD)
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(View::isInPlay)
+                        .filter(v -> context.subjectId() != null && context.subjectId().equals(v.ownerId()))
+                        .filter(v -> v.optionalBoolean(VampireWave12EFactories.PARMENIDES_RETURN_ON_UNLOCK, false))
+                        .ifPresent(parm -> {
+                            UUID ownerId = parm.ownerId();
+                            parm.set(Attributes.CONTROLLER, ownerId);
+                            parm.set(VampireWave12EFactories.PARMENIDES_RETURN_ON_UNLOCK, (String) null);
+                            game.view().player(ownerId).reconcile();
+                        }));
+    }
+
+    static TriggerDefinitionBuilder christopherClearMarkedMinionTrigger() {
+        return TriggerDefinitionBuilder.create("200274:clear_marked")
+                .name("Christopher Houghton: Clear Previously Marked Minion")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .ifPresent(v -> v.set(VampireWave10AFactories.CHRISTOPHER_MARKED_MINION, (UUID) null)));
+    }
+
+    static TriggerDefinitionBuilder danielleDironUnlockBloodTrigger() {
+        return TriggerDefinitionBuilder.create("200316:unlock_blood")
+                .name("Danielle Diron: Gain 2 Blood When Empty")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested()
+                                && v.optionalInteger(Attributes.BLOOD, 0) == 0)
+                        .ifPresent(danielle -> StandardGameActions.gainBloodCapped(danielle, 2)));
+    }
+
+    static TriggerDefinitionBuilder ozzyUnlockRollTrigger() {
+        return TriggerDefinitionBuilder.create("200651:unlock_roll")
+                .name("J. Oswald \"Ozzy\" Hyde-White: Roll d6 on Unlock")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(ozzy -> {
+                            int forced = ozzy.optionalInteger(VampireWave10CFactories.OZZY_FORCED_ROLL, 0);
+                            int roll = (forced >= 1 && forced <= 6)
+                                    ? forced
+                                    : (1 + ThreadLocalRandom.current().nextInt(6));
+                            ozzy.set(VampireWave10CFactories.OZZY_DIE_RESULT, roll);
+                        }));
+    }
+
+    static TriggerDefinitionBuilder jeremyTalbotUnlockBloodTrigger() {
+        return TriggerDefinitionBuilder.create("200695:unlock_blood")
+                .name("Jeremy Talbot: Even/Odd Pool Blood Adjustment")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(jeremy -> {
+                            int activePool = game.view().player(jeremy.controllerId()).pool();
+                            if (activePool % 2 == 0) {
+                                StandardGameActions.gainBloodCapped(jeremy, 1);
+                            } else if (jeremy.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                StandardGameActions.payBlood(jeremy, 1);
+                            }
+                        }));
+    }
+
+    static TriggerDefinitionBuilder lucinaUnlockEdgeBloodTrigger() {
+        return TriggerDefinitionBuilder.create("200872:unlock_edge_blood")
+                .name("Lucina: Gain 1 Blood While Controlling Edge")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested()
+                                && v.controllerId().equals(game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null)))
+                        .ifPresent(lucina -> StandardGameActions.gainBloodCapped(lucina, 1)));
+    }
+
+    static TriggerDefinitionBuilder rosaMartinezUnlockRegentBloodTrigger() {
+        return TriggerDefinitionBuilder.create("201204:unlock_regent_blood")
+                .name("Rosa Mart\u00ednez: Gain 1 Blood With Another Ready Regent")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(rosa -> {
+                            PlayerView ctrl = game.view().player(rosa.controllerId());
+                            boolean hasOtherReadyRegent = ctrl.controlledPermanents().stream()
+                                    .anyMatch(other -> !other.id().equals(rosa.id())
+                                            && other.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && !other.isContested()
+                                            && CardRequirements.isVampire().test(game, other)
+                                            && !other.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                                            && other.enumValue(Attributes.TITLE, Title.class, null).value() == Title.REGENT);
+                            if (hasOtherReadyRegent) {
+                                StandardGameActions.gainBloodCapped(rosa, 1);
+                            }
+                        }));
+    }
+
+    static TriggerDefinitionBuilder arikaPreyLocationsTaxTrigger() {
+        return TriggerDefinitionBuilder.create("200135:prey_locations_tax")
+                .name("Arika: Prey Pays 1 Pool or Burns Each Location")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(arika -> {
+                            if (context.subjectId() == null) {
+                                return;
+                            }
+                            PlayerView activePlayer = game.view().player(context.subjectId());
+                            PlayerView predator = activePlayer.predator();
+                            if (predator == null || predator.isOusted()
+                                    || predator.id().equals(activePlayer.id())
+                                    || !predator.id().equals(arika.controllerId())) {
+                                return;
+                            }
+                            activePlayer.controlledPermanents().stream()
+                                    .filter(View::isInPlay)
+                                    .filter(v -> !v.isContested())
+                                    .filter(v -> v.optionalCard().map(Card::isLocation).orElse(false))
+                                    .toList()
+                                    .forEach(loc -> {
+                                        boolean preferBurn = loc.optionalBoolean(
+                                                VampireWave11BFactories.ARIKA_PREFER_BURN, false);
+                                        if (preferBurn || activePlayer.pool() < 1) {
+                                            loc.burn(Region.ASH_HEAP);
+                                        } else {
+                                            StandardGameActions.payPool(game, activePlayer, 1);
+                                        }
+                                    });
+                        }));
+    }
+
+    static TriggerDefinitionBuilder mariannaGiovanniPoolBurnTrigger() {
+        return TriggerDefinitionBuilder.create("200925:giovanni_pool_burn")
+                .name("Marianna: Other Giovanni Controller Burns 1 Pool")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(marianna -> {
+                            if (context.subjectId() == null || context.subjectId().equals(marianna.controllerId())) {
+                                return;
+                            }
+                            PlayerView activePlayer = game.view().player(context.subjectId());
+                            boolean activeControlsReadyGiovanni = activePlayer.controlledPermanents().stream()
+                                    .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && !v.isContested()
+                                            && CardRequirements.isVampire().test(game, v)
+                                            && CardRequirements.hasClan("Giovanni").test(game, v));
+                            if (activeControlsReadyGiovanni && activePlayer.pool() > 0) {
+                                StandardGameActions.payPool(game, activePlayer, 1);
+                            }
+                        }));
+    }
+
+    static TriggerDefinitionBuilder leandroOtherUnlockChoiceTrigger() {
+        return TriggerDefinitionBuilder.create("200826:other_unlock_choice")
+                .name("Leandro: Other Methuselah Burn Pool or Lose Transfers")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(leandro -> {
+                            if (context.subjectId() == null || context.subjectId().equals(leandro.controllerId())) {
+                                return;
+                            }
+                            PlayerView activePlayer = game.view().player(context.subjectId());
+                            activePlayer.set(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, true);
+                        }));
+    }
+
+    static TriggerDefinitionBuilder wilhelmContestedTitleSurchargeTrigger() {
+        return TriggerDefinitionBuilder.create("201468:contested_title_surcharge")
+                .name("Wilhelm Waldburg: Extra Contest Cost for Berlin Prince")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.isInPlay() && !v.isContested()
+                                && v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                        .ifPresent(wilhelm -> {
+                            if (context.subjectId() == null) {
+                                return;
+                            }
+                            PlayerView activePlayer = game.view().player(context.subjectId());
+                            activePlayer.controlledPermanents().stream()
+                                    .filter(v -> v.isInPlay() && !v.isContested())
+                                    .filter(v -> !v.id().equals(wilhelm.id()))
+                                    .filter(v -> v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
+                                    .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE
+                                            && "Berlin".equalsIgnoreCase(v.optionalString(Attributes.CITY).orElse("").trim()))
+                                    .toList()
+                                    .forEach(other -> {
+                                        if (other.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                            StandardGameActions.payBlood(other, 1);
+                                        } else {
+                                            other.set(Attributes.TITLE, (String) null);
+                                            other.set(Attributes.CITY, (String) null);
+                                            other.set(Attributes.CONTESTED_TITLE, false);
+                                        }
+                                    });
+                        }));
+    }
+
+    static TriggerDefinitionBuilder egothhaPreyLibraryBurnTrigger() {
+        return TriggerDefinitionBuilder.create("200405:prey_library_burn")
+                .name("Egothha: Prey Burns Top Library Card")
+                .onPhaseBegin(Phase.UNLOCK)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
+                        .ifPresent(egothha -> {
+                            PlayerView ctrl = game.view().player(egothha.controllerId());
+                            PlayerView prey = ctrl.prey();
+                            if (prey == null || prey.isOusted() || prey.id().equals(ctrl.id())) {
+                                return;
+                            }
+                            List<CardView> preyLib = prey.library();
+                            if (!preyLib.isEmpty()) {
+                                CardView top = preyLib.stream()
+                                        .min(Comparator.comparingInt(c -> c.optionalInteger(Attributes.INDEX, 0)))
+                                        .orElse(preyLib.getFirst());
+                                boolean isMaster = top.optionalCard()
+                                        .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)))
+                                        .orElse(false);
+                                top.moveTo(Region.ASH_HEAP);
+                                prey.reconcile();
+                                if (isMaster) {
+                                    StandardGameActions.gainBloodCapped(egothha, 1);
+                                }
+                            }
+                        }));
     }
 }

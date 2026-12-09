@@ -626,7 +626,7 @@ class MasterWave12Test {
         // 1. Tower of London (102001): Giovanni; lock in POST_ACTION after [nec] action to gain 1 pool
         CardTestHarness t1 = CardTestHarness.twoPlayer();
         CardView gio1 = t1.spawnVampire(t1.alice(), VAMP_GIOVANNI, 4);
-        CardView targetAlly1 = t1.spawnAlly(t1.bob(), "100254", 2);
+        CardView targetAlly1 = t1.spawnAlly(t1.bob(), "100298", 2); // Carlton Van Wyk (Mortal ally)
         CardView tol = t1.spawnHandCard(t1.alice(), "102001");
         CardView chair = t1.spawnHandCard(t1.alice(), CARD_CHAIR_OF_HADES);
         t1.enterMasterPhase(t1.alice(), 1);

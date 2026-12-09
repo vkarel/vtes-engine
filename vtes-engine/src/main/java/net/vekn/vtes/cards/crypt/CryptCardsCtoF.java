@@ -694,7 +694,8 @@ public final class CryptCardsCtoF {
                         .sect(Sect.CAMARILLA)
                         .disciplines("pot AUS CEL DOM PRE PRO")
                         .gameAction(VampireWave10AFactories.christopherFirstStrikeAbility())
-                        .providedGameAction(VampireWave10AFactories.christopherUnlockMarkMinion()));
+                        .providedGameAction(VampireWave10AFactories.christopherUnlockMarkMinion())
+                        .trigger(christopherClearMarkedMinionTrigger()));
 
         add(cards, CardBuilder.create("201542")
                         .name("Chrysanthemum (G6)")
@@ -1316,7 +1317,8 @@ public final class CryptCardsCtoF {
                         .group(3)
                         .sect(Sect.INDEPENDENT)
                         .title(Title.VOTES_1)
-                        .disciplines("chi for ANI PRO"));
+                        .disciplines("chi for ANI PRO")
+                        .trigger(danielleDironUnlockBloodTrigger()));
 
         // Danny Larkshill (200318): +1 strength in combat with a younger vampire (via VampireCombatRules)
                 add(cards, CardBuilder.create("200318")
@@ -1331,6 +1333,7 @@ public final class CryptCardsCtoF {
         add(cards, CardBuilder.create("200319")
                         .name("Danylo (G5)")
                         .type("Vampire")
+                        .subtype("Kiev")
                         .clan("Blood Brother")
                         .capacity(4)
                         .group(5)
@@ -2055,6 +2058,7 @@ public final class CryptCardsCtoF {
         add(cards, CardBuilder.create("200370")
                         .name("Dorka (G6)")
                         .type("Vampire")
+                        .subtype("Budapest")
                         .clan("Blood Brother")
                         .capacity(4)
                         .group(6)
@@ -2129,7 +2133,8 @@ public final class CryptCardsCtoF {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("aus dom for pre OBF")
-                        .providedGameAction(VampireWave8AFactories.drJestUnlockDiscard()));
+                        .providedGameAction(VampireWave8AFactories.drJestUnlockDiscard())
+                        .trigger(drJestUnlockEligibilityTrigger()));
 
         add(cards, CardBuilder.create("200376")
                         .name("Dr. John Casey (G1)")
@@ -2534,7 +2539,8 @@ public final class CryptCardsCtoF {
                         .capacity(7)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("obf AUS FOR NEC"));
+                        .disciplines("obf AUS FOR NEC")
+                        .trigger(egothhaPreyLibraryBurnTrigger()));
 
         add(cards, CardBuilder.create("200406")
                         .name("Ehrich Weiss (G3)")
@@ -3396,7 +3402,7 @@ public final class CryptCardsCtoF {
                         .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                         .gameAction(VampireWave11CFactories.feroxEnterCombatNosferatuAction()));
 
-        // Fida'i (200466): does not unlock as normal (VampireLifecycleRules); unlock by burning 1 blood from a ready controlled Banu Haqim (cap >= 7)
+        // Fida'i (200466): does not unlock as normal (DOES_NOT_UNLOCK); unlock by burning 1 blood from a ready controlled Banu Haqim (cap >= 7)
                 add(cards, CardBuilder.create("200466")
                         .name("Fida'i (G2)")
                         .type("Vampire")
@@ -3407,6 +3413,7 @@ public final class CryptCardsCtoF {
                         .disciplines("cel qui")
                         .bloodCursed()
                         .nonUnique()
+                        .attributeEffect(Attributes.DOES_NOT_UNLOCK, 1)
                         .providedGameAction(VampireWave11GFactories.fidaiUnlockByElderBanuHaqim()));
 
         // Fidus, The Shrunken Beast (200467): +1 stealth on undirected actions (via VampireActionRules); -1 strength; Flight

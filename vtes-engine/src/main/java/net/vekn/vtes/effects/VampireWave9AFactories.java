@@ -24,6 +24,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -52,10 +53,10 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
 public final class VampireWave9AFactories {
 
     /** Serialized flag key on {@code Aisata Swanou} while her master-phase return is pending. */
-    public static final String AISATA_RETURN_PENDING = "aisataReturnPending";
+    public static final String AISATA_RETURN_PENDING = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("aisataReturnPending");
 
     /** Serialized integer attribute key on {@code Andre LeRoux} for his EOT bleed bonus. */
-    public static final String ANDRE_LEROUX_BLEED_BONUS = "andreLeRouxBleedBonus";
+    public static final String ANDRE_LEROUX_BLEED_BONUS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("andreLeRouxBleedBonus");
 
     private VampireWave9AFactories() {
     }

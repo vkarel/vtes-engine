@@ -422,6 +422,7 @@ public final class CryptCardsKtoM {
         add(cards, CardBuilder.create("200755")
                         .name("Karl (G2)")
                         .type("Vampire")
+                        .subtype("Torrance")
                         .clan("Blood Brother")
                         .capacity(6)
                         .group(2)
@@ -1154,6 +1155,7 @@ public final class CryptCardsKtoM {
         add(cards, CardBuilder.create("200799")
                         .name("Kyrylo (G5)")
                         .type("Vampire")
+                        .subtype("Kiev")
                         .clan("Blood Brother")
                         .capacity(4)
                         .group(5)
@@ -1376,6 +1378,7 @@ public final class CryptCardsKtoM {
         add(cards, CardBuilder.create("200814")
                         .name("Larry (G2)")
                         .type("Vampire")
+                        .subtype("Chicago")
                         .clan("Blood Brother")
                         .capacity(5)
                         .group(2)
@@ -1531,7 +1534,8 @@ public final class CryptCardsKtoM {
                         .title(Title.INNER_CIRCLE)
                         .disciplines("cel dom AUS OBF PRE")
                         .bleed(3)
-                        .providedGameAction(VampireWave12DFactories.leandroUnlockChoice()));
+                        .providedGameAction(VampireWave12DFactories.leandroUnlockChoice())
+                        .trigger(leandroOtherUnlockChoiceTrigger()));
 
         add(cards, CardBuilder.create("200827")
                         .name("Lectora (G4)")
@@ -2281,7 +2285,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("cel pro AUS PRE")
-                        .attributeEffect(VampireWave10CFactories.lucinaYoungerVampStrengthBonus()));
+                        .attributeEffect(VampireWave10CFactories.lucinaYoungerVampStrengthBonus())
+                        .trigger(lucinaUnlockEdgeBloodTrigger()));
 
         // Lucinde, Alastor (200873): D enter combat with opponent non-Camarilla vampire; unlock burn Edge -> +1 blood
                 add(cards, CardBuilder.create("200873")
@@ -3108,7 +3113,8 @@ public final class CryptCardsKtoM {
                         .capacity(8)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("aus nec DOM POT THA"));
+                        .disciplines("aus nec DOM POT THA")
+                        .trigger(mariannaGiovanniPoolBurnTrigger()));
 
         add(cards, CardBuilder.create("200926")
                         .name("Mariano Pomposo (G3)")
@@ -3225,6 +3231,7 @@ public final class CryptCardsKtoM {
                 add(cards, CardBuilder.create("200936")
                         .name("Mark (G2)")
                         .type("Vampire")
+                        .subtype("Torrance")
                         .clan("Blood Brother")
                         .capacity(6)
                         .group(2)

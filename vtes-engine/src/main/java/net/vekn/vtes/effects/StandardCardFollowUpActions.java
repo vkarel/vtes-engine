@@ -488,19 +488,13 @@ public final class StandardCardFollowUpActions {
     }
 
     /**
-     * Tests whether {@code card} is a wraith or zombie ally/retainer (by subtype or name).
+     * Tests whether {@code card} is a wraith or zombie ally/retainer (by {@link Card#SUBTYPE}).
      *
      * @param card candidate static card, may be {@code null}
      * @return {@code true} if {@code card} is a wraith or zombie
      */
     public static boolean isWraithOrZombieCard(Card card) {
-        if (card == null) {
-            return false;
-        }
-        String subtype = card.get(Card.SUBTYPE);
-        return "Wraith".equalsIgnoreCase(subtype)
-                || "Zombie".equalsIgnoreCase(subtype)
-                || "Zombie".equalsIgnoreCase(card.name());
+        return card != null && (card.hasSubtype("Wraith") || card.hasSubtype("Zombie"));
     }
 
     /**

@@ -151,6 +151,7 @@ public final class ActionCardFactories {
      */
     public static CardBuilder skullduggery(String id) {
         return actionCard(id, "Skullduggery", "obf pre pro", 0)
+                .sect(Sect.ANARCH)
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
                         .maneuverGrant(ManeuverGrant.builder("maneuver")
@@ -615,6 +616,7 @@ public final class ActionCardFactories {
         BiPredicate<Game, View> readyVampWithBlood = (game, v) -> isVampire().test(game, v)
                 && isReady().test(game, v) && v.optionalInteger(Attributes.BLOOD, 0) >= 1;
         return actionCard(id, "Principia Discordia", "aus qui ser", 0)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -671,6 +673,7 @@ public final class ActionCardFactories {
                 && isTitled().test(game, v)
                 && !hasSect(Sect.ANARCH).test(game, v);
         return actionCard(id, "The World's a Canvas", "dom obf vic", 2)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .directed(true)

@@ -311,7 +311,12 @@ class V5RavnosTest {
 
         CardView museum = t.spawnHandCard(t.alice(), "100809");
         CardView handCard = t.spawnHandCard(t.alice(), "100366");
-        CardView ashAnarchCard = t.spawnAshHeapCard(t.alice(), "100051");
+        CardView ashAnarchCard = t.spawnAshHeapCard(t.alice(), "100022"); // Adhocracy (requires Anarch)
+        CardView ashNonAnarch = t.spawnAshHeapCard(t.alice(), "100051"); // Ananasi Vampirephile (not Anarch)
+        CardView ashMakesAnarch = t.spawnAshHeapCard(t.alice(), "100798"); // Galaric's Legacy (makes Anarch, does not require one)
+        assertThat(StandardGameActions.requiresAnarch(ashAnarchCard)).isTrue();
+        assertThat(StandardGameActions.requiresAnarch(ashNonAnarch)).isFalse();
+        assertThat(StandardGameActions.requiresAnarch(ashMakesAnarch)).isFalse();
 
         t.enterMasterPhase(t.alice(), 1).playMaster(t.alice(), museum);
         assertThat(museum.isInPlay()).isTrue();
@@ -352,12 +357,12 @@ class V5RavnosTest {
         bobAnarch.set(Attributes.SECT, Sect.ANARCH.name());
 
         CardView pbla = t.spawnHandCard(t.alice(), "101435");
-        CardView anarchConvert = t.spawnHandCard(t.alice(), "100051");
+        CardView goAnarch = t.spawnHandCard(t.alice(), "100840"); // Go Anarch (makes a vampire Anarch)
 
         t.enterMasterPhase(t.alice(), 1).playMaster(t.alice(), pbla);
         assertThat(pbla.isInPlay()).isTrue();
 
-        // Discard phase: lock PBLA for +1 discard action, discard Anarch Convert, then unlock aliceAnarch
+        // Discard phase: lock PBLA for +1 discard action, discard Go Anarch, then unlock aliceAnarch
         t.enterDiscardPhase(t.alice());
         t.alice().set(Attributes.DISCARD_ACTIONS, 0);
         t.playAction(t.alice(), "101435:discard_action", t.alice(), pbla);
@@ -366,8 +371,8 @@ class V5RavnosTest {
         assertThat(t.alice().discardActions()).isEqualTo(1);
 
         t.playAction(t.alice(), StandardGameActions.DISCARD_CARD, t.alice(), null,
-                Arg.of(Attributes.TARGET_CARD, anarchConvert));
-        assertThat(anarchConvert.region()).isEqualTo(Region.ASH_HEAP);
+                Arg.of(Attributes.TARGET_CARD, goAnarch));
+        assertThat(goAnarch.region()).isEqualTo(Region.ASH_HEAP);
 
         t.playAction(t.alice(), "101435:unlock_anarch", t.alice(), pbla,
                 Arg.of(Attributes.TARGET_MINION, aliceAnarch));

@@ -57,6 +57,8 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.events.Events;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CombatView;
@@ -127,6 +129,7 @@ public final class LibraryCardsR {
         add(cards, CardBuilder.create("102336")
                         .name("Rage of Apedemak")
                         .type("Combat")
+                        .path("Caine")
                         .disciplines("ani pot")
                         .frenzy()
                         .gameAction(GameActionDefinitionBuilder.create()
@@ -188,6 +191,7 @@ public final class LibraryCardsR {
         add(cards, CardBuilder.create("101541")
                         .name("Rant!")
                         .type("Action Modifier")
+                        .sect(Sect.ANARCH)
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .modifier()
                                 .assignable(vampireOfSect(Sect.ANARCH))
@@ -476,6 +480,7 @@ public final class LibraryCardsR {
         add(cards, CardBuilder.create("101563")
                                         .name("Reanimated Corpse")
                                         .type("Ally")
+                                        .subtype("Zombie")
                                         .life(2)
                                         .strength(2)
                                         .bleed(2)
@@ -524,6 +529,7 @@ public final class LibraryCardsR {
         add(cards, CardBuilder.create("101567")
                         .name("Reckless Agitation")
                         .type("Political Action")
+                        .sect(Sect.INDEPENDENT, Sect.ANARCH)
                         .bloodCost(2)
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .political(ReferendumDefinition.builder()
@@ -633,6 +639,7 @@ public final class LibraryCardsR {
         add(cards, CardBuilder.create("101582")
                                         .name("Reformation")
                                         .type("Action")
+                                        .sect(Sect.ANARCH)
                                         .disciplines("chi dom ser")
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action()
@@ -841,6 +848,7 @@ public final class LibraryCardsR {
         add(cards, CardBuilder.create("102337")
                         .name("Relentlessness")
                         .type("Action Modifier")
+                        .path("Power and the Inner Voice")
                         .disciplines("cel for")
                         .bloodCost(1)
                         .gameAction(GameActionDefinitionBuilder.create()
@@ -1313,6 +1321,7 @@ public final class LibraryCardsR {
         add(cards, CardBuilder.create("101631")
                         .name("Revolutionary Council")
                         .type("Political Action")
+                        .title(Title.BARON)
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .political(ReferendumDefinition.builder()
                                         .term(StandardGameActions.revolutionaryCouncilAnarchsArgument())
@@ -1547,6 +1556,24 @@ public final class LibraryCardsR {
                                         .name("R\u00f6tschreck")
                                         .type("Master")
                                         .frenzy()
+                                        .attributeEffect(Attributes.DOES_NOT_UNLOCK, 1)
+                                        .trigger(TriggerDefinitionBuilder.create("101654:burn_on_unlock")
+                                                        .name("R\u00f6tschreck: Burn During Next Unlock Phase")
+                                                        .onPhaseBegin(Phase.UNLOCK)
+                                                        .subjectScope(TriggerSubjectScope.ATTACHED_HOST_CONTROLLER)
+                                                        .matchSubject(true)
+                                                        .effect((game, trigger, context) -> trigger.source(game)
+                                                                        .filter(View::isInPlay)
+                                                                        .ifPresent(rotschreck -> rotschreck
+                                                                                        .attachedTo()
+                                                                                        .ifPresent(host -> {
+                                                                                                host.detachView(rotschreck);
+                                                                                                rotschreck.moveTo(Region.ASH_HEAP);
+                                                                                                host.reconcile();
+                                                                                                rotschreck.optionalId(Attributes.OWNER)
+                                                                                                                .map(game.view()::player)
+                                                                                                                .ifPresent(PlayerView::reconcile);
+                                                                                        }))))
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .masterOutOfTurn()
                                                         .usable((game, subject) -> game != null && game.view().currentCombat()

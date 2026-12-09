@@ -79,6 +79,7 @@ class TriggersCoreTest {
         assertThat(def.subjectScope()).isEqualTo(TriggerSubjectScope.CONTROLLER);
         assertThat(def.optional()).isFalse();
         assertThat(def.effectLevel()).isEmpty();
+        assertThat(def.priority()).isEqualTo(TriggerPriority.AFTER_STANDARD);
         assertThat(def.condition().test(null, null)).isTrue();
         assertThat(def.effect()).isSameAs(noop);
 
@@ -206,6 +207,8 @@ class TriggersCoreTest {
     void shouldExposeStandardTriggersAndGuardHandleAllEventsLimit() {
         TriggerDefinitions standard = StandardTriggers.create();
         assertThat(standard.byId(StandardTriggers.UNLOCK_PHASE_BEGIN_UNLOCK)).isNotNull();
+        assertThat(standard.byId(StandardTriggers.UNLOCK_PHASE_BEGIN_UNLOCK).priority())
+                .isEqualTo(TriggerPriority.STANDARD);
         assertThat(standard.byId(StandardTriggers.UNLOCK_PHASE_BEGIN_RESET_EDGE)).isNotNull();
         assertThat(standard.byId(StandardTriggers.MASTER_PHASE_END_REFILL).type())
                 .isEqualTo(TriggerType.PHASE_END);
@@ -247,5 +250,55 @@ class TriggersCoreTest {
         assertThatThrownBy(() -> game.handleAllEvents(5))
                 .isInstanceOf(EngineException.class)
                 .hasMessageContaining("5");
+    }
+
+    @Test
+    void shouldOrderMatchingTriggersByPriorityBeforeTurnOrderAndRegistration() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity alice = EntityUtils.player("Alice", gameId);
+        Entity bob = EntityUtils.player("Bob", gameId);
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(alice)
+                .entity(bob)
+                .build();
+        game.reconcile();
+        game.view().set(Attributes.ACTIVE_PLAYER, alice.id());
+        game.view().player(alice.id()).set(Attributes.PREY, bob.id());
+        game.view().player(bob.id()).set(Attributes.PREY, alice.id());
+
+        TriggerFunction noop = (g, t, c) -> {
+        };
+        TriggerDefinition afterDef = TriggerDefinitionBuilder.create("prio_after")
+                .onPhaseBegin(Phase.MINION)
+                .priority(TriggerPriority.AFTER_STANDARD)
+                .effect(noop)
+                .build();
+        TriggerDefinition stdDef = TriggerDefinitionBuilder.create("prio_standard")
+                .onPhaseBegin(Phase.MINION)
+                .priority(TriggerPriority.STANDARD)
+                .effect(noop)
+                .build();
+        TriggerDefinition beforeDef = TriggerDefinitionBuilder.create("prio_before")
+                .onPhaseBegin(Phase.MINION)
+                .priority(TriggerPriority.BEFORE_STANDARD)
+                .effect(noop)
+                .build();
+
+        // Register in reverse order AND give BEFORE_STANDARD to non-active player Bob to prove priority wins
+        Trigger tAfter = Trigger.create(UUID.randomUUID(), alice.id(), alice.id(), afterDef);
+        Trigger tStd = Trigger.create(UUID.randomUUID(), alice.id(), alice.id(), stdDef);
+        Trigger tBefore = Trigger.create(UUID.randomUUID(), alice.id(), bob.id(), beforeDef);
+        game.view().registerTrigger(tAfter);
+        game.view().registerTrigger(tStd);
+        game.view().registerTrigger(tBefore);
+
+        List<Trigger> ordered = game.view().matchingTriggers(TriggerContext.phaseBegin(Phase.MINION, alice.id()));
+        assertThat(ordered).extracting(t -> t.definition().id())
+                .containsExactly("prio_before", "prio_standard", "prio_after");
     }
 }

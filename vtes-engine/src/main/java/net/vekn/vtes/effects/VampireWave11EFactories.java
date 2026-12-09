@@ -10,7 +10,6 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -76,8 +75,6 @@ public final class VampireWave11EFactories {
 
     /** Serialized integer counting research counters placed on {@code Kanimana Belghazi} ({@code 200751}). */
     public static final String KANIMANA_RESEARCH_COUNTERS = "kanimanaResearchCounters";
-
-    private static final Set<String> CHICAGO_CIRCLE_IDS = Set.of("200170", "200697", "200814", "201359", "201378");
 
     private VampireWave11EFactories() {
     }
@@ -554,11 +551,8 @@ public final class VampireWave11EFactories {
                 .filter(v -> !v.isContested())
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> {
-                    String cid = v.optionalString(Attributes.CARD_ID).orElse(null);
-                    return (cid != null && CHICAGO_CIRCLE_IDS.contains(cid))
-                            || VampireSpecialRules.isWildcardBloodBrotherCircle(v);
-                })
+                .filter(v -> v.optionalCard().map(c -> c.hasSubtype("Chicago")).orElse(false)
+                        || VampireSpecialRules.isWildcardBloodBrotherCircle(v))
                 .toList();
     }
 

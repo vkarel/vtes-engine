@@ -19,6 +19,7 @@ public final class TriggerDefinitionBuilder {
     private TriggerSubjectScope subjectScope = TriggerSubjectScope.CONTROLLER;
     private boolean optional;
     private String effectLevel;
+    private TriggerPriority priority = TriggerPriority.AFTER_STANDARD;
     private BiPredicate<Game, Trigger> condition = (game, trigger) -> true;
     private TriggerFunction effect;
 
@@ -219,6 +220,17 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Sets the execution priority stage relative to built-in engine triggers.
+     *
+     * @param priority trigger priority stage, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder priority(TriggerPriority priority) {
+        this.priority = Objects.requireNonNull(priority, "TriggerPriority is null");
+        return this;
+    }
+
+    /**
      * Sets the live condition predicate evaluated during matching and execution.
      *
      * @param condition condition predicate, must not be null
@@ -255,6 +267,7 @@ public final class TriggerDefinitionBuilder {
         Objects.requireNonNull(type, "TriggerType is null");
         Objects.requireNonNull(effect, "Trigger effect is null");
         Objects.requireNonNull(subjectScope, "TriggerSubjectScope is null");
+        Objects.requireNonNull(priority, "TriggerPriority is null");
         Objects.requireNonNull(condition, "Trigger condition is null");
 
         final String resolvedId = id;
@@ -266,6 +279,7 @@ public final class TriggerDefinitionBuilder {
         final boolean resolvedOptional = optional;
         final Optional<String> resolvedEffectLevel = Optional.ofNullable(effectLevel)
                 .filter(level -> !level.isBlank());
+        final TriggerPriority resolvedPriority = priority;
         final BiPredicate<Game, Trigger> resolvedCondition = condition;
         final TriggerFunction resolvedEffect = effect;
 
@@ -308,6 +322,11 @@ public final class TriggerDefinitionBuilder {
             @Override
             public Optional<String> effectLevel() {
                 return resolvedEffectLevel;
+            }
+
+            @Override
+            public TriggerPriority priority() {
+                return resolvedPriority;
             }
 
             @Override

@@ -25,6 +25,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.triggers.TriggerDefinition;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
@@ -69,13 +70,13 @@ public final class VampireWave10GFactories {
     public static final String AGG_NORMAL_ROUND = "aggNormalRound";
 
     /** Serialized vampire attribute flag marking {@code Lucas Halton} ({@code 200868}) pre-paid block unlock skip. */
-    public static final String LUCAS_SKIP_BLOCK_LOCK = "lucasSkipBlockLock";
+    public static final String LUCAS_SKIP_BLOCK_LOCK = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("lucasSkipBlockLock");
 
     /** Serialized vampire attribute flag marking {@code Lucas Halton} ({@code 200868}) eligible to burn 1 blood to unlock after blocking. */
-    public static final String LUCAS_BLOCK_UNLOCK_READY = "lucasBlockUnlockReady";
+    public static final String LUCAS_BLOCK_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("lucasBlockUnlockReady");
 
     /** Serialized vampire attribute flag marking {@code Marlena} ({@code 200939}) used her 1 recruit ally action this turn. */
-    public static final String MARLENA_RECRUIT_USED = "marlenaRecruitUsed";
+    public static final String MARLENA_RECRUIT_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("marlenaRecruitUsed");
 
     /** Serialized vampire attribute storing comma-separated top-5 library card IDs peeked by {@code Maris Streck} ({@code 200935}). */
     public static final String MARIS_PEEKED_TOP5 = "marisPeekedTop5";

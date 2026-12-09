@@ -1025,6 +1025,7 @@ public final class ReactionWave24Factories {
         return CardBuilder.create(id)
                 .name("The Mole")
                 .type(REACTION_TYPE)
+                .sect(Sect.ANARCH)
                 .disciplines("ani cel dom")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1062,6 +1063,7 @@ public final class ReactionWave24Factories {
         return CardBuilder.create(id)
                 .name("Netwar")
                 .type(REACTION_TYPE)
+                .sect(Sect.ANARCH)
                 .disciplines("aus chi dem")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1267,6 +1269,7 @@ public final class ReactionWave24Factories {
         return CardBuilder.create(id)
                 .name("Power of All")
                 .type(REACTION_TYPE)
+                .sect(Sect.ANARCH)
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .use()
@@ -2596,13 +2599,7 @@ public final class ReactionWave24Factories {
 
     private static boolean isAnimalRetainer(View v) {
         return v.optionalCard()
-                .map(c -> hasCardType(c, "Retainer")
-                        && ("Animal".equalsIgnoreCase(c.get(Card.SUBTYPE))
-                                || c.name().toLowerCase().contains("raven")
-                                || c.name().toLowerCase().contains("wolf")
-                                || c.name().toLowerCase().contains("owl")
-                                || c.name().toLowerCase().contains("hound")
-                                || c.name().toLowerCase().contains("murder")))
+                .map(c -> hasCardType(c, "Retainer") && c.hasSubtype("Animal"))
                 .orElse(false);
     }
 

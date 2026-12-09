@@ -146,6 +146,26 @@ public final class CardBuilder {
     }
 
     /**
+     * Sets multiple allowed sects on a library card requirement (e.g. {@code Independent or Anarch}).
+     *
+     * @param first  first sect
+     * @param second second sect
+     * @param rest   any additional sects
+     * @return this builder
+     */
+    public CardBuilder sect(Sect first, Sect second, Sect... rest) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(first.toString()).append(", ").append(second.toString());
+        if (rest != null) {
+            for (Sect s : rest) {
+                sb.append(", ").append(s.toString());
+            }
+        }
+        attributes.put(Card.SECT, sb.toString());
+        return this;
+    }
+
+    /**
      * Sets the vampire title.
      *
      * @param title card title
@@ -814,6 +834,37 @@ public final class CardBuilder {
      */
     public CardBuilder frenzy() {
         this.attributes.put(Card.FRENZY, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this card as having the {@code Grapple} combat keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder grapple() {
+        this.attributes.put(Card.GRAPPLE, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this card as having the {@code Aim} combat keyword.
+     *
+     * @return this builder
+     */
+    public CardBuilder aim() {
+        this.attributes.put(Card.AIM, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this library card as making a vampire Anarch (for {@code Powerbase: Los Angeles}
+     * and {@code CrimethInc.}).
+     *
+     * @return this builder
+     */
+    public CardBuilder makesAnarch() {
+        this.attributes.put(Card.MAKES_ANARCH, Boolean.TRUE.toString());
         return this;
     }
 

@@ -15,9 +15,7 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -29,6 +27,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
@@ -71,50 +70,27 @@ public final class VampireWave11GFactories {
     public static final String JACK_DAWSON_EQUIP_HANDLED = "jackDawsonEquipHandled";
 
     /** Boolean flag indicating {@code Jack Dawson} ({@code 200653}) may currently equip a weapon from hand after entering ready. */
-    public static final String JACK_DAWSON_EQUIP_READY = "jackDawsonEquipReady";
+    public static final String JACK_DAWSON_EQUIP_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("jackDawsonEquipReady");
 
     /** Monotonic enter-play sequence attribute used to identify the older {@code Jimmy Dunn} ({@code 200705}) to burn instead of contesting. */
     public static final String JIMMY_DUNN_ENTER_SEQ = "jimmyDunnEnterSeq";
 
     /** Minion boolean attribute recording that {@code Klaus van der Veken} ({@code 200788}) already cancelled one of his prey's hunting grounds this turn. */
-    public static final String KLAUS_CANCELLED_THIS_TURN = "klausCancelledThisTurn";
-
-    /** Known KRCG card IDs of Contract cards that attach to minions ({@code Husamettin} {@code 200614}). */
-    public static final Set<String> CONTRACT_CARD_IDS = Set.of(
-            "100355", // Clandestine Contract
-            "100420", // Contract
-            "100546", // Dirty Contract
-            "100880", // Hand Contract
-            "101487"  // Priority Contract
-    );
+    public static final String KLAUS_CANCELLED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("klausCancelledThisTurn");
 
     private VampireWave11GFactories() {
     }
 
     /**
-     * Tests whether {@code view} represents a Contract card (by known KRCG ID, subtype, or name).
+     * Tests whether {@code view} represents an in-play Contract card (by {@link Card#SUBTYPE}).
      *
      * @param view attached card view, may be null
      * @return {@code true} if {@code view} is a Contract card
      */
     public static boolean isContractCard(View view) {
-        if (view == null || !view.isInPlay()) {
-            return false;
-        }
-        String cardId = view.optionalString(Attributes.CARD_ID).orElse(null);
-        if (cardId != null && CONTRACT_CARD_IDS.contains(cardId)) {
-            return true;
-        }
-        Card card = view.optionalCard().orElse(null);
-        if (card == null) {
-            return false;
-        }
-        String subtype = card.get(Card.SUBTYPE);
-        if (subtype != null && subtype.toLowerCase(Locale.ROOT).contains("contract")) {
-            return true;
-        }
-        String name = card.name();
-        return name != null && name.toLowerCase(Locale.ROOT).contains("contract");
+        return view != null
+                && view.isInPlay()
+                && view.optionalCard().map(c -> c.hasSubtype("Contract")).orElse(false);
     }
 
     /**

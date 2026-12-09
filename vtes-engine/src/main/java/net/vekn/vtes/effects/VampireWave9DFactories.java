@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -58,15 +57,6 @@ public final class VampireWave9DFactories {
 
     /** Serialized boolean attribute marking a wraith ally as seen for {@code Paolo Sardenzo}. */
     public static final String WRAITH_ENTERED_TRACKED = "wraithEnteredTracked";
-
-    /** KRCG card IDs of Blood Brothers belonging to the Kiev circle. */
-    private static final Set<String> KIEV_CIRCLE_IDS = Set.of(
-            "200319", // Danylo
-            "200497", // Gavrylo
-            "200799", // Kyrylo
-            "201105", // Pavlo
-            "201459"  // Volo
-    );
 
     private VampireWave9DFactories() {
     }
@@ -178,7 +168,8 @@ public final class VampireWave9DFactories {
                 && !v.isContested()
                 && !v.id().equals(pavlo.id())
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && KIEV_CIRCLE_IDS.contains(v.optionalString(Attributes.CARD_ID).orElse(""));
+                && (v.optionalCard().map(c -> c.hasSubtype("Kiev")).orElse(false)
+                        || VampireSpecialRules.isWildcardBloodBrotherCircle(v));
     }
 
     /**

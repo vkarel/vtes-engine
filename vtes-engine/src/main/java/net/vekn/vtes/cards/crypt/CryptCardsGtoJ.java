@@ -89,6 +89,7 @@ public final class CryptCardsGtoJ {
         add(cards, CardBuilder.create("200487")
                         .name("Gabi (G6)")
                         .type("Vampire")
+                        .subtype("Budapest")
                         .clan("Blood Brother")
                         .capacity(5)
                         .group(6)
@@ -255,6 +256,7 @@ public final class CryptCardsGtoJ {
                 add(cards, CardBuilder.create("200497")
                         .name("Gavrylo (G5)")
                         .type("Vampire")
+                        .subtype("Kiev")
                         .clan("Blood Brother")
                         .capacity(4)
                         .group(5)
@@ -1631,6 +1633,7 @@ public final class CryptCardsGtoJ {
         add(cards, CardBuilder.create("200592")
                         .name("Hermana Hambrienta Mayor (G4)")
                         .type("Vampire")
+                        .subtype("Mexico City")
                         .clan("Blood Brother")
                         .capacity(4)
                         .group(4)
@@ -1640,6 +1643,7 @@ public final class CryptCardsGtoJ {
         add(cards, CardBuilder.create("200593")
                         .name("Hermana Hambrienta Menor (G4)")
                         .type("Vampire")
+                        .subtype("Mexico City")
                         .clan("Blood Brother")
                         .capacity(2)
                         .group(4)
@@ -2157,6 +2161,7 @@ public final class CryptCardsGtoJ {
         add(cards, CardBuilder.create("200628")
                         .name("Ilse (G2)")
                         .type("Vampire")
+                        .subtype("Torrance")
                         .clan("Blood Brother")
                         .capacity(6)
                         .group(2)
@@ -2431,7 +2436,8 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("dom pre AUS FOR OBF")
-                        .attributeEffect(VampireWave10CFactories.ozzyRollStrengthBonus()));
+                        .attributeEffect(VampireWave10CFactories.ozzyRollStrengthBonus())
+                        .trigger(ozzyUnlockRollTrigger()));
 
         add(cards, CardBuilder.create("200656")
                         .name("Jack \"Hannibal137\" Harmon (G4)")
@@ -2444,6 +2450,7 @@ public final class CryptCardsGtoJ {
         add(cards, CardBuilder.create("200652")
                         .name("Jack (G2)")
                         .type("Vampire")
+                        .subtype("Torrance")
                         .clan("Blood Brother")
                         .capacity(6)
                         .group(2)
@@ -2962,11 +2969,13 @@ public final class CryptCardsGtoJ {
                         .capacity(4)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("dem obf"));
+                        .disciplines("dem obf")
+                        .trigger(jeremyTalbotUnlockBloodTrigger()));
 
         add(cards, CardBuilder.create("200697")
                         .name("Jerry (G2)")
                         .type("Vampire")
+                        .subtype("Chicago")
                         .clan("Blood Brother")
                         .capacity(5)
                         .group(2)

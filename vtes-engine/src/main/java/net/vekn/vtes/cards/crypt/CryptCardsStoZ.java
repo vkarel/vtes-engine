@@ -4,7 +4,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.cards.Card;
@@ -278,9 +277,7 @@ public final class CryptCardsStoZ {
                                     }
                                     return action.optionalCardId()
                                             .map(id -> game.cards().byId(id))
-                                            .map(c -> "Death and the Soul".equalsIgnoreCase(c.get(Card.PATH))
-                                                    || Set.of("102314", "102322", "102324", "102326", "102327", "102335")
-                                                            .contains(c.id()))
+                                            .map(c -> "Death and the Soul".equalsIgnoreCase(c.get(Card.PATH)))
                                             .orElse(false);
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(sakura -> {
@@ -1974,6 +1971,7 @@ public final class CryptCardsStoZ {
                 add(cards, CardBuilder.create("201359")
                         .name("Terry (G2)")
                         .type("Vampire")
+                        .subtype("Chicago")
                         .clan("Blood Brother")
                         .capacity(5)
                         .group(2)
@@ -2268,6 +2266,7 @@ public final class CryptCardsStoZ {
                 add(cards, CardBuilder.create("201378")
                         .name("Tom (G2)")
                         .type("Vampire")
+                        .subtype("Chicago")
                         .clan("Blood Brother")
                         .capacity(3)
                         .group(2)
@@ -2481,6 +2480,7 @@ public final class CryptCardsStoZ {
         add(cards, CardBuilder.create("201389")
                         .name("Truman (G2)")
                         .type("Vampire")
+                        .subtype("Torrance")
                         .clan("Blood Brother")
                         .capacity(6)
                         .group(2)
@@ -3423,6 +3423,7 @@ public final class CryptCardsStoZ {
         add(cards, CardBuilder.create("201453")
                         .name("Viri (G6)")
                         .type("Vampire")
+                        .subtype("Budapest")
                         .clan("Blood Brother")
                         .capacity(3)
                         .group(6)
@@ -3498,6 +3499,7 @@ public final class CryptCardsStoZ {
                 add(cards, CardBuilder.create("201459")
                         .name("Volo (G5)")
                         .type("Vampire")
+                        .subtype("Kiev")
                         .clan("Blood Brother")
                         .capacity(4)
                         .group(5)
@@ -3702,7 +3704,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRINCE)
                         .city("Berlin")
-                        .disciplines("aus cel DOM FOR PRE"));
+                        .disciplines("aus cel DOM FOR PRE")
+                        .trigger(wilhelmContestedTitleSurchargeTrigger()));
 
         // William Biltmore (201469): once/action burn 1 blood for +1 stealth; +1 bleed
                 add(cards, CardBuilder.create("201469")
@@ -4277,6 +4280,7 @@ public final class CryptCardsStoZ {
         add(cards, CardBuilder.create("201508")
                         .name("Zizi (G6)")
                         .type("Vampire")
+                        .subtype("Budapest")
                         .clan("Blood Brother")
                         .capacity(3)
                         .group(6)

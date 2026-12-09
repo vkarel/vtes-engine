@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -29,6 +28,7 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -86,16 +86,16 @@ public final class VampireWave12CFactories {
     public static final String SELA_ARCHBISHOP_FIRED = "selaArchbishopFired";
 
     /** Boolean flag on {@code Saqqaf} ({@code 201236}) tracking once-per-turn Serpentis pool gain. */
-    public static final String SAQQAF_POOL_USED = "saqqafPoolUsed";
+    public static final String SAQQAF_POOL_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("saqqafPoolUsed");
 
     /** Boolean flag on {@code Synesios} ({@code 201331}) arming the OOT master 1-pool bonus master-action prompt. */
-    public static final String SYNESIOS_OOT_READY = "synesiosOotReady";
+    public static final String SYNESIOS_OOT_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("synesiosOotReady");
 
     /** Minion integer counter storing trap counters on {@code Unre, Keeper of Golgotha} ({@code 201412}). */
     public static final String UNRE_TRAP_COUNTERS = "unreTrapCounters";
 
     /** Boolean flag on {@code Yusuf, Scribe of Alamut} ({@code 201495}) arming discard-phase unlock. */
-    public static final String YUSUF_UNLOCK_READY = "yusufUnlockReady";
+    public static final String YUSUF_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("yusufUnlockReady");
 
     /** Argument key for library card searched by {@code Thomas Steed} / {@code Ur-Shulgi} / {@code Zahir}. */
     public static final String SEARCH_LIBRARY_CARD = "searchLibraryCard";
@@ -742,20 +742,9 @@ public final class VampireWave12CFactories {
     }
 
     private static boolean isContractLibraryCard(CardView c) {
-        String cid = c.optionalString(Attributes.CARD_ID).orElse(null);
-        if (cid != null && VampireWave11GFactories.CONTRACT_CARD_IDS.contains(cid)) {
-            return true;
-        }
-        Card card = c.optionalCard().orElse(null);
-        if (card == null) {
-            return false;
-        }
-        String sub = card.get(Card.SUBTYPE);
-        if (sub != null && sub.toLowerCase(Locale.ROOT).contains("contract")) {
-            return true;
-        }
-        String name = card.name();
-        return name != null && name.toLowerCase(Locale.ROOT).contains("contract");
+        return c.optionalCard()
+                .map(card -> card.hasSubtype("Contract"))
+                .orElse(false);
     }
 
     private static GameActionDefinitionBuilder librarySearchToHandAction(

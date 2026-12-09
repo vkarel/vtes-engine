@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import static net.vekn.vtes.cards.CardRequirements.allOf;
@@ -46,15 +45,6 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
  * Reusable ability factories for Wave 8D Group 6 (V5) crypt vampires ({@code 200897}–{@code 201626}).
  */
 public final class VampireWave8DFactories {
-
-    /** Known Aim combat card IDs searchable by {@code Mikael Birkholm} ({@code 200988}). */
-    private static final Set<String> AIM_CARD_IDS = Set.of(
-            "101942", // Target Vitals
-            "101940", // Target Hand
-            "101941", // Target Head
-            "100643", // Eye of the Unforgiving Heaven
-            "100734"  // Flash Grenade / similar aim cards
-    );
 
     private VampireWave8DFactories() {
     }
@@ -261,7 +251,7 @@ public final class VampireWave8DFactories {
                 .evaluate((game, av) -> av.provider().ifPresent(mikael -> {
                     PlayerView ctrl = game.view().player(mikael.controllerId());
                     Optional<CardView> aim = ctrl.library().stream()
-                            .filter(c -> AIM_CARD_IDS.contains(c.optionalString(Attributes.CARD_ID).orElse("")))
+                            .filter(c -> c.optionalCard().map(Card::isAim).orElse(false))
                             .findFirst();
                     aim.ifPresent(card -> {
                         card.set(Attributes.INDEX, ctrl.hand().size());

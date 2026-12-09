@@ -1,5 +1,7 @@
 package net.vekn.vtes.views;
 
+import net.vekn.vtes.enums.MarkerLifetime;
+
 /**
  * String constant definitions for all attribute keys used across game entities and views.
  */
@@ -234,9 +236,9 @@ public interface Attributes {
     /** Attribute key for the contested state boolean flag. */
     String CONTESTED = "contested";
     /** Temporary counter on a vampire marking that it has gained blood from a hunting ground this unlock phase. */
-    String HUNTING_GROUND_BLOOD_GAINED = "huntingGroundBloodGained";
+    String HUNTING_GROUND_BLOOD_GAINED = MarkerLifetime.UNLOCK_PHASE_END.key("huntingGroundBloodGained");
     /** Temporary counter on an in-play hunting ground tracking activations during the current unlock phase. */
-    String HUNTING_GROUND_USED = "huntingGroundUsed";
+    String HUNTING_GROUND_USED = MarkerLifetime.UNLOCK_PHASE_END.key("huntingGroundUsed");
 
     // Combat & CombatEffect attributes
     /** Attribute key for the defending minion UUID in an ongoing combat. */
@@ -339,7 +341,7 @@ public interface Attributes {
     String GUN_FIRST_STRIKE = "gunFirstStrike";
     /** Evaluated integer attribute ({@code > 0}) indicating Contracts cannot be placed on this vampire (e.g. {@code Iliana}). */
     String CONTRACTS_FORBIDDEN = "contractsForbidden";
-    /** Evaluated integer attribute granting bonus influence-phase transfers when this permanent is ready at the start of its controller's influence phase (e.g. {@code Ingrid Rossler}). */
+    /** Evaluated integer attribute granting bonus influence-phase transfers when this permanent is ready or in play at the start of its controller's influence phase (e.g. {@code Ingrid Rossler}, {@code Information Highway}). */
     String INFLUENCE_BONUS_TRANSFERS = "influenceBonusTransfers";
     /** Attribute key on {@code CombatView} storing the opposing minion UUID scheduled to burn 1 blood/life after combat ends ({@code Oubliette [OBT]}). */
     String OUBLIETTE_PENDING_TARGET = "oubliettePendingTarget";
@@ -367,6 +369,8 @@ public interface Attributes {
     String USED_WEAPONS_ROUND = "usedWeaponsRound";
     /** Attribute key storing weapon entity UUIDs already used to strike during the current combat. */
     String USED_WEAPONS_COMBAT = "usedWeaponsCombat";
+    /** Integer attribute effect preventing a permanent from unlocking normally during unlock phase (e.g. {@code Toreador Grand Ball}, {@code Puppet Master}, {@code Touch of Oblivion}, {@code Rötschreck}). */
+    String DOES_NOT_UNLOCK = "doesNotUnlock";
     /** Boolean attribute effect preventing a vampire from unlocking normally while in torpor (e.g. {@code Rowan Ring}, {@code Wooden Stake}). */
     String NO_UNLOCK_IN_TORPOR = "noUnlockInTorpor";
     /** Attribute key storing serialized pending combat damage packets awaiting prevention and mending. */
@@ -414,7 +418,7 @@ public interface Attributes {
     /** Attribute key indicating whether the logged game action was cancelled in a cancel window. */
     String CANCELLED = "cancelled";
     /** Comma-separated action keys that a minion cannot repeat for the remainder of the current turn (e.g. Change of Target). */
-    String PROHIBITED_ACTIONS_THIS_TURN = "prohibitedActionsThisTurn";
+    String PROHIBITED_ACTIONS_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("prohibitedActionsThisTurn");
     /** Attribute key marking that a blocked action has already completed its post-block reaction window. */
     String POST_BLOCK_DONE = "postBlockDone";
     /** Attribute key for generic card counters placed on an in-play card (e.g., Weighted Walking Stick). */
@@ -518,7 +522,7 @@ public interface Attributes {
     /** Attribute key on a titled minion marking that its title is currently contested. */
     String CONTESTED_TITLE = "contestedTitle";
     /** Attribute key on a titled minion marking that its unlock-phase title contest decision was resolved this turn. */
-    String TITLE_CONTEST_RESOLVED_THIS_TURN = "titleContestResolvedThisTurn";
+    String TITLE_CONTEST_RESOLVED_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("titleContestResolvedThisTurn");
     /** Attribute key on a minion storing its dynamic city for a claimed/contested city-bound title. */
     String CITY = "city";
     /** Attribute key on a vampire marking it can recycle a played action card from ash heap to library after resolution (e.g. Epikasta Rigatos). */
@@ -542,7 +546,7 @@ public interface Attributes {
     /** Attribute key marking a 2-player variant contested vampire that remains in play while contested. */
     String CONTESTED_IN_PLAY = "contestedInPlay";
     /** Attribute key on a contested permanent marking that its unlock-phase contest decision was resolved this turn. */
-    String PERMANENT_CONTEST_RESOLVED_THIS_TURN = "permanentContestResolvedThisTurn";
+    String PERMANENT_CONTEST_RESOLVED_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("permanentContestResolvedThisTurn");
     /** Attribute key on a vampire or equipment modifying the base 2-blood rescue cost. */
     String RESCUE_COST_MODIFIER = "rescueCostModifier";
     /** Attribute key storing the blood amount chosen by the acting Methuselah to be paid by the acting vampire on rescue. */
@@ -556,33 +560,33 @@ public interface Attributes {
     /** Attribute key on an {@code ActionView} marking that the optional diablerie discipline search step finished. */
     String DIABLERIE_DISCIPLINE_RESOLVED = "diablerieDisciplineResolved";
     /** Comma-separated UUIDs of torpor vampires on which this vampire has attempted diablerie during the current turn. */
-    String DIABLERIE_TARGETS_THIS_TURN = "diablerieTargetsThisTurn";
+    String DIABLERIE_TARGETS_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("diablerieTargetsThisTurn");
     /** Attribute key on an attached archetype card marking that its once-per-turn effect has been used this turn. */
-    String ARCHETYPE_USED_THIS_TURN = "archetypeUsedThisTurn";
+    String ARCHETYPE_USED_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("archetypeUsedThisTurn");
     /** Attribute key on an {@code ActionView} recording the positive blood cost paid for that action. */
     String PAID_BLOOD_COST = "paidBloodCost";
     /** Attribute key on a minion marking that it has attempted at least one action during the current turn. */
-    String ATTEMPTED_ACTION_THIS_TURN = "attemptedActionThisTurn";
+    String ATTEMPTED_ACTION_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("attemptedActionThisTurn");
     /** Attribute key on {@code GameView} marking that at least one non-mandatory minion action was performed this turn. */
-    String NON_MANDATORY_ACTION_PERFORMED_THIS_TURN = "nonMandatoryActionPerformedThisTurn";
+    String NON_MANDATORY_ACTION_PERFORMED_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("nonMandatoryActionPerformedThisTurn");
     /** Attribute key on a minion marking that it has succeeded at an action during the current turn. */
-    String SUCCEEDED_ACTION_THIS_TURN = "succeededActionThisTurn";
+    String SUCCEEDED_ACTION_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("succeededActionThisTurn");
     /** Attribute key on {@code Curmudgeon} storing the UUID of the prey's chosen minion for the turn. */
-    String CURMUDGEON_TARGET = "curmudgeonTarget";
+    String CURMUDGEON_TARGET = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("curmudgeonTarget");
     /** Comma-separated distinct discipline names used by the acting minion to play cards during an {@code ActionView}. */
     String ACTION_DISCIPLINES_USED = "actionDisciplinesUsed";
     /** Choice argument key for the {@code Dabbler} archetype post-action prompt. */
     String DABBLER_CHOICE = "dabblerChoice";
     /** Attribute key on a {@code PlayerView} marking that a Trifle Master card has already granted +1 master action this turn. */
-    String TRIFLE_USED_THIS_TURN = "trifleUsedThisTurn";
+    String TRIFLE_USED_THIS_TURN = MarkerLifetime.MASTER_PHASE_END.key("trifleUsedThisTurn");
     /** Attribute key on {@code GameView} counting minion actions declared in the current minion phase (e.g. {@code Channel 10}). */
-    String ACTIONS_THIS_MINION_PHASE = "actionsThisMinionPhase";
+    String ACTIONS_THIS_MINION_PHASE = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("actionsThisMinionPhase");
     /** Attribute key on {@code Club Zombie} marking that it was unlocked at the start of its controller's turn and may grant +1 blood in unlock phase. */
     String CLUB_ZOMBIE_ELIGIBLE_THIS_TURN = "clubZombieEligibleThisTurn";
     /** Attribute key on {@code ActionView} recording the positive bleed amount resolved against the target. */
     String RESOLVED_BLEED_AMOUNT = "resolvedBleedAmount";
     /** Attribute key on {@code Forward Momentum} storing the UUID of the Path of Cathari vampire eligible to unlock after an action. */
-    String FORWARD_MOMENTUM_UNLOCK_TARGET = "forwardMomentumUnlockTarget";
+    String FORWARD_MOMENTUM_UNLOCK_TARGET = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("forwardMomentumUnlockTarget");
     /** Argument key for {@code Golconda: Inner Peace} post-cancel choice ({@code CANCEL} or {@code ALLOW}). */
     String GOLCONDA_CANCEL_CHOICE = "golcondaCancelChoice";
     /** Attribute key on {@code GameView} storing the target vampire UUID for a pending {@code Golconda: Inner Peace} prompt. */
@@ -598,7 +602,7 @@ public interface Attributes {
     /** Attribute key on a {@code PlayerView} storing bonus master phase actions granted for the next turn (e.g. {@code Wash}). */
     String BONUS_MASTER_ACTIONS_NEXT_TURN = "bonusMasterActionsNextTurn";
     /** Attribute key on a Tzimisce vampire marking eligibility to burn 1 blood in discard phase to unlock ({@code Fiendish Tongue}). */
-    String FIENDISH_TONGUE_UNLOCK_READY = "fiendishTongueUnlockReady";
+    String FIENDISH_TONGUE_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("fiendishTongueUnlockReady");
     /** Attribute key on an {@code ActionView} marking that {@code Propaganda [PRE]} already prompted/locked a minion. */
     String PROPAGANDA_LOCK_DONE = "propagandaLockDone";
     /** Attribute key on a minion storing comma-separated {@code playerId:count} corruption counters ({@code The Platinum Protocol}). */
@@ -814,9 +818,9 @@ public interface Attributes {
     /** Minion UUID of the chosen ready Banu Haqim stored on an in-play {@code Priority Contract}. */
     String PRIORITY_CONTRACT_HUNTER = "priorityContractHunter";
     /** Attribute key on {@code The Black Throne} marking that an eligible contract target left ready and the controller may lock it for 1 pool. */
-    String BLACK_THRONE_CONTRACT_TRIGGERED = "blackThroneContractTriggered";
+    String BLACK_THRONE_CONTRACT_TRIGGERED = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("blackThroneContractTriggered");
     /** Generic comma-separated usage keys on any {@link View} enforcing once-per-turn limits (cleared at unlock phase begin). */
-    String USED_THIS_TURN = "usedThisTurn";
+    String USED_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("usedThisTurn");
     /** Generic {@code "<round>|<keys>"} usage marker on any {@link View} enforcing once-per-game-round limits. */
     String USED_IN_ROUND = "usedInRound";
     /** Generic {@code "<actionId>|<keys>"} usage marker on any {@link View} enforcing once-per-action limits. */
@@ -828,17 +832,17 @@ public interface Attributes {
     /** Boolean flag on {@code ActionView} indicating that if the acting player would gain the Edge this action, it is burned instead (e.g. {@code Leverage}). */
     String BURN_EDGE_ON_GAIN_THIS_ACTION = "burnEdgeOnGainThisAction";
     /** Boolean flag on {@code PlayerView} tracking whether this Methuselah has already used a Burn Option discard during the current unlock phase. */
-    String BURN_OPTION_USED_UNLOCK = "burnOptionUsedUnlock";
+    String BURN_OPTION_USED_UNLOCK = MarkerLifetime.UNLOCK_PHASE_END.key("burnOptionUsedUnlock");
     /** Boolean flag on {@code PlayerView} tracking whether this Methuselah has already played an out-of-turn Master card before their next master phase. */
-    String OUT_OF_TURN_MASTER_USED = "outOfTurnMasterUsed";
+    String OUT_OF_TURN_MASTER_USED = MarkerLifetime.MASTER_PHASE_END.key("outOfTurnMasterUsed");
     /** Boolean flag on {@code GameActionView} recording that this action set {@link #OUT_OF_TURN_MASTER_USED} so cancelling argument gathering can roll it back. */
     String OUT_OF_TURN_MASTER_FLAGGED = "outOfTurnMasterFlagged";
     /** Optional Methuselah UUID on a ready Red List minion marking who spent a master phase action to mark it this turn. */
-    String RED_LIST_MARKED_BY = "redListMarkedBy";
+    String RED_LIST_MARKED_BY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("redListMarkedBy");
     /** Optional UUID of a ready unlocked Slave minion locked during {@code ACTION_BLOCKED} to intercept combat on behalf of its master clan. */
     String SLAVE_INTERCEPTOR = "slaveInterceptor";
     /** Boolean flag on {@code GameView} enforcing at most one Event card played per discard phase. */
-    String EVENT_PLAYED_THIS_TURN = "eventPlayedThisTurn";
+    String EVENT_PLAYED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("eventPlayedThisTurn");
     /** Comma-separated card IDs on {@code GameView} enforcing that each Event card can be played at most once per game. */
     String EVENTS_PLAYED_THIS_GAME = "eventsPlayedThisGame";
     /** Boolean flag on an in-play vampire indicating it has merged its base and advanced versions. */
@@ -864,7 +868,7 @@ public interface Attributes {
     /** Capacity of the vampire diablerized during the current action or combat (0 if no diablerie occurred). */
     String DIABLERIZED_CAPACITY = "diablerizedCapacity";
     /** Positive blood amount most recently gained by an in-play minion (used by {@code Slake the Thirst}). */
-    String LAST_BLOOD_GAINED = "lastBloodGained";
+    String LAST_BLOOD_GAINED = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("lastBloodGained");
     /** Integer clot counter count on {@code Blade Clot} or on an affected minion. */
     String CLOT_COUNTERS = "clotCounters";
     /** Boolean flag on {@code CombatView} indicating the acting minion inflicted hand or melee weapon damage this round. */
@@ -874,7 +878,7 @@ public interface Attributes {
     /** Boolean flag on a Blood Hunt {@code ReferendumView} when its passed burn is deferred to {@code POST_REFERENDUM} for {@code Lay Low}. */
     String BLOOD_HUNT_BURN_PENDING = "bloodHuntBurnPending";
     /** Integer count of extra bleed actions granted to a minion this turn (e.g., {@code Taking the Skin: Minion}). */
-    String EXTRA_BLEED_ACTIONS_THIS_TURN = "extraBleedActionsThisTurn";
+    String EXTRA_BLEED_ACTIONS_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("extraBleedActionsThisTurn");
     /** Optional Methuselah UUID on an attached {@code Draught of the Soul [AUS][QUI]} marking the burned vampire's controller. */
     String DRAUGHT_TARGET_PLAYER = "draughtTargetPlayer";
     /** Boolean flag on {@code ReferendumView} forbidding minions with corruption counters from casting votes or ballots ({@code Velvet Tongue [SER]}). */
@@ -892,7 +896,7 @@ public interface Attributes {
     /** Optional UUID of the hunter minion chosen on a Contract card in this combat. */
     String CONTRACT_HUNTER_ID = "contractHunterId";
     /** Optional UUID on a ready Banu Haqim recording the Contract card from a just-finished combat for {@code Provision of the Silsila}. */
-    String PROVISION_SILSILA_CONTRACT_CARD = "provisionSilsilaContractCard";
+    String PROVISION_SILSILA_CONTRACT_CARD = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("provisionSilsilaContractCard");
     /** Optional discipline key elevated from inferior to superior until controller's next master phase ({@code Camarilla Vitae Slave}). */
     String VITAE_SLAVE_BOOSTED_DISCIPLINE = "vitaeSlaveBoostedDiscipline";
     /** Boolean flag marking a retainer as immune to non-aggravated damage ({@code Masquer}, {@code Spiritual Protector}). */
@@ -914,21 +918,21 @@ public interface Attributes {
     /** Optional UUID of the controlled location bound to a {@code Grotesque} ({@code 200541}). */
     String GROTESQUE_LOCATION = "grotesqueLocation";
     /** Optional UUID of the opposing minion from a just-ended Samedi combat for {@code Marie-Pierre} ({@code 200928}). */
-    String MARIE_PIERRE_FOLLOWUP_TARGET = "mariePierreFollowupTarget";
+    String MARIE_PIERRE_FOLLOWUP_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("mariePierreFollowupTarget");
     /** Boolean flag on a Methuselah indicating {@code Matthew} ({@code 200961}) has activated his -1 pool Master discount for the next Master played this phase. */
-    String MATTHEW_MASTER_DISCOUNT_READY = "matthewMasterDiscountReady";
+    String MATTHEW_MASTER_DISCOUNT_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("matthewMasterDiscountReady");
     /** Optional integer temporary hand-size bonus granted until end of turn (e.g. {@code Nitidas} {@code 201061}). */
     String TEMP_HAND_SIZE_EOT = "tempHandSizeEot";
     /** Boolean flag on {@code Bolesław Gutowski} ({@code 201528}) granting +1 strength until end of turn after revealing a non-Bolesław crypt card. */
-    String BOLESLAW_STRENGTH_BONUS = "boleslawStrengthBonus";
+    String BOLESLAW_STRENGTH_BONUS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("boleslawStrengthBonus");
     /** Optional deterministic coin-flip override ({@code "HEADS"} or {@code "TAILS"}) on {@code Evan Klein} ({@code 201627}) for testing. */
     String EVAN_KLEIN_FORCED_FLIP = "evanKleinForcedFlip";
     /** Optional UUID of the acting minion from a just-resolved bleed against {@code The Guardian}'s ({@code 201641}) controller. */
-    String GUARDIAN_RETALIATE_TARGET = "guardianRetaliateTarget";
+    String GUARDIAN_RETALIATE_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("guardianRetaliateTarget");
     /** Boolean flag on a Methuselah marking that {@code Regina Blake} ({@code 201648}) paid 1 blood toward the next location card played. */
-    String REGINA_LOCATION_DISCOUNT = "reginaLocationDiscount";
+    String REGINA_LOCATION_DISCOUNT = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("reginaLocationDiscount");
     /** Optional UUID of the Methuselah just bled by {@code Richard de Worde} ({@code 201649}). */
-    String RICHARD_BLEED_TARGET_PLAYER = "richardBleedTargetPlayer";
+    String RICHARD_BLEED_TARGET_PLAYER = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("richardBleedTargetPlayer");
     /** Semicolon-delimited FIFO queue of pending {@link net.vekn.vtes.effects.DrawContext} entries on {@code PlayerView}. */
     String PENDING_DRAW_CONTEXTS = "pendingDrawContexts";
     /** Semicolon-delimited tagged delayed {@link net.vekn.vtes.effects.DrawContext} entries ({@code bucket=encoded}) on {@code PlayerView}. */

@@ -12,6 +12,8 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.WeaponDefinition;
+import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.model.AttributeEffectProvider;
 import net.vekn.vtes.model.AttributeProvider;
 import net.vekn.vtes.model.GameActionProvider;
@@ -109,6 +111,10 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String HUNTING_GROUND = "huntingGround";
     /** Frenzy combat card trait attribute key. */
     String FRENZY = "frenzy";
+    /** Grapple combat card keyword attribute key. */
+    String GRAPPLE = "grapple";
+    /** Aim combat card keyword attribute key. */
+    String AIM = "aim";
     /** Archetype trait attribute key. */
     String ARCHETYPE = "archetype";
     /** Trifle trait attribute key on Master cards. */
@@ -119,6 +125,8 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     String IMPLEMENTED = "implemented";
     /** Path of Enlightenment attribute key. */
     String PATH = "path";
+    /** Library card flag indicating that this card makes a vampire Anarch (e.g. {@code Go Anarch}, {@code Galaric's Legacy}). */
+    String MAKES_ANARCH = "makesAnarch";
 
     /**
      * The unique card identifier.
@@ -255,6 +263,93 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isFrenzy() {
         return Boolean.parseBoolean(get(FRENZY));
+    }
+
+    /**
+     * Checks whether this card has the {@code Grapple} combat keyword.
+     *
+     * @return {@code true} if grapple, {@code false} otherwise
+     */
+    default boolean isGrapple() {
+        return Boolean.parseBoolean(get(GRAPPLE));
+    }
+
+    /**
+     * Checks whether this card has the {@code Aim} combat keyword.
+     *
+     * @return {@code true} if aim, {@code false} otherwise
+     */
+    default boolean isAim() {
+        return Boolean.parseBoolean(get(AIM));
+    }
+
+    /**
+     * Checks whether this card declares the given {@code subtype} (case-insensitive, supporting
+     * single or comma-separated subtypes).
+     *
+     * @param subtype expected subtype name (e.g. {@code "Animal"}, {@code "Wraith"}, {@code "Contract"})
+     * @return {@code true} if the card carries {@code subtype}, {@code false} otherwise
+     */
+    default boolean hasSubtype(String subtype) {
+        if (subtype == null || subtype.isBlank()) {
+            return false;
+        }
+        String raw = get(SUBTYPE);
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        String needle = subtype.trim();
+        for (String token : raw.split(",")) {
+            if (needle.equalsIgnoreCase(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether this card's {@link #SECT} attribute includes {@code sect} (case-insensitive,
+     * supporting single or comma-separated multi-sect requirements such as
+     * {@code INDEPENDENT, ANARCH}).
+     *
+     * @param sect sect to check, may be {@code null}
+     * @return {@code true} if the card lists {@code sect}, {@code false} otherwise
+     */
+    default boolean hasSect(Sect sect) {
+        if (sect == null) {
+            return false;
+        }
+        String raw = get(SECT);
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (sect.name().equalsIgnoreCase(trimmed) || sect.toString().equalsIgnoreCase(trimmed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether this library card requires an Anarch vampire (including cards requiring a
+     * Baron, per VEKN rulings {@code [LSJ 20050128]} / {@code [ANK 20250320]}).
+     *
+     * @return {@code true} if this is a library card requiring an Anarch or Baron
+     */
+    default boolean requiresAnarch() {
+        return !isCrypt() && (hasSect(Sect.ANARCH) || Title.BARON.name().equalsIgnoreCase(get(TITLE)));
+    }
+
+    /**
+     * Checks whether this library card makes a vampire Anarch (used by {@code Powerbase: Los
+     * Angeles} and {@code CrimethInc.}).
+     *
+     * @return {@code true} if this card makes a vampire Anarch, {@code false} otherwise
+     */
+    default boolean makesAnarch() {
+        return Boolean.parseBoolean(get(MAKES_ANARCH));
     }
 
     /**

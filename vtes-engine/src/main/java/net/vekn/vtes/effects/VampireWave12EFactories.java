@@ -30,6 +30,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CombatView;
@@ -83,19 +84,19 @@ public final class VampireWave12EFactories {
     public static final String BARON_REVEALED_PLAYERS = "baronRevealedPlayers";
 
     /** Boolean flag on {@code Tori Longwood} ({@code 201383}) recording whether she acted this turn. */
-    public static final String TORI_ACTED_THIS_TURN = "toriActedThisTurn";
+    public static final String TORI_ACTED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("toriActedThisTurn");
 
     /** Boolean flag on {@code Tori Longwood} ({@code 201383}) recording whether post-minion lock check already ran. */
-    public static final String TORI_POST_MINION_CHECKED = "toriPostMinionChecked";
+    public static final String TORI_POST_MINION_CHECKED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("toriPostMinionChecked");
 
     /** Combat integer tracking hand-strike damage dealt by {@code Violet Tremain} ({@code 201449}). */
     public static final String VIOLET_HAND_DAMAGE = "violetHandDamage";
 
     /** Combat UUID attribute recording opposing vampire suffering -1 capacity from {@code Violet Tremain} ({@code 201449}). */
-    public static final String VIOLET_CAP_TARGET = "violetCapTarget";
+    public static final String VIOLET_CAP_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("violetCapTarget");
 
     /** Boolean flag on {@code Vulture} ({@code 201460}) tracking once-per-turn Anarch vehicle unlock. */
-    public static final String VULTURE_UNLOCK_USED = "vultureUnlockUsed";
+    public static final String VULTURE_UNLOCK_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("vultureUnlockUsed");
 
     /** Action attribute storing extra intercept gained by {@code Matteus} ({@code 200960}) for the current action. */
     public static final String MATTEUS_INTERCEPT_BONUS = "matteusInterceptBonus";

@@ -30,6 +30,7 @@ import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
@@ -66,13 +67,13 @@ import net.vekn.vtes.views.View;
 public final class VampireWave11AFactories {
 
     /** Serialized UUID of the opposing minion eligible for {@code Akram} ({@code 200033}) rematch combat. */
-    public static final String AKRAM_REMATCH_TARGET = "akramRematchTarget";
+    public static final String AKRAM_REMATCH_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("akramRematchTarget");
 
     /** Serialized flag set on {@code Alvaro} ({@code 200063}) after abstaining in a resolved political action. */
-    public static final String ALVARO_ABSTAIN_READY = "alvaroAbstainReady";
+    public static final String ALVARO_ABSTAIN_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("alvaroAbstainReady");
 
     /** Serialized flag set on {@code Antonio Delgado} ({@code 200117}) after his political action passes. */
-    public static final String ANTONIO_DISCARD_UNLOCK_READY = "antonioDiscardUnlockReady";
+    public static final String ANTONIO_DISCARD_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("antonioDiscardUnlockReady");
 
     private VampireWave11AFactories() {
     }

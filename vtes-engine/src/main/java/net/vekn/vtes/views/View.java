@@ -1319,6 +1319,97 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
+     * Sets a self-describing temporary marker to {@code value}.
+     *
+     * @param key   typed marker key encoding its expiration lifetime, must not be null
+     * @param value string value to set, or {@code null} to clear
+     */
+    public void setMarker(MarkerKey key, String value) {
+        set(Objects.requireNonNull(key, "MarkerKey is null").attributeKey(), value);
+    }
+
+    /**
+     * Sets a self-describing temporary boolean marker.
+     *
+     * @param key   typed marker key encoding its expiration lifetime, must not be null
+     * @param value boolean value to set
+     */
+    public void setMarker(MarkerKey key, boolean value) {
+        set(Objects.requireNonNull(key, "MarkerKey is null").attributeKey(), value);
+    }
+
+    /**
+     * Sets a self-describing temporary integer marker.
+     *
+     * @param key   typed marker key encoding its expiration lifetime, must not be null
+     * @param value integer value to set
+     */
+    public void setMarker(MarkerKey key, int value) {
+        set(Objects.requireNonNull(key, "MarkerKey is null").attributeKey(), value);
+    }
+
+    /**
+     * Sets a self-describing temporary UUID marker.
+     *
+     * @param key   typed marker key encoding its expiration lifetime, must not be null
+     * @param value UUID value to set, or {@code null} to clear
+     */
+    public void setMarker(MarkerKey key, UUID value) {
+        set(Objects.requireNonNull(key, "MarkerKey is null").attributeKey(), value);
+    }
+
+    /**
+     * Clears a self-describing temporary marker from this view.
+     *
+     * @param key typed marker key, must not be null
+     */
+    public void clearMarker(MarkerKey key) {
+        set(Objects.requireNonNull(key, "MarkerKey is null").attributeKey(), (String) null);
+    }
+
+    /**
+     * Reads a self-describing temporary string marker.
+     *
+     * @param key typed marker key, must not be null
+     * @return optional string value
+     */
+    public Optional<String> markerString(MarkerKey key) {
+        return optionalString(Objects.requireNonNull(key, "MarkerKey is null").attributeKey());
+    }
+
+    /**
+     * Reads a self-describing temporary boolean marker with a fallback default.
+     *
+     * @param key          typed marker key, must not be null
+     * @param defaultValue fallback value when absent
+     * @return boolean value
+     */
+    public boolean markerBoolean(MarkerKey key, boolean defaultValue) {
+        return optionalBoolean(Objects.requireNonNull(key, "MarkerKey is null").attributeKey(), defaultValue);
+    }
+
+    /**
+     * Reads a self-describing temporary integer marker with a fallback default.
+     *
+     * @param key          typed marker key, must not be null
+     * @param defaultValue fallback value when absent
+     * @return integer value
+     */
+    public int markerInteger(MarkerKey key, int defaultValue) {
+        return optionalInteger(Objects.requireNonNull(key, "MarkerKey is null").attributeKey(), defaultValue);
+    }
+
+    /**
+     * Reads a self-describing temporary UUID marker.
+     *
+     * @param key typed marker key, must not be null
+     * @return optional UUID value
+     */
+    public Optional<UUID> markerId(MarkerKey key) {
+        return optionalId(Objects.requireNonNull(key, "MarkerKey is null").attributeKey());
+    }
+
+    /**
      * Clears all once-per-turn usage markers on this view.
      */
     public void clearUsedThisTurn() {

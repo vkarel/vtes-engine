@@ -1250,7 +1250,8 @@ public final class CryptCardsNtoR {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("qui CEL")
                         .bloodCursed()
-                        .strength(2));
+                        .strength(2)
+                        .trigger(parmenidesReturnControlTrigger()));
 
         add(cards, CardBuilder.create("201096")
                         .name("Parnassus (G2)")
@@ -1349,6 +1350,7 @@ public final class CryptCardsNtoR {
         add(cards, CardBuilder.create("201105")
                         .name("Pavlo (G5)")
                         .type("Vampire")
+                        .subtype("Kiev")
                         .clan("Blood Brother")
                         .capacity(4)
                         .group(5)
@@ -2772,7 +2774,8 @@ public final class CryptCardsNtoR {
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
                         .disciplines("AUS CEL FOR PRE")
-                        .bleed(2));
+                        .bleed(2)
+                        .trigger(rosaMartinezUnlockRegentBloodTrigger()));
 
         add(cards, CardBuilder.create("201567")
                         .name("Rosalina Cortez (G6)")

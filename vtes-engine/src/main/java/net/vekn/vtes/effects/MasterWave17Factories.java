@@ -1234,6 +1234,7 @@ public final class MasterWave17Factories {
         return CardBuilder.create(id)
                 .name("Haqim's Law: Judgment")
                 .type(MASTER_TYPE)
+                .subtype("Contract")
                 .trifle()
                 .clan(CLAN_BANU_HAQIM)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2991,7 +2992,8 @@ public final class MasterWave17Factories {
             boolean forbidSameController) {
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE);
+                .type(MASTER_TYPE)
+                .subtype("Contract");
         if (trifle) {
             cb.trifle();
         }

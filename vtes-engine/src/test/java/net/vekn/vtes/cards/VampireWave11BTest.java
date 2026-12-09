@@ -69,16 +69,16 @@ class VampireWave11BTest {
 
         // Bartholomew (200172): unlocked at start of Alice's turn -> +1 pool; locked -> +0 pool
         int alicePoolBefore = t.alice().pool();
-        VampireSpecialRules.onUnlockPhaseBeforeUnlock(t.game(), t.alice());
+        t.advanceToNextUnlock(t.alice());
         assertThat(t.alice().pool()).isEqualTo(alicePoolBefore + 1);
         bartholomew.set(Attributes.LOCKED, true);
-        VampireSpecialRules.onUnlockPhaseBeforeUnlock(t.game(), t.alice());
+        t.advanceToNextUnlock(t.alice());
         assertThat(t.alice().pool()).isEqualTo(alicePoolBefore + 1);
 
         // Arika (200135): prey's unlock phase taxes prey's locations (1 pool or burn)
         assertThat(arika.region()).isEqualTo(Region.READY);
         int bobPoolBeforeArika = t.bob().pool();
-        VampireSpecialRules.onUnlockPhaseBeforeUnlock(t.game(), t.bob());
+        t.advanceToNextUnlock(t.bob());
         t.pushAndHandle(Events.checkGameState());
         assertThat(t.bob().pool()).isEqualTo(bobPoolBeforeArika - 1);
         assertThat(bobLocPay.region()).isEqualTo(Region.IN_PLAY);

@@ -30,6 +30,7 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -66,7 +67,7 @@ import net.vekn.vtes.views.View;
 public final class VampireWave10IFactories {
 
     /** Serialized vampire attribute storing the UUID of the last card drawn by {@code Blackhorse Tanner}'s controller. */
-    public static final String BLACKHORSE_LAST_DRAWN = "blackhorseLastDrawn";
+    public static final String BLACKHORSE_LAST_DRAWN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("blackhorseLastDrawn");
 
     /** Serialized CSV of combat card entity UUIDs played by {@code Henry Taylor} ({@code 200590}) during the action. */
     public static final String HENRY_COMBAT_CARDS = "henryCombatCards";
@@ -81,7 +82,7 @@ public final class VampireWave10IFactories {
     public static final String NEDAL_DELAYED_DRAWS = "nedalDelayedDraws";
 
     /** Serialized CSV of card entity UUIDs discarded during controller's discard phase while {@code Rachel Brandywine} ({@code 201148}) is ready. */
-    public static final String RACHEL_DISCARDED_CARDS = "rachelDiscardedCards";
+    public static final String RACHEL_DISCARDED_CARDS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("rachelDiscardedCards");
 
     /** Serialized combat attribute tracking the last round in which {@code Smallpox Griet} ({@code 201299}) inflicted hand damage. */
     public static final String SMALLPOX_LAST_HAND_ROUND = "smallpoxLastHandRound";
@@ -90,10 +91,10 @@ public final class VampireWave10IFactories {
     public static final String SMALLPOX_POX_COUNTERS = "smallpoxPoxCounters";
 
     /** Serialized vampire flag set when {@code Yseult} ({@code 201492}) plays a {@code [mel]} card awaiting replacement. */
-    public static final String YSEULT_MEL_PLAYED = "yseultMelPlayed";
+    public static final String YSEULT_MEL_PLAYED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("yseultMelPlayed");
 
     /** Serialized vampire flag set after controller replaces a {@code [mel]} card played by {@code Yseult} ({@code 201492}). */
-    public static final String YSEULT_EXTRA_DRAW_READY = "yseultExtraDrawReady";
+    public static final String YSEULT_EXTRA_DRAW_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("yseultExtraDrawReady");
 
     private static final String JUGGLER_DODGE_USED_COMBAT = "jugglerDodgeUsedCombat";
     private static final String MICHAEL_DRAWN_COMBAT = "michaelDrawnCombat";

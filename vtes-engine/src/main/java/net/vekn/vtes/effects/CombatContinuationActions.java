@@ -765,28 +765,10 @@ public final class CombatContinuationActions {
         return minion != null && minion.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0;
     }
 
-    private static final Set<String> ANIMAL_RETAINER_CARD_IDS = Set.of(
-            "100568", // Dog Pack
-            "102317", // Dread Mastiff
-            "100593", // Duma Rafiki
-            "100626", // Elephant Guardian
-            "102249", // Feral Hound
-            "100956", // Ilomba
-            "101017", // Jackal
-            "101254", // Murder of Crows
-            "101340", // Owl Companion
-            "101545", // Raptor
-            "101550", // Raven Spy
-            "101914", // Swarm
-            "102191"  // Wolf Companion
-    );
-
     private static boolean isAnimalRetainer(Card card) {
-        if (card == null || !"Retainer".equals(card.get(Card.TYPE))) {
-            return false;
-        }
-        return "Animal".equalsIgnoreCase(card.get(Card.SUBTYPE))
-                || ANIMAL_RETAINER_CARD_IDS.contains(card.id());
+        return card != null
+                && "Retainer".equals(card.get(Card.TYPE))
+                && card.hasSubtype("Animal");
     }
 
     private static int startingAnimalRetainerLife(Game game, View subject, Card card) {

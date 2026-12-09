@@ -104,6 +104,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("101809")
                                         .name("Smash and Grab")
                                         .type("Action")
+                                        .sect(Sect.ANARCH)
                                         .disciplines("ani dem pot")
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
@@ -228,6 +229,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("101810")
                                         .name("Smear Campaign")
                                         .type("Master")
+                                        .sect(Sect.ANARCH)
                                         .poolCost(1)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
@@ -709,6 +711,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("102340")
                         .name("Soulgrinder")
                         .type("Combat")
+                        .path("Caine")
                         .disciplines("pot tha")
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("102340:inf")
@@ -734,6 +737,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("101838")
                                         .name("Sowing Dissension")
                                         .type("Action")
+                                        .sect(Sect.ANARCH)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action()
                                                         .assignable(vampireOfSect(Sect.ANARCH))
@@ -777,6 +781,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("102296")
                                         .name("Spectral Servitor")
                                         .type("Ally")
+                                        .subtype("Wraith")
                                         .life(1)
                                         .strength(1)
                                         .bleed(1)
@@ -1122,6 +1127,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("101863")
                                         .name("The Status Perfectus")
                                         .type("Action")
+                                        .sect(Sect.ANARCH)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action()
                                                         .assignable(vampireOfSect(Sect.ANARCH))
@@ -1163,6 +1169,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("101866")
                                         .name("Stealing Years")
                                         .type("Action")
+                                        .sect(Sect.ANARCH)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action()
                                                         .assignable(vampireOfSect(Sect.ANARCH))
@@ -1391,6 +1398,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("102341")
                         .name("Subversion")
                         .type("Action Modifier")
+                        .path("Cathari")
                         .disciplines("cel pre")
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .name("+1 stealth")
@@ -1628,6 +1636,7 @@ public final class LibraryCardsSmToSz {
         add(cards, CardBuilder.create("102342")
                         .name("Swift Cover")
                         .type("Action Modifier / Combat")
+                        .path("Cathari")
                         .disciplines("cel obf")
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("102342:dodge")
@@ -1726,10 +1735,10 @@ public final class LibraryCardsSmToSz {
                                     if (!oppId.equals(currentGa.subjectId().orElse(null))) {
                                         return false;
                                     }
-                                    String playedCardId = currentGa.provider()
-                                            .flatMap(p -> p.optionalString(Attributes.CARD_ID))
-                                            .orElse(null);
-                                    return playedCardId != null && GRAPPLE_OR_AIM_CARD_IDS.contains(playedCardId);
+                                    return currentGa.provider()
+                                            .flatMap(View::optionalCard)
+                                            .map(c -> c.isGrapple() || c.isAim())
+                                            .orElse(false);
                                 })
                                 .evaluate((game, actionView) -> {
                                     actionView.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));

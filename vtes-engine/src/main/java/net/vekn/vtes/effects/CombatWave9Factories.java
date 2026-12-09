@@ -669,6 +669,7 @@ public final class CombatWave9Factories {
     public static CardBuilder donnybrook(String id) {
         BiPredicate<Game, View> anarch = hasSect(Sect.ANARCH);
         return combatCard(id, "Donnybrook", "obf pro ser", 0)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(burnAttachedStrikeEffect(id + ":obf", true, true, true))
                         .argument(opposingEquipmentOrRetainerArgument())
@@ -721,6 +722,7 @@ public final class CombatWave9Factories {
      */
     public static CardBuilder halitoNegro(String id) {
         return combatCard(id, "Hálito Negro", "obl tha", 1)
+                .path("Death and the Soul")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(halitoStrikeEffect(id + ":inf", 2, 1))
                         .assignable(anyOf(vampireWith("obl"), vampireWith("tha")))
@@ -1158,6 +1160,7 @@ public final class CombatWave9Factories {
      */
     public static CardBuilder mightyGrapple(String id) {
         return combatCard(id, "Mighty Grapple", "pot", 0)
+                .grapple()
                 .gameAction(discOption(pressEffect(id + ":inf", PressDirection.CONTINUE), "pot", false, 0, null))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(handOrMeleeStrikeEffect(id + ":sup", 1, 1, false, PressDirection.CONTINUE))

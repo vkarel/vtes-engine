@@ -35,10 +35,6 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
  */
 final class LibraryMiscHelpers {
 
-    static final Set<String> GRAPPLE_OR_AIM_CARD_IDS = Set.of(
-            "102373", "100850", "100959", "101209", "101771",
-            "101938", "101939", "101940", "101941", "101942");
-
     private static final Set<String> REACT_WITH_CONVICTION_DISCIPLINES = Set.of(
             Disciplines.CHIMERSTRY,
             Disciplines.DEMENTATION,
@@ -75,6 +71,7 @@ final class LibraryMiscHelpers {
         return CardBuilder.create(id)
                 .name("Fee Stake: " + city)
                 .type("Action")
+                .sect(Sect.ANARCH)
                 .city(city)
                 .attributeEffect(Attributes.TITLE, Title.BARON)
                 .attributeEffect(Attributes.CITY, city)

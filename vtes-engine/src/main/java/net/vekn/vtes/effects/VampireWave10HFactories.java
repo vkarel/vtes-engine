@@ -33,6 +33,7 @@ import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -70,13 +71,13 @@ public final class VampireWave10HFactories {
     public static final String ERLIK_DISTRIBUTED_TOTAL = "erlikDistributedTotal";
 
     /** Serialized vampire attribute flag granting {@code Ira Rivers} ({@code 200639}) an optional draw/discard. */
-    public static final String IRA_EXTRA_DRAW_READY = "iraExtraDrawReady";
+    public static final String IRA_EXTRA_DRAW_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("iraExtraDrawReady");
 
     /** Optional deterministic test override storing the chosen predator hand card UUID for {@code Jara Drory} ({@code 200677}). */
     public static final String JARA_FORCED_HAND_CARD = "jaraForcedHandCard";
 
     /** Serialized vampire attribute flag granting {@code Marcel de Breau} ({@code 200909}) a +1 pool trigger after a Gehenna event. */
-    public static final String MARCEL_POOL_READY = "marcelPoolReady";
+    public static final String MARCEL_POOL_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("marcelPoolReady");
 
     private static final String ELLISON_USED_REF = "usedRef:200417";
     private static final String FLEURDUMAL_USED_COMBAT = "fleurdumalUsedCombat";

@@ -1126,6 +1126,7 @@ public class GameView extends View {
             markDirty();
         });
         TimedMinionRestrictions.expireForActionEnd(game());
+        MarkerLifetimes.expireAll(game(), net.vekn.vtes.enums.MarkerLifetime.ACTION_END);
     }
 
     /**
@@ -1206,6 +1207,7 @@ public class GameView extends View {
             markDirty();
         });
         TimedMinionRestrictions.expireForCombatEnd(game());
+        MarkerLifetimes.expireAll(game(), net.vekn.vtes.enums.MarkerLifetime.COMBAT_END);
     }
 
     /**
@@ -1603,7 +1605,7 @@ public class GameView extends View {
     public List<Trigger> matchingTriggers(TriggerContext context) {
         Objects.requireNonNull(context, "TriggerContext is null");
         Map<UUID, Integer> playerRanks = buildPlayerTurnOrderRanks();
-        record RankedTrigger(Trigger trigger, int rank, int order) {
+        record RankedTrigger(Trigger trigger, int priority, int rank, int order) {
         }
         List<RankedTrigger> matched = new ArrayList<>();
         int index = 0;
@@ -1628,10 +1630,12 @@ public class GameView extends View {
             int rank = trigger.controllerId() != null
                     ? playerRanks.getOrDefault(trigger.controllerId(), Integer.MAX_VALUE)
                     : Integer.MAX_VALUE;
-            matched.add(new RankedTrigger(trigger, rank, index));
+            matched.add(new RankedTrigger(trigger, def.priority().ordinal(), rank, index));
             index++;
         }
-        matched.sort(Comparator.comparingInt(RankedTrigger::rank).thenComparingInt(RankedTrigger::order));
+        matched.sort(Comparator.comparingInt(RankedTrigger::priority)
+                .thenComparingInt(RankedTrigger::rank)
+                .thenComparingInt(RankedTrigger::order));
         return matched.stream().map(RankedTrigger::trigger).toList();
     }
 

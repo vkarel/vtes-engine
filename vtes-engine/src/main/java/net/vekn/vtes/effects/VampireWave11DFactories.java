@@ -24,6 +24,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -61,7 +62,7 @@ import net.vekn.vtes.views.View;
 public final class VampireWave11DFactories {
 
     /** Serialized flag set on {@code Idalia} ({@code 200620}) after a successful equip action. */
-    public static final String IDALIA_DISCARD_UNLOCK_READY = "idaliaDiscardUnlockReady";
+    public static final String IDALIA_DISCARD_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("idaliaDiscardUnlockReady");
 
     /** Serialized UUID recording the last uncontrolled card peeked by {@code Harrod} ({@code 200573}). */
     public static final String HARROD_LAST_PEEKED = "harrodLastPeeked";

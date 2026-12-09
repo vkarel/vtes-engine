@@ -9,7 +9,6 @@ import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
 import static net.vekn.vtes.cards.CardRequirements.isVampire;
 
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -28,6 +27,7 @@ import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -70,18 +70,7 @@ public final class VampireWave10BFactories {
     public static final String EDWARD_NEALLY_REVEALED_HAND = "edwardNeallyRevealedHand";
 
     /** Serialized vampire attribute marking that Eze used his once-per-turn non-hunt unlock this turn. */
-    public static final String EZE_UNLOCK_USED_THIS_TURN = "ezeUnlockUsedThisTurn";
-
-    /** KRCG card IDs for all Wraith allies and retainers (matching Erebus's discount). */
-    private static final Set<String> WRAITH_CARD_IDS = Set.of(
-            "100044", "100254", "100331", "100634", "100719", "102322",
-            "100823", "100832", "102327", "101182", "102386", "101264",
-            "101519", "102292", "102296", "101853", "102053", "102107");
-
-    /** KRCG card IDs for all Mage allies and retainers (matching Erichtho's discount). */
-    private static final Set<String> MAGE_CARD_IDS = Set.of(
-            "101194", "101272", "101329", "101337", "101750",
-            "101930", "101937", "101963", "102103");
+    public static final String EZE_UNLOCK_USED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("ezeUnlockUsedThisTurn");
 
     private VampireWave10BFactories() {
     }
@@ -443,7 +432,7 @@ public final class VampireWave10BFactories {
      * @return configured {@link CostModifier}
      */
     public static CostModifier erebusWraithDiscount() {
-        return allyOrRetainerDiscount("200428", "Wraith", WRAITH_CARD_IDS);
+        return allyOrRetainerDiscount("200428", "Wraith");
     }
 
     /**
@@ -453,11 +442,10 @@ public final class VampireWave10BFactories {
      * @return configured {@link CostModifier}
      */
     public static CostModifier erichthoMageDiscount() {
-        return allyOrRetainerDiscount("200431", "Mage", MAGE_CARD_IDS);
+        return allyOrRetainerDiscount("200431", "Mage");
     }
 
-    private static CostModifier allyOrRetainerDiscount(
-            String vampireCardId, String subtypeName, Set<String> matchingCardIds) {
+    private static CostModifier allyOrRetainerDiscount(String vampireCardId, String subtypeName) {
         return context -> {
             if (context == null || context.card() == null || context.payingMinion() == null
                     || context.payingMinion().isContested()
@@ -466,9 +454,7 @@ public final class VampireWave10BFactories {
             }
             Card card = context.card();
             boolean isAllyOrRetainer = card.isAlly() || "Retainer".equalsIgnoreCase(card.get(Card.TYPE));
-            boolean matchesSubtype = subtypeName.equalsIgnoreCase(card.get(Card.SUBTYPE))
-                    || matchingCardIds.contains(card.id());
-            if (!isAllyOrRetainer || !matchesSubtype) {
+            if (!isAllyOrRetainer || !card.hasSubtype(subtypeName)) {
                 return CostModifier.CostDelta.ZERO;
             }
             if (context.basePoolCost() > 0) {

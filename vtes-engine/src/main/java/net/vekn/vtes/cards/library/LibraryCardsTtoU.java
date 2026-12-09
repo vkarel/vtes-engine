@@ -10,6 +10,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatCardFactories;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
@@ -68,12 +69,14 @@ import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
+import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
@@ -140,6 +143,7 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("101930")
                                         .name("Talaq, The Immortal")
                                         .type("Ally")
+                                        .subtype("Mage")
                                         .life(3)
                                         .strength(0)
                                         .bleed(0)
@@ -203,6 +207,7 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("101937")
                                         .name("Tara, The Hollow One")
                                         .type("Ally")
+                                        .subtype("Mage")
                                         .life(2)
                                         .strength(0)
                                         .bleed(0)
@@ -226,6 +231,7 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("101942")
                         .name("Target Vitals")
                         .type("Combat")
+                        .aim()
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("101942:aim")
                                         .duration(CombatEffectDuration.ROUND)
@@ -516,6 +522,7 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("102343")
                                         .name("Terrifying Visage")
                                         .type("Master")
+                                        .path("Cathari")
                                         .poolCost(1)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
@@ -636,6 +643,7 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("101963")
                                         .name("Thadius Zho")
                                         .type("Ally")
+                                        .subtype("Mage")
                                         .life(2)
                                         .strength(0)
                                         .bleed(2)
@@ -981,6 +989,31 @@ public final class LibraryCardsTtoU {
                                         .type("Master")
                                         .clan("Toreador")
                                         .poolCost(1)
+                                        .attributeEffect(new AttributeEffect() {
+                                                @Override
+                                                public boolean isGlobal() {
+                                                        return true;
+                                                }
+
+                                                @Override
+                                                public String attribute() {
+                                                        return Attributes.DOES_NOT_UNLOCK;
+                                                }
+
+                                                @Override
+                                                public boolean test(View provider, View host) {
+                                                        return provider != null && host != null
+                                                                        && host.id().equals(provider
+                                                                                        .optionalId(Attributes.GRAND_BALL_LOCKED_VAMPIRE)
+                                                                                        .orElse(null));
+                                                }
+
+                                                @Override
+                                                public Value<String> alter(Value<String> current) {
+                                                        int next = Conversions.optionalInteger(current.value()).orElse(0) + 1;
+                                                        return current.alter(String.valueOf(next), "Toreador Grand Ball");
+                                                }
+                                        })
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(
@@ -1129,6 +1162,45 @@ public final class LibraryCardsTtoU {
                         .type("Combat")
                         .disciplines("obl")
                         .bloodCost(2)
+                        .attributeEffect(new AttributeEffect() {
+                                @Override
+                                public String attribute() {
+                                        return Attributes.DOES_NOT_UNLOCK;
+                                }
+
+                                @Override
+                                public boolean test(View provider, View host) {
+                                        return provider != null && provider.optionalInteger(Attributes.COUNTERS, 0) > 0;
+                                }
+
+                                @Override
+                                public Value<String> alter(Value<String> current) {
+                                        int next = Conversions.optionalInteger(current.value()).orElse(0) + 1;
+                                        return current.alter(String.valueOf(next), "Touch of Oblivion");
+                                }
+                        })
+                        .trigger(TriggerDefinitionBuilder.create("102283:burn_counter")
+                                .name("Touch of Oblivion: Burn Counter Instead of Unlocking")
+                                .onPhaseBegin(Phase.UNLOCK)
+                                .subjectScope(TriggerSubjectScope.ATTACHED_HOST_CONTROLLER)
+                                .matchSubject(true)
+                                .effect((game, trigger, context) -> trigger.source(game)
+                                        .filter(v -> v.isInPlay() && v.optionalInteger(Attributes.COUNTERS, 0) > 0)
+                                        .ifPresent(card -> card.attachedTo()
+                                                .filter(host -> host.optionalBoolean(Attributes.LOCKED, false))
+                                                .ifPresent(host -> {
+                                                        int remaining = card.optionalInteger(Attributes.COUNTERS, 0) - 1;
+                                                        if (remaining > 0) {
+                                                                card.set(Attributes.COUNTERS, remaining);
+                                                        } else {
+                                                                host.detachView(card);
+                                                                card.moveTo(Region.ASH_HEAP);
+                                                                host.reconcile();
+                                                                card.optionalId(Attributes.OWNER)
+                                                                        .map(game.view()::player)
+                                                                        .ifPresent(PlayerView::reconcile);
+                                                        }
+                                                }))))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.STRIKE)
@@ -1735,12 +1807,14 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("102049")
                                         .name("Twilight Camp")
                                         .type("Master")
+                                        .makesAnarch()
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()));
 
         add(cards, CardBuilder.create("102344")
                                         .name("Twisted Bloodhound")
                                         .type("Retainer")
+                                        .path("Caine")
                                         .subtype("Ghoul")
                                         .life(3)
                                         .poolCost(1)
@@ -1810,6 +1884,7 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("102053")
                                         .name("Tye Cooper")
                                         .type("Ally")
+                                        .subtype("Wraith")
                                         .life(1)
                                         .strength(0)
                                         .bleed(1)
@@ -2270,6 +2345,7 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("102067")
                                         .name("Undue Influence")
                                         .type("Action")
+                                        .sect(Sect.ANARCH)
                                         .disciplines("chi pre qui")
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action()
@@ -2535,6 +2611,7 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("102346")
                         .name("Unthinkable Humiliation")
                         .type("Action Modifier")
+                        .path("Power and the Inner Voice")
                         .disciplines("pot pre")
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .modifier(ActionEffectDefinition.modifier()

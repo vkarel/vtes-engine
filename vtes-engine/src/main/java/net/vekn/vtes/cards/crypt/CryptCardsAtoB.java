@@ -417,6 +417,7 @@ public final class CryptCardsAtoB {
         add(cards, CardBuilder.create("200021")
                         .name("\u00c1gi (G6)")
                         .type("Vampire")
+                        .subtype("Budapest")
                         .clan("Blood Brother")
                         .capacity(6)
                         .group(6)
@@ -2167,7 +2168,8 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .title(Title.INNER_CIRCLE)
                         .disciplines("aus cel DOM FOR OBF PRE")
-                        .bleed(3));
+                        .bleed(3)
+                        .trigger(arikaPreyLocationsTaxTrigger()));
 
         add(cards, CardBuilder.create("200136")
                         .name("Arishat (G6)")
@@ -2675,6 +2677,7 @@ public final class CryptCardsAtoB {
                 add(cards, CardBuilder.create("200170")
                         .name("Barry (G2)")
                         .type("Vampire")
+                        .subtype("Chicago")
                         .clan("Blood Brother")
                         .capacity(5)
                         .group(2)
@@ -2700,7 +2703,8 @@ public final class CryptCardsAtoB {
                         .capacity(8)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("dom obt AUS MYT NEC"));
+                        .disciplines("dom obt AUS MYT NEC")
+                        .trigger(bartholomewUnlockPoolTrigger()));
 
         // Basil (200173): older vampires get +1 strength in combat with Basil (via VampireCombatRules)
                 add(cards, CardBuilder.create("200173")

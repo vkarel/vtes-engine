@@ -565,6 +565,7 @@ public final class MasterWave21Factories {
      */
     public static CardBuilder hospitalFood(String id) {
         return masterCard(id, "Hospital Food", null, 0, true, true, false, false)
+                .sect(Sect.ANARCH)
                 .gameAction(putInPlayMasterAction(0, controlsReadyVampireOfSect(Sect.ANARCH)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bonus_hunt")
                         .name("Hospital Food: Lock for +1 Hunt Blood")

@@ -187,6 +187,7 @@ public final class ActionWave20Factories {
      */
     public static CardBuilder anarchSecession(String id) {
         return actionCard(id, "Anarch Secession", null, null, 0, 0, false, false)
+                .makesAnarch()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -997,6 +998,7 @@ public final class ActionWave20Factories {
      */
     public static CardBuilder havenHunting(String id) {
         return actionCard(id, "Haven Hunting", null, null, 0, 0, false, false)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1121,6 +1123,7 @@ public final class ActionWave20Factories {
      */
     public static CardBuilder illegalism(String id) {
         return actionCard(id, "Illegalism", "cel chi pre", null, 0, 0, false, false)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .bleed(0)
@@ -2551,8 +2554,7 @@ public final class ActionWave20Factories {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested())
                 .filter(v -> {
-                    String sub = v.optionalCard().map(c -> c.get(Card.SUBTYPE)).orElse("");
-                    boolean wraith = sub != null && sub.toLowerCase().contains("wraith");
+                    boolean wraith = v.optionalCard().map(c -> c.hasSubtype("Wraith")).orElse(false);
                     if (isAlly().test(game, v)) {
                         return !wraith;
                     }

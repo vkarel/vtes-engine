@@ -72,13 +72,6 @@ public final class CombatWave15Factories {
     private static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
     private static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
     private static final Set<CombatRange> LONG_ONLY = Set.of(CombatRange.LONG);
-    private static final Set<String> GRAPPLE_CARD_IDS = Set.of(
-            "102373", // Chave de Braço
-            "100850", // Grasp of the Python
-            "100959", // Immortal Grapple
-            "101209", // Mighty Grapple
-            "101771"  // Shoulder Drop
-    );
 
     private CombatWave15Factories() {
     }
@@ -942,6 +935,7 @@ public final class CombatWave15Factories {
      */
     public static CardBuilder hellForLeather(String id) {
         return combatCard(id, "Hell-for-Leather", "ani cel obt", null, 0, false, false, false)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":ani")
                                 .duration(CombatEffectDuration.ROUND)
@@ -2608,8 +2602,8 @@ public final class CombatWave15Factories {
     private static BiPredicate<Game, View> opposingPlayingGrapple() {
         return (game, subject) -> currentOpposingGameAction(game, subject)
                 .flatMap(GameActionView::provider)
-                .flatMap(p -> p.optionalString(Attributes.CARD_ID))
-                .map(GRAPPLE_CARD_IDS::contains)
+                .flatMap(View::optionalCard)
+                .map(Card::isGrapple)
                 .orElse(false);
     }
 

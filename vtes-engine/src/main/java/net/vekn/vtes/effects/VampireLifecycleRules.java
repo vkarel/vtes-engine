@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
@@ -1291,87 +1290,6 @@ final class VampireLifecycleRules {
         if (game == null || activePlayer == null) {
             return;
         }
-        // Fida'i (200466): do not unlock as normal during controller's unlock phase
-        activePlayer.controlledPermanents().stream()
-                .filter(v -> v.isInPlay()
-                        && !v.isContested()
-                        && v.optionalBoolean(Attributes.LOCKED, false)
-                        && "200466".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .forEach(fidai -> fidai.set(Attributes.SKIP_NEXT_UNLOCK, true));
-        // Dr. Jest (200375): track whether he was unlocked at the start of controller's turn
-        activePlayer.controlledPermanents().stream()
-                .filter(v -> v.isInPlay()
-                        && "200375".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .forEach(v -> {
-                    if (!v.isContested()
-                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                            && !v.optionalBoolean(Attributes.LOCKED, false)) {
-                        v.set(Attributes.DR_JEST_ELIGIBLE, true);
-                    } else {
-                        v.set(Attributes.DR_JEST_ELIGIBLE, (String) null);
-                    }
-                });
-        // Christopher Houghton (200274): clear previous unlock's marked minion at start of next unlock
-        activePlayer.controlledPermanents().stream()
-                .filter(v -> "200274".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .forEach(v -> v.set(VampireWave10AFactories.CHRISTOPHER_MARKED_MINION, (UUID) null));
-        // Danielle Diron (200316): during unlock phase, if ready and has 0 blood, move 2 blood from blood bank
-        activePlayer.controlledPermanents().stream()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> "200316".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) == 0)
-                .forEach(danielle -> StandardGameActions.gainBloodCapped(danielle, 2));
-        // J. Oswald "Ozzy" Hyde-White (200651): roll d6 at unlock (1-2: +1 stealth; 5-6: -1 bleed, +1 strength)
-        activePlayer.controlledPermanents().stream()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> "200651".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .forEach(ozzy -> {
-                    int forced = ozzy.optionalInteger(VampireWave10CFactories.OZZY_FORCED_ROLL, 0);
-                    int roll = (forced >= 1 && forced <= 6)
-                            ? forced
-                            : (1 + ThreadLocalRandom.current().nextInt(6));
-                    ozzy.set(VampireWave10CFactories.OZZY_DIE_RESULT, roll);
-                });
-        // Jeremy Talbot (200695): even pool -> +1 blood; odd pool -> burn 1 blood
-        int activePool = activePlayer.pool();
-        activePlayer.controlledPermanents().stream()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> "200695".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .forEach(jeremy -> {
-                    if (activePool % 2 == 0) {
-                        StandardGameActions.gainBloodCapped(jeremy, 1);
-                    } else if (jeremy.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                        StandardGameActions.payBlood(jeremy, 1);
-                    }
-                });
-        // Lucina (200872): if controller holds The Edge during unlock phase, Lucina gains 1 blood
-        if (activePlayer.id().equals(game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null))) {
-            activePlayer.controlledPermanents().stream()
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .filter(v -> !v.isContested())
-                    .filter(v -> "200872".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .forEach(lucina -> StandardGameActions.gainBloodCapped(lucina, 1));
-        }
-        // Rosa Martínez (201204): during unlock phase, if another ready controlled vampire is a Regent, Rosa gains 1 blood
-        activePlayer.controlledPermanents().stream()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> "201204".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .forEach(rosa -> {
-                    boolean hasOtherReadyRegent = activePlayer.controlledPermanents().stream()
-                            .anyMatch(other -> !other.id().equals(rosa.id())
-                                    && other.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && !other.isContested()
-                                    && CardRequirements.isVampire().test(game, other)
-                                    && !other.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                                    && other.enumValue(Attributes.TITLE, Title.class, null).value() == Title.REGENT);
-                    if (hasOtherReadyRegent) {
-                        StandardGameActions.gainBloodCapped(rosa, 1);
-                    }
-                });
         // Nedal, The Careless (201040): replace delayed combat cards at start of controller's unlock phase
         if (activePlayer.optionalInteger(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0) > 0) {
             activePlayer.set(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, (String) null);
@@ -1400,123 +1318,6 @@ final class VampireLifecycleRules {
                         }
                     }
                 });
-        // Bartholomew (200172): if unlocked and ready at start of controller's turn, gain 1 pool
-        activePlayer.controlledPermanents().stream()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
-                .filter(v -> "200172".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .forEach(b -> activePlayer.set(Attributes.POOL, activePlayer.pool() + 1));
-        // Arika (200135): if predator controls a ready Arika, active player pays 1 pool or burns each location
-        PlayerView predator = activePlayer.predator();
-        if (predator != null && !predator.isOusted() && !predator.id().equals(activePlayer.id())) {
-            boolean predHasArika = game.views().anyMatch(v ->
-                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                            && !v.isContested()
-                            && predator.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                            && "200135".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
-            if (predHasArika) {
-                activePlayer.controlledPermanents().stream()
-                        .filter(View::isInPlay)
-                        .filter(v -> !v.isContested())
-                        .filter(v -> v.optionalCard().map(Card::isLocation).orElse(false))
-                        .toList()
-                        .forEach(loc -> {
-                            boolean preferBurn = loc.optionalBoolean(VampireWave11BFactories.ARIKA_PREFER_BURN, false);
-                            if (preferBurn || activePlayer.pool() < 1) {
-                                loc.burn(Region.ASH_HEAP);
-                            } else {
-                                StandardGameActions.payPool(game, activePlayer, 1);
-                            }
-                        });
-            }
-        }
-        // Marianna (200925): while Marianna is ready, any other Methuselah controlling a ready Giovanni burns 1 pool during their unlock phase
-        boolean activeControlsReadyGiovanni = activePlayer.controlledPermanents().stream()
-                .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isContested()
-                        && CardRequirements.isVampire().test(game, v)
-                        && CardRequirements.hasClan("Giovanni").test(game, v));
-        if (activeControlsReadyGiovanni) {
-            int mariannaCount = (int) game.views()
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .filter(v -> !v.isContested())
-                    .filter(v -> !activePlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                    .filter(v -> "200925".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .count();
-            if (mariannaCount > 0 && activePlayer.pool() > 0) {
-                StandardGameActions.payPool(game, activePlayer, Math.min(mariannaCount, activePlayer.pool()));
-            }
-        }
-        // Leandro (200826): during each other Methuselah's unlock phase while ready, prompt burn 1 pool or lose transfers
-        boolean otherControlsLeandro = game.views().anyMatch(v ->
-                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isContested()
-                        && !activePlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && "200826".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
-        if (otherControlsLeandro) {
-            activePlayer.set(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, true);
-        }
-        // Parmenides (201095): return control to owner on owner's next unlock phase
-        game.views()
-                .filter(View::isInPlay)
-                .filter(v -> "201095".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> activePlayer.id().equals(v.ownerId()))
-                .filter(v -> v.optionalBoolean(VampireWave12EFactories.PARMENIDES_RETURN_ON_UNLOCK, false))
-                .toList()
-                .forEach(parm -> {
-                    parm.set(Attributes.CONTROLLER, activePlayer.id());
-                    parm.set(VampireWave12EFactories.PARMENIDES_RETURN_ON_UNLOCK, (String) null);
-                });
-        // Wilhelm Waldburg (201468): if Wilhelm's title is contested, contesting cost is +1 blood for other vampires
-        boolean wilhelmContestedTitle = game.views().anyMatch(v ->
-                v.isInPlay()
-                        && !v.isContested()
-                        && "201468".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && v.optionalBoolean(Attributes.CONTESTED_TITLE, false));
-        if (wilhelmContestedTitle) {
-            activePlayer.controlledPermanents().stream()
-                    .filter(v -> v.isInPlay() && !v.isContested())
-                    .filter(v -> !"201468".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .filter(v -> v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
-                    .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE
-                            && "Berlin".equalsIgnoreCase(v.optionalString(Attributes.CITY).orElse("").trim()))
-                    .toList()
-                    .forEach(other -> {
-                        if (other.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                            StandardGameActions.payBlood(other, 1);
-                        } else {
-                            other.set(Attributes.TITLE, (String) null);
-                            other.set(Attributes.CITY, (String) null);
-                            other.set(Attributes.CONTESTED_TITLE, false);
-                        }
-                    });
-        }
-        // Egothha (200405): during controller's unlock phase while ready, prey burns top library card; if Master, Egothha gains 1 blood
-        PlayerView prey = activePlayer.prey();
-        if (prey != null && !prey.isOusted() && !prey.id().equals(activePlayer.id())) {
-            activePlayer.controlledPermanents().stream()
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .filter(v -> !v.isContested())
-                    .filter(v -> "200405".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .toList()
-                    .forEach(egothha -> {
-                        List<CardView> preyLib = prey.library();
-                        if (!preyLib.isEmpty()) {
-                            CardView top = preyLib.stream()
-                                    .min(java.util.Comparator.comparingInt(c -> c.optionalInteger(Attributes.INDEX, 0)))
-                                    .orElse(preyLib.getFirst());
-                            boolean isMaster = top.optionalCard()
-                                    .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)))
-                                    .orElse(false);
-                            top.moveTo(Region.ASH_HEAP);
-                            prey.reconcile();
-                            if (isMaster) {
-                                StandardGameActions.gainBloodCapped(egothha, 1);
-                            }
-                        }
-                    });
-        }
     }
 
     /**
@@ -1553,9 +1354,6 @@ final class VampireLifecycleRules {
         if (game == null) {
             return;
         }
-        if (game.view().optionalInteger(VampireWave10AFactories.ANNABELLE_TOREADOR_BLEED_TURN, 0) != 0) {
-            game.view().set(VampireWave10AFactories.ANNABELLE_TOREADOR_BLEED_TURN, (String) null);
-        }
         if (game.view().players() != null) {
             for (PlayerView pv : game.view().players()) {
                 int tempHs = pv.optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0);
@@ -1563,39 +1361,10 @@ final class VampireLifecycleRules {
                     pv.set(Attributes.TEMP_HAND_SIZE_EOT, (String) null);
                     pv.set(Attributes.HAND_SIZE, Math.max(1, pv.optionalInteger(Attributes.HAND_SIZE, 7) - tempHs));
                 }
-                if (pv.optionalBoolean(Attributes.MATTHEW_MASTER_DISCOUNT_READY, false)) {
-                    pv.set(Attributes.MATTHEW_MASTER_DISCOUNT_READY, (String) null);
-                }
-                if (pv.optionalBoolean(Attributes.REGINA_LOCATION_DISCOUNT, false)) {
-                    pv.set(Attributes.REGINA_LOCATION_DISCOUNT, (String) null);
-                }
-                if (pv.optionalBoolean(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, false)) {
-                    pv.set(VampireWave11FFactories.JACK_LOCATION_DISCOUNT, (String) null);
-                }
-                if (pv.optionalBoolean(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, false)) {
-                    pv.set(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, (String) null);
-                }
             }
         }
         UUID activePlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
         if (activePlayerId != null) {
-            // Qufur am-Heru (201143): expire ash-heap revival window after owner's turn finishes
-            game.views()
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
-                    .filter(v -> activePlayerId.equals(v.ownerId()))
-                    .filter(v -> v.optionalBoolean(VampireWave12DFactories.QUFUR_RETURN_ELIGIBLE, false))
-                    .toList()
-                    .forEach(q -> q.set(VampireWave12DFactories.QUFUR_RETURN_ELIGIBLE, (String) null));
-            PlayerView activePlayer = game.view().player(activePlayerId);
-            if (activePlayer != null
-                    && activePlayer.optionalString(VampireWave11FFactories.AUGUSTUS_BURNED_VAMPIRES).isPresent()) {
-                activePlayer.set(VampireWave11FFactories.AUGUSTUS_BURNED_VAMPIRES, (String) null);
-            }
-            game.views()
-                    .filter(v -> activePlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                    .filter(v -> v.optionalString(VampireWave11FFactories.DONATIEN_FAILED_BLEEDERS).isPresent())
-                    .toList()
-                    .forEach(d -> d.set(VampireWave11FFactories.DONATIEN_FAILED_BLEEDERS, (String) null));
             // Ayelea, The Manipulator (200152): return stolen Tremere antitribu at the end of stealer's next turn
             game.views()
                     .filter(v -> activePlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -1613,91 +1382,5 @@ final class VampireLifecycleRules {
                         }
                     });
         }
-        game.views()
-                .filter(v -> v.optionalBoolean(Attributes.BOLESLAW_STRENGTH_BONUS, false)
-                        || v.optionalId(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET).isPresent()
-                        || v.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).isPresent()
-                        || v.optionalId(Attributes.RICHARD_BLEED_TARGET_PLAYER).isPresent()
-                        || v.optionalBoolean(VampireWave9AFactories.AISATA_RETURN_PENDING, false)
-                        || v.optionalInteger(VampireWave9AFactories.ANDRE_LEROUX_BLEED_BONUS, 0) != 0
-                        || v.optionalId(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER).isPresent()
-                        || v.optionalBoolean(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, false)
-                        || v.optionalId(VampireWave9BFactories.HECATE_BLEED_TARGET).isPresent()
-                        || v.optionalString(VampireWave9EFactories.ANKOU_HUNTED_TARGETS).isPresent()
-                        || v.optionalId(VampireWave9FFactories.LORENZO_STEAL_TARGET).isPresent()
-                        || v.optionalBoolean(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, false)
-                        || v.optionalBoolean(VampireWave10EFactories.JOLAN_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, false)
-                        || v.optionalBoolean(VampireWave10GFactories.MARLENA_RECRUIT_USED, false)
-                        || v.optionalBoolean(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, false)
-                        || v.optionalBoolean(VampireWave10GFactories.LUCAS_BLOCK_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, false)
-                        || v.optionalBoolean(VampireWave10HFactories.MARCEL_POOL_READY, false)
-                        || v.optionalId(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN).isPresent()
-                        || v.optionalString(VampireWave10IFactories.RACHEL_DISCARDED_CARDS).isPresent()
-                        || v.optionalBoolean(VampireWave10IFactories.YSEULT_MEL_PLAYED, false)
-                        || v.optionalBoolean(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, false)
-                        || v.optionalId(VampireWave11AFactories.AKRAM_REMATCH_TARGET).isPresent()
-                        || v.optionalBoolean(VampireWave11AFactories.ALVARO_ABSTAIN_READY, false)
-                        || v.optionalBoolean(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, false)
-                        || v.optionalBoolean(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, false)
-                        || v.optionalId(VampireWave11FFactories.JALAL_REMATCH_TARGET).isPresent()
-                        || v.optionalBoolean(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, false)
-                        || v.optionalBoolean(VampireWave11GFactories.KLAUS_CANCELLED_THIS_TURN, false)
-                        || v.optionalBoolean(VampireWave12CFactories.SAQQAF_POOL_USED, false)
-                        || v.optionalBoolean(VampireWave12CFactories.SYNESIOS_OOT_READY, false)
-                        || v.optionalBoolean(VampireWave12CFactories.YUSUF_UNLOCK_READY, false)
-                        || v.optionalId(VampireWave12DFactories.REG_DRISCOLL_EQUIPPED_CARD).isPresent()
-                        || v.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_READY, false)
-                        || v.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_USED, false)
-                        || v.optionalBoolean(VampireWave12EFactories.TORI_ACTED_THIS_TURN, false)
-                        || v.optionalBoolean(VampireWave12EFactories.TORI_POST_MINION_CHECKED, false)
-                        || v.optionalBoolean(VampireWave12EFactories.VULTURE_UNLOCK_USED, false)
-                        || v.optionalId(VampireWave12EFactories.VIOLET_CAP_TARGET).isPresent()
-                        || v.optionalId(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID).isPresent())
-                .toList()
-                .forEach(v -> {
-                    v.set(Attributes.BOLESLAW_STRENGTH_BONUS, (String) null);
-                    v.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, (UUID) null);
-                    v.set(Attributes.GUARDIAN_RETALIATE_TARGET, (UUID) null);
-                    v.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, (UUID) null);
-                    v.set(VampireWave9AFactories.AISATA_RETURN_PENDING, (String) null);
-                    v.set(VampireWave9AFactories.ANDRE_LEROUX_BLEED_BONUS, (String) null);
-                    v.set(VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER, (UUID) null);
-                    v.set(VampireWave9BFactories.GOLD_PAN_DAN_UNLOCK_READY, (String) null);
-                    v.set(VampireWave9BFactories.HECATE_BLEED_TARGET, (UUID) null);
-                    v.set(VampireWave9EFactories.ANKOU_HUNTED_TARGETS, (String) null);
-                    v.set(VampireWave9FFactories.LORENZO_STEAL_TARGET, (UUID) null);
-                    v.set(VampireWave10BFactories.EZE_UNLOCK_USED_THIS_TURN, (String) null);
-                    v.set(VampireWave10EFactories.JOLAN_UNLOCK_READY, (String) null);
-                    v.set(VampireWave10FFactories.COCK_ROBIN_UNLOCK_USED, (String) null);
-                    v.set(VampireWave10GFactories.MARLENA_RECRUIT_USED, (String) null);
-                    v.set(VampireWave10GFactories.LUCAS_SKIP_BLOCK_LOCK, (String) null);
-                    v.set(VampireWave10GFactories.LUCAS_BLOCK_UNLOCK_READY, (String) null);
-                    v.set(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, (String) null);
-                    v.set(VampireWave10HFactories.MARCEL_POOL_READY, (String) null);
-                    v.set(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN, (UUID) null);
-                    v.set(VampireWave10IFactories.RACHEL_DISCARDED_CARDS, (String) null);
-                    v.set(VampireWave10IFactories.YSEULT_MEL_PLAYED, (String) null);
-                    v.set(VampireWave10IFactories.YSEULT_EXTRA_DRAW_READY, (String) null);
-                    v.set(VampireWave11AFactories.AKRAM_REMATCH_TARGET, (UUID) null);
-                    v.set(VampireWave11AFactories.ALVARO_ABSTAIN_READY, (String) null);
-                    v.set(VampireWave11AFactories.ANTONIO_DISCARD_UNLOCK_READY, (String) null);
-                    v.set(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, (String) null);
-                    v.set(VampireWave11FFactories.JALAL_REMATCH_TARGET, (UUID) null);
-                    v.set(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, (String) null);
-                    v.set(VampireWave11GFactories.KLAUS_CANCELLED_THIS_TURN, (String) null);
-                    v.set(VampireWave12CFactories.SAQQAF_POOL_USED, (String) null);
-                    v.set(VampireWave12CFactories.SYNESIOS_OOT_READY, (String) null);
-                    v.set(VampireWave12CFactories.YUSUF_UNLOCK_READY, (String) null);
-                    v.set(VampireWave12DFactories.REG_DRISCOLL_EQUIPPED_CARD, (UUID) null);
-                    v.set(VampireWave12DFactories.SASCHA_HAND_SIZE_READY, (String) null);
-                    v.set(VampireWave12DFactories.SASCHA_HAND_SIZE_USED, (String) null);
-                    v.set(VampireWave12EFactories.TORI_ACTED_THIS_TURN, (String) null);
-                    v.set(VampireWave12EFactories.TORI_POST_MINION_CHECKED, (String) null);
-                    v.set(VampireWave12EFactories.VULTURE_UNLOCK_USED, (String) null);
-                    v.set(VampireWave12EFactories.VIOLET_CAP_TARGET, (UUID) null);
-                    v.set(VampireWave13AFactories.CAGLIOSTRO_BLOCKER_ID, (UUID) null);
-                });
     }
 }

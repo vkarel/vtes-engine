@@ -349,22 +349,28 @@ public final class StandardMinionLifecycleActions {
     }
 
     /**
-     * Returns whether the given card view requires an Anarch or makes a vampire Anarch
-     * (used by {@code Garibaldi-Meucci Museum} and {@code Powerbase: Los Angeles}).
+     * Returns whether the given card view requires an Anarch vampire (including cards requiring a
+     * Baron, used by {@code Garibaldi-Meucci Museum}).
      *
      * @param cardView the candidate card view, may be null
-     * @return {@code true} if the card requires an Anarch or grants Anarch sect
+     * @return {@code true} if the card requires an Anarch or Baron
+     */
+    public static boolean requiresAnarch(View cardView) {
+        return cardView != null && cardView.optionalCard().map(Card::requiresAnarch).orElse(false);
+    }
+
+    /**
+     * Returns whether the given card view requires an Anarch or makes a vampire Anarch
+     * (used by {@code Powerbase: Los Angeles}).
+     *
+     * @param cardView the candidate card view, may be null
+     * @return {@code true} if the card requires an Anarch/Baron or makes a vampire Anarch
      */
     public static boolean isAnarchCard(View cardView) {
-        if (cardView == null) {
-            return false;
-        }
-        return cardView.optionalCard()
-                .map(card -> "Anarch".equalsIgnoreCase(card.get(Card.SECT))
-                        || card.attributeEffects().stream()
-                                .anyMatch(eff -> Attributes.SECT.equals(eff.attribute()))
-                        || Set.of("100051", "100054", "100807").contains(card.id()))
-                .orElse(false);
+        return cardView != null
+                && cardView.optionalCard()
+                        .map(card -> card.requiresAnarch() || card.makesAnarch())
+                        .orElse(false);
     }
 
     /**
@@ -663,11 +669,16 @@ public final class StandardMinionLifecycleActions {
                 matches = false;
             }
             if (matches && sectReq != null && !sectReq.isBlank()) {
-                Sect sect = java.util.Arrays.stream(Sect.values())
-                        .filter(s -> s.name().equalsIgnoreCase(sectReq) || s.toString().equalsIgnoreCase(sectReq))
-                        .findFirst()
-                        .orElse(null);
-                if (sect != null && !hasSect(sect).test(game, minion)) {
+                List<Sect> requiredSects = java.util.Arrays.stream(sectReq.split(","))
+                        .map(String::trim)
+                        .map(tok -> java.util.Arrays.stream(Sect.values())
+                                .filter(s -> s.name().equalsIgnoreCase(tok) || s.toString().equalsIgnoreCase(tok))
+                                .findFirst()
+                                .orElse(null))
+                        .filter(java.util.Objects::nonNull)
+                        .toList();
+                if (!requiredSects.isEmpty()
+                        && requiredSects.stream().noneMatch(s -> hasSect(s).test(game, minion))) {
                     matches = false;
                 }
             }

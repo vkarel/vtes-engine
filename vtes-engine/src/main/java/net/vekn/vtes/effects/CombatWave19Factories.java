@@ -74,13 +74,6 @@ public final class CombatWave19Factories {
     private static final String BANU_HAQIM_CLAN = "Banu Haqim";
     private static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
     private static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
-    private static final Set<String> GRAPPLE_CARD_IDS = Set.of(
-            "102373", // Chave de Braço
-            "100850", // Grasp of the Python
-            "100959", // Immortal Grapple
-            "101209", // Mighty Grapple
-            "101771"  // Shoulder Drop
-    );
 
     private CombatWave19Factories() {
     }
@@ -1417,6 +1410,7 @@ public final class CombatWave19Factories {
      */
     public static CardBuilder graspOfThePython(String id) {
         return combatCard(id, "Grasp of the Python", "ser", null, 1, false, false, false)
+                .grapple()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(graspOfThePythonEffect(id + ":ser", false))
                         .assignable(vampireWith("ser"))
@@ -1505,8 +1499,8 @@ public final class CombatWave19Factories {
                     boolean opp = eff.subjectId().map(sid -> !sid.equals(striker.id())).orElse(false);
                     boolean grapple = candidate.sourceCardId() != null
                             && findView(game, candidate.sourceCardId())
-                                    .flatMap(v -> v.optionalString(Attributes.CARD_ID))
-                                    .map(GRAPPLE_CARD_IDS::contains)
+                                    .flatMap(View::optionalCard)
+                                    .map(Card::isGrapple)
                                     .orElse(false);
                     return (opp && grapple)
                             ? Optional.of("Immense Size forbids grapple cards")
@@ -2398,6 +2392,7 @@ public final class CombatWave19Factories {
      */
     public static CardBuilder shoulderDrop(String id) {
         return combatCard(id, "Shoulder Drop", null, null, 0, false, false, false)
+                .grapple()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":drop")
                                 .duration(CombatEffectDuration.ROUND)
@@ -2493,6 +2488,7 @@ public final class CombatWave19Factories {
         return CardBuilder.create(id)
                 .name("Steely Tenacity")
                 .type(ACTION_COMBAT_TYPE)
+                .sect(Sect.ANARCH)
                 .disciplines("ani dom qui")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()

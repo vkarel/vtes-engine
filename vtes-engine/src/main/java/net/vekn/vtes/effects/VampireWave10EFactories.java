@@ -30,6 +30,7 @@ import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -70,7 +71,7 @@ import net.vekn.vtes.views.View;
 public final class VampireWave10EFactories {
 
     /** Serialized vampire attribute flag granting {@code Szechenyi Jolán} ({@code 201333}) a discard-phase unlock. */
-    public static final String JOLAN_UNLOCK_READY = "jolanUnlockReady";
+    public static final String JOLAN_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("jolanUnlockReady");
 
     private static final String TYLER_ONCE_PER_TURN = "201397:once_per_turn";
     private static final String VELYA_USED_COMBAT = "velyaUsedCombat";

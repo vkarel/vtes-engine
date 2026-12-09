@@ -1050,6 +1050,11 @@ public final class StandardGameActions {
         return StandardMinionLifecycleActions.discardCard();
     }
 
+    /** Delegates to {@link StandardMinionLifecycleActions#requiresAnarch}. */
+    public static boolean requiresAnarch(View cardView) {
+        return StandardMinionLifecycleActions.requiresAnarch(cardView);
+    }
+
     /** Delegates to {@link StandardMinionLifecycleActions#isAnarchCard}. */
     public static boolean isAnarchCard(View cardView) {
         return StandardMinionLifecycleActions.isAnarchCard(cardView);

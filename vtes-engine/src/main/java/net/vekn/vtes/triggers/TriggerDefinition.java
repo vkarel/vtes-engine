@@ -94,6 +94,15 @@ public interface TriggerDefinition {
     }
 
     /**
+     * Execution priority stage relative to built-in engine triggers firing at the same context.
+     *
+     * @return trigger priority stage (defaults to {@link TriggerPriority#AFTER_STANDARD})
+     */
+    default TriggerPriority priority() {
+        return TriggerPriority.AFTER_STANDARD;
+    }
+
+    /**
      * Trigger execution callback.
      *
      * @return trigger effect function

@@ -861,6 +861,7 @@ public final class ActionWave16Factories {
      */
     public static CardBuilder gearUp(String id) {
         return actionCard(id, "Gear Up", "nec pre vic", null, 1, false, false)
+                .sect(Sect.ANARCH)
                 .attributeEffect(NumericAttributeEffect.delta(
                         Attributes.STEALTH, 1, "Gear Up (+1 stealth)", Attributes.EFFECT_LEVEL_INFERIOR))
                 .attributeEffect(NumericAttributeEffect.delta(

@@ -124,6 +124,7 @@ public final class CombatWave23Factories {
      */
     public static CardBuilder bollix(String id) {
         return combatCard(id, "Bollix", "cel pre tha", null, 0, false)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":cel")
                                 .duration(CombatEffectDuration.ROUND)
@@ -576,6 +577,7 @@ public final class CombatWave23Factories {
      */
     public static CardBuilder groundfighting(String id) {
         return combatCard(id, "Groundfighting", null, null, 0, false)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .delayReplacementAfterAction()
                         .combat(CombatEffectDefinition.builder(id + ":mp")
@@ -1003,6 +1005,7 @@ public final class CombatWave23Factories {
      */
     public static CardBuilder lamInto(String id) {
         return combatCard(id, "Lam Into", "for pot vic", null, 0, false)
+                .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .delayReplacementAfterAction()
                         .combat(CombatEffectDefinition.builder(id + ":for")
@@ -1275,6 +1278,7 @@ public final class CombatWave23Factories {
      */
     public static CardBuilder chaveDeBraco(String id) {
         return combatCard(id, "Chave de Braço", "pot", null, 0, false)
+                .grapple()
                 .attributeEffect(NumericAttributeEffect.delta(
                         Attributes.STRENGTH, -2, "Chave de Braço (-2 strength)"))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1649,6 +1653,7 @@ public final class CombatWave23Factories {
     public static CardBuilder targetHand(String id) {
         String debuffId = id + ":str_debuff";
         return combatCard(id, "Target Hand", null, null, 0, false)
+                .aim()
                 .combatEffect(CombatEffectDefinition.builder(debuffId)
                         .duration(CombatEffectDuration.COMBAT)
                         .delta(Attributes.STRENGTH, -1, "Target Hand (-1 strength)")
@@ -1683,6 +1688,7 @@ public final class CombatWave23Factories {
     public static CardBuilder targetHead(String id) {
         String lockId = id + ":no_extra";
         return combatCard(id, "Target Head", null, null, 0, false)
+                .aim()
                 .combatEffect(CombatEffectDefinition.builder(lockId)
                         .duration(CombatEffectDuration.ROUND)
                         .additionalStrikesForbidden(true)
@@ -1718,6 +1724,7 @@ public final class CombatWave23Factories {
     public static CardBuilder targetLeg(String id) {
         String crippleId = id + ":cripple";
         return combatCard(id, "Target Leg", null, null, 0, false)
+                .aim()
                 .combatEffect(CombatEffectDefinition.builder(crippleId)
                         .duration(CombatEffectDuration.COMBAT)
                         .maneuverToCloseForbidden(true)
@@ -1752,6 +1759,7 @@ public final class CombatWave23Factories {
      */
     public static CardBuilder targetRetainer(String id) {
         return combatCard(id, "Target Retainer", null, null, 0, false)
+                .aim()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":aim")
                                 .duration(CombatEffectDuration.ROUND)

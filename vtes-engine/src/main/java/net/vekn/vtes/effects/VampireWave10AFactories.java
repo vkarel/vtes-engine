@@ -32,6 +32,7 @@ import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.triggers.TriggerDefinition;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
@@ -74,7 +75,7 @@ import net.vekn.vtes.views.View;
 public final class VampireWave10AFactories {
 
     /** Serialized game attribute counting Annabelle Triabell's (+1) Toreador bleed bonuses this turn. */
-    public static final String ANNABELLE_TOREADOR_BLEED_TURN = "annabelleToreadorBleedTurn";
+    public static final String ANNABELLE_TOREADOR_BLEED_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("annabelleToreadorBleedTurn");
 
     /** Serialized vampire attribute storing the last player UUID whose hand Alonzo Guillen inspected. */
     public static final String ALONZO_LAST_REVEALED_PLAYER = "alonzoLastRevealedPlayer";

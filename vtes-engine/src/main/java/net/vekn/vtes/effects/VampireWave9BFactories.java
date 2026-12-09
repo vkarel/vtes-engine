@@ -17,6 +17,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.PlayerView;
@@ -45,7 +46,7 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
 public final class VampireWave9BFactories {
 
     /** Serialized UUID attribute on {@code Alex Wilkins} naming the Methuselah he just bled. */
-    public static final String ALEX_WILKINS_STEAL_PLAYER = "alexWilkinsStealPlayer";
+    public static final String ALEX_WILKINS_STEAL_PLAYER = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("alexWilkinsStealPlayer");
 
     /** Serialized integer attribute storing graft counters placed by {@code Dr. Morrow}. */
     public static final String GRAFT_COUNTERS = "graftCounters";
@@ -54,10 +55,10 @@ public final class VampireWave9BFactories {
     public static final String SOLOMON_ENTER_PLAY_PAID = "solomonEnterPlayPaid";
 
     /** Serialized boolean attribute on {@code Gold Pan Dan} when eligible to unlock after combat. */
-    public static final String GOLD_PAN_DAN_UNLOCK_READY = "goldPanDanUnlockReady";
+    public static final String GOLD_PAN_DAN_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("goldPanDanUnlockReady");
 
     /** Serialized UUID attribute on {@code Hecate} naming the Methuselah she just bled. */
-    public static final String HECATE_BLEED_TARGET = "hecateBleedTarget";
+    public static final String HECATE_BLEED_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("hecateBleedTarget");
 
     /** Serialized boolean attribute marking a master location as already seen for {@code Joseph DiGiaccomo}. */
     public static final String LOCATION_ENTERED_TRACKED = "locationEnteredTracked";

@@ -27,6 +27,7 @@ import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -58,7 +59,7 @@ import net.vekn.vtes.views.View;
 public final class VampireWave11FFactories {
 
     /** Player CSV attribute recording controlled vampire entity UUIDs burned since controller's last turn ({@code Augustus Giovanni} {@code 200149}). */
-    public static final String AUGUSTUS_BURNED_VAMPIRES = "augustusBurnedVampires";
+    public static final String AUGUSTUS_BURNED_VAMPIRES = MarkerLifetime.DISCARD_PHASE_END_ACTIVE.key("augustusBurnedVampires");
 
     /** Argument key storing the ash-heap vampire UUID revived by {@code Augustus Giovanni} ({@code 200149}). */
     public static final String AUGUSTUS_TARGET_VAMPIRE = "augustusTargetVampire";
@@ -76,16 +77,16 @@ public final class VampireWave11FFactories {
     public static final String DAMASKENOS_JUSTICAR_FIRED = "damaskenosJusticarFired";
 
     /** Minion CSV attribute on {@code Donatien} ({@code 200367}) recording Methuselah UUIDs who attempted an unsuccessful bleed since controller's last turn. */
-    public static final String DONATIEN_FAILED_BLEEDERS = "donatienFailedBleeders";
+    public static final String DONATIEN_FAILED_BLEEDERS = MarkerLifetime.DISCARD_PHASE_END_ACTIVE.key("donatienFailedBleeders");
 
     /** Minion attribute recording the combat UUID in which {@code Fatima al-Faqadi} ({@code 200459}) already equipped a weapon. */
     public static final String FATIMA_EQUIP_COMBAT_ID = "fatimaEquipCombatId";
 
     /** Player boolean flag granting a 1-pool Master location discount from locking {@code Jack} ({@code 200652}). */
-    public static final String JACK_LOCATION_DISCOUNT = "jackLocationDiscount";
+    public static final String JACK_LOCATION_DISCOUNT = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("jackLocationDiscount");
 
     /** Minion attribute recording the opposing minion UUID for {@code Jalal Sayad}'s ({@code 200666}) post-combat rematch. */
-    public static final String JALAL_REMATCH_TARGET = "jalalRematchTarget";
+    public static final String JALAL_REMATCH_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("jalalRematchTarget");
 
     private VampireWave11FFactories() {
     }

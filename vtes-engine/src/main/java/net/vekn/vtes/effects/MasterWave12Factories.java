@@ -1474,6 +1474,7 @@ public final class MasterWave12Factories {
         return CardBuilder.create(id)
                 .name("Seattle Committee")
                 .type(MASTER_TYPE)
+                .makesAnarch()
                 .unique()
                 .gameAction(StandardGameActions.locationPlay(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":make_anarch")

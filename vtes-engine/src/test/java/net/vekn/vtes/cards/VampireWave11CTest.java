@@ -227,10 +227,10 @@ class VampireWave11CTest {
         secondMaster.set(Attributes.INDEX, 1);
         t.bob().reconcile();
         int egBloodBefore = egothha.blood();
-        VampireSpecialRules.onUnlockPhaseBeforeUnlock(t.game(), t.alice());
+        t.advanceToNextUnlock(t.alice());
         assertThat(topNonMaster.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(egothha.blood()).isEqualTo(egBloodBefore);
-        VampireSpecialRules.onUnlockPhaseBeforeUnlock(t.game(), t.alice());
+        t.advanceToNextUnlock(t.alice());
         assertThat(secondMaster.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(egothha.blood()).isEqualTo(egBloodBefore + 1);
 

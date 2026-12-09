@@ -1116,6 +1116,7 @@ public final class EquipmentActionWave14Factories {
         return CardBuilder.create(id)
                 .name("Go Anarch")
                 .type(ACTION_TYPE)
+                .makesAnarch()
                 .attributeEffect(EnumAttributeEffect.set(Attributes.SECT, Sect.ANARCH, "Anarch from Go Anarch"))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()

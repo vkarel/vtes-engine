@@ -34,6 +34,7 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -79,7 +80,7 @@ public final class VampireWave12DFactories {
     public static final String LEANDRO_CHOICE = "leandroChoice";
 
     /** Player boolean flag indicating {@code Leandro} ({@code 200826}) unlock-phase choice is pending. */
-    public static final String LEANDRO_CHOICE_PENDING = "leandroChoicePending";
+    public static final String LEANDRO_CHOICE_PENDING = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("leandroChoicePending");
 
     /** Player boolean flag causing loss of all transfers in next influence phase ({@code Leandro} {@code 200826}). */
     public static final String LEANDRO_LOSE_TRANSFERS = "leandroLoseTransfers";
@@ -100,16 +101,16 @@ public final class VampireWave12DFactories {
     public static final String QADIR_NEW_CLAN = "qadirNewClan";
 
     /** Boolean flag on {@code Qufur am-Heru} ({@code 201143}) allowing return from ash heap in next influence phase. */
-    public static final String QUFUR_RETURN_ELIGIBLE = "qufurReturnEligible";
+    public static final String QUFUR_RETURN_ELIGIBLE = MarkerLifetime.DISCARD_PHASE_END_OWNER.key("qufurReturnEligible");
 
     /** UUID attribute on {@code Reg Driscoll} ({@code 201173}) tracking just-equipped equipment movable to another minion. */
-    public static final String REG_DRISCOLL_EQUIPPED_CARD = "regDriscollEquippedCard";
+    public static final String REG_DRISCOLL_EQUIPPED_CARD = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("regDriscollEquippedCard");
 
     /** Boolean flag on {@code Sascha Vykos} ({@code 201244}) arming the +2 hand size EOT bonus after combat torpor. */
-    public static final String SASCHA_HAND_SIZE_READY = "saschaHandSizeReady";
+    public static final String SASCHA_HAND_SIZE_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("saschaHandSizeReady");
 
     /** Boolean flag on {@code Sascha Vykos} ({@code 201244}) tracking once-per-turn hand size bonus usage. */
-    public static final String SASCHA_HAND_SIZE_USED = "saschaHandSizeUsed";
+    public static final String SASCHA_HAND_SIZE_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("saschaHandSizeUsed");
 
     /** Integer counter on {@code Sascha Vykos (ADV)} ({@code 201245}) tracking pending optional draws after opposing masters. */
     public static final String SASCHA_ADV_DRAW_COUNT = "saschaAdvDrawCount";

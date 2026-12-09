@@ -253,6 +253,7 @@ public final class ModifierReactionFactories {
      */
     public static CardBuilder adhocracy(String id) {
         return modifierCard(id, "Adhocracy", "ani chi pot", 0)
+                .sect(Sect.ANARCH)
                 .combatEffect(CombatEffectDefinition.builder(id + ":str")
                         .duration(CombatEffectDuration.COMBAT)
                         .delta(Attributes.STRENGTH, 1, "Adhocracy: +1 strength"))
@@ -285,6 +286,7 @@ public final class ModifierReactionFactories {
      */
     public static CardBuilder smokeAndMirrors(String id) {
         return modifierCard(id, "Smoke and Mirrors", "chi obf obt", 0)
+                .sect(Sect.ANARCH)
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
                         .maneuverGrant(ManeuverGrant.builder("maneuver")
