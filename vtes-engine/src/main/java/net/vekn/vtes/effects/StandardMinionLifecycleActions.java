@@ -1071,29 +1071,22 @@ public final class StandardMinionLifecycleActions {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    String trimmed = valueStr.trim();
-                    if ("none".equalsIgnoreCase(trimmed) || "skip".equalsIgnoreCase(trimmed)) {
-                        return true;
-                    }
-                    try {
-                        UUID cardId = UUID.fromString(trimmed);
-                        UUID ctrlId = actionView.controllerId();
-                        return actionView.game().views()
-                                .filter(v -> cardId.equals(v.id()))
-                                .findFirst()
-                                .map(v -> isEligibleRedListTrophyCard(v, ctrlId))
-                                .orElse(false);
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.HAND, Region.LIBRARY, Region.ASH_HEAP)
+                        .selections(0, 1)
+                        .candidates(actionView -> {
+                            UUID ctrlId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> isEligibleRedListTrophyCard(v, ctrlId))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build()
+                        .withDescription("Choose a Trophy card from your hand, library, or ash heap (or leave empty to decline)"))
                 .evaluate((game, actionView) -> {
-                    String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("none").trim();
-                    if ("none".equalsIgnoreCase(raw) || "skip".equalsIgnoreCase(raw)) {
+                    String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("").trim();
+                    if (raw.isEmpty() || "none".equalsIgnoreCase(raw) || "skip".equalsIgnoreCase(raw)) {
                         return;
                     }
                     UUID cardId = UUID.fromString(raw);

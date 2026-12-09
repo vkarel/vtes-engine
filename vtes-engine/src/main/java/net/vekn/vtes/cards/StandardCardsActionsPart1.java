@@ -115,15 +115,7 @@ final class StandardCardsActionsPart1 {
                                                                 .directed(true)
                                                                 .enterCombat()
                                                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                (actionView, valueStr) -> StandardGameActions
-                                                                                .minionTargetValidator(isReady())
-                                                                                .test(actionView, valueStr)
-                                                                                && !actionView.controllerId().equals(
-                                                                                                actionView.game()
-                                                                                                                .getView(UUID.fromString(
-                                                                                                                                valueStr.trim()))
-                                                                                                                .controllerId()))
+                                                .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady()))
                                                 .assignable(allOf(isVampire(), hasPath("Caine")))
                                                 .usable(isReadyAndUnlocked())));
 
@@ -154,15 +146,7 @@ final class StandardCardsActionsPart1 {
                                                                 .combatCarryover(CombatCarryoverSpec.onEnterCombat(
                                                                                 CombatCarryoverSpec.Target.ACTING_MINION,
                                                                                 "100046:maneuver")))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                (actionView, valueStr) -> StandardGameActions
-                                                                                .minionTargetValidator(isReady())
-                                                                                .test(actionView, valueStr)
-                                                                                && !actionView.controllerId().equals(
-                                                                                                actionView.game()
-                                                                                                                .getView(UUID.fromString(
-                                                                                                                                valueStr.trim()))
-                                                                                                                .controllerId()))
+                                                .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady()))
                                                 .assignable(isMinion())
                                                 .usable(isReadyAndUnlocked())));
 
@@ -803,67 +787,23 @@ final class StandardCardsActionsPart1 {
                                 .disciplines("ani obf pre")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .action(ActionDefinition.builder()
-                                                                .bleed(1)
-                                                                .directed(true)
-                                                                .resolveAction((game, action) -> resolveBleedAction(
-                                                                                game, action)))
-                                                .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
                                                                 .bleed(0)
+                                                                .baseBleed((game, action) -> action.effectDisciplines()
+                                                                                .contains("ani") ? 1 : 0)
                                                                 .directed(true)
                                                                 .resolveAction((game, action) -> StandardGameActions
-                                                                                .resolveBreakTheBondsAction(game,
-                                                                                                action, true, false)))
-                                                .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .bleed(0)
-                                                                .directed(true)
-                                                                .resolveAction((game, action) -> StandardGameActions
-                                                                                .resolveBreakTheBondsAction(game,
-                                                                                                action, false, true)))
-                                                .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .bleed(1)
-                                                                .directed(true)
-                                                                .resolveAction((game, action) -> StandardGameActions
-                                                                                .resolveBreakTheBondsAction(game,
-                                                                                                action, true, false)))
-                                                .assignable(allOf(vampireWithAll("ani", "obf"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .bleed(1)
-                                                                .directed(true)
-                                                                .resolveAction((game, action) -> StandardGameActions
-                                                                                .resolveBreakTheBondsAction(game,
-                                                                                                action, false, true)))
-                                                .assignable(allOf(vampireWithAll("ani", "pre"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .bleed(0)
-                                                                .directed(true)
-                                                                .resolveAction((game, action) -> StandardGameActions
-                                                                                .resolveBreakTheBondsAction(game,
-                                                                                                action, true, true)))
-                                                .assignable(allOf(vampireWithAll("obf", "pre"), hasSect(Sect.ANARCH)))
-                                                .usable(isReadyAndUnlocked()))
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .bleed(1)
-                                                                .directed(true)
-                                                                .resolveAction((game, action) -> StandardGameActions
-                                                                                .resolveBreakTheBondsAction(game,
-                                                                                                action, true, true)))
+                                                                                .resolveBreakTheBondsAction(
+                                                                                                game,
+                                                                                                action,
+                                                                                                action.effectDisciplines()
+                                                                                                                .contains("obf"),
+                                                                                                action.effectDisciplines()
+                                                                                                                .contains("pre"))))
+                                                .argument(net.vekn.vtes.effects.OptionChoiceArgument.multiDiscipline(
+                                                                "ani", "obf", "pre"))
                                                 .assignable(allOf(
-                                                        vampireWithAll("ani", "obf", "pre"),
-                                                        hasSect(Sect.ANARCH)))
+                                                                vampireWithAny("ani", "obf", "pre"),
+                                                                hasSect(Sect.ANARCH)))
                                                 .usable(isReadyAndUnlocked())));
 
                 add(cards, ActionWave16Factories.brickLaying("100253"));
@@ -911,15 +851,7 @@ final class StandardCardsActionsPart1 {
                                                                                 CombatCarryoverSpec.Target.ACTING_MINION,
                                                                                 "100266:maneuver")))
                                                 .delayReplacementAfterAction()
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                (actionView, valueStr) -> StandardGameActions
-                                                                                .minionTargetValidator(isReady())
-                                                                                .test(actionView, valueStr)
-                                                                                && !actionView.controllerId().equals(
-                                                                                                actionView.game()
-                                                                                                                .getView(UUID.fromString(
-                                                                                                                                valueStr.trim()))
-                                                                                                                .controllerId()))
+                                                .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady()))
                                                 .assignable(isMinion())
                                                 .usable(isReadyAndUnlocked())));
 
@@ -1742,17 +1674,8 @@ final class StandardCardsActionsPart1 {
                                                                 .directed(true)
                                                                 .enterCombat()
                                                                 .resolveAction(StandardGameActions::resolveDeepSongSuperiorAction))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                (actionView, valueStr) -> StandardGameActions
-                                                                                .minionTargetValidator(allOf(
-                                                                                                isVampire(), isReady(),
-                                                                                                canBeAffectedByFrenzy()))
-                                                                                .test(actionView, valueStr)
-                                                                                && !actionView.controllerId().equals(
-                                                                                                actionView.game()
-                                                                                                                .getView(UUID.fromString(
-                                                                                                                                valueStr.trim()))
-                                                                                                                .controllerId()))
+                                                .argument(StandardGameActions.otherControllerMinionTargetArgument(allOf(
+                                                                isVampire(), isReady(), canBeAffectedByFrenzy())))
                                                 .assignable(vampireWithSuperior("ani"))
                                                 .usable(isReadyAndUnlocked())));
 
@@ -1867,8 +1790,7 @@ final class StandardCardsActionsPart1 {
                                                                                                                                         loc,
                                                                                                                                         player)));
                                                                 }))
-                                                .argumentValidator(Attributes.TARGET_CARD,
-                                                                StandardGameActions.stealLocationTargetValidator())
+                                                .argument(StandardGameActions.stealLocationTargetArgument())
                                                 .assignable(vampireWithSuperior("dom"))
                                                 .usable(allOf(
                                                         readyWithBlood(2),
@@ -1992,8 +1914,8 @@ final class StandardCardsActionsPart1 {
                                                                 .resolveAction((game,
                                                                                 action) -> addBloodToUncontrolledTarget(
                                                                                                 action, 2)))
-                                                .argumentValidator(Attributes.TARGET_CARD,
-                                                                youngerUncontrolledVampireTargetValidator())
+                                                .argument(StandardGameActions.youngerUncontrolledVampireTargetArgument(
+                                                                Attributes.TARGET_CARD))
                                                 .assignable(vampireWithSuperior("pre"))
                                                 .usable(allOf(
                                                         isReadyAndUnlocked(),
@@ -2068,8 +1990,7 @@ final class StandardCardsActionsPart1 {
                                                                                                                                 game,
                                                                                                                                 ally,
                                                                                                                                 player)))))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.stealAllyTargetValidator())
+                                                .argument(StandardGameActions.stealAllyTargetArgument())
                                                 .assignable(vampireWithSuperior("pre"))
                                                 .usable(allOf(
                                                         isReadyAndUnlocked(),
@@ -2174,8 +2095,7 @@ final class StandardCardsActionsPart1 {
                                                                                                                                                 retainer,
                                                                                                                                                 actor,
                                                                                                                                                 player))))))
-                                                .argumentValidator(Attributes.TARGET_CARD,
-                                                                StandardGameActions.stealRetainerTargetValidator())
+                                                .argument(StandardGameActions.stealRetainerTargetArgument())
                                                 .assignable(vampireWith("dom"))
                                                 .usable(allOf(
                                                         readyWithBlood(1),
@@ -2195,8 +2115,7 @@ final class StandardCardsActionsPart1 {
                                                                                                                                 game,
                                                                                                                                 ally,
                                                                                                                                 player)))))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.stealAllyTargetValidator())
+                                                .argument(StandardGameActions.stealAllyTargetArgument())
                                                 .assignable(vampireWithSuperior("dom"))
                                                 .usable(allOf(
                                                         readyWithBlood(1),
@@ -2351,8 +2270,7 @@ final class StandardCardsActionsPart1 {
                                                                                 .ifPresent(target -> StandardGameActions
                                                                                                 .gainBloodCapped(target,
                                                                                                                 4))))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.otherVampireInPlayTargetValidator())
+                                                .argument(StandardGameActions.otherVampireInPlayTargetArgument())
                                                 .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
                                                 .usable(allOf(
                                                         readyWithBlood(1),

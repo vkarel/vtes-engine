@@ -237,6 +237,11 @@ public class ActionView extends View {
         if (dynamicStealthDelta != 0) {
             actionView.set(Attributes.STEALTH, actionView.optionalInteger(Attributes.STEALTH, 0) + dynamicStealthDelta);
         }
+        int dynamicBleedDelta = actionDef.baseBleed(game, actionView) - actionDef.baseBleed();
+        if (dynamicBleedDelta != 0) {
+            actionView.set(Attributes.BLEED_AMOUNT,
+                    actionView.optionalInteger(Attributes.BLEED_AMOUNT, 0) + dynamicBleedDelta);
+        }
 
         UUID targetPlayerId = actionView.effectiveTargetPlayerId().orElse(null);
         List<UUID> order = computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);

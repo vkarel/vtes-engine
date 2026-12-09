@@ -350,7 +350,7 @@ class ActionWave20Test {
         CardView ill = t27.spawnHandCard(t27.alice(), "100952");
         int bobPool27 = t27.bob().pool();
         t27.enterMinionPhase(t27.alice());
-        t27.playCardAction(t27.alice(), ill, 4, an27); // cel + pre
+        t27.playCardAction(t27.alice(), ill, 0, an27, Arg.of(Attributes.EFFECT_DISCIPLINES, "cel,pre")); // cel + pre
         t27.resolveCurrentActionUnblocked();
         assertThat(t27.bob().pool()).isLessThan(bobPool27);
         assertThat(isLocked(an27)).isFalse();

@@ -675,6 +675,7 @@ public final class CombatWave15Factories {
                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                         .min(av -> 0)
                         .max(av -> av.subject().map(s -> Math.max(0, s.optionalInteger(Attributes.BLOOD, 0) - 1)).orElse(0))
+                        .unit("blood")
                         .build())
                 .assignable(assignable)
                 .usable(allOf(canPayBlood(1), thaRoundAtLeast(2)));
@@ -758,6 +759,7 @@ public final class CombatWave15Factories {
                                     int handAvail = av.game().view().player(av.controllerId()).hand().size();
                                     return Math.min(bloodAvail, handAvail);
                                 })
+                                .unit("blood")
                                 .build())
                         .assignable(vampireWithSuperior("qui"))
                         .usable(allOf(canPayBlood(1), req)));

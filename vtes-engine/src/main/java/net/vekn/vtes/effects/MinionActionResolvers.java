@@ -174,7 +174,16 @@ public final class MinionActionResolvers {
                                         }
                                     }
                                 })))
-                .argumentValidator(Attributes.TARGET_CARD, burnPermanentTargetValidator(cardId))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.IN_PLAY)
+                        .candidates(actionView -> actionView.game().views()
+                                .filter(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && Optional.of(cardId).equals(v.optionalString(Attributes.CARD_ID)))
+                                .map(View::id)
+                                .toList())
+                        .build())
                 .assignable(isMinion())
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
@@ -209,6 +218,210 @@ public final class MinionActionResolvers {
                             && !v.isContested()
                             && Optional.of(cardId).equals(v.optionalString(Attributes.CARD_ID)));
         };
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting an in-play location permanent
+     * controlled by a Methuselah other than the acting player (used by {@code Dominate Kine}).
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_CARD}
+     */
+    public static EntityChoiceArgument stealLocationTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.IN_PLAY)
+                .candidates(actionView -> {
+                    UUID actingControllerId = actionView.controllerId();
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> CardRequirements.isLocationPermanent().test(game, v)
+                                    && !actingControllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a ready ally controlled by a
+     * Methuselah other than the acting player.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument stealAllyTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(actionView -> {
+                    UUID actingControllerId = actionView.controllerId();
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && isAlly().test(game, v)
+                                    && !actingControllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting an in-play retainer attached to
+     * a vampire other than the acting vampire.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_CARD}
+     */
+    public static EntityChoiceArgument stealRetainerTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.IN_PLAY)
+                .candidates(actionView -> {
+                    UUID actingSubjectId = actionView.subjectId().orElse(null);
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> isRetainerOnOtherVampire(game, v, actingSubjectId))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a vampire in
+     * {@link Region#READY} or {@link Region#TORPOR} other than the acting vampire.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument otherVampireInPlayTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY, Region.TORPOR)
+                .candidates(actionView -> {
+                    UUID actingSubjectId = actionView.subjectId().orElse(null);
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> {
+                                Region reg = v.optionalEnum(Attributes.REGION, Region.class, null);
+                                return !v.id().equals(actingSubjectId)
+                                        && (reg == Region.READY || reg == Region.TORPOR)
+                                        && isVampire().test(game, v);
+                            })
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a non-ousted Methuselah other
+     * than the acting player.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_PLAYER}
+     */
+    public static EntityChoiceArgument otherMethuselahTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                .entityTypes(EntityType.PLAYER)
+                .candidates(actionView -> {
+                    UUID ctrlId = actionView.controllerId();
+                    return actionView.game().view().players().stream()
+                            .filter(p -> !p.isOusted() && !ctrlId.equals(p.id()))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a ready minion controlled by
+     * the acting player's prey with at least 1 blood or life.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument preyMinionWithBloodOrLifeTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    PlayerView actorPlayer = resolvePlayerView(game, actionView.controllerId());
+                    if (actorPlayer == null || actorPlayer.prey() == null) {
+                        return List.of();
+                    }
+                    UUID preyId = actorPlayer.prey().id();
+                    return game.views()
+                            .filter(v -> isPreyMinionWithBloodOrLife(game, v, preyId))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting any uncontested in-play minion
+     * (ready or in torpor).
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument attachToAnyMinionTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY, Region.TORPOR)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> v.isInPlay() && !v.isContested() && isMinion().test(game, v))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting an Ally card in any player's
+     * {@link Region#ASH_HEAP}.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_CARD}
+     */
+    public static EntityChoiceArgument allyInAnyAshHeapTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.ASH_HEAP)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> isAllyInAshHeap(game, v))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting either the acting vampire or a
+     * ready Zombie ally controlled by the acting player (used by {@code Putrescent Sustenance}).
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument putrescentBeneficiaryTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    UUID subjectId = actionView.subjectId().orElse(null);
+                    UUID controllerId = actionView.controllerId();
+                    return game.views()
+                            .filter(v -> v.id().equals(subjectId)
+                                    || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && isAlly().test(game, v)
+                                            && v.optionalCard()
+                                                    .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                                                    .orElse(false)))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
     }
 
     /**
@@ -840,24 +1053,20 @@ public final class MinionActionResolvers {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    UUID targetId;
-                    try {
-                        targetId = UUID.fromString(valueStr.trim());
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                    UUID choosingPlayerId = actionView.controllerId();
-                    return actionView.game().views()
-                            .filter(v -> targetId.equals(v.id()))
-                            .anyMatch(v -> choosingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && !v.optionalBoolean(Attributes.LOCKED, false)
-                                    && isMinion().test(actionView.game(), v));
-                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            UUID choosingPlayerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> choosingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && !v.optionalBoolean(Attributes.LOCKED, false)
+                                            && isMinion().test(actionView.game(), v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
                 .evaluate((game, actionView) -> {
                     View minion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                     minion.set(Attributes.LOCKED, true);
@@ -1100,23 +1309,19 @@ public final class MinionActionResolvers {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    UUID targetId;
-                    try {
-                        targetId = UUID.fromString(valueStr.trim());
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                    UUID playerId = actionView.controllerId();
-                    return actionView.game().views()
-                            .filter(v -> targetId.equals(v.id()))
-                            .anyMatch(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                    && hasClan("Salubri").test(actionView.game(), v));
-                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.UNCONTROLLED)
+                        .candidates(actionView -> {
+                            UUID playerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                            && hasClan("Salubri").test(actionView.game(), v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
                 .evaluate((game, actionView) -> {
                     View target = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
                     target.set(Attributes.BLOOD, target.optionalInteger(Attributes.BLOOD, 0) + 2);
@@ -1513,26 +1718,22 @@ public final class MinionActionResolvers {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    UUID targetId;
-                    try {
-                        targetId = UUID.fromString(valueStr.trim());
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                    UUID targetPlayerId = parentActionTargetPlayerId(actionView);
-                    if (targetPlayerId == null) {
-                        return false;
-                    }
-                    return actionView.game().views()
-                            .filter(v -> targetId.equals(v.id()))
-                            .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && isMinion().test(actionView.game(), v));
-                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            UUID targetPlayerId = parentActionTargetPlayerId(actionView);
+                            if (targetPlayerId == null) {
+                                return List.of();
+                            }
+                            return actionView.game().views()
+                                    .filter(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && isMinion().test(actionView.game(), v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
                 .evaluate((game, actionView) -> {
                     View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                     addCorruptionCounter(target, actionView.controllerId(), 1);
@@ -1587,27 +1788,23 @@ public final class MinionActionResolvers {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    UUID targetId;
-                    try {
-                        targetId = UUID.fromString(valueStr.trim());
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                    UUID targetPlayerId = parentActionTargetPlayerId(actionView);
-                    if (targetPlayerId == null) {
-                        return false;
-                    }
-                    return actionView.game().views()
-                            .filter(v -> targetId.equals(v.id()))
-                            .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && !v.optionalBoolean(Attributes.LOCKED, false)
-                                    && isMinion().test(actionView.game(), v));
-                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            UUID targetPlayerId = parentActionTargetPlayerId(actionView);
+                            if (targetPlayerId == null) {
+                                return List.of();
+                            }
+                            return actionView.game().views()
+                                    .filter(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && !v.optionalBoolean(Attributes.LOCKED, false)
+                                            && isMinion().test(actionView.game(), v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
                 .evaluate((game, actionView) -> {
                     View minion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                     minion.set(Attributes.LOCKED, true);
@@ -1644,7 +1841,8 @@ public final class MinionActionResolvers {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_CARD, uncontrolledVampireTargetValidator((g, v) -> true))
+                .argument(StandardGameActions.uncontrolledVampireTargetArgument(
+                        Attributes.TARGET_CARD, (g, v) -> true))
                 .evaluate((game, actionView) -> {
                     View target = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
                     target.set(Attributes.BLOOD, target.optionalInteger(Attributes.BLOOD, 0) + 1);
@@ -1697,6 +1895,114 @@ public final class MinionActionResolvers {
     }
 
     /**
+     * Creates the internal follow-up {@link GameActionDefinition} for {@code Keystone Kine [obf]}
+     * ({@code 101041}) allowing the acting player to optionally burn an ally controlled by their
+     * prey whose cost is not greater than the bleed amount.
+     *
+     * @return the {@code Keystone Kine [obf]} optional burn-ally follow-up definition
+     */
+    public static GameActionDefinition keystoneKineBurnAlly() {
+        return GameActionDefinitionBuilder.create(StandardGameActions.KEYSTONE_KINE_BURN_ALLY)
+                .name("Keystone Kine: Burn Prey's Ally (Optional)")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .selections(0, 1)
+                        .candidates(av -> {
+                            Game game = av.game();
+                            PlayerView actorPlayer = game.view().player(av.controllerId());
+                            PlayerView prey = actorPlayer != null ? actorPlayer.prey() : null;
+                            if (prey == null || prey.isOusted()) {
+                                return List.of();
+                            }
+                            int maxCost = av.optionalId(Attributes.ACTION)
+                                    .filter(game::hasView)
+                                    .map(id -> game.getView(id, ActionView.class))
+                                    .map(a -> a.optionalInteger(Attributes.AMOUNT, 0))
+                                    .orElse(0);
+                            return game.views()
+                                    .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && isAlly().test(game, v)
+                                            && allyTotalCost(v) <= maxCost)
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, actionView) -> {
+                    actionView.optionalId(Attributes.TARGET_MINION)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .ifPresent(ally -> StandardGameActions.burnPermanentToAshHeap(game, ally));
+                    finishParentFollowUp(game, actionView);
+                })
+                .build();
+    }
+
+    /**
+     * Resolves {@code Keystone Kine} ({@code 101041}): resolves the bleed; if {@code [cel]} was
+     * chosen, acting vampire gains 1 blood; if {@code [obf]} was chosen and the bleed succeeded,
+     * prompts the acting player to optionally burn a prey-controlled ally whose cost is at most
+     * the bleed amount.
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param action  the ongoing action view, may be {@code null}
+     * @param withCel {@code true} if {@code [cel]} was used
+     * @param withObf {@code true} if {@code [obf]} was used
+     */
+    public static void resolveKeystoneKineAction(
+            Game game,
+            ActionView action,
+            boolean withCel,
+            boolean withObf) {
+        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+            return;
+        }
+        int dealt = resolveBleedAction(game, action);
+        if (withCel) {
+            action.actingMinion().ifPresent(actor -> StandardGameActions.gainBloodCapped(actor, 1));
+        }
+        if (!withObf || dealt <= 0) {
+            return;
+        }
+        PlayerView actorPlayer = action.actingPlayer().orElse(null);
+        PlayerView prey = actorPlayer != null ? actorPlayer.prey() : null;
+        if (prey == null || prey.isOusted()) {
+            return;
+        }
+        boolean hasEligibleAlly = game.views()
+                .anyMatch(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && isAlly().test(game, v)
+                        && allyTotalCost(v) <= dealt);
+        if (hasEligibleAlly) {
+            action.set(Attributes.AMOUNT, dealt);
+            openFollowUpPrompt(game, StandardGameActions.KEYSTONE_KINE_BURN_ALLY,
+                    action.actingPlayerId(), action.actingPlayerId(), action.id());
+        }
+    }
+
+    private static int allyTotalCost(View ally) {
+        return ally.optionalCard()
+                .map(card -> parsePositiveInt(card.get(Card.POOL_COST)) + parsePositiveInt(card.get(Card.BLOOD_COST)))
+                .orElse(0);
+    }
+
+    private static int parsePositiveInt(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(raw.trim()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /**
      * Resolves {@code Touch of Valeren}: restores up to 3 blood/life to
      * {@code TARGET_MINION}, capped at capacity (vampire) or starting life (ally).
      *
@@ -1740,22 +2046,18 @@ public final class MinionActionResolvers {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    UUID targetId;
-                    try {
-                        targetId = UUID.fromString(valueStr.trim());
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                    UUID playerId = actionView.controllerId();
-                    return actionView.game().views()
-                            .filter(v -> targetId.equals(v.id()))
-                            .anyMatch(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND);
-                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.HAND)
+                        .candidates(actionView -> {
+                            UUID playerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
                 .evaluate((game, actionView) -> {
                     View card = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
                     card.moveTo(Region.ASH_HEAP);

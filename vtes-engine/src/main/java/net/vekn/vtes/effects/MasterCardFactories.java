@@ -685,9 +685,10 @@ public final class MasterCardFactories {
                                 .regions(Region.READY, Region.TORPOR)
                                 .candidates(av -> controlledVampiresInPlay(av.game(), av.controllerId()))
                                 .build())
-                        .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.DISCIPLINE)
                                 .options(VAMPIRE_DISCIPLINE_OPTIONS)
-                                .build())
+                                .build()
+                                .withDescription("Choose a Discipline"))
                         .evaluate((game, av) -> {
                             View target = game.getView(av.mandatoryId(Attributes.TARGET_MINION));
                             String discipline = av.mandatoryString(Attributes.OPTION);
@@ -726,9 +727,10 @@ public final class MasterCardFactories {
                                         .map(View::id)
                                         .toList())
                                 .build())
-                        .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.DISCIPLINE)
                                 .options(VAMPIRE_DISCIPLINE_OPTIONS)
-                                .build())
+                                .build()
+                                .withDescription("Choose a Discipline"))
                         .evaluate((game, av) -> {
                             View target = game.getView(av.mandatoryId(Attributes.TARGET_MINION));
                             String discipline = av.mandatoryString(Attributes.OPTION);

@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.ToIntBiFunction;
@@ -71,6 +72,18 @@ public interface ActionDefinition {
      */
     default int baseBleed() {
         return 0;
+    }
+
+    /**
+     * Computes the dynamic innate bleed bonus for a specific {@link ActionView} instance.
+     * Defaults to {@link #baseBleed()}.
+     *
+     * @param game   the current game instance
+     * @param action the active minion action view
+     * @return base bleed bonus for {@code action}
+     */
+    default int baseBleed(Game game, ActionView action) {
+        return baseBleed();
     }
 
     /**
@@ -193,6 +206,19 @@ public interface ActionDefinition {
     }
 
     /**
+     * Computes combat carryover specifications dynamically for a specific {@link ActionView}
+     * instance (for example, multi-discipline Anarch cards whose combat carryovers depend on the
+     * player's chosen disciplines). Defaults to {@link #combatCarryovers()}.
+     *
+     * @param game   the current game instance
+     * @param action the active minion action view
+     * @return unmodifiable list of combat carryover specifications
+     */
+    default List<CombatCarryoverSpec> combatCarryovers(Game game, ActionView action) {
+        return combatCarryovers();
+    }
+
+    /**
      * Returns any variable (X) blood cost chosen or computed for this ongoing action.
      *
      * @param game   the current game instance
@@ -269,10 +295,12 @@ public interface ActionDefinition {
         private String referendumDefinitionId;
         private BiPredicate<Game, ActionView> directedPredicate;
         private ToIntBiFunction<Game, ActionView> baseStealthFn;
+        private ToIntBiFunction<Game, ActionView> baseBleedFn;
         private BiConsumer<Game, ActionView> resolver;
         private ToIntBiFunction<Game, ActionView> variableBloodCostFn;
         private ToIntBiFunction<Game, ActionView> variablePoolCostFn;
         private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
+        private BiFunction<Game, ActionView, List<CombatCarryoverSpec>> dynamicCombatCarryoversFn;
 
         private Builder() {
         }
@@ -295,6 +323,7 @@ public interface ActionDefinition {
         public boolean hasMeaningfulBehavior() {
             return resolver != null
                     || !combatCarryovers.isEmpty()
+                    || dynamicCombatCarryoversFn != null
                     || actionKind == ActionKind.BLEED
                     || actionKind == ActionKind.HUNT
                     || actionKind == ActionKind.RESCUE
@@ -396,6 +425,18 @@ public interface ActionDefinition {
         }
 
         /**
+         * Configures a dynamic supplier of combat carryover specifications evaluated against the
+         * declared {@link ActionView} (appended to any static carryovers).
+         *
+         * @param supplier function returning combat carryover specs for the action, must not be null
+         * @return this builder
+         */
+        public Builder combatCarryovers(BiFunction<Game, ActionView, List<CombatCarryoverSpec>> supplier) {
+            this.dynamicCombatCarryoversFn = Objects.requireNonNull(supplier, "combatCarryovers supplier is null");
+            return this;
+        }
+
+        /**
          * Sets the {@link ReferendumDefinition} identifier invoked when this action succeeds unblocked.
          *
          * @param referendumDefinitionId the referendum definition identifier, may be {@code null}
@@ -459,6 +500,17 @@ public interface ActionDefinition {
          */
         public Builder baseBleed(int baseBleed) {
             this.baseBleed = baseBleed;
+            return this;
+        }
+
+        /**
+         * Configures a dynamic innate bleed bonus supplier for this action.
+         *
+         * @param fn function returning the base bleed bonus for the action instance, must not be null
+         * @return this builder
+         */
+        public Builder baseBleed(ToIntBiFunction<Game, ActionView> fn) {
+            this.baseBleedFn = Objects.requireNonNull(fn, "baseBleed function is null");
             return this;
         }
 
@@ -607,12 +659,14 @@ public interface ActionDefinition {
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
             final ToIntBiFunction<Game, ActionView> dynamicStealth = this.baseStealthFn;
+            final ToIntBiFunction<Game, ActionView> dynamicBleed = this.baseBleedFn;
             final BiConsumer<Game, ActionView> actionResolver = this.resolver;
             final ToIntBiFunction<Game, ActionView> varBlood = this.variableBloodCostFn;
             final ToIntBiFunction<Game, ActionView> varPool = this.variablePoolCostFn;
             final Region actorRegion = this.requiredActorRegion;
             final boolean skipCombat = this.skipsCombatOnBlock;
             final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
+            final BiFunction<Game, ActionView, List<CombatCarryoverSpec>> dynamicCarryovers = this.dynamicCombatCarryoversFn;
 
             return new ActionDefinition() {
                 @Override
@@ -641,6 +695,11 @@ public interface ActionDefinition {
                 }
 
                 @Override
+                public int baseBleed(Game game, ActionView action) {
+                    return dynamicBleed != null ? dynamicBleed.applyAsInt(game, action) : bleed;
+                }
+
+                @Override
                 public boolean locksActingMinion() {
                     return locksActor;
                 }
@@ -658,6 +717,24 @@ public interface ActionDefinition {
                 @Override
                 public List<CombatCarryoverSpec> combatCarryovers() {
                     return carryovers;
+                }
+
+                @Override
+                public List<CombatCarryoverSpec> combatCarryovers(Game game, ActionView action) {
+                    if (dynamicCarryovers == null) {
+                        return carryovers;
+                    }
+                    List<CombatCarryoverSpec> dyn = dynamicCarryovers.apply(game, action);
+                    if (dyn == null || dyn.isEmpty()) {
+                        return carryovers;
+                    }
+                    if (carryovers.isEmpty()) {
+                        return List.copyOf(dyn);
+                    }
+                    List<CombatCarryoverSpec> combined = new ArrayList<>(carryovers.size() + dyn.size());
+                    combined.addAll(carryovers);
+                    combined.addAll(dyn);
+                    return List.copyOf(combined);
                 }
 
                 @Override

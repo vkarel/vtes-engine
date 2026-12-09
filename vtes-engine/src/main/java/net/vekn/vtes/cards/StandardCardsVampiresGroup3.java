@@ -1323,14 +1323,7 @@ final class StandardCardsVampiresGroup3 {
                                         && isMinion().test(game, v)
                                         && isReady().test(game, v)
                                         && !subject.controllerId().equals(v.controllerId())))
-                        .argumentValidator(Attributes.TARGET_MINION,
-                                (actionView, valueStr) -> StandardGameActions
-                                        .minionTargetValidator(isReady())
-                                        .test(actionView, valueStr)
-                                        && !actionView.controllerId().equals(
-                                                actionView.game()
-                                                        .getView(UUID.fromString(valueStr.trim()))
-                                                        .controllerId()))));
+                        .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady()))));
 
         // Ignazio Giovanni (200624): D enter combat with predator/prey vampire (cap <= 6); +1 strength
         add(cards, CardBuilder.create("200624")

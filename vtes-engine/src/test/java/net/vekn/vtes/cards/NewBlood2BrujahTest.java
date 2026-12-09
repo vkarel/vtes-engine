@@ -77,8 +77,10 @@ class NewBlood2BrujahTest {
         CardView misere = t.spawnHandCard(t.alice(), "101147");
 
         t.enterMinionPhase(t.alice());
-        // Mode 6 = cel + obf + pot
-        t.playCardAction(t.alice(), misere, 6, atiena, Arg.of(Attributes.TARGET_MINION, alexa.id()));
+        // Select cel + obf + pot via multi-discipline argument
+        t.playCardAction(t.alice(), misere, 0, atiena,
+                Arg.of(Attributes.EFFECT_DISCIPLINES, "cel,obf,pot"),
+                Arg.of(Attributes.TARGET_MINION, alexa.id()));
         ActionView action = t.currentAction();
         assertThat(action.stealth()).isEqualTo(1);
 
@@ -111,8 +113,10 @@ class NewBlood2BrujahTest {
         CardView misere = t.spawnHandCard(t.alice(), "101147");
 
         t.enterMinionPhase(t.alice());
-        // Mode 0 = cel
-        t.playCardAction(t.alice(), misere, 0, atiena, Arg.of(Attributes.TARGET_MINION, alexa.id()));
+        // Select cel via multi-discipline argument
+        t.playCardAction(t.alice(), misere, 0, atiena,
+                Arg.of(Attributes.EFFECT_DISCIPLINES, "cel"),
+                Arg.of(Attributes.TARGET_MINION, alexa.id()));
         // Target becomes unlocked before unblocked resolution
         alexa.set(Attributes.LOCKED, false);
 

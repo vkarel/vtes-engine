@@ -587,6 +587,7 @@ public final class VampireWave13AFactories {
                         .max(av -> av.subject()
                                 .map(b -> Math.max(1, b.optionalInteger(Attributes.BLOOD, 0)))
                                 .orElse(1))
+                        .unit("blood")
                         .build())
                 .assignable(isVampire())
                 .usable(allOf(

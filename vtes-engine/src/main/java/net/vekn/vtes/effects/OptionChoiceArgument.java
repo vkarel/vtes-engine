@@ -29,6 +29,7 @@ public final class OptionChoiceArgument implements GameActionArgument {
     private final int minSelections;
     private final int maxSelections;
     private final Function<GameActionView, UUID> promptedPlayerSupplier;
+    private final Function<GameActionView, List<String>> preselectedSupplier;
 
     private OptionChoiceArgument(Builder builder) {
         this.name = Objects.requireNonNull(builder.name, "Argument name is null");
@@ -40,6 +41,7 @@ public final class OptionChoiceArgument implements GameActionArgument {
         this.minSelections = builder.minSelections;
         this.maxSelections = builder.maxSelections;
         this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
+        this.preselectedSupplier = builder.preselectedSupplier;
     }
 
     /**
@@ -90,6 +92,50 @@ public final class OptionChoiceArgument implements GameActionArgument {
                             .map(c -> new ArgumentPromptSpec.OptionItem(c.name(), c.displayName()))
                             .toList();
                 })
+                .build();
+    }
+
+    /**
+     * Convenience factory creating a multi-discipline opt-out {@link OptionChoiceArgument} stored in
+     * {@link net.vekn.vtes.views.Attributes#EFFECT_DISCIPLINES}. Lists every discipline from
+     * {@code disciplineCodes} that the acting minion possesses (at least 1 must be selected) and
+     * pre-selects all available disciplines by default so the player confirms or opts out.
+     *
+     * @param disciplineCodes 3-letter lowercase discipline codes offered by the card (e.g., {@code "ani"}, {@code "obf"}, {@code "pre"})
+     * @return configured multi-discipline opt-out choice argument
+     */
+    public static OptionChoiceArgument multiDiscipline(String... disciplineCodes) {
+        Objects.requireNonNull(disciplineCodes, "disciplineCodes is null");
+        List<String> normalizedCodes = Arrays.stream(disciplineCodes)
+                .filter(Objects::nonNull)
+                .map(c -> c.trim().toLowerCase(Locale.ROOT))
+                .filter(c -> !c.isEmpty())
+                .distinct()
+                .toList();
+        if (normalizedCodes.isEmpty()) {
+            throw new IllegalArgumentException("disciplineCodes must not be empty");
+        }
+        Function<GameActionView, List<String>> ownedCodes = av -> {
+            var subject = av.subject().orElse(null);
+            List<String> owned = new ArrayList<>();
+            for (String code : normalizedCodes) {
+                if (subject != null
+                        && net.vekn.vtes.cards.CardRequirements.hasDiscipline(code).test(av.game(), subject)) {
+                    owned.add(code);
+                }
+            }
+            return owned;
+        };
+        return builder(net.vekn.vtes.views.Attributes.EFFECT_DISCIPLINES, ArgumentPromptSpec.OptionDomain.DISCIPLINE)
+                .selections(1, normalizedCodes.size())
+                .options(av -> ownedCodes.apply(av).stream()
+                        .map(code -> {
+                            String fullName = net.vekn.vtes.cards.DisciplineHelper.toDiscipline(code);
+                            String label = fullName != null && !fullName.isBlank() ? fullName : code;
+                            return new ArgumentPromptSpec.OptionItem(code, label);
+                        })
+                        .toList())
+                .preselected(ownedCodes)
                 .build();
     }
 
@@ -211,11 +257,17 @@ public final class OptionChoiceArgument implements GameActionArgument {
 
     private ArgumentPromptSpec.OptionChoiceSpec computeSpec(GameActionView actionView) {
         List<ArgumentPromptSpec.OptionItem> items = optionsSupplier.apply(actionView);
+        List<ArgumentPromptSpec.OptionItem> safeItems = items != null ? items : List.of();
+        int effectiveMax = safeItems.isEmpty()
+                ? maxSelections
+                : Math.max(minSelections, Math.min(maxSelections, safeItems.size()));
+        List<String> preselected = preselectedSupplier != null ? preselectedSupplier.apply(actionView) : null;
         return new ArgumentPromptSpec.OptionChoiceSpec(
                 domain,
-                items != null ? items : List.of(),
+                safeItems,
                 minSelections,
-                maxSelections);
+                effectiveMax,
+                preselected);
     }
 
     /**
@@ -228,6 +280,7 @@ public final class OptionChoiceArgument implements GameActionArgument {
         private int minSelections = 1;
         private int maxSelections = 1;
         private Function<GameActionView, UUID> promptedPlayerSupplier;
+        private Function<GameActionView, List<String>> preselectedSupplier;
 
         private Builder(String name, ArgumentPromptSpec.OptionDomain domain) {
             this.name = Objects.requireNonNull(name, "Argument name is null");
@@ -281,6 +334,18 @@ public final class OptionChoiceArgument implements GameActionArgument {
          */
         public Builder promptedPlayer(Function<GameActionView, UUID> supplier) {
             this.promptedPlayerSupplier = Objects.requireNonNull(supplier, "supplier is null");
+            return this;
+        }
+
+        /**
+         * Configures a supplier of option values pre-selected by default when the prompt opens
+         * (supporting opt-out multi-select prompts).
+         *
+         * @param supplier supplier returning pre-selected option values for {@link GameActionView}
+         * @return this builder
+         */
+        public Builder preselected(Function<GameActionView, List<String>> supplier) {
+            this.preselectedSupplier = Objects.requireNonNull(supplier, "supplier is null");
             return this;
         }
 

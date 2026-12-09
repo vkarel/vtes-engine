@@ -1121,43 +1121,23 @@ public final class ActionWave20Factories {
      */
     public static CardBuilder illegalism(String id) {
         return actionCard(id, "Illegalism", "cel chi pre", null, 0, 0, false, false)
-                .gameAction(illegalismOption(true, false, false))
-                .gameAction(illegalismOption(false, true, false))
-                .gameAction(illegalismOption(false, false, true))
-                .gameAction(illegalismOption(true, true, false))
-                .gameAction(illegalismOption(true, false, true))
-                .gameAction(illegalismOption(false, true, true))
-                .gameAction(illegalismOption(true, true, true));
-    }
-
-    private static GameActionDefinitionBuilder illegalismOption(boolean cel, boolean chi, boolean pre) {
-        List<String> discs = new ArrayList<>();
-        if (cel) {
-            discs.add("cel");
-        }
-        if (chi) {
-            discs.add("chi");
-        }
-        if (pre) {
-            discs.add("pre");
-        }
-        ActionDefinition.Builder ad = ActionDefinition.builder()
-                .bleed(pre ? 1 : 0)
-                .baseStealth(chi ? 1 : 0)
-                .directed(true)
-                .resolveAction((game, action) -> {
-                    StandardGameActions.resolveBleedAction(game, action);
-                    if (cel) {
-                        action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
-                    }
-                });
-        BiPredicate<Game, View> discReq = discs.size() == 1
-                ? vampireWith(discs.getFirst())
-                : vampireWithAll(discs.toArray(String[]::new));
-        return GameActionDefinitionBuilder.create()
-                .action(ad)
-                .assignable(allOf(discReq, hasSect(Sect.ANARCH)))
-                .usable(isReadyAndUnlocked());
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .bleed(0)
+                                .baseBleed((game, action) -> action.effectDisciplines().contains("pre") ? 1 : 0)
+                                .baseStealth((game, action) -> action.effectDisciplines().contains("chi") ? 1 : 0)
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    int dealt = StandardGameActions.resolveBleedAction(game, action);
+                                    if (dealt > 0 && action.effectDisciplines().contains("cel")) {
+                                        action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    }
+                                }))
+                        .argument(OptionChoiceArgument.multiDiscipline("cel", "chi", "pre"))
+                        .assignable(allOf(
+                                net.vekn.vtes.cards.CardRequirements.vampireWithAny("cel", "chi", "pre"),
+                                hasSect(Sect.ANARCH)))
+                        .usable(isReadyAndUnlocked()));
     }
 
     /**
@@ -1731,14 +1711,14 @@ public final class ActionWave20Factories {
                                                 .map(View::id).toList())
                                         .orElse(List.of()))
                                 .build())
-                        .argument(OptionChoiceArgument.builder(Attributes.AMOUNT,
-                                        ArgumentPromptSpec.OptionDomain.CUSTOM)
-                                .options(List.of(
-                                        new ArgumentPromptSpec.OptionItem("0", "Move 0 blood"),
-                                        new ArgumentPromptSpec.OptionItem("1", "Move 1 blood"),
-                                        new ArgumentPromptSpec.OptionItem("2", "Move 2 blood"),
-                                        new ArgumentPromptSpec.OptionItem("3", "Move 3 blood")))
-                                .build())
+                        .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                                .min(0)
+                                .max(av -> av.subject()
+                                        .map(s -> Math.max(0, s.optionalInteger(Attributes.BLOOD, 0)))
+                                        .orElse(0))
+                                .unit("blood")
+                                .build()
+                                .withDescription("Choose how much blood to move"))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)
                                 .regions(Region.IN_PLAY)

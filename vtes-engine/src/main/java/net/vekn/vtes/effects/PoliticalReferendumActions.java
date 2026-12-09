@@ -227,6 +227,33 @@ public final class PoliticalReferendumActions {
     }
 
     /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a ready vampire who has cast
+     * votes or ballots in the current referendum.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument referendumVotedVampireTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    Optional<ReferendumView> referendum = game.view().currentReferendum();
+                    if (referendum.isEmpty()) {
+                        return List.of();
+                    }
+                    ReferendumView ref = referendum.get();
+                    return game.views()
+                            .filter(v -> isVampire().test(game, v)
+                                    && isReady().test(game, v)
+                                    && ref.hasMinionCastVotesOrBallots(v.id()))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
      * Returns an argument validator requiring the selected target minion to be a
      * ready vampire who
      * has cast votes or ballots in the current referendum.
@@ -1271,75 +1298,77 @@ public final class PoliticalReferendumActions {
     /**
      * Creates the {@link GameActionArgument} selecting {@code X >= 0} ready
      * unlocked Anarchs controlled by the calling player for
-     * {@code Revolutionary Council} ({@code "NONE"} or blank for {@code X = 0}).
+     * {@code Revolutionary Council}.
      *
      * @return configured {@link GameActionArgument}
      */
     public static GameActionArgument revolutionaryCouncilAnarchsArgument() {
-        return GameActionArgument.validator(Attributes.TARGET_MINIONS, (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null) {
-                return false;
-            }
-            String trimmed = valueStr.trim();
-            if (trimmed.isEmpty() || "NONE".equalsIgnoreCase(trimmed)) {
-                return true;
-            }
-            List<UUID> ids = parseDistinctUuids(trimmed);
-            if (ids.isEmpty()) {
-                return false;
-            }
+        java.util.function.Function<GameActionView, List<UUID>> anarchCandidates = actionView -> {
             UUID ctrlId = actionView.controllerId();
-            return ids.stream().allMatch(id -> actionView.game().views()
-                    .filter(v -> id.equals(v.id()))
-                    .anyMatch(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+            return actionView.game().views()
+                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                             && !v.isContested()
                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                             && !v.optionalBoolean(Attributes.LOCKED, false)
                             && isVampire().test(actionView.game(), v)
-                            && hasSect(Sect.ANARCH).test(actionView.game(), v)));
-        });
+                            && hasSect(Sect.ANARCH).test(actionView.game(), v))
+                    .map(View::id)
+                    .toList();
+        };
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINIONS)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .selections(0, 0)
+                .maxSelections(av -> anarchCandidates.apply(av).size())
+                .candidates(anarchCandidates)
+                .build()
+                .withDescription("Choose 0 or more ready unlocked Anarchs you control to lock");
+    }
+
+    private static int selectedRevolutionaryCouncilAnarchCount(GameActionView actionView) {
+        if (actionView == null) {
+            return 0;
+        }
+        String anarchRaw = actionView.optionalString(Attributes.TARGET_MINIONS).orElse("").trim();
+        if (anarchRaw.isEmpty() || "NONE".equalsIgnoreCase(anarchRaw)) {
+            return 0;
+        }
+        return parseDistinctUuids(anarchRaw).size();
     }
 
     /**
      * Creates the {@link GameActionArgument} allocating {@code 2X} points among
      * Methuselahs, locations, and equipment for {@code Revolutionary Council}
-     * ({@code "NONE"} or blank when {@code X = 0}).
+     * (skipped automatically when {@code X == 0}).
      *
      * @return configured {@link GameActionArgument}
      */
     public static GameActionArgument revolutionaryCouncilAllocationsArgument() {
-        return GameActionArgument.validator(Attributes.ALLOCATIONS, (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null) {
-                return false;
-            }
-            String anarchRaw = actionView.optionalString(Attributes.TARGET_MINIONS).orElse("").trim();
-            int x = (anarchRaw.isEmpty() || "NONE".equalsIgnoreCase(anarchRaw))
-                    ? 0
-                    : parseDistinctUuids(anarchRaw).size();
-            String trimmed = valueStr.trim();
-            if (x == 0) {
-                return trimmed.isEmpty() || "NONE".equalsIgnoreCase(trimmed);
-            }
-            if (trimmed.isEmpty() || "NONE".equalsIgnoreCase(trimmed)) {
-                return false;
-            }
-            Map<UUID, Integer> allocations;
-            try {
-                allocations = parseAllocations(trimmed);
-            } catch (IllegalArgumentException e) {
-                return false;
-            }
-            int total = allocations.values().stream().mapToInt(Integer::intValue).sum();
-            if (total != 2 * x) {
-                return false;
-            }
-            Game game = actionView.game();
-            return allocations.keySet().stream().allMatch(targetId -> game.views()
-                    .filter(v -> targetId.equals(v.id()))
-                    .anyMatch(v -> (v instanceof PlayerView p && !p.isOusted())
-                            || CardRequirements.isLocationPermanent().test(game, v)
-                            || isInPlayEquipment(game, v)));
-        });
+        return AllocationArgument.builder(Attributes.ALLOCATIONS)
+                .targetEntityTypes(EntityType.PLAYER, EntityType.CARD)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> (v instanceof PlayerView p && !p.isOusted())
+                                    || CardRequirements.isLocationPermanent().test(game, v)
+                                    || isInPlayEquipment(game, v))
+                            .map(View::id)
+                            .toList();
+                })
+                .exactTotal(av -> 2 * selectedRevolutionaryCouncilAnarchCount(av))
+                .perTargetMax(actionView -> {
+                    Game game = actionView.game();
+                    Map<UUID, Integer> caps = new java.util.LinkedHashMap<>();
+                    game.views()
+                            .filter(v -> CardRequirements.isLocationPermanent().test(game, v)
+                                    || isInPlayEquipment(game, v))
+                            .forEach(v -> caps.put(v.id(), 1));
+                    return caps;
+                })
+                .unit("points")
+                .build()
+                .withDescription("Allocate 2 points per locked Anarch among Methuselahs, locations, and equipment")
+                .when(av -> selectedRevolutionaryCouncilAnarchCount(av) > 0);
     }
 
     /**
@@ -1380,70 +1409,73 @@ public final class PoliticalReferendumActions {
     }
 
     /**
-     * Creates the {@link GameActionArgument} selecting a Methuselah or
-     * {@code "NONE"} for {@code Cold War}.
+     * Creates the {@link GameActionArgument} selecting a Methuselah (optional if
+     * an uncontested location is in play) for {@code Cold War}.
      *
      * @return configured {@link GameActionArgument}
      */
     public static GameActionArgument coldWarPlayerArgument() {
-        return GameActionArgument.validator(Attributes.TARGET_PLAYER, (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                return false;
-            }
-            if ("NONE".equalsIgnoreCase(valueStr.trim())) {
-                return true;
-            }
-            UUID targetId;
-            try {
-                targetId = UUID.fromString(valueStr.trim());
-            } catch (IllegalArgumentException e) {
-                return false;
-            }
-            PlayerView p = resolvePlayerView(actionView.game(), targetId);
-            return p != null && !p.isOusted();
-        });
+        return EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                .entityTypes(EntityType.PLAYER)
+                .selections(0, 1)
+                .minSelections(actionView -> {
+                    Game game = actionView.game();
+                    boolean hasLocation = game.views()
+                            .anyMatch(v -> CardRequirements.isLocationPermanent().test(game, v));
+                    return hasLocation ? 0 : 1;
+                })
+                .candidates(actionView -> actionView.game().view().players().stream()
+                        .filter(p -> !p.isOusted())
+                        .map(View::id)
+                        .toList())
+                .build()
+                .withDescription("Choose a Methuselah to burn 3 pool (or leave empty to choose a location)");
+    }
+
+    private static boolean coldWarHasChosenPlayer(GameActionView actionView) {
+        if (actionView == null) {
+            return false;
+        }
+        String raw = actionView.optionalString(Attributes.TARGET_PLAYER).orElse("").trim();
+        return !raw.isEmpty() && !"NONE".equalsIgnoreCase(raw);
     }
 
     /**
-     * Creates the {@link GameActionArgument} selecting a location or
-     * {@code "NONE"} for {@code Cold War}, enforcing that at least one target
-     * is chosen and choosing both requires a Cardinal or Regent.
+     * Creates the {@link GameActionArgument} selecting a location for {@code Cold War},
+     * enforcing that at least one target is chosen and choosing both requires a Cardinal or Regent.
+     * Skipped automatically when a non-Cardinal/Regent already chose a Methuselah.
      *
      * @return configured {@link GameActionArgument}
      */
     public static GameActionArgument coldWarLocationArgument() {
-        return GameActionArgument.validator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                return false;
-            }
-            String playerArg = actionView.optionalString(Attributes.TARGET_PLAYER).orElse("NONE");
-            boolean hasPlayer = !"NONE".equalsIgnoreCase(playerArg.trim());
-            boolean hasLocation = !"NONE".equalsIgnoreCase(valueStr.trim());
-            if (!hasPlayer && !hasLocation) {
-                return false;
-            }
-            if (hasPlayer && hasLocation) {
-                boolean isCardinalOrRegent = actionView.subject()
-                        .map(s -> CardRequirements.hasAnyTitle(net.vekn.vtes.enums.Title.CARDINAL,
-                                net.vekn.vtes.enums.Title.REGENT).test(actionView.game(), s))
-                        .orElse(false);
-                if (!isCardinalOrRegent) {
-                    return false;
-                }
-            }
-            if (!hasLocation) {
-                return true;
-            }
-            UUID targetId;
-            try {
-                targetId = UUID.fromString(valueStr.trim());
-            } catch (IllegalArgumentException e) {
-                return false;
-            }
-            return actionView.game().views()
-                    .filter(v -> targetId.equals(v.id()))
-                    .anyMatch(v -> CardRequirements.isLocationPermanent().test(actionView.game(), v));
-        });
+        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.IN_PLAY)
+                .selections(0, 1)
+                .minSelections(actionView -> coldWarHasChosenPlayer(actionView) ? 0 : 1)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> CardRequirements.isLocationPermanent().test(game, v))
+                            .map(View::id)
+                            .toList();
+                })
+                .build()
+                .withDescription("Choose a location to burn")
+                .when(actionView -> {
+                    if (!coldWarHasChosenPlayer(actionView)) {
+                        return true;
+                    }
+                    boolean isCardinalOrRegent = actionView.subject()
+                            .map(s -> CardRequirements.hasAnyTitle(net.vekn.vtes.enums.Title.CARDINAL,
+                                    net.vekn.vtes.enums.Title.REGENT).test(actionView.game(), s))
+                            .orElse(false);
+                    if (!isCardinalOrRegent) {
+                        return false;
+                    }
+                    Game game = actionView.game();
+                    return game.views().anyMatch(v -> CardRequirements.isLocationPermanent().test(game, v));
+                });
     }
 
     /**
@@ -1457,10 +1489,10 @@ public final class PoliticalReferendumActions {
         if (game == null || referendum == null) {
             return;
         }
-        String playerArg = referendum.optionalString(Attributes.TARGET_PLAYER).orElse("NONE");
-        if (!"NONE".equalsIgnoreCase(playerArg.trim())) {
+        String playerArg = referendum.optionalString(Attributes.TARGET_PLAYER).orElse("").trim();
+        if (!playerArg.isEmpty() && !"NONE".equalsIgnoreCase(playerArg)) {
             try {
-                UUID pid = UUID.fromString(playerArg.trim());
+                UUID pid = UUID.fromString(playerArg);
                 PlayerView p = resolvePlayerView(game, pid);
                 if (p != null && !p.isOusted()) {
                     payPool(game, p, 3);
@@ -1469,10 +1501,10 @@ public final class PoliticalReferendumActions {
                 // ignore
             }
         }
-        String locArg = referendum.optionalString(Attributes.TARGET_CARD).orElse("NONE");
-        if (!"NONE".equalsIgnoreCase(locArg.trim())) {
+        String locArg = referendum.optionalString(Attributes.TARGET_CARD).orElse("").trim();
+        if (!locArg.isEmpty() && !"NONE".equalsIgnoreCase(locArg)) {
             try {
-                UUID lid = UUID.fromString(locArg.trim());
+                UUID lid = UUID.fromString(locArg);
                 game.views()
                         .filter(v -> lid.equals(v.id()) && v.isInPlay() && !v.isContested())
                         .findFirst()
@@ -1490,19 +1522,18 @@ public final class PoliticalReferendumActions {
      * @return configured {@link GameActionArgument}
      */
     public static GameActionArgument empiresFallPlayersArgument() {
-        return GameActionArgument.validator(Attributes.TARGET_PLAYERS, (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                return false;
-            }
-            List<UUID> ids = parseDistinctUuids(valueStr);
-            if (ids.isEmpty()) {
-                return false;
-            }
-            return ids.stream().allMatch(id -> {
-                PlayerView p = resolvePlayerView(actionView.game(), id);
-                return p != null && !p.isOusted();
-            });
-        });
+        java.util.function.Function<GameActionView, List<UUID>> activePlayers = actionView ->
+                actionView.game().view().players().stream()
+                        .filter(p -> !p.isOusted())
+                        .map(View::id)
+                        .toList();
+        return EntityChoiceArgument.builder(Attributes.TARGET_PLAYERS)
+                .entityTypes(EntityType.PLAYER)
+                .selections(1, 1)
+                .maxSelections(av -> Math.max(1, activePlayers.apply(av).size()))
+                .candidates(activePlayers)
+                .build()
+                .withDescription("Choose one or more Methuselahs to burn pool");
     }
 
     /**

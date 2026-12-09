@@ -185,7 +185,7 @@ public class CombatView extends View {
             }
         }
 
-        for (CombatCarryoverSpec spec : action.definition().combatCarryovers()) {
+        for (CombatCarryoverSpec spec : action.definition().combatCarryovers(game, action)) {
             if (spec.timing().matches(fromBlock)) {
                 UUID beneficiary = switch (spec.target()) {
                     case ACTING_MINION, EFFECT_SUBJECT -> actingMinionId;
@@ -198,7 +198,7 @@ public class CombatView extends View {
         }
 
         for (ActionEffectView effectView : List.copyOf(action.attachedEffects())) {
-            for (CombatCarryoverSpec spec : effectView.definition().combatCarryovers()) {
+            for (CombatCarryoverSpec spec : effectView.definition().combatCarryovers(game, effectView)) {
                 if (spec.timing().matches(fromBlock)) {
                     UUID beneficiary = switch (spec.target()) {
                         case ACTING_MINION -> actingMinionId;

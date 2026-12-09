@@ -2006,8 +2006,7 @@ final class StandardCardsCombatPart2 {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction(StandardGameActions::resolveTouchOfValerenAction))
-                        .argumentValidator(Attributes.TARGET_MINION,
-                                StandardGameActions.minionTargetValidator(isReady()))
+                        .argument(StandardGameActions.minionTargetArgument(isReady(), Region.READY))
                         .assignable(allOf(vampireWith("for"), hasClan("Salubri")))
                         .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()

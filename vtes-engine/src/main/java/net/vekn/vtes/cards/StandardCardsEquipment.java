@@ -749,6 +749,7 @@ final class StandardCardsEquipment {
                         .argument(net.vekn.vtes.effects.NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .min(1)
                                 .max(av -> Math.min(3, av.game().view().player(av.controllerId()).library().size()))
+                                .unit("cards")
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
                             provider.markUsedInRound();

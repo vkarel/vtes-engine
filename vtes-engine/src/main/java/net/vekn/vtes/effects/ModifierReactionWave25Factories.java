@@ -3,6 +3,7 @@ package net.vekn.vtes.effects;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
@@ -576,9 +577,8 @@ public final class ModifierReactionWave25Factories {
             if (type != null && "Combat".equalsIgnoreCase(type.trim())) {
                 return false;
             }
-            return playedCard.get(Disciplines.DEMENTATION) != null
-                    || playedCard.get(Disciplines.DOMINATE) != null
-                    || playedCard.get(Disciplines.PRESENCE) != null;
+            return CardRequirements.gameActionUsesAnyDiscipline(
+                    ga, java.util.Set.of(Disciplines.DEMENTATION, Disciplines.DOMINATE, Disciplines.PRESENCE));
         };
 
         return CardBuilder.create(id)

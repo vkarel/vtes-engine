@@ -765,6 +765,7 @@ public final class VampireWave10EFactories {
                         .min(1)
                         .max(av -> av.subject().map(z -> Math.min(3, z.optionalInteger(Attributes.BLOOD, 0)))
                                 .orElse(1))
+                        .unit("blood")
                         .build())
                 .assignable(isVampire())
                 .usable(allOf(

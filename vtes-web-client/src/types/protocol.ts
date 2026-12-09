@@ -131,6 +131,7 @@ export interface OptionChoiceSpec {
   options: OptionItem[];
   minSelections: number;
   maxSelections: number;
+  preselected?: string[] | null;
 }
 
 export type ArgumentPromptSpec =

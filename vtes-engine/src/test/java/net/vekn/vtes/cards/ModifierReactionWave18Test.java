@@ -309,7 +309,9 @@ class ModifierReactionWave18Test {
         CardView mr = t18.spawnHandCard(t18.alice(), "101199");
         t18.enterMinionPhase(t18.alice());
         ActionView act18 = t18.declareBleed(t18.alice(), anDem);
-        t18.playCardAction(t18.alice(), mr, 0, anDem, Arg.of(Attributes.TARGET_MINION, justicar.id()));
+        t18.playCardAction(t18.alice(), mr, 0, anDem,
+                Arg.of(Attributes.EFFECT_DISCIPLINES, "dem"),
+                Arg.of(Attributes.TARGET_MINION, justicar.id()));
         assertThat(act18.isBlockingForbidden(justicar)).isTrue();
 
         // 19. Mind of the Wilds (101214) [ANI][AUS]: +1 stealth & combat carryover
@@ -622,7 +624,7 @@ class ModifierReactionWave18Test {
         act42.set(Attributes.STEALTH, 1);
         t42.passActionImpulse(t42.alice());
         t42.declareBlock(t42.bob(), anAus);
-        t42.playCardAction(t42.bob(), gv, 0, anAus);
+        t42.playCardAction(t42.bob(), gv, 0, anAus, Arg.of(Attributes.EFFECT_DISCIPLINES, "aus"));
         assertThat(act42.intercept()).isEqualTo(1);
     }
 

@@ -813,6 +813,14 @@ public final class ModifierReactionWave18Factories {
                         .allowedRanges(BOTH_RANGES)
                         .build())
                 .build();
+        java.util.function.BiFunction<Game, View, List<UUID>> demTargets = (game, actor) -> game.views()
+                .filter(v -> v.isInPlay() && !v.isContested()
+                        && isReady().test(game, v)
+                        && isVampire().test(game, v)
+                        && (isTitled().test(game, v)
+                                || (actor != null && isYoungerVampire(game, v, actor))))
+                .map(View::id)
+                .toList();
         return CardBuilder.create(id)
                 .name("Memory Rift")
                 .type(AM_TYPE)
@@ -821,39 +829,28 @@ public final class ModifierReactionWave18Factories {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
-                                .forbidsBlock((game, action, eff, blocker) -> eff.optionalId(Attributes.TARGET_MINION)
-                                        .map(blocker.id()::equals)
-                                        .orElse(false)))
-                        .assignable(allOf(vampireWith("dem"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReady(), isActingMinion(), hasActiveAction()))
+                                .evenIfNotNeeded()
+                                .conditionalDelta(Attributes.STEALTH, 1, "+1 stealth from Memory Rift",
+                                        (game, action, eff) -> eff.effectDisciplines().contains("obf"))
+                                .forbidsBlock((game, action, eff, blocker) -> eff.effectDisciplines().contains("dem")
+                                        && eff.optionalId(Attributes.TARGET_MINION)
+                                                .map(blocker.id()::equals)
+                                                .orElse(false))
+                                .combatCarryovers((game, eff) -> eff.effectDisciplines().contains("pre")
+                                        ? List.of(CombatCarryoverSpec.onBlocked(
+                                                CombatCarryoverSpec.Target.ACTING_MINION, sceId))
+                                        : List.of()))
+                        .argument(OptionChoiceArgument.multiDiscipline("dem", "obf", "pre"))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
-                                .candidates(av -> {
-                                    View actor = av.subject().orElse(null);
-                                    return av.game().views()
-                                            .filter(v -> v.isInPlay() && !v.isContested()
-                                                    && isReady().test(av.game(), v)
-                                                    && isVampire().test(av.game(), v)
-                                                    && (isTitled().test(av.game(), v)
-                                                            || (actor != null && isYoungerVampire(av.game(), v, actor))))
-                                            .map(View::id)
-                                            .toList();
-                                })
-                                .build()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier(ActionEffectDefinition.modifier()
-                                .asActionIsAnnounced()
-                                .evenIfNotNeeded()
-                                .delta(Attributes.STEALTH, 1, "+1 stealth from Memory Rift"))
-                        .assignable(allOf(vampireWith("obf"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReady(), isActingMinion(), hasActiveAction())))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier(ActionEffectDefinition.modifier()
-                                .asActionIsAnnounced()
-                                .combatCarryover(CombatCarryoverSpec.onBlocked(
-                                        CombatCarryoverSpec.Target.ACTING_MINION, sceId)))
-                        .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
+                                .candidates(av -> demTargets.apply(av.game(), av.subject().orElse(null)))
+                                .build()
+                                .when(av -> av.effectDisciplines().contains("dem")
+                                        && !demTargets.apply(av.game(), av.subject().orElse(null)).isEmpty()))
+                        .assignable(allOf(
+                                net.vekn.vtes.cards.CardRequirements.vampireWithAny("dem", "obf", "pre"),
+                                hasSect(Sect.ANARCH)))
                         .usable(allOf(isReady(), isActingMinion(), hasActiveAction())));
     }
 
@@ -1435,6 +1432,7 @@ public final class ModifierReactionWave18Factories {
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .min(0)
                                 .max(av -> av.game().view().player(av.controllerId()).pool())
+                                .unit("pool")
                                 .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1895,25 +1893,20 @@ public final class ModifierReactionWave18Factories {
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
-                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Guardian Vigil")
-                                .evenIfNotNeeded())
-                        .assignable(allOf(vampireWith("aus"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReadyToReact(), hasActiveAction())))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction(ActionEffectDefinition.reaction()
-                                .combatCarryover(CombatCarryoverSpec.onBlocked(
-                                        CombatCarryoverSpec.Target.DEFENDING_MINION, manId)))
-                        .assignable(allOf(vampireWith("cel"), hasSect(Sect.ANARCH)))
-                        .usable(allOf(isReadyToReact(), hasActiveAction())))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction(ActionEffectDefinition.reaction()
-                                .onBlocked((game, action, eff) -> {
-                                    if (eff.subjectId().equals(action.blockingMinionId())) {
-                                        eff.subjectId().flatMap(sid -> findView(game, sid))
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false));
-                                    }
-                                }))
-                        .assignable(allOf(vampireWith("for"), hasSect(Sect.ANARCH)))
+                                .requiresBlock()
+                                .evenIfNotNeeded()
+                                .conditionalDelta(Attributes.INTERCEPT, 1, "+1 intercept from Guardian Vigil",
+                                        (game, action, eff) -> eff.effectDisciplines().contains("aus"))
+                                .combatCarryovers((game, eff) -> eff.effectDisciplines().contains("cel")
+                                        ? List.of(CombatCarryoverSpec.onBlocked(
+                                                CombatCarryoverSpec.Target.DEFENDING_MINION, manId))
+                                        : List.of())
+                                .skipsBlockerLock((game, action, eff) -> eff.effectDisciplines().contains("for")
+                                        && eff.subjectId().equals(action.blockingMinionId())))
+                        .argument(OptionChoiceArgument.multiDiscipline("aus", "cel", "for"))
+                        .assignable(allOf(
+                                net.vekn.vtes.cards.CardRequirements.vampireWithAny("aus", "cel", "for"),
+                                hasSect(Sect.ANARCH)))
                         .usable(allOf(isReadyToReact(), hasActiveAction())));
     }
 

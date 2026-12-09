@@ -2140,6 +2140,123 @@ public final class StandardCardFollowUpActions {
     }
 
     /**
+     * Creates a structured {@link EntityChoiceArgument} selecting an uncontrolled vampire
+     * controlled by the action controller and satisfying {@code vampireRequirement}.
+     *
+     * @param argumentName       target attribute name, must not be null
+     * @param vampireRequirement additional predicate tested against uncontrolled vampires, must not be null
+     * @return configured {@link EntityChoiceArgument}
+     */
+    public static EntityChoiceArgument uncontrolledVampireTargetArgument(
+            String argumentName,
+            BiPredicate<Game, View> vampireRequirement) {
+        Objects.requireNonNull(argumentName, "argumentName is null");
+        Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
+        return EntityChoiceArgument.builder(argumentName)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.UNCONTROLLED)
+                .candidates(actionView -> {
+                    UUID controllerId = actionView.controllerId();
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> v.optionalId(Attributes.CONTROLLER).map(controllerId::equals).orElse(false)
+                                    && isVampire().test(game, v)
+                                    && inRegion(Region.UNCONTROLLED).test(game, v)
+                                    && vampireRequirement.test(game, v))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a younger uncontrolled vampire
+     * controlled by the acting player.
+     *
+     * @param argumentName target attribute name, must not be null
+     * @return configured {@link EntityChoiceArgument}
+     */
+    public static EntityChoiceArgument youngerUncontrolledVampireTargetArgument(String argumentName) {
+        Objects.requireNonNull(argumentName, "argumentName is null");
+        return EntityChoiceArgument.builder(argumentName)
+                .entityTypes(EntityType.CARD)
+                .regions(Region.UNCONTROLLED)
+                .candidates(actionView -> {
+                    Optional<View> actorOpt = actionView.optionalId(Attributes.ACTING_MINION)
+                            .flatMap(id -> actionView.game().views().filter(v -> id.equals(v.id())).findFirst())
+                            .or(actionView::subject);
+                    if (actorOpt.isEmpty()) {
+                        return List.of();
+                    }
+                    int actorCap = actorOpt.get().integerValue(Attributes.CAPACITY, 0).value();
+                    UUID controllerId = actionView.controllerId();
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> v.optionalId(Attributes.CONTROLLER).map(controllerId::equals).orElse(false)
+                                    && isVampire().test(game, v)
+                                    && inRegion(Region.UNCONTROLLED).test(game, v)
+                                    && v.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a ready vampire whose evaluated
+     * capacity is strictly less than the acting minion's evaluated capacity.
+     *
+     * @param argumentName target attribute name, must not be null
+     * @return configured {@link EntityChoiceArgument}
+     */
+    public static EntityChoiceArgument youngerReadyVampireTargetArgument(String argumentName) {
+        Objects.requireNonNull(argumentName, "argumentName is null");
+        return EntityChoiceArgument.builder(argumentName)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(actionView -> {
+                    Optional<View> actorOpt = actionView.optionalId(Attributes.ACTING_MINION)
+                            .flatMap(id -> actionView.game().views().filter(v -> id.equals(v.id())).findFirst())
+                            .or(actionView::subject);
+                    if (actorOpt.isEmpty()) {
+                        return List.of();
+                    }
+                    int actorCap = actorOpt.get().integerValue(Attributes.CAPACITY, 0).value();
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> isVampire().test(game, v)
+                                    && isReady().test(game, v)
+                                    && v.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting an active, non-ousted
+     * Methuselah eligible to receive a redirected bleed.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_PLAYER}
+     */
+    public static EntityChoiceArgument bleedRedirectTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                .entityTypes(EntityType.PLAYER)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    Optional<ActionView> currentAction = game.view().currentAction();
+                    UUID ctrlId = actionView.controllerId();
+                    return game.view().players().stream()
+                            .filter(p -> !p.isOusted() && !ctrlId.equals(p.id()))
+                            .filter(p -> currentAction.map(act -> !p.id().equals(act.actingPlayerId())
+                                    && !Optional.of(p.id()).equals(act.targetPlayerId())).orElse(true))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
      * Returns an argument validator requiring a non-blank UUID referencing an
      * active, non-ousted
      * {@link PlayerView} distinct from the reacting controller, the current acting

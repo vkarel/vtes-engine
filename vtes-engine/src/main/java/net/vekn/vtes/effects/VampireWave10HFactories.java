@@ -414,6 +414,7 @@ public final class VampireWave10HFactories {
                                         5 - e.optionalInteger(ERLIK_DISTRIBUTED_TOTAL, 0),
                                         e.optionalInteger(Attributes.BLOOD, 0)))
                                 .orElse(1))
+                        .unit("blood")
                         .build())
                 .assignable(isPlayer())
                 .usable((game, provider, subject) -> provider != null

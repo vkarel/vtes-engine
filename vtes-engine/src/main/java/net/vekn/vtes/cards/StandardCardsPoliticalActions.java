@@ -110,12 +110,8 @@ final class StandardCardsPoliticalActions {
                                         && isReady().test(game, v)
                                         && !subject.controllerId().equals(v.controllerId()))))
                         .usable(providerAttachedToSubject())
-                        .argumentValidator(Attributes.TARGET_MINION,
-                                (av, val) -> StandardGameActions
-                                        .minionTargetValidator(allOf(isVampire(), isReady()))
-                                        .test(av, val)
-                                        && !av.controllerId().equals(
-                                                av.game().getView(UUID.fromString(val.trim())).controllerId())))
+                        .argument(StandardGameActions.otherControllerMinionTargetArgument(
+                                allOf(isVampire(), isReady()))))
                 .providedGameAction(GameActionDefinitionBuilder.create("100084:burn_referendum")
                         .name("Archon: Call Referendum to Burn")
                         .political(ReferendumDefinition.builder("100084:burn_referendum")
@@ -135,9 +131,7 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
-                                .termValidator(
-                                        Attributes.TARGET_MINION,
-                                        StandardGameActions.youngerReadyVampireTargetValidator())
+                                .term(StandardGameActions.youngerReadyVampireTargetArgument(Attributes.TARGET_MINION))
                                 .resolvePassed(StandardGameActions::resolveBanishment))
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(), hasYoungerReadyVampire()))));
@@ -244,19 +238,7 @@ final class StandardCardsPoliticalActions {
                 .boon()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
-                                .termValidator(Attributes.CLAN, (actionView, clanStr) -> {
-                                    if (clanStr == null || clanStr.isBlank()) {
-                                        return false;
-                                    }
-                                    String trimmed = clanStr.trim();
-                                    for (Clan c : Clan.values()) {
-                                        if (c.displayName().equalsIgnoreCase(trimmed)
-                                                || c.name().equalsIgnoreCase(trimmed)) {
-                                            return true;
-                                        }
-                                    }
-                                    return false;
-                                })
+                                .term(StandardGameActions.clanArgument(Attributes.CLAN))
                                 .resolvePassed((game, referendum) -> {
                                     String chosen = referendum.optionalString(Attributes.CLAN).orElse("").trim();
                                     if (chosen.isEmpty()) {
@@ -286,10 +268,9 @@ final class StandardCardsPoliticalActions {
                 .type("Political Action")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
-                                .termValidator(
+                                .term(StandardGameActions.playerPoolAllocationArgument(
                                         Attributes.ALLOCATIONS,
-                                        StandardGameActions.playerPoolAllocationValidator(
-                                                2, StandardGameActions::activePlayerCount))
+                                        2, StandardGameActions::activePlayerCount))
                                 .resolvePassed(StandardGameActions::resolvePoolBurnAllocations))
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(), hasAtLeastActivePlayers(2)))));

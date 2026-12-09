@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CostModifier;
@@ -13,6 +14,7 @@ import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.EntityChoiceArgument;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.ManeuverGrant;
+import net.vekn.vtes.effects.OptionChoiceArgument;
 import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
@@ -135,51 +137,52 @@ final class StandardCardsVampiresGroup7 {
                                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                         && CardRequirements.isMinion().test(game, v)
                                         && hasAnielBurnableTarget(v))))
-                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                                return false;
-                            }
-                            try {
-                                UUID targetId = UUID.fromString(valueStr.trim());
-                                UUID actorId = actionView.subjectId().orElse(null);
-                                return actionView.game().views()
-                                        .filter(v -> targetId.equals(v.id()))
-                                        .findFirst()
-                                        .filter(v -> !v.id().equals(actorId)
-                                                && !v.isContested()
-                                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                && CardRequirements.isMinion().test(actionView.game(), v)
-                                                && hasAnielBurnableTarget(v))
-                                        .isPresent();
-                            } catch (IllegalArgumentException e) {
-                                return false;
-                            }
-                        })
-                        .argumentValidator(Attributes.TARGET, (actionView, valueStr) -> {
-                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                                return false;
-                            }
-                            View targetMinion = actionView.optionalId(Attributes.TARGET_MINION)
-                                    .flatMap(id -> actionView.game().views().filter(v -> id.equals(v.id())).findFirst())
-                                    .orElse(null);
-                            if (targetMinion == null) {
-                                return false;
-                            }
-                            if ("CORRUPTION".equalsIgnoreCase(valueStr.trim())) {
-                                return StandardGameActions.totalCorruptionCounters(targetMinion) >= 1;
-                            }
-                            try {
-                                UUID cardId = UUID.fromString(valueStr.trim());
-                                return targetMinion.attachedViews().stream()
-                                        .anyMatch(att -> cardId.equals(att.id())
-                                                && att.isInPlay()
-                                                && att.optionalCard()
-                                                        .map(StandardCardsVampiresGroup7::requiresAnyDiscipline)
-                                                        .orElse(false));
-                            } catch (IllegalArgumentException e) {
-                                return false;
-                            }
-                        })));
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(actionView -> {
+                                    UUID actorId = actionView.subjectId().orElse(null);
+                                    return actionView.game().views()
+                                            .filter(v -> !v.id().equals(actorId)
+                                                    && !v.isContested()
+                                                    && v.optionalEnum(Attributes.REGION, Region.class, null)
+                                                            == Region.READY
+                                                    && CardRequirements.isMinion().test(actionView.game(), v)
+                                                    && hasAnielBurnableTarget(v))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build()
+                                .withDescription("Choose another ready minion with a corruption counter or discipline card"))
+                        .argument(OptionChoiceArgument.builder(
+                                        Attributes.TARGET, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                .options(actionView -> {
+                                    View targetMinion = actionView.optionalId(Attributes.TARGET_MINION)
+                                            .flatMap(id -> actionView.game().views()
+                                                    .filter(v -> id.equals(v.id())).findFirst())
+                                            .orElse(null);
+                                    if (targetMinion == null) {
+                                        return List.of();
+                                    }
+                                    List<ArgumentPromptSpec.OptionItem> items = new java.util.ArrayList<>();
+                                    if (StandardGameActions.totalCorruptionCounters(targetMinion) >= 1) {
+                                        items.add(new ArgumentPromptSpec.OptionItem(
+                                                "CORRUPTION", "Burn 1 corruption counter"));
+                                    }
+                                    targetMinion.attachedViews().stream()
+                                            .filter(att -> att.isInPlay()
+                                                    && att.optionalCard()
+                                                            .map(StandardCardsVampiresGroup7::requiresAnyDiscipline)
+                                                            .orElse(false))
+                                            .forEach(att -> items.add(new ArgumentPromptSpec.OptionItem(
+                                                    att.id().toString(),
+                                                    "Burn " + att.optionalCard()
+                                                            .map(Card::name)
+                                                            .orElse("attached card"))));
+                                    return items;
+                                })
+                                .build()
+                                .withDescription("Choose a corruption counter or attached discipline card to burn"))));
 
         add(cards, CardBuilder.create("201781")
                 .name("Barachiel (G7)")
@@ -479,51 +482,41 @@ final class StandardCardsVampiresGroup7 {
                             }
                             return game.views().anyMatch(v -> isControlledAnimalRetainerOnVampire(game, subject.id(), v));
                         })
-                        .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
-                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                                return false;
-                            }
-                            try {
-                                UUID targetId = UUID.fromString(valueStr.trim());
-                                UUID ctrlId = actionView.subject().map(View::id).orElse(null);
-                                if (ctrlId == null) {
-                                    return false;
-                                }
-                                return actionView.game().views()
-                                        .filter(v -> targetId.equals(v.id()))
-                                        .findFirst()
-                                        .filter(v -> isControlledAnimalRetainerOnVampire(actionView.game(), ctrlId, v))
-                                        .isPresent();
-                            } catch (IllegalArgumentException e) {
-                                return false;
-                            }
-                        })
-                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                                return false;
-                            }
-                            try {
-                                UUID destId = UUID.fromString(valueStr.trim());
-                                UUID ctrlId = actionView.subject().map(View::id).orElse(null);
-                                if (ctrlId == null) {
-                                    return false;
-                                }
-                                UUID currentHostId = actionView.optionalId(Attributes.TARGET_CARD)
-                                        .flatMap(id -> actionView.game().views().filter(v -> id.equals(v.id())).findFirst())
-                                        .flatMap(v -> v.optionalId(Attributes.ATTACHED_TO))
-                                        .orElse(null);
-                                return actionView.game().views()
-                                        .filter(v -> destId.equals(v.id()))
-                                        .findFirst()
-                                        .filter(v -> v.isInPlay() && !v.isContested()
-                                                && ctrlId.equals(v.controllerId())
-                                                && CardRequirements.isVampire().test(actionView.game(), v)
-                                                && !destId.equals(currentHostId))
-                                        .isPresent();
-                            } catch (IllegalArgumentException e) {
-                                return false;
-                            }
-                        })
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.IN_PLAY)
+                                .candidates(actionView -> {
+                                    UUID ctrlId = actionView.subject().map(View::id).orElse(null);
+                                    if (ctrlId == null) {
+                                        return List.of();
+                                    }
+                                    return actionView.game().views()
+                                            .filter(v -> isControlledAnimalRetainerOnVampire(actionView.game(), ctrlId, v))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY, Region.TORPOR)
+                                .candidates(actionView -> {
+                                    UUID ctrlId = actionView.subject().map(View::id).orElse(null);
+                                    if (ctrlId == null) {
+                                        return List.of();
+                                    }
+                                    UUID currentHostId = actionView.optionalId(Attributes.TARGET_CARD)
+                                            .flatMap(id -> actionView.game().views().filter(v -> id.equals(v.id())).findFirst())
+                                            .flatMap(v -> v.optionalId(Attributes.ATTACHED_TO))
+                                            .orElse(null);
+                                    return actionView.game().views()
+                                            .filter(v -> v.isInPlay() && !v.isContested()
+                                                    && ctrlId.equals(v.controllerId())
+                                                    && CardRequirements.isVampire().test(actionView.game(), v)
+                                                    && !v.id().equals(currentHostId))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .evaluate((game, actionView) -> {
                             View provider = actionView.provider().orElse(null);
                             if (provider == null) {
@@ -771,24 +764,19 @@ final class StandardCardsVampiresGroup7 {
                                         v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
                                         && subject.controllerId().equals(v.ownerId())
                                         && v.optionalCard().map(c -> "Equipment".equals(c.get(Card.TYPE))).orElse(false))))
-                        .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
-                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                                return false;
-                            }
-                            try {
-                                UUID targetId = UUID.fromString(valueStr.trim());
-                                UUID ctrlId = actionView.controllerId();
-                                return actionView.game().views()
-                                        .filter(v -> targetId.equals(v.id()))
-                                        .findFirst()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
-                                                && ctrlId.equals(v.ownerId())
-                                                && v.optionalCard().map(c -> "Equipment".equals(c.get(Card.TYPE))).orElse(false))
-                                        .isPresent();
-                            } catch (IllegalArgumentException e) {
-                                return false;
-                            }
-                        })));
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.LIBRARY)
+                                .candidates(actionView -> {
+                                    UUID ctrlId = actionView.controllerId();
+                                    return actionView.game().views()
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
+                                                    && ctrlId.equals(v.ownerId())
+                                                    && v.optionalCard().map(c -> "Equipment".equals(c.get(Card.TYPE))).orElse(false))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())));
 
         add(cards, CardBuilder.create("201686")
                 .name("Seraphina (G7)")
@@ -822,24 +810,19 @@ final class StandardCardsVampiresGroup7 {
                         .usable(CardRequirements.allOf(
                                 CardRequirements.inPhase(Phase.MINION),
                                 CardRequirements.isReadyAndUnlocked()))
-                        .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                                return false;
-                            }
-                            try {
-                                UUID targetId = UUID.fromString(valueStr.trim());
-                                UUID ctrlId = actionView.controllerId();
-                                return actionView.game().views()
-                                        .filter(v -> targetId.equals(v.id()))
-                                        .findFirst()
-                                        .filter(v -> v.isInPlay() && !v.isContested()
-                                                && ctrlId.equals(v.controllerId())
-                                                && CardRequirements.isMinion().test(actionView.game(), v))
-                                        .isPresent();
-                            } catch (IllegalArgumentException e) {
-                                return false;
-                            }
-                        })));
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY, Region.TORPOR)
+                                .candidates(actionView -> {
+                                    UUID ctrlId = actionView.controllerId();
+                                    return actionView.game().views()
+                                            .filter(v -> v.isInPlay() && !v.isContested()
+                                                    && ctrlId.equals(v.controllerId())
+                                                    && CardRequirements.isMinion().test(actionView.game(), v))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())));
 
         add(cards, CardBuilder.create("201706")
                 .name("Silvian Popescu (G7)")
@@ -1160,27 +1143,28 @@ final class StandardCardsVampiresGroup7 {
                                     && isVampire().test(game, v)
                                     && v.integerValue(Attributes.CAPACITY, 0).value() < katherineCap);
                         })
-                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
-                            UUID targetId = Conversions.toId(value);
-                            if (targetId == null || av == null) {
-                                return false;
-                            }
-                            View katherine = av.provider().orElse(null);
-                            ActionView action = av.game().view().currentAction().orElse(null);
-                            UUID targetPlayerId = action != null ? resolveDirectedTargetPlayer(action) : null;
-                            if (katherine == null || targetPlayerId == null) {
-                                return false;
-                            }
-                            View target = av.game().getView(targetId);
-                            int katherineCap = katherine.integerValue(Attributes.CAPACITY, 0).value();
-                            return target != null
-                                    && !target.isContested()
-                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && !target.optionalBoolean(Attributes.LOCKED, false)
-                                    && targetPlayerId.equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && isVampire().test(av.game(), target)
-                                    && target.integerValue(Attributes.CAPACITY, 0).value() < katherineCap;
-                        })
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    View katherine = av.provider().orElse(null);
+                                    ActionView action = av.game().view().currentAction().orElse(null);
+                                    UUID targetPlayerId = action != null ? resolveDirectedTargetPlayer(action) : null;
+                                    if (katherine == null || targetPlayerId == null) {
+                                        return List.of();
+                                    }
+                                    int katherineCap = katherine.integerValue(Attributes.CAPACITY, 0).value();
+                                    return av.game().views()
+                                            .filter(target -> !target.isContested()
+                                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && !target.optionalBoolean(Attributes.LOCKED, false)
+                                                    && targetPlayerId.equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                    && isVampire().test(av.game(), target)
+                                                    && target.integerValue(Attributes.CAPACITY, 0).value() < katherineCap)
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .evaluate((game, actionView) -> actionView.provider().ifPresent(katherine -> {
                             StandardGameActions.payBlood(katherine, 2);
                             actionView.optionalId(Attributes.TARGET_MINION)
@@ -1283,23 +1267,24 @@ final class StandardCardsVampiresGroup7 {
                                     && targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                     && isMinion().test(game, v));
                         })
-                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
-                            UUID targetId = Conversions.toId(value);
-                            if (targetId == null || av == null) {
-                                return false;
-                            }
-                            ActionView action = av.game().view().currentAction().orElse(null);
-                            UUID targetPlayerId = action != null ? resolveDirectedTargetPlayer(action) : null;
-                            if (targetPlayerId == null) {
-                                return false;
-                            }
-                            View target = av.game().getView(targetId);
-                            return target != null
-                                    && !target.isContested()
-                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && targetPlayerId.equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && isMinion().test(av.game(), target);
-                        })
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    ActionView action = av.game().view().currentAction().orElse(null);
+                                    UUID targetPlayerId = action != null ? resolveDirectedTargetPlayer(action) : null;
+                                    if (targetPlayerId == null) {
+                                        return List.of();
+                                    }
+                                    return av.game().views()
+                                            .filter(target -> !target.isContested()
+                                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && targetPlayerId.equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                    && isMinion().test(av.game(), target))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .evaluate((game, actionView) -> actionView.provider().ifPresent(arquiteto -> {
                             actionView.optionalId(Attributes.TARGET_MINION)
                                     .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
@@ -1344,21 +1329,22 @@ final class StandardCardsVampiresGroup7 {
                                             .flatMap(Card::weaponDefinition)
                                             .isPresent());
                         })
-                        .argumentValidator(Attributes.TARGET_CARD, (av, valueStr) -> {
-                            UUID targetId = Conversions.toId(valueStr);
-                            if (targetId == null || av == null) {
-                                return false;
-                            }
-                            UUID ctrlId = av.subject().map(View::id).orElse(null);
-                            return av.game().views()
-                                    .filter(v -> targetId.equals(v.id()))
-                                    .findFirst()
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
-                                            && ctrlId != null
-                                            && ctrlId.equals(v.controllerId())
-                                            && v.optionalCard().flatMap(Card::weaponDefinition).isPresent())
-                                    .isPresent();
-                        })
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.HAND)
+                                .candidates(av -> {
+                                    UUID ctrlId = av.subject().map(View::id).orElse(null);
+                                    if (ctrlId == null) {
+                                        return List.of();
+                                    }
+                                    return av.game().views()
+                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                                    && ctrlId.equals(v.controllerId())
+                                                    && v.optionalCard().flatMap(Card::weaponDefinition).isPresent())
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .evaluate((game, actionView) -> actionView.provider().ifPresent(qadir ->
                                 actionView.optionalId(Attributes.TARGET_CARD)
                                         .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
@@ -1554,23 +1540,25 @@ final class StandardCardsVampiresGroup7 {
                                 .directed(true)
                                 .enterCombat()
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
-                            UUID targetId = Conversions.toId(value);
-                            if (targetId == null || av == null) {
-                                return false;
-                            }
-                            View actor = av.subject().orElse(null);
-                            View target = av.game().getView(targetId);
-                            if (actor == null || target == null) {
-                                return false;
-                            }
-                            return !target.id().equals(actor.id())
-                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && isVampire().test(av.game(), target)
-                                    && !hasSect(Sect.CAMARILLA).test(av.game(), target)
-                                    && target.integerValue(Attributes.CAPACITY, 0).value()
-                                            < actor.integerValue(Attributes.CAPACITY, 0).value();
-                        })
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    View actor = av.subject().orElse(null);
+                                    if (actor == null) {
+                                        return List.of();
+                                    }
+                                    int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
+                                    return av.game().views()
+                                            .filter(target -> !target.id().equals(actor.id())
+                                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && isVampire().test(av.game(), target)
+                                                    && !hasSect(Sect.CAMARILLA).test(av.game(), target)
+                                                    && target.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .assignable(isVampire())
                         .usable(allOf(
                                 isReadyAndUnlocked(),

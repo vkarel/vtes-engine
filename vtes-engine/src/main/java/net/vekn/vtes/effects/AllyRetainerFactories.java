@@ -173,6 +173,7 @@ public final class AllyRetainerFactories {
                                 .max(av -> av.subject()
                                         .map(s -> Math.max(1, s.optionalInteger(Attributes.BLOOD, 0)))
                                         .orElse(1))
+                                .unit("blood")
                                 .build())
                         .assignable(isVampire())
                         .usable(allOf(isVampire(), canGainIntercept(), canPayBlood(1)))

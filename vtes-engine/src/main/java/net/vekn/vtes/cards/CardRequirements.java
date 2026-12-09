@@ -3223,6 +3223,62 @@ public final class CardRequirements {
         return discipline;
     }
 
+    /**
+     * Returns {@code true} if the specified {@link net.vekn.vtes.views.GameActionView} is being
+     * played using any of {@code disciplines} (specified as 3-letter codes such as {@code "aus"}
+     * or full discipline names such as {@link Disciplines#AUSPEX}).
+     * <p>
+     * Inspects {@link View#effectDisciplines()} first (covering both single-discipline modes and
+     * multi-discipline opt-out cards whose discipline set is chosen during argument gathering),
+     * then {@code definition().requiredDisciplines()}, and finally the played card's printed
+     * disciplines only when neither action-level list is populated.
+     *
+     * @param gameAction  the game action being evaluated (for example, in {@code CANCEL_WINDOW})
+     * @param disciplines target discipline codes or full names to match
+     * @return {@code true} if {@code gameAction} uses at least one matching discipline
+     */
+    public static boolean gameActionUsesAnyDiscipline(
+            net.vekn.vtes.views.GameActionView gameAction,
+            java.util.Collection<String> disciplines) {
+        if (gameAction == null || disciplines == null || disciplines.isEmpty()) {
+            return false;
+        }
+        Set<String> targetKeys = new java.util.HashSet<>();
+        for (String d : disciplines) {
+            if (d != null && !d.isBlank()) {
+                targetKeys.add(resolveDisciplineKey(d.trim()).toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        java.util.List<String> activeDisciplines = gameAction.effectDisciplines();
+        if (activeDisciplines.isEmpty()) {
+            activeDisciplines = gameAction.definition().requiredDisciplines();
+        }
+        if (!activeDisciplines.isEmpty()) {
+            for (String used : activeDisciplines) {
+                if (used != null && !used.isBlank()
+                        && targetKeys.contains(resolveDisciplineKey(used.trim()).toLowerCase(java.util.Locale.ROOT))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        Card card = gameAction.provider().flatMap(View::optionalCard)
+                .or(() -> gameAction.subject().flatMap(View::optionalCard))
+                .orElse(null);
+        if (card == null) {
+            return false;
+        }
+        for (String d : disciplines) {
+            if (d != null && !d.isBlank()) {
+                String key = resolveDisciplineKey(d.trim());
+                if (card.get(key) != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static String formatDisciplineCode(String discipline, boolean superior) {
         String key = resolveDisciplineKey(discipline);
         String abbr = DisciplineHelper.toAbbreviation(

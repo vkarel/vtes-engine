@@ -28,6 +28,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
     private final Function<GameActionView, List<UUID>> candidatesSupplier;
     private final int minSelections;
     private final int maxSelections;
+    private final Function<GameActionView, Integer> minSelectionsSupplier;
     private final Function<GameActionView, Integer> maxSelectionsSupplier;
     private final Function<GameActionView, UUID> promptedPlayerSupplier;
     private final BiPredicate<GameActionView, List<UUID>> extraValidator;
@@ -46,6 +47,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
         }
         this.minSelections = builder.minSelections;
         this.maxSelections = builder.maxSelections;
+        this.minSelectionsSupplier = builder.minSelectionsSupplier;
         this.maxSelectionsSupplier = builder.maxSelectionsSupplier;
         this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
         this.extraValidator = builder.extraValidator;
@@ -89,7 +91,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
         }
         String trimmed = value.trim();
         if (trimmed.isEmpty()) {
-            return minSelections == 0 && validateEntityIds(actionView, List.of());
+            return validateEntityIds(actionView, List.of());
         }
         String[] parts = trimmed.split(",");
         List<UUID> parsed = new ArrayList<>(parts.length);
@@ -135,7 +137,9 @@ public final class EntityChoiceArgument implements GameActionArgument {
         List<UUID> deduplicated = raw != null
                 ? List.copyOf(new LinkedHashSet<>(raw))
                 : List.of();
-        if (net.vekn.vtes.views.Attributes.TARGET_MINION.equals(name) && !deduplicated.isEmpty()) {
+        if ((net.vekn.vtes.views.Attributes.TARGET_MINION.equals(name)
+                || net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(name))
+                && !deduplicated.isEmpty()) {
             deduplicated = deduplicated.stream()
                     .filter(id -> actionView.game().views()
                             .filter(v -> id.equals(v.id()))
@@ -144,15 +148,22 @@ public final class EntityChoiceArgument implements GameActionArgument {
                             .orElse(true))
                     .toList();
         }
-        int effectiveMax = maxSelections;
+        int effectiveMin = minSelections;
+        if (minSelectionsSupplier != null) {
+            Integer dynamicMin = minSelectionsSupplier.apply(actionView);
+            if (dynamicMin != null) {
+                effectiveMin = Math.max(0, dynamicMin);
+            }
+        }
+        int effectiveMax = Math.max(effectiveMin, maxSelections);
         if (maxSelectionsSupplier != null) {
             Integer dynamicMax = maxSelectionsSupplier.apply(actionView);
             if (dynamicMax != null) {
-                effectiveMax = Math.max(minSelections, dynamicMax);
+                effectiveMax = Math.max(effectiveMin, dynamicMax);
             }
         }
         return new ArgumentPromptSpec.EntityChoiceSpec(
-                entityTypes, regions, deduplicated, minSelections, effectiveMax);
+                entityTypes, regions, deduplicated, effectiveMin, effectiveMax);
     }
 
     /**
@@ -165,6 +176,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
         private Function<GameActionView, List<UUID>> candidatesSupplier;
         private int minSelections = 1;
         private int maxSelections = 1;
+        private Function<GameActionView, Integer> minSelectionsSupplier;
         private Function<GameActionView, Integer> maxSelectionsSupplier;
         private Function<GameActionView, UUID> promptedPlayerSupplier;
         private BiPredicate<GameActionView, List<UUID>> extraValidator;
@@ -233,6 +245,18 @@ public final class EntityChoiceArgument implements GameActionArgument {
             }
             this.minSelections = min;
             this.maxSelections = max;
+            return this;
+        }
+
+        /**
+         * Configures a dynamic supplier computing the minimum distinct entity selections from the
+         * live {@link GameActionView} (clamped to at least {@code 0}).
+         *
+         * @param supplier dynamic minimum selection supplier, must not be null
+         * @return this builder
+         */
+        public Builder minSelections(Function<GameActionView, Integer> supplier) {
+            this.minSelectionsSupplier = Objects.requireNonNull(supplier, "supplier is null");
             return this;
         }
 

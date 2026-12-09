@@ -574,9 +574,21 @@ public final class ArchetypeMasterActions {
             }
         }
         boolean added = false;
-        for (String discipline : Disciplines.ALL) {
-            if (card.get(discipline) != null && disciplines.add(discipline)) {
-                added = true;
+        List<String> chosen = action.effectDisciplines();
+        if (!chosen.isEmpty()) {
+            for (String code : chosen) {
+                String resolved = code.length() == 3
+                        ? net.vekn.vtes.cards.DisciplineHelper.toDiscipline(code)
+                        : code;
+                if (resolved != null && !resolved.isBlank() && disciplines.add(resolved)) {
+                    added = true;
+                }
+            }
+        } else {
+            for (String discipline : Disciplines.ALL) {
+                if (card.get(discipline) != null && disciplines.add(discipline)) {
+                    added = true;
+                }
             }
         }
         if (added) {

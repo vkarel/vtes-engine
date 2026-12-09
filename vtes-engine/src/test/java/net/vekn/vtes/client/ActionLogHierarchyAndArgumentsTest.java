@@ -267,7 +267,7 @@ class ActionLogHierarchyAndArgumentsTest {
         String btbActionId = breakTheBonds.card().gameActions(t.game())
                 .filter(d -> d.isUsable(t.game(), actor))
                 .toList()
-                .get(6)
+                .getFirst()
                 .id();
 
         // Declare Break the Bonds [ani][obf][pre] -> opens chained BREAK_THE_BONDS_LOCK then BREAK_THE_BONDS_BLOOD
@@ -277,6 +277,13 @@ class ActionLogHierarchyAndArgumentsTest {
                 .actionId(btbActionId)
                 .subjectId(actor.id())
                 .providerId(breakTheBonds.id())
+                .build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .argumentName(Attributes.EFFECT_DISCIPLINES)
+                .value("ani,obf,pre")
                 .build());
         t.game().handleAllEvents();
         passAllCancelPriority(t);

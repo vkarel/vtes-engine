@@ -133,13 +133,12 @@ class TwoPlayerPoliticalActionsTest {
         assertThat(bobEquip.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(s.bobVamp().attachedViews()).doesNotContain(bobEquip);
 
-        // X = 0 ("NONE", "NONE") is legal even when Baron is the only Anarch
+        // X = 0 (empty selection) is legal and automatically skips ALLOCATIONS prompt
         Setup sZero = createSetup("201664", "201711");
         CardView rcZero = sZero.t().spawnHandCard(sZero.t().alice(), "101631");
         sZero.t().playFirstUsableAction(sZero.t().alice(), sZero.aliceVamp(), rcZero)
                 .passAllActionImpulse()
-                .provideArg(sZero.t().alice(), Attributes.TARGET_MINIONS, "NONE")
-                .provideArg(sZero.t().alice(), Attributes.ALLOCATIONS, "NONE")
+                .provideArg(sZero.t().alice(), Attributes.TARGET_MINIONS, "")
                 .resolveReferendumFor(sZero.t().alice(), sZero.aliceVamp());
         assertThat(sZero.t().bob().pool()).isEqualTo(30);
     }
@@ -166,7 +165,7 @@ class TwoPlayerPoliticalActionsTest {
         assertThat(s.t().bob().pool()).isEqualTo(27);
         assertThat(bobLoc.region()).isEqualTo(Region.ASH_HEAP);
 
-        // Non-Cardinal/Regent titled Sabbat (Bishop) chooses only location (TARGET_PLAYER = NONE)
+        // Non-Cardinal/Regent titled Sabbat (Bishop) chooses only location (empty TARGET_PLAYER)
         Setup s2 = createSetup("201734", "201711");
         s2.aliceVamp().set(Attributes.TITLE, Title.BISHOP.name());
         CardView bobLoc2 = s2.t().attachInPlayCard(s2.t().bob(), s2.t().bob(), "100135");
@@ -174,7 +173,7 @@ class TwoPlayerPoliticalActionsTest {
 
         s2.t().playFirstUsableAction(s2.t().alice(), s2.aliceVamp(), cw2)
                 .passAllActionImpulse()
-                .provideArg(s2.t().alice(), Attributes.TARGET_PLAYER, "NONE")
+                .provideArg(s2.t().alice(), Attributes.TARGET_PLAYER, "")
                 .provideArg(s2.t().alice(), Attributes.TARGET_CARD, bobLoc2);
 
         assertThat(s2.t().currentReferendum().targetPlayerId()).isEmpty();

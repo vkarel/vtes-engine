@@ -284,13 +284,17 @@ class TwoPlayerActionsBatchCTest {
                 TwoPlayerFixture f = createFixture("201577", "201711"); // Aluc (Anarch, obf/pro/PRE)
                 View pp = createCard(f.game(), f.alice(), "102232", Region.HAND);
                 List<GameActionDefinition> defs = usableDefinitions(f.game(), pp, f.aliceVamp());
-                // Aluc has obf, pre, pro -> all 7 combinations usable; index 6 is obf+pre+pro
-                assertThat(defs).hasSize(7);
+                // Aluc has obf, pre, pro -> single multi-discipline action with EFFECT_DISCIPLINES argument
+                assertThat(defs).hasSize(1);
 
                 f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                                 .gameId(f.game().id()).playerId(f.alice().id())
-                                .actionId(defs.get(6).id())
+                                .actionId(defs.getFirst().id())
                                 .subjectId(f.aliceVamp().id()).providerId(pp.id()).build());
+                drain(f.game());
+                f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                                .gameId(f.game().id()).playerId(f.alice().id())
+                                .argumentName(Attributes.EFFECT_DISCIPLINES).value("obf,pre,pro").build());
                 drain(f.game());
                 passAllCancel(f.game());
                 drain(f.game());
@@ -318,13 +322,17 @@ class TwoPlayerActionsBatchCTest {
                 View uncontrolled = createMinion(f.game(), f.alice(), "200015", Region.UNCONTROLLED, 0);
                 View btb = createCard(f.game(), f.alice(), "102247", Region.HAND);
                 List<GameActionDefinition> defs = usableDefinitions(f.game(), btb, f.aliceVamp());
-                assertThat(defs).hasSize(7);
+                assertThat(defs).hasSize(1);
 
-                // Index 6 = ani + obf + pre
+                // Select all three disciplines: ani + obf + pre
                 f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                                 .gameId(f.game().id()).playerId(f.alice().id())
-                                .actionId(defs.get(6).id())
+                                .actionId(defs.getFirst().id())
                                 .subjectId(f.aliceVamp().id()).providerId(btb.id()).build());
+                drain(f.game());
+                f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                                .gameId(f.game().id()).playerId(f.alice().id())
+                                .argumentName(Attributes.EFFECT_DISCIPLINES).value("ani,obf,pre").build());
                 drain(f.game());
                 passAllCancel(f.game());
                 drain(f.game());

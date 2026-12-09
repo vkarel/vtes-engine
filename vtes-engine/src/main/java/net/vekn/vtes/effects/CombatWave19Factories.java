@@ -3102,12 +3102,13 @@ public final class CombatWave19Factories {
                 .orElse(0);
     }
 
-    private static OptionChoiceArgument xBloodArg() {
-        return OptionChoiceArgument.builder(Attributes.AMOUNT, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                .options(List.of(
-                        new ArgumentPromptSpec.OptionItem("1", "Pay 1 blood"),
-                        new ArgumentPromptSpec.OptionItem("2", "Pay 2 blood"),
-                        new ArgumentPromptSpec.OptionItem("3", "Pay 3 blood")))
+    private static NumberRangeArgument xBloodArg() {
+        return NumberRangeArgument.builder(Attributes.AMOUNT)
+                .min(1)
+                .max(av -> av.subject()
+                        .map(s -> Math.max(1, s.optionalInteger(Attributes.BLOOD, 0)))
+                        .orElse(1))
+                .unit("blood")
                 .build();
     }
 

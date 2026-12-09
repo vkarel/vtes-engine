@@ -68,8 +68,7 @@ final class StandardCardsReactions {
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER,
-                                StandardGameActions.bleedRedirectTargetValidator())));
+                        .argument(StandardGameActions.bleedRedirectTargetArgument())));
 
         add(cards, CardBuilder.create("100132")
                 .name("Banner of Neutrality")
@@ -170,7 +169,7 @@ final class StandardCardsReactions {
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator()))
+                        .argument(StandardGameActions.bleedRedirectTargetArgument()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(false)))
@@ -181,7 +180,7 @@ final class StandardCardsReactions {
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())));
+                        .argument(StandardGameActions.bleedRedirectTargetArgument())));
 
         add(cards, CardBuilder.create("100519")
                 .name("Delaying Tactics")
@@ -775,8 +774,7 @@ final class StandardCardsReactions {
                                         .flatMap(ActionView::blockingMinion)
                                         .map(blocker -> hasSect(Sect.ANARCH).test(game, blocker))
                                         .orElse(false)))
-                        .argumentValidator(Attributes.TARGET_MINION,
-                                StandardGameActions.blockingMinionTargetValidator(true, hasSect(Sect.ANARCH))))
+                        .argument(StandardGameActions.blockingMinionTargetArgument(true, hasSect(Sect.ANARCH))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Organized Resistance")
@@ -794,8 +792,7 @@ final class StandardCardsReactions {
                                                 StandardGameActions::canMinionAttemptUnlockBlock))
                                                 .test(game, game.getView(ctrlId)))
                                         .orElse(false)))
-                        .argumentValidator(Attributes.TARGET_MINION,
-                                StandardGameActions.unlockAndBlockTargetValidator(hasSect(Sect.ANARCH)))));
+                        .argument(StandardGameActions.unlockAndBlockTargetArgument(hasSect(Sect.ANARCH)))));
 
         add(cards, CardBuilder.create("101343")
                 .name("Pack Tactics")
@@ -967,7 +964,7 @@ final class StandardCardsReactions {
                                 isDirectedAtController(),
                                 actingMinionIsYoungerVampire(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator()))
+                        .argument(StandardGameActions.bleedRedirectTargetArgument()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
@@ -979,7 +976,7 @@ final class StandardCardsReactions {
                                 isDirectedAtController(),
                                 actingMinionMatches(isVampire()),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())));
+                        .argument(StandardGameActions.bleedRedirectTargetArgument())));
 
         add(cards, ReactionWave25Factories.reformBody("101581"));
 
@@ -1209,7 +1206,7 @@ final class StandardCardsReactions {
                                 isBleedAction(),
                                 isDirectedAtController(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator())));
+                        .argument(StandardGameActions.bleedRedirectTargetArgument())));
 
         add(cards, ReactionWave24Factories.terraIncognita("101959"));
 
@@ -1258,15 +1255,13 @@ final class StandardCardsReactions {
                                 isReadyToReact(),
                                 canGrantIntercept(),
                                 blockingMinionControlledByController()))
-                        .argumentValidator(Attributes.TARGET_MINION,
-                                StandardGameActions.blockingMinionTargetValidator(true)))
+                        .argument(StandardGameActions.blockingMinionTargetArgument(true)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Tourette's Voice"))
                         .assignable(vampireWithSuperior("mel"))
                         .usable(allOf(isReadyToReact(), canGrantIntercept()))
-                        .argumentValidator(Attributes.TARGET_MINION,
-                                StandardGameActions.blockingMinionTargetValidator(false))));
+                        .argument(StandardGameActions.blockingMinionTargetArgument(false))));
 
         add(cards, ReactionWave24Factories.treachery("102014"));
 

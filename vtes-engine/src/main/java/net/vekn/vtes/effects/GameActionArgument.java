@@ -41,6 +41,81 @@ public interface GameActionArgument {
     }
 
     /**
+     * Returns {@code true} if this argument applies to {@code actionView} and should be gathered.
+     * Returning {@code false} causes {@link GameActionView#advanceStateMachine()} to skip this
+     * argument automatically (for example, conditional targets gated on an earlier choice).
+     *
+     * @param actionView the game action currently gathering arguments
+     * @return {@code true} if this argument should be prompted; {@code false} to skip it
+     */
+    default boolean isApplicable(GameActionView actionView) {
+        return true;
+    }
+
+    /**
+     * Returns a copy of this argument that is only gathered when {@code condition} returns
+     * {@code true} for the current {@link GameActionView}.
+     *
+     * @param condition applicability predicate, must not be null
+     * @return conditional delegating {@link GameActionArgument}
+     */
+    default GameActionArgument when(Predicate<GameActionView> condition) {
+        Objects.requireNonNull(condition, "condition is null");
+        GameActionArgument self = this;
+        return new GameActionArgument() {
+            @Override
+            public String name() {
+                return self.name();
+            }
+
+            @Override
+            public String description() {
+                return self.description();
+            }
+
+            @Override
+            public GameActionArgument unwrap() {
+                return self.unwrap();
+            }
+
+            @Override
+            public boolean isApplicable(GameActionView actionView) {
+                return self.isApplicable(actionView) && condition.test(actionView);
+            }
+
+            @Override
+            public void evaluate(GameActionView actionView) {
+                self.evaluate(actionView);
+            }
+
+            @Override
+            public boolean validate(GameActionView actionView, ArgumentValue value) {
+                return self.validate(actionView, value);
+            }
+
+            @Override
+            public boolean validate(GameActionView actionView, String value) {
+                return self.validate(actionView, value);
+            }
+
+            @Override
+            public boolean isValid(GameActionView actionView, String value) {
+                return self.isValid(actionView, value);
+            }
+
+            @Override
+            public boolean validate(String value) {
+                return self.validate(value);
+            }
+
+            @Override
+            public boolean isValid(String value) {
+                return self.isValid(value);
+            }
+        };
+    }
+
+    /**
      * Returns a copy of this argument with an explicit human-readable description.
      *
      * @param description custom argument description, must not be null
@@ -63,6 +138,11 @@ public interface GameActionArgument {
             @Override
             public GameActionArgument unwrap() {
                 return self.unwrap();
+            }
+
+            @Override
+            public boolean isApplicable(GameActionView actionView) {
+                return self.isApplicable(actionView);
             }
 
             @Override
@@ -116,6 +196,7 @@ public interface GameActionArgument {
             case "amount" -> "Choose amount";
             case "allocations" -> "Allocate points";
             case "effectLevel" -> "Choose discipline level";
+            case "effectDisciplines" -> "Choose disciplines to use";
             case "choice", "option" -> "Choose an option";
             default -> name.replaceAll("([a-z])([A-Z])", "$1 $2").replace('_', ' ');
         };

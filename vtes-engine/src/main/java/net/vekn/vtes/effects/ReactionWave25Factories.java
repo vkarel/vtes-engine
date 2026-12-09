@@ -1184,6 +1184,7 @@ public final class ReactionWave25Factories {
                         .max(av -> av.subject()
                                 .map(s -> Math.max(1, eligibleCircleBloodBrothers(av.game(), s).size()))
                                 .orElse(1))
+                        .unit("vampires")
                         .build())
                 .assignable(superior ? vampireWithSuperior("san") : vampireWith("san"))
                 .usable(allOf(

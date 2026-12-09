@@ -328,7 +328,9 @@ public final class MasterWave17Factories {
                         .usable(allOf(isPlayer(), hasActiveReferendum(), inReferendumState(ReferendumState.POLLING)))
                         .usable((game, provider, subject) -> unlockedControlledByPlayer(provider, subject))
                         .argument(OptionChoiceArgument.builder(Attributes.VOTE_SIDE, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                                .options(optionItems("FOR", "AGAINST"))
+                                .options(List.of(
+                                        new ArgumentPromptSpec.OptionItem(VoteSide.FOR.name(), "For"),
+                                        new ArgumentPromptSpec.OptionItem(VoteSide.AGAINST.name(), "Against")))
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(loc -> {
                             UUID ctrlId = av.controllerId();
@@ -454,7 +456,10 @@ public final class MasterWave17Factories {
                         .usable(allOf(isPlayer(), inPhase(Phase.UNLOCK), isActivePlayer()))
                         .usable((game, provider, subject) -> unlockedControlledByPlayer(provider, subject))
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                                .options(optionItems("TO_POOL", "FROM_BANK", "BURN_ALL"))
+                                .options(List.of(
+                                        new ArgumentPromptSpec.OptionItem("TO_POOL", "Move 1 blood to your pool"),
+                                        new ArgumentPromptSpec.OptionItem("FROM_BANK", "Add 1 blood from blood bank"),
+                                        new ArgumentPromptSpec.OptionItem("BURN_ALL", "Burn Blood Puppy for all blood as pool")))
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(card -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
@@ -621,10 +626,10 @@ public final class MasterWave17Factories {
                                             && action.state() == ActionState.BLOCK_ATTEMPT
                                             && action.blockingMinionId().isPresent()
                                             && action.intercept() >= action.stealth()) {
-                                        items.add(new ArgumentPromptSpec.OptionItem("STEALTH", "STEALTH"));
+                                        items.add(new ArgumentPromptSpec.OptionItem("STEALTH", "+1 stealth"));
                                     }
                                     if (av.game().view().currentReferendum().isPresent()) {
-                                        items.add(new ArgumentPromptSpec.OptionItem("MINUS_VOTE", "MINUS_VOTE"));
+                                        items.add(new ArgumentPromptSpec.OptionItem("MINUS_VOTE", "-1 vote"));
                                     }
                                     return items;
                                 })
@@ -743,14 +748,14 @@ public final class MasterWave17Factories {
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .options(av -> {
                                     List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
-                                    items.add(new ArgumentPromptSpec.OptionItem("BLEED", "BLEED"));
-                                    items.add(new ArgumentPromptSpec.OptionItem("VOTES", "VOTES"));
+                                    items.add(new ArgumentPromptSpec.OptionItem("BLEED", "+1 bleed"));
+                                    items.add(new ArgumentPromptSpec.OptionItem("VOTES", "+1 vote"));
                                     ActionView action = av.game().view().currentAction().orElse(null);
                                     if (action != null
                                             && action.state() == ActionState.BLOCK_ATTEMPT
                                             && action.blockingMinionId().isPresent()
                                             && action.stealth() > action.intercept()) {
-                                        items.add(new ArgumentPromptSpec.OptionItem("INTERCEPT", "INTERCEPT"));
+                                        items.add(new ArgumentPromptSpec.OptionItem("INTERCEPT", "+1 intercept"));
                                     }
                                     return items;
                                 })
@@ -1114,6 +1119,7 @@ public final class MasterWave17Factories {
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .min(av -> 1)
                                 .max(av -> Math.max(1, av.game().view().player(av.controllerId()).pool()))
+                                .unit("pool")
                                 .build())
                         .evaluate((game, av) -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
@@ -1338,6 +1344,7 @@ public final class MasterWave17Factories {
                                 .max(av -> Math.max(1, av.provider()
                                         .map(p -> p.optionalInteger(Attributes.BLOOD, 0))
                                         .orElse(1)))
+                                .unit("blood")
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(loc -> {
                             int avail = loc.optionalInteger(Attributes.BLOOD, 0);
@@ -1520,9 +1527,10 @@ public final class MasterWave17Factories {
                                         .map(View::id)
                                         .toList())
                                 .build())
-                        .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.DISCIPLINE)
                                 .options(optionItems(ALL_VAMPIRE_DISCIPLINES))
-                                .build())
+                                .build()
+                                .withDescription("Choose a Discipline"))
                         .evaluate((game, av) -> {
                             View host = game.getView(av.mandatoryId(Attributes.TARGET_MINION));
                             String discipline = av.mandatoryString(Attributes.OPTION);
@@ -1722,6 +1730,7 @@ public final class MasterWave17Factories {
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .min(av -> 1)
                                 .max(av -> 2)
+                                .unit("blood")
                                 .build()))
                 .providedGameAction(burnPermanentDirectedAction(
                         id + ":burn", "Burn Lazarene Inquisitor", vampireOfSect(Sect.SABBAT), 0, null));
@@ -2227,10 +2236,10 @@ public final class MasterWave17Factories {
                                             && action.state() == ActionState.BLOCK_ATTEMPT
                                             && action.blockingMinionId().isPresent()) {
                                         if (action.intercept() >= action.stealth()) {
-                                            items.add(new ArgumentPromptSpec.OptionItem("STEALTH", "STEALTH"));
+                                            items.add(new ArgumentPromptSpec.OptionItem("STEALTH", "+1 stealth"));
                                         }
                                         if (action.stealth() > action.intercept()) {
-                                            items.add(new ArgumentPromptSpec.OptionItem("INTERCEPT", "INTERCEPT"));
+                                            items.add(new ArgumentPromptSpec.OptionItem("INTERCEPT", "+1 intercept"));
                                         }
                                     }
                                     return items;
@@ -2364,6 +2373,7 @@ public final class MasterWave17Factories {
                                         .flatMap(sid -> findView(av.game(), sid))
                                         .map(v -> Math.max(1, v.optionalInteger(Attributes.BLOOD, 0)))
                                         .orElse(1))
+                                .unit("blood")
                                 .build())
                         .evaluate((game, av) -> {
                             View src = av.optionalId(Attributes.TARGET_MINION).flatMap(i -> findView(game, i)).orElse(null);
@@ -2627,7 +2637,9 @@ public final class MasterWave17Factories {
                         .usable((game, provider, subject) -> unlockedControlledByPlayer(provider, subject)
                                 && subject instanceof PlayerView p && !p.library().isEmpty())
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                                .options(optionItems("KEEP_TOP", "MOVE_BOTTOM"))
+                                .options(List.of(
+                                        new ArgumentPromptSpec.OptionItem("KEEP_TOP", "Keep on top of library"),
+                                        new ArgumentPromptSpec.OptionItem("MOVE_BOTTOM", "Move chosen cards to bottom of library")))
                                 .selections(0, 1)
                                 .build())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD_2)
@@ -3180,6 +3192,7 @@ public final class MasterWave17Factories {
                                         .flatMap(sid -> findView(av.game(), sid))
                                         .map(v -> v.optionalInteger(Attributes.BLOOD, 0))
                                         .orElse(0))
+                                .unit("blood")
                                 .build())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)
@@ -3232,7 +3245,9 @@ public final class MasterWave17Factories {
                         && game.views().anyMatch(v -> player.id().equals(v.controllerId())
                                 && targetFilter.test(game, v)))
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .options(optionItems("BLEED", "STRENGTH"))
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("BLEED", "+1 bleed"),
+                                new ArgumentPromptSpec.OptionItem("STRENGTH", "+1 strength")))
                         .build())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)

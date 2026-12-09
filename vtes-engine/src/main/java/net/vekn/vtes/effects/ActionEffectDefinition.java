@@ -84,12 +84,39 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Computes combat carryover specifications dynamically for a specific attached
+     * {@link ActionEffectView} instance (for example, multi-discipline Anarch cards whose combat
+     * carryovers depend on {@link ActionEffectView#effectDisciplines()}). Defaults to
+     * {@link #combatCarryovers()}.
+     *
+     * @param game   the current game instance
+     * @param effect the attached action effect view
+     * @return unmodifiable list of combat carryover specifications
+     */
+    default List<CombatCarryoverSpec> combatCarryovers(Game game, ActionEffectView effect) {
+        return combatCarryovers();
+    }
+
+    /**
      * Returns {@code true} if attaching this reaction requires declaring its subject minion as the
      * blocking minion on the active action.
      *
      * @return {@code true} if block declaration is required on attach
      */
     default boolean requiresBlockDeclaration() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this attached effect prevents the blocking minion from locking as
+     * normal when the block succeeds (for example, {@code Guardian Vigil [for]}).
+     *
+     * @param game       the current game instance
+     * @param action     the host blocked action view
+     * @param effectView the attached effect view
+     * @return {@code true} if the blocking minion should not lock upon blocking
+     */
+    default boolean skipsBlockerLock(Game game, ActionView action, ActionEffectView effectView) {
         return false;
     }
 
@@ -316,6 +343,7 @@ public interface ActionEffectDefinition {
         private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
         private final List<ReferendumEffectConsumer> referendumResolvedEffects = new ArrayList<>();
         private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
+        private java.util.function.BiFunction<Game, ActionEffectView, List<CombatCarryoverSpec>> dynamicCombatCarryoversFn;
         private final List<CostModifier> costModifiers = new ArrayList<>();
         private boolean requiresBlockDeclaration;
         private boolean limitedBleed;
@@ -330,6 +358,7 @@ public interface ActionEffectDefinition {
         private boolean grantsPositiveStealth;
         private boolean grantsPositiveIntercept;
         private ActionEffectConsumer onAttachEffect;
+        private ActionContextCondition skipsBlockerLockPredicate;
 
         private Builder() {
         }
@@ -766,6 +795,19 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Configures a dynamic supplier of combat carryover specifications evaluated against the
+         * attached {@link ActionEffectView}.
+         *
+         * @param supplier function returning combat carryover specs for the effect, must not be null
+         * @return this builder
+         */
+        public Builder combatCarryovers(
+                java.util.function.BiFunction<Game, ActionEffectView, List<CombatCarryoverSpec>> supplier) {
+            this.dynamicCombatCarryoversFn = Objects.requireNonNull(supplier, "combatCarryovers supplier is null");
+            return this;
+        }
+
+        /**
          * Adds a {@link CostModifier} contributed while this effect is attached to an action.
          *
          * @param modifier the cost modifier to add, must not be null
@@ -773,6 +815,18 @@ public interface ActionEffectDefinition {
          */
         public Builder costModifier(CostModifier modifier) {
             this.costModifiers.add(Objects.requireNonNull(modifier, "CostModifier is null"));
+            return this;
+        }
+
+        /**
+         * Configures a predicate determining whether this attached effect prevents the blocking
+         * minion from locking as normal when the block succeeds.
+         *
+         * @param predicate predicate evaluated when the block succeeds, must not be null
+         * @return this builder
+         */
+        public Builder skipsBlockerLock(ActionContextCondition predicate) {
+            this.skipsBlockerLockPredicate = Objects.requireNonNull(predicate, "skipsBlockerLock predicate is null");
             return this;
         }
 
@@ -795,6 +849,7 @@ public interface ActionEffectDefinition {
             final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
             final List<ReferendumEffectConsumer> refResolvedEffects = List.copyOf(this.referendumResolvedEffects);
             final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
+            final java.util.function.BiFunction<Game, ActionEffectView, List<CombatCarryoverSpec>> dynamicCarryovers = this.dynamicCombatCarryoversFn;
             final List<CostModifier> modifiers = List.copyOf(this.costModifiers);
             final boolean forceBlock = this.requiresBlockDeclaration;
             final boolean isLimitedBleedMod = this.limitedBleed;
@@ -809,6 +864,7 @@ public interface ActionEffectDefinition {
             final boolean positiveStealth = this.grantsPositiveStealth;
             final boolean positiveIntercept = this.grantsPositiveIntercept;
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
+            final ActionContextCondition skipLockPred = this.skipsBlockerLockPredicate;
 
             return new ActionEffectDefinition() {
                 @Override
@@ -847,8 +903,31 @@ public interface ActionEffectDefinition {
                 }
 
                 @Override
+                public List<CombatCarryoverSpec> combatCarryovers(Game game, ActionEffectView effect) {
+                    if (dynamicCarryovers == null) {
+                        return carryovers;
+                    }
+                    List<CombatCarryoverSpec> dyn = dynamicCarryovers.apply(game, effect);
+                    if (dyn == null || dyn.isEmpty()) {
+                        return carryovers;
+                    }
+                    if (carryovers.isEmpty()) {
+                        return List.copyOf(dyn);
+                    }
+                    List<CombatCarryoverSpec> combined = new ArrayList<>(carryovers.size() + dyn.size());
+                    combined.addAll(carryovers);
+                    combined.addAll(dyn);
+                    return List.copyOf(combined);
+                }
+
+                @Override
                 public boolean requiresBlockDeclaration() {
                     return forceBlock;
+                }
+
+                @Override
+                public boolean skipsBlockerLock(Game game, ActionView action, ActionEffectView effectView) {
+                    return skipLockPred != null && skipLockPred.test(game, action, effectView);
                 }
 
                 @Override

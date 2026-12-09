@@ -592,7 +592,10 @@ public final class VampireWave10AFactories {
                         .build())
                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                         .min(1)
-                        .max(3)
+                        .max(av -> av.subject()
+                                .map(c -> Math.max(1, Math.min(3, c.optionalInteger(Attributes.BLOOD, 0))))
+                                .orElse(1))
+                        .unit("blood")
                         .build())
                 .assignable(isVampire())
                 .usable(allOf(

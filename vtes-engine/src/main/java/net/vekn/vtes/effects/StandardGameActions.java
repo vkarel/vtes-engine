@@ -723,6 +723,8 @@ public final class StandardGameActions {
     public static final String BREAK_THE_BONDS_LOCK = "102247:lock";
     /** Internal follow-up game action ID for {@code Break the Bonds [pre]}. */
     public static final String BREAK_THE_BONDS_BLOOD = "102247:blood";
+    /** Internal follow-up game action ID for {@code Keystone Kine [obf]}. */
+    public static final String KEYSTONE_KINE_BURN_ALLY = "101041:burn_ally";
     /** Internal follow-up game action ID for {@code Shroud of Decay [obl]}. */
     public static final String SHROUD_OF_DECAY_DISCARD = "102295:discard";
     /** Internal follow-up game action ID for {@code Enthrall [OBF]/[PRE]}. */
@@ -2756,6 +2758,78 @@ public final class StandardGameActions {
     }
 
     /**
+     * Creates a structured {@link EntityChoiceArgument} targeting the currently declared blocking
+     * minion on the active {@link ActionView}.
+     *
+     * @param ownControlOnly {@code true} to require the blocking minion to be controlled by the
+     *                       reacting player
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument blockingMinionTargetArgument(boolean ownControlOnly) {
+        return blockingMinionTargetArgument(ownControlOnly, (game, target) -> true);
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} targeting the currently declared blocking
+     * minion on the active {@link ActionView}, optionally restricted to minions controlled by the
+     * reacting player and satisfying {@code requirement}.
+     *
+     * @param ownControlOnly {@code true} to require the blocking minion to be controlled by the
+     *                       reacting player
+     * @param requirement    additional requirement predicate tested against the blocking minion
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument blockingMinionTargetArgument(
+            boolean ownControlOnly,
+            BiPredicate<Game, View> requirement) {
+        Objects.requireNonNull(requirement, "requirement is null");
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    return game.view().currentAction()
+                            .flatMap(ActionView::blockingMinionId)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .filter(target -> !ownControlOnly
+                                    || target.optionalId(Attributes.CONTROLLER)
+                                            .map(actionView.controllerId()::equals)
+                                            .orElse(false))
+                            .filter(target -> requirement.test(game, target))
+                            .map(target -> List.of(target.id()))
+                            .orElse(List.of());
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a locked ready minion
+     * controlled by the reacting player that can unlock and attempt to block right now and
+     * satisfies {@code minionRequirement}.
+     *
+     * @param minionRequirement additional requirement tested against candidate minions
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument unlockAndBlockTargetArgument(BiPredicate<Game, View> minionRequirement) {
+        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    UUID ctrlId = actionView.controllerId();
+                    return game.views()
+                            .filter(v -> v.optionalId(Attributes.CONTROLLER).map(ctrlId::equals).orElse(false)
+                                    && canMinionAttemptUnlockBlock(game, v)
+                                    && minionRequirement.test(game, v))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
      * Returns an argument validator requiring a non-blank UUID matching the
      * currently
      * declared blocking minion on the active {@link ActionView}, optionally
@@ -2884,6 +2958,138 @@ public final class StandardGameActions {
                 return false;
             }
         };
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a minion matching
+     * {@code minionRequirement} in the specified {@code regions} (defaulting to
+     * {@link Region#READY} when omitted).
+     *
+     * @param minionRequirement requirement predicate tested against candidate minions, must not be null
+     * @param regions           candidate regions (defaults to {@link Region#READY} when empty)
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument minionTargetArgument(
+            BiPredicate<Game, View> minionRequirement,
+            Region... regions) {
+        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
+        Region[] effectiveRegions = (regions == null || regions.length == 0)
+                ? new Region[] { Region.READY }
+                : regions;
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(effectiveRegions)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    return game.views()
+                            .filter(v -> isMinion().test(game, v) && minionRequirement.test(game, v))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a ready minion controlled by a
+     * Methuselah other than the acting player and satisfying {@code minionRequirement}.
+     *
+     * @param minionRequirement requirement predicate tested against candidate minions, must not be null
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument otherControllerMinionTargetArgument(
+            BiPredicate<Game, View> minionRequirement) {
+        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    UUID ctrlId = actionView.controllerId();
+                    return game.views()
+                            .filter(v -> isMinion().test(game, v)
+                                    && minionRequirement.test(game, v)
+                                    && !ctrlId.equals(v.controllerId()))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /**
+     * Creates a structured {@link EntityChoiceArgument} selecting a vampire controlled by the
+     * action controller in the specified {@code regions} (defaulting to {@link Region#READY} and
+     * {@link Region#TORPOR} when omitted) and satisfying {@code vampireRequirement}.
+     *
+     * @param vampireRequirement requirement predicate tested against candidate vampires, must not be null
+     * @param regions            candidate regions (defaults to {@link Region#READY}, {@link Region#TORPOR})
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument controlledVampireTargetArgument(
+            BiPredicate<Game, View> vampireRequirement,
+            Region... regions) {
+        Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
+        Region[] effectiveRegions = (regions == null || regions.length == 0)
+                ? new Region[] { Region.READY, Region.TORPOR }
+                : regions;
+        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(effectiveRegions)
+                .candidates(actionView -> {
+                    Game game = actionView.game();
+                    UUID ctrlId = actionView.controllerId();
+                    return game.views()
+                            .filter(v -> v.optionalId(Attributes.CONTROLLER).map(ctrlId::equals).orElse(false)
+                                    && isVampire().test(game, v)
+                                    && vampireRequirement.test(game, v))
+                            .map(View::id)
+                            .toList();
+                })
+                .build();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#stealLocationTargetArgument()}. */
+    public static EntityChoiceArgument stealLocationTargetArgument() {
+        return MinionActionResolvers.stealLocationTargetArgument();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#stealAllyTargetArgument()}. */
+    public static EntityChoiceArgument stealAllyTargetArgument() {
+        return MinionActionResolvers.stealAllyTargetArgument();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#stealRetainerTargetArgument()}. */
+    public static EntityChoiceArgument stealRetainerTargetArgument() {
+        return MinionActionResolvers.stealRetainerTargetArgument();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#otherVampireInPlayTargetArgument()}. */
+    public static EntityChoiceArgument otherVampireInPlayTargetArgument() {
+        return MinionActionResolvers.otherVampireInPlayTargetArgument();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#otherMethuselahTargetArgument()}. */
+    public static EntityChoiceArgument otherMethuselahTargetArgument() {
+        return MinionActionResolvers.otherMethuselahTargetArgument();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#preyMinionWithBloodOrLifeTargetArgument()}. */
+    public static EntityChoiceArgument preyMinionWithBloodOrLifeTargetArgument() {
+        return MinionActionResolvers.preyMinionWithBloodOrLifeTargetArgument();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#attachToAnyMinionTargetArgument()}. */
+    public static EntityChoiceArgument attachToAnyMinionTargetArgument() {
+        return MinionActionResolvers.attachToAnyMinionTargetArgument();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#allyInAnyAshHeapTargetArgument()}. */
+    public static EntityChoiceArgument allyInAnyAshHeapTargetArgument() {
+        return MinionActionResolvers.allyInAnyAshHeapTargetArgument();
+    }
+
+    /** Delegates to {@link MinionActionResolvers#putrescentBeneficiaryTargetArgument()}. */
+    public static EntityChoiceArgument putrescentBeneficiaryTargetArgument() {
+        return MinionActionResolvers.putrescentBeneficiaryTargetArgument();
     }
 
     /**
@@ -3056,6 +3262,57 @@ public final class StandardGameActions {
         StandardCardFollowUpActions.addBloodToUncontrolledTarget(action, amount);
     }
 
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#uncontrolledVampireTargetArgument(String, BiPredicate)}.
+     *
+     * @param argumentName       target attribute name
+     * @param vampireRequirement additional predicate tested against uncontrolled vampires
+     * @return configured {@link EntityChoiceArgument}
+     */
+    public static EntityChoiceArgument uncontrolledVampireTargetArgument(
+            String argumentName,
+            BiPredicate<Game, View> vampireRequirement) {
+        return StandardCardFollowUpActions.uncontrolledVampireTargetArgument(argumentName, vampireRequirement);
+    }
+
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#youngerUncontrolledVampireTargetArgument(String)}.
+     *
+     * @param argumentName target attribute name
+     * @return configured {@link EntityChoiceArgument}
+     */
+    public static EntityChoiceArgument youngerUncontrolledVampireTargetArgument(String argumentName) {
+        return StandardCardFollowUpActions.youngerUncontrolledVampireTargetArgument(argumentName);
+    }
+
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#youngerReadyVampireTargetArgument(String)}.
+     *
+     * @param argumentName target attribute name
+     * @return configured {@link EntityChoiceArgument}
+     */
+    public static EntityChoiceArgument youngerReadyVampireTargetArgument(String argumentName) {
+        return StandardCardFollowUpActions.youngerReadyVampireTargetArgument(argumentName);
+    }
+
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#bleedRedirectTargetArgument()}.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_PLAYER}
+     */
+    public static EntityChoiceArgument bleedRedirectTargetArgument() {
+        return StandardCardFollowUpActions.bleedRedirectTargetArgument();
+    }
+
+    /**
+     * Delegates to {@link PoliticalReferendumActions#referendumVotedVampireTargetArgument()}.
+     *
+     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     */
+    public static EntityChoiceArgument referendumVotedVampireTargetArgument() {
+        return PoliticalReferendumActions.referendumVotedVampireTargetArgument();
+    }
+
     /** Delegates to {@link StandardCardFollowUpActions#uncontrolledVampireTargetValidator}. */
     public static BiPredicate<GameActionView, String> uncontrolledVampireTargetValidator(BiPredicate<Game, View> vampireRequirement) {
         return StandardCardFollowUpActions.uncontrolledVampireTargetValidator(vampireRequirement);
@@ -3187,6 +3444,7 @@ public final class StandardGameActions {
                 platinumProtocolCorrupt(),
                 breakTheBondsLock(),
                 breakTheBondsBlood(),
+                MinionActionResolvers.keystoneKineBurnAlly(),
                 shroudOfDecayDiscard(),
                 enthrallDrawCrypt(),
                 blockCostDecision(),
@@ -3217,6 +3475,7 @@ public final class StandardGameActions {
                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                         .min(1)
                         .max(av -> av.subject().map(s -> Math.max(1, s.optionalInteger(Attributes.BLOOD, 0))).orElse(1))
+                        .unit("blood")
                         .build())
                 .assignable(allOf(isVampire(), CardRequirements.hasMinCapacity(5)))
                 .usable(allOf(

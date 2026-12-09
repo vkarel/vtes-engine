@@ -1605,22 +1605,26 @@ final class StandardCardsVampiresGroup4 {
                                 .directed(true)
                                 .enterCombat()
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
-                            UUID targetId = Conversions.toId(value);
-                            if (targetId == null) {
-                                return false;
-                            }
-                            View target = av.game().getView(targetId);
-                            if (target == null || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                                    || !CardRequirements.isMinion().test(av.game(), target)) {
-                                return false;
-                            }
-                            if (!(av.controller() instanceof PlayerView ctrl)) {
-                                return false;
-                            }
-                            UUID targetCtrl = target.controllerId();
-                            return targetCtrl.equals(ctrl.predatorId()) || targetCtrl.equals(ctrl.preyId());
-                        })
+                        .argument(net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(net.vekn.vtes.enums.EntityType.MINION,
+                                        net.vekn.vtes.enums.EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    if (!(av.controller() instanceof PlayerView ctrl)) {
+                                        return java.util.List.of();
+                                    }
+                                    UUID predId = ctrl.predatorId();
+                                    UUID preyId = ctrl.preyId();
+                                    return av.game().views()
+                                            .filter(target -> target.optionalEnum(Attributes.REGION, Region.class, null)
+                                                            == Region.READY
+                                                    && CardRequirements.isMinion().test(av.game(), target)
+                                                    && (target.controllerId().equals(predId)
+                                                            || target.controllerId().equals(preyId)))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .assignable(isVampire())
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -2281,28 +2285,30 @@ final class StandardCardsVampiresGroup4 {
                                                         .anyMatch(v -> !ref.isForcedToAbstain(v.id())
                                                                 && !ref.hasVampireVoted(v.id())))
                                         .orElse(false)))
-                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
-                            UUID targetId = Conversions.toId(value);
-                            if (targetId == null) {
-                                return false;
-                            }
-                            View target = av.game().getView(targetId);
-                            if (target == null || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                                    || !isVampire().test(av.game(), target)) {
-                                return false;
-                            }
-                            boolean isActingMinion = av.game().view().currentAction()
-                                    .map(ActionView::actingMinionId)
-                                    .map(targetId::equals)
-                                    .orElse(false);
-                            if (isActingMinion) {
-                                return false;
-                            }
-                            return av.game().view().currentReferendum()
-                                    .map(ref -> !ref.isForcedToAbstain(targetId)
-                                            && !ref.hasVampireVoted(targetId))
-                                    .orElse(false);
-                        })
+                        .argument(net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(net.vekn.vtes.enums.EntityType.MINION,
+                                        net.vekn.vtes.enums.EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    UUID actingMinionId = av.game().view().currentAction()
+                                            .map(ActionView::actingMinionId)
+                                            .orElse(null);
+                                    var refOpt = av.game().view().currentReferendum();
+                                    if (refOpt.isEmpty()) {
+                                        return java.util.List.of();
+                                    }
+                                    var ref = refOpt.get();
+                                    return av.game().views()
+                                            .filter(target -> target.optionalEnum(Attributes.REGION, Region.class, null)
+                                                            == Region.READY
+                                                    && isVampire().test(av.game(), target)
+                                                    && !target.id().equals(actingMinionId)
+                                                    && !ref.isForcedToAbstain(target.id())
+                                                    && !ref.hasVampireVoted(target.id()))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .evaluate((game, av) -> {
                             StandardGameActions.paySubjectBlood(av, 1);
                             UUID targetId = av.mandatoryId(Attributes.TARGET_MINION);

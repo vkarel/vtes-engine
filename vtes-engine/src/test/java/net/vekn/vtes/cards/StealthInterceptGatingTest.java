@@ -173,7 +173,7 @@ class StealthInterceptGatingTest {
 
         // Explicit "even if stealth is not yet needed" modifiers work outside BLOCK_ATTEMPT
         assertThat(isUsable(t, "102224_2", actor, formOfTheCobra)).isTrue();
-        assertThat(isUsable(t, "101199_2", actor, memoryRift)).isTrue();
+        assertThat(isUsable(t, "101199", actor, memoryRift)).isTrue();
 
         // Bob declares block: passive stealth(1) vs passive intercept(1) -> intercept is NOT needed
         t.passActionImpulseTo(t.bob());

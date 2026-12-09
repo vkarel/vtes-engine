@@ -1432,7 +1432,7 @@ public final class ModifierReactionWave11Factories {
                                 hasBleedRedirectTarget(),
                                 actingAllyOrYounger,
                                 notPlayedThisAction(id)))
-                        .argumentValidator(Attributes.TARGET_PLAYER, StandardGameActions.bleedRedirectTargetValidator()));
+                        .argument(StandardGameActions.bleedRedirectTargetArgument()));
     }
 
     /**

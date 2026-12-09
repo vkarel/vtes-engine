@@ -1677,7 +1677,11 @@ public class GameEventHandler {
                     .filter(v -> blockingMinionId.equals(v.id()))
                     .findFirst()
                     .orElse(null);
-            if (blocker != null && !net.vekn.vtes.effects.VampireSpecialRules.shouldSkipBlockerLock(game, action, blocker)) {
+            boolean effectSkipsBlockerLock = blocker != null && action.attachedEffects().stream()
+                    .anyMatch(eff -> eff.definition().skipsBlockerLock(game, action, eff));
+            if (blocker != null
+                    && !effectSkipsBlockerLock
+                    && !net.vekn.vtes.effects.VampireSpecialRules.shouldSkipBlockerLock(game, action, blocker)) {
                 blocker.set(Attributes.LOCKED, true);
             }
             net.vekn.vtes.effects.VampireSpecialRules.onBlockSucceeded(game, action, blocker);

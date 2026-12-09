@@ -10,6 +10,7 @@ import java.util.function.BiPredicate;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.DisciplineHelper;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.enums.ActionKind;
@@ -2040,6 +2041,7 @@ public final class ReactionWave24Factories {
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .min(1)
                                 .max(av -> av.game().view().player(av.controllerId()).hand().size())
+                                .unit("cards")
                                 .build())
                         .variableBloodCost((game, av) -> av.optionalInteger(Attributes.AMOUNT, 0))
                         .assignable(vampireWith("ani"))
@@ -2608,6 +2610,7 @@ public final class ReactionWave24Factories {
         return NumberRangeArgument.builder(Attributes.AMOUNT)
                 .min(1)
                 .max(av -> av.subject().map(s -> countAshHeapAnimalRetainers(av.game(), s)).orElse(0))
+                .unit("retainers")
                 .build();
     }
 
@@ -2763,7 +2766,7 @@ public final class ReactionWave24Factories {
         if (requiredAnyDisciplines.isEmpty()) {
             return true;
         }
-        return cardRequiresAnyDiscipline(card, requiredAnyDisciplines);
+        return CardRequirements.gameActionUsesAnyDiscipline(parent, requiredAnyDisciplines);
     }
 
     private static boolean matchesParentCardCategory(GameActionView parent, Card card, String category) {
@@ -2821,10 +2824,10 @@ public final class ReactionWave24Factories {
             return false;
         }
         Card card = cancelWindowCard(parent).orElse(null);
-        if (card == null || !cardRequiresAnyDiscipline(card, ALL_DISCIPLINE_KEYS)) {
+        if (card == null || !CardRequirements.gameActionUsesAnyDiscipline(parent, ALL_DISCIPLINE_KEYS)) {
             return false;
         }
-        if (cardRequiresAnyDiscipline(card, Set.of("cel", "pot"))) {
+        if (CardRequirements.gameActionUsesAnyDiscipline(parent, Set.of("cel", "pot"))) {
             return false;
         }
         boolean targetingSelf = hasCardType(card, "Action")

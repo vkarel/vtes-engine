@@ -188,11 +188,10 @@ final class StandardCardsMastersPart3 {
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .master()
                                                 .usable(controlsReadyClan("Salubri"))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.controlledVampireTargetValidator(
-                                                                                allOf(hasClan("Salubri"), anyOf(
-                                                                                                isReady(),
-                                                                                                isInTorpor()))))
+                                                .argument(StandardGameActions.controlledVampireTargetArgument(
+                                                                allOf(hasClan("Salubri"),
+                                                                                anyOf(isReady(), isInTorpor())),
+                                                                Region.READY, Region.TORPOR))
                                                 .evaluate((game, actionView) -> StandardGameActions
                                                                 .putPlayedMasterInPlay(
                                                                                 game,
@@ -334,32 +333,10 @@ final class StandardCardsMastersPart3 {
                                                                                 && isVampire().test(game, v)
                                                                                 && v.optionalInteger(Attributes.BLOOD,
                                                                                                 0) > 0))
-                                                .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
-                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                return av.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> av.controllerId().equals(
-                                                                                                v.optionalId(Attributes.CONTROLLER)
-                                                                                                                .orElse(null)))
-                                                                                .filter(v -> v.optionalEnum(
-                                                                                                Attributes.REGION,
-                                                                                                Region.class,
-                                                                                                null) == Region.READY)
-                                                                                .filter(v -> isVampire().test(av.game(),
-                                                                                                v))
-                                                                                .filter(v -> v.optionalInteger(
-                                                                                                Attributes.BLOOD,
-                                                                                                0) > 0)
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(StandardGameActions.controlledVampireTargetArgument(
+                                                                allOf(isReady(), (g, v) -> v.optionalInteger(
+                                                                                Attributes.BLOOD, 0) > 0),
+                                                                Region.READY))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         int counters = card.optionalInteger(
@@ -677,8 +654,7 @@ final class StandardCardsMastersPart3 {
                                                         (game, subject) -> subject instanceof PlayerView pv
                                                                                 && !pv.hand().isEmpty()))
                                                 .usable(providerUnlocked())
-                                                .argumentValidator(Attributes.TARGET_CARD,
-                                                                StandardGameActions.handCardArgumentValidator())
+                                                .argument(StandardGameActions.handCardArgument(Attributes.TARGET_CARD))
                                                 .evaluate((game, actionView) -> {
                                                         actionView.provider()
                                                                         .ifPresent(p -> p.set(Attributes.LOCKED, true));
@@ -1158,57 +1134,32 @@ final class StandardCardsMastersPart3 {
                                                                                                                 "Toreador")
                                                                                                                 .test(game, v))
                                                                                                 .count() >= 2))
-                                                .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
-                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                return av.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> v.optionalEnum(
-                                                                                                Attributes.REGION,
-                                                                                                Region.class,
-                                                                                                null) == Region.READY)
-                                                                                .filter(v -> av.controllerId().equals(
-                                                                                                v.optionalId(Attributes.CONTROLLER)
-                                                                                                                .orElse(null)))
-                                                                                .filter(v -> hasClan("Toreador")
-                                                                                                .test(av.game(), v))
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
-                                                .argumentValidator(Attributes.TARGET_MINION_2, (av, valueStr) -> {
-                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                UUID firstId = av.optionalId(Attributes.TARGET_MINION)
-                                                                                .orElse(null);
-                                                                if (targetId.equals(firstId)) {
-                                                                        return false;
-                                                                }
-                                                                return av.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> v.optionalEnum(
-                                                                                                Attributes.REGION,
-                                                                                                Region.class,
-                                                                                                null) == Region.READY)
-                                                                                .filter(v -> av.controllerId().equals(
-                                                                                                v.optionalId(Attributes.CONTROLLER)
-                                                                                                                .orElse(null)))
-                                                                                .filter(v -> hasClan("Toreador")
-                                                                                                .test(av.game(), v))
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(StandardGameActions.controlledVampireTargetArgument(
+                                                                allOf(isReady(), hasClan("Toreador")), Region.READY))
+                                                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION_2)
+                                                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                                                .regions(Region.READY)
+                                                                .candidates(av -> {
+                                                                        UUID firstId = av.optionalId(
+                                                                                        Attributes.TARGET_MINION)
+                                                                                        .orElse(null);
+                                                                        return av.game().views()
+                                                                                        .filter(v -> !v.id().equals(firstId)
+                                                                                                        && v.optionalEnum(
+                                                                                                                        Attributes.REGION,
+                                                                                                                        Region.class,
+                                                                                                                        null) == Region.READY
+                                                                                                        && av.controllerId()
+                                                                                                                        .equals(v.optionalId(
+                                                                                                                                        Attributes.CONTROLLER)
+                                                                                                                                        .orElse(null))
+                                                                                                        && hasClan("Toreador")
+                                                                                                                        .test(av.game(),
+                                                                                                                                        v))
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> {
                                                                         UUID lockedId = actionView.optionalId(
@@ -1928,28 +1879,10 @@ final class StandardCardsMastersPart3 {
                                                                                 null) == Region.TORPOR
                                                                                 && isVampire().test(game, v)
                                                                                 && hasClan("Nosferatu").test(game, v)))
-                                                .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
-                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                return av.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> v.optionalEnum(
-                                                                                                Attributes.REGION,
-                                                                                                Region.class,
-                                                                                                null) == Region.TORPOR)
-                                                                                .filter(v -> isVampire().test(av.game(),
-                                                                                                v))
-                                                                                .filter(v -> hasClan("Nosferatu")
-                                                                                                .test(av.game(), v))
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(StandardGameActions.minionTargetArgument(
+                                                                allOf(isVampire(), hasClan("Nosferatu"),
+                                                                                inRegion(Region.TORPOR)),
+                                                                Region.TORPOR))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> actionView
                                                                                 .optionalId(Attributes.TARGET_MINION)

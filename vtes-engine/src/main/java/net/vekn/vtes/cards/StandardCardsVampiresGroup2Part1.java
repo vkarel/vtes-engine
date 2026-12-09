@@ -1261,14 +1261,8 @@ final class StandardCardsVampiresGroup2Part1 {
                                         && isReady().test(game, v)
                                         && hasClan("Banu Haqim").test(game, v)
                                         && !subject.controllerId().equals(v.controllerId())))
-                        .argumentValidator(Attributes.TARGET_MINION,
-                                (actionView, valueStr) -> StandardGameActions
-                                        .minionTargetValidator(allOf(isReady(), hasClan("Banu Haqim")))
-                                        .test(actionView, valueStr)
-                                        && !actionView.controllerId().equals(
-                                                actionView.game()
-                                                        .getView(UUID.fromString(valueStr.trim()))
-                                                        .controllerId()))));
+                        .argument(StandardGameActions.otherControllerMinionTargetArgument(
+                                allOf(isReady(), hasClan("Banu Haqim"))))));
 
         add(cards, CardBuilder.create("200459")
                 .name("Fatima al-Faqadi (G2)")

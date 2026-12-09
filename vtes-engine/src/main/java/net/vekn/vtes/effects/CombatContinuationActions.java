@@ -138,25 +138,20 @@ public final class CombatContinuationActions {
                 .name("Gnaeus Aemilius Augustinus: Choose Ready Minion for 1 Unpreventable Damage")
                 .use()
                 .assignable(isPlayer())
-                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    try {
-                        UUID targetId = UUID.fromString(valueStr.trim());
-                        UUID ctrlId = actionView.controllerId();
-                        return actionView.game().views()
-                                .filter(v -> targetId.equals(v.id()))
-                                .findFirst()
-                                .filter(v -> !v.isContested()
-                                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                        && ctrlId.equals(v.controllerId())
-                                        && CardRequirements.isMinion().test(actionView.game(), v))
-                                .isPresent();
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(actionView -> {
+                            UUID ctrlId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> !v.isContested()
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && ctrlId.equals(v.controllerId())
+                                            && CardRequirements.isMinion().test(actionView.game(), v))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
                 .evaluate((game, actionView) -> actionView.optionalId(Attributes.TARGET_MINION)
                         .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
@@ -371,36 +366,30 @@ public final class CombatContinuationActions {
                 .use()
                 .assignable(isVampire())
                 .usable((game, subject) -> false)
-                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                    if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                        return false;
-                    }
-                    String trimmed = valueStr.trim();
-                    if ("none".equalsIgnoreCase(trimmed) || "skip".equalsIgnoreCase(trimmed)) {
-                        return true;
-                    }
-                    UUID targetId;
-                    try {
-                        targetId = UUID.fromString(trimmed);
-                    } catch (IllegalArgumentException e) {
-                        return false;
-                    }
-                    UUID targetPlayerId = actionView.optionalId(Attributes.TARGET_PLAYER).orElse(null);
-                    if (targetPlayerId == null) {
-                        return false;
-                    }
-                    UUID actingPlayerId = actionView.controllerId();
-                    return actionView.game().views()
-                            .filter(v -> targetId.equals(v.id()))
-                            .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && isMinion().test(actionView.game(), v)
-                                    && corruptionCounters(v, actingPlayerId) >= 2);
-                })
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .selections(0, 1)
+                        .candidates(actionView -> {
+                            UUID targetPlayerId = actionView.optionalId(Attributes.TARGET_PLAYER).orElse(null);
+                            if (targetPlayerId == null) {
+                                return List.of();
+                            }
+                            UUID actingPlayerId = actionView.controllerId();
+                            return actionView.game().views()
+                                    .filter(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && isMinion().test(actionView.game(), v)
+                                            && corruptionCounters(v, actingPlayerId) >= 2)
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build()
+                        .withDescription("Choose a minion with 2+ corruption counters to unlock (or leave empty to decline)"))
                 .evaluate((game, actionView) -> {
-                    String raw = actionView.optionalString(Attributes.TARGET_MINION).orElse("");
-                    if (!"none".equalsIgnoreCase(raw.trim()) && !"skip".equalsIgnoreCase(raw.trim())) {
-                        UUID targetId = UUID.fromString(raw.trim());
+                    String raw = actionView.optionalString(Attributes.TARGET_MINION).orElse("").trim();
+                    if (!raw.isEmpty() && !"none".equalsIgnoreCase(raw) && !"skip".equalsIgnoreCase(raw)) {
+                        UUID targetId = UUID.fromString(raw);
                         View target = game.getView(targetId);
                         if (burnCorruptionCounters(target, actionView.controllerId(), 2)) {
                             actionView.subject().ifPresent(s -> s.set(Attributes.LOCKED, false));

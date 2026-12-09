@@ -163,7 +163,7 @@ class StandardCardsTest {
             "100395, 3", // Concordance: [ser], [dai]+infernal, [DAI]+infernal
             "100878, 4", // Hall of Hades' Court: [dom], [tem] cancel, [TEM] mod/react multiplier
             "100022, 3", // Adhocracy: ani / chi / pot
-            "102247, 7"  // Break the Bonds: 3 singles + 3 pairs + 1 triple
+            "102247, 1"  // Break the Bonds: single multi-discipline action (ani/obf/pre)
     })
     void shouldDefineExpectedGameActionCount(String cardId, int expectedActionCount) {
         assertThat(standardCards.byId(cardId).definedGameActions()).hasSize(expectedActionCount);

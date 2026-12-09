@@ -61,6 +61,30 @@ final class StandardCardsActions {
                 }
         }
 
+        static net.vekn.vtes.effects.EntityChoiceArgument magicOfTheSmithTargetArgument() {
+                return net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(net.vekn.vtes.enums.EntityType.CARD)
+                                .regions(net.vekn.vtes.enums.Region.LIBRARY)
+                                .candidates(actionView -> {
+                                        net.vekn.vtes.views.View subject = actionView.subject().orElse(null);
+                                        if (subject == null) {
+                                                return List.of();
+                                        }
+                                        UUID ctrlId = actionView.controllerId();
+                                        return actionView.game().views()
+                                                        .filter(v -> v.optionalEnum(Attributes.REGION,
+                                                                        net.vekn.vtes.enums.Region.class,
+                                                                        null) == net.vekn.vtes.enums.Region.LIBRARY
+                                                                        && ctrlId.equals(v.ownerId())
+                                                                        && isEligibleMagicOfTheSmithEquipment(
+                                                                                        actionView.game(),
+                                                                                        subject, v))
+                                                        .map(net.vekn.vtes.views.View::id)
+                                                        .toList();
+                                })
+                                .build();
+        }
+
         static boolean isEligibleMagicOfTheSmithEquipment(
                         net.vekn.vtes.Game game, net.vekn.vtes.views.View subject, net.vekn.vtes.views.View eqView) {
                 Card eqCard = eqView.optionalCard().orElse(null);
@@ -127,14 +151,25 @@ final class StandardCardsActions {
                 }
         }
 
-        static GameActionDefinitionBuilder makeTheMisereAction(
-                        boolean cel,
-                        boolean obf,
-                        boolean pot,
-                        java.util.function.BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.View> assignable) {
+        static GameActionDefinitionBuilder makeTheMisereAction() {
                 ActionDefinition.Builder def = ActionDefinition.builder()
                                 .directed(true)
                                 .enterCombat()
+                                .baseStealth((game, action) -> action.effectDisciplines().contains("obf") ? 1 : 0)
+                                .combatCarryovers((game, action) -> {
+                                        List<CombatCarryoverSpec> specs = new java.util.ArrayList<>();
+                                        if (action.effectDisciplines().contains("cel")) {
+                                                specs.add(CombatCarryoverSpec.onEnterCombat(
+                                                                CombatCarryoverSpec.Target.ACTING_MINION,
+                                                                "101147:maneuver"));
+                                        }
+                                        if (action.effectDisciplines().contains("pot")) {
+                                                specs.add(CombatCarryoverSpec.onEnterCombat(
+                                                                CombatCarryoverSpec.Target.ACTING_MINION,
+                                                                "101147:strength"));
+                                        }
+                                        return specs;
+                                })
                                 .resolveAction((game, action) -> {
                                         net.vekn.vtes.views.View target = action.targetMinion().orElse(null);
                                         if (target == null || !isReady().test(game, target)
@@ -145,20 +180,10 @@ final class StandardCardsActions {
                                         }
                                         StandardGameActions.resolveEnterCombatAction(game, action);
                                 });
-                if (obf) {
-                        def.baseStealth(1);
-                }
-                if (cel) {
-                        def.combatCarryover(CombatCarryoverSpec.onEnterCombat(
-                                        CombatCarryoverSpec.Target.ACTING_MINION, "101147:maneuver"));
-                }
-                if (pot) {
-                        def.combatCarryover(CombatCarryoverSpec.onEnterCombat(
-                                        CombatCarryoverSpec.Target.ACTING_MINION, "101147:strength"));
-                }
                 return GameActionDefinitionBuilder.create()
                                 .action(def)
-                                .assignable(assignable)
+                                .argument(net.vekn.vtes.effects.OptionChoiceArgument.multiDiscipline("cel", "obf", "pot"))
+                                .assignable(allOf(vampireWithAny("cel", "obf", "pot"), hasSect(Sect.ANARCH)))
                                 .usable(allOf(
                                                 isReadyAndUnlocked(),
                                                 (game, subject) -> subject != null
@@ -169,15 +194,8 @@ final class StandardCardsActions {
                                                                                 && isLocked().test(game, v)
                                                                                 && !subject.controllerId()
                                                                                                 .equals(v.controllerId()))))
-                                .argumentValidator(Attributes.TARGET_MINION,
-                                                (actionView, valueStr) -> StandardGameActions
-                                                                .minionTargetValidator(allOf(isReady(), isLocked()))
-                                                                .test(actionView, valueStr)
-                                                                && !actionView.controllerId().equals(
-                                                                                actionView.game()
-                                                                                                .getView(UUID.fromString(
-                                                                                                                valueStr.trim()))
-                                                                                                .controllerId()));
+                                .argument(StandardGameActions.otherControllerMinionTargetArgument(
+                                                allOf(isReady(), isLocked())));
         }
 
         static List<UUID> controlledNonCamarillaVampireIds(net.vekn.vtes.Game game, UUID controllerId) {

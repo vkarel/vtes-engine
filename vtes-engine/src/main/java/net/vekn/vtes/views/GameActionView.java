@@ -419,7 +419,8 @@ public class GameActionView extends View {
         if (!validator.test(currentArg)) {
             return context.leave(false);
         }
-        if (Attributes.TARGET_MINION.equals(argumentName) && canonicalValue != null && !canonicalValue.isBlank()) {
+        if ((Attributes.TARGET_MINION.equals(argumentName) || Attributes.TARGET_MINION_2.equals(argumentName))
+                && canonicalValue != null && !canonicalValue.isBlank()) {
             try {
                 UUID targetId = UUID.fromString(canonicalValue.trim());
                 boolean blocked = game().views()
@@ -450,7 +451,13 @@ public class GameActionView extends View {
         if (state() != GameActionState.GATHERING_ARGUMENTS) {
             return;
         }
-        if (currentArgumentIndex() >= definition().arguments().size()) {
+        List<GameActionArgument> args = definition().arguments();
+        int idx = currentArgumentIndex();
+        while (idx < args.size() && !args.get(idx).isApplicable(this)) {
+            idx++;
+            set(Attributes.CURRENT_ARGUMENT_INDEX, idx);
+        }
+        if (idx >= args.size()) {
             clearArgumentPrompt();
             game().view().enrichActionLogFromArguments(this);
             optionalId(Attributes.ACTION_LOG_ID).ifPresent(game()::markDirty);

@@ -548,11 +548,11 @@ function OptionChoiceInput({
 }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(() => spec.preselected ?? []);
 
   useEffect(() => {
     setFilter('');
-    setSelected([]);
+    setSelected(spec.preselected ?? []);
   }, [spec]);
 
   const query = filter.trim().toLowerCase();
@@ -565,7 +565,8 @@ function OptionChoiceInput({
       opt.value.toLowerCase().includes(query)
     );
   });
-  const singleSelect = spec.minSelections === 1 && spec.maxSelections === 1;
+  const hasPreselected = Boolean(spec.preselected && spec.preselected.length > 0);
+  const singleSelect = spec.minSelections === 1 && spec.maxSelections === 1 && !hasPreselected;
   const domainLabel = translateOptionDomain(t, spec.domain);
 
   const toggleOption = (val: string) => {

@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -279,36 +280,32 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                                                 && "102293".equals(v.optionalString(
                                                                                                 Attributes.CARD_ID)
                                                                                                 .orElse(null))))
-                                                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                                                        if (actionView == null || valueStr == null
-                                                                        || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                View provider = actionView.provider().orElse(null);
-                                                                if (provider == null
-                                                                                || targetId.equals(provider.id())) {
-                                                                        return false;
-                                                                }
-                                                                return actionView.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> v.isInPlay()
-                                                                                                && !v.isContested()
-                                                                                                && !v.optionalBoolean(
-                                                                                                                Attributes.LOCKED,
-                                                                                                                false)
-                                                                                                && provider.controllerId()
-                                                                                                                .equals(v.controllerId())
-                                                                                                && "102293".equals(v
-                                                                                                                .optionalString(Attributes.CARD_ID)
-                                                                                                                .orElse(null)))
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(net.vekn.vtes.effects.EntityChoiceArgument
+                                                                .builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(net.vekn.vtes.enums.EntityType.MINION,
+                                                                                net.vekn.vtes.enums.EntityType.CARD)
+                                                                .regions(Region.READY)
+                                                                .candidates(actionView -> {
+                                                                        View provider = actionView.provider().orElse(null);
+                                                                        if (provider == null) {
+                                                                                return List.of();
+                                                                        }
+                                                                        return actionView.game().views()
+                                                                                        .filter(v -> !v.id().equals(provider.id())
+                                                                                                        && v.isInPlay()
+                                                                                                        && !v.isContested()
+                                                                                                        && !v.optionalBoolean(
+                                                                                                                        Attributes.LOCKED,
+                                                                                                                        false)
+                                                                                                        && provider.controllerId()
+                                                                                                                        .equals(v.controllerId())
+                                                                                                        && "102293".equals(v
+                                                                                                                        .optionalString(Attributes.CARD_ID)
+                                                                                                                        .orElse(null)))
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())
                                                 .evaluate((game, actionView) -> {
                                                         actionView.optionalId(Attributes.TARGET_MINION)
                                                                         .flatMap(id -> game.views()
@@ -345,38 +342,34 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                                                 && hasClan("Hecata").test(game, v)
                                                                                 && v.optionalInteger(Attributes.BLOOD,
                                                                                                 0) >= 1))
-                                                .argumentValidator(Attributes.TARGET_MINION, (actionView, valueStr) -> {
-                                                        if (actionView == null || valueStr == null
-                                                                        || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                View provider = actionView.provider().orElse(null);
-                                                                if (provider == null) {
-                                                                        return false;
-                                                                }
-                                                                return actionView.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> v.isInPlay()
-                                                                                                && !v.isContested()
-                                                                                                && provider.controllerId()
-                                                                                                                .equals(v.controllerId())
-                                                                                                && isVampire().test(
-                                                                                                                actionView.game(),
-                                                                                                                v)
-                                                                                                && hasClan("Hecata")
-                                                                                                                .test(actionView.game(),
-                                                                                                                                v)
-                                                                                                && v.optionalInteger(
-                                                                                                                Attributes.BLOOD,
-                                                                                                                0) >= 1)
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(net.vekn.vtes.effects.EntityChoiceArgument
+                                                                .builder(Attributes.TARGET_MINION)
+                                                                .entityTypes(net.vekn.vtes.enums.EntityType.MINION,
+                                                                                net.vekn.vtes.enums.EntityType.CARD)
+                                                                .regions(Region.READY, Region.TORPOR)
+                                                                .candidates(actionView -> {
+                                                                        View provider = actionView.provider().orElse(null);
+                                                                        if (provider == null) {
+                                                                                return List.of();
+                                                                        }
+                                                                        return actionView.game().views()
+                                                                                        .filter(v -> v.isInPlay()
+                                                                                                        && !v.isContested()
+                                                                                                        && provider.controllerId()
+                                                                                                                        .equals(v.controllerId())
+                                                                                                        && isVampire().test(
+                                                                                                                        actionView.game(),
+                                                                                                                        v)
+                                                                                                        && hasClan("Hecata")
+                                                                                                                        .test(actionView.game(),
+                                                                                                                                        v)
+                                                                                                        && v.optionalInteger(
+                                                                                                                        Attributes.BLOOD,
+                                                                                                                        0) >= 1)
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())
                                                 .evaluate((game, actionView) -> {
                                                         actionView.optionalId(Attributes.TARGET_MINION)
                                                                         .flatMap(id -> game.views()
@@ -483,8 +476,8 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                                                 game.checkContest(retainer);
                                                                         }
                                                                 }))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.minionTargetValidator(isReady()))
+                                                .argument(StandardGameActions.minionTargetArgument(isReady(),
+                                                                Region.READY))
                                                 .assignable(vampireOfClan("Tremere"))
                                                 .usable(allOf(
                                                         readyWithBlood(1),
@@ -557,8 +550,8 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                                 && provider.controllerId().equals(subject.id())
                                                                 && existsViewMatching(allOf(isMinion(), isReady()))
                                                                                 .test(game, subject))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.minionTargetValidator(isReady()))
+                                                .argument(StandardGameActions.minionTargetArgument(isReady(),
+                                                                Region.READY))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(provider -> {
                                                                         View target = game.getView(actionView
@@ -1401,40 +1394,36 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                                                                         .moveTo(Region.ASH_HEAP));
                                                                         game.reconcile();
                                                                 }))
-                                                .argumentValidator(Attributes.TARGET_CARD, (actionView, valueStr) -> {
-                                                        if (actionView == null || valueStr == null
-                                                                        || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                UUID actorCtrlId = actionView.subject()
-                                                                                .map(View::controllerId).orElse(null);
-                                                                View target = actionView.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .orElse(null);
-                                                                if (target == null || !target.isInPlay()
-                                                                                || target.isContested()
-                                                                                || actorCtrlId == null
-                                                                                || actorCtrlId.equals(target
-                                                                                                .controllerId())) {
-                                                                        return false;
-                                                                }
-                                                                return target.optionalCard().map(c -> {
-                                                                        String type = c.get(Card.TYPE);
-                                                                        String subtype = c.get(Card.SUBTYPE);
-                                                                        return ("Ally".equals(type)
-                                                                                        || "Retainer".equals(type))
-                                                                                        && !"Wraith".equalsIgnoreCase(
-                                                                                                        subtype)
-                                                                                        && !"Zombie".equalsIgnoreCase(
-                                                                                                        subtype);
-                                                                }).orElse(false);
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(net.vekn.vtes.effects.EntityChoiceArgument
+                                                                .builder(Attributes.TARGET_CARD)
+                                                                .entityTypes(net.vekn.vtes.enums.EntityType.CARD)
+                                                                .regions(Region.READY, Region.IN_PLAY)
+                                                                .candidates(actionView -> {
+                                                                        UUID actorCtrlId = actionView.subject()
+                                                                                        .map(View::controllerId)
+                                                                                        .orElse(null);
+                                                                        if (actorCtrlId == null) {
+                                                                                return List.of();
+                                                                        }
+                                                                        return actionView.game().views()
+                                                                                        .filter(target -> target.isInPlay()
+                                                                                                        && !target.isContested()
+                                                                                                        && !actorCtrlId.equals(
+                                                                                                                        target.controllerId())
+                                                                                                        && target.optionalCard()
+                                                                                                                        .map(c -> {
+                                                                                                                                String type = c.get(Card.TYPE);
+                                                                                                                                String subtype = c.get(Card.SUBTYPE);
+                                                                                                                                return ("Ally".equals(type)
+                                                                                                                                                || "Retainer".equals(type))
+                                                                                                                                                && !"Wraith".equalsIgnoreCase(subtype)
+                                                                                                                                                && !"Zombie".equalsIgnoreCase(subtype);
+                                                                                                                        })
+                                                                                                                        .orElse(false))
+                                                                                        .map(View::id)
+                                                                                        .toList();
+                                                                })
+                                                                .build())
                                                 .assignable(isAlly())
                                                 .usable(isReadyAndUnlocked())
                                                 .usable(StandardGameActions.inPlaySelfProviderUsable())));

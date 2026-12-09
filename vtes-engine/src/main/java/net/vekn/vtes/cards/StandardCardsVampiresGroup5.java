@@ -301,24 +301,27 @@ final class StandardCardsVampiresGroup5 {
                                         StandardGameActions.gainBloodCapped(actor, 1);
                                     }
                                 }))
-                        .argumentValidator(Attributes.TARGET_MINION, (av, value) -> {
-                            UUID targetId = Conversions.toId(value);
-                            if (targetId == null || av.subject().isEmpty()) {
-                                return false;
-                            }
-                            View actor = av.subject().get();
-                            View target = av.game().getView(targetId);
-                            if (target == null || !isVampire().test(av.game(), target)) {
-                                return false;
-                            }
-                            Region region = target.optionalEnum(Attributes.REGION, Region.class, null);
-                            if (region != Region.READY && region != Region.TORPOR) {
-                                return false;
-                            }
-                            int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
-                            int targetCap = target.integerValue(Attributes.CAPACITY, 0).value();
-                            return targetCap < actorCap && target.optionalInteger(Attributes.BLOOD, 0) >= 1;
-                        })
+                        .argument(net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(net.vekn.vtes.enums.EntityType.MINION,
+                                        net.vekn.vtes.enums.EntityType.CARD)
+                                .regions(Region.READY, Region.TORPOR)
+                                .candidates(av -> {
+                                    if (av.subject().isEmpty()) {
+                                        return java.util.List.of();
+                                    }
+                                    int actorCap = av.subject().get().integerValue(Attributes.CAPACITY, 0).value();
+                                    return av.game().views()
+                                            .filter(target -> {
+                                                Region region = target.optionalEnum(Attributes.REGION, Region.class, null);
+                                                return (region == Region.READY || region == Region.TORPOR)
+                                                        && isVampire().test(av.game(), target)
+                                                        && target.integerValue(Attributes.CAPACITY, 0).value() < actorCap
+                                                        && target.optionalInteger(Attributes.BLOOD, 0) >= 1;
+                                            })
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
                         .assignable(isVampire())
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -1840,19 +1843,20 @@ final class StandardCardsVampiresGroup5 {
                         .name("Osric Vladislav: Burn Location (+1 Stealth)")
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Osric Vladislav"))
-                        .argumentValidator(Attributes.TARGET_CARD, (av, value) -> {
-                            UUID targetId = Conversions.toId(value);
-                            if (targetId == null) {
-                                return false;
-                            }
-                            View target = av.game().getView(targetId);
-                            return target instanceof CardView cv
-                                    && cv.region() == Region.IN_PLAY
-                                    && av.controllerId().equals(cv.controllerId())
-                                    && cv.optionalCard()
-                                            .map(c -> Boolean.parseBoolean(c.get(Card.LOCATION)))
-                                            .orElse(false);
-                        })
+                        .argument(net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(net.vekn.vtes.enums.EntityType.CARD)
+                                .regions(Region.IN_PLAY)
+                                .candidates(av -> av.game().views()
+                                        .filter(CardView.class::isInstance)
+                                        .map(CardView.class::cast)
+                                        .filter(cv -> cv.region() == Region.IN_PLAY
+                                                && av.controllerId().equals(cv.controllerId())
+                                                && cv.optionalCard()
+                                                        .map(c -> Boolean.parseBoolean(c.get(Card.LOCATION)))
+                                                        .orElse(false))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
                         .assignable(isVampire())
                         .usable(allOf(
                                 isReady(),
@@ -2602,26 +2606,26 @@ final class StandardCardsVampiresGroup5 {
                                 .directed(false)
                                 .political())
                         .political(ReferendumDefinition.builder()
-                                .termValidator(Attributes.TARGET_MINION, (av, value) -> {
-                                    UUID targetId = Conversions.toId(value);
-                                    if (targetId == null) {
-                                        return false;
-                                    }
-                                    View target = av.game().getView(targetId);
-                                    if (target == null
-                                            || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                                            || target.isContested()
-                                            || !isVampire().test(av.game(), target)) {
-                                        return false;
-                                    }
-                                    if (target.enumValue(Attributes.TITLE, Title.class, null).value() != Title.PRINCE) {
-                                        return false;
-                                    }
-                                    String city = target.optionalString(Attributes.CITY)
-                                            .or(() -> target.optionalCard().map(c -> c.get(Card.CITY)))
-                                            .orElse(null);
-                                    return city != null && !city.isBlank();
-                                })
+                                .term(net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                        .entityTypes(net.vekn.vtes.enums.EntityType.MINION,
+                                                net.vekn.vtes.enums.EntityType.CARD)
+                                        .regions(Region.READY)
+                                        .candidates(av -> av.game().views()
+                                                .filter(target -> target.optionalEnum(Attributes.REGION, Region.class, null)
+                                                                == Region.READY
+                                                        && !target.isContested()
+                                                        && isVampire().test(av.game(), target)
+                                                        && target.enumValue(Attributes.TITLE, Title.class, null).value()
+                                                                == Title.PRINCE)
+                                                .filter(target -> {
+                                                    String city = target.optionalString(Attributes.CITY)
+                                                            .or(() -> target.optionalCard().map(c -> c.get(Card.CITY)))
+                                                            .orElse(null);
+                                                    return city != null && !city.isBlank();
+                                                })
+                                                .map(View::id)
+                                                .toList())
+                                        .build())
                                 .resolvePassed((game, referendum) -> {
                                     View targetPrince = referendum.targetMinion().orElse(null);
                                     View zane = game.view().currentAction()

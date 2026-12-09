@@ -66,10 +66,10 @@ final class StandardCardsMastersPart2 {
                                                                 isVampire(),
                                                                 hasClan("Gangrel"),
                                                                 anyOf(isReady(), isInTorpor()))))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.minionTargetValidator(
-                                                                                allOf(isVampire(), hasClan("Gangrel"),
-                                                                                                anyOf(isReady(), isInTorpor()))))
+                                                .argument(StandardGameActions.minionTargetArgument(
+                                                                allOf(isVampire(), hasClan("Gangrel"),
+                                                                                anyOf(isReady(), isInTorpor())),
+                                                                Region.READY, Region.TORPOR))
                                                 .evaluate((game, actionView) -> StandardGameActions
                                                                 .putPlayedMasterInPlay(
                                                                                 game,
@@ -304,29 +304,8 @@ final class StandardCardsMastersPart2 {
                                                 .usable(allOf(
                                                                 canPayPool(2),
                                                                 controlsMinionMatching(allOf(isReady(), isVampire()))))
-                                                .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
-                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                return av.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> v.optionalEnum(
-                                                                                                Attributes.REGION,
-                                                                                                Region.class,
-                                                                                                null) == Region.READY)
-                                                                                .filter(v -> av.controllerId().equals(
-                                                                                                v.optionalId(Attributes.CONTROLLER)
-                                                                                                                .orElse(null)))
-                                                                                .filter(v -> isVampire().test(av.game(),
-                                                                                                v))
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(StandardGameActions.controlledVampireTargetArgument(
+                                                                isReady(), Region.READY))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> actionView
                                                                                 .optionalId(Attributes.TARGET_MINION)
@@ -515,26 +494,8 @@ final class StandardCardsMastersPart2 {
                                                                                 && isVampire().test(
                                                                                                 game,
                                                                                                 v)))
-                                                .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
-                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                return av.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> v.optionalEnum(
-                                                                                                Attributes.REGION,
-                                                                                                Region.class,
-                                                                                                null) == Region.READY)
-                                                                                .filter(v -> isVampire().test(av.game(),
-                                                                                                v))
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(StandardGameActions.readyVampireTargetArgument(
+                                                                Attributes.TARGET_MINION))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> actionView
                                                                                 .optionalId(Attributes.TARGET_MINION)
@@ -791,10 +752,9 @@ final class StandardCardsMastersPart2 {
                                                 .usable(allOf(
                                                                 canPayPool(1),
                                                                 controlsReadyVampireOfSect(Sect.ANARCH)))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.minionTargetValidator(
-                                                                                allOf(isReady(),
-                                                                                                vampireOfSect(Sect.ANARCH))))
+                                                .argument(StandardGameActions.minionTargetArgument(
+                                                                allOf(isReady(), vampireOfSect(Sect.ANARCH)),
+                                                                Region.READY))
                                                 .evaluate((game, actionView) -> StandardGameActions
                                                                 .putPlayedMasterInPlay(
                                                                                 game,
@@ -1035,10 +995,9 @@ final class StandardCardsMastersPart2 {
                                                                                 isVampire(),
                                                                                 anyOf(isReady(), isInTorpor()),
                                                                                 canPayBlood(1)))))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.controlledVampireTargetValidator(
-                                                                                allOf(anyOf(isReady(), isInTorpor()),
-                                                                                                canPayBlood(1))))
+                                                .argument(StandardGameActions.controlledVampireTargetArgument(
+                                                                allOf(anyOf(isReady(), isInTorpor()), canPayBlood(1)),
+                                                                Region.READY, Region.TORPOR))
                                                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                                                 .min(1)
                                                                 .max(actionView -> actionView
@@ -1093,9 +1052,8 @@ final class StandardCardsMastersPart2 {
                                                                 canPayPool(1),
                                                                 existsViewMatching(allOf(isMinion(),
                                                                                 isReadyAndUnlocked()))))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.minionTargetValidator(
-                                                                                isReadyAndUnlocked()))
+                                                .argument(StandardGameActions.minionTargetArgument(
+                                                                isReadyAndUnlocked(), Region.READY))
                                                 .evaluate((game, actionView) -> {
                                                         game.getView(actionView.mandatoryId(Attributes.TARGET_MINION))
                                                                         .set(Attributes.LOCKED, true);
@@ -1403,26 +1361,8 @@ final class StandardCardsMastersPart2 {
                                                                                                 null) == Region.READY
                                                                                                 && isMinion().test(game,
                                                                                                                 v))))
-                                                .argumentValidator(Attributes.TARGET_MINION, (av, valueStr) -> {
-                                                        if (av == null || valueStr == null || valueStr.isBlank()) {
-                                                                return false;
-                                                        }
-                                                        try {
-                                                                UUID targetId = UUID.fromString(valueStr.trim());
-                                                                return av.game().views()
-                                                                                .filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .filter(v -> v.optionalEnum(
-                                                                                                Attributes.REGION,
-                                                                                                Region.class,
-                                                                                                null) == Region.READY)
-                                                                                .filter(v -> isMinion().test(av.game(),
-                                                                                                v))
-                                                                                .isPresent();
-                                                        } catch (IllegalArgumentException e) {
-                                                                return false;
-                                                        }
-                                                })
+                                                .argument(StandardGameActions.minionTargetArgument(
+                                                                isReady(), Region.READY))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(card -> actionView
                                                                                 .optionalId(Attributes.TARGET_MINION)
@@ -1861,9 +1801,8 @@ final class StandardCardsMastersPart2 {
                                                                                 (g, v) -> player.id().equals(
                                                                                                 v.controllerId())))
                                                                                 .test(game, subject))
-                                                .argumentValidator(Attributes.TARGET_MINION,
-                                                                StandardGameActions.uncontrolledVampireTargetValidator(
-                                                                                (g, v) -> true))
+                                                .argument(StandardGameActions.uncontrolledVampireTargetArgument(
+                                                                Attributes.TARGET_MINION, (g, v) -> true))
                                                 .evaluate((game, actionView) -> actionView.provider()
                                                                 .ifPresent(provider -> {
                                                                         provider.set(Attributes.LOCKED, true);

@@ -815,7 +815,7 @@ final class StandardCardsActionModifiers {
                                 .forbidsBlock(StandardGameActions.forbidTargetMinionBlock()))
                         .assignable(allOf(vampireWithAnySuperior("pot", "pre"), hasPath("Power and the Inner Voice")))
                         .usable(allOf(isReady(), asActionIsAnnounced()))
-                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.readyVampireTargetValidator())));
+                        .argument(StandardGameActions.readyVampireTargetArgument(Attributes.TARGET_MINION))));
 
         add(cards, ModifierCombatWave25Factories.draughtOfTheSoul("100584"));
 
@@ -1473,9 +1473,8 @@ final class StandardCardsActionModifiers {
                                             || currentGa.definition().type() != net.vekn.vtes.enums.GameActionType.COMBAT) {
                                         return false;
                                     }
-                                    return currentGa.definition().requiredDisciplines().stream()
-                                            .anyMatch(d -> "aus".equalsIgnoreCase(d)
-                                                    || Disciplines.AUSPEX.equalsIgnoreCase(d));
+                                    return CardRequirements.gameActionUsesAnyDiscipline(
+                                            currentGa, java.util.Set.of("aus"));
                                 }))
                         .usable(StandardGameActions.handProviderUsable())
                         .evaluate((game, av) -> av.cancelParent()))
@@ -1495,9 +1494,8 @@ final class StandardCardsActionModifiers {
                                             || currentGa.definition().type() != net.vekn.vtes.enums.GameActionType.REACTION) {
                                         return false;
                                     }
-                                    return currentGa.definition().requiredDisciplines().stream()
-                                            .anyMatch(d -> "aus".equalsIgnoreCase(d)
-                                                    || Disciplines.AUSPEX.equalsIgnoreCase(d));
+                                    return CardRequirements.gameActionUsesAnyDiscipline(
+                                            currentGa, java.util.Set.of("aus"));
                                 }))
                         .usable(StandardGameActions.handProviderUsable())
                         .evaluate((game, av) -> av.cancelParent())));
@@ -1955,9 +1953,7 @@ final class StandardCardsActionModifiers {
                                 isDirectedAtController(),
                                 actingMinionIsYoungerVampire(),
                                 hasBleedRedirectTarget()))
-                        .argumentValidator(
-                                Attributes.TARGET_PLAYER,
-                                StandardGameActions.bleedRedirectTargetValidator())));
+                        .argument(StandardGameActions.bleedRedirectTargetArgument())));
 
         add(cards, CardBuilder.create("101276")
                 .name("Neutral Guard")
@@ -1981,34 +1977,38 @@ final class StandardCardsActionModifiers {
                 .name("Ni Dieu ni Ma\u00eetre")
                 .type("Action Modifier")
                 .disciplines("ani for vic")
+                .combatEffect(CombatEffectDefinition.builder("101282:no_maneuver")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .maneuverToLongForbidden(true)
+                        .maneuverToCloseForbidden(true)
+                        .build())
+                .combatEffect(CombatEffectDefinition.builder("101282:strength")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .delta(Attributes.STRENGTH, 1, "+1 strength from Ni Dieu ni Ma\u00eetre")
+                        .build())
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWith("for"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWith("vic"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWithAll("ani", "for"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWithAll("ani", "vic"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWithAll("for", "vic"), hasSect(Sect.ANARCH)))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(allOf(vampireWithAll("ani", "for", "vic"), hasSect(Sect.ANARCH)))
-                        .usable(isReady())));
+                        .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .onAttach((game, action, eff) -> {
+                                    if (eff.effectDisciplines().contains("for")) {
+                                        action.addBlockAttemptCost("BLOOD:1");
+                                    }
+                                })
+                                .combatCarryovers((game, eff) -> {
+                                    java.util.List<CombatCarryoverSpec> specs = new java.util.ArrayList<>();
+                                    if (eff.effectDisciplines().contains("ani")) {
+                                        specs.add(CombatCarryoverSpec.onBlocked(
+                                                CombatCarryoverSpec.Target.DEFENDING_MINION, "101282:no_maneuver"));
+                                    }
+                                    if (eff.effectDisciplines().contains("vic")) {
+                                        specs.add(CombatCarryoverSpec.onBlocked(
+                                                CombatCarryoverSpec.Target.ACTING_MINION, "101282:strength"));
+                                    }
+                                    return specs;
+                                }))
+                        .argument(net.vekn.vtes.effects.OptionChoiceArgument.multiDiscipline("ani", "for", "vic"))
+                        .assignable(allOf(vampireWithAny("ani", "for", "vic"), hasSect(Sect.ANARCH)))
+                        .usable(allOf(isReady(), isActingMinion(), hasActiveAction()))));
 
         add(cards, ModifierReactionWave18Factories.nightshades("101286"));
 
@@ -2513,9 +2513,7 @@ final class StandardCardsActionModifiers {
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, effect) ->
                                         StandardGameActions.resolveScalpelTongue(game, action, effect, false)))
-                        .argumentValidator(
-                                Attributes.TARGET_MINION,
-                                StandardGameActions.referendumVotedVampireTargetValidator())
+                        .argument(StandardGameActions.referendumVotedVampireTargetArgument())
                         .assignable(vampireWithAll("cel", "pre"))
                         .usable(allOf(
                                 isReady(),
@@ -2527,9 +2525,7 @@ final class StandardCardsActionModifiers {
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, effect) ->
                                         StandardGameActions.resolveScalpelTongue(game, action, effect, false)))
-                        .argumentValidator(
-                                Attributes.TARGET_MINION,
-                                StandardGameActions.referendumVotedVampireTargetValidator())
+                        .argument(StandardGameActions.referendumVotedVampireTargetArgument())
                         .assignable(vampireWithAll("cel", "pre"))
                         .usable(allOf(
                                 readyToReactWithBlood(1),
@@ -2540,9 +2536,7 @@ final class StandardCardsActionModifiers {
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, effect) ->
                                         StandardGameActions.resolveScalpelTongue(game, action, effect, true)))
-                        .argumentValidator(
-                                Attributes.TARGET_MINION,
-                                StandardGameActions.referendumVotedVampireTargetValidator())
+                        .argument(StandardGameActions.referendumVotedVampireTargetArgument())
                         .assignable(vampireWithAllSuperior("cel", "pre"))
                         .usable(allOf(
                                 isReady(),
@@ -2554,9 +2548,7 @@ final class StandardCardsActionModifiers {
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, effect) ->
                                         StandardGameActions.resolveScalpelTongue(game, action, effect, true)))
-                        .argumentValidator(
-                                Attributes.TARGET_MINION,
-                                StandardGameActions.referendumVotedVampireTargetValidator())
+                        .argument(StandardGameActions.referendumVotedVampireTargetArgument())
                         .assignable(vampireWithAllSuperior("cel", "pre"))
                         .usable(allOf(
                                 readyToReactWithBlood(1),
@@ -2605,14 +2597,14 @@ final class StandardCardsActionModifiers {
                                 .forbidsBlock(StandardGameActions.forbidTargetMinionBlock()))
                         .assignable(vampireWith("dom"))
                         .usable(allOf(isReady(), asActionIsAnnounced()))
-                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.youngerReadyVampireTargetValidator()))
+                        .argument(StandardGameActions.youngerReadyVampireTargetArgument(Attributes.TARGET_MINION)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
                                 .forbidsBlock(StandardGameActions.forbidTargetMinionBlock()))
                         .assignable(vampireWithSuperior("dom"))
                         .usable(allOf(isReady(), asActionIsAnnounced()))
-                        .argumentValidator(Attributes.TARGET_MINION, StandardGameActions.readyVampireTargetValidator())));
+                        .argument(StandardGameActions.readyVampireTargetArgument(Attributes.TARGET_MINION))));
 
         add(cards, CardBuilder.create("102338")
                 .name("Seeds of Terror")

@@ -235,26 +235,46 @@ public sealed interface ArgumentPromptSpec
     }
 
     /**
-     * Prompt specification requesting one or more discrete domain choices (such as a {@link net.vekn.vtes.enums.Clan}).
+     * Prompt specification requesting one or more discrete domain choices (such as a {@link net.vekn.vtes.enums.Clan}
+     * or a subset of disciplines for multi-discipline cards).
      *
      * @param domain        semantic option domain, must not be null
      * @param options       ordered list of selectable options
      * @param minSelections minimum number of distinct selections required ({@code >= 0})
      * @param maxSelections maximum number of distinct selections allowed ({@code >= minSelections})
+     * @param preselected   optional list of option values pre-selected by default in the UI (opt-out semantics)
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record OptionChoiceSpec(
             OptionDomain domain,
             List<OptionItem> options,
             int minSelections,
-            int maxSelections) implements ArgumentPromptSpec {
+            int maxSelections,
+            List<String> preselected) implements ArgumentPromptSpec {
 
         /**
-         * Validates domain, selection bounds, and defensively copies options.
+         * Creates a standard {@link OptionChoiceSpec} with no pre-selected defaults.
+         *
+         * @param domain        semantic option domain, must not be null
+         * @param options       ordered list of selectable options
+         * @param minSelections minimum number of distinct selections required
+         * @param maxSelections maximum number of distinct selections allowed
+         */
+        public OptionChoiceSpec(
+                OptionDomain domain,
+                List<OptionItem> options,
+                int minSelections,
+                int maxSelections) {
+            this(domain, options, minSelections, maxSelections, null);
+        }
+
+        /**
+         * Validates domain, selection bounds, and defensively copies option lists.
          */
         public OptionChoiceSpec {
             Objects.requireNonNull(domain, "domain is null");
             options = options != null ? List.copyOf(options) : List.of();
+            preselected = preselected != null && !preselected.isEmpty() ? List.copyOf(preselected) : null;
             if (minSelections < 0) {
                 throw new IllegalArgumentException("minSelections must be >= 0");
             }
