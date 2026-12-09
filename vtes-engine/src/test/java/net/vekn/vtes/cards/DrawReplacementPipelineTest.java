@@ -573,6 +573,22 @@ class DrawReplacementPipelineTest {
         assertThat(t.alice().effectiveHandSize()).isEqualTo(8);
         assertThat(lib2.region()).isEqualTo(Region.HAND);
         assertThat(t.alice().hand()).hasSize(8);
+
+        // Unlock Hagar and play another card -> ending turn fires Hagar's TURN_END trigger to release delayed replacement!
+        hagar.set(Attributes.LOCKED, false);
+        CardView lib3 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
+        CardView master2 = t.spawnHandCard(t.alice(), BLOOD_DOLL);
+        t.alice().discardCard(lib2.id());
+        t.game().reconcile();
+        t.enterMasterPhase(t.alice(), 1);
+        t.playMaster(t.alice(), master2, CardTestHarness.Arg.of(Attributes.TARGET_MINION, hagar));
+        assertThat(t.alice().effectiveHandSize()).isEqualTo(7);
+        assertThat(lib3.region()).isEqualTo(Region.LIBRARY);
+
+        t.pushAndHandle(net.vekn.vtes.events.Events.endOfTurn(t.alice().id()));
+        assertThat(t.alice().effectiveHandSize()).isEqualTo(8);
+        assertThat(lib3.region()).isEqualTo(Region.HAND);
+        assertThat(t.alice().hand()).hasSize(8);
     }
 
     @Test

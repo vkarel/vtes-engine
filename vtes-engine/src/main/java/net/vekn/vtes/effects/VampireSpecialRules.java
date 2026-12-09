@@ -6,9 +6,7 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Disciplines;
-import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.GameActionView;
@@ -504,32 +502,6 @@ public final class VampireSpecialRules {
     }
 
     /**
-     * Computes Methuselah-level bonus votes granted to {@code playerId} in {@code referendum} by
-     * vampire special rules (e.g., {@code Ilyana Ravidovich}'s {@code +2} votes for her controller
-     * in any Blood Hunt referendum called on her).
-     *
-     * @param game       current game instance
-     * @param referendum active referendum view
-     * @param playerId   Methuselah UUID
-     * @return bonus vote count
-     */
-    public static int playerReferendumVoteBonus(Game game, ReferendumView referendum, UUID playerId) {
-        return VampireReferendumRules.playerReferendumVoteBonus(game, referendum, playerId);
-    }
-
-    /**
-     * Computes bonus votes in favor added to {@code referendum} by vampire special text (e.g.,
-     * {@code Styles Margs}'s {@code +2} votes in favor on a Blood Hunt called on him).
-     *
-     * @param game       current game instance
-     * @param referendum active referendum view
-     * @return non-negative extra votes in favor
-     */
-    public static int referendumExtraVotesFor(Game game, ReferendumView referendum) {
-        return VampireReferendumRules.referendumExtraVotesFor(game, referendum);
-    }
-
-    /**
      * Computes bonus votes against added to {@code referendum} by vampire special text (e.g.,
      * {@code Enzo Giovanni (ADV)} ({@code 200426}) burning 1 blood for {@code +4} votes against).
      *
@@ -587,63 +559,6 @@ public final class VampireSpecialRules {
     // =========================================================================
     // Lifecycle, Event, Player & Phase Hooks
     // =========================================================================
-
-    /**
-     * Fires vampire reactions when an Investment master card enters play ({@code Alan Sovereign}
-     * {@code 200040}: add 1 additional counter from the blood bank).
-     *
-     * @param game       current game instance
-     * @param playedCard newly played Investment card view
-     */
-    public static void onInvestmentPlayed(Game game, View playedCard) {
-        VampireLifecycleRules.onInvestmentPlayed(game, playedCard);
-    }
-
-    /**
-     * Fires vampire reactions immediately after a {@link GameActionView} finishes evaluating
-     * ({@code Jesse Menks} {@code 200698}, {@code Marcel de Breau} {@code 200909}, and
-     * {@code Ira Rivers} {@code 200639}).
-     *
-     * @param game           current game instance
-     * @param actionView     evaluated game action view
-     * @param controllerView acting controller view
-     */
-    public static void onGameActionEvaluated(Game game, GameActionView actionView, View controllerView) {
-        VampireLifecycleRules.onGameActionEvaluated(game, actionView, controllerView);
-    }
-
-    /**
-     * Enforces vampire state-based invariants during {@code handleCheckGameState}.
-     *
-     * @param game current game instance
-     */
-    public static void onCheckGameState(Game game) {
-        VampireLifecycleRules.onCheckGameState(game);
-    }
-
-    /**
-     * Tests whether card replacement for {@code playerId} is currently delayed by an unlocked
-     * {@code Hagar Stone} ({@code 200560}) during their turn, marking Hagar so replacement occurs
-     * when he locks or the turn ends.
-     *
-     * @param game     current game instance
-     * @param playerId Methuselah attempting to replace cards
-     * @return {@code true} if replacement should be skipped until Hagar locks or turn ends
-     */
-    public static boolean shouldDelayCardReplacement(Game game, UUID playerId) {
-        return VampireLifecycleRules.shouldDelayCardReplacement(game, playerId);
-    }
-
-    /**
-     * Releases any delayed card replacements for {@code endingPlayerId} after their turn ends
-     * ({@code Hagar Stone}).
-     *
-     * @param game           current game instance
-     * @param endingPlayerId Methuselah whose turn just ended, may be null
-     */
-    public static void onEndOfTurn(Game game, UUID endingPlayerId) {
-        VampireLifecycleRules.onEndOfTurn(game, endingPlayerId);
-    }
 
     /**
      * Computes extra pool cost imposed when paying to continue contesting a unique permanent
@@ -729,55 +644,6 @@ public final class VampireSpecialRules {
      */
     public static boolean hasFreeGoAnarch(Game game, View actor) {
         return VampireLifecycleRules.hasFreeGoAnarch(game, actor);
-    }
-
-    /**
-     * Computes vampire-specific rescue blood-cost modifiers when {@code actor} rescues
-     * {@code target} from torpor.
-     *
-     * @param game   current game instance
-     * @param actor  rescuing vampire view, may be null
-     * @param target rescued vampire view, may be null
-     * @return signed rescue blood-cost delta
-     */
-    public static int rescueCostDelta(Game game, View actor, View target) {
-        return VampireLifecycleRules.rescueCostDelta(game, actor, target);
-    }
-
-    /**
-     * Fires vampire hooks when {@code diablerist} finishes diablerizing {@code victim}.
-     *
-     * @param game           current game instance
-     * @param diablerist     diablerist vampire view
-     * @param victim         victim vampire view
-     * @param victimCapacity evaluated capacity of {@code victim}
-     */
-    public static void onDiablerieCompleted(Game game, View diablerist, View victim, int victimCapacity) {
-        VampireLifecycleRules.onDiablerieCompleted(game, diablerist, victim, victimCapacity);
-    }
-
-    /**
-     * Tests whether diablerizing {@code victim} prevents a Blood Hunt from being called.
-     *
-     * @param game       current game instance
-     * @param diablerist diablerist vampire view
-     * @param victim     victim vampire view
-     * @return {@code true} if no Blood Hunt may be called
-     */
-    public static boolean forbidsBloodHuntOnVictim(Game game, View diablerist, View victim) {
-        return VampireLifecycleRules.forbidsBloodHuntOnVictim(game, diablerist, victim);
-    }
-
-    /**
-     * Tests whether a passed Blood Hunt referendum sends {@code diablerist} to torpor instead of
-     * burning them ({@code Genina, The Red Poet} {@code 200504}).
-     *
-     * @param game       current game instance
-     * @param diablerist diablerist targeted by the passed Blood Hunt
-     * @return {@code true} if {@code diablerist} goes to torpor instead of being burned
-     */
-    public static boolean bloodHuntSendsToTorporInsteadOfBurn(Game game, View diablerist) {
-        return VampireLifecycleRules.bloodHuntSendsToTorporInsteadOfBurn(game, diablerist);
     }
 
     /**

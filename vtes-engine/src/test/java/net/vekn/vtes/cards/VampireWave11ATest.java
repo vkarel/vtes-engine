@@ -277,7 +277,7 @@ class VampireWave11ATest {
         assertThat(bobSmall.region()).isEqualTo(Region.ASH_HEAP);
 
         // Ankla Hotep (200100): rescuing from torpor costs -2 blood + 1 optional press each combat
-        assertThat(VampireSpecialRules.rescueCostDelta(t.game(), anisa, ankla)).isEqualTo(-2);
+        assertThat(StandardGameActions.effectiveRescueCost(t.game(), anisa, ankla)).isEqualTo(0);
         CombatView anklaCombat = t.startCombatAtStep(ankla, bobPrince, CombatStep.PRESS, t.alice());
         t.pressFromEffect(t.alice(), "200100:combat", "200100:press", PressDirection.CONTINUE);
         t.advanceCombatTo(CombatStep.BEFORE_RANGE);

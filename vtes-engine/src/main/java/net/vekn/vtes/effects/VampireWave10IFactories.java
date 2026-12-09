@@ -769,6 +769,56 @@ public final class VampireWave10IFactories {
     }
 
     /**
+     * Builds the mandatory unlock-phase environmental damage game action provided by
+     * {@code Smallpox Griet} ({@code 201299}): each in-play minion with one or more pox counters
+     * takes 1 environmental damage during its controller's unlock phase.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder smallpoxUnlockDamage() {
+        String actionId = "201299:pox_unlock_damage";
+        return GameActionDefinitionBuilder.create(actionId)
+                .name("Smallpox Griet: Take 1 Damage From Pox Counter")
+                .use()
+                .mandatory()
+                .assignable(CardRequirements.isMinion())
+                .usable((game, provider, subject) -> game != null
+                        && provider != null
+                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !provider.isContested()
+                        && subject != null
+                        && subject.isInPlay()
+                        && !subject.isContested()
+                        && subject.optionalInteger(SMALLPOX_POX_COUNTERS, 0) > 0
+                        && !subject.isUsedThisTurn(actionId)
+                        && game.view().phase() == Phase.UNLOCK
+                        && game.view().currentWindow() == net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE
+                        && game.view().currentGameAction().isEmpty()
+                        && subject.optionalId(Attributes.CONTROLLER)
+                                .filter(ctrlId -> ctrlId.equals(game.view().activePlayerId()))
+                                .isPresent())
+                .evaluate((game, av) -> av.subject().ifPresent(infected -> {
+                    infected.markUsedThisTurn(actionId);
+                    if (CardRequirements.isVampire().test(game, infected)) {
+                        int blood = infected.optionalInteger(Attributes.BLOOD, 0);
+                        if (blood >= 1) {
+                            StandardGameActions.payBlood(infected, 1);
+                        } else if (infected.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                            infected.moveTo(Region.TORPOR);
+                        }
+                    } else if (CardRequirements.isAlly().test(game, infected)) {
+                        int life = infected.optionalInteger(Attributes.LIFE, 0);
+                        if (life <= 1) {
+                            infected.set(Attributes.LIFE, 0);
+                            infected.burn(Region.ASH_HEAP);
+                        } else {
+                            infected.set(Attributes.LIFE, life - 1);
+                        }
+                    }
+                }));
+    }
+
+    /**
      * Appends {@code cardId} to a comma-separated UUID list attribute on {@code target}.
      *
      * @param target    entity view owning the attribute

@@ -20,6 +20,10 @@ public enum TriggerType {
     CARD_BURNED,
     /** Trigger fired whenever a drawn or replacement card enters a Methuselah's hand. */
     CARD_PUT_IN_HAND,
+    /** Trigger fired whenever a card-backed game action finishes evaluating. */
+    CARD_PLAYED,
+    /** Trigger fired whenever a card is discarded via {@code DISCARD_CARD}. */
+    CARD_DISCARDED,
     /** Trigger fired when a minion action is declared. */
     ACTION_DECLARED,
     /** Trigger fired when a minion action resolves. */
@@ -33,5 +37,11 @@ public enum TriggerType {
     /** Trigger fired when a minion moves into the torpor region from another region. */
     MINION_ENTER_TORPOR,
     /** Trigger fired when a Methuselah is ousted. */
-    PLAYER_OUSTED
+    PLAYER_OUSTED,
+    /** Trigger fired during state-based game-state checks ({@code CheckGameStateEvent}). */
+    STATE_CHECK,
+    /** Trigger fired when a Blood Hunt referendum is about to start (may cancel it or add initial votes). */
+    BLOOD_HUNT_START,
+    /** Trigger fired when a vampire finishes diablerizing another vampire (before Blood Hunt starts). */
+    DIABLERIE_COMPLETED
 }

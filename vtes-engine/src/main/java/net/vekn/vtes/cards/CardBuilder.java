@@ -52,6 +52,7 @@ public final class CardBuilder {
     private final List<CostModifier> costModifiers = new ArrayList<>();
     private final List<CostModifier.AlternateCostSource> alternateCostSources = new ArrayList<>();
     private final List<CostModifier.TitleContestCostModifier> titleContestCostModifiers = new ArrayList<>();
+    private final List<CostModifier.RescueCostModifier> rescueCostModifiers = new ArrayList<>();
     private Boolean implementedOverride;
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
@@ -1140,6 +1141,16 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this vampire so a passed Blood Hunt referendum sends it to torpor instead of burning it.
+     *
+     * @return this builder
+     */
+    public CardBuilder bloodHuntSendsToTorpor() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN, "true");
+        return this;
+    }
+
+    /**
      * Marks this minion so the controller of the opposing minion in combat plays with an open hand.
      *
      * @return this builder
@@ -1692,7 +1703,8 @@ public final class CardBuilder {
                 resolvedDefinedTriggers,
                 costModifiers,
                 alternateCostSources,
-                titleContestCostModifiers);
+                titleContestCostModifiers,
+                rescueCostModifiers);
     }
 
     /**
@@ -1732,6 +1744,60 @@ public final class CardBuilder {
             titleContestCostModifiers.add(modifier);
         }
         return this;
+    }
+
+    /**
+     * Adds a {@link CostModifier.RescueCostModifier} contributed while this card is in play.
+     *
+     * @param modifier the rescue cost modifier to add
+     * @return this builder
+     */
+    public CardBuilder rescueCostModifier(CostModifier.RescueCostModifier modifier) {
+        if (modifier != null) {
+            rescueCostModifiers.add(modifier);
+        }
+        return this;
+    }
+
+    /**
+     * Modifies the blood cost paid when this card rescues <em>another</em> vampire from torpor.
+     *
+     * @param delta signed blood cost delta (e.g., {@code -1} for 1 fewer blood)
+     * @return this builder
+     */
+    public CardBuilder rescueOtherCostDelta(int delta) {
+        return rescueCostModifier((game, source, actor, target) ->
+                actor != null && target != null
+                        && source.id().equals(actor.id())
+                        && !actor.id().equals(target.id())
+                        ? delta
+                        : 0);
+    }
+
+    /**
+     * Modifies the blood cost paid when this card performs a leave-torpor (self-rescue) action.
+     *
+     * @param delta signed blood cost delta (e.g., {@code -1} for 1 fewer blood)
+     * @return this builder
+     */
+    public CardBuilder selfRescueCostDelta(int delta) {
+        return rescueCostModifier((game, source, actor, target) ->
+                actor != null && target != null
+                        && source.id().equals(actor.id())
+                        && actor.id().equals(target.id())
+                        ? delta
+                        : 0);
+    }
+
+    /**
+     * Modifies the blood cost paid by any vampire rescuing this card from torpor.
+     *
+     * @param delta signed blood cost delta (e.g., {@code -2} for 2 fewer blood, {@code +1} for 1 extra blood)
+     * @return this builder
+     */
+    public CardBuilder beingRescuedCostDelta(int delta) {
+        return rescueCostModifier((game, source, actor, target) ->
+                target != null && source.id().equals(target.id()) ? delta : 0);
     }
 
     /**

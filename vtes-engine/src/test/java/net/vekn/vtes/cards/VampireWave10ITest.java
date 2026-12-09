@@ -383,8 +383,13 @@ class VampireWave10ITest {
         t.finishCombat();
 
         int bobPrinceBloodBeforeUnlock = bobPrince.blood();
-        VampireSpecialRules.onUnlockPhaseBeforeUnlock(t.game(), t.bob());
+        t.enterUnlockPhase(t.bob());
+        assertThat(isProvidedUsable(t, smallpox, "201299:pox_unlock_damage", bobPrince)).isTrue();
+        assertThat(t.bob().hasMandatoryGameActions()).isTrue();
+        t.playAction(t.bob(), "201299:pox_unlock_damage", bobPrince, smallpox);
         assertThat(bobPrince.blood()).isEqualTo(bobPrinceBloodBeforeUnlock - 1);
+        assertThat(isProvidedUsable(t, smallpox, "201299:pox_unlock_damage", bobPrince)).isFalse();
+        assertThat(t.bob().hasMandatoryGameActions()).isFalse();
 
         smallpox.moveTo(Region.TORPOR);
         t.pushAndHandle(Events.checkGameState());
@@ -410,9 +415,9 @@ class VampireWave10ITest {
     }
 
     private static boolean isProvidedUsable(
-            CardTestHarness t, CardView provider, String actionId, PlayerView player) {
-        return player.gameActionEntries().stream()
+            CardTestHarness t, CardView provider, String actionId, net.vekn.vtes.views.View subject) {
+        return subject.gameActionEntries().stream()
                 .filter(e -> actionId.equals(e.definition().id()) && provider.id().equals(e.providerId()))
-                .anyMatch(e -> e.definition().isUsable(t.game(), provider, player));
+                .anyMatch(e -> e.definition().isUsable(t.game(), provider, subject));
     }
 }

@@ -801,10 +801,8 @@ public class ReferendumView extends View {
         if (player == null || player.isOusted()) {
             return 0;
         }
-        int vampireBonus = net.vekn.vtes.effects.VampireSpecialRules.playerReferendumVoteBonus(
-                game(), this, player.id());
         return Math.max(0, player.integerValue(Attributes.VOTES, 0).value()
-                + playerBonusVotes(player.id()) + vampireBonus);
+                + playerBonusVotes(player.id()));
     }
 
     /**
@@ -1130,17 +1128,71 @@ public class ReferendumView extends View {
     }
 
     /**
+     * Returns initial votes in favor attached to this referendum (e.g., by {@code BLOOD_HUNT_START} triggers).
+     *
+     * @return non-negative initial votes in favor
+     */
+    public int initialVotesFor() {
+        return Math.max(0, optionalInteger(Attributes.INITIAL_VOTES_FOR, 0));
+    }
+
+    /**
+     * Returns initial votes against attached to this referendum (e.g., by {@code BLOOD_HUNT_START} triggers).
+     *
+     * @return non-negative initial votes against
+     */
+    public int initialVotesAgainst() {
+        return Math.max(0, optionalInteger(Attributes.INITIAL_VOTES_AGAINST, 0));
+    }
+
+    /**
+     * Adds {@code amount} initial votes in favor to this referendum.
+     *
+     * @param amount positive vote amount to add
+     */
+    public void addInitialVotesFor(int amount) {
+        if (amount > 0) {
+            set(Attributes.INITIAL_VOTES_FOR, initialVotesFor() + amount);
+        }
+    }
+
+    /**
+     * Adds {@code amount} initial votes against to this referendum.
+     *
+     * @param amount positive vote amount to add
+     */
+    public void addInitialVotesAgainst(int amount) {
+        if (amount > 0) {
+            set(Attributes.INITIAL_VOTES_AGAINST, initialVotesAgainst() + amount);
+        }
+    }
+
+    /**
+     * Marks this candidate Blood Hunt referendum as blocked from starting during {@code BLOOD_HUNT_START}.
+     */
+    public void cancelBloodHuntStart() {
+        set(Attributes.BLOOD_HUNT_CANCELED, true);
+    }
+
+    /**
+     * Returns {@code true} if a {@code BLOOD_HUNT_START} trigger blocked this Blood Hunt from starting.
+     *
+     * @return {@code true} when canceled before start
+     */
+    public boolean isBloodHuntCanceled() {
+        return optionalBoolean(Attributes.BLOOD_HUNT_CANCELED, false);
+    }
+
+    /**
      * Returns total effective votes in favor, combining the {@code +1} inherent vote from a
-     * calling political action (when {@link #actionId()} is present), standard cast votes, and any
-     * winning Priscus 3-vote block.
+     * calling political action (when {@link #actionId()} is present), initial votes in favor,
+     * standard cast votes, and any winning Priscus 3-vote block.
      *
      * @return effective votes in favor
      */
     public int effectiveVotesFor() {
         int politicalActionVote = actionId().isPresent() ? 1 : 0;
-        int vampireBonus = net.vekn.vtes.effects.VampireSpecialRules.referendumExtraVotesFor(game(), this);
-        return Math.max(0, politicalActionVote + castVotesFor() + priscusVotesFor()
-                + vampireBonus
+        return Math.max(0, politicalActionVote + initialVotesFor() + castVotesFor() + priscusVotesFor()
                 + doubledActingVotesForSide(VoteSide.FOR)
                 - unexpectedCoalitionVoidedBonus(VoteSide.FOR));
     }
@@ -1170,7 +1222,7 @@ public class ReferendumView extends View {
      */
     public int effectiveVotesAgainst() {
         int vampireBonus = net.vekn.vtes.effects.VampireSpecialRules.referendumExtraVotesAgainst(game(), this);
-        return Math.max(0, castVotesAgainst() + priscusVotesAgainst()
+        return Math.max(0, initialVotesAgainst() + castVotesAgainst() + priscusVotesAgainst()
                 + vampireBonus
                 + doubledActingVotesForSide(VoteSide.AGAINST)
                 - unexpectedCoalitionVoidedBonus(VoteSide.AGAINST));

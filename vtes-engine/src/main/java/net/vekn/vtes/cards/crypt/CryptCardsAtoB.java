@@ -293,6 +293,13 @@ public final class CryptCardsAtoB {
                         .group(6)
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel pot pre tha")
+                        .rescueCostModifier((game, source, actor, target) ->
+                                actor != null && target != null
+                                        && source.id().equals(actor.id())
+                                        && target.integerValue(Attributes.CAPACITY, 0).value()
+                                                > actor.integerValue(Attributes.CAPACITY, 0).value()
+                                        ? -2
+                                        : 0)
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "adelinoOlderRescueDiscount", "Rescuing an older vampire from torpor costs -2 blood")));
 
@@ -386,7 +393,7 @@ public final class CryptCardsAtoB {
                         .disciplines("aus pro ANI OBF POT")
                         .combatEffect(VampireWave10AFactories.aeronCombatEffect()));
 
-        // Afifa, The Herald (200018): Gehenna in play -> prey burns 1 pool (VampireLifecycleRules); discard phase without Gehenna -> burn 1 blood on another ready vampire or burn 1 pool
+        // Afifa, The Herald (200018): Gehenna in play -> prey burns 1 pool; discard phase without Gehenna -> burn 1 blood on another ready vampire or burn 1 pool
         add(cards, CardBuilder.create("200018")
                         .name("Afifa, The Herald (G4)")
                         .type("Vampire")
@@ -395,6 +402,7 @@ public final class CryptCardsAtoB {
                         .group(4)
                         .sect(Sect.CAMARILLA)
                         .disciplines("dom")
+                        .trigger(CryptCardPlayedTriggers.afifaGehennaPreyPoolTrigger())
                         .providedGameAction(VampireWave13CFactories.afifaDiscardBurnPool())
                         .providedGameAction(VampireWave13CFactories.afifaDiscardBurnBlood()));
 
@@ -685,10 +693,11 @@ public final class CryptCardsAtoB {
                         .disciplines("obf pre FOR POT TEM")
                         .scarce()
                         .attributeEffect(VampireWave13CFactories.alMuntaquimBleedBonusEffect())
+                        .trigger(CryptCardPlayedTriggers.alMuntaquimGehennaUnlockTrigger())
                         .providedGameAction(VampireWave13CFactories.alMuntaquimBurnCaitiffForBleed())
                         .providedGameAction(VampireWave13CFactories.alMuntaquimGehennaUnlock()));
 
-        // Al-Muntathir (200038): 4+ True Brujah burn & [cel] restriction via VampireSpecialRules
+        // Al-Muntathir (200038): 4+ True Brujah burn; [cel] restriction via VampireSpecialRules
                 add(cards, CardBuilder.create("200038")
                         .name("Al-Muntathir, God's Witness (G5)")
                         .type("Vampire")
@@ -698,7 +707,8 @@ public final class CryptCardsAtoB {
                         .sect(Sect.SABBAT)
                         .disciplines("obf qui AUS FOR PRE TEM")
                         .scarce()
-                        .blackHand());
+                        .blackHand()
+                        .trigger(CryptStateCheckTriggers.alMuntathirClanLimitTrigger()));
 
         add(cards, CardBuilder.create("200039")
                         .name("Alab\u00e1strom (G6)")
@@ -724,7 +734,6 @@ public final class CryptCardsAtoB {
                         .providedGameAction(VampireWave10HFactories.alanAdvEquipFromInvestment())
                         .providedGameAction(VampireWave10HFactories.alanAdvMergedMasterWithdraw()));
 
-        // Alan Sovereign (200040): +1 counter on played investment cards (via VampireSpecialRules)
                 add(cards, CardBuilder.create("200040")
                         .name("Alan Sovereign (G3)")
                         .type("Vampire")
@@ -732,7 +741,8 @@ public final class CryptCardsAtoB {
                         .capacity(6)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("for pre AUS DOM"));
+                        .disciplines("for pre AUS DOM")
+                        .trigger(CryptCardPlayedTriggers.alanSovereignInvestmentTrigger()));
 
         add(cards, CardBuilder.create("200042")
                         .name("Alcoan (G6)")
@@ -1655,7 +1665,6 @@ public final class CryptCardsAtoB {
                         .disciplines("obf PRE SER")
                         .bleed(2));
 
-        // Ankla Hotep (200100): rescuing Ankla from torpor costs -2 blood (via VampireSpecialRules); 1 optional press each combat
                 add(cards, CardBuilder.create("200100")
                         .name("Ankla Hotep (G2)")
                         .type("Vampire")
@@ -1664,6 +1673,7 @@ public final class CryptCardsAtoB {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pro CHI FOR OBF PRE")
+                        .beingRescuedCostDelta(-2)
                         .combatEffect(VampireWave11AFactories.anklaOptionalPressCombatEffect()));
 
         add(cards, CardBuilder.create("200101")
@@ -1772,7 +1782,7 @@ public final class CryptCardsAtoB {
                         .disciplines("aus dom CEL PRE")
                         .trigger(VampireWave8AFactories.ansonExtraMasterActionTrigger()));
 
-        // Antara (200108): Independent; +1 intercept vs Sabbat (VampireActionRules); burns 1 blood after any Gehenna event (VampireLifecycleRules)
+        // Antara (200108): Independent; +1 intercept vs Sabbat (VampireActionRules); burns 1 blood after any Gehenna event
                 add(cards, CardBuilder.create("200108")
                         .name("Antara (G4)")
                         .type("Vampire")
@@ -1781,7 +1791,8 @@ public final class CryptCardsAtoB {
                         .group(4)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus obf pre CEL FOR QUI")
-                        .bloodCursed());
+                        .bloodCursed()
+                        .trigger(CryptCardPlayedTriggers.antaraGehennaBurnBloodTrigger()));
 
         add(cards, CardBuilder.create("200109")
                         .name("Antoine, The Lost (G4)")
@@ -2768,7 +2779,8 @@ public final class CryptCardsAtoB {
                         .group(4)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("qui")
-                        .bloodCursed());
+                        .bloodCursed()
+                        .trigger(CryptCardPlayedTriggers.basirDisciplineMasterBloodTrigger()));
 
         // Batsheva (ADV) (200177): +1 strength vs Malkavian; [MERGED] +1 strength (+ bonus vs Malkavian/Tzimisce)
                 add(cards, CardBuilder.create("200177")

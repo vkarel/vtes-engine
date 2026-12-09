@@ -31,6 +31,9 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.triggers.Trigger;
+import net.vekn.vtes.triggers.TriggerContext;
+import net.vekn.vtes.triggers.TriggerType;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -1581,15 +1584,22 @@ public final class StandardMinionLifecycleActions {
         int cost = DEFAULT_RESCUE_BLOOD_COST;
         if (actor != null) {
             cost += actor.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
-            if (target != null
-                    && hasAttachedCard(actor, ARCHETYPE_SAULOTS_HEALING_TOUCH)
-                    && !hasClan("Tremere").test(game, target)) {
-                cost -= 2;
-            }
-            cost += VampireSpecialRules.rescueCostDelta(game, actor, target);
         }
         if (target != null && (actor == null || !target.id().equals(actor.id()))) {
             cost += target.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value();
+        }
+        if (game != null) {
+            for (View source : game.views().toList()) {
+                if (!source.isInPlay() || source.isContested()) {
+                    continue;
+                }
+                List<CostModifier.RescueCostModifier> modifiers = source.optionalCard()
+                        .map(Card::rescueCostModifiers)
+                        .orElse(List.of());
+                for (CostModifier.RescueCostModifier modifier : modifiers) {
+                    cost += modifier.bloodCostDelta(game, source, actor, target);
+                }
+            }
         }
         return Math.max(0, cost);
     }
@@ -1802,9 +1812,29 @@ public final class StandardMinionLifecycleActions {
      * @return the created {@link ReferendumView}
      */
     public static ReferendumView startBloodHuntReferendum(Game game, View diablerist, UUID callingPlayerId) {
+        return startBloodHuntReferendum(game, diablerist, callingPlayerId, null);
+    }
+
+    /**
+     * Attempts to start a Blood Hunt referendum targeting {@code diablerist} (optionally caused by
+     * diablerizing {@code victim}), firing {@link net.vekn.vtes.triggers.TriggerType#BLOOD_HUNT_START}
+     * triggers so card effects can cancel the Blood Hunt before it starts or attach initial votes
+     * in favor / against or player bonus votes.
+     *
+     * @param game            the current game instance, must not be null
+     * @param diablerist      the vampire targeted by the Blood Hunt, must not be null
+     * @param callingPlayerId the controller of {@code diablerist} who holds initial referendum impulse
+     * @param victim          optional diablerized victim vampire, may be null
+     * @return the started {@link ReferendumView}, or {@code null} if blocked from starting
+     */
+    public static ReferendumView startBloodHuntReferendum(
+            Game game, View diablerist, UUID callingPlayerId, View victim) {
         Objects.requireNonNull(game, "Game is null");
         Objects.requireNonNull(diablerist, "Diablerist is null");
         Objects.requireNonNull(callingPlayerId, "CallingPlayerId is null");
+        if (diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()) {
+            return null;
+        }
         ReferendumView referendum = ReferendumView.builder(game)
                 .referendumDefinitionId(BLOOD_HUNT_REFERENDUM)
                 .callingPlayerId(callingPlayerId)
@@ -1812,6 +1842,24 @@ public final class StandardMinionLifecycleActions {
                 .argument(Attributes.TARGET_MINION, diablerist.id().toString())
                 .build();
         referendum.setBloodHunt(true);
+        TriggerContext bhContext = TriggerContext.bloodHuntStart(
+                referendum.id(), diablerist.id(), victim != null ? victim.id() : null);
+        dispatchImmediateTriggers(game, bhContext);
+        if (victim != null && !victim.isInPlay() && !victim.isContested()) {
+            victim.optionalCard().ifPresent(card -> card.triggers(game)
+                    .filter(def -> def.type() == TriggerType.BLOOD_HUNT_START)
+                    .forEach(def -> {
+                        Trigger synthetic = Trigger.create(
+                                victim.id(), victim.id(), victim.optionalId(Attributes.CONTROLLER).orElse(null), def);
+                        if (def.condition().test(game, synthetic)) {
+                            def.effect().execute(game, synthetic, bhContext);
+                        }
+                    }));
+        }
+        if (referendum.isBloodHuntCanceled()) {
+            game.removeEntity(referendum.id());
+            return null;
+        }
         game.view().set(Attributes.CURRENT_REFERENDUM, referendum.id());
         referendum.set(Attributes.REFERENDUM_STATE, ReferendumState.PRE_POLLING);
         referendum.set(Attributes.IMPULSE_PLAYER, callingPlayerId);
@@ -1839,7 +1887,7 @@ public final class StandardMinionLifecycleActions {
                                             .map(p -> p.hand().stream().anyMatch(
                                                     c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null))))
                                             .orElse(false);
-                            if (VampireSpecialRules.bloodHuntSendsToTorporInsteadOfBurn(game, diablerist)) {
+                            if (diablerist.booleanValue(Attributes.BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN, false).value()) {
                                 game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
                                         diablerist.id(), Region.TORPOR,
                                         net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
@@ -1901,15 +1949,9 @@ public final class StandardMinionLifecycleActions {
                 victim.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
         executeDiablerieCore(game, diablerist, victim, false);
         UUID diableristCtrlId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
-        boolean hasArchon = diablerist.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isContested()
-                        && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
-        if (!hasArchon
-                && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
-                && diablerist.isInPlay()
-                && diableristCtrlId != null) {
+        if (diablerist.isInPlay() && diableristCtrlId != null) {
             combat.set(Attributes.AMARANTH_BLOOD_HUNT_DIABLERIST, diablerist.id());
+            combat.set(Attributes.AMARANTH_BLOOD_HUNT_VICTIM, victim.id());
         }
     }
 
@@ -1972,7 +2014,8 @@ public final class StandardMinionLifecycleActions {
         }
         UUID victimPrevCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
         int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
-        VampireSpecialRules.onDiablerieCompleted(game, diablerist, victim, victimCapacity);
+        dispatchImmediateTriggers(
+                game, TriggerContext.diablerieCompleted(diablerist.id(), victim.id(), victimCapacity));
         game.view().currentAction().ifPresent(activeAction -> {
             activeAction.set(Attributes.BURNED_MINION_ID, victim.id());
             if (victimPrevCtrlId != null) {
@@ -2005,21 +2048,18 @@ public final class StandardMinionLifecycleActions {
                 ctrlPlayer.reconcile();
             }
         }
-        if (startBloodHuntNow) {
-            boolean harlanNoBloodHunt = VampireSpecialRules.forbidsBloodHuntOnVictim(game, diablerist, victim);
-            boolean hasArchon = diablerist.attachedViews().stream()
-                    .anyMatch(att -> att.isInPlay()
-                            && !att.isContested()
-                            && "100084".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
-            if (!harlanNoBloodHunt
-                    && !hasArchon
-                    && !diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()
-                    && diablerist.isInPlay()
-                    && diableristCtrlId != null) {
-                startBloodHuntReferendum(game, diablerist, diableristCtrlId);
-            }
+        if (startBloodHuntNow && diablerist.isInPlay() && diableristCtrlId != null) {
+            startBloodHuntReferendum(game, diablerist, diableristCtrlId, victim);
         }
         openRedListTrophySearchIfApplicable(game, diablerist, victim);
+    }
+
+    private static void dispatchImmediateTriggers(Game game, TriggerContext context) {
+        for (Trigger trigger : game.view().matchingTriggers(context)) {
+            game.view().trigger(trigger.id())
+                    .filter(t -> t.definition().condition().test(game, t))
+                    .ifPresent(t -> t.definition().effect().execute(game, t, context));
+        }
     }
 
     private static void resolveDiablerieAction(Game game, ActionView action) {

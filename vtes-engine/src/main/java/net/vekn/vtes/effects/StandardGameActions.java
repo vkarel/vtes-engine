@@ -1215,9 +1215,15 @@ public final class StandardGameActions {
         return StandardMinionLifecycleActions.handleBlockedSelfRescue(game, action, blocker);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#startBloodHuntReferendum}. */
+    /** Delegates to {@link StandardMinionLifecycleActions#startBloodHuntReferendum(Game, View, UUID)}. */
     public static ReferendumView startBloodHuntReferendum(Game game, View diablerist, UUID callingPlayerId) {
         return StandardMinionLifecycleActions.startBloodHuntReferendum(game, diablerist, callingPlayerId);
+    }
+
+    /** Delegates to {@link StandardMinionLifecycleActions#startBloodHuntReferendum(Game, View, UUID, View)}. */
+    public static ReferendumView startBloodHuntReferendum(
+            Game game, View diablerist, UUID callingPlayerId, View victim) {
+        return StandardMinionLifecycleActions.startBloodHuntReferendum(game, diablerist, callingPlayerId, victim);
     }
 
     /** Delegates to {@link StandardMinionLifecycleActions#bloodHuntReferendumDefinition}. */

@@ -1186,7 +1186,7 @@ public final class CryptCardsCtoF {
                         .disciplines("ani for pre SPI")
                         .sterile());
 
-        // Cyscek (200307): ready after Gehenna event -> gain Edge + caster burns 1 pool (via VampireLifecycleRules)
+        // Cyscek (200307): ready after Gehenna event -> gain Edge + caster burns 1 pool
                 add(cards, CardBuilder.create("200307")
                         .name("Cyscek (G4)")
                         .type("Vampire")
@@ -1195,7 +1195,8 @@ public final class CryptCardsCtoF {
                         .group(4)
                         .sect(Sect.SABBAT)
                         .disciplines("dem ANI AUS OBF VIC")
-                        .stealth(1));
+                        .stealth(1)
+                        .trigger(CryptCardPlayedTriggers.cyscekGehennaEdgeTrigger()));
 
         add(cards, CardBuilder.create("201729")
                         .name("Dafina Hanganu (G6)")
@@ -1231,7 +1232,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.CAMARILLA)
                         .disciplines("obf PRO"));
 
-        // Damaskenos, Herald of Leandro (200310): Prince of Cairo / Malkavian Justicar Ministry blood burn (VampireLifecycleRules)
+        // Damaskenos, Herald of Leandro (200310): Prince of Cairo / Malkavian Justicar Ministry blood burn
                 add(cards, CardBuilder.create("200310")
                         .name("Damaskenos, Herald of Leandro (G2)")
                         .type("Vampire")
@@ -1239,7 +1240,8 @@ public final class CryptCardsCtoF {
                         .capacity(6)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus cel pot DOM"));
+                        .disciplines("aus cel pot DOM")
+                        .trigger(CryptStateCheckTriggers.damaskenosTitleBurnMinistryTrigger()));
 
         add(cards, CardBuilder.create("200311")
                         .name("Dame Hollerton (G4)")
@@ -2234,7 +2236,7 @@ public final class CryptCardsCtoF {
                         .disciplines("pot DOM NEC")
                         .costModifier(VampireWave8CFactories.oliverGenetDiscount()));
 
-        // Dr. Solomon Grey (200383): burn 1 pool on entering play via VampireSpecialRules
+        // Dr. Solomon Grey (200383): burn 1 pool on entering play
                 add(cards, CardBuilder.create("200383")
                         .name("Dr. Solomon Grey (G5)")
                         .type("Vampire")
@@ -2242,7 +2244,8 @@ public final class CryptCardsCtoF {
                         .capacity(2)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("dom pre"));
+                        .disciplines("dom pre")
+                        .trigger(CryptStateCheckTriggers.solomonGreyEnterPlayPoolTrigger()));
 
         add(cards, CardBuilder.create("201546")
                         .name("Dr. Stephen Norton (G6)")
@@ -3696,7 +3699,6 @@ public final class CryptCardsCtoF {
                         .sect(Sect.SABBAT)
                         .disciplines("aus for PRO THA"));
 
-        // Frondator (200485): rescuing a vampire from torpor costs 1 fewer blood (via VampireLifecycleRules)
                 add(cards, CardBuilder.create("200485")
                         .name("Frondator (G4)")
                         .type("Vampire")
@@ -3705,7 +3707,8 @@ public final class CryptCardsCtoF {
                         .group(4)
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
-                        .disciplines("dom tha AUS"));
+                        .disciplines("dom tha AUS")
+                        .rescueOtherCostDelta(-1));
 
         add(cards, CardBuilder.create("200486")
                         .name("Fustuk (G5)")

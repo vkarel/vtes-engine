@@ -207,9 +207,10 @@ class VampireWave12BTest {
         assertThat(aliceGangrel.blood()).isEqualTo(3);
 
         // Blood Hunt prohibitions: Muaziz, Samat, and Theo (with Prince)
-        assertThat(VampireSpecialRules.forbidsBloodHuntOnVictim(t.game(), muaziz, bobNos)).isTrue();
-        assertThat(VampireSpecialRules.forbidsBloodHuntOnVictim(t.game(), samat, bobNos)).isTrue();
-        assertThat(VampireSpecialRules.forbidsBloodHuntOnVictim(t.game(), theo, bobNos)).isTrue(); // Queen Anne (Prince) ready
+        assertThat(StandardGameActions.startBloodHuntReferendum(t.game(), muaziz, t.alice().id(), bobNos)).isNull();
+        assertThat(StandardGameActions.startBloodHuntReferendum(t.game(), samat, t.alice().id(), bobNos)).isNull();
+        assertThat(StandardGameActions.startBloodHuntReferendum(t.game(), theo, t.alice().id(), bobNos)).isNull(); // Queen Anne (Prince) ready
+        assertThat(t.game().view().currentReferendum()).isEmpty();
 
         // Conditional bleeds
         t.enterMinionPhase(t.alice());

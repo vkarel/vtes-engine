@@ -268,7 +268,7 @@ public final class CryptCardsNtoR {
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel THA"));
 
-        // Nedal, The Careless (201040): combat cards Nedal plays are not replaced until controller's next unlock phase (via VampireSpecialRules)
+        // Nedal, The Careless (201040): combat cards Nedal plays are not replaced until controller's next unlock phase
                 add(cards, CardBuilder.create("201040")
                         .name("Nedal, The Careless (G3)")
                         .type("Vampire")
@@ -276,7 +276,8 @@ public final class CryptCardsNtoR {
                         .capacity(1)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("cel nec"));
+                        .disciplines("cel nec")
+                        .trigger(CryptCardPlayedTriggers.nedalCombatCardDelayTrigger()));
 
         add(cards, CardBuilder.create("201041")
                         .name("Neel Ramanathan (G4)")
@@ -439,6 +440,7 @@ public final class CryptCardsNtoR {
                         .sect(Sect.SABBAT)
                         .disciplines("san")
                         .sterile()
+                        .trigger(CryptStateCheckTriggers.newBloodEnterPlayCircleTrigger())
                         .providedGameAction(VampireWave13DFactories.newBloodChooseCircle()));
 
         add(cards, CardBuilder.create("201053")
@@ -803,7 +805,7 @@ public final class CryptCardsNtoR {
                                             game.view().optionalInteger(Attributes.ROUND, 0));
                                 }))));
 
-        // Obaluaye (201070): +1 hunt stealth & 4+ Salubri burn via VampireSpecialRules
+        // Obaluaye (201070): +1 hunt stealth (via VampireSpecialRules) & 4+ Salubri burn
                 add(cards, CardBuilder.create("201070")
                         .name("Obaluaye (G5)")
                         .type("Vampire")
@@ -812,7 +814,8 @@ public final class CryptCardsNtoR {
                         .group(5)
                         .sect(Sect.LAIBON)
                         .disciplines("abo aus obe FOR")
-                        .scarce());
+                        .scarce()
+                        .trigger(CryptStateCheckTriggers.obaluayeClanLimitTrigger()));
 
         add(cards, CardBuilder.create("201071")
                         .name("Obsidian (G2)")
@@ -1200,7 +1203,7 @@ public final class CryptCardsNtoR {
                         .sect(Sect.LAIBON)
                         .disciplines("cel pre"));
 
-        // Paolo Sardenzo (201092): +1 blood on wraith entering play & Giovanni +1 intercept via VampireSpecialRules
+        // Paolo Sardenzo (201092): +1 blood on wraith entering play; Giovanni +1 intercept via VampireSpecialRules
                 add(cards, CardBuilder.create("201092")
                         .name("Paolo Sardenzo (G5)")
                         .type("Vampire")
@@ -1208,7 +1211,8 @@ public final class CryptCardsNtoR {
                         .capacity(7)
                         .group(5)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("dom pro NEC POT THA"));
+                        .disciplines("dom pro NEC POT THA")
+                        .trigger(CryptStateCheckTriggers.paoloSardenzoWraithBloodTrigger()));
 
         add(cards, CardBuilder.create("201093")
                         .name("Papa Legba (G5)")
@@ -1248,7 +1252,7 @@ public final class CryptCardsNtoR {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("AUS DOM FOR OBL"));
 
-        // Parmenides (201095): on entering play, predator takes control until owner's next unlock phase (VampireLifecycleRules)
+        // Parmenides (201095): on entering play, predator takes control until owner's next unlock phase
                 add(cards, CardBuilder.create("201095")
                         .name("Parmenides (G2)")
                         .type("Vampire")
@@ -1259,6 +1263,7 @@ public final class CryptCardsNtoR {
                         .disciplines("qui CEL")
                         .bloodCursed()
                         .strength(2)
+                        .trigger(CryptStateCheckTriggers.parmenidesEnterPlayControlTrigger())
                         .trigger(parmenidesReturnControlTrigger()));
 
         add(cards, CardBuilder.create("201096")
@@ -1677,6 +1682,7 @@ public final class CryptCardsNtoR {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for CHI OBF PRE SER")
                         .stealth(1)
+                        .trigger(CryptStateCheckTriggers.porphyrionEnterPlayTrigger())
                         .providedGameAction(VampireWave13FFactories.porphyrionSearchTreaty()));
 
         add(cards, CardBuilder.create("201130")
@@ -1978,6 +1984,7 @@ public final class CryptCardsNtoR {
                         .city("Cleveland")
                         .disciplines("ani AUS DEM OBF PRO")
                         .bleed(2)
+                        .trigger(CryptCardPlayedTriggers.rachelDiscardPhaseTrackTrigger())
                         .providedGameAction(VampireWave10IFactories.rachelShuffleDiscarded()));
 
         // Radeyah (201149): D action enter combat with any Ministry controlled by another Methuselah

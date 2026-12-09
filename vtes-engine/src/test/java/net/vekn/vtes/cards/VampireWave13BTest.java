@@ -2,6 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeCandidate;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave13BFactories;
@@ -104,7 +105,7 @@ class VampireWave13BTest {
         assertThat(alice.masterActions()).isEqualTo(2);
 
         // Frondator (200485): rescuing a vampire from torpor costs 1 fewer blood
-        assertThat(VampireSpecialRules.rescueCostDelta(t.game(), frondator, bobVentrue)).isEqualTo(-1);
+        assertThat(StandardGameActions.effectiveRescueCost(t.game(), frondator, bobVentrue)).isEqualTo(1);
 
         // Cyscek (200307): ready after any Methuselah plays a Gehenna event -> Alice gains Edge & Bob burns 1 pool
         t.enterDiscardPhase(bob);

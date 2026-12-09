@@ -168,4 +168,25 @@ public interface CostModifier {
          */
         int extraBloodCost(Game game, View source, View contestingVampire);
     }
+
+    /**
+     * Functional interface for in-play cards (vampires, attachments, masters, locations, events)
+     * that modify the blood cost paid when {@code actor} rescues {@code target} from torpor
+     * (including self-rescue when {@code actor.id().equals(target.id())}).
+     */
+    @FunctionalInterface
+    interface RescueCostModifier {
+
+        /**
+         * Returns the signed blood cost delta (negative for a discount, positive for a surcharge)
+         * contributed by {@code source} when {@code actor} rescues {@code target} from torpor.
+         *
+         * @param game   current game instance
+         * @param source the in-play uncontested entity providing this modifier
+         * @param actor  the rescuing vampire view, may be null
+         * @param target the rescued vampire view in torpor, may be null
+         * @return signed blood cost delta
+         */
+        int bloodCostDelta(Game game, View source, View actor, View target);
+    }
 }

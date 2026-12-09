@@ -35,7 +35,6 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.messages.ChooseGameAction;
@@ -209,7 +208,7 @@ public class GameEventHandler {
             }
         }
         enforceSectTitleConsistency(game);
-        net.vekn.vtes.effects.VampireSpecialRules.onCheckGameState(game);
+        dispatchTriggersNow(game, TriggerContext.of(TriggerType.STATE_CHECK, null));
         game.view().currentAction().ifPresent(ActionView::validateActiveParticipants);
         List<View> zeroCounterCards = game.views()
                 .filter(v -> v.type() == EntityType.CARD)
@@ -831,7 +830,7 @@ public class GameEventHandler {
                                         .collect(java.util.stream.Collectors.toSet())
                                 : null;
                 actionView.definition().evaluate(game, actionView);
-                net.vekn.vtes.effects.VampireSpecialRules.onGameActionEvaluated(game, actionView, controllerView);
+                dispatchPostEvaluationTriggers(game, actionView, controllerView);
                 if (drawRole != DrawActionRole.NONE && controllerView instanceof PlayerView drawnPlayer) {
                     boolean declined = actionView.optionalBoolean(Attributes.DRAW_REPLACEMENT_DECLINED, false);
                     if (!declined) {
@@ -1037,6 +1036,43 @@ public class GameEventHandler {
                 && drawRole == DrawActionRole.NONE) {
             enqueueCheckGameState(game);
         }
+    }
+
+    private static void dispatchPostEvaluationTriggers(
+            Game game, GameActionView actionView, View controllerView) {
+        String actionId = actionView.definition().id();
+        UUID actingPlayerId = controllerView != null ? controllerView.id() : null;
+        if (StandardGameActions.DISCARD_CARD.equals(actionId)) {
+            actionView.optionalId(Attributes.TARGET_CARD)
+                    .ifPresent(discardedId -> dispatchTriggersNow(
+                            game, TriggerContext.cardDiscarded(discardedId, actingPlayerId)));
+        } else if (StandardGameActions.INFLUENCE_OUT.equals(actionId)) {
+            actionView.subject()
+                    .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .ifPresent(entered -> dispatchTriggersNow(
+                            game, TriggerContext.of(TriggerType.CARD_ENTER_PLAY, entered.id())));
+        }
+        actionView.provider().ifPresent(provider -> provider.optionalCard().ifPresent(playedCard -> {
+            UUID targetMinionId = null;
+            String rawTargetMinion = actionView.optionalString(Attributes.TARGET_MINION).orElse(null);
+            if (rawTargetMinion != null && !rawTargetMinion.isBlank() && !rawTargetMinion.contains(",")) {
+                try {
+                    targetMinionId = UUID.fromString(rawTargetMinion.trim());
+                } catch (IllegalArgumentException ignored) {
+                    // Multi-target or non-UUID targetMinion value
+                }
+            }
+            dispatchTriggersNow(
+                    game,
+                    TriggerContext.cardPlayed(
+                            provider.id(),
+                            playedCard.id(),
+                            actingPlayerId,
+                            actionView.subject().map(View::id).orElse(null),
+                            targetMinionId,
+                            actionId,
+                            actionView.definition().type()));
+        }));
     }
 
     private static void applyCombatReplacementExtraDraws(Game game, PlayerView player) {
@@ -1397,7 +1433,9 @@ public class GameEventHandler {
                 });
         UUID endingPlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
         game.view().nextTurn();
-        net.vekn.vtes.effects.VampireSpecialRules.onEndOfTurn(game, endingPlayerId);
+        if (endingPlayerId != null) {
+            dispatchTriggersNow(game, TriggerContext.of(TriggerType.TURN_END, endingPlayerId));
+        }
     }
 
     /**
@@ -2223,6 +2261,8 @@ public class GameEventHandler {
         boolean formOfMistContinuePending = combat.optionalBoolean(Attributes.FORM_OF_MIST_CONTINUE_PENDING, false);
         UUID amaranthBloodHuntDiableristId = combat.optionalId(Attributes.AMARANTH_BLOOD_HUNT_DIABLERIST)
                 .orElse(null);
+        UUID amaranthBloodHuntVictimId = combat.optionalId(Attributes.AMARANTH_BLOOD_HUNT_VICTIM)
+                .orElse(null);
         UUID actingMinionId = combat.actingMinionId();
         UUID defendingMinionId = combat.defendingMinionId();
         boolean marielPostCombatDamage = combat.optionalBoolean(Attributes.MARIEL_DAMAGE_AFTER_COMBAT, false);
@@ -2317,7 +2357,7 @@ public class GameEventHandler {
                 net.vekn.vtes.effects.VampireSpecialRules.applyAriannePostCombatDamage(
                         game, ariannePostCombatTarget);
             }
-            startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId);
+            startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId, amaranthBloodHuntVictimId);
             enqueueCheckGameState(game);
             context.leave();
             return;
@@ -2446,13 +2486,13 @@ public class GameEventHandler {
         }
         StandardGameActions.launchQueuedCombatIfPresent(game);
         releaseDelayedActionReplacements(game);
-        startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId);
+        startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId, amaranthBloodHuntVictimId);
         maybeOpenPendingDiscardDown(game);
         enqueueCheckGameState(game);
         context.leave();
     }
 
-    private static void startDeferredAmaranthBloodHuntIfNeeded(Game game, UUID diableristId) {
+    private static void startDeferredAmaranthBloodHuntIfNeeded(Game game, UUID diableristId, UUID victimId) {
         if (game == null || diableristId == null || !game.hasView(diableristId)) {
             return;
         }
@@ -2461,9 +2501,10 @@ public class GameEventHandler {
             return;
         }
         View diablerist = game.getView(diableristId);
+        View victim = victimId != null && game.hasView(victimId) ? game.getView(victimId) : null;
         UUID controllerId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
         if (controllerId != null && diablerist.isInPlay() && !diablerist.isContested()) {
-            StandardGameActions.startBloodHuntReferendum(game, diablerist, controllerId);
+            StandardGameActions.startBloodHuntReferendum(game, diablerist, controllerId, victim);
         }
     }
 

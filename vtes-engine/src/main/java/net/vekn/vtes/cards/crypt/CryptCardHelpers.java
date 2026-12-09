@@ -1091,4 +1091,52 @@ public final class CryptCardHelpers {
                             }
                         }));
     }
+
+    static TriggerDefinitionBuilder hagarStoneTurnEndReleaseTrigger() {
+        return TriggerDefinitionBuilder.create("200560:turn_end_release_delayed")
+                .name("Hagar Stone: Release Delayed Replacements at End of Turn")
+                .onTurnEnd()
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game).ifPresent(hagar -> {
+                    UUID endingPlayerId = context.subjectId();
+                    if (endingPlayerId == null) {
+                        return;
+                    }
+                    boolean hadFlag = hagar.optionalBoolean(VampireWave9FFactories.HAGAR_DELAYED_DRAW, false);
+                    if (hadFlag) {
+                        hagar.set(VampireWave9FFactories.HAGAR_DELAYED_DRAW, (String) null);
+                    }
+                    PlayerView endingPlayer = game.view().player(endingPlayerId);
+                    int released = endingPlayer != null ? endingPlayer.releaseDelayedHagarReplacements() : 0;
+                    if (hadFlag || released > 0) {
+                        net.vekn.vtes.events.GameEventHandler.enqueueDrawToHandSize(game, endingPlayerId);
+                    }
+                }));
+    }
+
+    static TriggerDefinitionBuilder hagarStoneLeaveReadyReleaseTrigger() {
+        return TriggerDefinitionBuilder.create("200560:leave_ready_release_delayed")
+                .name("Hagar Stone: Release Delayed Replacements When Leaving Ready")
+                .onMinionLeaveReady()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(true)
+                .effect((game, trigger, context) -> trigger.source(game).ifPresent(hagar -> {
+                    boolean hadFlag = hagar.optionalBoolean(VampireWave9FFactories.HAGAR_DELAYED_DRAW, false);
+                    if (hadFlag) {
+                        hagar.set(VampireWave9FFactories.HAGAR_DELAYED_DRAW, (String) null);
+                    }
+                    UUID ctrlId = context.previousControllerId()
+                            .or(() -> hagar.optionalId(Attributes.CONTROLLER))
+                            .orElse(null);
+                    if (ctrlId == null) {
+                        return;
+                    }
+                    PlayerView ctrl = game.view().player(ctrlId);
+                    int released = ctrl != null ? ctrl.releaseDelayedHagarReplacements() : 0;
+                    if (hadFlag || released > 0) {
+                        net.vekn.vtes.events.GameEventHandler.enqueueDrawToHandSize(game, ctrlId);
+                    }
+                }));
+    }
 }

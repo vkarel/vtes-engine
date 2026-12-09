@@ -94,6 +94,16 @@ public interface TriggerDefinition {
     }
 
     /**
+     * Registration scope determining which region and contest states register this trigger.
+     * Defaults to {@link TriggerRegistrationScope#UNCONTESTED_IN_PLAY}.
+     *
+     * @return trigger registration scope
+     */
+    default TriggerRegistrationScope registrationScope() {
+        return TriggerRegistrationScope.UNCONTESTED_IN_PLAY;
+    }
+
+    /**
      * Execution priority stage relative to built-in engine triggers firing at the same context.
      *
      * @return trigger priority stage (defaults to {@link TriggerPriority#AFTER_STANDARD})

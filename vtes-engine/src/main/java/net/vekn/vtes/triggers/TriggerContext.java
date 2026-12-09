@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.enums.DrawCause;
+import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 
@@ -55,6 +56,20 @@ public record TriggerContext(
     public static final String META_PLAYING_MINION_ID = "playingMinionId";
     /** Metadata key storing the KRCG card definition ID of the card being replaced, if any. */
     public static final String META_SOURCE_CARD_DEF_ID = "sourceCardDefId";
+    /** Metadata key storing the acting/controlling Methuselah UUID for a played or discarded card. */
+    public static final String META_ACTING_PLAYER = "actingPlayerId";
+    /** Metadata key storing the optional {@code TARGET_MINION} UUID targeted by a played card. */
+    public static final String META_TARGET_MINION_ID = "targetMinionId";
+    /** Metadata key storing the {@code GameActionDefinition} identifier of a played card action. */
+    public static final String META_ACTION_ID = "actionId";
+    /** Metadata key storing the {@link GameActionType} name of a played card action. */
+    public static final String META_GAME_ACTION_TYPE = "gameActionType";
+    /** Metadata key storing the diablerist minion UUID for diablerie / Blood Hunt triggers. */
+    public static final String META_DIABLERIST_ID = "diableristId";
+    /** Metadata key storing the diablerized victim vampire UUID for diablerie / Blood Hunt triggers. */
+    public static final String META_VICTIM_ID = "victimId";
+    /** Metadata key storing the evaluated capacity of a diablerized victim vampire. */
+    public static final String META_VICTIM_CAPACITY = "victimCapacity";
 
     /**
      * Validates mandatory trigger context fields and copies metadata immutably.
@@ -192,6 +207,105 @@ public record TriggerContext(
             meta.put(META_SOURCE_CARD_DEF_ID, ctx.sourceCardDefId());
         }
         return new TriggerContext(TriggerType.CARD_PUT_IN_HAND, null, cardId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#CARD_PLAYED} context after a card-backed game action evaluates.
+     *
+     * @param playedCardEntityId entity UUID of the played card, must not be null
+     * @param playedCardDefId    KRCG card definition ID of the played card, may be null
+     * @param actingPlayerId     UUID of the controlling Methuselah, may be null
+     * @param playingMinionId    optional UUID of the subject minion playing the card
+     * @param targetMinionId     optional UUID of the minion targeted by the card
+     * @param actionId           evaluated game action definition ID, may be null
+     * @param actionType         evaluated {@link GameActionType}, may be null
+     * @return immutable card-played {@link TriggerContext}
+     */
+    public static TriggerContext cardPlayed(
+            UUID playedCardEntityId,
+            String playedCardDefId,
+            UUID actingPlayerId,
+            UUID playingMinionId,
+            UUID targetMinionId,
+            String actionId,
+            GameActionType actionType) {
+        Objects.requireNonNull(playedCardEntityId, "Played card entity ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        if (playedCardDefId != null && !playedCardDefId.isBlank()) {
+            meta.put(META_SOURCE_CARD_DEF_ID, playedCardDefId);
+        }
+        if (actingPlayerId != null) {
+            meta.put(META_ACTING_PLAYER, actingPlayerId.toString());
+        }
+        if (playingMinionId != null) {
+            meta.put(META_PLAYING_MINION_ID, playingMinionId.toString());
+        }
+        if (targetMinionId != null) {
+            meta.put(META_TARGET_MINION_ID, targetMinionId.toString());
+        }
+        if (actionId != null && !actionId.isBlank()) {
+            meta.put(META_ACTION_ID, actionId);
+        }
+        if (actionType != null) {
+            meta.put(META_GAME_ACTION_TYPE, actionType.name());
+        }
+        return new TriggerContext(TriggerType.CARD_PLAYED, null, playedCardEntityId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#CARD_DISCARDED} context after {@code DISCARD_CARD} evaluates.
+     *
+     * @param discardedCardId entity UUID of the discarded card, must not be null
+     * @param actingPlayerId  UUID of the Methuselah who discarded the card, may be null
+     * @return immutable card-discarded {@link TriggerContext}
+     */
+    public static TriggerContext cardDiscarded(UUID discardedCardId, UUID actingPlayerId) {
+        Objects.requireNonNull(discardedCardId, "Discarded card ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        if (actingPlayerId != null) {
+            meta.put(META_ACTING_PLAYER, actingPlayerId.toString());
+        }
+        return new TriggerContext(TriggerType.CARD_DISCARDED, null, discardedCardId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#BLOOD_HUNT_START} context when a Blood Hunt referendum is about
+     * to start on {@code diableristId}.
+     *
+     * @param referendumId entity UUID of the candidate Blood Hunt {@code ReferendumView}, must not be null
+     * @param diableristId entity UUID of the vampire targeted by the Blood Hunt, must not be null
+     * @param victimId     optional entity UUID of the diablerized victim vampire, may be null
+     * @return immutable blood-hunt-start {@link TriggerContext}
+     */
+    public static TriggerContext bloodHuntStart(UUID referendumId, UUID diableristId, UUID victimId) {
+        Objects.requireNonNull(referendumId, "Referendum ID is null");
+        Objects.requireNonNull(diableristId, "Diablerist ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_DIABLERIST_ID, diableristId.toString());
+        if (victimId != null) {
+            meta.put(META_VICTIM_ID, victimId.toString());
+        }
+        return new TriggerContext(TriggerType.BLOOD_HUNT_START, null, referendumId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#DIABLERIE_COMPLETED} context when {@code diableristId} finishes
+     * diablerizing {@code victimId} (before the victim burns and before any Blood Hunt starts).
+     *
+     * @param diableristId   entity UUID of the diablerist vampire (also the trigger subject), must not be null
+     * @param victimId       optional entity UUID of the diablerized victim vampire, may be null
+     * @param victimCapacity evaluated capacity of the victim at the moment of diablerie
+     * @return immutable diablerie-completed {@link TriggerContext}
+     */
+    public static TriggerContext diablerieCompleted(UUID diableristId, UUID victimId, int victimCapacity) {
+        Objects.requireNonNull(diableristId, "Diablerist ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_DIABLERIST_ID, diableristId.toString());
+        if (victimId != null) {
+            meta.put(META_VICTIM_ID, victimId.toString());
+        }
+        meta.put(META_VICTIM_CAPACITY, Integer.toString(victimCapacity));
+        return new TriggerContext(TriggerType.DIABLERIE_COMPLETED, null, diableristId, meta);
     }
 
     /**
@@ -339,9 +453,9 @@ public record TriggerContext(
     }
 
     /**
-     * Returns the optional KRCG card definition ID of the replaced card, if any.
+     * Returns the optional KRCG card definition ID of the replaced or played card, if any.
      *
-     * @return optional replaced card definition ID
+     * @return optional card definition ID
      */
     public Optional<String> sourceCardDefId() {
         String raw = metadata.get(META_SOURCE_CARD_DEF_ID);
@@ -349,6 +463,82 @@ public record TriggerContext(
             return Optional.empty();
         }
         return Optional.of(raw);
+    }
+
+    /**
+     * Returns the optional acting/controlling Methuselah UUID for a played or discarded card.
+     *
+     * @return optional acting player UUID
+     */
+    public Optional<UUID> actingPlayerId() {
+        return parseUuid(metadata.get(META_ACTING_PLAYER));
+    }
+
+    /**
+     * Returns the optional {@code TARGET_MINION} UUID recorded for a played card action.
+     *
+     * @return optional target minion UUID
+     */
+    public Optional<UUID> targetMinionId() {
+        return parseUuid(metadata.get(META_TARGET_MINION_ID));
+    }
+
+    /**
+     * Returns the optional {@code GameActionDefinition} ID recorded for a played card action.
+     *
+     * @return optional action definition ID
+     */
+    public Optional<String> actionId() {
+        String raw = metadata.get(META_ACTION_ID);
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(raw);
+    }
+
+    /**
+     * Returns the optional {@link GameActionType} recorded for a played card action.
+     *
+     * @return optional game action type
+     */
+    public Optional<GameActionType> gameActionType() {
+        String raw = metadata.get(META_GAME_ACTION_TYPE);
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(GameActionType.valueOf(raw));
+    }
+
+    /**
+     * Returns the optional diablerist minion UUID recorded for a diablerie or Blood Hunt event.
+     *
+     * @return optional diablerist UUID
+     */
+    public Optional<UUID> diableristId() {
+        return parseUuid(metadata.get(META_DIABLERIST_ID));
+    }
+
+    /**
+     * Returns the optional diablerized victim UUID recorded for a diablerie or Blood Hunt event.
+     *
+     * @return optional victim UUID
+     */
+    public Optional<UUID> victimId() {
+        return parseUuid(metadata.get(META_VICTIM_ID));
+    }
+
+    /**
+     * Returns the evaluated capacity of the diablerized victim recorded for a
+     * {@link TriggerType#DIABLERIE_COMPLETED} event, or {@code 0} when absent.
+     *
+     * @return victim capacity
+     */
+    public int victimCapacity() {
+        String raw = metadata.get(META_VICTIM_CAPACITY);
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        return Integer.parseInt(raw);
     }
 
     private static Optional<UUID> parseUuid(String raw) {

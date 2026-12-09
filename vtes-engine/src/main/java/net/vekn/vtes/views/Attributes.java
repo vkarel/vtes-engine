@@ -331,6 +331,8 @@ public interface Attributes {
     String ROUNDS_WITHOUT_CARD_PLAYED = "roundsWithoutCardPlayed";
     /** Attribute key on {@code CombatView} storing a diablerist UUID awaiting a post-combat Blood Hunt referendum from {@code Amaranth}. */
     String AMARANTH_BLOOD_HUNT_DIABLERIST = "amaranthBloodHuntDiablerist";
+    /** Optional victim UUID stored on {@code CombatView} for a deferred Amaranth Blood Hunt. */
+    String AMARANTH_BLOOD_HUNT_VICTIM = "amaranthBloodHuntVictim";
     /** Evaluated integer attribute ({@code > 0}) indicating a minion does not unlock as normal during its next unlock phase after a successful hunt (e.g. {@code Eddie Gaines}). */
     String SKIP_UNLOCK_AFTER_HUNT = "skipUnlockAfterHunt";
     /** Attribute key on a minion indicating it skips normal unlocking during its controller's next unlock phase. */
@@ -877,6 +879,14 @@ public interface Attributes {
     String HAND_MELEE_DAMAGE_DEALT_BY_DEFENDING = "handMeleeDamageDealtByDefending";
     /** Boolean flag on a Blood Hunt {@code ReferendumView} when its passed burn is deferred to {@code POST_REFERENDUM} for {@code Lay Low}. */
     String BLOOD_HUNT_BURN_PENDING = "bloodHuntBurnPending";
+    /** Boolean flag set on a Blood Hunt {@code ReferendumView} by a {@code BLOOD_HUNT_START} trigger to block the Blood Hunt from starting. */
+    String BLOOD_HUNT_CANCELED = "bloodHuntCanceled";
+    /** Boolean attribute on a vampire card indicating a passed Blood Hunt sends it to torpor instead of burning it (e.g., {@code Genina, The Red Poet}). */
+    String BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN = "bloodHuntTorporInsteadOfBurn";
+    /** Integer count of initial votes in favor attached to a {@code ReferendumView} when it starts (e.g., {@code Styles Margs}). */
+    String INITIAL_VOTES_FOR = "initialVotesFor";
+    /** Integer count of initial votes against attached to a {@code ReferendumView} when it starts. */
+    String INITIAL_VOTES_AGAINST = "initialVotesAgainst";
     /** Integer count of extra bleed actions granted to a minion this turn (e.g., {@code Taking the Skin: Minion}). */
     String EXTRA_BLEED_ACTIONS_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("extraBleedActionsThisTurn");
     /** Optional Methuselah UUID on an attached {@code Draught of the Soul [AUS][QUI]} marking the burned vampire's controller. */

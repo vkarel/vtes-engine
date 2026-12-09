@@ -1541,7 +1541,8 @@ public final class CryptCardsKtoM {
                         .disciplines("cel dom AUS OBF PRE")
                         .bleed(3)
                         .providedGameAction(VampireWave12DFactories.leandroUnlockChoice())
-                        .trigger(leandroOtherUnlockChoiceTrigger()));
+                        .trigger(leandroOtherUnlockChoiceTrigger())
+                        .trigger(CryptStateCheckTriggers.leandroLoseTransfersTrigger()));
 
         add(cards, CardBuilder.create("200827")
                         .name("Lectora (G4)")
@@ -1586,7 +1587,7 @@ public final class CryptCardsKtoM {
                         .blackHand()
                         .attributeEffect(Attributes.INFLUENCE_BONUS_TRANSFERS, 1));
 
-        // Lena Rowe (200830): cannot receive any title (VampireLifecycleRules)
+        // Lena Rowe (200830): cannot receive any title
                 add(cards, CardBuilder.create("200830")
                         .name("Lena Rowe (G2)")
                         .type("Vampire")
@@ -1594,7 +1595,8 @@ public final class CryptCardsKtoM {
                         .capacity(3)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("aus obf pre"));
+                        .disciplines("aus obf pre")
+                        .trigger(CryptStateCheckTriggers.lenaRoweNoTitleTrigger()));
 
         add(cards, CardBuilder.create("201721")
                         .name("Lenelle, Mambo of Birmingham (G6)")
@@ -1815,7 +1817,8 @@ public final class CryptCardsKtoM {
                         .capacity(5)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("for thn OBF"));
+                        .disciplines("for thn OBF")
+                        .trigger(CryptBloodHuntTriggers.controllerBloodHuntBonusVotesTrigger("200843", "Lithrac", 2)));
 
         // Little Tailor of Prague (200844): allies and retainers requiring Tzimisce or [vic] cost -1 blood or pool
                 add(cards, CardBuilder.create("200844")
@@ -2540,7 +2543,7 @@ public final class CryptCardsKtoM {
                         .gameAction(VampireAbilityFactories.burnBloodForStealth(
                                 "200891", "Lydia, Grand Praetor", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
-        // Lynn Thompson (200893): cannot have a haven (burned on checkGameState) via VampireSpecialRules
+        // Lynn Thompson (200893): cannot have a haven
                 add(cards, CardBuilder.create("200893")
                         .name("Lynn Thompson (G5)")
                         .type("Vampire")
@@ -2548,7 +2551,8 @@ public final class CryptCardsKtoM {
                         .capacity(3)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("cel pot"));
+                        .disciplines("cel pot")
+                        .trigger(CryptStateCheckTriggers.lynnThompsonNoHavenTrigger()));
 
         add(cards, CardBuilder.create("201764")
                         .name("Lyyli Y\u00f6syd\u00e4n (G6)")
@@ -2818,6 +2822,7 @@ public final class CryptCardsKtoM {
                         .city("Paris")
                         .disciplines("ani pro CEL POT PRE")
                         .bleed(2)
+                        .trigger(CryptCardPlayedTriggers.marcelDeBreauGehennaEdgeTrigger())
                         .providedGameAction(VampireWave10HFactories.marcelGehennaPool()));
 
         add(cards, CardBuilder.create("201807")
@@ -2847,7 +2852,7 @@ public final class CryptCardsKtoM {
                         .bleed(2)
                         .costModifier(VampireWave12CFactories.marcellusNosferatuPoliticalSurcharge()));
 
-        // March Halcyon (200911): no Blood Hunt if diablerized (VampireLifecycleRules)
+        // March Halcyon (200911): no Blood Hunt if diablerized
                 add(cards, CardBuilder.create("200911")
                         .name("March Halcyon (G2)")
                         .type("Vampire")
@@ -2855,7 +2860,8 @@ public final class CryptCardsKtoM {
                         .capacity(1)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("for"));
+                        .disciplines("for")
+                        .trigger(CryptBloodHuntTriggers.forbidBloodHuntWhenDiablerized("200911", "March Halcyon")));
 
         add(cards, CardBuilder.create("201722")
                         .name("Marchesa Liliana (G6)")
@@ -3316,6 +3322,7 @@ public final class CryptCardsKtoM {
                         .disciplines("pro AUS CEL OBF PRE")
                         .blackHand()
                         .bleed(2)
+                        .trigger(CryptCardPlayedTriggers.martheCombatCardTrigger())
                         .providedGameAction(VampireWave10IFactories.martheRecoverCombatCard()));
 
         // Martin Franckel (200943): -1 bleed vs Methuselah controlling neither ready Tremere nor ready Tremere antitribu (via VampireSpecialRules)
@@ -3864,7 +3871,8 @@ public final class CryptCardsKtoM {
                         .group(5)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pre pro ANI FOR POT THA")
-                        .strength(2));
+                        .strength(2)
+                        .trigger(CryptBloodHuntTriggers.mictlantecuhtliDiablerieTrigger()));
 
         // Midget (200985): while acting or in combat, animal retainers lose their abilities (via VampireSpecialRules); Infernal
                 add(cards, CardBuilder.create("200985")
@@ -4004,7 +4012,6 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("ani PRO SER"));
 
-        // Miriam Benyona (200995): rescuing from torpor costs -1 blood (VampireLifecycleRules); unlock phase move 1 blood to a ready vampire; Scarce
                 add(cards, CardBuilder.create("200995")
                         .name("Miriam Benyona (G2)")
                         .type("Vampire")
@@ -4014,6 +4021,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for obe AUS")
                         .scarce()
+                        .rescueOtherCostDelta(-1)
                         .providedGameAction(VampireWave12AFactories.miriamUnlockMoveBlood()));
 
         add(cards, CardBuilder.create("200996")
@@ -4056,7 +4064,6 @@ public final class CryptCardsKtoM {
                         .disciplines("AUS CEL DOM OBF THA VIC")
                         .bleed(3));
 
-        // Mitchell, The Headhunter (201000): rescuing Mitchell from torpor costs +1 blood (VampireLifecycleRules)
                 add(cards, CardBuilder.create("201000")
                         .name("Mitchell, The Headhunter (G2)")
                         .type("Vampire")
@@ -4064,7 +4071,8 @@ public final class CryptCardsKtoM {
                         .capacity(2)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("obt pot"));
+                        .disciplines("obt pot")
+                        .beingRescuedCostDelta(1));
 
         // Mithras (201001): +2 votes (via VampireSpecialRules); once/action burn 2 blood reflex to cancel younger vampire's reaction card; +2 bleed; +1 strength
                 add(cards, CardBuilder.create("201001")
@@ -4346,7 +4354,7 @@ public final class CryptCardsKtoM {
                         .disciplines("for obe")
                         .scarce());
 
-        // Muaziz, Archon of Ulugh Beg (201017): no Blood Hunt (VampireLifecycleRules); +1 stealth on each action (VampireActionRules)
+        // Muaziz, Archon of Ulugh Beg (201017): no Blood Hunt; +1 stealth on each action (VampireActionRules)
                 add(cards, CardBuilder.create("201017")
                         .name("Muaziz, Archon of Ulugh Beg (G2)")
                         .type("Vampire")
@@ -4354,7 +4362,8 @@ public final class CryptCardsKtoM {
                         .capacity(7)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus dom for THA"));
+                        .disciplines("aus dom for THA")
+                        .cannotCallBloodHunt());
 
         add(cards, CardBuilder.create("201018")
                         .name("Mugur Sabau (G4)")

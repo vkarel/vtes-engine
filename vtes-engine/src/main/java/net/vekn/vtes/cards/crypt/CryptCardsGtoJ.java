@@ -392,7 +392,8 @@ public final class CryptCardsGtoJ {
                         .group(3)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus cel for CHI OBF THN")
-                        .redList());
+                        .redList()
+                        .bloodHuntSendsToTorpor());
 
         // Gentha Shale (200505): +1 bleed vs Methuselah controlling a ready Ministry (via VampireActionRules)
                 add(cards, CardBuilder.create("200505")
@@ -936,6 +937,7 @@ public final class CryptCardsGtoJ {
                         .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                         .slave("Tremere")
                         .nonUnique()
+                        .trigger(CryptStateCheckTriggers.grotesqueBoundLocationTrigger())
                         .providedGameAction(VampireWave8CFactories.grotesqueBindLocation()));
 
         add(cards, CardBuilder.create("200542")
@@ -1204,7 +1206,7 @@ public final class CryptCardsGtoJ {
                         .disciplines("pot ANI OBF PRE")
                         .intercept(1));
 
-        // Hagar Stone (200560): +1 hand size while ready; unlocked delays card replacement during turn via VampireSpecialRules
+        // Hagar Stone (200560): +1 hand size while ready; unlocked delays card replacement during turn
                 add(cards, CardBuilder.create("200560")
                         .name("Hagar Stone (G5)")
                         .type("Vampire")
@@ -1214,7 +1216,10 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.SABBAT)
                         .disciplines("obf AUS DEM")
                         .blackHand()
-                        .attributeEffect(Attributes.HAND_SIZE, 1));
+                        .attributeEffect(Attributes.HAND_SIZE, 1)
+                        .trigger(CryptCardHelpers.hagarStoneTurnEndReleaseTrigger())
+                        .trigger(CryptCardHelpers.hagarStoneLeaveReadyReleaseTrigger())
+                        .trigger(CryptStateCheckTriggers.hagarStoneStateCheckReleaseTrigger()));
 
         add(cards, CardBuilder.create("200561")
                         .name("Halim Bey (G4)")
@@ -1327,6 +1332,7 @@ public final class CryptCardsGtoJ {
                         .group(6)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("mel pre FOR")
+                        .trigger(CryptBloodHuntTriggers.forbidBloodHuntWhenDiablerized("200570", "Harlan Graves"))
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "harlanNoBloodHuntAndIntercept", "No blood hunt if diablerized; -1 intercept on non-bleed actions")));
 
@@ -1624,6 +1630,7 @@ public final class CryptCardsGtoJ {
                         .group(3)
                         .sect(Sect.SABBAT)
                         .disciplines("cel pre pro POT")
+                        .trigger(CryptCardPlayedTriggers.henryTaylorCombatCardTrigger())
                         .providedGameAction(VampireWave10IFactories.henryRecoverCombatCard()));
 
         add(cards, CardBuilder.create("200591")
@@ -2177,7 +2184,7 @@ public final class CryptCardsGtoJ {
                         .disciplines("for pro POT SAN")
                         .sterile());
 
-        // Ilyana Ravidovich (200629): +2 controller votes on Blood Hunt on Ilyana (via VampireSpecialRules); once/action burn 1 blood for +1 intercept
+        // Ilyana Ravidovich (200629): +2 controller votes on Blood Hunt on Ilyana; once/action burn 1 blood for +1 intercept
                 add(cards, CardBuilder.create("200629")
                         .name("Ilyana Ravidovich (G3)")
                         .type("Vampire")
@@ -2186,6 +2193,8 @@ public final class CryptCardsGtoJ {
                         .group(3)
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus dom for pre")
+                        .trigger(CryptBloodHuntTriggers.controllerBloodHuntBonusVotesTrigger(
+                                "200629", "Ilyana Ravidovich", 2))
                         .gameAction(VampireAbilityFactories.burnBloodForIntercept(
                                 "200629", "Ilyana Ravidovich", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
@@ -2322,6 +2331,7 @@ public final class CryptCardsGtoJ {
                         .title(Title.PRINCE)
                         .city("Dallas")
                         .disciplines("ani pre AUS CEL")
+                        .trigger(CryptCardPlayedTriggers.iraRiversAuspexExtraDrawTrigger())
                         .providedGameAction(VampireWave10HFactories.iraAusExtraDraw()));
 
         add(cards, CardBuilder.create("200640")
@@ -2466,6 +2476,7 @@ public final class CryptCardsGtoJ {
                         .disciplines("cel for pot san")
                         .sterile()
                         .strength(2)
+                        .trigger(CryptCardPlayedTriggers.jackConsumeLocationDiscountTrigger())
                         .providedGameAction(VampireWave11FFactories.jackLockLocationDiscount())
                         .costModifier(VampireWave11FFactories.jackLocationCostModifier()));
 
@@ -2490,6 +2501,8 @@ public final class CryptCardsGtoJ {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("cel nec qui thn FOR OBF")
+                        .trigger(CryptStateCheckTriggers.jackDawsonEnterReadyEquipTrigger())
+                        .trigger(CryptCardPlayedTriggers.jackDawsonInfluenceOutEquipTrigger())
                         .providedGameAction(VampireWave11GFactories.jackDawsonEquipWeaponOnReady()));
 
         add(cards, CardBuilder.create("200655")
@@ -2785,7 +2798,6 @@ public final class CryptCardsGtoJ {
                                 "Barcelona", "Javier Montoya (ADV) [MERGED]"))
                         .providedGameAction(VampireWave11EFactories.javierAdvUnlockYoungerAnarch()));
 
-        // Javier Montoya (200680): burns 1 less blood when rescuing a vampire in torpor (VampireLifecycleRules)
                 add(cards, CardBuilder.create("200680")
                         .name("Javier Montoya (G2)")
                         .type("Vampire")
@@ -2796,7 +2808,8 @@ public final class CryptCardsGtoJ {
                         .title(Title.PRINCE)
                         .city("Barcelona")
                         .disciplines("ani cel pre AUS THA")
-                        .bleed(2));
+                        .bleed(2)
+                        .rescueOtherCostDelta(-1));
 
         add(cards, CardBuilder.create("200682")
                         .name("Jayakumar (G5)")
@@ -2993,7 +3006,7 @@ public final class CryptCardsGtoJ {
                         .sterile()
                         .providedGameAction(VampireWave11EFactories.jerryChicagoCircleMoveBlood()));
 
-        // Jesse Menks (200698): unlocks when controller plays a Gehenna card (via VampireSpecialRules)
+        // Jesse Menks (200698): unlocks when controller plays a Gehenna card
                 add(cards, CardBuilder.create("200698")
                         .name("Jesse Menks (G3)")
                         .type("Vampire")
@@ -3003,7 +3016,8 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.SABBAT)
                         .title(Title.ARCHBISHOP)
                         .city("Amsterdam")
-                        .disciplines("ani AUS DOM FOR"));
+                        .disciplines("ani AUS DOM FOR")
+                        .trigger(CryptCardPlayedTriggers.jesseMenksGehennaUnlockTrigger()));
 
         // Jessica (ADV) (200700): +1 stealth on political actions (VampireActionRules); [MERGED] Archbishop of Brussels
                 add(cards, CardBuilder.create("200700")
@@ -3068,7 +3082,7 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.LAIBON)
                         .disciplines("aus CEL DEM FOR PRE"));
 
-        // Jimmy Dunn (200705): cannot be contested; if a second Jimmy enters play, burn the first Jimmy instead (Game.checkContest / VampireLifecycleRules)
+        // Jimmy Dunn (200705): cannot be contested; if a second Jimmy enters play, burn the first Jimmy instead
                 add(cards, CardBuilder.create("200705")
                         .name("Jimmy Dunn (G2)")
                         .type("Vampire")
@@ -3076,7 +3090,8 @@ public final class CryptCardsGtoJ {
                         .capacity(4)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("for CEL POT"));
+                        .disciplines("for CEL POT")
+                        .trigger(CryptStateCheckTriggers.jimmyDunnBurnOlderCopyTrigger()));
 
         add(cards, CardBuilder.create("200706")
                         .name("Jing Wei (G1)")
@@ -3148,7 +3163,7 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("tha"));
 
-        // Johann Matheson (200712): immune to Ecstasy, The Jones, XTC-Laced Blood via VampireSpecialRules
+        // Johann Matheson (200712): immune to Ecstasy, The Jones, XTC-Laced Blood
                 add(cards, CardBuilder.create("200712")
                         .name("Johann Matheson (G5)")
                         .type("Vampire")
@@ -3156,7 +3171,8 @@ public final class CryptCardsGtoJ {
                         .capacity(4)
                         .group(5)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("ani aus chi"));
+                        .disciplines("ani aus chi")
+                        .trigger(CryptStateCheckTriggers.johannMathesonForbiddenAttachmentsTrigger()));
 
         add(cards, CardBuilder.create("200713")
                         .name("Johannes Castelein (G4)")
@@ -3251,7 +3267,7 @@ public final class CryptCardsGtoJ {
                         .title(Title.BISHOP)
                         .disciplines("ani dom obf POT"));
 
-        // Joseph DiGiaccomo (200722): unlocks when any master location enters play via VampireSpecialRules
+        // Joseph DiGiaccomo (200722): unlocks when any master location enters play
                 add(cards, CardBuilder.create("200722")
                         .name("Joseph DiGiaccomo (G5)")
                         .type("Vampire")
@@ -3259,7 +3275,8 @@ public final class CryptCardsGtoJ {
                         .capacity(6)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus dom for PRE"));
+                        .disciplines("aus dom for PRE")
+                        .trigger(CryptStateCheckTriggers.josephDiGiaccomoLocationUnlockTrigger()));
 
         add(cards, CardBuilder.create("200723")
                         .name("Joseph Fischer (G5)")
@@ -3441,7 +3458,7 @@ public final class CryptCardsGtoJ {
                         .strength(2)
                         .providedGameAction(VampireWave10FFactories.julioBurnBloodForInterceptVsCamarilla()));
 
-        // Julius (200737): if Julius goes into torpor, burn him (VampireLifecycleRules)
+        // Julius (200737): if Julius goes into torpor, burn him
                 add(cards, CardBuilder.create("200737")
                         .name("Julius (G2)")
                         .type("Vampire")
@@ -3449,7 +3466,8 @@ public final class CryptCardsGtoJ {
                         .capacity(1)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("qui ser"));
+                        .disciplines("qui ser")
+                        .trigger(CryptStateCheckTriggers.juliusBurnInTorporTrigger()));
 
         add(cards, CardBuilder.create("200738")
                         .name("Juniper (G4)")

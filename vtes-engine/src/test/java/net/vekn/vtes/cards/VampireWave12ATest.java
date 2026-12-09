@@ -79,10 +79,10 @@ class VampireWave12ATest {
         assertThat(nikolaus.blood()).isEqualTo(nikBefore - 1);
         assertThat(aliceUnctrl.blood()).isEqualTo(3);
 
-        // Rescue cost deltas: Miriam (-1), Mitchell (+1)
-        assertThat(VampireSpecialRules.rescueCostDelta(t.game(), miriam, sabbatAlly)).isEqualTo(-1);
-        assertThat(VampireSpecialRules.rescueCostDelta(t.game(), kyle, mitchellTorpor)).isEqualTo(1);
-        assertThat(VampireSpecialRules.rescueCostDelta(t.game(), miriam, mitchellTorpor)).isZero();
+        // Rescue costs: Miriam (-1 -> 1), Mitchell (+1 -> 3), Miriam rescuing Mitchell (-1 + 1 -> 2)
+        assertThat(StandardGameActions.effectiveRescueCost(t.game(), miriam, sabbatAlly)).isEqualTo(1);
+        assertThat(StandardGameActions.effectiveRescueCost(t.game(), kyle, mitchellTorpor)).isEqualTo(3);
+        assertThat(StandardGameActions.effectiveRescueCost(t.game(), miriam, mitchellTorpor)).isEqualTo(2);
 
         // Minion phase: Kostantin steals equipment (+1 stealth D); Lázár moves uncontrolled blood (D)
         t.enterMinionPhase(t.alice());
@@ -219,7 +219,8 @@ class VampireWave12ATest {
                 .bloodCost()).isZero();
 
         // March Halcyon (200911): no Blood Hunt if diablerized
-        assertThat(VampireSpecialRules.forbidsBloodHuntOnVictim(t.game(), lisette, march)).isTrue();
+        assertThat(StandardGameActions.startBloodHuntReferendum(t.game(), lisette, t.bob().id(), march)).isNull();
+        assertThat(t.game().view().currentReferendum()).isEmpty();
 
         // Luther (200889): +1 bleed vs controller of ready Pander
         t.enterMinionPhase(t.alice());
@@ -266,6 +267,6 @@ class VampireWave12ATest {
         assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), lithrac, lisette)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         ReferendumView bloodHunt = t.currentReferendum();
-        assertThat(VampireSpecialRules.playerReferendumVoteBonus(t.game(), bloodHunt, t.alice().id())).isEqualTo(2);
+        assertThat(bloodHunt.totalVotesForPlayer(t.alice())).isEqualTo(2);
     }
 }

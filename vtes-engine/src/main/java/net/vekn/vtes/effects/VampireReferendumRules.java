@@ -318,61 +318,6 @@ final class VampireReferendumRules {
     }
 
     /**
-     * Computes Methuselah-level bonus votes granted to {@code playerId} in {@code referendum} by
-     * vampire special rules (e.g., {@code Ilyana Ravidovich}'s {@code +2} votes for her controller
-     * in any Blood Hunt referendum called on her).
-     *
-     * @param game       current game instance
-     * @param referendum active referendum view
-     * @param playerId   Methuselah UUID
-     * @return bonus vote count
-     */
-    static int playerReferendumVoteBonus(Game game, ReferendumView referendum, UUID playerId) {
-        if (game == null || referendum == null || playerId == null) {
-            return 0;
-        }
-        boolean isBloodHunt = referendum.isBloodHunt()
-                || StandardGameActions.BLOOD_HUNT_REFERENDUM.equals(referendum.definition().id());
-        // Ilyana Ravidovich (200629) & Lithrac (200843): controller gets +2 votes in any referendum to call a blood hunt on them
-        if (isBloodHunt
-                && referendum.targetMinion()
-                        .filter(t -> !t.isContested())
-                        .filter(t -> {
-                            String tid = t.optionalString(Attributes.CARD_ID).orElse(null);
-                            return "200629".equals(tid) || "200843".equals(tid);
-                        })
-                        .filter(t -> playerId.equals(t.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .isPresent()) {
-            return 2;
-        }
-        return 0;
-    }
-
-    /**
-     * Computes bonus votes in favor added to {@code referendum} by vampire special text (e.g.,
-     * {@code Styles Margs}'s {@code +2} votes in favor on a Blood Hunt called on him).
-     *
-     * @param game       current game instance
-     * @param referendum active referendum view
-     * @return non-negative extra votes in favor
-     */
-    static int referendumExtraVotesFor(Game game, ReferendumView referendum) {
-        if (game == null || referendum == null) {
-            return 0;
-        }
-        boolean isBloodHunt = referendum.isBloodHunt()
-                || StandardGameActions.BLOOD_HUNT_REFERENDUM.equals(referendum.definition().id());
-        if (isBloodHunt
-                && referendum.targetMinion()
-                        .filter(t -> !t.isContested())
-                        .filter(t -> "201321".equals(t.optionalString(Attributes.CARD_ID).orElse(null)))
-                        .isPresent()) {
-            return 2;
-        }
-        return 0;
-    }
-
-    /**
      * Computes bonus votes against added to {@code referendum} by vampire special text (e.g.,
      * {@code Enzo Giovanni (ADV)} ({@code 200426}) burning 1 blood for {@code +4} votes against).
      *

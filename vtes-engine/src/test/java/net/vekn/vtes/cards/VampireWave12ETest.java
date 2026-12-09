@@ -3,6 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DeclaredStrike;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave12EFactories;
 import net.vekn.vtes.enums.CombatRange;
@@ -285,7 +286,8 @@ class VampireWave12ETest {
 
         // Tariq, The Silent (201344): -4 capacity while controlled (7 -> 3); no blood hunts; D enter combat
         assertThat(tariq.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(3);
-        assertThat(VampireSpecialRules.forbidsBloodHuntOnVictim(t.game(), tariq, bobGiovanni)).isTrue();
+        assertThat(StandardGameActions.startBloodHuntReferendum(t.game(), tariq, alice.id(), bobGiovanni)).isNull();
+        assertThat(t.game().view().currentReferendum()).isEmpty();
         t.enterMinionPhase(alice);
         t.playAction(alice, "201344:enter_combat", tariq, tariq,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobGiovanni));

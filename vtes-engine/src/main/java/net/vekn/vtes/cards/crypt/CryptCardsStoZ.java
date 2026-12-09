@@ -345,7 +345,7 @@ public final class CryptCardsStoZ {
                         .disciplines("ani tha CEL OBF PRO")
                         .attributeEffect(VampireAbilityFactories.aggravatedHandDamage()));
 
-        // Samat Ramal-Ra, Archon (201229): no Blood Hunt (VampireLifecycleRules)
+        // Samat Ramal-Ra, Archon (201229): no Blood Hunt
                 add(cards, CardBuilder.create("201229")
                         .name("Samat Ramal-Ra, Archon (G2)")
                         .type("Vampire")
@@ -353,7 +353,8 @@ public final class CryptCardsStoZ {
                         .capacity(6)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("pre ser tha OBF"));
+                        .disciplines("pre ser tha OBF")
+                        .cannotCallBloodHunt());
 
         add(cards, CardBuilder.create("201815")
                         .name("Samira (G7)")
@@ -383,14 +384,14 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .disciplines("dom"));
 
-        // Sandra White (201232): diablerizing an older vampire burns 1 pool from victim's controller (via VampireSpecialRules)
                 add(cards, CardBuilder.create("201232")
                         .name("Sandra White (G3)")
                         .type("Vampire")
                         .clan("Caitiff")
                         .capacity(1)
                         .group(3)
-                        .sect(Sect.CAMARILLA));
+                        .sect(Sect.CAMARILLA)
+                        .trigger(CryptBloodHuntTriggers.sandraWhiteDiablerieTrigger()));
 
         add(cards, CardBuilder.create("201233")
                         .name("Sanjay Chakrabarti (G6)")
@@ -519,6 +520,7 @@ public final class CryptCardsStoZ {
                         .city("Washington")
                         .disciplines("ani dom AUS THA VIC")
                         .advanced()
+                        .trigger(CryptCardPlayedTriggers.saschaAdvOtherMasterDrawTrigger())
                         .providedGameAction(VampireWave12DFactories.saschaAdvDrawAfterMaster()));
 
         // Sascha Vykos (201244): once/turn after opposing vampire in combat goes to torpor (VampireCombatRules), +2 hand size until EOT
@@ -680,7 +682,7 @@ public final class CryptCardsStoZ {
                         .disciplines("cel obt POT PRE")
                         .advanced());
 
-        // Sela (201259): after becoming an archbishop, each ready bishop controlled by prey burns 1 blood (VampireLifecycleRules)
+        // Sela (201259): after becoming an archbishop, each ready bishop controlled by prey burns 1 blood
                 add(cards, CardBuilder.create("201259")
                         .name("Sela (G2)")
                         .type("Vampire")
@@ -690,7 +692,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
                         .disciplines("cel obt POT PRE")
-                        .bleed(2));
+                        .bleed(2)
+                        .trigger(CryptStateCheckTriggers.selaArchbishopTrigger()));
 
         // Selena (201261): damage inflicted by a werewolf is aggravated (via VampireSpecialRules)
                 add(cards, CardBuilder.create("201261")
@@ -866,6 +869,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("AUS NEC OBF PRE SER")
                         .attributeEffect(VampireWave9EFactories.seterpenreIgnoreDisciplineCapacityEffect())
+                        .trigger(CryptStateCheckTriggers.seterpenreEnterPlayTrigger())
                         .providedGameAction(VampireWave9EFactories.seterpenreEnterPlayDisciplines()));
 
         add(cards, CardBuilder.create("201270")
@@ -1182,7 +1186,7 @@ public final class CryptCardsStoZ {
                         .disciplines("ani obf pot")
                         .trigger(CryptCardHelpers.slagReferendumRevealTrigger()));
 
-        // Smallpox Griet (201299): consecutive-round hand damage adds pox counter; 1 damage on unlock; burn counters if Smallpox leaves ready (via VampireSpecialRules)
+        // Smallpox Griet (201299): consecutive-round hand damage adds pox counter; mandatory 1 damage on unlock; burn counters if Smallpox leaves ready
                 add(cards, CardBuilder.create("201299")
                         .name("Smallpox Griet (G3)")
                         .type("Vampire")
@@ -1190,7 +1194,10 @@ public final class CryptCardsStoZ {
                         .capacity(9)
                         .group(3)
                         .sect(Sect.SABBAT)
-                        .disciplines("thn ANI CEL OBF POT"));
+                        .disciplines("thn ANI CEL OBF POT")
+                        .providedGameAction(VampireWave10IFactories.smallpoxUnlockDamage())
+                        .trigger(CryptStateCheckTriggers.smallpoxPoxCleanupOnStateCheckTrigger())
+                        .trigger(CryptStateCheckTriggers.smallpoxPoxCleanupOnLeaveReadyTrigger()));
 
         add(cards, CardBuilder.create("201300")
                         .name("Smash (G4)")
@@ -1208,7 +1215,8 @@ public final class CryptCardsStoZ {
                         .capacity(1)
                         .group(1)
                         .sect(Sect.CAMARILLA)
-                        .attributeEffect(VampireWave8BFactories.smudgeDiablerieStrengthEffect()));
+                        .attributeEffect(VampireWave8BFactories.smudgeDiablerieStrengthEffect())
+                        .trigger(CryptBloodHuntTriggers.smudgeDiablerieTrigger()));
 
         add(cards, CardBuilder.create("201302")
                         .name("Sobayifa (G3)")
@@ -1428,7 +1436,7 @@ public final class CryptCardsStoZ {
                         .bleed(2)
                         .costModifier(VampireWave13FFactories.strohmannAuspexReactionTax()));
 
-        // Styles Margs (201321): Blood Hunts called on Styles get +2 votes in favor via VampireSpecialRules
+        // Styles Margs (201321): Blood Hunts called on Styles get +2 votes in favor
                 add(cards, CardBuilder.create("201321")
                         .name("Styles Margs (G5)")
                         .type("Vampire")
@@ -1436,7 +1444,8 @@ public final class CryptCardsStoZ {
                         .capacity(5)
                         .group(5)
                         .sect(Sect.SABBAT)
-                        .disciplines("ani CEL PRO"));
+                        .disciplines("ani CEL PRO")
+                        .trigger(CryptBloodHuntTriggers.stylesMargsBloodHuntVotesForTrigger()));
 
         // Suhailah (201322): +1 stealth on each action if prey controls a ready prince or justicar (VampireActionRules)
                 add(cards, CardBuilder.create("201322")
@@ -1646,6 +1655,7 @@ public final class CryptCardsStoZ {
                         .title(Title.VOTES_2)
                         .disciplines("obf ser POT PRE TEM")
                         .scarce()
+                        .trigger(CryptCardPlayedTriggers.synesiosOutOfTurnMasterTrigger())
                         .providedGameAction(VampireWave12CFactories.synesiosOotBonusMasterAction()));
 
         add(cards, CardBuilder.create("201332")
@@ -1797,7 +1807,7 @@ public final class CryptCardsStoZ {
                         .attributeEffect(VampireWave12EFactories.tariqCapacityReduction(true))
                         .combatEffect(VampireWave12EFactories.tariqAdvRangedStealStrike()));
 
-        // Tariq, The Silent (201344): -4 capacity while controlled; D enter combat with a vampire; no blood hunts (VampireLifecycleRules)
+        // Tariq, The Silent (201344): -4 capacity while controlled; D enter combat with a vampire; no blood hunts
                 add(cards, CardBuilder.create("201344")
                         .name("Tariq, The Silent (G2)")
                         .type("Vampire")
@@ -1806,6 +1816,7 @@ public final class CryptCardsStoZ {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("cel AUS FOR OBF QUI")
+                        .cannotCallBloodHunt()
                         .attributeEffect(VampireWave12EFactories.tariqCapacityReduction(false))
                         .providedGameAction(VampireAbilityFactories.enterCombatAction(
                                 "201344", "Tariq: Enter Combat with a Vampire", 0, 0,
@@ -2036,7 +2047,7 @@ public final class CryptCardsStoZ {
                         .strength(2)
                         .providedGameAction(VampireWave12EFactories.theoBellAdvGehennaBurnReferendum()));
 
-        // Theo Bell (201362): D action enter combat with any ready minion controlled by another Methuselah; no Blood Hunt while controlling a ready prince or justicar (VampireLifecycleRules)
+        // Theo Bell (201362): D action enter combat with any ready minion controlled by another Methuselah; no Blood Hunt while controlling a ready prince or justicar
                 add(cards, CardBuilder.create("201362")
                         .name("Theo Bell (G2)")
                         .type("Vampire")
@@ -2045,6 +2056,7 @@ public final class CryptCardsStoZ {
                         .group(2)
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel dom pre POT")
+                        .trigger(CryptBloodHuntTriggers.theoBellForbidBloodHuntTrigger())
                         .providedGameAction(VampireAbilityFactories.enterCombatAction(
                                 "201362", "Theo Bell: Enter Combat with Any Ready Minion", 0, 0,
                                 (actor, cand) -> !actor.controllerId().equals(cand.controllerId())
@@ -2359,7 +2371,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("ani for qui OBF POT"));
 
-        // Tori Longwood (201383): lock after controller's minion phase if she did not act this turn (VampireActionRules/VampireLifecycleRules)
+        // Tori Longwood (201383): lock after controller's minion phase if she did not act this turn
                 add(cards, CardBuilder.create("201383")
                         .name("Tori Longwood (G2)")
                         .type("Vampire")
@@ -2367,7 +2379,8 @@ public final class CryptCardsStoZ {
                         .capacity(4)
                         .group(2)
                         .sect(Sect.ANARCH)
-                        .disciplines("cel pot pre pro"));
+                        .disciplines("cel pot pre pro")
+                        .trigger(CryptStateCheckTriggers.toriLongwoodPostMinionLockTrigger()));
 
         add(cards, CardBuilder.create("201820")
                         .name("Torque (G7)")
@@ -2652,7 +2665,6 @@ public final class CryptCardsStoZ {
                         .disciplines("ani pot OBF")
                         .providedGameAction(VampireWave8BFactories.tuskPeekLibrary()));
 
-        // Tyler (201397): diablerie unlocks & +1 blood (via VampireSpecialRules); once/turn burn 1 blood for +1 bleed or +1 vote
                 add(cards, CardBuilder.create("201397")
                         .name("Tyler (G3)")
                         .type("Vampire")
@@ -2662,6 +2674,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("dom for obt CEL POT PRE")
+                        .trigger(CryptBloodHuntTriggers.tylerDiablerieTrigger())
                         .providedGameAction(VampireWave10EFactories.tylerBurnBloodForBleed())
                         .providedGameAction(VampireWave10EFactories.tylerBurnBloodForVote()));
 
@@ -3201,6 +3214,7 @@ public final class CryptCardsStoZ {
                         .disciplines("for POT VIS")
                         .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                         .slave("Tremere")
+                        .trigger(CryptStateCheckTriggers.verbruchEnterPlayTrigger())
                         .providedGameAction(VampireWave9EFactories.verbruchSearchTremereCrypt()));
 
         add(cards, CardBuilder.create("201777")
@@ -3369,6 +3383,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus cel obf pot PRE")
                         .bleed(2)
+                        .trigger(CryptCardPlayedTriggers.vidalClearClaimedRequirementTrigger())
                         .providedGameAction(VampireWave13FFactories.vidalClaimRequirement()));
 
         add(cards, CardBuilder.create("201447")
@@ -4271,7 +4286,6 @@ public final class CryptCardsStoZ {
                         .alternateCostSource(VampireWave13FFactories.zeliosAlternateCostSource())
                         .providedGameAction(VampireWave13FFactories.zeliosPayLocationPool()));
 
-        // Zhara (201505): leave torpor action costs Zhara 1 less blood (via VampireSpecialRules)
                 add(cards, CardBuilder.create("201505")
                         .name("Zhara (G3)")
                         .type("Vampire")
@@ -4279,7 +4293,8 @@ public final class CryptCardsStoZ {
                         .capacity(4)
                         .group(3)
                         .sect(Sect.LAIBON)
-                        .disciplines("ani for pre"));
+                        .disciplines("ani for pre")
+                        .selfRescueCostDelta(-1));
 
         add(cards, CardBuilder.create("201506")
                         .name("Zhenga (G4)")

@@ -17,6 +17,7 @@ public final class TriggerDefinitionBuilder {
     private Phase phase;
     private boolean matchSubject = true;
     private TriggerSubjectScope subjectScope = TriggerSubjectScope.CONTROLLER;
+    private TriggerRegistrationScope registrationScope = TriggerRegistrationScope.UNCONTESTED_IN_PLAY;
     private boolean optional;
     private String effectLevel;
     private TriggerPriority priority = TriggerPriority.AFTER_STANDARD;
@@ -132,6 +133,17 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Configures this trigger to fire at the end of a Methuselah's turn.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onTurnEnd() {
+        this.type = TriggerType.TURN_END;
+        this.phase = null;
+        return this;
+    }
+
+    /**
      * Configures this trigger to fire when a ready minion leaves the ready region.
      *
      * @return this builder
@@ -176,6 +188,45 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Configures this trigger to fire when a card enters play.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCardEnterPlay() {
+        this.type = TriggerType.CARD_ENTER_PLAY;
+        this.phase = null;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire whenever a card-backed game action finishes evaluating
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCardPlayed() {
+        this.type = TriggerType.CARD_PLAYED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire whenever a card is discarded via {@code DISCARD_CARD}
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCardDiscarded() {
+        this.type = TriggerType.CARD_DISCARDED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
      * Configures this trigger to fire when a card leaves play.
      *
      * @return this builder
@@ -184,6 +235,81 @@ public final class TriggerDefinitionBuilder {
         this.type = TriggerType.CARD_LEAVE_PLAY;
         this.phase = null;
         return this;
+    }
+
+    /**
+     * Configures this trigger to fire during {@link TriggerType#STATE_CHECK} checks
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onStateCheck() {
+        this.type = TriggerType.STATE_CHECK;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when a Blood Hunt referendum is about to start
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     * Triggers may call {@link net.vekn.vtes.views.ReferendumView#cancelBloodHuntStart()} to block
+     * the Blood Hunt from starting, or add initial votes / player bonus votes on the referendum.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onBloodHuntStart() {
+        this.type = TriggerType.BLOOD_HUNT_START;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when a vampire finishes committing diablerie (defaulting to
+     * {@link TriggerSubjectScope#SELF} with {@code matchSubject(true)}, matching when the source
+     * card itself is the diablerist). Call {@link #matchSubject(boolean) matchSubject(false)} to
+     * observe diablerie committed by any vampire.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onDiablerieCompleted() {
+        this.type = TriggerType.DIABLERIE_COMPLETED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = true;
+        return this;
+    }
+
+    /**
+     * Sets the registration scope controlling when this trigger is registered on its source view.
+     *
+     * @param registrationScope registration scope, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder registrationScope(TriggerRegistrationScope registrationScope) {
+        this.registrationScope = Objects.requireNonNull(registrationScope, "TriggerRegistrationScope is null");
+        return this;
+    }
+
+    /**
+     * Registers this trigger while the source card is in play even when contested.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder includeContested() {
+        return registrationScope(TriggerRegistrationScope.IN_PLAY_INCLUDING_CONTESTED);
+    }
+
+    /**
+     * Registers this trigger while the source card is in play (including contested) or uncontrolled.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder includeUncontrolled() {
+        return registrationScope(TriggerRegistrationScope.IN_PLAY_OR_UNCONTROLLED);
     }
 
     /**
@@ -278,6 +404,7 @@ public final class TriggerDefinitionBuilder {
         Objects.requireNonNull(type, "TriggerType is null");
         Objects.requireNonNull(effect, "Trigger effect is null");
         Objects.requireNonNull(subjectScope, "TriggerSubjectScope is null");
+        Objects.requireNonNull(registrationScope, "TriggerRegistrationScope is null");
         Objects.requireNonNull(priority, "TriggerPriority is null");
         Objects.requireNonNull(condition, "Trigger condition is null");
 
@@ -287,6 +414,7 @@ public final class TriggerDefinitionBuilder {
         final Optional<Phase> resolvedPhase = Optional.ofNullable(phase);
         final boolean resolvedMatchSubject = matchSubject;
         final TriggerSubjectScope resolvedSubjectScope = subjectScope;
+        final TriggerRegistrationScope resolvedRegistrationScope = registrationScope;
         final boolean resolvedOptional = optional;
         final Optional<String> resolvedEffectLevel = Optional.ofNullable(effectLevel)
                 .filter(level -> !level.isBlank());
@@ -323,6 +451,11 @@ public final class TriggerDefinitionBuilder {
             @Override
             public TriggerSubjectScope subjectScope() {
                 return resolvedSubjectScope;
+            }
+
+            @Override
+            public TriggerRegistrationScope registrationScope() {
+                return resolvedRegistrationScope;
             }
 
             @Override

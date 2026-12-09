@@ -76,7 +76,6 @@ import static net.vekn.vtes.cards.CardRequirements.vampireWithTitle;
 public final class MasterCardFactories {
 
     private static final String MASTER_TYPE = "Master";
-    private static final String SWISS_CUT_ID = "101917";
 
     private static final List<ArgumentPromptSpec.OptionItem> VAMPIRE_DISCIPLINE_OPTIONS = List.of(
             Disciplines.ABOMBWE, Disciplines.ANIMALISM, Disciplines.AUSPEX, Disciplines.BLOOD_SORCERY,
@@ -185,26 +184,6 @@ public final class MasterCardFactories {
     // -------------------------------------------------------------------------
 
     /**
-     * Notifies any in-play uncontested {@code Swiss Cut} ({@code 101917}) that another Investment card
-     * was played, adding 1 blood to each matching {@code Swiss Cut}.
-     *
-     * @param game       current game
-     * @param playedCard the Investment card that was just played
-     */
-    public static void onInvestmentPlayed(Game game, View playedCard) {
-        if (game == null || playedCard == null) {
-            return;
-        }
-        UUID playedId = playedCard.id();
-        game.views()
-                .filter(v -> v.isInPlay() && !v.isContested())
-                .filter(v -> SWISS_CUT_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> !playedId.equals(v.id()))
-                .forEach(sc -> sc.set(Attributes.BLOOD, sc.optionalInteger(Attributes.BLOOD, 0) + 1));
-        VampireSpecialRules.onInvestmentPlayed(game, playedCard);
-    }
-
-    /**
      * Builds a standard Investment master card that enters play with blood determined by
      * {@code initialBloodSupplier}, provides a master phase action to move 1 blood to pool,
      * and burns when its last blood counter is removed.
@@ -250,13 +229,9 @@ public final class MasterCardFactories {
                             int blood = Math.max(0, initialBloodSupplier.apply(game, av));
                             if (blood <= 0) {
                                 StandardGameActions.discardPlayedMasterCard(game, av);
-                                av.provider().ifPresent(card -> onInvestmentPlayed(game, card));
                             } else {
                                 StandardGameActions.putPlayedMasterInPlay(game, av, player);
-                                av.provider().ifPresent(card -> {
-                                    card.set(Attributes.BLOOD, blood);
-                                    onInvestmentPlayed(game, card);
-                                });
+                                av.provider().ifPresent(card -> card.set(Attributes.BLOOD, blood));
                             }
                             game.reconcile();
                         }))
@@ -322,10 +297,7 @@ public final class MasterCardFactories {
                         .evaluate((game, av) -> {
                             PlayerView player = game.view().player(av.controllerId());
                             StandardGameActions.putPlayedMasterInPlay(game, av, player);
-                            av.provider().ifPresent(card -> {
-                                card.set(Attributes.BLOOD, 2);
-                                onInvestmentPlayed(game, card);
-                            });
+                            av.provider().ifPresent(card -> card.set(Attributes.BLOOD, 2));
                             game.reconcile();
                         }))
                 .providedGameAction(withdrawInvestmentBloodToPool(id, "Swiss Cut"))
@@ -366,7 +338,29 @@ public final class MasterCardFactories {
                                 card.set(Attributes.BLOOD, remaining);
                             }
                             game.reconcile();
-                        })));
+                        })))
+                .trigger(TriggerDefinitionBuilder.create(id + ":investment_played")
+                        .name("Swiss Cut: +1 Blood When Investment Played")
+                        .onCardPlayed()
+                        .effect((game, trigger, context) -> trigger.source(game)
+                                .filter(v -> v.isInPlay() && !v.isContested())
+                                .ifPresent(swissCut -> {
+                                    UUID playedEntityId = context.subjectId();
+                                    String actionId = context.actionId().orElse(null);
+                                    Card playedCard = context.sourceCardDefId()
+                                            .map(defId -> game.cards().byId(defId))
+                                            .orElse(null);
+                                    if (playedEntityId == null
+                                            || playedEntityId.equals(swissCut.id())
+                                            || playedCard == null
+                                            || !playedCard.isInvestment()
+                                            || actionId == null
+                                            || !playedCard.gameActionIds().contains(actionId)) {
+                                        return;
+                                    }
+                                    swissCut.set(Attributes.BLOOD,
+                                            swissCut.optionalInteger(Attributes.BLOOD, 0) + 1);
+                                })));
     }
 
     // -------------------------------------------------------------------------

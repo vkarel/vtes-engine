@@ -619,4 +619,14 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     default List<CostModifier.TitleContestCostModifier> titleContestCostModifiers() {
         return List.of();
     }
+
+    /**
+     * Returns any {@link CostModifier.RescueCostModifier} instances contributed while a copy of
+     * this card is in play.
+     *
+     * @return unmodifiable list of rescue cost modifiers
+     */
+    default List<CostModifier.RescueCostModifier> rescueCostModifiers() {
+        return List.of();
+    }
 }

@@ -1792,7 +1792,21 @@ public final class LibraryCardsA {
                                                 .ifPresent(archon -> StandardGameActions.burnPermanentToAshHeap(game, archon))))
                                 .assignable(vampireOfSect(Sect.CAMARILLA))
                                 .usable(isReadyAndUnlocked())
-                                .usable(providerInPlay())));
+                                .usable(providerInPlay()))
+                        .trigger(net.vekn.vtes.triggers.TriggerDefinitionBuilder.create("100084:no_blood_hunt")
+                                .name("Archon: No Blood Hunt on Attached Vampire")
+                                .onBloodHuntStart()
+                                .effect((game, trigger, context) -> trigger.source(game)
+                                        .filter(v -> v.isInPlay() && !v.isContested())
+                                        .flatMap(View::attachedToId)
+                                        .filter(hostId -> context.diableristId().filter(hostId::equals).isPresent())
+                                        .ifPresent(hostId -> {
+                                            UUID refId = context.subjectId();
+                                            if (refId != null && game.hasView(refId)
+                                                    && game.getView(refId) instanceof net.vekn.vtes.views.ReferendumView ref) {
+                                                ref.cancelBloodHuntStart();
+                                            }
+                                        }))));
 
         add(cards, CardBuilder.create("100085")
                                         .name("Archon Investigation")

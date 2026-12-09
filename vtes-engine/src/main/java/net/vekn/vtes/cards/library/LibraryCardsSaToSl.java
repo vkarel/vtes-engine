@@ -295,7 +295,14 @@ public final class LibraryCardsSaToSl {
                                         .unique()
                                         .archetype()
                                         .gameAction(StandardGameActions.salubriArchetypeMaster(0, false))
-                                        .providedGameAction(StandardGameActions.saulotsHealingTouchHeal()));
+                                        .providedGameAction(StandardGameActions.saulotsHealingTouchHeal())
+                                        .rescueCostModifier((game, source, actor, target) ->
+                                                actor != null && target != null
+                                                        && source.optionalId(Attributes.ATTACHED_TO)
+                                                                .filter(actor.id()::equals).isPresent()
+                                                        && !hasClan("Tremere").test(game, target)
+                                                        ? -2
+                                                        : 0));
 
         add(cards, ReactionWave24Factories.savannahRunner("101683"));
 
@@ -762,6 +769,7 @@ public final class LibraryCardsSaToSl {
         add(cards, CardBuilder.create("101707")
                                         .name("Secret Horde")
                                         .type("Master")
+                                        .investment()
                                         .poolCost("X")
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
@@ -785,14 +793,8 @@ public final class LibraryCardsSaToSl {
                                                                         StandardGameActions.putPlayedMasterInPlay(game, av,
                                                                                         player);
                                                                         av.provider().ifPresent(
-                                                                                        card -> {
-                                                                                                card.set(Attributes.BLOOD,
-                                                                                                                2 * x);
-                                                                                                MasterCardFactories
-                                                                                                                .onInvestmentPlayed(
-                                                                                                                                game,
-                                                                                                                                card);
-                                                                                        });
+                                                                                        card -> card.set(Attributes.BLOOD,
+                                                                                                        2 * x));
                                                                         game.view().appendActionLogDetail(
                                                                                         av.optionalId(Attributes.ACTION_LOG_ID)
                                                                                                         .orElse(null),

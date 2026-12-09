@@ -991,7 +991,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
         GameView gameView = game.view();
         gameView.removeTriggersBySource(entityId);
-        if (!isInPlay() || isContested()) {
+        boolean eligibleRegion = isInPlay()
+                || isAnyContested()
+                || optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED;
+        if (!eligibleRegion) {
             return;
         }
         optionalCard().ifPresent(card -> registerCardTriggers(gameView, card));
@@ -1002,6 +1005,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         String currentEffectLevel = get(Attributes.EFFECT_LEVEL);
         UUID controllerId = optionalId(Attributes.CONTROLLER).orElse(null);
         card.triggers(game).forEach(def -> {
+            if (!def.registrationScope().matches(this)) {
+                return;
+            }
             if (def.effectLevel().isPresent()
                     && !def.effectLevel().get().equalsIgnoreCase(currentEffectLevel)) {
                 return;

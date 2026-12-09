@@ -19,6 +19,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -257,8 +258,15 @@ class VampireWave13ETest {
         micCombat.enterEndOfCombat();
         t.finishCombat();
         fianna.set(Attributes.BLOOD, 5);
-        VampireSpecialRules.onDiablerieCompleted(t.game(), mictlan, bobVamp, 3);
+        bobVamp.moveTo(Region.TORPOR);
+        t.game().reconcile();
+        t.enterMinionPhase(alice);
+        t.playAction(alice, StandardGameActions.DIABLERIE, mictlan, null, Arg.of(Attributes.TARGET_MINION, bobVamp));
+        t.resolveCurrentActionUnblocked();
         assertThat(fianna.blood()).isEqualTo(6);
+        if (t.game().view().currentReferendum().isPresent()) {
+            t.resolveReferendum(null, null, VoteSide.AGAINST, 0);
+        }
 
         // 14. Miguel Cordovera (200986): during predator's minion phase, burn 1 pool to unlock & take control until end of minion phase
         CardView miguel = t.spawnVampire(bob, "200986", 6);
