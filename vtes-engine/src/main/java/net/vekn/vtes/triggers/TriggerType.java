@@ -51,5 +51,15 @@ public enum TriggerType {
     /** Trigger fired after referendum outcome is determined, immediately before effects resolve. */
     REFERENDUM_PRE_RESOLVE,
     /** Trigger fired after a referendum resolves ({@code PASSED}, {@code FAILED}, or {@code CANCELLED}). */
-    REFERENDUM_RESOLVED
+    REFERENDUM_RESOLVED,
+    /** Trigger fired immediately when a minion declares a block attempt on an action. */
+    BLOCK_ATTEMPTED,
+    /** Trigger fired when a minion's block attempt fails before action resolution. */
+    BLOCK_FAILED,
+    /** Trigger fired when a minion successfully blocks an action, immediately before combat / block resolution. */
+    BLOCK_SUCCEEDED,
+    /** Trigger fired after a minion gains blood from a hunt action. */
+    HUNT_BLOOD_GAINED,
+    /** Trigger fired immediately before a game action enters the cancel window. */
+    GAME_ACTION_AS_PLAYED
 }

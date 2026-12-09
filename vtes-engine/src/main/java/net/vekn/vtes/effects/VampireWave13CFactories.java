@@ -78,10 +78,6 @@ public final class VampireWave13CFactories {
     /** Serialized card ID attribute recording the top library card revealed by {@code Andrew Stuart} ({@code 200086}). */
     public static final String ANDREW_LAST_REVEALED_CARD = "andrewLastRevealedCard";
 
-    /** Self-expiring controller-unlock marker on other Methuselahs reducing hand size by 1 each ({@code Babalawo Alafin} {@code 200158}). */
-    public static final String ALAFIN_HAND_PENALTY =
-            MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("alafinHandPenalty");
-
     private VampireWave13CFactories() {
     }
 
@@ -658,7 +654,8 @@ public final class VampireWave13CFactories {
                     if (firstCardId != null && firstCardId.equals(secondCardId)) {
                         for (PlayerView p : game.view().players()) {
                             if (!p.isOusted() && !p.id().equals(av.controllerId())) {
-                                p.set(ALAFIN_HAND_PENALTY, p.optionalInteger(ALAFIN_HAND_PENALTY, 0) + 1);
+                                p.set(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK,
+                                        p.optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0) - 1);
                             }
                         }
                     }

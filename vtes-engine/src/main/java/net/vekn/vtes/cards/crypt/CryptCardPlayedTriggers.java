@@ -129,9 +129,7 @@ final class CryptCardPlayedTriggers {
                             }
                             context.actingPlayerId()
                                     .map(game.view()::player)
-                                    .ifPresent(ctrl -> ctrl.set(
-                                            VampireWave10IFactories.NEDAL_DELAYED_DRAWS,
-                                            ctrl.optionalInteger(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0) + 1));
+                                    .ifPresent(ctrl -> ctrl.addDelayedReplacement(Phase.UNLOCK));
                         }));
     }
 

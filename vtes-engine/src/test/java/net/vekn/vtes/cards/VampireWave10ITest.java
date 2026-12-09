@@ -1,8 +1,8 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave10IFactories;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -118,8 +118,8 @@ class VampireWave10ITest {
         t.finishCombat();
 
         // Karsh (ADV) (200758): play Blood Hunt from ash heap as prince; cannot block infernal; +3 blood hunt votes; MERGED Imperator +1 intercept
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, bobInfernal, karshAdv)).isTrue();
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, bobSabbat, karshAdv)).isFalse();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobInfernal, karshAdv)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobSabbat, karshAdv)).isFalse();
         t.playAction(t.alice(), "200758:play_blood_hunt", karshAdv, karshAdv,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceBloodHuntAsh),
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobSabbat));
@@ -132,10 +132,10 @@ class VampireWave10ITest {
         t.enterMinionPhase(t.bob());
         bobSabbat.set(Attributes.LOCKED, false);
         t.declareBleed(t.bob(), bobSabbat);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, karshAdv))
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, karshAdv))
                 .isZero();
         karshAdv.set(Attributes.MERGED, true);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, karshAdv))
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, karshAdv))
                 .isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
@@ -287,15 +287,15 @@ class VampireWave10ITest {
         assertThat(t.alice().hand().size()).isEqualTo(7);
         CombatView nedalCombat = t.startCombatAtStep(nedal, bobSabbat, CombatStep.CHOOSE_STRIKES, t.alice());
         t.playFirstUsableAction(t.alice(), nedal, aliceSideslip2);
-        assertThat(t.alice().optionalInteger(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0)).isEqualTo(1);
+        assertThat(t.alice().delayedReplacementCount()).isEqualTo(1);
         assertThat(t.alice().hand().size()).isEqualTo(6); // NOT replaced yet!
         nedalCombat.enterEndOfCombat();
         t.finishCombat();
 
         // Next unlock phase replaces Nedal's delayed card!
-        VampireSpecialRules.onUnlockPhaseBeforeUnlock(t.game(), t.alice());
+        t.advanceToNextUnlock(t.alice());
         t.game().handleAllEvents();
-        assertThat(t.alice().optionalInteger(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0)).isZero();
+        assertThat(t.alice().delayedReplacementCount()).isZero();
         assertThat(t.alice().hand().size()).isEqualTo(7);
     }
 
@@ -334,8 +334,8 @@ class VampireWave10ITest {
         assertThat(CardRequirements.isTitled().test(t.game(), vlad)).isTrue();
 
         // Yseult (201492): cannot block vampires cap 5+; after replacing a [mel] card Yseult played, draw 1 extra card
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, bobPrince, yseult)).isTrue();
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, bobSmall, yseult)).isFalse();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobPrince, yseult)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobSmall, yseult)).isFalse();
         t.enterMinionPhase(t.alice());
         t.declareBleed(t.alice(), yseult);
         int libBeforeEcho = t.alice().library().size();

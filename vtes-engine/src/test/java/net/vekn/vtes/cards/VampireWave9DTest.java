@@ -1,7 +1,7 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
@@ -64,7 +64,7 @@ class VampireWave9DTest {
         assertThat(paolo.blood()).isEqualTo(paoloBloodBefore + 1);
         t.enterMinionPhase(t.alice());
         ActionView paoloBleed = t.declareBleed(t.alice(), paolo);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), paoloBleed, paolo, bobGio)).isEqualTo(1);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), paoloBleed, paolo, bobGio)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Pavlo: unlock phase moves 1 blood to a ready Kiev circle Blood Brother
@@ -196,7 +196,7 @@ class VampireWave9DTest {
         t.enterMinionPhase(t.alice());
         assertThatThrownBy(() -> t.declareBleed(t.alice(), toy))
                 .isInstanceOf(EngineInvalidArgumentException.class);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, bobVamp, toy)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobVamp, toy)).isTrue();
 
         // The Medic: burn The Edge during your turn to add 1 blood to controlled Anarch
         t.game().view().set(Attributes.EDGE_HOLDER, t.alice().id());

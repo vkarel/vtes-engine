@@ -288,7 +288,6 @@ public final class VampireWave8DFactories {
                 .evaluate((game, av) -> av.provider().ifPresent(nitidas -> {
                     nitidas.set(Attributes.LOCKED, true);
                     PlayerView ctrl = game.view().player(nitidas.controllerId());
-                    ctrl.set(Attributes.HAND_SIZE, ctrl.optionalInteger(Attributes.HAND_SIZE, 7) + 1);
                     ctrl.set(Attributes.TEMP_HAND_SIZE_EOT, ctrl.optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0) + 1);
                 }));
     }

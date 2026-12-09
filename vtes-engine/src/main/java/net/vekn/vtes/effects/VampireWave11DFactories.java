@@ -37,13 +37,13 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers 20 Group 2 vampires:
  * <ul>
- *   <li>{@code 200465} Ferox, The Rock Lord (ADV) (opposing combatant cannot play [nec]/[tha] cards via {@link VampireLifecycleRules}; cannot diablerize &amp; MERGED +1 intercept on directed actions via {@link VampireActionRules}; Flight)</li>
+ *   <li>{@code 200465} Ferox, The Rock Lord (ADV) (opposing combatant cannot play [nec]/[tha] cards via card modifiers and triggers; cannot diablerize &amp; MERGED +1 intercept on directed actions via {@link ActionModifier}; Flight)</li>
  *   <li>{@code 200490} Gabrin ([chi] cards cost 1 fewer blood; +1 stealth D action lock an ally or younger vampire)</li>
  *   <li>{@code 200495} Gaspare Giovanni (master phase: burn 2 blood to move a vampire from ash heap to top of crypt)</li>
  *   <li>{@code 200501} Genevieve (+1 vote during each political action — via {@link ReferendumModifier})</li>
- *   <li>{@code 200518} Gillespi Giovanni (Independent; +1 bleed vs Methuselah controlling a ready Camarilla vampire — via {@link VampireActionRules})</li>
- *   <li>{@code 200519} Gillian Krader (cannot perform political actions — via {@link VampireActionRules})</li>
- *   <li>{@code 200520} Giotto Verducci (another Methuselah's discard phase: discard 1 card and draw up; vampires burn 1 blood to block — via {@link VampireActionRules})</li>
+ *   <li>{@code 200518} Gillespi Giovanni (Independent; +1 bleed vs Methuselah controlling a ready Camarilla vampire — via {@link ActionModifier})</li>
+ *   <li>{@code 200519} Gillian Krader (cannot perform political actions — via {@link ActionModifier})</li>
+ *   <li>{@code 200520} Giotto Verducci (another Methuselah's discard phase: discard 1 card and draw up; vampires burn 1 blood to block — via {@link ActionModifier})</li>
  *   <li>{@code 200522} Gisela Harden, The Winnower (D action costing X blood to burn uncontrolled minion with X blood in prey's uncontrolled region, returning X blood to prey's pool)</li>
  *   <li>{@code 200528} Goratrix (ranged strike: steal 2 blood)</li>
  *   <li>{@code 200529} Goratrix (ADV) (D action burn a Tremere antitribu; MERGED once/action burn 1 blood for +1 bleed)</li>
@@ -53,8 +53,8 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200565} Hannibal (D action steal up to 2 blood from a Sabbat vampire)</li>
  *   <li>{@code 200566} Hannibal (ADV) (during any Methuselah's minion phase: burn 2 blood to unlock)</li>
  *   <li>{@code 200573} Harrod (unlock phase: look at a card in prey's uncontrolled region)</li>
- *   <li>{@code 200597} High Priest Angra Mainyu (prey -1 hand size while ready via {@link VampireLifecycleRules}; burn Edge on non-bleed action for +1 stealth)</li>
- *   <li>{@code 200610} Hugo (-1 intercept vs Lasombra and Tzimisce — via {@link VampireActionRules})</li>
+ *   <li>{@code 200597} High Priest Angra Mainyu (prey -1 hand size while ready via card modifiers and triggers; burn Edge on non-bleed action for +1 stealth)</li>
+ *   <li>{@code 200610} Hugo (-1 intercept vs Lasombra and Tzimisce — via {@link ActionModifier})</li>
  *   <li>{@code 200611} Huitzilopochtli (master phase: burn 1 pool for +1 master phase action)</li>
  *   <li>{@code 200620} Idalia, Prophet of Guadalajara (after successful equip action, may unlock during next discard phase)</li>
  * </ul>

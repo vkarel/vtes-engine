@@ -40,14 +40,14 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers 10 Group 2 Part 1 vampires:
  * <ul>
- *   <li>{@code 200466} Fida'i (does not unlock as normal via {@link VampireLifecycleRules}; during controller's unlock phase, a ready controlled Banu Haqim with capacity &ge; 7 can burn 1 blood to unlock this Fida'i)</li>
- *   <li>{@code 200477} Franciscus (burned without going to torpor if taking &gt; 3 damage in a single combat via {@link VampireCombatRules})</li>
+ *   <li>{@code 200466} Fida'i (does not unlock as normal via card modifiers and triggers; during controller's unlock phase, a ready controlled Banu Haqim with capacity &ge; 7 can burn 1 blood to unlock this Fida'i)</li>
+ *   <li>{@code 200477} Franciscus (burned without going to torpor if taking &gt; 3 damage in a single combat via {@link CombatModifier})</li>
  *   <li>{@code 200614} Husamettin (after burning a vampire with a contract on them, search library for a Master: Discipline card and put it on him, then shuffle)</li>
  *   <li>{@code 200616} Ian Forestal (plays Discipline cards as basic; each attached Master: Discipline card grants superior via {@link CardRequirements})</li>
  *   <li>{@code 200653} Jack Dawson (when moved from uncontrolled to ready, may equip a weapon card from hand paying normal cost)</li>
  *   <li>{@code 200654} Jack Dawson (ADV) (burn 1 blood for 1 limited additional strike usable only with a weapon he used this round; first strike vs werewolves via {@link CombatModifier})</li>
  *   <li>{@code 200670} Jan Pieterzoon (ADV) (burn 3 blood to cancel a Gehenna card as played; [MERGED] +3 votes while Independent or Anarch and any Gehenna cards are in play via {@link ReferendumModifier})</li>
- *   <li>{@code 200705} Jimmy Dunn (cannot be contested; if a second Jimmy enters play, burn the first Jimmy instead of contesting via {@link Game#checkContest} and {@link VampireLifecycleRules})</li>
+ *   <li>{@code 200705} Jimmy Dunn (cannot be contested; if a second Jimmy enters play, burn the first Jimmy instead of contesting via {@link Game#checkContest} and card modifiers and triggers)</li>
  *   <li>{@code 200770} Kemintiri (ADV) ([MERGED] 3 votes titled via {@link ReferendumModifier}; meets Camarilla, Ventrue, and/or Justicar requirements via {@link CardRequirements})</li>
  *   <li>{@code 200788} Klaus van der Veken (cancel the effects of one of your prey's hunting grounds during prey's unlock phase)</li>
  * </ul>

@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.VampireWave11CFactories;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.GameActionType;
@@ -103,12 +103,12 @@ class VampireWave11CTest {
         t.enterMinionPhase(t.bob());
         t.playAction(t.bob(), StandardGameActions.BLEED, bobSabbat, bobSabbat);
         ActionView olderBleed = t.currentAction();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), olderBleed, bobSabbat, delilah)).isEqualTo(-1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), olderBleed, bobSabbat, delilah)).isEqualTo(-1);
         t.resolveCurrentActionUnblocked();
         bobSabbat.set(Attributes.LOCKED, false);
         t.playAction(t.bob(), StandardGameActions.BLEED, bobCam, bobCam);
         ActionView youngerBleed = t.currentAction();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), youngerBleed, bobCam, delilah)).isZero();
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), youngerBleed, bobCam, delilah)).isZero();
         t.resolveCurrentActionUnblocked();
 
         // Darius Styx (200320): D action look at 1 random card from Bob's hand -> steals equipment/retainer, ignores master
@@ -187,11 +187,15 @@ class VampireWave11CTest {
         // Dónal O'Connor (200364): any vampire blocking Dónal burns 1 blood before combat
         t.enterMinionPhase(t.alice());
         t.playAction(t.alice(), StandardGameActions.BLEED, donal, donal);
-        ActionView donalBleed = t.currentAction();
         int blockerBloodBefore = bobMinistry.blood();
-        VampireSpecialRules.onBlockSucceeded(t.game(), donalBleed, bobMinistry);
+        t.passActionImpulse(t.alice());
+        t.declareBlock(t.bob(), bobMinistry);
+        t.passActionImpulse(t.bob());
+        t.passActionImpulse(t.alice());
         assertThat(bobMinistry.blood()).isEqualTo(blockerBloodBefore - 1);
-        t.resolveCurrentActionUnblocked();
+        t.currentCombat().enterEndOfCombat();
+        t.finishCombat();
+        bobMinistry.set(Attributes.LOCKED, false);
 
         // Dragos (200386): does not burn blood to pay cost of combat cards (Body Arsenal costs 2 -> 0)
         CardCostCalculator.EffectiveCost dragosCost = CardCostCalculator.effectiveCost(new CostModifier.CostContext(
@@ -205,16 +209,16 @@ class VampireWave11CTest {
 
         // Dylan (ADV) (200395): +1 stealth when bleeding, +0 when hunting
         t.playAction(t.alice(), StandardGameActions.BLEED, dylanAdv, dylanAdv);
-        assertThat(VampireSpecialRules.actionStealthDelta(t.game(), t.currentAction(), dylanAdv)).isEqualTo(1);
+        assertThat(ActionModifier.stealthDelta(t.game(), t.currentAction(), dylanAdv)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         dylanAdv.set(Attributes.LOCKED, false);
         t.playAction(t.alice(), StandardGameActions.HUNT, dylanAdv, dylanAdv);
-        assertThat(VampireSpecialRules.actionStealthDelta(t.game(), t.currentAction(), dylanAdv)).isZero();
+        assertThat(ActionModifier.stealthDelta(t.game(), t.currentAction(), dylanAdv)).isZero();
         t.resolveCurrentActionUnblocked();
 
         // Elisabetta Romano (200412): +1 bleed when bleeding Methuselah controlling a ready Ministry
         t.playAction(t.alice(), StandardGameActions.BLEED, elisabetta, elisabetta);
-        assertThat(VampireSpecialRules.actionBleedDelta(t.game(), t.currentAction(), elisabetta, t.bob())).isEqualTo(1);
+        assertThat(ActionModifier.bleedDelta(t.game(), t.currentAction(), elisabetta, t.bob())).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Egothha (200405): unlock phase prey burns top library card; if Master, Egothha gains 1 blood
@@ -328,11 +332,11 @@ class VampireWave11CTest {
         assertThat(fidus.enumValue(Disciplines.FLIGHT, DisciplineLevel.class, DisciplineLevel.NONE).value())
                 .isEqualTo(DisciplineLevel.INFERIOR);
         t.playAction(t.alice(), StandardGameActions.HUNT, fidus, fidus);
-        assertThat(VampireSpecialRules.actionStealthDelta(t.game(), t.currentAction(), fidus)).isEqualTo(1);
+        assertThat(ActionModifier.stealthDelta(t.game(), t.currentAction(), fidus)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         fidus.set(Attributes.LOCKED, false);
         t.playAction(t.alice(), StandardGameActions.BLEED, fidus, fidus);
-        assertThat(VampireSpecialRules.actionStealthDelta(t.game(), t.currentAction(), fidus)).isZero();
+        assertThat(ActionModifier.stealthDelta(t.game(), t.currentAction(), fidus)).isZero();
         t.resolveCurrentActionUnblocked();
 
         // Ferox (200464, cap 7): Flight, younger vampires burn 1 blood to block, D enter combat with Nosferatu, cannot diablerize
@@ -341,8 +345,8 @@ class VampireWave11CTest {
         t.playAction(t.alice(), "200464:enter_combat", ferox, ferox,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobNosferatu));
         ActionView feroxRush = t.currentAction();
-        assertThat(VampireSpecialRules.vampireBlockAttemptBloodCost(t.game(), feroxRush, ferox, bobSmall)).isEqualTo(1);
-        assertThat(VampireSpecialRules.vampireBlockAttemptBloodCost(t.game(), feroxRush, ferox, ethan)).isZero();
+        assertThat(ActionModifier.blockAttemptBloodCost(t.game(), feroxRush, ferox, bobSmall)).isEqualTo(1);
+        assertThat(ActionModifier.blockAttemptBloodCost(t.game(), feroxRush, ferox, ethan)).isZero();
         t.resolveCurrentActionUnblocked();
         CombatView feroxCombat = t.currentCombat();
         assertThat(feroxCombat.isCombatant(ferox.id())).isTrue();

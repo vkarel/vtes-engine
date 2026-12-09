@@ -41,7 +41,7 @@ import net.vekn.vtes.views.View;
  * Covers active abilities and serialized markers for:
  * <ul>
  *   <li>{@code 200133} Arianne, The Conqueror (round &gt; 1 strike: combat ends + 1 post-combat damage)</li>
- *   <li>{@code 200244} Carlak (1 optional press each combat; referendum blood gain in {@link VampireSpecialRules})</li>
+ *   <li>{@code 200244} Carlak (1 optional press each combat; referendum blood gain in card modifiers and triggers)</li>
  *   <li>{@code 200599} Hiram "Hide" DeVries (actions burning a controlled location cost +1 blood)</li>
  *   <li>{@code 200854} Lord Ephraim Wainwright (search library for duplicate action card to ash heap, then hand on success)</li>
  *   <li>{@code 200858} Lorenzo Detuono (burn 5 blood at end of combat to steal non-ready opposing minion)</li>
@@ -51,7 +51,7 @@ import net.vekn.vtes.views.View;
  * {@code 200365} Donald Cargill, {@code 200559} Hafsa, The Watcher, {@code 200560} Hagar Stone,
  * {@code 200641} Iris Bennett, {@code 200672} Janet Langer, {@code 201072} Ogwon,
  * {@code 201177} Reiner Stoschka, {@code 201298} Slag, and {@code 201321} Styles Margs) are routed
- * through {@link VampireSpecialRules} using the serialized attribute keys defined here.
+ * through card modifiers and triggers using the serialized attribute keys defined here.
  */
 public final class VampireWave9FFactories {
 
@@ -60,9 +60,6 @@ public final class VampireWave9FFactories {
 
     /** Serialized combat attribute storing the round number in which Arianne's S:CE resolved. */
     public static final String ARIANNE_STRIKE_ROUND = "arianneStrikeRound";
-
-    /** Serialized action attribute marking that Arnulf attempted to block the action. */
-    public static final String ARNULF_BLOCKED_ACTION = "arnulfBlockedAction";
 
     /** Serialized vampire attribute marking that Hagar Stone delayed card replacement this turn. */
     public static final String HAGAR_DELAYED_DRAW = "hagarDelayedDraw";
@@ -192,7 +189,7 @@ public final class VampireWave9FFactories {
      * Builds the library-search ability of {@code Lord Ephraim Wainwright} ({@code 200854}):
      * after Ephraim plays an action card, search your library for another copy of that action card,
      * move it to your ash heap, and shuffle your library; if the action succeeds,
-     * {@link VampireSpecialRules#onActionSucceeded} moves it to your hand.
+     * Lord Ephraim's {@code ACTION_RESOLVED} trigger moves it to your hand.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */

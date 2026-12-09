@@ -47,7 +47,7 @@ import net.vekn.vtes.views.View;
  * <ul>
  *   <li>{@code 200875} Lucita (ADV) (burn 2 blood during her action to cancel reaction by cap &lt;= 5 vampire; MERGED Archbishop of Aragon)</li>
  *   <li>{@code 200960} Matteus, Flesh Sculptor (burn +1 blood to play action cards requiring archbishop/cardinal; burn 1 blood for +1 intercept vs archbishop/cardinal/regent political action)</li>
- *   <li>{@code 201095} Parmenides (on entering play, predator takes control until owner's next unlock phase via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 201095} Parmenides (on entering play, predator takes control until owner's next unlock phase via card modifiers and triggers)</li>
  *   <li>{@code 201098} Patrizia Giovanni, Collector of Secrets (employ retainer from controller's ash heap at +1 blood cost)</li>
  *   <li>{@code 201140} Quentin (once/political action burn 1 blood to force a vampire to abstain)</li>
  *   <li>{@code 201344} Tariq, The Silent (-4 capacity while controlled; D enter combat with vampire; no blood hunts)</li>

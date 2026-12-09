@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -86,8 +86,8 @@ class VampireWave9ATest {
 
         // Aimery Methuin: younger Camarilla gets -1 intercept (-1 vs cap 5), older Camarilla gets 0 (cap 8)
         ActionView aimeryBleed = t.declareBleed(t.alice(), aimery);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), aimeryBleed, aimery, youngCam)).isEqualTo(-1);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), aimeryBleed, aimery, olderCam)).isEqualTo(0);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), aimeryBleed, aimery, youngCam)).isEqualTo(-1);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), aimeryBleed, aimery, olderCam)).isEqualTo(0);
         t.resolveCurrentActionUnblocked();
 
         // Al-Muntathir: cannot use [cel] cards; burns if controller controls 4+ True Brujah

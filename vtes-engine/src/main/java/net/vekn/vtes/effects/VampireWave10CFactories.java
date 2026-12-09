@@ -50,21 +50,21 @@ import net.vekn.vtes.views.View;
  * <ul>
  *   <li>{@code 200651} J. Oswald "Ozzy" Hyde-White (unlock d6: 1-2 = +1 stealth; 5-6 = -1 bleed &amp; +1 strength)</li>
  *   <li>{@code 200661} Jacob, The Glitch (+4 capacity while controlled; predator master action + discard master -> controller discards hand &amp; redraws)</li>
- *   <li>{@code 200679} Jason, The World's Voice (blocker burns 1 blood after combat via {@link VampireSpecialRules}; once/action burn 1 blood for +1 bleed)</li>
+ *   <li>{@code 200679} Jason, The World's Voice (blocker burns 1 blood after combat via card modifiers and triggers; once/action burn 1 blood for +1 bleed)</li>
  *   <li>{@code 200694} Jeremy MacNeil (ADV) (D enter combat with younger vampire of predator/prey; MERGED Baron of Los Angeles)</li>
- *   <li>{@code 200695} Jeremy Talbot (unlock phase: even pool -> +1 blood, odd pool -> -1 blood via {@link VampireSpecialRules})</li>
- *   <li>{@code 200708} Joaquin Murietta (round 1 optional limited additional strike; long-range gun +1 damage via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200695} Jeremy Talbot (unlock phase: even pool -> +1 blood, odd pool -> -1 blood via card modifiers and triggers)</li>
+ *   <li>{@code 200708} Joaquin Murietta (round 1 optional limited additional strike; long-range gun +1 damage via card modifiers and triggers)</li>
  *   <li>{@code 200716} John Paleologus (unlock phase: burn 2 blood to burn 1 pool from prey)</li>
  *   <li>{@code 200726} Joshua Tarnopolski (allies &amp; retainers cost 1 less pool/blood; +2 strength vs Sabbat vampire)</li>
  *   <li>{@code 200742} Kahina the Sorceress (+1 stealth political action: 1 damage to each minion with controller's corruption counters)</li>
- *   <li>{@code 200762} Katarina Kornfeld (+1 stealth if another controlled ready vampire is a prince — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200762} Katarina Kornfeld (+1 stealth if another controlled ready vampire is a prince — via card modifiers and triggers)</li>
  *   <li>{@code 200764} Katherine Stoddard (once/turn while ready: discard [aus] card from hand and draw back up to hand size)</li>
  *   <li>{@code 200766} Kazimir Savostin (if Kazimir blocks, 1 optional press in resulting combat)</li>
  *   <li>{@code 200839} Lisa Noble (-1 strength on round 1 of combat)</li>
- *   <li>{@code 200872} Lucina (+1 strength vs capacity &lt;= 4 vampire; unlock with Edge -> +1 blood via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200872} Lucina (+1 strength vs capacity &lt;= 4 vampire; unlock with Edge -> +1 blood via card modifiers and triggers)</li>
  *   <li>{@code 200873} Lucinde, Alastor (D enter combat with ready opponent non-Camarilla vampire; unlock burn Edge -> +1 blood)</li>
  *   <li>{@code 200903} Maldavis (any ready primogen may burn 1 blood from Maldavis as +1 stealth D action; -1 bleed vs ready primogen)</li>
- *   <li>{@code 200904} Maldavis (ADV) (primogen +1 vote in her referendums via {@link VampireSpecialRules}; MERGED Baron of Chicago)</li>
+ *   <li>{@code 200904} Maldavis (ADV) (primogen +1 vote in her referendums via card modifiers and triggers; MERGED Baron of Chicago)</li>
  *   <li>{@code 200915} Marcus Vitel (+1 stealth D action burn a retainer; ready prince -> controlled Sabbat +1 bleed vs Camarilla)</li>
  *   <li>{@code 200916} Marcus Vitel (ADV) (any Brujah D enter combat with Marcus; MERGED ready Sabbat -> controlled Sabbat +1 bleed vs Camarilla)</li>
  *   <li>{@code 200927} Marie Faucigny (once/combat burn 1 blood to strike: dodge; non-weapon equipment cost -1 blood/pool)</li>

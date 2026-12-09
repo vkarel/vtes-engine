@@ -1728,6 +1728,19 @@ public class GameView extends View {
         game().queue().push(Events.trigger(context));
     }
 
+    /**
+     * Immediately executes all registered triggers matching {@code context} synchronously without
+     * pushing a {@code TriggerEvent} onto the event queue.
+     *
+     * @param context trigger context describing the occurring event, must not be null
+     */
+    public void fireTriggersNow(TriggerContext context) {
+        Objects.requireNonNull(context, "TriggerContext is null");
+        for (Trigger trigger : matchingTriggers(context)) {
+            trigger.definition().effect().execute(game(), trigger, context);
+        }
+    }
+
     @Override
     public void reconcile() {
         super.reconcile();

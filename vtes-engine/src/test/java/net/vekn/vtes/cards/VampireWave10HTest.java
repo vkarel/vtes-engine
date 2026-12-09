@@ -1,10 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave10HFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -105,8 +105,8 @@ class VampireWave10HTest {
         t.resolveCurrentActionUnblocked();
 
         // Angelo (200094): wildcard Blood Brother circle + directed action burns location
-        assertThat(VampireSpecialRules.isWildcardBloodBrotherCircle(angelo)).isTrue();
-        assertThat(VampireSpecialRules.isWildcardBloodBrotherCircle(alan)).isFalse();
+        assertThat(ActionModifier.isWildcardBloodBrotherCircle(angelo)).isTrue();
+        assertThat(ActionModifier.isWildcardBloodBrotherCircle(alan)).isFalse();
         t.playAction(t.alice(), "200094:burn_location", angelo, angelo,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobBarrens));
         t.resolveCurrentActionUnblocked();
@@ -141,8 +141,8 @@ class VampireWave10HTest {
         t.finishCombat();
 
         // Ellison Humboldt (200417): Princes cannot block Ellison + once/referendum (even in torpor) force Prince's votes
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, ellison, bobPrince)).isTrue();
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, ellison, bobSabbat)).isFalse();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, ellison, bobPrince)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, ellison, bobSabbat)).isFalse();
 
         ellison.set(Attributes.BLOOD, 2);
         ellison.moveTo(Region.TORPOR);
@@ -358,7 +358,7 @@ class VampireWave10HTest {
         t.game().reconcile();
 
         t.playFirstUsableAction(t.bob(), bobPrince, bobAncilla);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobPrince, ira))
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobPrince, ira))
                 .isEqualTo(1);
         t.passActionImpulseTo(t.alice());
         t.declareBlock(t.alice(), ira);

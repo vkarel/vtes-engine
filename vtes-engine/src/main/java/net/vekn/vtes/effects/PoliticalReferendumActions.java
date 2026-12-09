@@ -802,6 +802,37 @@ public final class PoliticalReferendumActions {
     }
 
     /**
+     * Counts down and returns any minions under end-of-turn temporary control (e.g., stolen by
+     * {@code Ayelea, The Manipulator} {@code 200152}) when the active Methuselah's discard phase ends.
+     *
+     * @param game the game state, ignored if null
+     */
+    public static void returnEndOfTurnTemporaryControlMinions(Game game) {
+        if (game == null) {
+            return;
+        }
+        UUID activePlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+        if (activePlayerId == null) {
+            return;
+        }
+        game.views()
+                .filter(v -> activePlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> v.optionalInteger(VampireWave11FFactories.AYELEA_RETURN_TURNS, 0) > 0)
+                .toList()
+                .forEach(stolen -> {
+                    int rem = stolen.optionalInteger(VampireWave11FFactories.AYELEA_RETURN_TURNS, 0) - 1;
+                    if (rem <= 0) {
+                        stolen.optionalId(VampireWave11FFactories.AYELEA_ORIGINAL_CONTROLLER)
+                                .ifPresent(orig -> stolen.set(Attributes.CONTROLLER, orig));
+                        stolen.set(VampireWave11FFactories.AYELEA_ORIGINAL_CONTROLLER, (UUID) null);
+                        stolen.set(VampireWave11FFactories.AYELEA_RETURN_TURNS, (String) null);
+                    } else {
+                        stolen.set(VampireWave11FFactories.AYELEA_RETURN_TURNS, rem);
+                    }
+                });
+    }
+
+    /**
      * Resolves {@code Ancilla Empowerment}, forcing each active Methuselah to burn
      * 1 pool for each
      * minion he or she controls in ready or torpor regions.

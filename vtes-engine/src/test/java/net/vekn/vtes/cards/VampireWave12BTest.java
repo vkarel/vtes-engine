@@ -1,7 +1,7 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
@@ -60,7 +60,7 @@ class VampireWave12BTest {
         t.game().reconcile();
 
         // Nu (201067): cannot use [cel] cards; minion phase burn 1 blood to unlock
-        assertThat(VampireSpecialRules.isDisciplineUsageForbidden(t.game(), nu, Disciplines.CELERITY)).isTrue();
+        assertThat(CardRequirements.isDisciplineUsageForbidden(t.game(), nu, Disciplines.CELERITY)).isTrue();
         t.enterMinionPhase(t.alice());
         nu.set(Attributes.LOCKED, true);
         int nuBlood = nu.blood();
@@ -239,7 +239,7 @@ class VampireWave12BTest {
         a = t.declareBleed(t.alice(), stravinsky);
         assertThat(a.bleedAmount()).isEqualTo(3); // base 2 + 1 (Bob has younger Tzimisce cap 8 < 9)
         // Richard Tauber (201186): -1 intercept vs Tzimisce
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), a, stravinsky, bobRich)).isEqualTo(-1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), a, stravinsky, bobRich)).isEqualTo(-1);
         t.resolveCurrentActionUnblocked();
 
         // Vasilis (201428) ready -> all Giovanni get +1 bleed vs controller of ready Brujah
@@ -278,21 +278,21 @@ class VampireWave12BTest {
         // Samantha (+1 vs Lasombra), Vaclav (+1 vs Gangrel), Volker (cannot block Primogen), Talley (+1 directed at other minion)
         CardView aliceLas = t.spawnVampire(t.alice(), VAMP_LASOMBRA, 2);
         a = t.declareBleed(t.alice(), aliceLas);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), a, aliceLas, bobSam)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), a, aliceLas, bobSam)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         a = t.declareBleed(t.alice(), aliceGangrel);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), a, aliceGangrel, bobVaclav)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), a, aliceGangrel, bobVaclav)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         a = t.declareBleed(t.alice(), alicePrimogen);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), a, alicePrimogen, bobBrujah)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), a, alicePrimogen, bobBrujah)).isTrue();
         t.resolveCurrentActionUnblocked();
 
         // Talley (+1 intercept when action directed at another minion Bob controls)
         t.playAction(t.alice(), "201362:enter_combat", theo, theo,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobVentrue));
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), theo, bobTalley)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), theo, bobTalley)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         t.currentCombat().enterEndOfCombat();
         t.finishCombat();

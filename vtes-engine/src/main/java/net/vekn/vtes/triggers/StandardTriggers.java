@@ -10,7 +10,6 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
@@ -59,7 +58,6 @@ public final class StandardTriggers {
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
-                            VampireSpecialRules.onUnlockPhaseBeforeUnlock(game, player);
                             unlockControlledPermanents(player);
                             StandardGameActions.returnTemporaryControlMinions(game);
                             resolveClotCounters(game, player);
@@ -303,8 +301,7 @@ public final class StandardTriggers {
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
-                            int bonusDiscards = net.vekn.vtes.effects.VampireSpecialRules
-                                    .extraDiscardPhaseActions(game, player);
+                            int bonusDiscards = player.extraDiscardPhaseActions();
                             player.set(Attributes.DISCARD_ACTIONS, Constants.DISCARD_PHASE_ACTIONS + bonusDiscards);
                             lockUnlockedRoys(player);
                         }))
@@ -341,7 +338,7 @@ public final class StandardTriggers {
                             }
                         }
                     });
-                    VampireSpecialRules.onDiscardPhaseEndCleanup(game);
+                    StandardGameActions.returnEndOfTurnTemporaryControlMinions(game);
                 })
                 .build();
     }

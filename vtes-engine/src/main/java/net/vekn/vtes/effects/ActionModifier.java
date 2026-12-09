@@ -1,0 +1,676 @@
+package net.vekn.vtes.effects;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.View;
+
+/**
+ * Composable passive action, stealth, intercept, bleed, and blocking modifier interface attached
+ * directly to {@link Card} definitions via
+ * {@link net.vekn.vtes.cards.CardBuilder#actionModifier(ActionModifier)}.
+ * <p>
+ * Active modifiers on uncontested in-play entities (including merged advanced cards) are aggregated
+ * dynamically by the static evaluation helpers on this interface, eliminating centralized card-ID
+ * switches.
+ */
+public interface ActionModifier {
+
+    /**
+     * Validates whether {@code source} forbids {@code actingMinion} from announcing {@code action}.
+     *
+     * @param game           current game instance
+     * @param action         newly constructed action view
+     * @param source         uncontested in-play entity providing this modifier
+     * @param actingMinion   acting minion view
+     * @param actingPlayerId acting Methuselah UUID
+     * @return optional human-readable rejection reason if announcement is illegal
+     */
+    default Optional<String> validateActionAnnouncement(
+            Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
+        return Optional.empty();
+    }
+
+    /**
+     * Tests whether {@code actingMinion} skips locking when announcing {@code action}.
+     *
+     * @param game         current game instance
+     * @param action       announced action view
+     * @param source       uncontested in-play entity providing this modifier
+     * @param actingMinion acting minion view
+     * @return {@code true} if {@code actingMinion} does not lock
+     */
+    default boolean shouldSkipActorLock(Game game, ActionView action, View source, View actingMinion) {
+        return false;
+    }
+
+    /**
+     * Tests whether {@code blocker} skips locking when successfully blocking {@code action}.
+     *
+     * @param game    current game instance
+     * @param action  blocked action view
+     * @param source  uncontested in-play entity providing this modifier
+     * @param blocker blocking minion view
+     * @return {@code true} if {@code blocker} does not lock
+     */
+    default boolean shouldSkipBlockerLock(Game game, ActionView action, View source, View blocker) {
+        return false;
+    }
+
+    /**
+     * Tests whether {@code source} causes {@code action} to fail immediately upon announcement.
+     *
+     * @param game           current game instance
+     * @param action         newly announced action view
+     * @param source         uncontested in-play entity providing this modifier
+     * @param actingMinion   acting minion view
+     * @param actingPlayerId acting Methuselah UUID
+     * @return {@code true} if the action fails immediately on announcement
+     */
+    default boolean failsOnAnnouncement(
+            Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
+        return false;
+    }
+
+    /**
+     * Tests whether {@code source} forbids {@code candidateBlocker} from blocking {@code action}.
+     *
+     * @param game             current game instance
+     * @param action           ongoing action view, may be null in direct checks
+     * @param source           uncontested in-play entity providing this modifier
+     * @param actor            acting minion view, may be null
+     * @param candidateBlocker candidate blocking minion view
+     * @return {@code true} if blocking is forbidden
+     */
+    default boolean isBlockingForbidden(
+            Game game, ActionView action, View source, View actor, View candidateBlocker) {
+        return false;
+    }
+
+    /**
+     * Computes additional blood required from {@code blocker} to attempt to block {@code action}.
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view, may be null
+     * @param source  uncontested in-play entity providing this modifier
+     * @param actor   acting minion view, may be null
+     * @param blocker candidate blocking vampire view
+     * @return non-negative extra blood cost to attempt to block
+     */
+    default int blockAttemptBloodCost(
+            Game game, ActionView action, View source, View actor, View blocker) {
+        return 0;
+    }
+
+    /**
+     * Computes intercept deltas caused by the acting side's special rules against {@code blocker}.
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view, may be null
+     * @param source  uncontested in-play entity providing this modifier
+     * @param actor   acting minion view
+     * @param blocker blocking minion view
+     * @return signed intercept delta
+     */
+    default int actorInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
+        return 0;
+    }
+
+    /**
+     * Computes intercept deltas caused by the blocking side's or target's special rules.
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view
+     * @param source  uncontested in-play entity providing this modifier
+     * @param actor   acting minion view, may be null
+     * @param blocker blocking minion view
+     * @return signed intercept delta
+     */
+    default int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
+        return 0;
+    }
+
+    /**
+     * Clamps {@code totalIntercept} for hard intercept caps (e.g., {@code Gaël Pilet}: max 1).
+     *
+     * @param game           current game instance
+     * @param action         ongoing action view, may be null
+     * @param source         uncontested in-play entity providing this modifier
+     * @param blocker        blocking minion view
+     * @param totalIntercept current computed non-negative intercept
+     * @return clamped intercept value
+     */
+    default int clampBlockerIntercept(
+            Game game, ActionView action, View source, View blocker, int totalIntercept) {
+        return totalIntercept;
+    }
+
+    /**
+     * Computes passive bleed deltas for {@code actingMinion} bleeding {@code targetPlayer}.
+     *
+     * @param game         current game instance
+     * @param action       ongoing bleed action view
+     * @param source       uncontested in-play entity providing this modifier
+     * @param actingMinion acting minion view
+     * @param targetPlayer bled Methuselah view
+     * @return signed bleed delta
+     */
+    default int bleedDelta(
+            Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
+        return 0;
+    }
+
+    /**
+     * Computes passive stealth deltas for {@code actingMinion} performing {@code action}.
+     *
+     * @param game         current game instance
+     * @param action       ongoing action view
+     * @param source       uncontested in-play entity providing this modifier
+     * @param actingMinion acting minion view
+     * @return signed stealth delta
+     */
+    default int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
+        return 0;
+    }
+
+    // =========================================================================
+    // Static Aggregation Helpers
+    // =========================================================================
+
+    private static List<ActionModifier> modifiersOf(View source) {
+        List<ActionModifier> primary = source.optionalCard()
+                .map(Card::actionModifiers)
+                .orElse(List.of());
+        Card merged = source.optionalMergedCard().orElse(null);
+        if (merged == null || merged.actionModifiers().isEmpty()) {
+            return primary;
+        }
+        if (primary.isEmpty()) {
+            return merged.actionModifiers();
+        }
+        List<ActionModifier> combined = new ArrayList<>(primary.size() + merged.actionModifiers().size());
+        combined.addAll(primary);
+        combined.addAll(merged.actionModifiers());
+        return combined;
+    }
+
+    /**
+     * Validates whether any active uncontested in-play {@link ActionModifier} forbids
+     * {@code actingMinion} from announcing {@code action}.
+     *
+     * @param game           current game instance
+     * @param action         newly constructed action view
+     * @param actingMinion   acting minion view
+     * @param actingPlayerId acting Methuselah UUID
+     * @return optional human-readable rejection reason
+     */
+    static Optional<String> validateActionAnnouncement(
+            Game game, ActionView action, View actingMinion, UUID actingPlayerId) {
+        if (game == null || action == null || actingMinion == null || actingMinion.isContested()) {
+            return Optional.empty();
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                Optional<String> rejection = mod.validateActionAnnouncement(
+                        game, action, source, actingMinion, actingPlayerId);
+                if (rejection.isPresent()) {
+                    return rejection;
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Tests whether any active uncontested in-play {@link ActionModifier} lets {@code actingMinion}
+     * skip locking when announcing {@code action}.
+     *
+     * @param game         current game instance
+     * @param action       announced action view
+     * @param actingMinion acting minion view
+     * @return {@code true} if {@code actingMinion} does not lock
+     */
+    static boolean shouldSkipActorLock(Game game, ActionView action, View actingMinion) {
+        if (game == null || action == null || actingMinion == null || actingMinion.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                if (mod.shouldSkipActorLock(game, action, source, actingMinion)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether any active uncontested in-play {@link ActionModifier} lets {@code blocker} skip
+     * locking when successfully blocking {@code action}.
+     *
+     * @param game    current game instance
+     * @param action  blocked action view
+     * @param blocker blocking minion view
+     * @return {@code true} if {@code blocker} does not lock
+     */
+    static boolean shouldSkipBlockerLock(Game game, ActionView action, View blocker) {
+        if (game == null || action == null || blocker == null || blocker.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                if (mod.shouldSkipBlockerLock(game, action, source, blocker)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether any active uncontested in-play {@link ActionModifier} causes {@code action} to
+     * fail immediately upon announcement.
+     *
+     * @param game           current game instance
+     * @param action         newly announced action view
+     * @param actingMinion   acting minion view
+     * @param actingPlayerId acting Methuselah UUID
+     * @return {@code true} if the action fails immediately on announcement
+     */
+    static boolean failsOnAnnouncement(
+            Game game, ActionView action, View actingMinion, UUID actingPlayerId) {
+        if (game == null || action == null) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                if (mod.failsOnAnnouncement(game, action, source, actingMinion, actingPlayerId)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether any active uncontested in-play {@link ActionModifier} forbids
+     * {@code candidateBlocker} from blocking {@code action}.
+     *
+     * @param game             current game instance
+     * @param action           ongoing action view, may be null
+     * @param actor            acting minion view, may be null
+     * @param candidateBlocker candidate blocking minion view, may be null
+     * @return {@code true} if blocking is forbidden
+     */
+    static boolean isBlockingForbidden(
+            Game game, ActionView action, View actor, View candidateBlocker) {
+        if (game == null || candidateBlocker == null) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                if (mod.isBlockingForbidden(game, action, source, actor, candidateBlocker)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sums additional blood required from {@code blocker} to attempt to block {@code action} from
+     * all active uncontested in-play {@link ActionModifier}s.
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view, may be null
+     * @param actor   acting minion view, may be null
+     * @param blocker candidate blocking minion view, may be null
+     * @return non-negative extra blood cost
+     */
+    static int blockAttemptBloodCost(
+            Game game, ActionView action, View actor, View blocker) {
+        if (game == null || blocker == null || !CardRequirements.isVampire().test(game, blocker)) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += mod.blockAttemptBloodCost(game, action, source, actor, blocker);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Sums actor-side intercept deltas against {@code blocker} from all active uncontested in-play
+     * {@link ActionModifier}s.
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view, may be null
+     * @param actor   acting minion view, may be null
+     * @param blocker blocking minion view, may be null
+     * @return signed intercept delta
+     */
+    static int actorInterceptDelta(Game game, ActionView action, View actor, View blocker) {
+        if (game == null || actor == null || blocker == null || actor.isContested()) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += mod.actorInterceptDelta(game, action, source, actor, blocker);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Sums blocker-side and target-side intercept deltas from all active uncontested in-play
+     * {@link ActionModifier}s.
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view
+     * @param actor   acting minion view, may be null
+     * @param blocker blocking minion view, may be null
+     * @return signed intercept delta
+     */
+    static int blockerInterceptDelta(Game game, ActionView action, View actor, View blocker) {
+        if (game == null || action == null || blocker == null || blocker.isContested()) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += mod.blockerInterceptDelta(game, action, source, actor, blocker);
+            }
+        }
+        if (action.optionalId(VampireWave12DFactories.MARCIANA_INTERCEPT_RECIPIENT)
+                .map(blocker.id()::equals)
+                .orElse(false)) {
+            total += action.optionalInteger(VampireWave12DFactories.MARCIANA_INTERCEPT_BONUS, 0);
+        }
+        return total;
+    }
+
+    /**
+     * Clamps {@code totalIntercept} across all active uncontested in-play {@link ActionModifier}s.
+     *
+     * @param game           current game instance
+     * @param action         ongoing action view, may be null
+     * @param blocker        blocking minion view, may be null
+     * @param totalIntercept computed non-negative intercept before clamping
+     * @return effective clamped intercept
+     */
+    static int clampBlockerIntercept(Game game, ActionView action, View blocker, int totalIntercept) {
+        if (game == null || blocker == null || blocker.isContested()) {
+            return totalIntercept;
+        }
+        int clamped = totalIntercept;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                clamped = mod.clampBlockerIntercept(game, action, source, blocker, clamped);
+            }
+        }
+        return clamped;
+    }
+
+    /**
+     * Sums passive bleed deltas for {@code actingMinion} bleeding {@code targetPlayer} from all
+     * active uncontested in-play {@link ActionModifier}s.
+     *
+     * @param game         current game instance
+     * @param action       ongoing bleed action view
+     * @param actingMinion acting minion view, may be null
+     * @param targetPlayer bled Methuselah view, may be null
+     * @return signed cumulative bleed delta
+     */
+    static int bleedDelta(Game game, ActionView action, View actingMinion, PlayerView targetPlayer) {
+        if (game == null || action == null || actingMinion == null || targetPlayer == null) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += mod.bleedDelta(game, action, source, actingMinion, targetPlayer);
+            }
+        }
+        // Annabelle Triabell (200103): turn-long +1 bleed for all Toreador (persists even if Annabelle leaves play)
+        if (CardRequirements.isVampire().test(game, actingMinion)
+                && CardRequirements.hasClan("Toreador").test(game, actingMinion)) {
+            total += game.view().optionalInteger(VampireWave10AFactories.ANNABELLE_TOREADOR_BLEED_TURN, 0);
+        }
+        return total;
+    }
+
+    /**
+     * Sums passive stealth deltas for {@code actingMinion} performing {@code action} from all
+     * active uncontested in-play {@link ActionModifier}s.
+     *
+     * @param game         current game instance
+     * @param action       ongoing action view
+     * @param actingMinion acting minion view, may be null
+     * @return signed cumulative stealth delta
+     */
+    static int stealthDelta(Game game, ActionView action, View actingMinion) {
+        if (game == null || action == null || actingMinion == null) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += mod.stealthDelta(game, action, source, actingMinion);
+            }
+        }
+        // Dr. Morrow, The Skindoctor (200381): graft counters on an ally impose -1 stealth (persists on ally)
+        if (CardRequirements.isAlly().test(game, actingMinion)
+                && actingMinion.optionalInteger(VampireWave9BFactories.GRAFT_COUNTERS, 0) > 0) {
+            total -= 1;
+        }
+        return total;
+    }
+
+    // =========================================================================
+    // Shared Action-Inspection Utilities
+    // =========================================================================
+
+    /**
+     * Tests whether {@code minion} is a ready uncontested wildcard Blood Brother circle member
+     * ({@link Attributes#WILDCARD_BLOOD_BROTHER_CIRCLE}).
+     *
+     * @param minion minion view, may be null
+     * @return {@code true} if {@code minion} counts as a member of any Blood Brother circle
+     */
+    static boolean isWildcardBloodBrotherCircle(View minion) {
+        return minion != null
+                && !minion.isContested()
+                && minion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && minion.booleanValue(Attributes.WILDCARD_BLOOD_BROTHER_CIRCLE, false).value();
+    }
+
+    /**
+     * Tests whether {@code action} is an employ-retainer action.
+     *
+     * @param game   current game instance
+     * @param action action view
+     * @return {@code true} if {@code action} employs a retainer
+     */
+    static boolean isEmployRetainerAction(Game game, ActionView action) {
+        if (action.actionKind() == ActionKind.EMPLOY) {
+            return true;
+        }
+        return action.sourceCard().flatMap(View::optionalCard)
+                .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+    }
+
+    /**
+     * Tests whether {@code action} is a recruit-ally action.
+     *
+     * @param game   current game instance
+     * @param action action view
+     * @return {@code true} if {@code action} recruits an ally
+     */
+    static boolean isRecruitAllyAction(Game game, ActionView action) {
+        if (action.actionKind() == ActionKind.RECRUIT) {
+            return true;
+        }
+        return action.sourceCard().flatMap(View::optionalCard)
+                .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .map(Card::isAlly)
+                .orElse(false);
+    }
+
+    /**
+     * Tests whether {@code action} is a recruit-ally or employ-retainer action.
+     *
+     * @param game   current game instance
+     * @param action action view
+     * @return {@code true} if {@code action} recruits an ally or employs a retainer
+     */
+    static boolean isRecruitOrEmployAction(Game game, ActionView action) {
+        return isRecruitAllyAction(game, action) || isEmployRetainerAction(game, action);
+    }
+
+    /**
+     * Resolves the targeted Methuselah UUID of a directed {@code action} (player, minion
+     * controller, or card controller).
+     *
+     * @param action directed action view
+     * @return targeted Methuselah UUID, or {@code null} if none
+     */
+    static UUID resolveDirectedTargetPlayerId(ActionView action) {
+        return action.targetPlayerId()
+                .or(() -> action.targetMinion().flatMap(t -> t.optionalId(Attributes.CONTROLLER)))
+                .or(() -> action.targetCard().flatMap(t -> t.optionalId(Attributes.CONTROLLER)))
+                .orElse(null);
+    }
+
+    /**
+     * Tests whether {@code action} requires {@code disciplineKey} (either via chosen/used action
+     * disciplines or the source card's printed disciplines).
+     *
+     * @param game          current game instance
+     * @param action        action view
+     * @param disciplineKey discipline attribute key (e.g. {@code "ser"})
+     * @return {@code true} if {@code action} requires {@code disciplineKey}
+     */
+    static boolean actionRequiresDiscipline(Game game, ActionView action, String disciplineKey) {
+        String used = action.optionalString(Attributes.ACTION_DISCIPLINES_USED).orElse("");
+        if (!used.isBlank()) {
+            for (String token : used.split(",")) {
+                if (disciplineKey.equalsIgnoreCase(token.trim())) {
+                    return true;
+                }
+            }
+        }
+        return actionCardRequiresDiscipline(game, action, disciplineKey);
+    }
+
+    /**
+     * Tests whether {@code action}'s source card requires {@code disciplineKey}.
+     *
+     * @param game          current game instance
+     * @param action        action view
+     * @param disciplineKey discipline attribute key (e.g. {@code "ani"})
+     * @return {@code true} if the source card requires {@code disciplineKey}
+     */
+    static boolean actionCardRequiresDiscipline(Game game, ActionView action, String disciplineKey) {
+        return action.sourceCard().flatMap(View::optionalCard)
+                .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .map(c -> c.get(disciplineKey) != null && !c.get(disciplineKey).isBlank())
+                .orElse(false);
+    }
+
+    /**
+     * Tests whether {@code playerId} controls at least one ready uncontested vampire of {@code clan}.
+     *
+     * @param game     current game instance
+     * @param playerId Methuselah UUID
+     * @param clan     clan name
+     * @return {@code true} if a ready uncontested vampire of {@code clan} is controlled
+     */
+    static boolean controlsReadyClanVampire(Game game, UUID playerId, String clan) {
+        return game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, v)
+                        && CardRequirements.hasClan(clan).test(game, v));
+    }
+
+    /**
+     * Tests whether {@code playerId} controls at least one ready uncontested Sabbat vampire.
+     *
+     * @param game     current game instance
+     * @param playerId Methuselah UUID
+     * @return {@code true} if a ready uncontested Sabbat vampire is controlled
+     */
+    static boolean controlsReadySabbatVampire(Game game, UUID playerId) {
+        return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isContested()
+                && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && CardRequirements.isVampire().test(game, v)
+                && CardRequirements.hasSect(Sect.SABBAT).test(game, v));
+    }
+
+    /**
+     * Tests whether {@code playerId} controls at least one in-play (ready or torpor) uncontested
+     * Ventrue vampire.
+     *
+     * @param game     current game instance
+     * @param playerId Methuselah UUID
+     * @return {@code true} if an in-play uncontested Ventrue vampire is controlled
+     */
+    static boolean controlsInPlayVentrue(Game game, UUID playerId) {
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isContested()
+                && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && CardRequirements.isVampire().test(game, v)
+                && CardRequirements.hasClan("Ventrue").test(game, v));
+    }
+}

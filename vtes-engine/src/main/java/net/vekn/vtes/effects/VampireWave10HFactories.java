@@ -48,20 +48,20 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers active abilities, cost modifiers, and attribute effects for 15 Group 3 vampires:
  * <ul>
- *   <li>{@code 200040} Alan Sovereign (+1 blood counter on played investment cards — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200040} Alan Sovereign (+1 blood counter on played investment cards — via card modifiers and triggers)</li>
  *   <li>{@code 200041} Alan Sovereign (ADV) (pay equip pool cost from controlled investments; MERGED master phase move 1 counter from any investment to pool)</li>
- *   <li>{@code 200094} Angelo (wildcard Blood Brother circle; D action burn location; cannot have/use retainers via {@link VampireSpecialRules})</li>
- *   <li>{@code 200128} Ardan Lane (+1 blood stolen on [tha] blood-stealing strikes — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200094} Angelo (wildcard Blood Brother circle; D action burn location; cannot have/use retainers via card modifiers and triggers)</li>
+ *   <li>{@code 200128} Ardan Lane (+1 blood stolen on [tha] blood-stealing strikes — via card modifiers and triggers)</li>
  *   <li>{@code 200255} Castiel (before range without melee weapon: equip melee weapon from hand)</li>
- *   <li>{@code 200417} Ellison Humboldt (Princes cannot block via {@link VampireSpecialRules}; once/referendum burn 1 blood to force a ready Prince's votes/ballots)</li>
- *   <li>{@code 200434} Erlik (as enters play, distribute up to 5 blood to uncontrolled Harbingers of Skulls; +1 hand size via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200417} Ellison Humboldt (Princes cannot block via card modifiers and triggers; once/referendum burn 1 blood to force a ready Prince's votes/ballots)</li>
+ *   <li>{@code 200434} Erlik (as enters play, distribute up to 5 blood to uncontrolled Harbingers of Skulls; +1 hand size via card modifiers and triggers)</li>
  *   <li>{@code 200470} Fleurdumal (when blocked, burn 1 blood before combat for open opponent hand during combat)</li>
- *   <li>{@code 200575} Hartmut Stover (vampires voting against his referendum burn 1 blood via {@link VampireSpecialRules}; discard phase burn Edge for +1 pool)</li>
+ *   <li>{@code 200575} Hartmut Stover (vampires voting against his referendum burn 1 blood via card modifiers and triggers; discard phase burn Edge for +1 pool)</li>
  *   <li>{@code 200586} Helena (locked &amp; ready: burn 1 blood to wake for blocking / [aus] reactions)</li>
  *   <li>{@code 200587} Helena (ADV) (no blood cost for [aus]/[dom] reactions; MERGED immune to demon damage &amp; +1 level [dai]/[obt])</li>
- *   <li>{@code 200639} Ira Rivers (+1 intercept vs political actions via {@link VampireSpecialRules}; on playing [aus] card, draw 1 extra card &amp; discard down)</li>
+ *   <li>{@code 200639} Ira Rivers (+1 intercept vs political actions via card modifiers and triggers; on playing [aus] card, draw 1 extra card &amp; discard down)</li>
  *   <li>{@code 200677} Jara Drory (unlock phase: burn 1 blood to swap random card in predator's hand with card in predator's ash heap)</li>
- *   <li>{@code 200698} Jesse Menks (unlocks when controller plays a Gehenna card — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200698} Jesse Menks (unlocks when controller plays a Gehenna card — via card modifiers and triggers)</li>
  *   <li>{@code 200909} Marcel de Breau (after a Gehenna event is played, if controller has The Edge, gain 1 pool)</li>
  * </ul>
  */

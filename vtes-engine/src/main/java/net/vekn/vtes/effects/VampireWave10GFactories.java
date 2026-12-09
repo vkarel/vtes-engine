@@ -41,22 +41,22 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers active abilities, combat effects, triggers, and hooks for 18 Group 3 vampires:
  * <ul>
- *   <li>{@code 200439} Étienne Fauberge (directed actions at Étienne cost +1 blood; hand strikes agg vs Baali/Ministry — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200439} Étienne Fauberge (directed actions at Étienne cost +1 blood; hand strikes agg vs Baali/Ministry — via card modifiers and triggers)</li>
  *   <li>{@code 200500} General Perfidio Díos (burn 1 blood to unlock &amp; attempt to block action directed at controlled location)</li>
- *   <li>{@code 200504} Genina, The Red Poet (Blood Hunt sends to torpor instead of burn; +1 stealth on diablerie &amp; undirected — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200504} Genina, The Red Poet (Blood Hunt sends to torpor instead of burn; +1 stealth on diablerie &amp; undirected — via card modifiers and triggers)</li>
  *   <li>{@code 200564} Hanna Redmonds (older opposing vampire gets 1 optional maneuver OR press on round 1)</li>
  *   <li>{@code 200667} Jalan-Aajav (once/round burn 1 blood to treat agg damage as normal; 1 optional press each combat)</li>
  *   <li>{@code 200757} Karsh (D enter combat with locked opponent non-Camarilla vampire; once/round burn 1 blood to treat agg as normal)</li>
- *   <li>{@code 200798} Kyoko Shinsegawa (cannot hunt normally via {@link VampireSpecialRules}; +1 stealth D special hunt stealing 1 blood from another ready vampire)</li>
+ *   <li>{@code 200798} Kyoko Shinsegawa (cannot hunt normally via card modifiers and triggers; +1 stealth D special hunt stealing 1 blood from another ready vampire)</li>
  *   <li>{@code 201622} Len Konopka (+1 transfer when ready at start of influence phase — via {@link Attributes#INFLUENCE_BONUS_TRANSFERS})</li>
  *   <li>{@code 201343} Tarbaby Jack (+1 transfer when ready at start of influence phase — via {@link Attributes#INFLUENCE_BONUS_TRANSFERS})</li>
  *   <li>{@code 200840} Lisandro Giovanni (play cards requiring Samedi or Ventrue antitribu — via {@link Attributes#PLAY_AS_CLAN})</li>
  *   <li>{@code 200868} Lucas Halton (once/turn burn 1 blood instead of locking for a successful block)</li>
  *   <li>{@code 200935} Maris Streck (burn 1 blood for +1 intercept on blocking minion; +1 stealth action to peek/rearrange top 5 library cards)</li>
- *   <li>{@code 200939} Marlena (does not lock on recruit ally action; max 1 recruit ally action/turn — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200939} Marlena (does not lock on recruit ally action; max 1 recruit ally action/turn — via card modifiers and triggers)</li>
  *   <li>{@code 201144} Quincy, The Trapper (burn predator/prey ally with two +1 stealth D actions)</li>
  *   <li>{@code 201239} Sarah Raines (optional maneuver &amp; optional press vs mage ally)</li>
- *   <li>{@code 201261} Selena (damage from a werewolf is aggravated — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201261} Selena (damage from a werewolf is aggravated — via card modifiers and triggers)</li>
  *   <li>{@code 201393} Tupdog ([vis] -1 blood; D enter combat with any minion; non-unique; Flight; end of minion phase burns &amp; brings top crypt card to uncontrolled)</li>
  *   <li>{@code 201454} Virstania, The Great Mother (while ready: slave Gargoyle +1 stealth remove slave &amp; become Independent; non-slave Gargoyle +1 bleed D costing 1 blood)</li>
  * </ul>
@@ -319,7 +319,8 @@ public final class VampireWave10GFactories {
                                     if (stolen > 0) {
                                         StandardGameActions.payBlood(target, stolen);
                                         StandardGameActions.gainBloodCapped(kyoko, stolen);
-                                        VampireSpecialRules.onHuntBloodGained(game, action, kyoko, stolen);
+                                        game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
+                                                kyoko.id(), action.id(), stolen));
                                     }
                                 }))))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)

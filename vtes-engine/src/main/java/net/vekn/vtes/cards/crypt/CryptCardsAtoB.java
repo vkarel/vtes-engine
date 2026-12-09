@@ -212,7 +212,8 @@ public final class CryptCardsAtoB {
                         .capacity(6)
                         .group(4)
                         .sect(Sect.LAIBON)
-                        .disciplines("cel obt AUS POT"));
+                        .disciplines("cel obt AUS POT")
+                        .actionModifier(CryptBleedStealthModifiers.standardHuntStealth(1)));
 
         add(cards, CardBuilder.create("201623")
                         .name("Abraham DuSable (G6)")
@@ -311,7 +312,8 @@ public final class CryptCardsAtoB {
                         .capacity(6)
                         .group(4)
                         .sect(Sect.LAIBON)
-                        .disciplines("pot ANI VIC"));
+                        .disciplines("pot ANI VIC")
+                        .actionModifier(CryptBleedStealthModifiers.adhiamboWeaponOrEnterCombatStealth()));
 
         add(cards, CardBuilder.create("201636")
                         .name("Adisa (G6)")
@@ -344,6 +346,7 @@ public final class CryptCardsAtoB {
                         .group(6)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for")
+                        .actionModifier(CryptInterceptModifiers.interceptVsClan(1, false, false, "Ministry"))
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "adriMinistryIntercept", "+1 intercept against Ministries")));
 
@@ -504,7 +507,7 @@ public final class CryptCardsAtoB {
                         .disciplines("for pre")
                         .providedGameAction(VampireWave13CFactories.aimeeGainMelpominee()));
 
-        // Aimery Methuin (200027): younger Camarilla -1 intercept via VampireSpecialRules
+        // Aimery Methuin (200027): younger Camarilla -1 intercept
         add(cards, CardBuilder.create("200027")
                         .name("Aimery Methuin (G5)")
                         .type("Vampire")
@@ -512,7 +515,8 @@ public final class CryptCardsAtoB {
                         .capacity(7)
                         .group(5)
                         .sect(Sect.SABBAT)
-                        .disciplines("ani pot AUS DOM FOR"));
+                        .disciplines("ani pot AUS DOM FOR")
+                        .actionModifier(CryptInterceptModifiers.youngerSectBlockerInterceptDelta(Sect.CAMARILLA, -1)));
 
         add(cards, CardBuilder.create("201708")
                         .name("Aintzane Arriaga (G6)")
@@ -557,7 +561,7 @@ public final class CryptCardsAtoB {
                         .bleed(2)
                         .providedGameAction(VampireWave13EFactories.aishaPollingVotes()));
 
-        // Aisling Sturbridge (200031): younger Tremere cannot block Aisling (via VampireSpecialRules)
+        // Aisling Sturbridge (200031): younger Tremere cannot block Aisling
         add(cards, CardBuilder.create("200031")
                         .name("Aisling Sturbridge (G2)")
                         .type("Vampire")
@@ -565,7 +569,8 @@ public final class CryptCardsAtoB {
                         .capacity(5)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("dom AUS THA"));
+                        .disciplines("dom AUS THA")
+                        .actionModifier(CryptActionModifiers.cannotBeBlockedByYoungerClan("Tremere")));
 
         add(cards, CardBuilder.create("201788")
                         .name("Aisling Sturbridge (G6)")
@@ -669,7 +674,8 @@ public final class CryptCardsAtoB {
                         .bloodCursed()
                         .advanced()
                         .allowsFirstRoundBloodSorceryStrike()
-                        .referendumModifier(CryptReferendumModifiers.mergedVoteBonus(Title.INNER_CIRCLE.votes(), true)));
+                        .referendumModifier(CryptReferendumModifiers.mergedVoteBonus(Title.INNER_CIRCLE.votes(), true))
+                        .actionModifier(CryptBleedStealthModifiers.mergedFlatBleed(1)));
 
         // Al-Ashrad, Amr of Alamut (200035): D action costing 2 blood to burn a location requiring a clan; blood cursed; +1 bleed
         add(cards, CardBuilder.create("200035")
@@ -694,6 +700,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("obf pre FOR POT TEM")
                         .scarce()
+                        .forbiddenDiscipline(Disciplines.CELERITY)
                         .attributeEffect(VampireWave13CFactories.alMuntaquimBleedBonusEffect())
                         .trigger(CryptCardPlayedTriggers.alMuntaquimGehennaUnlockTrigger())
                         .providedGameAction(VampireWave13CFactories.alMuntaquimBurnCaitiffForBleed())
@@ -710,6 +717,7 @@ public final class CryptCardsAtoB {
                         .disciplines("obf qui AUS FOR PRE TEM")
                         .scarce()
                         .blackHand()
+                        .forbiddenDiscipline(Disciplines.CELERITY)
                         .trigger(CryptStateCheckTriggers.alMuntathirClanLimitTrigger()));
 
         add(cards, CardBuilder.create("200039")
@@ -833,6 +841,8 @@ public final class CryptCardsAtoB {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel")
+                        .trigger(CryptActionTriggers.recordBleedTargetPlayerTrigger(
+                                "200048", "Alex Wilkins", VampireWave9BFactories.ALEX_WILKINS_STEAL_PLAYER))
                         .providedGameAction(VampireWave9BFactories.alexWilkinsStealOption()));
 
         add(cards, CardBuilder.create("201529")
@@ -885,7 +895,8 @@ public final class CryptCardsAtoB {
                         .disciplines("for CEL CHI OBF PRO")
                         .redList()
                         .providedGameAction(VampireWave13AFactories.alexisSorokinDodge())
-                        .providedGameAction(VampireWave13AFactories.alexisSorokinStealEquipment()));
+                        .providedGameAction(VampireWave13AFactories.alexisSorokinStealEquipment())
+                        .actionModifier(CryptBleedStealthModifiers.bleedVsTargetWithReadyClan("Toreador", 1)));
 
         // Alfred Benezri (ADV) (200052): lock before range to end combat between two other Sabbat vampires; MERGED Archbishop + polling vote
                 add(cards, CardBuilder.create("200052")
@@ -1038,7 +1049,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel pot pre"));
 
-        // Allonzo Montoya (200057): +1 stealth on [ser] actions; cannot block undirected actions via VampireSpecialRules
+        // Allonzo Montoya (200057): +1 stealth on [ser] actions; cannot block undirected actions
                 add(cards, CardBuilder.create("200057")
                         .name("Allonzo Montoya (G3)")
                         .type("Vampire")
@@ -1048,7 +1059,9 @@ public final class CryptCardsAtoB {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ani aus OBF SER")
                         .scarce()
-                        .sterile());
+                        .sterile()
+                        .actionModifier(CryptActionModifiers.cannotBlockUndirectedActions())
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnDiscipline(Disciplines.SERPENTIS, 1)));
 
         add(cards, CardBuilder.create("200058")
                         .name("Almiro Suarez (G3)")
@@ -1077,7 +1090,8 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("for tha ANI DOM OBF POT")
-                        .bleed(2));
+                        .bleed(2)
+                        .trigger(CryptActionTriggers.alonsoBleedDamageAnarchsTrigger()));
 
         // Alonzo Guillen (200061): unlock/discard phase burn The Edge to look at another Methuselah's hand
                 add(cards, CardBuilder.create("200061")
@@ -1179,7 +1193,8 @@ public final class CryptCardsAtoB {
                         .advanced()
                         .redList()
                         .bleed(2)
-                        .providedGameAction(VampireWave11AFactories.ambroginoAdvUnlockRemoveAsh()));
+                        .providedGameAction(VampireWave11AFactories.ambroginoAdvUnlockRemoveAsh())
+                        .actionModifier(CryptBleedStealthModifiers.mergedFlatStealth(1)));
 
         add(cards, CardBuilder.create("200068")
                         .name("Ambrogino Giovanni (G2)")
@@ -1192,7 +1207,7 @@ public final class CryptCardsAtoB {
                         .disciplines("aus DOM NEC POT THA")
                         .bleed(2));
 
-        // Ambrosio Luis Monçada, Plenipotentiary (200070): cannot block & directed actions cost +1 pool (via VampireSpecialRules); discard phase unlock another Lasombra
+        // Ambrosio Luis Monçada, Plenipotentiary (200070): cannot block & directed actions cost +1 pool; discard phase unlock another Lasombra
                 add(cards, CardBuilder.create("200070")
                         .name("Ambrosio Luis Mon\u00e7ada, Plenipotentiary (G2)")
                         .type("Vampire")
@@ -1202,6 +1217,11 @@ public final class CryptCardsAtoB {
                         .sect(Sect.SABBAT)
                         .title(Title.CARDINAL)
                         .disciplines("aus for DOM OBT POT PRE")
+                        .actionModifier(CryptActionModifiers.cannotBlock())
+                        .actionModifier(CryptActionModifiers.directedTargetExtraPoolCheck(
+                                "Actions directed at Ambrosio Luis Monçada cost 1 additional pool"))
+                        .trigger(CryptActionTriggers.directedTargetExtraPoolCostTrigger(
+                                "200070", "Ambrosio Luis Monçada"))
                         .providedGameAction(VampireWave11AFactories.moncadaDiscardUnlockLasombra()));
 
         add(cards, CardBuilder.create("200071")
@@ -1247,7 +1267,9 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("dom pre OBF SER")
-                        .providedGameAction(VampireWave13AFactories.amenophobisSerpentisDraw()));
+                        .trigger(CryptActionTriggers.amenophobisSerpentisDrawTrigger())
+                        .providedGameAction(VampireWave13AFactories.amenophobisSerpentisDraw())
+                        .actionModifier(CryptBleedStealthModifiers.bleedVsEdgeHolder(1)));
 
         add(cards, CardBuilder.create("201512")
                         .name("America Johnson (G5)")
@@ -1362,7 +1384,8 @@ public final class CryptCardsAtoB {
                         .capacity(7)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("pot vic DOM NEC"));
+                        .disciplines("pot vic DOM NEC")
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnDiscipline(Disciplines.NECROMANCY, 1)));
 
         add(cards, CardBuilder.create("200083")
                         .name("Andreas, The Bard of Crete (G1)")
@@ -1402,7 +1425,8 @@ public final class CryptCardsAtoB {
                         .capacity(5)
                         .group(4)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("AUS DOM THA"));
+                        .disciplines("AUS DOM THA")
+                        .trigger(CryptActionTriggers.andrewStuartAsPlayedCancelTrigger()));
 
         // Andy (200087): older opposing vampire gets 1 optional press each combat
                 add(cards, CardBuilder.create("200087")
@@ -1455,7 +1479,7 @@ public final class CryptCardsAtoB {
                         .disciplines("pre")
                         .trigger(CryptCardHelpers.angelaDeckerBurnedTrigger()));
 
-        // Angela Preston (200091): influence phase lock to unlock another vampire; +1 blood to attempt to block older vampire (via VampireSpecialRules)
+        // Angela Preston (200091): influence phase lock to unlock another vampire; +1 blood to attempt to block older vampire
                 add(cards, CardBuilder.create("200091")
                         .name("Angela Preston (G2)")
                         .type("Vampire")
@@ -1464,6 +1488,7 @@ public final class CryptCardsAtoB {
                         .group(2)
                         .sect(Sect.CAMARILLA)
                         .disciplines("for MEL PRE")
+                        .actionModifier(CryptActionModifiers.selfBlockAttemptBloodCostVsOlder(1))
                         .providedGameAction(VampireWave11AFactories.angelaPrestonInfluenceUnlock()));
 
         // Angelica, The Canonicus (200092): during an action discard Master card(s) for +1 intercept each
@@ -1489,7 +1514,7 @@ public final class CryptCardsAtoB {
                         .costModifier(VampireAbilityFactories.clanAuraDisciplineCostMinusOne(
                                 "200093", "Harbinger of Skulls", "nec")));
 
-        // Angelo (200094): wildcard Blood Brother circle; D action burn location; cannot have/use retainers (via VampireSpecialRules)
+        // Angelo (200094): wildcard Blood Brother circle; D action burn location; cannot have/use retainers
                 add(cards, CardBuilder.create("200094")
                         .name("Angelo (G3)")
                         .type("Vampire")
@@ -1500,6 +1525,9 @@ public final class CryptCardsAtoB {
                         .disciplines("pot vic CEL FOR SAN")
                         .redList()
                         .sterile()
+                        .wildcardBloodBrotherCircle()
+                        .actionModifier(CryptActionModifiers.cannotEmployRetainers(
+                                "Angelo cannot have or use retainers"))
                         .gameAction(VampireWave10HFactories.angeloBurnLocationAction()));
     }
 
@@ -1688,6 +1716,7 @@ public final class CryptCardsAtoB {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("AUS DEM OBF")
+                        .trigger(CryptActionTriggers.ankouRecordHunterTrigger())
                         .providedGameAction(VampireWave9EFactories.theAnkouBurnHunterAction()));
 
         add(cards, CardBuilder.create("200102")
@@ -1720,7 +1749,8 @@ public final class CryptCardsAtoB {
                         .title(Title.PRIMOGEN)
                         .disciplines("dom for AUS CEL PRE")
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
-                                "annabelleLockedToreadorStealth", "While locked, other controlled Toreador get +1 stealth")));
+                                "annabelleLockedToreadorStealth", "While locked, other controlled Toreador get +1 stealth"))
+                        .actionModifier(CryptBleedStealthModifiers.annabelleG6LockedToreadorStealthAura()));
 
         // Annazir (200104): D action to burn a location or steal an equipment; Infernal; +1 bleed
         add(cards, CardBuilder.create("200104")
@@ -1786,7 +1816,7 @@ public final class CryptCardsAtoB {
                         .disciplines("aus dom CEL PRE")
                         .trigger(VampireWave8AFactories.ansonExtraMasterActionTrigger()));
 
-        // Antara (200108): Independent; +1 intercept vs Sabbat (VampireActionRules); burns 1 blood after any Gehenna event
+        // Antara (200108): Independent; +1 intercept vs Sabbat; burns 1 blood after any Gehenna event
                 add(cards, CardBuilder.create("200108")
                         .name("Antara (G4)")
                         .type("Vampire")
@@ -1796,6 +1826,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus obf pre CEL FOR QUI")
                         .bloodCursed()
+                        .actionModifier(CryptInterceptModifiers.interceptVsSect(Sect.SABBAT, 1))
                         .trigger(CryptCardPlayedTriggers.antaraGehennaBurnBloodTrigger()));
 
         add(cards, CardBuilder.create("200109")
@@ -1807,7 +1838,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus cel dem OBF"));
 
-        // Antoinette Dubois (200111): Toreador & Toreador antitribu cannot block Antoinette (VampireActionRules)
+        // Antoinette Dubois (200111): Toreador & Toreador antitribu cannot block Antoinette
                 add(cards, CardBuilder.create("200111")
                         .name("Antoinette Dubois (G4)")
                         .type("Vampire")
@@ -1816,7 +1847,9 @@ public final class CryptCardsAtoB {
                         .group(4)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for mel PRE")
-                        .intercept(-1));
+                        .intercept(-1)
+                        .actionModifier(CryptActionModifiers.cannotBeBlockedByClans(
+                                "Toreador", "Toreador antitribu")));
 
         // Antoinette DuChamp (200112): [cel] action cards and strike cards cost +1 blood
                 add(cards, CardBuilder.create("200112")
@@ -1870,7 +1903,8 @@ public final class CryptCardsAtoB {
                         .capacity(6)
                         .group(3)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("ani pre pro FOR"));
+                        .disciplines("ani pre pro FOR")
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnUndirected(1)));
 
         // Antonio d'Erlette (200116): influence phase spend 4 transfers to search library/hand for playable Mage ally
         add(cards, CardBuilder.create("200116")
@@ -1907,7 +1941,8 @@ public final class CryptCardsAtoB {
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
                         .disciplines("obf CEL POT PRE")
-                        .providedGameAction(VampireWave10AFactories.antonioDiscardUnlock()));
+                        .providedGameAction(VampireWave10AFactories.antonioDiscardUnlock())
+                        .actionModifier(CryptBleedStealthModifiers.antonioWeaponEquipStealth()));
 
         add(cards, CardBuilder.create("200119")
                         .name("Anu Diptinatpa (G6)")
@@ -2112,7 +2147,8 @@ public final class CryptCardsAtoB {
                         .group(4)
                         .sect(Sect.LAIBON)
                         .disciplines("ani obf POT PRE")
-                        .trigger(CryptReferendumTriggers.punishOpposingVotersTrigger("200130", "Aren, Priest of Eshu")));
+                        .trigger(CryptReferendumTriggers.punishOpposingVotersTrigger("200130", "Aren, Priest of Eshu"))
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnActionKind(ActionKind.POLITICAL, 1)));
 
         add(cards, CardBuilder.create("200131")
                         .name("Ariadne (G5)")
@@ -2234,7 +2270,8 @@ public final class CryptCardsAtoB {
                         .group(3)
                         .sect(Sect.SABBAT)
                         .disciplines("pot AUS DEM OBF PRE")
-                        .stealth(1));
+                        .stealth(1)
+                        .attributeEffect(CryptCardHelpers.globalHandSizeEffect(1, "Aristotle de Laurent")));
 
         add(cards, CardBuilder.create("201655")
                         .name("Arjun Shah (G6)")
@@ -2267,7 +2304,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("pot"));
 
-        // Arnulf Jormungandrsson (200140): block attempt forbids acting minion's dem/dom/nec/pre action modifiers via VampireSpecialRules
+        // Arnulf Jormungandrsson (200140): block attempt forbids acting minion's dem/dom/nec/pre action modifiers
                 add(cards, CardBuilder.create("200140")
                         .name("Arnulf Jormungandrsson (G5)")
                         .type("Vampire")
@@ -2275,7 +2312,8 @@ public final class CryptCardsAtoB {
                         .capacity(8)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus cel OBF PRE SER"));
+                        .disciplines("aus cel OBF PRE SER")
+                        .trigger(CryptActionTriggers.arnulfBlockAttemptTrigger()));
 
         // Arriette Sylla (200141): -1 bleed if she has no Orun attached (VampireActionRules)
                 add(cards, CardBuilder.create("200141")
@@ -2285,7 +2323,8 @@ public final class CryptCardsAtoB {
                         .capacity(3)
                         .group(4)
                         .sect(Sect.LAIBON)
-                        .disciplines("POT"));
+                        .disciplines("POT")
+                        .actionModifier(CryptBleedStealthModifiers.arrietteNoOrunPenalty()));
 
         add(cards, CardBuilder.create("200142")
                         .name("Art Morgan (G5)")
@@ -2384,7 +2423,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("dom obf tha CEL"));
 
-        // Assad Salhoum (200147): gains 1 blood on successful block before combat begins (VampireActionRules)
+        // Assad Salhoum (200147): gains 1 blood on successful block before combat begins
                 add(cards, CardBuilder.create("200147")
                         .name("Assad Salhoum (G4)")
                         .type("Vampire")
@@ -2392,7 +2431,8 @@ public final class CryptCardsAtoB {
                         .capacity(5)
                         .group(4)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus dem dom obf"));
+                        .disciplines("aus dem dom obf")
+                        .trigger(CryptActionTriggers.assadBlockGainBloodTrigger()));
 
         add(cards, CardBuilder.create("200148")
                         .name("Astrid Thomas (G1)")
@@ -2539,6 +2579,7 @@ public final class CryptCardsAtoB {
                         .group(6)
                         .sect(Sect.SABBAT)
                         .disciplines("for AUS VAL")
+                        .trigger(CryptActionTriggers.azraelHuntBloodRedirectTrigger())
                         .combatEffect(VampireWave8CFactories.azraelNoPressToEnd())
                         .providedGameAction(VampireWave8CFactories.azraelHuntRedirect()));
 
@@ -2549,7 +2590,8 @@ public final class CryptCardsAtoB {
                         .capacity(5)
                         .group(6)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("pot DOM OBL"));
+                        .disciplines("pot DOM OBL")
+                        .actionModifier(CryptInterceptModifiers.azucenaLasombraCapacityIntercept()));
 
         // Baba Yaga, the Iron Hag (200157): once/turn unlock on recruit/employ; once/round burn 1 blood for agg hand strikes; +1 strength; +1 bleed
         add(cards, CardBuilder.create("200157")
@@ -2562,6 +2604,7 @@ public final class CryptCardsAtoB {
                         .disciplines("ANI AUS FOR OBF POT THA")
                         .bleed(2)
                         .strength(2)
+                        .trigger(CryptActionTriggers.babaYagaRecruitEmployUnlockTrigger())
                         .providedGameAction(VampireWave13EFactories.babaYagaRecruitEmployUnlock())
                         .providedGameAction(VampireWave13EFactories.babaYagaAggHandStrike()));
 
@@ -2747,7 +2790,8 @@ public final class CryptCardsAtoB {
                         .capacity(5)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus cel PRE"));
+                        .disciplines("aus cel PRE")
+                        .actionModifier(CryptBleedStealthModifiers.barthNeighborSmallVampireStealthPenalty()));
 
         // Bartholomew (200172): if unlocked at start of controller's turn, +1 pool (via VampireLifecycleRules)
                 add(cards, CardBuilder.create("200172")
@@ -2790,6 +2834,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("qui")
                         .bloodCursed()
+                        .actionModifier(CryptActionModifiers.cannotBlock())
                         .trigger(CryptCardPlayedTriggers.basirDisciplineMasterBloodTrigger()));
 
         // Batsheva (ADV) (200177): +1 strength vs Malkavian; [MERGED] +1 strength (+ bonus vs Malkavian/Tzimisce)
@@ -2825,7 +2870,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("for pre pro ANI"));
 
-        // Beast, The Leatherface of Detroit (200179): cannot play action cards or have equipment/retainers (via VampireActionRules); D enter combat with any other Methuselah's minion
+        // Beast, The Leatherface of Detroit (200179): cannot play action cards or have equipment/retainers; D enter combat with any other Methuselah's minion
                 add(cards, CardBuilder.create("200179")
                         .name("Beast, The Leatherface of Detroit (G2)")
                         .type("Vampire")
@@ -2835,6 +2880,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.SABBAT)
                         .disciplines("ani cel OBF POT")
                         .strength(2)
+                        .actionModifier(CryptActionModifiers.beastRestrictions())
                         .gameAction(VampireWave11BFactories.beastEnterCombatAny()));
 
         add(cards, CardBuilder.create("200181")
@@ -2873,7 +2919,8 @@ public final class CryptCardsAtoB {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("cel tha ANI FOR PRO")
                         .advanced()
-                        .trigger(VampireWave10AFactories.beckettAdvLeaveReadyTrigger()));
+                        .trigger(VampireWave10AFactories.beckettAdvLeaveReadyTrigger())
+                        .attributeEffect(CryptCardHelpers.beckettAdvGehennaHandSizeEffect()));
 
         add(cards, CardBuilder.create("200183")
                         .name("Beckett (G3)")
@@ -3069,7 +3116,8 @@ public final class CryptCardsAtoB {
                         .capacity(4)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus PRE"));
+                        .disciplines("aus PRE")
+                        .actionModifier(CryptBleedStealthModifiers.defensiveClanBleedAura(1, "Toreador", "Toreador antitribu")));
 
         add(cards, CardBuilder.create("200195")
                         .name("Bez Dunsirn (G6)")
@@ -3141,7 +3189,7 @@ public final class CryptCardsAtoB {
                         .city("Manila")
                         .disciplines("ani cel dom THA"));
 
-        // Black Annis (200200): D enter combat with predator/prey minion; other non-hunt actions cost +1 blood (VampireActionRules)
+        // Black Annis (200200): D enter combat with predator/prey minion; other non-hunt actions cost +1 blood
                 add(cards, CardBuilder.create("200200")
                         .name("Black Annis (G4)")
                         .type("Vampire")
@@ -3152,6 +3200,8 @@ public final class CryptCardsAtoB {
                         .disciplines("ani pro OBF POT")
                         .stealth(1)
                         .strength(2)
+                        .actionModifier(CryptActionModifiers.blackAnnisNonHuntExtraBloodCheck())
+                        .trigger(CryptActionTriggers.blackAnnisExtraBloodPayTrigger())
                         .providedGameAction(VampireAbilityFactories.enterCombatAction(
                                 "200200", "Black Annis: Enter Combat with Predator/Prey Minion", 0, 0,
                                 (actor, cand) -> {
@@ -3291,7 +3341,7 @@ public final class CryptCardsAtoB {
                         .gameAction(VampireWave8DFactories.boleslawRevealCryptAbility())
                         .attributeEffect(VampireWave8DFactories.boleslawStrengthBonusEffect()));
 
-        // Boss Callihan (ADV) (200213): Anarch; -1 intercept vs Sabbat via VampireSpecialRules; MERGED Baron of New York
+        // Boss Callihan (ADV) (200213): Anarch; -1 intercept vs Sabbat; MERGED Baron of New York
                 add(cards, CardBuilder.create("200213")
                         .name("Boss Callihan (G3 ADV)")
                         .type("Vampire")
@@ -3301,12 +3351,13 @@ public final class CryptCardsAtoB {
                         .sect(Sect.ANARCH)
                         .disciplines("dom for pro PRE")
                         .advanced()
+                        .actionModifier(CryptInterceptModifiers.interceptVsSect(Sect.SABBAT, -1))
                         .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
                                 Title.BARON, "Boss Callihan (MERGED: Baron of New York)"))
                         .attributeEffect(VampireWave8AFactories.mergedCityEffect(
                                 "New York", "Boss Callihan (MERGED: Baron of New York)")));
 
-        // Boss Callihan (200212): cannot rescue other vampires from torpor via VampireSpecialRules
+        // Boss Callihan (200212): cannot rescue other vampires from torpor
                 add(cards, CardBuilder.create("200212")
                         .name("Boss Callihan (G3)")
                         .type("Vampire")
@@ -3314,7 +3365,10 @@ public final class CryptCardsAtoB {
                         .capacity(5)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("dom for pro PRE"));
+                        .disciplines("dom for pro PRE")
+                        .actionModifier(CryptActionModifiers.cannotPerformActionDefinition(
+                                StandardGameActions.RESCUE,
+                                "Boss Callihan cannot rescue other vampires from torpor")));
 
         add(cards, CardBuilder.create("200214")
                         .name("Bothwell (G3)")
@@ -3391,7 +3445,8 @@ public final class CryptCardsAtoB {
                         .capacity(4)
                         .group(6)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("CEL PRE"));
+                        .disciplines("CEL PRE")
+                        .actionModifier(CryptInterceptModifiers.interceptVsTitledVampire(-1)));
 
         add(cards, CardBuilder.create("200218")
                         .name("Brian Thompson (G4)")
@@ -3464,6 +3519,7 @@ public final class CryptCardsAtoB {
                         .city("Stockholm")
                         .disciplines("pre ANI FOR PRO")
                         .advanced()
+                        .freeGoAnarch()
                         .costModifier(VampireWave10BFactories.brunhildeGoAnarchCostModifier())
                         .gameAction(VampireWave10BFactories.brunhildeMergedEnterCombat()));
 
@@ -3476,7 +3532,8 @@ public final class CryptCardsAtoB {
                         .group(3)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pre ANI FOR PRO")
-                        .strength(2));
+                        .strength(2)
+                        .actionModifier(CryptBleedStealthModifiers.bleedVsTargetWithReadyClan("Ventrue", 1)));
 
         add(cards, CardBuilder.create("201790")
                         .name("Bruxa Branca (G7)")

@@ -4,7 +4,7 @@ import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StandardMinionLifecycleActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.VampireWave11EFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -182,8 +182,8 @@ class VampireWave11ETest {
 
         // Jorge De La Muerte, The Agent (200718): +1 bleed vs Methuselah controlling a ready Sabbat vampire
         t.playAction(t.alice(), StandardGameActions.BLEED, jorge, jorge);
-        assertThat(VampireSpecialRules.actionBleedDelta(t.game(), t.currentAction(), jorge, t.bob())).isEqualTo(1);
-        assertThat(VampireSpecialRules.actionBleedDelta(t.game(), t.currentAction(), jorge, t.carol())).isZero();
+        assertThat(ActionModifier.bleedDelta(t.game(), t.currentAction(), jorge, t.bob())).isEqualTo(1);
+        assertThat(ActionModifier.bleedDelta(t.game(), t.currentAction(), jorge, t.carol())).isZero();
         t.resolveCurrentActionUnblocked();
 
         // Julia Prima (200734): bleed any Methuselah (non-prey Carol); once/action burn 1 blood for +1 bleed

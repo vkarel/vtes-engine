@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -146,7 +146,7 @@ class VampireWave9CTest {
         t.playAction(t.alice(), "200489:steal_blood_life", gabrielle, gabrielle,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, macAlister));
         ActionView actOnMac = t.game().view().currentAction().orElseThrow();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), actOnMac, gabrielle, otherTremere)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), actOnMac, gabrielle, otherTremere)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
     }
 
@@ -202,11 +202,11 @@ class VampireWave9CTest {
         t.resolveHandStrikeCombat();
         t.enterMinionPhase(t.bob());
         ActionView infBleed = t.declareBleed(t.bob(), bobInfernal);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), infBleed, bobInfernal, righteous)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), infBleed, bobInfernal, righteous)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Ruxandra: Ventrue -1 intercept against Ruxandra; lock (even in torpor) to multi-discard & replace
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), infBleed, ruxandra, bobVentrue)).isEqualTo(-1);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), infBleed, ruxandra, bobVentrue)).isEqualTo(-1);
         t.enterDiscardPhase(t.alice());
         int handSizeBefore = t.alice().hand().size();
         t.playAction(t.alice(), "201214:multi_discard", t.alice(), ruxandra,
@@ -235,7 +235,7 @@ class VampireWave9CTest {
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
                 t.game(), quiCard, null, GameActionType.COMBAT, sajid, t.alice(), null, 1, 0, 0, 0)).bloodCost())
                 .isEqualTo(0);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, bobLasombra, sajid)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobLasombra, sajid)).isTrue();
 
         // Sheela Na Gig (has Flight, works in torpor): locks to give acting Tremere antitribu +1 bleed
         assertThat(CardRequirements.vampireWith("fli").test(t.game(), sheela)).isTrue();

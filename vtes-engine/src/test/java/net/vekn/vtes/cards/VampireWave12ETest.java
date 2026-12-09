@@ -1,11 +1,11 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DeclaredStrike;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave12EFactories;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -176,7 +176,7 @@ class VampireWave12ETest {
         int matBlood = matteus.blood();
         t.playAction(alice, "200960:burn_intercept", matteus, matteus);
         assertThat(matteus.blood()).isEqualTo(matBlood - 1);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), polAct, bobArchbishop, matteus)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), polAct, bobArchbishop, matteus)).isEqualTo(1);
     }
 
     @Test

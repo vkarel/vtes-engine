@@ -895,9 +895,7 @@ public class GameEventHandler {
                     boolean isTrifle = actionView.subject()
                             .flatMap(View::optionalCard)
                             .or(() -> actionView.provider().flatMap(View::optionalCard))
-                            .map(card -> card.isTrifle()
-                                    || net.vekn.vtes.effects.VampireSpecialRules.isCardTreatedAsTrifle(
-                                            game, controllerId, card))
+                            .map(card -> card.isTrifle() || isCardTreatedAsTrifle(game, card))
                             .orElse(false);
                     if (isTrifle) {
                         if (game.view().phase() == Phase.MASTER
@@ -1813,10 +1811,12 @@ public class GameEventHandler {
                     .anyMatch(eff -> eff.definition().skipsBlockerLock(game, action, eff));
             if (blocker != null
                     && !effectSkipsBlockerLock
-                    && !net.vekn.vtes.effects.VampireSpecialRules.shouldSkipBlockerLock(game, action, blocker)) {
+                    && !net.vekn.vtes.effects.ActionModifier.shouldSkipBlockerLock(game, action, blocker)) {
                 blocker.set(Attributes.LOCKED, true);
             }
-            net.vekn.vtes.effects.VampireSpecialRules.onBlockSucceeded(game, action, blocker);
+            if (blocker != null) {
+                dispatchTriggersNow(game, TriggerContext.blockSucceeded(action.id(), blocker.id()));
+            }
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
             StandardGameActions.applyPhantasmagoriaOnBlocked(game, action);
             if ("100818:deliver".equals(action.actionDefinitionId())) {
@@ -1879,7 +1879,7 @@ public class GameEventHandler {
         }
         applyForceOfWillResolutionDamage(game, action);
         if (outcome == ActionOutcome.SUCCESSFUL) {
-            net.vekn.vtes.effects.VampireSpecialRules.onActionSucceeded(game, action);
+            dispatchTriggersNow(game, TriggerContext.actionResolved(action.id(), outcome));
         }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
@@ -2424,7 +2424,7 @@ public class GameEventHandler {
         }
         applyForceOfWillResolutionDamage(game, action);
         if (outcome == ActionOutcome.SUCCESSFUL) {
-            net.vekn.vtes.effects.VampireSpecialRules.onActionSucceeded(game, action);
+            dispatchTriggersNow(game, TriggerContext.actionResolved(action.id(), outcome));
         }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
@@ -2920,5 +2920,26 @@ public class GameEventHandler {
         if (controllerPlayer != null && !controllerPlayer.id().equals(ownerId)) {
             controllerPlayer.reconcile();
         }
+    }
+
+    private static boolean isCardTreatedAsTrifle(Game game, Card card) {
+        if (game == null || card == null) {
+            return false;
+        }
+        if (!"Master".equalsIgnoreCase(card.get(Card.TYPE))
+                || !Boolean.parseBoolean(card.get(Attributes.DISCIPLINE_CARD))) {
+            return false;
+        }
+        return game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && (v.optionalCard()
+                                        .map(c -> Boolean.parseBoolean(
+                                                c.get(Attributes.MASTER_DISCIPLINE_CARDS_ARE_TRIFLES)))
+                                        .orElse(false)
+                                || v.optionalMergedCard()
+                                        .map(c -> Boolean.parseBoolean(
+                                                c.get(Attributes.MASTER_DISCIPLINE_CARDS_ARE_TRIFLES)))
+                                        .orElse(false)));
     }
 }

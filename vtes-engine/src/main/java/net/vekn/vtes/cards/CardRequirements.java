@@ -607,7 +607,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
-                && !net.vekn.vtes.effects.VampireSpecialRules.isDisciplineUsageForbidden(game, subject, key)
+                && !isDisciplineUsageForbidden(game, subject, key)
                 && (effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE
                         || hasInfernalFamiliar(subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, false)));
@@ -624,9 +624,63 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasSuperiorDiscipline(String discipline) {
         String key = resolveDisciplineKey(discipline);
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
-                && !net.vekn.vtes.effects.VampireSpecialRules.isDisciplineUsageForbidden(game, subject, key)
+                && !isDisciplineUsageForbidden(game, subject, key)
                 && effectiveDisciplineLevel(subject, key) == DisciplineLevel.SUPERIOR;
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, true)));
+    }
+
+    /**
+     * Tests whether {@code subject} is forbidden from using cards requiring {@code disciplineKey}
+     * due to a card-declared {@link Attributes#FORBIDDEN_DISCIPLINES} restriction, an active
+     * action's {@link Attributes#FORBIDDEN_ACTION_DISCIPLINES} restriction, or an active
+     * {@link net.vekn.vtes.effects.CombatModifier}.
+     *
+     * @param game          current game instance, may be null
+     * @param subject       candidate minion view, may be null
+     * @param disciplineKey full discipline key from {@link Disciplines}
+     * @return {@code true} if {@code subject} cannot use cards requiring {@code disciplineKey}
+     */
+    public static boolean isDisciplineUsageForbidden(Game game, View subject, String disciplineKey) {
+        if (subject == null || disciplineKey == null || subject.isContested()) {
+            return false;
+        }
+        if (cardForbidsDiscipline(subject.optionalCard().orElse(null), disciplineKey)
+                || cardForbidsDiscipline(subject.optionalMergedCard().orElse(null), disciplineKey)) {
+            return true;
+        }
+        if (game != null) {
+            net.vekn.vtes.views.CombatView combat = game.view().currentCombat().orElse(null);
+            if (combat == null) {
+                net.vekn.vtes.views.ActionView currentAction = game.view().currentAction().orElse(null);
+                if (currentAction != null
+                        && subject.id().equals(currentAction.actingMinionId())
+                        && csvContainsIgnoreCase(
+                                currentAction.optionalString(Attributes.FORBIDDEN_ACTION_DISCIPLINES).orElse(null),
+                                disciplineKey)) {
+                    return true;
+                }
+            } else if (net.vekn.vtes.effects.CombatModifier.isDisciplineUsageForbidden(
+                    game, combat, subject, disciplineKey)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean cardForbidsDiscipline(Card card, String disciplineKey) {
+        return card != null && csvContainsIgnoreCase(card.get(Attributes.FORBIDDEN_DISCIPLINES), disciplineKey);
+    }
+
+    private static boolean csvContainsIgnoreCase(String csv, String target) {
+        if (csv == null || csv.isBlank() || target == null) {
+            return false;
+        }
+        for (String token : csv.split(",")) {
+            if (target.equalsIgnoreCase(token.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

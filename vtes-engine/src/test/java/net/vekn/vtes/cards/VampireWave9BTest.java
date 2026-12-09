@@ -2,7 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.VampireWave9BFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -163,7 +163,7 @@ class VampireWave9BTest {
         // Grafted ally gets -1 stealth when acting
         t.enterMinionPhase(t.bob());
         ActionView allyBleed = t.declareBleed(t.bob(), bobAlly);
-        assertThat(VampireSpecialRules.actionStealthDelta(t.game(), allyBleed, bobAlly)).isEqualTo(-1);
+        assertThat(ActionModifier.stealthDelta(t.game(), allyBleed, bobAlly)).isEqualTo(-1);
         t.resolveCurrentActionUnblocked();
     }
 
@@ -199,9 +199,9 @@ class VampireWave9BTest {
         // Gavrylo: allies and younger vampires get -1 intercept; older vampire gets 0
         t.enterMinionPhase(t.alice());
         ActionView gavBleed = t.declareBleed(t.alice(), gavrylo);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), gavBleed, gavrylo, bobYoung)).isEqualTo(-1);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), gavBleed, gavrylo, bobAlly)).isEqualTo(-1);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), gavBleed, gavrylo, bobOlder)).isEqualTo(0);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), gavBleed, gavrylo, bobYoung)).isEqualTo(-1);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), gavBleed, gavrylo, bobAlly)).isEqualTo(-1);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), gavBleed, gavrylo, bobOlder)).isEqualTo(0);
         t.resolveCurrentActionUnblocked();
 
         // Giovanni del Georgio: remove 2 copies from prey's ash heap for +2 hunt (+3 total) at +1 stealth
@@ -280,7 +280,7 @@ class VampireWave9BTest {
         // Kabede Maru: +1 intercept during political actions
         t.playAction(t.alice(), polCard.card().gameActionIds().getFirst(), izhim, polCard);
         ActionView polAction = t.game().view().currentAction().orElseThrow();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), polAction, izhim, kabede)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), polAction, izhim, kabede)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         t.resolveReferendumFor(t.alice(), izhim);
     }

@@ -40,26 +40,26 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200797} Kyle Strathcona, Cardinal of Canada (unlock phase: move 1 blood to another controlled Sabbat vampire)</li>
  *   <li>{@code 200810} Lambach (once/combat burn 1 blood for aggravated hand strikes this round; +1 strength)</li>
  *   <li>{@code 200819} Lázár Dobrescu (D action: move 1 blood from prey's uncontrolled crypt card to own uncontrolled vampire)</li>
- *   <li>{@code 200832} Leon (Gangrel antitribu get -1 intercept against Leon via {@link VampireActionRules})</li>
- *   <li>{@code 200842} Lisette Vizquel (+1 intercept during diablerie actions via {@link VampireActionRules})</li>
- *   <li>{@code 200843} Lithrac (+2 controller votes on Blood Hunt against Lithrac via {@code BLOOD_HUNT_START} trigger; +1 stealth entering combat via {@link VampireActionRules})</li>
- *   <li>{@code 200874} Lucita (younger Sabbat vampires get -1 intercept against Lucita via {@link VampireActionRules})</li>
- *   <li>{@code 200889} Luther (+1 bleed vs controller of a ready Pander via {@link VampireActionRules})</li>
- *   <li>{@code 200911} March Halcyon (no Blood Hunt if diablerized via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 200832} Leon (Gangrel antitribu get -1 intercept against Leon via {@link ActionModifier})</li>
+ *   <li>{@code 200842} Lisette Vizquel (+1 intercept during diablerie actions via {@link ActionModifier})</li>
+ *   <li>{@code 200843} Lithrac (+2 controller votes on Blood Hunt against Lithrac via {@code BLOOD_HUNT_START} trigger; +1 stealth entering combat via {@link ActionModifier})</li>
+ *   <li>{@code 200874} Lucita (younger Sabbat vampires get -1 intercept against Lucita via {@link ActionModifier})</li>
+ *   <li>{@code 200889} Luther (+1 bleed vs controller of a ready Pander via {@link ActionModifier})</li>
+ *   <li>{@code 200911} March Halcyon (no Blood Hunt if diablerized via card modifiers and triggers)</li>
  *   <li>{@code 200914} Marconius ([myt] cards cost -1 blood; +1 strength)</li>
- *   <li>{@code 200925} Marianna (other Methuselahs controlling a ready Giovanni burn 1 pool at unlock via {@link VampireLifecycleRules}; +1 strength vs Giovanni via {@link VampireCombatRules})</li>
- *   <li>{@code 200936} Mark (+1 intercept vs bleed actions via {@link VampireActionRules})</li>
+ *   <li>{@code 200925} Marianna (other Methuselahs controlling a ready Giovanni burn 1 pool at unlock via card modifiers and triggers; +1 strength vs Giovanni via {@link CombatModifier})</li>
+ *   <li>{@code 200936} Mark (+1 intercept vs bleed actions via {@link ActionModifier})</li>
  *   <li>{@code 200948} Mary the Black (once/round burn 1 blood for aggravated hand strikes that round; Infernal)</li>
- *   <li>{@code 200963} Matthias (while ready, Baali and Ministries get -1 bleed against controller via {@link VampireActionRules})</li>
+ *   <li>{@code 200963} Matthias (while ready, Baali and Ministries get -1 bleed against controller via {@link ActionModifier})</li>
  *   <li>{@code 200969} Melek (once/combat Strike: dodge; blood cursed)</li>
  *   <li>{@code 200972} Melisande (round 1 of combat: 1 optional limited additional strike)</li>
  *   <li>{@code 200980} Meshenka ([vic] cards cost -1 blood)</li>
  *   <li>{@code 200989} Miller Delmardigan, Teacher of Bahari ([cel] cards cost -1 blood; +1 strength)</li>
- *   <li>{@code 200995} Miriam Benyona (rescuing from torpor costs -1 blood via {@link VampireLifecycleRules}; unlock phase: move 1 blood to a ready vampire)</li>
- *   <li>{@code 201000} Mitchell, The Headhunter (rescuing Mitchell from torpor costs +1 blood via {@link VampireLifecycleRules})</li>
- *   <li>{@code 201034} Nakova, Advocate of Golconda (if burned in combat, opposing minion takes 4 unpreventable damage via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 200995} Miriam Benyona (rescuing from torpor costs -1 blood via card modifiers and triggers; unlock phase: move 1 blood to a ready vampire)</li>
+ *   <li>{@code 201000} Mitchell, The Headhunter (rescuing Mitchell from torpor costs +1 blood via card modifiers and triggers)</li>
+ *   <li>{@code 201034} Nakova, Advocate of Golconda (if burned in combat, opposing minion takes 4 unpreventable damage via card modifiers and triggers)</li>
  *   <li>{@code 201045} Nehsi (2 votes titled; 1 optional maneuver each combat)</li>
- *   <li>{@code 201051} Nettie Hale (+1 stealth employing retainers and recruiting allies via {@link VampireActionRules})</li>
+ *   <li>{@code 201051} Nettie Hale (+1 stealth employing retainers and recruiting allies via {@link ActionModifier})</li>
  *   <li>{@code 201060} Nikolaus Vermeulen (unlock phase: move 1 blood to a Nosferatu in controller's uncontrolled region)</li>
  * </ul>
  */

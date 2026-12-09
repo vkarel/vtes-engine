@@ -46,26 +46,26 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers active abilities, combat effects, and attribute effects for 20 Group 3 vampires:
  * <ul>
- *   <li>{@code 200137} Aristotle de Laurent (while ready, each Methuselah gets +1 hand size — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200223} Brunhilde (+1 bleed vs Methuselah controlling a ready Ventrue — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200137} Aristotle de Laurent (while ready, each Methuselah gets +1 hand size — via card modifiers and triggers)</li>
+ *   <li>{@code 200223} Brunhilde (+1 bleed vs Methuselah controlling a ready Ventrue — via card modifiers and triggers)</li>
  *   <li>{@code 200248} Carna, The Princess Witch (unlock phase: burn one of her retainers to gain 2 blood)</li>
- *   <li>{@code 201204} Rosa Martínez (unlock phase: if another ready controlled vampire is a Regent, +1 blood — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201204} Rosa Martínez (unlock phase: if another ready controlled vampire is a Regent, +1 blood — via card modifiers and triggers)</li>
  *   <li>{@code 201304} Soldat (burn The Edge to give any Black Hand vampire an optional maneuver)</li>
  *   <li>{@code 201333} Szechenyi Jolán, Mother of Horrors (after successful recruit/employ, can unlock during next discard phase)</li>
  *   <li>{@code 201375} Tobias Smith (action: give another non-titled controlled Sabbat vampire cap ≥ 6 the title of Bishop)</li>
  *   <li>{@code 201384} Torvus Bloodbeard (during any Methuselah's minion phase, burn The Edge to unlock Torvus)</li>
- *   <li>{@code 201397} Tyler (diablerie -> unlock &amp; +1 blood via {@link VampireSpecialRules}; once/turn burn 1 blood for +1 bleed or +1 vote)</li>
- *   <li>{@code 201423} Valkyrie (cannot perform directed actions unless Brunhilde is ready — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201397} Tyler (diablerie -> unlock &amp; +1 blood via card modifiers and triggers; once/turn burn 1 blood for +1 bleed or +1 vote)</li>
+ *   <li>{@code 201423} Valkyrie (cannot perform directed actions unless Brunhilde is ready — via card modifiers and triggers)</li>
  *   <li>{@code 201434} Velya, The Flayer (once/combat during press step: discard [aus] card for 1 press)</li>
  *   <li>{@code 201435} Venere Carboni (if in torpor during unlock phase, burn 1 blood to move to ready region)</li>
  *   <li>{@code 201445} Victorine Lafourcade (when cap ≤ 4 vampire bleeds you, burn The Edge to fail action; 1 optional press each combat)</li>
- *   <li>{@code 201465} Weirich Waldburg (while ready, primogen you control get +1 stealth — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201465} Weirich Waldburg (while ready, primogen you control get +1 stealth — via card modifiers and triggers)</li>
  *   <li>{@code 201469} William Biltmore (once/action burn 1 blood for +1 stealth)</li>
  *   <li>{@code 201478} Xaviar (ADV) (can unlock after a referendum called by him passes)</li>
- *   <li>{@code 201486} Yazid Tamari (ADV) (+1 stealth during directed actions via {@link VampireSpecialRules}; MERGED Anarch)</li>
+ *   <li>{@code 201486} Yazid Tamari (ADV) (+1 stealth during directed actions via card modifiers and triggers; MERGED Anarch)</li>
  *   <li>{@code 201487} Yitzak (D action: lock a younger vampire and make it skip its next unlock)</li>
  *   <li>{@code 201502} Zayyat, The Sandstorm (+1 stealth action: move up to 3 blood to younger uncontrolled vampire; once/turn burn 2 blood for +2 stealth)</li>
- *   <li>{@code 201505} Zhara (leave torpor action costs 1 less blood — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201505} Zhara (leave torpor action costs 1 less blood — via card modifiers and triggers)</li>
  * </ul>
  */
 public final class VampireWave10EFactories {

@@ -2,10 +2,10 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.MinionActionResolvers;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave12DFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -81,7 +81,7 @@ class VampireWave12DTest {
         t.enterMinionPhase(alice);
 
         // Krassimir (200793): cannot use [cel]; once/turn unlock and end blocked action before block resolution
-        assertThat(VampireSpecialRules.isDisciplineUsageForbidden(t.game(), krassimir, Disciplines.CELERITY)).isTrue();
+        assertThat(CardRequirements.isDisciplineUsageForbidden(t.game(), krassimir, Disciplines.CELERITY)).isTrue();
         t.declareBleed(alice, krassimir);
         t.passActionImpulse(alice);
         t.declareBlock(bob, bobRealVentrue);
@@ -136,7 +136,7 @@ class VampireWave12DTest {
         t.resolveCurrentActionUnblocked();
         assertThat(bobRealVentrue.optionalInteger(VampireWave12DFactories.MAKARIOS_SEDUCTION_COUNTERS, 0))
                 .isEqualTo(1);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, makarios, bobRealVentrue)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, makarios, bobRealVentrue)).isTrue();
 
         // Marciana Giovanni (200913): Independent; bleed costs +1 blood; lock during action to give non-Sabbat +1 intercept
         assertThat(marciana.optionalEnum(Attributes.SECT, Sect.class, null)).isEqualTo(Sect.INDEPENDENT);
@@ -187,7 +187,7 @@ class VampireWave12DTest {
         int ventrueBlood = aliceVentrue.blood();
         t.playAction(alice, "200913:use_intercept", aliceVentrue, marciana);
         assertThat(aliceVentrue.blood()).isEqualTo(ventrueBlood - 1);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), burnSedAct, bobRealVentrue, aliceVentrue))
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), burnSedAct, bobRealVentrue, aliceVentrue))
                 .isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(bobRealVentrue.optionalInteger(VampireWave12DFactories.MAKARIOS_SEDUCTION_COUNTERS, 0))
@@ -355,7 +355,7 @@ class VampireWave12DTest {
         t.finishCombat();
 
         // Stanislava (201312): allies cannot block her; retainers on opposing combatant lose abilities
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, stanislava, bobAlly)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, stanislava, bobAlly)).isTrue();
         CombatView stanCombat = t.startStandaloneCombat(stanislava, bobVamp);
         assertThat(net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(t.game(), bobRetainer)).isTrue();
         stanCombat.enterEndOfCombat();
@@ -372,7 +372,10 @@ class VampireWave12DTest {
         int baseHandSize = alice.handSize();
         t.playAction(alice, "201244:torpor_hand_size", alice, sascha);
         assertThat(alice.handSize()).isEqualTo(baseHandSize + 2);
-        VampireSpecialRules.onDiscardPhaseEndCleanup(t.game());
+        t.game().view().set(Attributes.ACTIVE_PLAYER, alice.id());
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().view().setPhase(Phase.UNLOCK);
+        t.game().handleAllEvents();
         assertThat(alice.handSize()).isEqualTo(baseHandSize);
 
         // Tom (201378): cards requiring [san] cost +1 blood

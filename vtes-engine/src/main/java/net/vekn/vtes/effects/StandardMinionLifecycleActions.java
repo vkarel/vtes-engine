@@ -1528,8 +1528,9 @@ public final class StandardMinionLifecycleActions {
                 if (game != null) {
                     String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
                     game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
+                    game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
+                            actor.id(), action.id(), amount));
                 }
-                VampireSpecialRules.onHuntBloodGained(game, action, actor, amount);
             }
             if (!actor.isContested()
                     && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {

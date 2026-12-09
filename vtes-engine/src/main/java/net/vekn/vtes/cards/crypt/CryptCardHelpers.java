@@ -1139,4 +1139,152 @@ public final class CryptCardHelpers {
                     }
                 }));
     }
+
+    static AttributeEffect globalHandSizeEffect(int delta, String sourceLabel) {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.HAND_SIZE;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current;
+            }
+
+            @Override
+            public Value<String> alter(View provider, View host, Value<String> current) {
+                if (provider == null
+                        || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || provider.isContested()
+                        || !(host instanceof PlayerView)) {
+                    return current;
+                }
+                int base = parseIntOrZero(current.value());
+                return current.alter(Integer.toString(base + delta), sourceLabel);
+            }
+        };
+    }
+
+    static AttributeEffect preyHandSizeEffect(int delta, String sourceLabel) {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.HAND_SIZE;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current;
+            }
+
+            @Override
+            public Value<String> alter(View provider, View host, Value<String> current) {
+                if (provider == null
+                        || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || provider.isContested()
+                        || !(host instanceof PlayerView target)) {
+                    return current;
+                }
+                PlayerView predator = target.predator();
+                UUID providerCtrl = provider.optionalId(Attributes.CONTROLLER).orElse(null);
+                if (predator == null || predator.isOusted() || predator.id().equals(target.id())
+                        || !predator.id().equals(providerCtrl)) {
+                    return current;
+                }
+                int base = parseIntOrZero(current.value());
+                return current.alter(Integer.toString(base + delta), sourceLabel);
+            }
+        };
+    }
+
+    static AttributeEffect controllerCounterHandSizeEffect(
+            String counterAttribute, boolean allowTorpor, String sourceLabel) {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.HAND_SIZE;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current;
+            }
+
+            @Override
+            public Value<String> alter(View provider, View host, Value<String> current) {
+                if (provider == null || provider.isContested() || !(host instanceof PlayerView target)) {
+                    return current;
+                }
+                boolean activeRegion = allowTorpor
+                        ? provider.isInPlay()
+                        : provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
+                if (!activeRegion || !target.id().equals(provider.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                    return current;
+                }
+                int counters = provider.optionalInteger(counterAttribute, 0);
+                if (counters == 0) {
+                    return current;
+                }
+                int base = parseIntOrZero(current.value());
+                return current.alter(Integer.toString(base + counters), sourceLabel);
+            }
+        };
+    }
+
+    static AttributeEffect beckettAdvGehennaHandSizeEffect() {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.HAND_SIZE;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current;
+            }
+
+            @Override
+            public Value<String> alter(View provider, View host, Value<String> current) {
+                if (provider == null
+                        || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || provider.isContested()
+                        || !(host instanceof PlayerView target)
+                        || !target.id().equals(provider.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                    return current;
+                }
+                Game game = provider.game();
+                int gehennaCount = (int) game.views()
+                        .filter(View::isInPlay)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> v.optionalCard().map(Card::isGehenna).orElse(false))
+                        .count();
+                if (gehennaCount == 0) {
+                    return current;
+                }
+                int base = parseIntOrZero(current.value());
+                return current.alter(Integer.toString(base + gehennaCount), "Beckett (ADV)");
+            }
+        };
+    }
 }

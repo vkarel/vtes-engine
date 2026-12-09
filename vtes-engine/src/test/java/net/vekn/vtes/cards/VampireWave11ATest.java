@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -85,8 +85,8 @@ class VampireWave11ATest {
         t.finishCombat();
 
         // Aisling Sturbridge (200031): younger Tremere cannot block Aisling (older Camarilla non-Tremere can)
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, aisling, bobTremereSmall)).isTrue();
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, aisling, bobPrince)).isFalse();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, aisling, bobTremereSmall)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, aisling, bobPrince)).isFalse();
 
         // Akram (200033): once/turn after completing combat, if both ready, burn 1 blood for rematch combat
         CombatView akramCombat1 = t.startStandaloneCombat(akram, bobPrince);
@@ -202,7 +202,7 @@ class VampireWave11ATest {
         assertThat(bobCap8.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
         // Ambrosio Luis Monçada (200070): cannot block; discard phase unlock another Lasombra; directed actions cost +1 pool
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, bobSabbat, moncada)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobSabbat, moncada)).isTrue();
         aliceLasombra.set(Attributes.LOCKED, true);
         t.enterDiscardPhase(t.alice());
         assertThat(isProvidedUsable(t, moncada, "200070:discard_unlock_lasombra", t.alice())).isTrue();
@@ -252,9 +252,9 @@ class VampireWave11ATest {
         t.game().reconcile();
 
         // Angela Preston (200091): +1 blood to attempt to block an older vampire + influence phase lock to unlock another vampire
-        assertThat(VampireSpecialRules.vampireBlockAttemptBloodCost(t.game(), null, bobPrince, angelaPreston))
+        assertThat(ActionModifier.blockAttemptBloodCost(t.game(), null, bobPrince, angelaPreston))
                 .isEqualTo(1);
-        assertThat(VampireSpecialRules.vampireBlockAttemptBloodCost(t.game(), null, bobSmall, angelaPreston))
+        assertThat(ActionModifier.blockAttemptBloodCost(t.game(), null, bobSmall, angelaPreston))
                 .isZero();
 
         t.enterMinionPhase(t.alice());

@@ -100,7 +100,7 @@ public final class CryptCardsKtoM {
      * @param cards destination map keyed by card ID
      */
     public static void registerPart1(Map<String, Card> cards) {
-        // Kabede Maru (200741): +1 intercept during political actions via VampireSpecialRules
+        // Kabede Maru (200741): +1 intercept during political actions
                 add(cards, CardBuilder.create("200741")
                         .name("Kabede Maru (G5)")
                         .type("Vampire")
@@ -109,7 +109,8 @@ public final class CryptCardsKtoM {
                         .group(5)
                         .sect(Sect.LAIBON)
                         .title(Title.MAGAJI)
-                        .disciplines("abo pot AUS CEL OBF QUI"));
+                        .disciplines("abo pot AUS CEL OBF QUI")
+                        .actionModifier(CryptInterceptModifiers.interceptOnActionKind(ActionKind.POLITICAL, 1)));
 
         // Kahina the Sorceress (200742): +1 stealth political action inflicting 1 damage on corrupted minions
                 add(cards, CardBuilder.create("200742")
@@ -254,7 +255,8 @@ public final class CryptCardsKtoM {
                         .capacity(3)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus obf"));
+                        .disciplines("aus obf")
+                        .actionModifier(CryptBleedStealthModifiers.kalilaLocationDirectedStealth()));
 
         // Kalinda (200745): +1 bleed delta in VampireActionRules
                 add(cards, CardBuilder.create("200745")
@@ -266,7 +268,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("tha CEL OBF")
                         .bloodCursed()
-                        .gameAction(VampireWave11EFactories.kalindaBleedPlusOneAction()));
+                        .gameAction(VampireWave11EFactories.kalindaBleedPlusOneAction())
+                        .actionModifier(CryptBleedStealthModifiers.kalindaBleedBonus()));
 
         add(cards, CardBuilder.create("201596")
                         .name("Kalinda (G6)")
@@ -387,7 +390,9 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pro AUS DOM NEC")
                         .scarce()
-                        .gameAction(VampireWave11EFactories.kanimanaAddResearchCounterAction()));
+                        .gameAction(VampireWave11EFactories.kanimanaAddResearchCounterAction())
+                        .attributeEffect(CryptCardHelpers.controllerCounterHandSizeEffect(
+                                VampireWave11EFactories.KANIMANA_RESEARCH_COUNTERS, false, "Kanimana Belghazi")));
 
         add(cards, CardBuilder.create("200752")
                         .name("Kanya Akhtar (G2)")
@@ -409,7 +414,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRINCE)
                         .city("Houston")
-                        .disciplines("obf pre CEL POT"));
+                        .disciplines("obf pre CEL POT")
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnUndirected(1)));
 
         // Karif al Numair (200754): during your turn (even in torpor), lock or unlock another ready Black Hand vampire; Black Hand; +1 bleed; +1 strength
         add(cards, CardBuilder.create("200754")
@@ -469,6 +475,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("ANI CEL FOR POT PRO")
                         .advanced()
+                        .actionModifier(CryptActionModifiers.cannotBlockInfernalVampires())
+                        .actionModifier(CryptInterceptModifiers.mergedFlatIntercept(1))
                         .referendumModifier(CryptReferendumModifiers.karshAdvVoteBonus())
                         .gameAction(VampireWave10IFactories.karshAdvPlayBloodHunt()));
 
@@ -566,7 +574,8 @@ public final class CryptCardsKtoM {
                         .group(3)
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
-                        .disciplines("ani DOM FOR PRE"));
+                        .disciplines("ani DOM FOR PRE")
+                        .actionModifier(CryptBleedStealthModifiers.katarinaOtherReadyPrinceStealth()));
 
         add(cards, CardBuilder.create("200763")
                         .name("Kateline Nadasdy (G4)")
@@ -777,7 +786,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .disciplines("DOM"));
 
-        // Keller Thiel (200768): bleeding minion burns 1 blood/life via VampireSpecialRules
+        // Keller Thiel (200768): bleeding minion burns 1 blood/life
                 add(cards, CardBuilder.create("200768")
                         .name("Keller Thiel (G5)")
                         .type("Vampire")
@@ -785,7 +794,8 @@ public final class CryptCardsKtoM {
                         .capacity(4)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus dem"));
+                        .disciplines("aus dem")
+                        .trigger(CryptActionTriggers.kellerThielBleedPunishTrigger()));
 
         // Kemintiri (ADV) (200770): Red List, +1 stealth; [MERGED] 3 votes titled & meets Camarilla/Ventrue/Justicar requirements (CardRequirements)
                 add(cards, CardBuilder.create("200770")
@@ -812,7 +822,8 @@ public final class CryptCardsKtoM {
                         .disciplines("aus dom OBF PRE SER THA")
                         .gameAction(VampireWave11EFactories.kemintiriEnterCombatVentrueAction())
                         .providedGameAction(VampireAbilityFactories.othersCanEnterCombatAction(
-                                "200769", "Kemintiri", "Ventrue")));
+                                "200769", "Kemintiri", "Ventrue"))
+                        .actionModifier(CryptBleedStealthModifiers.kemintiriBleedAndStealthVsVentrue()));
 
         add(cards, CardBuilder.create("200771")
                         .name("Kendrick (G2)")
@@ -863,7 +874,8 @@ public final class CryptCardsKtoM {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("dom for obt AUS")
-                        .blackHand());
+                        .blackHand()
+                        .actionModifier(CryptBleedStealthModifiers.kestrelleNoSabbatDirectedStealth()));
 
         add(cards, CardBuilder.create("201629")
                         .name("Kevin Jackson (G7)")
@@ -915,7 +927,8 @@ public final class CryptCardsKtoM {
                         .capacity(5)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("ani for pre CHI"));
+                        .disciplines("ani for pre CHI")
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnActionKind(ActionKind.DIABLERIE, 1)));
 
         // Khalu (200779): burn 5 blood reflex to cancel a minion card played by predator or prey (no cost paid)
                 add(cards, CardBuilder.create("200779")
@@ -937,7 +950,8 @@ public final class CryptCardsKtoM {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus DOM OBF PRE SER")
-                        .referendumModifier(CryptReferendumModifiers.khaytallForbidCorruptedAgainst()));
+                        .referendumModifier(CryptReferendumModifiers.khaytallForbidCorruptedAgainst())
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnActionKind(ActionKind.POLITICAL, 1)));
 
         add(cards, CardBuilder.create("201760")
                         .name("Khin Aye (G6)")
@@ -1008,7 +1022,8 @@ public final class CryptCardsKtoM {
                         .group(3)
                         .sect(Sect.LAIBON)
                         .title(Title.MAGAJI)
-                        .disciplines("cel obf pot AUS"));
+                        .disciplines("cel obf pot AUS")
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnNonActionKind(ActionKind.HUNT, -1)));
 
         add(cards, CardBuilder.create("200786")
                         .name("Kite (G2)")
@@ -1093,6 +1108,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("dom nec pre POT TEM")
                         .scarce()
+                        .forbiddenDiscipline(Disciplines.CELERITY)
                         .providedGameAction(VampireWave12DFactories.krassimirEscapeBlock()));
 
         add(cards, CardBuilder.create("200794")
@@ -1150,7 +1166,7 @@ public final class CryptCardsKtoM {
                         .disciplines("for AUS DOM POT PRE")
                         .providedGameAction(VampireWave12AFactories.kyleUnlockMoveBlood()));
 
-        // Kyoko Shinsegawa (200798): cannot hunt normally (via VampireSpecialRules); +1 stealth D special hunt stealing 1 blood from another ready vampire
+        // Kyoko Shinsegawa (200798): cannot hunt normally; +1 stealth D special hunt stealing 1 blood from another ready vampire
                 add(cards, CardBuilder.create("200798")
                         .name("Kyoko Shinsegawa (G3)")
                         .type("Vampire")
@@ -1159,6 +1175,8 @@ public final class CryptCardsKtoM {
                         .group(3)
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus cel dom for")
+                        .actionModifier(CryptActionModifiers.cannotPerformActionDefinition(
+                                StandardGameActions.HUNT, "Kyoko Shinsegawa cannot hunt as normal"))
                         .gameAction(VampireWave10GFactories.kyokoSpecialHuntAction()));
 
         add(cards, CardBuilder.create("200799")
@@ -1522,7 +1540,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus dom NEC")
                         .scarce()
-                        .providedGameAction(VampireWave12DFactories.leDinhThoDiscardHandCard()));
+                        .providedGameAction(VampireWave12DFactories.leDinhThoDiscardHandCard())
+                        .actionModifier(CryptBleedStealthModifiers.standardHuntStealth(-1)));
 
         add(cards, CardBuilder.create("200825")
                         .name("Leaf \"Potter116\" Pankowski (G4)")
@@ -1673,7 +1692,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .disciplines("cel pro"));
 
-        // Leon (200832): Gangrel antitribu get -1 intercept against Leon (VampireActionRules)
+        // Leon (200832): Gangrel antitribu get -1 intercept against Leon
                 add(cards, CardBuilder.create("200832")
                         .name("Leon (G2)")
                         .type("Vampire")
@@ -1681,7 +1700,8 @@ public final class CryptCardsKtoM {
                         .capacity(3)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("ani for"));
+                        .disciplines("ani for")
+                        .actionModifier(CryptInterceptModifiers.blockerClanInterceptDelta("Gangrel antitribu", -1, false)));
 
         add(cards, CardBuilder.create("200833")
                         .name("Lernean (G4)")
@@ -1740,7 +1760,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("nec pre AUS DOM THA")
-                        .providedGameAction(VampireWave10FFactories.lilleMasterDiscardCard()));
+                        .providedGameAction(VampireWave10FFactories.lilleMasterDiscardCard())
+                        .actionModifier(CryptBleedStealthModifiers.bleedVsTargetWithReadySect(Sect.SABBAT, 1)));
 
         add(cards, CardBuilder.create("200836")
                         .name("Lillian (G5)")
@@ -1802,7 +1823,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pot pro ANI FOR"));
 
-        // Lisette Vizquel (200842): +1 intercept during diablerie actions (VampireActionRules)
+        // Lisette Vizquel (200842): +1 intercept during diablerie actions
                 add(cards, CardBuilder.create("200842")
                         .name("Lisette Vizquel (G2)")
                         .type("Vampire")
@@ -1811,7 +1832,8 @@ public final class CryptCardsKtoM {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
-                        .disciplines("pro DOM POT"));
+                        .disciplines("pro DOM POT")
+                        .actionModifier(CryptInterceptModifiers.interceptOnActionKind(ActionKind.DIABLERIE, 1)));
 
         // Lithrac (200843): +2 controller votes in Blood Hunt against Lithrac (BLOOD_HUNT_START trigger); +1 stealth entering combat (VampireActionRules)
                 add(cards, CardBuilder.create("200843")
@@ -1822,7 +1844,8 @@ public final class CryptCardsKtoM {
                         .group(2)
                         .sect(Sect.CAMARILLA)
                         .disciplines("for thn OBF")
-                        .trigger(CryptBloodHuntTriggers.controllerBloodHuntBonusVotesTrigger("200843", "Lithrac", 2)));
+                        .trigger(CryptBloodHuntTriggers.controllerBloodHuntBonusVotesTrigger("200843", "Lithrac", 2))
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnActionKind(ActionKind.ENTER_COMBAT, 1)));
 
         // Little Tailor of Prague (200844): allies and retainers requiring Tzimisce or [vic] cost -1 blood or pool
                 add(cards, CardBuilder.create("200844")
@@ -1989,6 +2012,7 @@ public final class CryptCardsKtoM {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("for pre AUS THA")
+                        .trigger(CryptActionTriggers.ephraimRetrieveStashedCopyTrigger())
                         .providedGameAction(VampireWave9FFactories.ephraimSearchActionCopy()));
 
         add(cards, CardBuilder.create("200855")
@@ -2000,7 +2024,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel pro AUS DEM OBF")
                         .redList()
-                        .stealth(1));
+                        .stealth(1)
+                        .actionModifier(CryptActionModifiers.cannotBeBlockedByAllies()));
 
         add(cards, CardBuilder.create("201517")
                         .name("Lord Leopold Valdemar (G5)")
@@ -2129,7 +2154,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.LAIBON)
                         .disciplines("for CEL PRE PRO"));
 
-        // Lubomira Hradok (200865): skips next unlock after bleeding Methuselah with titled vampire via VampireSpecialRules
+        // Lubomira Hradok (200865): skips next unlock after bleeding Methuselah with titled vampire
                 add(cards, CardBuilder.create("200865")
                         .name("Lubomira Hradok (G5)")
                         .type("Vampire")
@@ -2138,7 +2163,8 @@ public final class CryptCardsKtoM {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("OBF")
-                        .blackHand());
+                        .blackHand()
+                        .trigger(CryptActionTriggers.lubomiraTitledTargetSkipUnlockTrigger()));
 
         add(cards, CardBuilder.create("200866")
                         .name("Luc (G4)")
@@ -2171,6 +2197,8 @@ public final class CryptCardsKtoM {
                         .title(Title.PRINCE)
                         .city("Houston")
                         .disciplines("qui AUS CEL DOM THA")
+                        .actionModifier(CryptActionModifiers.lucasSkipBlockLock())
+                        .trigger(CryptActionTriggers.lucasBlockUnlockReadyTrigger())
                         .providedGameAction(VampireWave10GFactories.lucasBurnBloodStayUnlocked()));
 
         add(cards, CardBuilder.create("200869")
@@ -2348,7 +2376,7 @@ public final class CryptCardsKtoM {
                                 "Aragon", "Lucita (ADV) [MERGED: Archbishop of Aragon]"))
                         .providedGameAction(VampireWave12EFactories.lucitaAdvCancelReaction()));
 
-        // Lucita (200874): younger Sabbat vampires get -1 intercept against Lucita (VampireActionRules)
+        // Lucita (200874): younger Sabbat vampires get -1 intercept against Lucita
                 add(cards, CardBuilder.create("200874")
                         .name("Lucita (G2)")
                         .type("Vampire")
@@ -2356,7 +2384,8 @@ public final class CryptCardsKtoM {
                         .capacity(8)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("cel pot DOM FOR OBT"));
+                        .disciplines("cel pot DOM FOR OBT")
+                        .actionModifier(CryptInterceptModifiers.youngerSectBlockerInterceptDelta(Sect.SABBAT, -1)));
 
         add(cards, CardBuilder.create("200876")
                         .name("Lucretia, Cess Queen (G1)")
@@ -2511,7 +2540,8 @@ public final class CryptCardsKtoM {
                         .capacity(6)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("for obt pro ANI"));
+                        .disciplines("for obt pro ANI")
+                        .actionModifier(CryptBleedStealthModifiers.bleedVsTargetWithReadyClan("Pander", 1)));
 
         add(cards, CardBuilder.create("200890")
                         .name("Lutz von Hohenzollern (G4)")
@@ -2544,6 +2574,7 @@ public final class CryptCardsKtoM {
                         .title(Title.VOTES_1)
                         .disciplines("dom pre AUS FOR POT TEM")
                         .scarce()
+                        .forbiddenDiscipline(Disciplines.CELERITY)
                         .gameAction(VampireAbilityFactories.burnBloodForStealth(
                                 "200891", "Lydia, Grand Praetor", 1, 1, UsageLimit.ONCE_PER_ACTION)));
 
@@ -2568,7 +2599,7 @@ public final class CryptCardsKtoM {
                         .disciplines("dom for obl POT")
                         .path("Power and the Inner Voice"));
 
-        // MacAlister Marshall (200894): other Tremere +1 intercept on actions directed at MacAlister via VampireSpecialRules
+        // MacAlister Marshall (200894): other Tremere +1 intercept on actions directed at MacAlister
                 add(cards, CardBuilder.create("200894")
                         .name("MacAlister Marshall (G5)")
                         .type("Vampire")
@@ -2576,7 +2607,8 @@ public final class CryptCardsKtoM {
                         .capacity(6)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus dom obf pre THA"));
+                        .disciplines("aus dom obf pre THA")
+                        .actionModifier(CryptInterceptModifiers.macAlisterOtherTremereAura()));
 
         add(cards, CardBuilder.create("200895")
                         .name("Macoute (G4)")
@@ -2690,7 +2722,7 @@ public final class CryptCardsKtoM {
                                     game.reconcile();
                                 })));
 
-        // Makarios, The Seducer (200899): D put seduction counter on prey's Ventrue/Brujah; burn as action; seduced cannot block (VampireActionRules)
+        // Makarios, The Seducer (200899): D put seduction counter on prey's Ventrue/Brujah; burn as action; seduced cannot block
                 add(cards, CardBuilder.create("200899")
                         .name("Makarios, The Seducer (G2)")
                         .type("Vampire")
@@ -2700,6 +2732,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("dom AUS PRE SER")
                         .bleed(2)
+                        .actionModifier(CryptActionModifiers.cannotBeBlockedBySeducedVampires())
                         .providedGameAction(VampireWave12DFactories.makariosPutSeductionCounter())
                         .providedGameAction(VampireWave12DFactories.makariosBurnSeductionCounter()));
 
@@ -2766,7 +2799,8 @@ public final class CryptCardsKtoM {
                         .group(3)
                         .sect(Sect.CAMARILLA)
                         .disciplines("for pre AUS")
-                        .providedGameAction(VampireWave10CFactories.maldavisPrimogenBurnBlood()));
+                        .providedGameAction(VampireWave10CFactories.maldavisPrimogenBurnBlood())
+                        .actionModifier(CryptBleedStealthModifiers.maldavisTargetPrimogenPenalty()));
 
         add(cards, CardBuilder.create("200905")
                         .name("Malgorzata (G4)")
@@ -2932,7 +2966,7 @@ public final class CryptCardsKtoM {
                         .disciplines("dom ANI CHI FOR THA")
                         .providedGameAction(VampireWave9DFactories.marciaBurnForDodge()));
 
-        // Marciana Giovanni, Investigator (200913): Independent; bleed costs +1 blood (VampireActionRules); lock to allow non-Sabbat vampire burn 1 blood for +1 intercept
+        // Marciana Giovanni, Investigator (200913): Independent; bleed costs +1 blood; lock to allow non-Sabbat vampire burn 1 blood for +1 intercept
                 add(cards, CardBuilder.create("200913")
                         .name("Marciana Giovanni, Investigator (G2)")
                         .type("Vampire")
@@ -2941,6 +2975,8 @@ public final class CryptCardsKtoM {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("dom")
+                        .actionModifier(CryptActionModifiers.marcianaBleedExtraBloodCheck())
+                        .trigger(CryptActionTriggers.marcianaBleedExtraBloodPayTrigger())
                         .providedGameAction(VampireWave12DFactories.marcianaGrantIntercept())
                         .providedGameAction(VampireWave12DFactories.marcianaUseIntercept()));
 
@@ -2979,7 +3015,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .disciplines("DOM FOR OBF OBT POT PRE")
                         .advanced()
-                        .providedGameAction(VampireWave10CFactories.marcusAdvBrujahEnterCombat()));
+                        .providedGameAction(VampireWave10CFactories.marcusAdvBrujahEnterCombat())
+                        .actionModifier(CryptBleedStealthModifiers.marcusVitelSabbatBleedAura(true)));
 
         // Marcus Vitel (200915): +1 stealth D burn retainer; ready prince -> controlled Sabbat +1 bleed vs Camarilla
                 add(cards, CardBuilder.create("200915")
@@ -2992,7 +3029,8 @@ public final class CryptCardsKtoM {
                         .title(Title.PRINCE)
                         .city("Washington")
                         .disciplines("DOM FOR OBF OBT PRE")
-                        .gameAction(VampireWave10CFactories.marcusVitelBurnRetainerAction()));
+                        .gameAction(VampireWave10CFactories.marcusVitelBurnRetainerAction())
+                        .actionModifier(CryptBleedStealthModifiers.marcusVitelSabbatBleedAura(false)));
 
         add(cards, CardBuilder.create("200917")
                         .name("Margaret Milliner (G4)")
@@ -3173,6 +3211,7 @@ public final class CryptCardsKtoM {
                         .group(6)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for nec THN")
+                        .actionModifier(CryptActionModifiers.cannotBlockOlderVampires())
                         .trigger(CryptCombatTriggers.mariePierreFollowupTrigger())
                         .providedGameAction(VampireWave8DFactories.mariePierreFollowupCombat()));
 
@@ -3254,7 +3293,7 @@ public final class CryptCardsKtoM {
                         .providedGameAction(VampireWave10GFactories.marisBurnBloodForIntercept())
                         .gameAction(VampireWave10GFactories.marisRearrangeTop5Action()));
 
-        // Mark (200936): +1 intercept attempting to block bleed actions (VampireActionRules); Sterile
+        // Mark (200936): +1 intercept attempting to block bleed actions; Sterile
                 add(cards, CardBuilder.create("200936")
                         .name("Mark (G2)")
                         .type("Vampire")
@@ -3265,7 +3304,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
                         .disciplines("for obf pot SAN")
-                        .sterile());
+                        .sterile()
+                        .actionModifier(CryptInterceptModifiers.interceptOnActionKind(ActionKind.BLEED, 1)));
 
         // Mark Decker (200937): additional +1 strength in combat with a werewolf; +1 strength
                 add(cards, CardBuilder.create("200937")
@@ -3290,7 +3330,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ser PRE"));
 
-        // Marlena (200939): does not lock on recruit ally action; max 1 recruit ally action/turn (via VampireSpecialRules)
+        // Marlena (200939): does not lock on recruit ally action; max 1 recruit ally action/turn
                 add(cards, CardBuilder.create("200939")
                         .name("Marlena (G3)")
                         .type("Vampire")
@@ -3298,7 +3338,9 @@ public final class CryptCardsKtoM {
                         .capacity(5)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("cel pre POT"));
+                        .disciplines("cel pre POT")
+                        .actionModifier(CryptActionModifiers.marlenaRecruitRule())
+                        .trigger(CryptActionTriggers.marlenaRecruitUsedTrigger()));
 
         add(cards, CardBuilder.create("200940")
                         .name("Marlene, The Infernalist (G2)")
@@ -3340,7 +3382,8 @@ public final class CryptCardsKtoM {
                         .capacity(3)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("tha AUS"));
+                        .disciplines("tha AUS")
+                        .actionModifier(CryptBleedStealthModifiers.martinFranckelNoTremerePenalty()));
 
         add(cards, CardBuilder.create("201601")
                         .name("Martina Srnankova (G6)")
@@ -3388,7 +3431,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("ani pot AUS DOM FOR PRE")
-                        .providedGameAction(VampireWave9EFactories.maryAnneAddUncontrolledBlood()));
+                        .providedGameAction(VampireWave9EFactories.maryAnneAddUncontrolledBlood())
+                        .actionModifier(CryptBleedStealthModifiers.maryAnneInnerCircleBleedAura()));
 
         add(cards, CardBuilder.create("200947")
                         .name("Mary Johnson (G4)")
@@ -3579,6 +3623,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .title(Title.PRISCUS)
                         .disciplines("AUS CEL PRE VIC")
+                        .actionModifier(CryptInterceptModifiers.matteusActionInterceptBonus())
                         .costModifier(VampireWave12EFactories.matteusArchbishopCardinalActionSurcharge())
                         .providedGameAction(VampireWave12EFactories.matteusBurnBloodForIntercept()));
 
@@ -3613,7 +3658,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("nec AUS FOR OBE")
                         .scarce()
-                        .intercept(1));
+                        .intercept(1)
+                        .actionModifier(CryptBleedStealthModifiers.defensiveClanBleedAura(-1, "Baali", "Ministry")));
 
         add(cards, CardBuilder.create("200964")
                         .name("Maureen, Dark Priestess (G4)")
@@ -3935,6 +3981,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus for pot PRE TEM")
                         .scarce()
+                        .forbiddenDiscipline(Disciplines.CELERITY)
                         .attributeEffect(Attributes.HAND_SIZE, 1)
                         .providedGameAction(VampireWave8DFactories.mikaelSearchAimAbility()));
 
@@ -4010,6 +4057,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("aus obf pot CEL PRE")
+                        .actionModifier(CryptInterceptModifiers.blockerClanInterceptDelta("Brujah", -1, true))
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "mirandaBrujahInterceptPenalty", "Other Brujah get -1 intercept blocking Miranda")));
 
@@ -4155,7 +4203,8 @@ public final class CryptCardsKtoM {
                         .title(Title.JUSTICAR)
                         .disciplines("ANI OBF POT PRO")
                         .strength(2)
-                        .referendumModifier(CryptReferendumModifiers.mollyPreyNonCamarillaBonus()));
+                        .referendumModifier(CryptReferendumModifiers.mollyPreyNonCamarillaBonus())
+                        .actionModifier(CryptBleedStealthModifiers.mollyPreyNonCamarillaBleed()));
 
         add(cards, CardBuilder.create("201003")
                         .name("Monica Chang (G5)")
@@ -4375,7 +4424,8 @@ public final class CryptCardsKtoM {
                         .group(2)
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus dom for THA")
-                        .cannotCallBloodHunt());
+                        .cannotCallBloodHunt()
+                        .actionModifier(CryptBleedStealthModifiers.flatStealth(1)));
 
         add(cards, CardBuilder.create("201018")
                         .name("Mugur Sabau (G4)")

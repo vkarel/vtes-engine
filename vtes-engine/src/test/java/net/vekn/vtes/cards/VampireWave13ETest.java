@@ -6,10 +6,10 @@ import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePacket;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.DeclaredStrike;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -210,8 +210,8 @@ class VampireWave13ETest {
         CardView fianna = t.spawnVampire(alice, "200855", 8);
         CardView bobAlly = t.spawnAlly(bob, CARD_ALLY_CARLTON, 3);
         CardView bobVamp = t.spawnVampire(bob, VAMP_CAMARILLA, 3);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, fianna, bobAlly)).isTrue();
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, fianna, bobVamp)).isFalse();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, fianna, bobAlly)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, fianna, bobVamp)).isFalse();
 
         // 11. Lord Tremere (200856): [tha] cards cost -1 blood; minion phase lock/unlock another ready Tremere
         CardView lordTremere = t.spawnVampire(alice, "200856", 11);

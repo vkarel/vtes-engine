@@ -1,10 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave11FFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -79,10 +79,10 @@ class VampireWave11FTest {
         assertThat(bobTremAnti.controllerId()).isEqualTo(t.alice().id());
         // End of current turn (turn 1): still controlled by Alice
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.alice().id());
-        VampireSpecialRules.onDiscardPhaseEndCleanup(t.game());
+        StandardGameActions.returnEndOfTurnTemporaryControlMinions(t.game());
         assertThat(bobTremAnti.controllerId()).isEqualTo(t.alice().id());
         // End of Alice's next turn (turn 2): returns to Bob
-        VampireSpecialRules.onDiscardPhaseEndCleanup(t.game());
+        StandardGameActions.returnEndOfTurnTemporaryControlMinions(t.game());
         assertThat(bobTremAnti.controllerId()).isEqualTo(t.bob().id());
 
         // Chas Giovanni Tello (200268): +1 strength vs titled vampire; other Methuselah discards master card out-of-turn to fail action
@@ -149,7 +149,7 @@ class VampireWave11FTest {
         t.enterMinionPhase(t.bob());
         t.playFirstUsableAction(t.bob(), bobSmall, bobPol1);
         assertThat(t.currentAction().allowsPassiveCrossTableBlock(carolEnzo)).isTrue();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobSmall, carolEnzo))
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobSmall, carolEnzo))
                 .isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         while (t.game().view().currentReferendum().isPresent()) {
@@ -159,7 +159,7 @@ class VampireWave11FTest {
 
         // Prince political action: Enzo gets 0 bonus intercept; Gratiano (200534) gets 2 Priscus ballots (+1 ballot)
         t.playFirstUsableAction(t.bob(), bobPrince, bobPol2);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobPrince, carolEnzo))
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobPrince, carolEnzo))
                 .isZero();
         t.resolveCurrentActionUnblocked();
         t.advanceReferendumTo(ReferendumState.POLLING);
@@ -174,7 +174,7 @@ class VampireWave11FTest {
         bobSmall.set(Attributes.LOCKED, false);
         t.playAction(t.bob(), StandardGameActions.BLEED, bobSmall, bobSmall);
         gael.set(Attributes.INTERCEPT, 3);
-        assertThat(VampireSpecialRules.clampBlockerIntercept(t.game(), t.currentAction(), gael, 3)).isEqualTo(1);
+        assertThat(ActionModifier.clampBlockerIntercept(t.game(), t.currentAction(), gael, 3)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Fatima al-Faqadi (200459): once/combat before range, equip a weapon from hand paying normal cost

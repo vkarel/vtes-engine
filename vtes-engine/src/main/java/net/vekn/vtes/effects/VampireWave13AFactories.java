@@ -50,9 +50,9 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers 25 Group 4 vampires:
  * <ul>
- *   <li>{@code 200008} Abiku (+1 stealth when hunting via {@link VampireActionRules})</li>
+ *   <li>{@code 200008} Abiku (+1 stealth when hunting via {@link ActionModifier})</li>
  *   <li>{@code 200011} Adana de Sforza (combat cards cost Adana -1 blood)</li>
- *   <li>{@code 200013} Adhiambo (+1 stealth equipping weapon from hand or entering combat via {@link VampireActionRules})</li>
+ *   <li>{@code 200013} Adhiambo (+1 stealth equipping weapon from hand or entering combat via {@link ActionModifier})</li>
  *   <li>{@code 200046} Alessandro Garcia (+1 strength in combat with Lasombra)</li>
  *   <li>{@code 200050} Alexis Sorokin (once/combat strike: dodge; D steal equipment; +1 bleed vs ready Toreador)</li>
  *   <li>{@code 200065} Amaravati (polling: burn 2 blood to give each ready Banu Haqim you control +1 vote)</li>

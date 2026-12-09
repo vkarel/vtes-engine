@@ -42,23 +42,23 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers 20 Group 2 vampires:
  * <ul>
- *   <li>{@code 200014} Adonai (D action enter combat with another Methuselah's Camarilla vampire; +1 strength vs Tremere via {@link VampireSpecialRules})</li>
- *   <li>{@code 200031} Aisling Sturbridge (younger Tremere cannot block — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200014} Adonai (D action enter combat with another Methuselah's Camarilla vampire; +1 strength vs Tremere via card modifiers and triggers)</li>
+ *   <li>{@code 200031} Aisling Sturbridge (younger Tremere cannot block — via card modifiers and triggers)</li>
  *   <li>{@code 200033} Akram (once/turn after combat, if both ready, burn 1 blood to start another combat with opposing minion)</li>
  *   <li>{@code 200035} Al-Ashrad, Amr of Alamut (D action costing 2 blood to burn a location requiring a clan)</li>
  *   <li>{@code 200049} Alexandra (once during your turn lock or unlock another ready Toreador)</li>
  *   <li>{@code 200063} Alvaro, The Scion of Angelica (after political action resolution, if abstained even in torpor, gain 2 blood)</li>
  *   <li>{@code 200064} Amadeo (+1 hunt via {@code Attributes.HUNT_AMOUNT})</li>
- *   <li>{@code 200069} Ambrogino Giovanni (ADV) (unlock phase remove 7 cards from ash heap to gain 2 blood; MERGED +1 stealth via {@link VampireSpecialRules})</li>
- *   <li>{@code 200070} Ambrosio Luis Monçada, Plenipotentiary (cannot block &amp; actions directed at him cost +1 pool via {@link VampireSpecialRules}; discard phase unlock another Lasombra)</li>
+ *   <li>{@code 200069} Ambrogino Giovanni (ADV) (unlock phase remove 7 cards from ash heap to gain 2 blood; MERGED +1 stealth via card modifiers and triggers)</li>
+ *   <li>{@code 200070} Ambrosio Luis Monçada, Plenipotentiary (cannot block &amp; actions directed at him cost +1 pool via card modifiers and triggers; discard phase unlock another Lasombra)</li>
  *   <li>{@code 200074} Amisa (D action lock a vampire with capacity 8 or more)</li>
  *   <li>{@code 200079} Anatole, Prophet of Gehenna (master phase look at &amp; shuffle top 5 cards of library)</li>
- *   <li>{@code 200082} Andrea Giovanni (+1 stealth on [nec] actions — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200090} Angela Decker (after burned in combat, controller burns 2 pool — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200091} Angela Preston (influence phase lock to unlock another vampire; +1 blood to attempt to block older vampire via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200082} Andrea Giovanni (+1 stealth on [nec] actions — via card modifiers and triggers)</li>
+ *   <li>{@code 200090} Angela Decker (after burned in combat, controller burns 2 pool — via card modifiers and triggers)</li>
+ *   <li>{@code 200091} Angela Preston (influence phase lock to unlock another vampire; +1 blood to attempt to block older vampire via card modifiers and triggers)</li>
  *   <li>{@code 200092} Angelica, The Canonicus (during an action discard Master card(s) for +1 intercept each)</li>
  *   <li>{@code 200096} Anisa Marianna Lopez (D action costing 1 pool to burn a cap &lt; 4 vampire controlled by predator or prey)</li>
- *   <li>{@code 200100} Ankla Hotep (rescuing from torpor costs -2 blood via {@link VampireSpecialRules}; 1 optional press each combat)</li>
+ *   <li>{@code 200100} Ankla Hotep (rescuing from torpor costs -2 blood via card modifiers and triggers; 1 optional press each combat)</li>
  *   <li>{@code 200112} Antoinette DuChamp ([cel] action and strike cards cost +1 blood)</li>
  *   <li>{@code 200117} Antonio Delgado (after his political action passes, may unlock during discard phase)</li>
  *   <li>{@code 200150} Aurora Van Brande, Paladin (innate strike: 1R damage)</li>

@@ -480,10 +480,14 @@ public class GameActionView extends View {
                     || inPlayEffectAbility) {
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
-            } else if (net.vekn.vtes.effects.VampireSpecialRules.checkAsPlayedCancel(game(), this)) {
-                game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {
-                game().view().openCancelWindow(this);
+                game().view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.gameActionAsPlayed(
+                        id(), subjectId().orElse(null)));
+                if (state() == GameActionState.CANCELLED) {
+                    game().queue().pushFirst(Events.gameActionFinalize(id()));
+                } else {
+                    game().view().openCancelWindow(this);
+                }
             }
         } else {
             evaluateCurrentArgument();

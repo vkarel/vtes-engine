@@ -50,7 +50,7 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200811} Lambach (ADV) (+1 stealth search library for Eye of Hazimel and equip free; MERGED unlock after putting vampire in play)</li>
  *   <li>{@code 200824} Le Dinh Tho (+1 stealth D look at another Methuselah's hand &amp; discard 1 card; -1 stealth hunting)</li>
  *   <li>{@code 200826} Leandro (other Methuselah's unlock phase: burn 1 pool or lose all transfers in next influence phase)</li>
- *   <li>{@code 200830} Lena Rowe (cannot receive any title via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 200830} Lena Rowe (cannot receive any title via card modifiers and triggers)</li>
  *   <li>{@code 200899} Makarios, The Seducer (D action put seduction counter on prey's Ventrue/Brujah; burn as action; cannot be blocked by them)</li>
  *   <li>{@code 200913} Marciana Giovanni, Investigator (bleed actions cost +1 blood; lock during action to let non-Sabbat vampire burn 1 blood for +1 intercept)</li>
  *   <li>{@code 201520} Nefertiti (ADV) (+1 stealth search crypt for Aabbt Kindred to uncontrolled; MERGED unlock in minion phase)</li>
@@ -892,7 +892,6 @@ public final class VampireWave12DFactories {
                     if (ctrl == null) {
                         return;
                     }
-                    ctrl.set(Attributes.HAND_SIZE, ctrl.optionalInteger(Attributes.HAND_SIZE, 7) + 2);
                     ctrl.set(Attributes.TEMP_HAND_SIZE_EOT,
                             ctrl.optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0) + 2);
                     sascha.set(SASCHA_HAND_SIZE_READY, (String) null);

@@ -1,8 +1,8 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave11BFactories;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
@@ -253,7 +253,7 @@ class VampireWave11BTest {
         // Calebros, The Martyr (200235): older Camarilla vampire steals Prince of New York title; Calebros cannot block
         t.enterMinionPhase(t.bob());
         t.playAction(t.bob(), VampireWave11BFactories.CALEBROS_STEAL_TITLE_ACTION, bobMalkOlder, calebros);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), t.currentAction(), bobMalkOlder, calebros))
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), t.currentAction(), bobMalkOlder, calebros))
                 .isTrue();
         t.resolveCurrentActionUnblocked();
         assertThat(calebros.enumValue(Attributes.TITLE, Title.class, null).value()).isNull();
@@ -282,7 +282,7 @@ class VampireWave11BTest {
 
         // Cicatriz (200275): +1 discard phase action while ready
         assertThat(cicatriz.region()).isEqualTo(Region.READY);
-        assertThat(VampireSpecialRules.extraDiscardPhaseActions(t.game(), t.alice())).isEqualTo(1);
+        assertThat(t.alice().extraDiscardPhaseActions()).isEqualTo(1);
 
         t.enterMinionPhase(t.alice());
 
@@ -306,9 +306,9 @@ class VampireWave11BTest {
         // Céleste (200258) & Christine Boscacci (200273): -1 intercept during bleed actions
         t.enterMinionPhase(t.bob());
         t.declareBleed(t.bob(), bobSabbat);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, celeste))
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, celeste))
                 .isEqualTo(-1);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, christine))
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, christine))
                 .isEqualTo(-1);
     }
 

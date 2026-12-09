@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.VampireWave13CFactories;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -232,7 +232,7 @@ class VampireWave13CTest {
         // 9. Al-Muntaquim, The Avenger (200037): cannot use [cel], burn Caitiff -> +1 permanent bleed, Gehenna unlock
         CardView alMuntaquim = t.spawnVampire(alice, "200037", 8);
         alMuntaquim.set(Disciplines.CELERITY, DisciplineLevel.INFERIOR.name());
-        assertThat(VampireSpecialRules.isDisciplineUsageForbidden(t.game(), alMuntaquim, Disciplines.CELERITY))
+        assertThat(CardRequirements.isDisciplineUsageForbidden(t.game(), alMuntaquim, Disciplines.CELERITY))
                 .isTrue();
         assertThat(CardRequirements.vampireWith("cel").test(t.game(), alMuntaquim)).isFalse();
         CardView caitiff = t.spawnVampire(alice, "200018", 1);
@@ -345,7 +345,7 @@ class VampireWave13CTest {
         // 15. Basir (200175): cannot block, cannot play reactions, gains 1 blood on Master: Discipline
         CardView basir = t.spawnVampire(alice, "200175", 1);
         basir.set(Attributes.BLOOD, 0);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, bobYoung, basir)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobYoung, basir)).isTrue();
         assertThat(TimedMinionRestrictions.hasRestriction(basir, MinionRestriction.CANNOT_PLAY_REACTION_CARDS))
                 .isTrue();
         CardView quiMaster = t.spawnHandCard(alice, CARD_QUIETUS_MASTER);

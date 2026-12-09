@@ -1,10 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave11DFactories;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -89,17 +89,17 @@ class VampireWave11DTest {
         assertThat(feroxAdv.enumValue(Disciplines.FLIGHT, DisciplineLevel.class, DisciplineLevel.NONE).value())
                 .isEqualTo(DisciplineLevel.INFERIOR);
         CombatView feroxCombat = t.startStandaloneCombat(feroxAdv, bobCam);
-        assertThat(VampireSpecialRules.isDisciplineUsageForbidden(t.game(), bobCam, Disciplines.NECROMANCY)).isTrue();
-        assertThat(VampireSpecialRules.isDisciplineUsageForbidden(t.game(), bobCam, Disciplines.BLOOD_SORCERY)).isTrue();
-        assertThat(VampireSpecialRules.isDisciplineUsageForbidden(t.game(), bobCam, Disciplines.POTENCE)).isFalse();
+        assertThat(CardRequirements.isDisciplineUsageForbidden(t.game(), bobCam, Disciplines.NECROMANCY)).isTrue();
+        assertThat(CardRequirements.isDisciplineUsageForbidden(t.game(), bobCam, Disciplines.BLOOD_SORCERY)).isTrue();
+        assertThat(CardRequirements.isDisciplineUsageForbidden(t.game(), bobCam, Disciplines.POTENCE)).isFalse();
         feroxCombat.enterEndOfCombat();
         t.finishCombat();
 
         t.enterMinionPhase(t.bob());
         t.playAction(t.bob(), StandardGameActions.BLEED, bobCam, bobCam);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobCam, feroxAdv)).isZero();
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobCam, feroxAdv)).isZero();
         feroxAdv.set(Attributes.MERGED, true);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), bobCam, feroxAdv)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobCam, feroxAdv)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Gabrin (200490): [chi] cards cost 1 fewer blood; +1 stealth D action locks ally or younger vampire
@@ -129,7 +129,7 @@ class VampireWave11DTest {
         assertThat(gillespi.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.INDEPENDENT);
         t.enterMinionPhase(t.alice());
         t.playAction(t.alice(), StandardGameActions.BLEED, gillespi, gillespi);
-        assertThat(VampireSpecialRules.actionBleedDelta(t.game(), t.currentAction(), gillespi, t.bob())).isEqualTo(1);
+        assertThat(ActionModifier.bleedDelta(t.game(), t.currentAction(), gillespi, t.bob())).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Genevieve (200501): +1 vote during each political action
@@ -145,7 +145,7 @@ class VampireWave11DTest {
 
         // Giotto Verducci (200520): vampires burn 1 blood to block; cycle 1 card during Bob's discard phase
         t.playAction(t.alice(), StandardGameActions.BLEED, giotto, giotto);
-        assertThat(VampireSpecialRules.vampireBlockAttemptBloodCost(t.game(), t.currentAction(), giotto, bobCam))
+        assertThat(ActionModifier.blockAttemptBloodCost(t.game(), t.currentAction(), giotto, bobCam))
                 .isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.bob().id());
@@ -311,8 +311,8 @@ class VampireWave11DTest {
         t.game().reconcile();
 
         // High Priest Angra Mainyu (200597): prey (Bob) gets -1 hand size while ready; burn Edge on non-bleed for +1 stealth
-        assertThat(VampireSpecialRules.passiveHandSizeBonus(t.game(), t.bob().id())).isEqualTo(-1);
-        assertThat(VampireSpecialRules.passiveHandSizeBonus(t.game(), t.alice().id())).isZero();
+        assertThat(t.bob().handSize()).isEqualTo(6);
+        assertThat(t.alice().handSize()).isEqualTo(7);
 
         t.enterMinionPhase(t.alice());
         t.game().view().set(Attributes.EDGE_HOLDER, t.alice().id());
@@ -367,17 +367,17 @@ class VampireWave11DTest {
         t.enterMinionPhase(t.bob());
         t.playAction(t.bob(), StandardGameActions.BLEED, bobLasombra, bobLasombra);
         ActionView lasAct = t.currentAction();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), lasAct, bobLasombra, hugo)).isEqualTo(-1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), lasAct, bobLasombra, hugo)).isEqualTo(-1);
         t.resolveCurrentActionUnblocked();
 
         t.playAction(t.bob(), StandardGameActions.BLEED, bobTzimisce, bobTzimisce);
         ActionView tziAct = t.currentAction();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), tziAct, bobTzimisce, hugo)).isEqualTo(-1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), tziAct, bobTzimisce, hugo)).isEqualTo(-1);
         t.resolveCurrentActionUnblocked();
 
         t.playAction(t.bob(), StandardGameActions.BLEED, bobCam, bobCam);
         ActionView camAct = t.currentAction();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), camAct, bobCam, hugo)).isZero();
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), camAct, bobCam, hugo)).isZero();
         t.resolveCurrentActionUnblocked();
     }
 

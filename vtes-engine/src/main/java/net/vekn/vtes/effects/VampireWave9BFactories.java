@@ -570,7 +570,8 @@ public final class VampireWave9BFactories {
                             actor.markUsedThisTurn(actionId);
                             int amount = action.huntAmount() + 2;
                             StandardGameActions.gainBloodCapped(actor, amount);
-                            VampireSpecialRules.onHuntBloodGained(game, action, actor, amount);
+                            game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
+                                    actor.id(), action.id(), amount));
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)

@@ -11,6 +11,7 @@ import java.util.function.Predicate;
 
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CombatModifier;
@@ -57,6 +58,7 @@ public final class CardBuilder {
     private final List<CostModifier.RescueCostModifier> rescueCostModifiers = new ArrayList<>();
     private final List<CombatModifier> combatModifiers = new ArrayList<>();
     private final List<ReferendumModifier> referendumModifiers = new ArrayList<>();
+    private final List<ActionModifier> actionModifiers = new ArrayList<>();
     private Boolean implementedOverride;
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
@@ -1710,7 +1712,8 @@ public final class CardBuilder {
                 titleContestCostModifiers,
                 rescueCostModifiers,
                 combatModifiers,
-                referendumModifiers);
+                referendumModifiers,
+                actionModifiers);
     }
 
     /**
@@ -1871,6 +1874,17 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this vampire as counting as a member of any Blood Brother circle for Sanguinus
+     * ({@code [san]}) card effects.
+     *
+     * @return this builder
+     */
+    public CardBuilder wildcardBloodBrotherCircle() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.WILDCARD_BLOOD_BROTHER_CIRCLE, "true");
+        return this;
+    }
+
+    /**
      * Adds a {@link CombatModifier} contributed while this card is in play.
      *
      * @param modifier the combat modifier to add
@@ -1897,6 +1911,19 @@ public final class CardBuilder {
     }
 
     /**
+     * Adds an {@link ActionModifier} contributed while this card is in play.
+     *
+     * @param modifier the action modifier to add
+     * @return this builder
+     */
+    public CardBuilder actionModifier(ActionModifier modifier) {
+        if (modifier != null) {
+            actionModifiers.add(modifier);
+        }
+        return this;
+    }
+
+    /**
      * Marks this minion so it can move an action card it played from its controller's ash heap
      * to their library after resolution.
      *
@@ -1918,6 +1945,63 @@ public final class CardBuilder {
         if (cardName != null && !cardName.isBlank()) {
             this.attributes.put(net.vekn.vtes.views.Attributes.RECYCLE_CANCELLED_CARD_NAME, cardName.trim());
         }
+        return this;
+    }
+
+    /**
+     * Marks a discipline key from {@link Disciplines} that this minion is forbidden from using
+     * cards requiring (e.g., True Brujah cannot play cards requiring {@link Disciplines#CELERITY}).
+     *
+     * @param disciplineKey full discipline key from {@link Disciplines}
+     * @return this builder
+     */
+    public CardBuilder forbiddenDiscipline(String disciplineKey) {
+        if (disciplineKey != null && !disciplineKey.isBlank()) {
+            String key = disciplineKey.trim();
+            String existing = this.attributes.get(net.vekn.vtes.views.Attributes.FORBIDDEN_DISCIPLINES);
+            if (existing == null || existing.isBlank()) {
+                this.attributes.put(net.vekn.vtes.views.Attributes.FORBIDDEN_DISCIPLINES, key);
+            } else {
+                this.attributes.put(net.vekn.vtes.views.Attributes.FORBIDDEN_DISCIPLINES, existing + "," + key);
+            }
+        }
+        return this;
+    }
+
+    /**
+     * Imposes an extra pool cost on any other Methuselah paying to continue contesting a unique
+     * card with this card's controller while this card is ready and uncontested (e.g.,
+     * {@code Democritus}).
+     *
+     * @param extraPool non-negative extra pool cost
+     * @return this builder
+     */
+    public CardBuilder contestTax(int extraPool) {
+        if (extraPool > 0) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.CONTEST_TAX, Integer.toString(extraPool));
+        }
+        return this;
+    }
+
+    /**
+     * Marks this card so that while it is ready and uncontested, Master discipline cards may be
+     * played as trifles (e.g., {@code Reiner Stoschka}).
+     *
+     * @return this builder
+     */
+    public CardBuilder masterDisciplineCardsAreTrifles() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.MASTER_DISCIPLINE_CARDS_ARE_TRIFLES, "true");
+        return this;
+    }
+
+    /**
+     * Marks this card so that while it is ready and uncontested, vampires controlled by its
+     * controller pay 0 blood to perform the Go Anarch action (e.g., {@code Brunhilde (ADV)}).
+     *
+     * @return this builder
+     */
+    public CardBuilder freeGoAnarch() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.FREE_GO_ANARCH, "true");
         return this;
     }
 

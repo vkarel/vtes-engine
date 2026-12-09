@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import net.vekn.vtes.effects.DrawContext;
+import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
@@ -95,6 +96,16 @@ public record TriggerContext(
     public static final String META_WAS_TALLIED = "wasTallied";
     /** Metadata key storing the Methuselah UUID who burned The Edge for a vote. */
     public static final String META_BURNING_PLAYER_ID = "burningPlayerId";
+    /** Metadata key storing the {@code ActionView} entity UUID for action and block triggers. */
+    public static final String META_ACTION_VIEW_ID = "actionViewId";
+    /** Metadata key storing the blood gained during a {@link TriggerType#HUNT_BLOOD_GAINED} trigger. */
+    public static final String META_HUNT_BLOOD_GAINED = "huntBloodGained";
+    /** Metadata key storing the {@code GameActionView} entity UUID for {@link TriggerType#GAME_ACTION_AS_PLAYED}. */
+    public static final String META_GAME_ACTION_ID = "gameActionId";
+    /** Metadata key storing the {@link ActionOutcome} name for {@link TriggerType#ACTION_RESOLVED}. */
+    public static final String META_ACTION_OUTCOME = "actionOutcome";
+    /** Metadata key storing the blocking minion UUID for block triggers. */
+    public static final String META_BLOCKER_ID = "blockerId";
 
     /**
      * Validates mandatory trigger context fields and copies metadata immutably.
@@ -454,6 +465,124 @@ public record TriggerContext(
     }
 
     /**
+     * Creates a {@link TriggerType#ACTION_DECLARED} context after {@code actingMinionId}
+     * successfully announces {@code actionViewId}.
+     *
+     * @param actingMinionId UUID of the acting minion (used as {@code subjectId}), must not be null
+     * @param actionViewId   UUID of the announced {@code ActionView}, must not be null
+     * @return immutable action-declared {@link TriggerContext}
+     */
+    public static TriggerContext actionDeclared(UUID actingMinionId, UUID actionViewId) {
+        Objects.requireNonNull(actingMinionId, "Acting minion ID is null");
+        Objects.requireNonNull(actionViewId, "ActionView ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
+        return new TriggerContext(TriggerType.ACTION_DECLARED, null, actingMinionId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#HUNT_BLOOD_GAINED} context after {@code hunterId} gains
+     * {@code amount} blood from a hunt.
+     *
+     * @param hunterId     UUID of the hunting minion (used as {@code subjectId}), must not be null
+     * @param actionViewId optional UUID of the hunt {@code ActionView}, may be null
+     * @param amount       blood gained from the hunt
+     * @return immutable hunt-blood-gained {@link TriggerContext}
+     */
+    public static TriggerContext huntBloodGained(UUID hunterId, UUID actionViewId, int amount) {
+        Objects.requireNonNull(hunterId, "Hunter ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        if (actionViewId != null) {
+            meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
+        }
+        meta.put(META_HUNT_BLOOD_GAINED, Integer.toString(amount));
+        return new TriggerContext(TriggerType.HUNT_BLOOD_GAINED, null, hunterId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#GAME_ACTION_AS_PLAYED} context immediately before
+     * {@code gameActionId} enters the cancel window.
+     *
+     * @param gameActionId UUID of the {@code GameActionView}, must not be null
+     * @param subjectId    optional subject entity UUID (e.g. acting minion), may be null
+     * @return immutable game-action-as-played {@link TriggerContext}
+     */
+    public static TriggerContext gameActionAsPlayed(UUID gameActionId, UUID subjectId) {
+        Objects.requireNonNull(gameActionId, "GameActionView ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_GAME_ACTION_ID, gameActionId.toString());
+        return new TriggerContext(TriggerType.GAME_ACTION_AS_PLAYED, null, subjectId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#ACTION_RESOLVED} context when {@code actionViewId} finishes with
+     * {@code outcome}.
+     *
+     * @param actionViewId UUID of the resolved {@code ActionView}, must not be null
+     * @param outcome      action resolution outcome, must not be null
+     * @return immutable action-resolved {@link TriggerContext}
+     */
+    public static TriggerContext actionResolved(UUID actionViewId, ActionOutcome outcome) {
+        Objects.requireNonNull(actionViewId, "ActionView ID is null");
+        Objects.requireNonNull(outcome, "ActionOutcome is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
+        meta.put(META_ACTION_OUTCOME, outcome.name());
+        return new TriggerContext(TriggerType.ACTION_RESOLVED, null, actionViewId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#BLOCK_ATTEMPTED} context when {@code blockerId} declares a
+     * block attempt on {@code actionViewId}.
+     *
+     * @param actionViewId UUID of the ongoing {@code ActionView}, must not be null
+     * @param blockerId    UUID of the attempting blocker, must not be null
+     * @return immutable block-attempted {@link TriggerContext}
+     */
+    public static TriggerContext blockAttempted(UUID actionViewId, UUID blockerId) {
+        Objects.requireNonNull(actionViewId, "ActionView ID is null");
+        Objects.requireNonNull(blockerId, "Blocker ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
+        meta.put(META_BLOCKER_ID, blockerId.toString());
+        return new TriggerContext(TriggerType.BLOCK_ATTEMPTED, null, actionViewId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#BLOCK_FAILED} context when {@code blockerId}'s block attempt on
+     * {@code actionViewId} fails.
+     *
+     * @param actionViewId UUID of the ongoing {@code ActionView}, must not be null
+     * @param blockerId    UUID of the minion whose block attempt failed, must not be null
+     * @return immutable block-failed {@link TriggerContext}
+     */
+    public static TriggerContext blockFailed(UUID actionViewId, UUID blockerId) {
+        Objects.requireNonNull(actionViewId, "ActionView ID is null");
+        Objects.requireNonNull(blockerId, "Blocker ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
+        meta.put(META_BLOCKER_ID, blockerId.toString());
+        return new TriggerContext(TriggerType.BLOCK_FAILED, null, actionViewId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#BLOCK_SUCCEEDED} context when {@code blockerId} successfully
+     * blocks {@code actionViewId}.
+     *
+     * @param actionViewId UUID of the blocked {@code ActionView}, must not be null
+     * @param blockerId    UUID of the blocking minion, must not be null
+     * @return immutable block-succeeded {@link TriggerContext}
+     */
+    public static TriggerContext blockSucceeded(UUID actionViewId, UUID blockerId) {
+        Objects.requireNonNull(actionViewId, "ActionView ID is null");
+        Objects.requireNonNull(blockerId, "Blocker ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
+        meta.put(META_BLOCKER_ID, blockerId.toString());
+        return new TriggerContext(TriggerType.BLOCK_SUCCEEDED, null, actionViewId, meta);
+    }
+
+    /**
      * Returns the optional source {@link Region} recorded in {@link #metadata()}.
      *
      * @return optional source region
@@ -804,6 +933,60 @@ public record TriggerContext(
      */
     public Optional<UUID> burningPlayerId() {
         return parseUuid(metadata.get(META_BURNING_PLAYER_ID));
+    }
+
+    /**
+     * Returns the optional {@code ActionView} entity UUID recorded for action or block triggers.
+     *
+     * @return optional action view UUID
+     */
+    public Optional<UUID> actionViewId() {
+        return parseUuid(metadata.get(META_ACTION_VIEW_ID));
+    }
+
+    /**
+     * Returns the optional {@link ActionOutcome} recorded for {@link TriggerType#ACTION_RESOLVED}.
+     *
+     * @return optional action outcome
+     */
+    public Optional<ActionOutcome> actionOutcome() {
+        String raw = metadata.get(META_ACTION_OUTCOME);
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(ActionOutcome.valueOf(raw));
+    }
+
+    /**
+     * Returns the optional blocking minion UUID recorded for block triggers.
+     *
+     * @return optional blocker minion UUID
+     */
+    public Optional<UUID> blockerId() {
+        return parseUuid(metadata.get(META_BLOCKER_ID));
+    }
+
+    /**
+     * Returns the blood amount gained during a {@link TriggerType#HUNT_BLOOD_GAINED} trigger.
+     *
+     * @return blood gained, or {@code 0} if absent
+     */
+    public int huntBloodGained() {
+        String raw = metadata.get(META_HUNT_BLOOD_GAINED);
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        return Integer.parseInt(raw);
+    }
+
+    /**
+     * Returns the optional {@code GameActionView} entity UUID recorded for
+     * {@link TriggerType#GAME_ACTION_AS_PLAYED}.
+     *
+     * @return optional game action view UUID
+     */
+    public Optional<UUID> gameActionId() {
+        return parseUuid(metadata.get(META_GAME_ACTION_ID));
     }
 
     private static Optional<UUID> parseUuid(String raw) {

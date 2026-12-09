@@ -216,11 +216,22 @@ public class PlayerView extends View {
                         .map(h -> id().equals(h.optionalId(Attributes.CONTROLLER).orElse(null)))
                         .orElse(false))
                 .count() * 2;
-        return integerValue(Attributes.HAND_SIZE, 0).value()
+        return Math.max(0, integerValue(Attributes.HAND_SIZE, 0).value()
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0)
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0)
+                + optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0)
                 + capuchinBonus
-                + trophyLibraryBonus;
+                + trophyLibraryBonus);
+    }
+
+    /**
+     * Returns extra discard-phase actions granted to this player by ready uncontested permanents
+     * via {@link Attributes#EXTRA_DISCARD_PHASE_ACTIONS} attribute effects.
+     *
+     * @return non-negative extra discard-phase action count
+     */
+    public int extraDiscardPhaseActions() {
+        return Math.max(0, integerValue(Attributes.EXTRA_DISCARD_PHASE_ACTIONS, 0).value());
     }
 
     /**
@@ -251,8 +262,7 @@ public class PlayerView extends View {
                             .count();
                 })
                 .orElse(0);
-        int vampireHandBonus = net.vekn.vtes.effects.VampireSpecialRules.passiveHandSizeBonus(game(), id());
-        return Math.max(0, handSize() + vampireHandBonus - delayedReplacementCount() - raptorPenalty);
+        return Math.max(0, handSize() - delayedReplacementCount() - raptorPenalty);
     }
 
     /**
@@ -333,8 +343,7 @@ public class PlayerView extends View {
         int actionCount = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
         int combatCount = optionalInteger(Attributes.DELAYED_COMBAT_REPLACEMENTS, 0);
         int hagarCount = optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0);
-        int nedalCount = optionalInteger(net.vekn.vtes.effects.VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0);
-        return phaseCount + actionCount + combatCount + hagarCount + nedalCount;
+        return phaseCount + actionCount + combatCount + hagarCount;
     }
 
     /**
@@ -874,7 +883,8 @@ public class PlayerView extends View {
                     && id().equals(v.controllerId())
                     && !attached.contains(v)) {
                 for (AttributeEffect eff : v.providedAttributeEffects(this)) {
-                    if (Attributes.HAND_SIZE.equals(eff.attribute())) {
+                    if (Attributes.HAND_SIZE.equals(eff.attribute())
+                            || Attributes.EXTRA_DISCARD_PHASE_ACTIONS.equals(eff.attribute())) {
                         effects.add(eff);
                     }
                 }

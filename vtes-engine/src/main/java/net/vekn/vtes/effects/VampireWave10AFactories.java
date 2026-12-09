@@ -54,21 +54,21 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200044} Alejandro Aguirre (lock before range in outside combat for 1 unpreventable damage each)</li>
  *   <li>{@code 200051} Alfred Benezri (-1 strength in combat with an ally)</li>
  *   <li>{@code 200052} Alfred Benezri (ADV) (lock before range to end combat between two other Sabbat vampires; MERGED Archbishop + polling burn 1 blood for +1 vote)</li>
- *   <li>{@code 200057} Allonzo Montoya (+1 stealth on [ser] actions; cannot block undirected — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200057} Allonzo Montoya (+1 stealth on [ser] actions; cannot block undirected — via card modifiers and triggers)</li>
  *   <li>{@code 200061} Alonzo Guillen (unlock/discard phase: burn The Edge to look at another Methuselah's hand)</li>
- *   <li>{@code 200072} Amelia, The Blood Red Tears (after combat, opposing minion burns 1 blood/life — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200078} Anastasz di Zagreb (-1 vote if another Justicar ready via {@link VampireSpecialRules}; ranged strike steal 1 blood)</li>
+ *   <li>{@code 200072} Amelia, The Blood Red Tears (after combat, opposing minion burns 1 blood/life — via card modifiers and triggers)</li>
+ *   <li>{@code 200078} Anastasz di Zagreb (-1 vote if another Justicar ready via card modifiers and triggers; ranged strike steal 1 blood)</li>
  *   <li>{@code 200103} Annabelle Triabell (+1 stealth action, 1 blood: Toreador +1 bleed for turn, unlocks on success)</li>
- *   <li>{@code 200115} Antonino (+1 stealth on undirected actions — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200118} Antonio Veradas (+1 stealth equipping weapon via {@link VampireSpecialRules}; discard phase burn 1 blood to unlock)</li>
+ *   <li>{@code 200115} Antonino (+1 stealth on undirected actions — via card modifiers and triggers)</li>
+ *   <li>{@code 200118} Antonio Veradas (+1 stealth equipping weapon via card modifiers and triggers; discard phase burn 1 blood to unlock)</li>
  *   <li>{@code 200166} Barbaro Lucchese (+1 stealth change clan to Tremere antitribu; +1 stealth D taint counter -> infernal at 2)</li>
- *   <li>{@code 200171} Barth (prey/predator cap &lt;= 3 vampires -1 stealth while ready and unlocked — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200184} Beckett (ADV) (+X hand size per Gehenna in play via {@link VampireSpecialRules}; leave ready -> discard hand)</li>
- *   <li>{@code 200213} Boss Callihan (ADV) (-1 intercept vs Sabbat via {@link VampireSpecialRules}; MERGED Baron of New York)</li>
- *   <li>{@code 200252} Casino Reeds (move up to 3 blood to younger uncontrolled Nosferatu; +1 damage with ranged strikes via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200171} Barth (prey/predator cap &lt;= 3 vampires -1 stealth while ready and unlocked — via card modifiers and triggers)</li>
+ *   <li>{@code 200184} Beckett (ADV) (+X hand size per Gehenna in play via card modifiers and triggers; leave ready -> discard hand)</li>
+ *   <li>{@code 200213} Boss Callihan (ADV) (-1 intercept vs Sabbat via card modifiers and triggers; MERGED Baron of New York)</li>
+ *   <li>{@code 200252} Casino Reeds (move up to 3 blood to younger uncontrolled Nosferatu; +1 damage with ranged strikes via card modifiers and triggers)</li>
  *   <li>{@code 200274} Christopher Houghton (once/combat burn 1 blood before range for first strike; unlock choose ready minion for +2 intercept)</li>
  *   <li>{@code 200302} Cristos Mantigo (+1 stealth search library for equipment to hand, discard down to hand size, shuffle)</li>
- *   <li>{@code 200316} Danielle Diron (unlock phase at 0 blood -> +2 blood — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200316} Danielle Diron (unlock phase at 0 blood -> +2 blood — via card modifiers and triggers)</li>
  *   <li>{@code 200317} Danielle Diron (ADV) (polling burn 1 blood for +1 vote once/referendum; MERGED Baron of Berlin)</li>
  * </ul>
  */

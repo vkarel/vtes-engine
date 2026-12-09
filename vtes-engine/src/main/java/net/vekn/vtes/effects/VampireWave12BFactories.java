@@ -28,39 +28,39 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers 33 Group 2 Part 2 vampires:
  * <ul>
- *   <li>{@code 201017} Muaziz, Archon of Ulugh Beg (no Blood Hunt via {@link VampireLifecycleRules}; +1 stealth)</li>
- *   <li>{@code 201067} Nu, The Pillar (minion phase burn 1 blood to unlock; cannot use [cel] cards via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 201017} Muaziz, Archon of Ulugh Beg (no Blood Hunt via card modifiers and triggers; +1 stealth)</li>
+ *   <li>{@code 201067} Nu, The Pillar (minion phase burn 1 blood to unlock; cannot use [cel] cards via card modifiers and triggers)</li>
  *   <li>{@code 201079} Omaya (prevent 1 damage each combat)</li>
- *   <li>{@code 201114} Peter Blaine (+1 bleed vs controller of ready Ventrue via {@link VampireActionRules})</li>
+ *   <li>{@code 201114} Peter Blaine (+1 bleed vs controller of ready Ventrue via {@link ActionModifier})</li>
  *   <li>{@code 201117} Petru Sipos (D action: steal 1 blood from a vampire in torpor)</li>
- *   <li>{@code 201139} Queen Anne (+1 additional bleed vs controller of ready Tremere via {@link VampireActionRules})</li>
+ *   <li>{@code 201139} Queen Anne (+1 additional bleed vs controller of ready Tremere via {@link ActionModifier})</li>
  *   <li>{@code 201149} Radeyah (D action: enter combat with any Ministry controlled by another Methuselah)</li>
  *   <li>{@code 201153} Raful al-Zarqa (once/action burn 1 blood for +1 stealth)</li>
  *   <li>{@code 201159} Ramona (ADV) (unlock phase move 1 blood to ready controlled Gangrel; [MERGED] master phase move 1 blood to pool)</li>
- *   <li>{@code 201162} Ranjan Rishi, Camarilla Scholar (+1 bleed vs controller of ready Brujah via {@link VampireActionRules})</li>
- *   <li>{@code 201171} Rebekka, Chantry Elder of Munich (+1 stealth; +1 bleed vs controller of ready Malkavian via {@link VampireActionRules})</li>
- *   <li>{@code 201186} Richard Tauber, Ayelea's Puppet (-1 intercept vs Lasombra and Tzimisce via {@link VampireActionRules})</li>
- *   <li>{@code 201208} Royce (-1 stealth when bleeding via {@link VampireActionRules})</li>
+ *   <li>{@code 201162} Ranjan Rishi, Camarilla Scholar (+1 bleed vs controller of ready Brujah via {@link ActionModifier})</li>
+ *   <li>{@code 201171} Rebekka, Chantry Elder of Munich (+1 stealth; +1 bleed vs controller of ready Malkavian via {@link ActionModifier})</li>
+ *   <li>{@code 201186} Richard Tauber, Ayelea's Puppet (-1 intercept vs Lasombra and Tzimisce via {@link ActionModifier})</li>
+ *   <li>{@code 201208} Royce (-1 stealth when bleeding via {@link ActionModifier})</li>
  *   <li>{@code 201225} Salinger (D action: enter combat with a Lasombra or Tzimisce)</li>
- *   <li>{@code 201228} Samantha (aggravated hand strikes; +1 intercept vs Lasombra via {@link VampireActionRules})</li>
- *   <li>{@code 201229} Samat Ramal-Ra, Archon (no Blood Hunt via {@link VampireLifecycleRules})</li>
- *   <li>{@code 201240} Sargon (controller gains the Edge after successful action via {@link VampireActionRules})</li>
+ *   <li>{@code 201228} Samantha (aggravated hand strikes; +1 intercept vs Lasombra via {@link ActionModifier})</li>
+ *   <li>{@code 201229} Samat Ramal-Ra, Archon (no Blood Hunt via card modifiers and triggers)</li>
+ *   <li>{@code 201240} Sargon (controller gains the Edge after successful action via {@code ACTION_RESOLVED} trigger)</li>
  *   <li>{@code 201242} Sarrasine (master phase burn the Edge for +1 master phase action)</li>
- *   <li>{@code 201260} Sela (ADV) (+1 stealth during actions directed at controller of a ready bishop via {@link VampireActionRules})</li>
- *   <li>{@code 201286} Sigrid Bekker (+1 bleed vs controller of ready Nosferatu via {@link VampireActionRules})</li>
+ *   <li>{@code 201260} Sela (ADV) (+1 stealth during actions directed at controller of a ready bishop via {@link ActionModifier})</li>
+ *   <li>{@code 201286} Sigrid Bekker (+1 bleed vs controller of ready Nosferatu via {@link ActionModifier})</li>
  *   <li>{@code 201288} Silvia Giovanni (1 optional press each combat)</li>
- *   <li>{@code 201319} Stravinsky (+1 additional bleed vs controller of a younger ready Tzimisce via {@link VampireActionRules})</li>
- *   <li>{@code 201322} Suhailah (+1 stealth on each action if prey controls a ready prince or justicar via {@link VampireActionRules})</li>
- *   <li>{@code 201337} Talley, The Hound (+1 intercept during actions directed at another controlled minion via {@link VampireActionRules})</li>
- *   <li>{@code 201362} Theo Bell (D action enter combat with any ready minion; no Blood Hunt while controlling a ready prince or justicar via {@link VampireLifecycleRules})</li>
- *   <li>{@code 201400} Ublo-Satha (prevent 1 damage each combat; Brujah get +1 bleed vs controller via {@link VampireActionRules}; Flight)</li>
- *   <li>{@code 201420} Vaclav Petalengro (+1 intercept vs Gangrel via {@link VampireActionRules})</li>
- *   <li>{@code 201427} Vasantasena (+1 stealth bleeding a Methuselah controlling no ready titled vampire via {@link VampireActionRules})</li>
- *   <li>{@code 201428} Vasilis, The Traitor of Don Cruez (while ready, all Giovanni get +1 bleed vs controller of a ready Brujah via {@link VampireActionRules})</li>
+ *   <li>{@code 201319} Stravinsky (+1 additional bleed vs controller of a younger ready Tzimisce via {@link ActionModifier})</li>
+ *   <li>{@code 201322} Suhailah (+1 stealth on each action if prey controls a ready prince or justicar via {@link ActionModifier})</li>
+ *   <li>{@code 201337} Talley, The Hound (+1 intercept during actions directed at another controlled minion via {@link ActionModifier})</li>
+ *   <li>{@code 201362} Theo Bell (D action enter combat with any ready minion; no Blood Hunt while controlling a ready prince or justicar via card modifiers and triggers)</li>
+ *   <li>{@code 201400} Ublo-Satha (prevent 1 damage each combat; Brujah get +1 bleed vs controller via {@link ActionModifier}; Flight)</li>
+ *   <li>{@code 201420} Vaclav Petalengro (+1 intercept vs Gangrel via {@link ActionModifier})</li>
+ *   <li>{@code 201427} Vasantasena (+1 stealth bleeding a Methuselah controlling no ready titled vampire via {@link ActionModifier})</li>
+ *   <li>{@code 201428} Vasilis, The Traitor of Don Cruez (while ready, all Giovanni get +1 bleed vs controller of a ready Brujah via {@link ActionModifier})</li>
  *   <li>{@code 201443} Victoria (master phase burn the Edge to gain 2 pool)</li>
  *   <li>{@code 201444} Victoria Ash (+1 stealth D action to lock a younger ready vampire)</li>
- *   <li>{@code 201458} Volker, The Puppet Prince (cannot attempt to block primogen via {@link VampireActionRules})</li>
- *   <li>{@code 201509} Zöe (does not get +1 stealth when hunting via {@link VampireActionRules})</li>
+ *   <li>{@code 201458} Volker, The Puppet Prince (cannot attempt to block primogen via {@link ActionModifier})</li>
+ *   <li>{@code 201509} Zöe (does not get +1 stealth when hunting via {@link ActionModifier})</li>
  * </ul>
  */
 public final class VampireWave12BFactories {

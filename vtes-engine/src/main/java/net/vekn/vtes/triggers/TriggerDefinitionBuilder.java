@@ -357,6 +357,107 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Configures this trigger to fire after a minion action is declared (defaulting to
+     * {@link TriggerSubjectScope#SELF} with {@code matchSubject(true)}, matching when the source
+     * card itself is the acting minion).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onActionDeclared() {
+        this.type = TriggerType.ACTION_DECLARED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = true;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when a minion action resolves (defaulting to
+     * {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onActionResolved() {
+        this.type = TriggerType.ACTION_RESOLVED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire immediately when a minion declares a block attempt
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onBlockAttempted() {
+        this.type = TriggerType.BLOCK_ATTEMPTED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when a block attempt fails before action resolution
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onBlockFailed() {
+        this.type = TriggerType.BLOCK_FAILED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when a block succeeds, immediately before combat or block
+     * resolution (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onBlockSucceeded() {
+        this.type = TriggerType.BLOCK_SUCCEEDED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire after a minion gains blood from a hunt (defaulting to
+     * {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)} so either the hunting
+     * minion or sideline observers can react).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onHuntBloodGained() {
+        this.type = TriggerType.HUNT_BLOOD_GAINED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire immediately before a game action enters the cancel window
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(true)}, matching
+     * when the source card itself is the game action's subject).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onGameActionAsPlayed() {
+        this.type = TriggerType.GAME_ACTION_AS_PLAYED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = true;
+        return this;
+    }
+
+    /**
      * Sets the registration scope controlling when this trigger is registered on its source view.
      *
      * @param registrationScope registration scope, must not be null

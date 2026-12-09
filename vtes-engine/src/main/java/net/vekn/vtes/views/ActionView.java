@@ -18,6 +18,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.BlockRestrictionPredicate;
 import net.vekn.vtes.effects.GameActionArgument;
@@ -33,6 +34,8 @@ import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.MinionRestriction;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.triggers.Trigger;
+import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.ResolveActionEvent;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -192,7 +195,7 @@ public class ActionView extends View {
 
         ActionView actionView = builder.build();
         if (actionDef.locksActingMinion()
-                && !net.vekn.vtes.effects.VampireSpecialRules.shouldSkipActorLock(game, actionView, actingMinion)) {
+                && !ActionModifier.shouldSkipActorLock(game, actionView, actingMinion)) {
             actingMinion.set(Attributes.LOCKED, true);
         }
         if (!chosenDisciplines.isEmpty()) {
@@ -283,15 +286,15 @@ public class ActionView extends View {
             }
         }
 
-        Optional<String> vampireAnnounceRejection = net.vekn.vtes.effects.VampireSpecialRules
+        Optional<String> vampireAnnounceRejection = ActionModifier
                 .validateActionAnnouncement(game, actionView, actingMinion, actingPlayerId);
         if (vampireAnnounceRejection.isPresent()) {
             game.removeEntity(actionView.id());
             game.view().clearCurrentAction();
             throw context.invalidArgument(vampireAnnounceRejection.get()).build();
         }
-        if (net.vekn.vtes.effects.VampireSpecialRules.failsOnAnnouncement(
-                game, actionView, actingMinion, actingPlayerId)) {
+        dispatchImmediateTriggers(game, TriggerContext.actionDeclared(actingMinion.id(), actionView.id()));
+        if (ActionModifier.failsOnAnnouncement(game, actionView, actingMinion, actingPlayerId)) {
             actionView.enterResolving(ActionOutcome.FAILED);
             return context.leave(actionView);
         }
@@ -311,6 +314,15 @@ public class ActionView extends View {
             actionView.enterResolving(ActionOutcome.SUCCESSFUL);
         }
         return context.leave(actionView);
+    }
+
+    private static void dispatchImmediateTriggers(Game game, TriggerContext context) {
+        if (game == null || context == null || !game.hasView(game.id())) {
+            return;
+        }
+        for (Trigger trigger : game.view().matchingTriggers(context)) {
+            trigger.definition().effect().execute(game, trigger, context);
+        }
     }
 
     private static Optional<View> findView(Game game, UUID id) {
@@ -991,7 +1003,7 @@ public class ActionView extends View {
                 .map(ignored -> 1)
                 .orElse(0);
         loupStealth += actingMinion()
-                .map(actor -> net.vekn.vtes.effects.VampireSpecialRules.actionStealthDelta(game(), this, actor))
+                .map(actor -> ActionModifier.stealthDelta(game(), this, actor))
                 .orElse(0);
         boolean isRecruitOrEmploy = optionalCardId().map(id -> {
             Card card = game().cards().byId(id);
@@ -1059,7 +1071,7 @@ public class ActionView extends View {
         }
         int blockerIntercept = blocker.get().integerValue(Attributes.INTERCEPT, 0).value();
         int actionIntercept = integerValue(Attributes.INTERCEPT, 0).value();
-        int rutorPenalty = net.vekn.vtes.effects.VampireSpecialRules.actorInterceptDelta(
+        int rutorPenalty = ActionModifier.actorInterceptDelta(
                 game(), this, actingMinion().orElse(null), blocker.get());
         int templeBonus = 0;
         View blockerView = blocker.get();
@@ -1083,7 +1095,7 @@ public class ActionView extends View {
                 && CardRequirements.hasSect(net.vekn.vtes.enums.Sect.ANARCH).test(game(), blockerView))
                         ? -1
                         : 0;
-        int blockerCardIntercept = net.vekn.vtes.effects.VampireSpecialRules.blockerInterceptDelta(
+        int blockerCardIntercept = ActionModifier.blockerInterceptDelta(
                 game(), this, actingMinion().orElse(null), blockerView);
         int abbotBonus = 0;
         if (!blockerView.isContested()
@@ -1133,7 +1145,7 @@ public class ActionView extends View {
         int total = Math.max(0, blockerIntercept + actionIntercept + rutorPenalty + templeBonus
                 + fiendishTonguePenalty + blockerCardIntercept + guardianAngelBonus
                 + stolenPoliceCruiserPenalty + priestessPenalty);
-        return net.vekn.vtes.effects.VampireSpecialRules.clampBlockerIntercept(game(), this, blockerView, total);
+        return ActionModifier.clampBlockerIntercept(game(), this, blockerView, total);
     }
 
     /**
@@ -1172,7 +1184,7 @@ public class ActionView extends View {
                         .orElse(false))
                 .map(ignored -> 1)
                 .orElse(0);
-        int vampireBleedDelta = net.vekn.vtes.effects.VampireSpecialRules.actionBleedDelta(
+        int vampireBleedDelta = ActionModifier.bleedDelta(
                 game(), this, actingMinion().orElse(null), targetPlayer().orElse(null));
         int codexBleedBonus = "100374:bleed".equals(definition().id())
                 ? targetPlayer()
@@ -1285,7 +1297,7 @@ public class ActionView extends View {
                 && Optional.of(candidateMinion.id()).equals(optionalId(Attributes.SOURCE_CARD))) {
             return true;
         }
-        if (net.vekn.vtes.effects.VampireSpecialRules.isBlockingForbidden(
+        if (ActionModifier.isBlockingForbidden(
                 game(), this, actingMinion().orElse(null), candidateMinion)) {
             return true;
         }
@@ -1613,7 +1625,7 @@ public class ActionView extends View {
         set(Attributes.ACTION_STEP, ActionState.BLOCK_ATTEMPT);
         set(Attributes.CONSECUTIVE_PASSES, 0);
         set(Attributes.IMPULSE_PLAYER, blockerController);
-        net.vekn.vtes.effects.VampireSpecialRules.onBlockAttempted(game(), this, minion);
+        dispatchImmediateTriggers(game(), TriggerContext.blockAttempted(id(), minion.id()));
         actingMinion().ifPresent(actor -> {
             boolean hasAchingBeauty = actor.attachedViews().stream()
                     .anyMatch(att -> att.isInPlay()
@@ -1816,7 +1828,7 @@ public class ActionView extends View {
                 return false;
             }
         }
-        int vampireBloodCost = net.vekn.vtes.effects.VampireSpecialRules.vampireBlockAttemptBloodCost(
+        int vampireBloodCost = ActionModifier.blockAttemptBloodCost(
                 game(), this, actingMinion().orElse(null), minion);
         if (vampireBloodCost > 0
                 && !canMinionPayBlockAttemptCost(minion, "BLOOD:" + vampireBloodCost)) {
@@ -1914,7 +1926,7 @@ public class ActionView extends View {
         if (requiresRedcapWilderBlockCost(minion)) {
             payBlockAttemptCost(minion, "BLOOD:1");
         }
-        int vampireBloodCost = net.vekn.vtes.effects.VampireSpecialRules.vampireBlockAttemptBloodCost(
+        int vampireBloodCost = ActionModifier.blockAttemptBloodCost(
                 game(), this, actingMinion().orElse(null), minion);
         if (vampireBloodCost > 0) {
             payBlockAttemptCost(minion, "BLOOD:" + vampireBloodCost);
@@ -2561,7 +2573,7 @@ public class ActionView extends View {
             burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop();
         }
         if (outcome == ActionOutcome.BLOCKED || outcome == ActionOutcome.FAILED) {
-            net.vekn.vtes.effects.VampireSpecialRules.onActionUnsuccessful(game(), this);
+            dispatchImmediateTriggers(game(), TriggerContext.actionResolved(id(), outcome));
         }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && actionKind() == ActionKind.POLITICAL
@@ -2639,8 +2651,8 @@ public class ActionView extends View {
     }
 
     private void returnFromFailedBlock(UUID blockerId, boolean failedAttempt) {
-        if (failedAttempt) {
-            net.vekn.vtes.effects.VampireSpecialRules.onBlockFailed(game(), this, blockerId);
+        if (failedAttempt && blockerId != null) {
+            dispatchImmediateTriggers(game(), TriggerContext.blockFailed(id(), blockerId));
         }
         addAttemptedBlocker(blockerId);
         returnToSelectBlockers();

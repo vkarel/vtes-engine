@@ -7,7 +7,7 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.MinionActionResolvers;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeDefinition;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.VampireWave12CFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -307,7 +307,7 @@ class VampireWave12CTest {
         assertThat(yusuf.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
         // Synesios (201331): cannot use [cel]; OOT master arms 1-pool bonus master action next turn
-        assertThat(VampireSpecialRules.isDisciplineUsageForbidden(t.game(), synesios, Disciplines.CELERITY)).isTrue();
+        assertThat(CardRequirements.isDisciplineUsageForbidden(t.game(), synesios, Disciplines.CELERITY)).isTrue();
         t.enterMinionPhase(bob); // Bob's turn -> Alice plays OOT master Life Boon
         alice.set(Attributes.MASTER_ACTIONS, 1);
         t.game().view().set(Attributes.PRIORITY_PLAYER, alice.id());
@@ -400,7 +400,7 @@ class VampireWave12CTest {
         unreCombat.enterEndOfCombat();
         t.finishCombat();
         ActionView dummyAct = t.declareBleed(alice, blackwood); // unused vampire for intercept delta check
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), dummyAct, blackwood, unre)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), dummyAct, blackwood, unre)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Yong-Sun (ADV) (201489): +X bleed where X = vampires in target Methuselah's ash heap

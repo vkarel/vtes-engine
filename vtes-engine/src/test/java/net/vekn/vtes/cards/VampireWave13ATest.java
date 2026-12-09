@@ -1,11 +1,11 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.MinionActionResolvers;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave13AFactories;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
@@ -152,8 +152,8 @@ class VampireWave13ATest {
         alice.set(Attributes.FRAGMENT_DISCARD_PENDING, (String) null);
 
         // Antoinette Dubois (200111): Toreador cannot block her
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, antoinette, bobToreador)).isTrue();
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, antoinette, bobSabbat)).isFalse();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, antoinette, bobToreador)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), null, antoinette, bobSabbat)).isFalse();
 
         // Arriette Sylla (200141): -1 bleed without Orun, normal bleed with Orun
         int bobPoolBeforeArr = bob.pool();
@@ -201,7 +201,7 @@ class VampireWave13ATest {
         assertThat(antara.optionalEnum(Attributes.SECT, Sect.class, null)).isEqualTo(Sect.INDEPENDENT);
         t.enterMinionPhase(bob);
         ActionView sabbatBleed = t.declareBleed(bob, bobSabbat);
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), sabbatBleed, bobSabbat, antara)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), sabbatBleed, bobSabbat, antara)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         int antaraBlood = antara.blood();
         t.enterDiscardPhase(bob);
@@ -280,7 +280,7 @@ class VampireWave13ATest {
         t.finishCombat();
 
         // Cagliostro (200231): +1 discard phase action; if blocked & combat occurs, +1 corruption counter on blocker after combat
-        assertThat(VampireSpecialRules.extraDiscardPhaseActions(t.game(), alice)).isEqualTo(1);
+        assertThat(alice.extraDiscardPhaseActions()).isEqualTo(1);
         t.enterMinionPhase(alice);
         t.declareBleed(alice, cagliostro);
         t.passActionImpulse(alice);

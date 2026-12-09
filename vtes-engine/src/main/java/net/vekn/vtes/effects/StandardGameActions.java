@@ -1436,18 +1436,64 @@ public final class StandardGameActions {
                 .use()
                 .assignable((game, subject) -> subject != null && subject.isAnyContested())
                 .usable((game, subject) -> {
-                    int cost = 1 + VampireSpecialRules.extraPermanentContestPoolCost(game, subject);
+                    int cost = 1 + extraPermanentContestPoolCost(game, subject);
                     return isUnresolvedPermanentContestDuringUnlock(game, subject)
                             && canPayPool(cost).test(game, subject);
                 })
                 .mandatory(StandardGameActions::isUnresolvedPermanentContestDuringUnlock)
                 .evaluate((game, actionView) -> actionView.subject().ifPresent(perm -> {
-                    int cost = 1 + VampireSpecialRules.extraPermanentContestPoolCost(game, perm);
+                    int cost = 1 + extraPermanentContestPoolCost(game, perm);
                     PlayerView controller = game.getView(perm.controllerId(), PlayerView.class);
                     payPool(game, controller, cost);
                     perm.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, true);
                 }))
                 .build();
+    }
+
+    private static int extraPermanentContestPoolCost(Game game, View contestedView) {
+        if (game == null || contestedView == null) {
+            return 0;
+        }
+        String cardId = contestedView.optionalString(Attributes.CARD_ID).orElse(null);
+        UUID payerId = contestedView.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (cardId == null || payerId == null) {
+            return 0;
+        }
+        return game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> contestTaxOf(v) > 0)
+                .filter(v -> {
+                    UUID taxCtrlId = v.optionalId(Attributes.CONTROLLER).orElse(null);
+                    if (taxCtrlId == null || taxCtrlId.equals(payerId)) {
+                        return false;
+                    }
+                    return game.views()
+                            .filter(other -> !other.id().equals(contestedView.id()))
+                            .filter(other -> taxCtrlId.equals(other.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .filter(other -> cardId.equals(other.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .anyMatch(other -> other.isInPlay()
+                                    || other.isAnyContested()
+                                    || (other.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                            && other.optionalCard().map(Card::isAlly).orElse(false)));
+                })
+                .mapToInt(StandardGameActions::contestTaxOf)
+                .sum();
+    }
+
+    private static int contestTaxOf(View view) {
+        int primary = view.optionalCard()
+                .map(c -> c.get(Attributes.CONTEST_TAX))
+                .filter(s -> s != null && !s.isBlank())
+                .map(Integer::parseInt)
+                .orElse(0);
+        int merged = view.optionalMergedCard()
+                .filter(mc -> view.optionalCard().map(c -> !mc.id().equals(c.id())).orElse(true))
+                .map(c -> c.get(Attributes.CONTEST_TAX))
+                .filter(s -> s != null && !s.isBlank())
+                .map(Integer::parseInt)
+                .orElse(0);
+        return primary + merged;
     }
 
     /**
@@ -1738,8 +1784,28 @@ public final class StandardGameActions {
                 .usable(READY_MINION_ACTION.and(allOf(
                         CardRequirements.isNonTitled(),
                         CardRequirements.hasNotSect(Sect.ANARCH),
-                        canPayBlood(2).or(VampireSpecialRules::hasFreeGoAnarch))))
+                        canPayBlood(2).or(StandardGameActions::hasFreeGoAnarch))))
                 .build();
+    }
+
+    private static boolean hasFreeGoAnarch(Game game, View actor) {
+        if (game == null || actor == null) {
+            return false;
+        }
+        UUID ctrlId = actor.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null) {
+            return false;
+        }
+        return game.views().anyMatch(v ->
+                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && (v.optionalCard()
+                                        .map(c -> Boolean.parseBoolean(c.get(Attributes.FREE_GO_ANARCH)))
+                                        .orElse(false)
+                                || v.optionalMergedCard()
+                                        .map(c -> Boolean.parseBoolean(c.get(Attributes.FREE_GO_ANARCH)))
+                                        .orElse(false)));
     }
 
     /**
@@ -4016,6 +4082,16 @@ public final class StandardGameActions {
      */
     public static void returnTemporaryControlMinions(Game game) {
         PoliticalReferendumActions.returnTemporaryControlMinions(game);
+    }
+
+    /**
+     * Counts down and returns any minions under end-of-turn temporary control when the active
+     * Methuselah's discard phase ends.
+     *
+     * @param game the game state, ignored if null
+     */
+    public static void returnEndOfTurnTemporaryControlMinions(Game game) {
+        PoliticalReferendumActions.returnEndOfTurnTemporaryControlMinions(game);
     }
 
     /**

@@ -1,11 +1,11 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeCandidate;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave13BFactories;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -123,13 +123,13 @@ class VampireWave13BTest {
 
         // Caroline Bishops (200250): cannot block non-Camarilla vampires (Sabbat), CAN block Camarilla vampires
         ActionView sabbatBleed = t.declareBleed(bob, bobSabbat);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), sabbatBleed, bobSabbat, caroline)).isTrue();
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), sabbatBleed, bobSabbat, caroline)).isTrue();
         t.resolveCurrentActionUnblocked();
 
         // Céleste Lamontagne (200259): +1 intercept against Camarilla vampire whose controller controls a Gehenna card
         ActionView camBleed = t.declareBleed(bob, bobVentrue);
-        assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), camBleed, bobVentrue, caroline)).isFalse();
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), camBleed, bobVentrue, celeste)).isEqualTo(1);
+        assertThat(ActionModifier.isBlockingForbidden(t.game(), camBleed, bobVentrue, caroline)).isFalse();
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), camBleed, bobVentrue, celeste)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Switch to Alice's minion phase
@@ -168,8 +168,8 @@ class VampireWave13BTest {
 
         // Dirk (200347): titled vampires get +1 intercept when attempting to block Dirk
         ActionView dirkBleed = t.declareBleed(alice, dirk);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), dirkBleed, dirk, bobPrince)).isEqualTo(1);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), dirkBleed, dirk, bobVentrue)).isZero();
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), dirkBleed, dirk, bobPrince)).isEqualTo(1);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), dirkBleed, dirk, bobVentrue)).isZero();
         t.resolveCurrentActionUnblocked();
 
         // Dmitri Borodin (200350): burn 1 blood during action for +1 stealth

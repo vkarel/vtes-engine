@@ -592,6 +592,21 @@ final class CryptCombatEffects {
         return false;
     }
 
+    static CombatModifier forbidOpposingCombatantDisciplines(String... disciplines) {
+        java.util.Set<String> banned = java.util.Set.of(disciplines);
+        return new CombatModifier() {
+            @Override
+            public boolean isDisciplineUsageForbidden(
+                    Game game, CombatView combat, View source, View subject, String disciplineKey) {
+                if (!banned.contains(disciplineKey) || !combat.isCombatant(subject.id())) {
+                    return false;
+                }
+                UUID oppId = combat.opposingMinionId(subject.id());
+                return source.id().equals(oppId);
+            }
+        };
+    }
+
     private static Card resolveStrikeCard(Game game, View source, String strikeId) {
         Card card = null;
         if (source != null) {

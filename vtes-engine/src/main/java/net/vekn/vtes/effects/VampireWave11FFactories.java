@@ -42,18 +42,18 @@ import net.vekn.vtes.views.View;
  * <ul>
  *   <li>{@code 200149} Augustus Giovanni (revive controlled vampire burned since last turn from ash heap to ready with 0 blood for 1 pool)</li>
  *   <li>{@code 200152} Ayelea, The Manipulator (D action: gain control of a Tremere antitribu until end of controller's next turn)</li>
- *   <li>{@code 200268} Chas Giovanni Tello (+1 str vs titled vampire via {@link VampireCombatRules}; other Methuselah discards master card out-of-turn to fail announced action)</li>
- *   <li>{@code 200310} Damaskenos, Herald of the Sun (becomes Prince of Cairo -> ready Ministry burn 1 blood; Malkavian Justicar -> ready Ministry burn 2 blood via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 200268} Chas Giovanni Tello (+1 str vs titled vampire via {@link CombatModifier}; other Methuselah discards master card out-of-turn to fail announced action)</li>
+ *   <li>{@code 200310} Damaskenos, Herald of the Sun (becomes Prince of Cairo -> ready Ministry burn 1 blood; Malkavian Justicar -> ready Ministry burn 2 blood via card modifiers and triggers)</li>
  *   <li>{@code 200367} Donatien (D action: bleed any Methuselah who attempted an unsuccessful bleed since last turn)</li>
- *   <li>{@code 200425} Enzo Giovanni, Pentex Board of Directors (cross-table block political actions; +1 intercept vs political actions not by Prince/Justicar/Inner Circle via {@link VampireActionRules})</li>
+ *   <li>{@code 200425} Enzo Giovanni, Pentex Board of Directors (cross-table block political actions; +1 intercept vs political actions not by Prince/Justicar/Inner Circle via {@link ActionModifier})</li>
  *   <li>{@code 200459} Fatima al-Faqadi (once/combat before range: equip a weapon from hand paying normal cost)</li>
- *   <li>{@code 200491} Gaël Pilet (intercept capped at 1 via {@link VampireActionRules})</li>
+ *   <li>{@code 200491} Gaël Pilet (intercept capped at 1 via {@link ActionModifier})</li>
  *   <li>{@code 200534} Gratiano (+1 Priscus ballot via {@link ReferendumModifier})</li>
  *   <li>{@code 200607} Howler (1 optional maneuver each combat; cannot use weapons)</li>
  *   <li>{@code 200652} Jack (master phase: lock to reduce next Master location cost by 1 pool)</li>
  *   <li>{@code 200659} Jacko (first round of each combat: 1 optional additional strike not counting against the limit)</li>
  *   <li>{@code 200666} Jalal Sayad (once/turn after combat ends: burn 1 blood to start a new combat with opposing minion)</li>
- *   <li>{@code 200780} Khay'tall, Snake of Eden (+1 stealth on political actions via {@link VampireActionRules}; vampires with corruption counters cannot vote/ballot against his referendums via {@link ReferendumModifier})</li>
+ *   <li>{@code 200780} Khay'tall, Snake of Eden (+1 stealth on political actions via {@link ActionModifier}; vampires with corruption counters cannot vote/ballot against his referendums via {@link ReferendumModifier})</li>
  * </ul>
  */
 public final class VampireWave11FFactories {

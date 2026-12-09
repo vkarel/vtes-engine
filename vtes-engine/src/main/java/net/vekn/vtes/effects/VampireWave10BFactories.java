@@ -42,25 +42,25 @@ import net.vekn.vtes.views.View;
  * Covers active abilities, cost modifiers, combat effects, attribute effects, and serialized
  * markers for 20 Group 3 vampires:
  * <ul>
- *   <li>{@code 200212} Boss Callihan (cannot rescue other vampires from torpor — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200212} Boss Callihan (cannot rescue other vampires from torpor — via card modifiers and triggers)</li>
  *   <li>{@code 200224} Brunhilde (ADV) (Go Anarch costs 0 blood for controlled vampires; MERGED D enter combat with non-Anarch vampire)</li>
- *   <li>{@code 200332} Delizbieta of the Dark Eyes (+1 intercept on actions directed at controlled Ravnos — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200351} Doctor Streck (after successful bleed, target Methuselah discards 1 card at random — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200378} Dr. Julius Sutphen (younger vampires must burn 1 blood to attempt to block — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200332} Delizbieta of the Dark Eyes (+1 intercept on actions directed at controlled Ravnos — via card modifiers and triggers)</li>
+ *   <li>{@code 200351} Doctor Streck (after successful bleed, target Methuselah discards 1 card at random — via card modifiers and triggers)</li>
+ *   <li>{@code 200378} Dr. Julius Sutphen (younger vampires must burn 1 blood to attempt to block — via card modifiers and triggers)</li>
  *   <li>{@code 200379} Dr. Julius Sutphen (ADV) (burn 1 blood for +1 stealth during directed action; MERGED Archbishop of Atlanta + +1 strength vs Camarilla)</li>
  *   <li>{@code 200401} Edith Blount (if Enid Blount is ready &amp; controlled, 1 optional maneuver + 1 optional press each combat)</li>
  *   <li>{@code 200402} Edward Neally (master phase action for +1 EOT hand size; +1 stealth D action 1 blood to look at prey's hand)</li>
  *   <li>{@code 200403} Edward Vignes (burn a [dom] card from hand to cause an action directed at Edward to fail)</li>
- *   <li>{@code 200414} Elizabeth Dimitros (Hesha Ruhadze cannot block Elizabeth — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200414} Elizabeth Dimitros (Hesha Ruhadze cannot block Elizabeth — via card modifiers and triggers)</li>
  *   <li>{@code 200423} Enid Blount (if Edith Blount is ready &amp; controlled, Edith may burn 1 blood for +1 stealth on Enid's action)</li>
  *   <li>{@code 200428} Erebus (Wraith allies/retainers cost 1 fewer blood or pool)</li>
  *   <li>{@code 200431} Erichtho (Mage allies/retainers cost 1 fewer blood or pool)</li>
- *   <li>{@code 200448} Eze, The Demon Prince (+1 vote; once/turn mandatory unlock after non-hunt action — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200448} Eze, The Demon Prince (+1 vote; once/turn mandatory unlock after non-hunt action — via card modifiers and triggers)</li>
  *   <li>{@code 200456} Falhu Shibaba (any Laibon may take a D action costing 1 blood to lock Falhu and skip his next unlock)</li>
  *   <li>{@code 200462} Feo Ramos (during controller's unlock phase, older opponent Sabbat vampire may burn 1 blood to lock Feo)</li>
  *   <li>{@code 200499} Gemini (during unlock phase, move 1 blood from prey's uncontrolled minion to prey's pool)</li>
- *   <li>{@code 200503} Gengis (ADV) (blocked by titled vampire -> skips next unlock via {@link VampireSpecialRules}; MERGED +1 level aus &amp; cel)</li>
- *   <li>{@code 200589} Henri Lavenant (+1 hand size while in combat — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200503} Gengis (ADV) (blocked by titled vampire -> skips next unlock via card modifiers and triggers; MERGED +1 level aus &amp; cel)</li>
+ *   <li>{@code 200589} Henri Lavenant (+1 hand size while in combat — via card modifiers and triggers)</li>
  *   <li>{@code 200604} Horatio Ballard (if untitled Camarilla, +1 stealth political action to become Prince of Chicago)</li>
  * </ul>
  */
@@ -82,19 +82,34 @@ public final class VampireWave10BFactories {
      * @return configured {@link CostModifier}
      */
     public static CostModifier brunhildeGoAnarchCostModifier() {
-        return context -> {
-            if (context == null || context.game() == null || context.actionType() != GameActionType.ACTION
-                    || context.payingMinion() == null) {
-                return CostModifier.CostDelta.ZERO;
+        return new CostModifier() {
+            @Override
+            public CostDelta delta(CostContext context) {
+                return CostDelta.ZERO;
             }
-            Game game = context.game();
-            ActionView action = game.view().currentAction().orElse(null);
-            if (action == null || !StandardGameActions.GO_ANARCH.equals(action.actionDefinitionId())) {
-                return CostModifier.CostDelta.ZERO;
+
+            @Override
+            public CostDelta delta(View source, CostContext context) {
+                if (source == null
+                        || context == null
+                        || context.game() == null
+                        || context.actionType() != GameActionType.ACTION
+                        || context.payingMinion() == null
+                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || source.isContested()) {
+                    return CostDelta.ZERO;
+                }
+                UUID sourceCtrl = source.optionalId(Attributes.CONTROLLER).orElse(null);
+                UUID actorCtrl = context.payingMinion().optionalId(Attributes.CONTROLLER).orElse(null);
+                if (sourceCtrl == null || !sourceCtrl.equals(actorCtrl)) {
+                    return CostDelta.ZERO;
+                }
+                ActionView action = context.game().view().currentAction().orElse(null);
+                if (action == null || !StandardGameActions.GO_ANARCH.equals(action.actionDefinitionId())) {
+                    return CostDelta.ZERO;
+                }
+                return CostDelta.blood(-(context.baseBloodCost() + context.variableBloodCost()));
             }
-            return VampireSpecialRules.hasFreeGoAnarch(game, context.payingMinion())
-                    ? CostModifier.CostDelta.blood(-(context.baseBloodCost() + context.variableBloodCost()))
-                    : CostModifier.CostDelta.ZERO;
         };
     }
 
@@ -268,7 +283,6 @@ public final class VampireWave10BFactories {
                 .evaluate((game, av) -> av.subject().ifPresent(s -> {
                     if (s instanceof PlayerView pv && pv.masterActions() >= 1) {
                         pv.set(Attributes.MASTER_ACTIONS, pv.masterActions() - 1);
-                        pv.set(Attributes.HAND_SIZE, pv.optionalInteger(Attributes.HAND_SIZE, 7) + 1);
                         pv.set(Attributes.TEMP_HAND_SIZE_EOT, pv.optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0) + 1);
                     }
                 }));

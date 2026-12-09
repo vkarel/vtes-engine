@@ -50,9 +50,9 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
  * Factory methods for Wave 13B Group 4 crypt vampire abilities (29 special-text vampires).
  * <ul>
  *   <li>{@code 200250} Caroline Bishops (cannot block non-Camarilla vampires — via
- *       {@link VampireActionRules})</li>
+ *       {@link ActionModifier})</li>
  *   <li>{@code 200259} Céleste Lamontagne (S:CE vs werewolf; +1 intercept vs Camarilla whose
- *       controller controls a Gehenna card — via {@link VampireActionRules})</li>
+ *       controller controls a Gehenna card — via {@link ActionModifier})</li>
  *   <li>{@code 200269} Chaundice (twice each combat prevent 2 non-aggravated damage from opposing
  *       minion's strikes)</li>
  *   <li>{@code 200288} Conrad Adoula (while Conrad is acting, reaction cards cost younger vampires
@@ -60,34 +60,34 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
  *   <li>{@code 200292} Count Germaine (opposing minions cannot use weapons; D enter combat with
  *       Toreador controlled by another Methuselah)</li>
  *   <li>{@code 200293} Count Germaine (ADV) (+2 bleed vs Methuselah controlling titled
- *       non-Independent/non-Anarch vampire — via {@link VampireActionRules}; {@code [MERGED]}
+ *       non-Independent/non-Anarch vampire — via {@link ActionModifier}; {@code [MERGED]}
  *       Anarch + 1 optional press each combat)</li>
  *   <li>{@code 200305} Cybele (if unlocked at start of master phase, +1 master phase action; D
  *       bleed +2 costing 1 blood)</li>
  *   <li>{@code 200307} Cyscek (ready after Gehenna event played: gain Edge and caster burns 1
- *       pool — via {@link VampireLifecycleRules})</li>
+ *       pool — via card modifiers and triggers)</li>
  *   <li>{@code 200308} Daliah (gain 1 blood after entering combat)</li>
  *   <li>{@code 200325} Darvag, The Butcher of Rus (D burn a location)</li>
  *   <li>{@code 200347} Dirk (titled vampires get +1 intercept attempting to block Dirk — via
- *       {@link VampireActionRules})</li>
+ *       {@link ActionModifier})</li>
  *   <li>{@code 200350} Dmitri Borodin (once per combat burn 1 blood to prevent all strike damage;
  *       during action burn 1 blood for +1 stealth)</li>
  *   <li>{@code 200359} Dominique Santo Paulo (+1 strength vs Nosferatu or Nosferatu antitribu —
- *       via {@link VampireCombatRules})</li>
+ *       via {@link CombatModifier})</li>
  *   <li>{@code 200363} Don Michael Antonio Giovanni (cannot strike: combat ends or press to end
- *       combat; +1 strength on combat rounds after the first — via {@link VampireCombatRules})</li>
+ *       combat; +1 strength on combat rounds after the first — via {@link CombatModifier})</li>
  *   <li>{@code 200372} Doyle Fincher (discard phase: if any of prey's ready vampires are below
  *       capacity, add 1 blood to one of them and 1 blood to Doyle)</li>
  *   <li>{@code 200377} Dr. John Dee (Ventrue opposing John cannot strike: combat ends; during
  *       polling discard a {@code [tha]} card for +2 votes)</li>
  *   <li>{@code 200390} Drusilla Euphemia (D action costing 2 blood: take control of a ready
  *       Ventrue until end of turn)</li>
- *   <li>{@code 200399} Echo (+1 strength vs Red List minion — via {@link VampireCombatRules})</li>
+ *   <li>{@code 200399} Echo (+1 strength vs Red List minion — via {@link CombatModifier})</li>
  *   <li>{@code 200409} Elihu (+2 damage with melee weapons and melee weapon strikes cannot be
- *       dodged — via {@link VampireCombatRules})</li>
+ *       dodged — via {@link CombatModifier})</li>
  *   <li>{@code 200441} Eugene (once per combat strike: dodge)</li>
  *   <li>{@code 200443} Eurayle Gelasia Mylonas (unlock a minion as an action; +2 stealth if you
- *       control that minion — via {@link VampireActionRules})</li>
+ *       control that minion — via {@link ActionModifier})</li>
  *   <li>{@code 200452} Fabrizia Contreraz (-2 votes while prey controls no ready Camarilla
  *       vampires — via {@link ReferendumModifier})</li>
  *   <li>{@code 200455} Fakir al Sidi (polling before votes/ballots cast: burn 3 blood to fail the
@@ -95,13 +95,13 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
  *   <li>{@code 200458} Father Juan Carlos (during bleed action burn 1 blood for -1 bleed and +1
  *       stealth)</li>
  *   <li>{@code 200475} Francis Milliner (+1 strength vs Toreador or Toreador antitribu — via
- *       {@link VampireCombatRules})</li>
+ *       {@link CombatModifier})</li>
  *   <li>{@code 200485} Frondator (rescuing a vampire from torpor costs 1 fewer blood — via
- *       {@link VampireLifecycleRules})</li>
+ *       card modifiers and triggers)</li>
  *   <li>{@code 200493} Ganhuru (prevent 1 non-aggravated damage each combat; if Ubende is ready,
- *       gain 1 pool whenever Ganhuru successfully bleeds prey — via {@link VampireActionRules})</li>
+ *       gain 1 pool whenever Ganhuru successfully bleeds prey — via {@code ACTION_RESOLVED} trigger)</li>
  *   <li>{@code 200505} Gentha Shale (+1 bleed vs Methuselah controlling a ready Ministry — via
- *       {@link VampireActionRules})</li>
+ *       {@link ActionModifier})</li>
  *   <li>{@code 200535} Gravitnir (polling: burn 1 blood to force acting vampire to abstain)</li>
  * </ul>
  */
@@ -700,7 +700,7 @@ public final class VampireWave13BFactories {
 
     /**
      * Builds the unlock-minion action of {@code Eurayle Gelasia Mylonas} ({@code 200443}): unlock
-     * a ready locked minion as an action (gets {@code +2} stealth via {@link VampireActionRules}
+     * a ready locked minion as an action (gets {@code +2} stealth via {@link ActionModifier}
      * if controlled by Eurayle's controller).
      *
      * @return configured {@link GameActionDefinitionBuilder}

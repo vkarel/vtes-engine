@@ -50,23 +50,23 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 201127} Pochtli (+1 stealth action: move up to 2 library cards from ash heap to library and shuffle)</li>
  *   <li>{@code 201152} Rafaele Giovanni (D action: bleed controller's predator)</li>
  *   <li>{@code 201175} Regina Giovanni, The Right Hand of Augustus (allies and retainers cost Regina -1 blood or pool)</li>
- *   <li>{@code 201182} Reverend Blackwood (damaging [tha] strikes inflict +1 damage via {@link VampireCombatRules})</li>
+ *   <li>{@code 201182} Reverend Blackwood (damaging [tha] strikes inflict +1 damage via {@link CombatModifier})</li>
  *   <li>{@code 201184} Rex, The Necronomist (combat cards cost Rex +1 blood)</li>
- *   <li>{@code 201190} Rigby, Crusade Vanguard (failed block vs Sabbat vampire moves 1 blood to predator's bishop via {@link VampireActionRules})</li>
- *   <li>{@code 201236} Saqqaf, Keeper of the Grand Temple of Set (once/turn gain 1 pool after successful [ser] action via {@link VampireActionRules})</li>
- *   <li>{@code 201237} Sarah Brando (-1 stealth directed at controller of a ready bishop or archbishop via {@link VampireActionRules})</li>
- *   <li>{@code 201259} Sela (after becoming an archbishop, each ready bishop controlled by prey burns 1 blood via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 201190} Rigby, Crusade Vanguard (failed block vs Sabbat vampire moves 1 blood to predator's bishop via {@code BLOCK_FAILED} trigger)</li>
+ *   <li>{@code 201236} Saqqaf, Keeper of the Grand Temple of Set (once/turn gain 1 pool after successful [ser] action via {@code ACTION_RESOLVED} trigger)</li>
+ *   <li>{@code 201237} Sarah Brando (-1 stealth directed at controller of a ready bishop or archbishop via {@link ActionModifier})</li>
+ *   <li>{@code 201259} Sela (after becoming an archbishop, each ready bishop controlled by prey burns 1 blood via card modifiers and triggers)</li>
  *   <li>{@code 201310} Spiridonas (once/turn burn X+2 blood for +X bleed on current action)</li>
- *   <li>{@code 201311} Spleen, Georgio Gutterpunk (if blocked by an older vampire, burns 1 blood before block resolution via {@link VampireActionRules})</li>
- *   <li>{@code 201331} Synesios (burn 1 pool after playing an OOT master for +1 master action next turn; cannot use [cel] cards via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 201311} Spleen, Georgio Gutterpunk (if blocked by an older vampire, burns 1 blood before block resolution via {@code BLOCK_SUCCEEDED} trigger)</li>
+ *   <li>{@code 201331} Synesios (burn 1 pool after playing an OOT master for +1 master action next turn; cannot use [cel] cards via card modifiers and triggers)</li>
  *   <li>{@code 201355} Tereza Rostas (D action costing 2 blood: steal the Edge)</li>
  *   <li>{@code 201367} Thomas Steed, The Angry (+1 stealth action: search library for melee weapon to hand, discard down, shuffle)</li>
- *   <li>{@code 201412} Unre, Keeper of Golgotha (opposing minion burned in combat adds trap counter via {@link VampireLifecycleRules}; +1 intercept per trap counter via {@link VampireActionRules})</li>
+ *   <li>{@code 201412} Unre, Keeper of Golgotha (opposing minion burned in combat adds trap counter via card modifiers and triggers; +1 intercept per trap counter via {@link ActionModifier})</li>
  *   <li>{@code 201413} Ur-Shulgi, The Shepherd (unlock phase search library for Tajdid and move to hand)</li>
  *   <li>{@code 201439} Victor Gerard (plays cards requiring Camarilla, and while Baron also Prince, via {@link CardRequirements})</li>
  *   <li>{@code 201473} Wolf Valentine (1 optional press to continue combat vs Tremere)</li>
  *   <li>{@code 201488} Yong-Sun, Harmonist (D action: burn top card of prey's crypt)</li>
- *   <li>{@code 201489} Yong-Sun, Harmonist (ADV) (+X bleed where X = vampires in target Methuselah's ash heap via {@link VampireActionRules})</li>
+ *   <li>{@code 201489} Yong-Sun, Harmonist (ADV) (+X bleed where X = vampires in target Methuselah's ash heap via {@link ActionModifier})</li>
  *   <li>{@code 201495} Yusuf, Scribe of Alamut (after successful equip of Banu Haqim equipment, unlock during discard phase)</li>
  *   <li>{@code 201500} Zahir, Hand of the Silsila (+1 stealth action: search library for a contract card to hand, discard down, shuffle)</li>
  * </ul>

@@ -40,26 +40,26 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers active abilities, combat effects, and attribute effects for 20 Group 3 vampires:
  * <ul>
- *   <li>{@code 200284} Cock Robin (once/turn unlocks after successful [ani] action — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200284} Cock Robin (once/turn unlocks after successful [ani] action — via card modifiers and triggers)</li>
  *   <li>{@code 200436} Esau (when declaring bleed, burn 1 blood to flip a coin: heads -> +1 bleed)</li>
- *   <li>{@code 200532} Gracis Nostinus (younger vampire failing to block locks at end of action — via {@link VampireSpecialRules})</li>
- *   <li>{@code 200574} Harry Reese (+1 damage on damage-dealing strikes vs non-mortal allies — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200532} Gracis Nostinus (younger vampire failing to block locks at end of action — via card modifiers and triggers)</li>
+ *   <li>{@code 200574} Harry Reese (+1 damage on damage-dealing strikes vs non-mortal allies — via card modifiers and triggers)</li>
  *   <li>{@code 200624} Ignazio Giovanni (D action: enter combat with predator/prey vampire cap ≤ 6)</li>
- *   <li>{@code 200629} Ilyana Ravidovich (+2 controller votes on Blood Hunt on Ilyana via {@link VampireSpecialRules}; once/action burn 1 blood for +1 intercept)</li>
- *   <li>{@code 200678} Jaroslav Pascek (+2 damage with melee weapons via {@link VampireSpecialRules}; D action: 1 damage to each of prey's Sabbat vampires)</li>
+ *   <li>{@code 200629} Ilyana Ravidovich (+2 controller votes on Blood Hunt on Ilyana via card modifiers and triggers; once/action burn 1 blood for +1 intercept)</li>
+ *   <li>{@code 200678} Jaroslav Pascek (+2 damage with melee weapons via card modifiers and triggers; D action: 1 damage to each of prey's Sabbat vampires)</li>
  *   <li>{@code 200724} Joseph O'Grady (polling step: burn 1 blood for +1 vote once/referendum)</li>
  *   <li>{@code 200736} Julio Martinez (Sabbat bishop; burn 1 blood for +1 intercept blocking Camarilla vampire, repeatable)</li>
  *   <li>{@code 200776} Khalid (master phase: spend master action + discard [obf] card from hand for +1 pool)</li>
- *   <li>{@code 200785} Kisha Bhimji (-1 stealth on non-hunt actions — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200785} Kisha Bhimji (-1 stealth on non-hunt actions — via card modifiers and triggers)</li>
  *   <li>{@code 200795} Kurt Densch (unlock phase: burn 1 blood to move top card of library to bottom)</li>
- *   <li>{@code 200835} Lille Haake (+1 bleed vs Methuselah with ready Sabbat via {@link VampireSpecialRules}; master phase: spend master action to discard a hand card)</li>
+ *   <li>{@code 200835} Lille Haake (+1 bleed vs Methuselah with ready Sabbat via card modifiers and triggers; master phase: spend master action to discard a hand card)</li>
  *   <li>{@code 200923} Maria Stone (ADV) (MERGED: negates -1 strength penalty &amp; gains superior Spiritus [SPI])</li>
  *   <li>{@code 200937} Mark Decker (additional +1 strength in combat with a werewolf)</li>
  *   <li>{@code 200957} Matata (1 optional press each combat)</li>
- *   <li>{@code 200958} Mateusz Gryzbowsky (at long range, strikes inflict 1 less damage — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200958} Mateusz Gryzbowsky (at long range, strikes inflict 1 less damage — via card modifiers and triggers)</li>
  *   <li>{@code 200975} Menele (unlock phase: move 2 blood to a younger uncontrolled vampire)</li>
  *   <li>{@code 201006} Montano ([obt] cards cost -1 blood; during an action, burn 1 blood to give a controlled minion +1 stealth even if locked/torpor)</li>
- *   <li>{@code 201030} Nahir (master phase: spend master action + 1 pool for 1 research counter; +1 hand size per research counter via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201030} Nahir (master phase: spend master action + 1 pool for 1 research counter; +1 hand size per research counter via card modifiers and triggers)</li>
  * </ul>
  */
 public final class VampireWave10FFactories {

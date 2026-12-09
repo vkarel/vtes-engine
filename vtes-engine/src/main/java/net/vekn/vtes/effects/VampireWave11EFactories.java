@@ -38,22 +38,22 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200637} Intisar (unlock phase while holding Edge: give another Methuselah 1 pool to lock a minion they control)</li>
  *   <li>{@code 200648} Ivan Krenyenko (unlock phase: search library for a non-location equipment card and move it to hand)</li>
  *   <li>{@code 200649} Ivan Krenyenko (ADV) (equipment costs 2 fewer blood or pool; MERGED +1 strength)</li>
- *   <li>{@code 200669} Jan Pieterzoon (every Methuselah's hand size reduced by 1 while ready — via {@link VampireLifecycleRules})</li>
- *   <li>{@code 200680} Javier Montoya (burns 1 less blood when rescuing from torpor — via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 200669} Jan Pieterzoon (every Methuselah's hand size reduced by 1 while ready — via card modifiers and triggers)</li>
+ *   <li>{@code 200680} Javier Montoya (burns 1 less blood when rescuing from torpor — via card modifiers and triggers)</li>
  *   <li>{@code 200681} Javier Montoya (ADV) (minion phase: burn 1 blood to unlock a younger ready Anarch; MERGED Baron of Barcelona)</li>
  *   <li>{@code 200697} Jerry (master phase: move any amount of blood between Blood Brothers in the Chicago Circle)</li>
- *   <li>{@code 200700} Jessica (ADV) (+1 stealth on political actions via {@link VampireActionRules}; MERGED Archbishop of Brussels)</li>
- *   <li>{@code 200709} Joaquina Amaya (+1 stealth during equip actions — via {@link VampireActionRules})</li>
- *   <li>{@code 200718} Jorge De La Muerte, The Agent (+1 bleed vs Methuselah controlling a ready Sabbat vampire — via {@link VampireActionRules})</li>
+ *   <li>{@code 200700} Jessica (ADV) (+1 stealth on political actions via {@link ActionModifier}; MERGED Archbishop of Brussels)</li>
+ *   <li>{@code 200709} Joaquina Amaya (+1 stealth during equip actions — via {@link ActionModifier})</li>
+ *   <li>{@code 200718} Jorge De La Muerte, The Agent (+1 bleed vs Methuselah controlling a ready Sabbat vampire — via {@link ActionModifier})</li>
  *   <li>{@code 200734} Julia Prima (D action bleed any Methuselah; once/action burn 1 blood for +1 bleed)</li>
  *   <li>{@code 200735} Julian Sanders (1 optional press each combat)</li>
- *   <li>{@code 200737} Julius (if Julius goes into torpor, burn him — via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 200737} Julius (if Julius goes into torpor, burn him — via card modifiers and triggers)</li>
  *   <li>{@code 200745} Kalinda (+1 stealth D action costing 2 blood to bleed at +1 bleed)</li>
  *   <li>{@code 200751} Kanimana Belghazi (+1 stealth action costing 1 blood to add a research counter; while ready, controller's hand size is +X)</li>
  *   <li>{@code 200760} Kassiym Malikhair (unlock phase: move 1 blood from Kassiym to any ready Pander)</li>
- *   <li>{@code 200769} Kemintiri (+1 bleed and +1 stealth vs controller of a Ventrue via {@link VampireActionRules}; Ventrue can enter combat with her; +1 stealth D enter combat with a Ventrue)</li>
+ *   <li>{@code 200769} Kemintiri (+1 bleed and +1 stealth vs controller of a Ventrue via {@link ActionModifier}; Ventrue can enter combat with her; +1 stealth D enter combat with a Ventrue)</li>
  *   <li>{@code 200771} Kendrick (master phase: look at 1 random card from prey's hand; if political action, prey discards it)</li>
- *   <li>{@code 200778} Khalil Ravana (+1 stealth during diablerie actions — via {@link VampireActionRules})</li>
+ *   <li>{@code 200778} Khalil Ravana (+1 stealth during diablerie actions — via {@link ActionModifier})</li>
  * </ul>
  */
 public final class VampireWave11EFactories {
@@ -552,7 +552,7 @@ public final class VampireWave11EFactories {
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
                 .filter(v -> v.optionalCard().map(c -> c.hasSubtype("Chicago")).orElse(false)
-                        || VampireSpecialRules.isWildcardBloodBrotherCircle(v))
+                        || ActionModifier.isWildcardBloodBrotherCircle(v))
                 .toList();
     }
 

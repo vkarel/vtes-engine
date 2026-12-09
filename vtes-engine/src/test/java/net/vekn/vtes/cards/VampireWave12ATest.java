@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.VampireWave12AFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
@@ -228,7 +228,7 @@ class VampireWave12ATest {
         ActionView lutherBleed = t.declareBleed(t.alice(), luther);
         assertThat(lutherBleed.bleedAmount()).isEqualTo(2);
         // Mark (200936): +1 intercept vs bleed actions
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), lutherBleed, luther, mark)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), lutherBleed, luther, mark)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
         // Matthias (200963): Baali gets -1 bleed against Matthias's controller
@@ -239,12 +239,12 @@ class VampireWave12ATest {
 
         // Leon (200832): Gangrel antitribu get -1 intercept against Leon
         ActionView leonBleed = t.declareBleed(t.alice(), leon);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), leonBleed, leon, bobGangrelAnti)).isEqualTo(-1);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), leonBleed, leon, bobGangrelAnti)).isEqualTo(-1);
         t.resolveCurrentActionUnblocked();
 
         // Lucita (200874): younger Sabbat get -1 intercept against Lucita
         ActionView lucitaBleed = t.declareBleed(t.alice(), lucita);
-        assertThat(VampireSpecialRules.actorInterceptDelta(t.game(), lucitaBleed, lucita, bobPander)).isEqualTo(-1);
+        assertThat(ActionModifier.actorInterceptDelta(t.game(), lucitaBleed, lucita, bobPander)).isEqualTo(-1);
         t.resolveCurrentActionUnblocked();
 
         // Lithrac (200843): +1 stealth entering combat + +2 controller votes on Blood Hunt against Lithrac
@@ -265,7 +265,7 @@ class VampireWave12ATest {
         lithrac.set(Attributes.LOCKED, false);
         t.playAction(t.alice(), StandardGameActions.DIABLERIE, lithrac, lithrac,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobTorpor));
-        assertThat(VampireSpecialRules.blockerInterceptDelta(t.game(), t.currentAction(), lithrac, lisette)).isEqualTo(1);
+        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), lithrac, lisette)).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         ReferendumView bloodHunt = t.currentReferendum();
         assertThat(bloodHunt.totalVotesForPlayer(t.alice())).isEqualTo(2);

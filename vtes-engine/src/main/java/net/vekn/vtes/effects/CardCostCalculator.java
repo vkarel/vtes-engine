@@ -140,10 +140,20 @@ public final class CardCostCalculator {
                     blood += 1;
                 }
                 for (CostModifier modifier : cardOpt.get().costModifiers()) {
-                    CostDelta delta = modifier.delta(context);
+                    CostDelta delta = modifier.delta(view, context);
                     if (delta != null) {
                         blood += delta.bloodDelta();
                         pool += delta.poolDelta();
+                    }
+                }
+                Optional<Card> mergedOpt = view.optionalMergedCard();
+                if (mergedOpt.isPresent() && !mergedOpt.get().id().equals(cardOpt.get().id())) {
+                    for (CostModifier modifier : mergedOpt.get().costModifiers()) {
+                        CostDelta delta = modifier.delta(view, context);
+                        if (delta != null) {
+                            blood += delta.bloodDelta();
+                            pool += delta.poolDelta();
+                        }
                     }
                 }
             }

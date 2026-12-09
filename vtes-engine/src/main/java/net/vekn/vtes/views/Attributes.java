@@ -932,7 +932,19 @@ public interface Attributes {
     /** Boolean flag on a Methuselah indicating {@code Matthew} ({@code 200961}) has activated his -1 pool Master discount for the next Master played this phase. */
     String MATTHEW_MASTER_DISCOUNT_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("matthewMasterDiscountReady");
     /** Optional integer temporary hand-size bonus granted until end of turn (e.g. {@code Nitidas} {@code 201061}). */
-    String TEMP_HAND_SIZE_EOT = "tempHandSizeEot";
+    String TEMP_HAND_SIZE_EOT = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("tempHandSizeEot");
+    /** Bonus discard-phase actions granted by ready uncontested permanents via {@link net.vekn.vtes.effects.AttributeEffect}. */
+    String EXTRA_DISCARD_PHASE_ACTIONS = "extraDiscardPhaseActions";
+    /** Comma-separated discipline keys from {@link net.vekn.vtes.cards.Disciplines} that a card forbids its minion from using (e.g., True Brujah Celerity ban). */
+    String FORBIDDEN_DISCIPLINES = "forbiddenDisciplines";
+    /** Comma-separated discipline keys from {@link net.vekn.vtes.cards.Disciplines} forbidden to the acting minion during an {@code ActionView} (e.g., {@code Arnulf Jormungandrsson}). */
+    String FORBIDDEN_ACTION_DISCIPLINES = "forbiddenActionDisciplines";
+    /** Non-negative integer extra pool cost imposed on any other Methuselah contesting a unique card with this card's controller while ready (e.g., {@code Democritus}). */
+    String CONTEST_TAX = "contestTax";
+    /** Boolean card marker indicating that while ready and uncontested, Master discipline cards may be played as trifles (e.g., {@code Reiner Stoschka}). */
+    String MASTER_DISCIPLINE_CARDS_ARE_TRIFLES = "masterDisciplineCardsAreTrifles";
+    /** Boolean card marker indicating that while ready and uncontested, controlled vampires pay 0 blood for the Go Anarch action (e.g., {@code Brunhilde (ADV)}). */
+    String FREE_GO_ANARCH = "freeGoAnarch";
     /** Boolean flag on {@code Bolesław Gutowski} ({@code 201528}) granting +1 strength until end of turn after revealing a non-Bolesław crypt card. */
     String BOLESLAW_STRENGTH_BONUS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("boleslawStrengthBonus");
     /** Optional deterministic coin-flip override ({@code "HEADS"} or {@code "TAILS"}) on {@code Evan Klein} ({@code 201627}) for testing. */
@@ -977,4 +989,6 @@ public interface Attributes {
     String ALLOWS_FIRST_ROUND_THA_STRIKE = "allowsFirstRoundThaStrike";
     /** Boolean attribute marking a ready uncontested vampire that aligns non-abstaining Tremere votes with her own at referendum tally. */
     String ALIGNS_TREMERE_VOTES = "alignsTremereVotes";
+    /** Boolean attribute marking a ready uncontested vampire that counts as a member of any Blood Brother circle for {@code [san]}. */
+    String WILDCARD_BLOOD_BROTHER_CIRCLE = "wildcardBloodBrotherCircle";
 }

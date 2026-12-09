@@ -239,15 +239,13 @@ final class AttributeEffectPipeline {
                     .toList();
             for (View provider : providers) {
                 Card providerCard = provider.optionalCard().orElse(null);
-                if (providerCard == null) {
-                    continue;
+                if (providerCard != null) {
+                    result = applyGlobalCardEffects(providerCard, attribute, provider, result);
                 }
-                for (AttributeEffect effect : providerCard.attributeEffects()) {
-                    if (effect.isGlobal()
-                            && attribute.equals(effect.attribute())
-                            && effect.appliesTo(attribute, provider, owner)) {
-                        result = effect.alter(provider, owner, result);
-                    }
+                Card mergedCard = provider.optionalMergedCard().orElse(null);
+                if (mergedCard != null
+                        && (providerCard == null || !mergedCard.id().equals(providerCard.id()))) {
+                    result = applyGlobalCardEffects(mergedCard, attribute, provider, result);
                 }
             }
             return result;
@@ -257,6 +255,19 @@ final class AttributeEffectPipeline {
                 ACTIVE_GLOBAL_EVAL.remove();
             }
         }
+    }
+
+    private Value<String> applyGlobalCardEffects(
+            Card providerCard, String attribute, View provider, Value<String> current) {
+        Value<String> result = current;
+        for (AttributeEffect effect : providerCard.attributeEffects()) {
+            if (effect.isGlobal()
+                    && attribute.equals(effect.attribute())
+                    && effect.appliesTo(attribute, provider, owner)) {
+                result = effect.alter(provider, owner, result);
+            }
+        }
+        return result;
     }
 
     private Value<String> resolveBaseValue(String attribute, String defaultValue) {

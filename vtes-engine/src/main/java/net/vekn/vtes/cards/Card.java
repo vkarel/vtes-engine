@@ -6,6 +6,7 @@ import java.util.Optional;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatEffectDefinition;
 import net.vekn.vtes.effects.CombatModifier;
@@ -647,6 +648,15 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      * @return unmodifiable list of referendum modifiers
      */
     default List<ReferendumModifier> referendumModifiers() {
+        return List.of();
+    }
+
+    /**
+     * Returns any {@link ActionModifier} instances contributed while a copy of this card is in play.
+     *
+     * @return unmodifiable list of action modifiers
+     */
+    default List<ActionModifier> actionModifiers() {
         return List.of();
     }
 }

@@ -23,6 +23,17 @@ public interface CostModifier {
     CostDelta delta(CostContext context);
 
     /**
+     * Source-aware variant of {@link #delta(CostContext)}, defaulting to {@link #delta(CostContext)}.
+     *
+     * @param source  the in-play entity view providing this cost modifier, may be null
+     * @param context the cost evaluation context, must not be null
+     * @return the cost delta (positive to increase cost, negative to reduce cost)
+     */
+    default CostDelta delta(View source, CostContext context) {
+        return delta(context);
+    }
+
+    /**
      * Immutable blood and pool cost adjustment pair.
      *
      * @param bloodDelta delta applied to blood cost

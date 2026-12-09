@@ -164,7 +164,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .disciplines("aus dom"));
 
-        // Sajid al Misbah (201223): cannot block older vampires via VampireSpecialRules
+        // Sajid al Misbah (201223): cannot block older vampires
                 add(cards, CardBuilder.create("201223")
                         .name("Sajid al Misbah (G5)")
                         .type("Vampire")
@@ -174,6 +174,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("QUI")
                         .bloodCursed()
+                        .actionModifier(CryptActionModifiers.cannotBlockOlderVampires())
                         .costModifier(VampireAbilityFactories.selfDisciplineCostMinusOne("201223", "qui", false)));
 
         add(cards, CardBuilder.create("201685")
@@ -333,7 +334,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("dom NEC POT"));
 
-        // Samantha (201228): hand strikes aggravated; +1 intercept against Lasombra (VampireActionRules)
+        // Samantha (201228): hand strikes aggravated; +1 intercept against Lasombra
                 add(cards, CardBuilder.create("201228")
                         .name("Samantha (G2)")
                         .type("Vampire")
@@ -343,6 +344,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
                         .disciplines("ani tha CEL OBF PRO")
+                        .actionModifier(CryptInterceptModifiers.interceptVsClan(1, false, false, "Lasombra"))
                         .attributeEffect(VampireAbilityFactories.aggravatedHandDamage()));
 
         // Samat Ramal-Ra, Archon (201229): no Blood Hunt
@@ -423,7 +425,7 @@ public final class CryptCardsStoZ {
                         .attributeEffect(VampireWave9DFactories.santaleousHuntingGroundBleedEffect())
                         .providedGameAction(VampireWave9DFactories.santaleousCancelMaster()));
 
-        // Saqqaf (201236): once/turn gain 1 pool after successful [ser] action (VampireActionRules)
+        // Saqqaf (201236): once/turn gain 1 pool after successful [ser] action
                 add(cards, CardBuilder.create("201236")
                         .name("Saqqaf, Keeper of the Grand Temple of Set (G2)")
                         .type("Vampire")
@@ -431,7 +433,8 @@ public final class CryptCardsStoZ {
                         .capacity(9)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("cel for OBF PRE SER"));
+                        .disciplines("cel for OBF PRE SER")
+                        .trigger(CryptActionTriggers.saqqafSerpentisPoolTrigger()));
 
         // Sarah Brando (201237): -1 stealth on actions directed at controller of ready bishop or archbishop (VampireActionRules)
                 add(cards, CardBuilder.create("201237")
@@ -441,7 +444,9 @@ public final class CryptCardsStoZ {
                         .capacity(3)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("CEL"));
+                        .disciplines("CEL")
+                        .actionModifier(CryptBleedStealthModifiers.directedTargetTitleStealth(
+                                -1, Title.BISHOP, Title.ARCHBISHOP)));
 
         add(cards, CardBuilder.create("201238")
                         .name("Sarah Cobbler (G1)")
@@ -463,7 +468,7 @@ public final class CryptCardsStoZ {
                         .disciplines("for")
                         .combatEffect(VampireWave10GFactories.sarahVsMageAllyCombat()));
 
-        // Sargon (201240): controller gains the Edge after successful action (VampireActionRules); Infernal; +1 strength
+        // Sargon (201240): controller gains the Edge after successful action; Infernal; +1 strength
                 add(cards, CardBuilder.create("201240")
                         .name("Sargon (G2)")
                         .type("Vampire")
@@ -473,7 +478,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("cel dai obf pre")
                         .infernal()
-                        .strength(2));
+                        .strength(2)
+                        .trigger(CryptActionTriggers.sargonGainEdgeTrigger()));
 
         add(cards, CardBuilder.create("201241")
                         .name("Sarisha Veliku (G2)")
@@ -657,7 +663,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .disciplines("cel pre pro DOM OBF")
                         .advanced()
-                        .gameAction(VampireWave10DFactories.sebastienAdvMergedStealAllyOrRetainer()));
+                        .gameAction(VampireWave10DFactories.sebastienAdvMergedStealAllyOrRetainer())
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnRecruitOrEmploy(1, false)));
 
         // Sébastien Goulet (201257): allies & retainers cost -1 blood/pool; once/action burn 1 blood for +1 bleed
                 add(cards, CardBuilder.create("201257")
@@ -682,7 +689,8 @@ public final class CryptCardsStoZ {
                         .title(Title.ARCHBISHOP)
                         .city("Rome")
                         .disciplines("cel obt POT PRE")
-                        .advanced());
+                        .advanced()
+                        .actionModifier(CryptBleedStealthModifiers.directedTargetTitleStealth(1, Title.BISHOP)));
 
         // Sela (201259): after becoming an archbishop, each ready bishop controlled by prey burns 1 blood
                 add(cards, CardBuilder.create("201259")
@@ -718,6 +726,7 @@ public final class CryptCardsStoZ {
                         .title(Title.PRINCE)
                         .city("Cleveland")
                         .disciplines("ani for OBF POT")
+                        .actionModifier(CryptInterceptModifiers.interceptVsClan(1, true, false, "Nosferatu"))
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "selmaNosferatuIntercept", "+1 intercept blocking Nosferatu vampires")));
 
@@ -923,6 +932,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("POT PRE TEM")
                         .scarce()
+                        .forbiddenDiscipline(Disciplines.CELERITY)
                         .gameAction(VampireWave8DFactories.shalmathUnlockOncePerTurn()));
 
         add(cards, CardBuilder.create("201275")
@@ -994,7 +1004,7 @@ public final class CryptCardsStoZ {
                         .title(Title.JUSTICAR)
                         .disciplines("for ANI AUS OBF POT"));
 
-        // Shemti (201282): 1 environmental damage after successful directed action against controller via VampireSpecialRules
+        // Shemti (201282): 1 environmental damage after successful directed action against controller
                 add(cards, CardBuilder.create("201282")
                         .name("Shemti (G5)")
                         .type("Vampire")
@@ -1003,7 +1013,8 @@ public final class CryptCardsStoZ {
                         .group(5)
                         .sect(Sect.INDEPENDENT)
                         .title(Title.VOTES_1)
-                        .disciplines("vic OBF POT PRE SER"));
+                        .disciplines("vic OBF POT PRE SER")
+                        .trigger(CryptActionTriggers.shemtiDirectedDamageTrigger()));
 
         add(cards, CardBuilder.create("201283")
                         .name("Sheva Carr (G5)")
@@ -1054,7 +1065,8 @@ public final class CryptCardsStoZ {
                         .capacity(6)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("cel pot pre AUS"));
+                        .disciplines("cel pot pre AUS")
+                        .actionModifier(CryptBleedStealthModifiers.bleedVsTargetWithReadyClan("Nosferatu", 1)));
 
         add(cards, CardBuilder.create("201287")
                         .name("Silas (G6)")
@@ -1115,7 +1127,8 @@ public final class CryptCardsStoZ {
                         .group(3)
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel ser POT PRE")
-                        .attributeEffect(VampireWave10DFactories.ralphYoungerCamarillaStrength()));
+                        .attributeEffect(VampireWave10DFactories.ralphYoungerCamarillaStrength())
+                        .actionModifier(CryptBleedStealthModifiers.defensiveClanBleedAura(1, "Ministry")));
 
         add(cards, CardBuilder.create("201292")
                         .name("Sir Walter Nash (G1)")
@@ -1311,7 +1324,7 @@ public final class CryptCardsStoZ {
                         .disciplines("pot pre DOM THA")
                         .providedGameAction(VampireWave12CFactories.spiridonasBurnForBleed()));
 
-        // Spleen, Georgio Gutterpunk (201311): if blocked by an older vampire, burns 1 blood before block resolution (VampireActionRules)
+        // Spleen, Georgio Gutterpunk (201311): if blocked by an older vampire, burns 1 blood before block resolution
                 add(cards, CardBuilder.create("201311")
                         .name("Spleen, Georgio Gutterpunk (G2)")
                         .type("Vampire")
@@ -1319,7 +1332,8 @@ public final class CryptCardsStoZ {
                         .capacity(2)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("ani chi"));
+                        .disciplines("ani chi")
+                        .trigger(CryptActionTriggers.spleenBlockedByOlderTrigger()));
 
         add(cards, CardBuilder.create("201687")
                         .name("Sreelekha (G7)")
@@ -1329,7 +1343,8 @@ public final class CryptCardsStoZ {
                         .group(7)
                         .sect(Sect.ANARCH)
                         .disciplines("ANI FOR OBF PRE")
-                        .bleed(2));
+                        .bleed(2)
+                        .attributeEffect(Attributes.EXTRA_DISCARD_PHASE_ACTIONS, 1));
 
         add(cards, CardBuilder.create("201652")
                         .name("Sri Sansa (G6)")
@@ -1341,7 +1356,7 @@ public final class CryptCardsStoZ {
                         .disciplines("aus tha DOM")
                         .providedGameAction(VampireWave8EFactories.sriSansaUnlockTransfer()));
 
-        // Stanislava (201312): allies cannot block her (VampireActionRules)
+        // Stanislava (201312): allies cannot block her
                 add(cards, CardBuilder.create("201312")
                         .name("Stanislava (G2)")
                         .type("Vampire")
@@ -1352,6 +1367,7 @@ public final class CryptCardsStoZ {
                         .title(Title.INNER_CIRCLE)
                         .disciplines("ANI CEL DOM FOR PRO")
                         .bleed(3)
+                        .actionModifier(CryptActionModifiers.cannotBeBlockedByAllies())
                         .combatModifier(CryptCombatEffects.suppressOpposingRetainersInCombat()));
 
         add(cards, CardBuilder.create("201313")
@@ -1383,7 +1399,8 @@ public final class CryptCardsStoZ {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("ani aus tha vic")
-                        .stealth(1));
+                        .stealth(1)
+                        .actionModifier(CryptBleedStealthModifiers.bleedVsTargetWithReadyClan("Tremere", 1)));
 
         add(cards, CardBuilder.create("201316")
                         .name("Stephen Milliner (G5)")
@@ -1423,7 +1440,8 @@ public final class CryptCardsStoZ {
                         .title(Title.ARCHBISHOP)
                         .city("Mexico City")
                         .disciplines("pot ANI AUS VIC")
-                        .bleed(2));
+                        .bleed(2)
+                        .actionModifier(CryptBleedStealthModifiers.stravinskyBleedVsYoungerTzimisce()));
 
         // Strohmann (201320): while acting, reaction cards requiring [aus] cost +1 blood; +1 bleed
         add(cards, CardBuilder.create("201320")
@@ -1461,7 +1479,8 @@ public final class CryptCardsStoZ {
                         .title(Title.PRINCE)
                         .city("Cairo")
                         .disciplines("pot ser FOR OBF")
-                        .bleed(2));
+                        .bleed(2)
+                        .actionModifier(CryptBleedStealthModifiers.suhailahPreyPrinceOrJusticarStealth()));
 
         add(cards, CardBuilder.create("201323")
                         .name("Sukainah (G5)")
@@ -1542,7 +1561,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.ANARCH)
                         .disciplines("ani dom"));
 
-        // Sutekh, The Dark God (201327): +1 pool after any successful mummy ally recruit (VampireActionRules); unlock phase move 1 blood between Sutekh & another Ministry
+        // Sutekh, The Dark God (201327): +1 pool after any successful mummy ally recruit; unlock phase move 1 blood between Sutekh & another Ministry
                 add(cards, CardBuilder.create("201327")
                         .name("Sutekh, The Dark God (G2)")
                         .type("Vampire")
@@ -1553,6 +1572,7 @@ public final class CryptCardsStoZ {
                         .title(Title.VOTES_2)
                         .disciplines("cel pot NEC OBF PRE SER")
                         .bleed(2)
+                        .trigger(CryptActionTriggers.sutekhMummyRecruitPoolTrigger())
                         .providedGameAction(VampireWave12DFactories.sutekhUnlockMoveBlood()));
 
         add(cards, CardBuilder.create("201774")
@@ -1658,6 +1678,7 @@ public final class CryptCardsStoZ {
                         .title(Title.VOTES_2)
                         .disciplines("obf ser POT PRE TEM")
                         .scarce()
+                        .forbiddenDiscipline(Disciplines.CELERITY)
                         .trigger(CryptCardPlayedTriggers.synesiosOutOfTurnMasterTrigger())
                         .providedGameAction(VampireWave12CFactories.synesiosOotBonusMasterAction()));
 
@@ -1681,6 +1702,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
                         .disciplines("cel for pro ANI AUS VIC")
+                        .trigger(CryptActionTriggers.jolanRecruitEmployUnlockTrigger())
                         .providedGameAction(VampireWave10EFactories.jolanDiscardUnlock()));
 
         add(cards, CardBuilder.create("201334")
@@ -1713,7 +1735,7 @@ public final class CryptCardsStoZ {
                         .disciplines("for ANI NEC PRO")
                         .providedGameAction(VampireWave9DFactories.talbotDiscardMasterRush()));
 
-        // Talley, The Hound (201337): +1 intercept during actions directed at another controlled minion (VampireActionRules)
+        // Talley, The Hound (201337): +1 intercept during actions directed at another controlled minion
                 add(cards, CardBuilder.create("201337")
                         .name("Talley, The Hound (G2)")
                         .type("Vampire")
@@ -1721,7 +1743,8 @@ public final class CryptCardsStoZ {
                         .capacity(6)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("aus dom OBT POT"));
+                        .disciplines("aus dom OBT POT")
+                        .actionModifier(CryptInterceptModifiers.interceptDirectedAtOtherControlledMinion(1)));
 
         // Tammy Walenski (201338): 1 optional maneuver each combat
                 add(cards, CardBuilder.create("201338")
@@ -1922,7 +1945,7 @@ public final class CryptCardsStoZ {
                         .disciplines("AUS CEL FOR PRE THA")
                         .strength(2));
 
-        // Teresita, The Godmother (201354): Sabbat Black Hand Seraph; +1 intercept vs Camarilla vampires (via VampireSpecialRules)
+        // Teresita, The Godmother (201354): Sabbat Black Hand Seraph; +1 intercept vs Camarilla vampires
                 add(cards, CardBuilder.create("201354")
                         .name("Teresita, The Godmother (G3)")
                         .type("Vampire")
@@ -1932,7 +1955,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .disciplines("for ANI OBF POT")
                         .blackHand()
-                        .seraph());
+                        .seraph()
+                        .actionModifier(CryptInterceptModifiers.interceptVsSect(Sect.CAMARILLA, 1)));
 
         add(cards, CardBuilder.create("201817")
                         .name("Tereza Rossi (G6)")
@@ -2384,6 +2408,7 @@ public final class CryptCardsStoZ {
                         .group(2)
                         .sect(Sect.ANARCH)
                         .disciplines("cel pot pre pro")
+                        .trigger(CryptActionTriggers.toriLongwoodActedTrigger())
                         .trigger(CryptStateCheckTriggers.toriLongwoodPostMinionLockTrigger()));
 
         add(cards, CardBuilder.create("201820")
@@ -2451,7 +2476,7 @@ public final class CryptCardsStoZ {
                         .strength(2)
                         .providedGameAction(VampireWave10EFactories.torvusBurnEdgeUnlock()));
 
-        // Toy (201385): cannot act or block via VampireSpecialRules
+        // Toy (201385): cannot act or block
                 add(cards, CardBuilder.create("201385")
                         .name("Toy (G5)")
                         .type("Vampire")
@@ -2460,7 +2485,9 @@ public final class CryptCardsStoZ {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("for obf DEM POT THN")
-                        .slave("Malkavian antitribu"));
+                        .slave("Malkavian antitribu")
+                        .actionModifier(CryptActionModifiers.cannotPerformActions("Toy cannot perform actions"))
+                        .actionModifier(CryptActionModifiers.cannotBlock()));
 
         add(cards, CardBuilder.create("201386")
                         .name("Travis \"Traveler72\" Miller (G4)")
@@ -2645,6 +2672,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("dom CEL POT PRE")
+                        .actionModifier(CryptInterceptModifiers.interceptVsClan(1, true, true, "Brujah"))
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "turaBrujahIntercept", "+1 intercept blocking other Brujah")));
 
@@ -2714,7 +2742,8 @@ public final class CryptCardsStoZ {
                         .disciplines("cel FOR POT VIS")
                         .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                         .slave("Tremere")
-                        .combatEffect(VampireWave12BFactories.preventOneDamageEachCombat("201400")));
+                        .combatEffect(VampireWave12BFactories.preventOneDamageEachCombat("201400"))
+                        .actionModifier(CryptBleedStealthModifiers.defensiveClanBleedAura(1, "Brujah")));
 
         add(cards, CardBuilder.create("201401")
                         .name("Uchenna (G4)")
@@ -2754,6 +2783,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("cel for pot AUS DOM THA")
+                        .attributeEffect(Attributes.EXTRA_DISCARD_PHASE_ACTIONS, 1)
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "ulughExtraDiscardAction", "Grants +1 discard phase action while ready")));
 
@@ -2818,7 +2848,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("cel for AUS DEM OBF VIC")
-                        .attributeEffect(Attributes.HAND_SIZE, 1));
+                        .attributeEffect(Attributes.HAND_SIZE, 1)
+                        .attributeEffect(Attributes.EXTRA_DISCARD_PHASE_ACTIONS, 1));
 
         add(cards, CardBuilder.create("201411")
                         .name("The unnamed (G6)")
@@ -2830,7 +2861,7 @@ public final class CryptCardsStoZ {
                         .disciplines("CEL DAI OBF PRE PRO")
                         .infernal());
 
-        // Unre, Keeper of Golgotha (201412): +1 trap counter when opposing minion burned in combat; +1 intercept per trap counter (VampireActionRules)
+        // Unre, Keeper of Golgotha (201412): +1 trap counter when opposing minion burned in combat; +1 intercept per trap counter
                 add(cards, CardBuilder.create("201412")
                         .name("Unre, Keeper of Golgotha (G2)")
                         .type("Vampire")
@@ -2841,6 +2872,7 @@ public final class CryptCardsStoZ {
                         .title(Title.BISHOP)
                         .disciplines("dom ser thn AUS FOR NEC")
                         .bleed(2)
+                        .actionModifier(CryptInterceptModifiers.unreTrapCounterIntercept())
                         .trigger(CryptCardHelpers.unreCombatBurnCounterTrigger()));
 
         // Ur-Shulgi, The Shepherd (201413): unlock phase search library for Tajdid to hand
@@ -2934,7 +2966,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.LAIBON)
                         .disciplines("aus cel vic POT"));
 
-        // Vaclav Petalengro (201420): +1 intercept against Gangrel (VampireActionRules)
+        // Vaclav Petalengro (201420): +1 intercept against Gangrel
                 add(cards, CardBuilder.create("201420")
                         .name("Vaclav Petalengro (G2)")
                         .type("Vampire")
@@ -2942,7 +2974,8 @@ public final class CryptCardsStoZ {
                         .capacity(6)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("for pot ANI CHI"));
+                        .disciplines("for pot ANI CHI")
+                        .actionModifier(CryptInterceptModifiers.interceptVsClan(1, false, false, "Gangrel")));
 
         add(cards, CardBuilder.create("201707")
                         .name("Valentina Osako (G7)")
@@ -3050,7 +3083,7 @@ public final class CryptCardsStoZ {
      * @param cards destination map keyed by card ID
      */
     public static void registerPart5(Map<String, Card> cards) {
-        // Valkyrie (201423): cannot perform directed actions unless Brunhilde is ready (via VampireSpecialRules); non-unique; +1 strength
+        // Valkyrie (201423): cannot perform directed actions unless Brunhilde is ready; non-unique; +1 strength
                 add(cards, CardBuilder.create("201423")
                         .name("Valkyrie (G3)")
                         .type("Vampire")
@@ -3060,7 +3093,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for pre pro")
                         .nonUnique()
-                        .strength(2));
+                        .strength(2)
+                        .actionModifier(CryptActionModifiers.valkyrieDirectedRequiresBrunhilde()));
 
         add(cards, CardBuilder.create("201424")
                         .name("Valois Sang, The Watcher (G3)")
@@ -3099,7 +3133,8 @@ public final class CryptCardsStoZ {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .disciplines("dom pot AUS DEM OBF")
-                        .bleed(2));
+                        .bleed(2)
+                        .actionModifier(CryptBleedStealthModifiers.vasantasenaBleedNoTitledStealth()));
 
         // Vasilis, The Traitor of Don Cruez (201428): while ready, all Giovanni get +1 bleed vs controller of ready Brujah (VampireActionRules)
                 add(cards, CardBuilder.create("201428")
@@ -3109,7 +3144,8 @@ public final class CryptCardsStoZ {
                         .capacity(2)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("pre"));
+                        .disciplines("pre")
+                        .actionModifier(CryptBleedStealthModifiers.vasilisGiovanniBleedAura()));
 
         // Vasiliy Vasilevich (201429): optional unlock after successfully bleeding prey; +1 bleed
         add(cards, CardBuilder.create("201429")
@@ -3121,6 +3157,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for pro ANI CHI")
                         .bleed(2)
+                        .trigger(CryptActionTriggers.vasiliyBleedPreyUnlockTrigger())
                         .providedGameAction(VampireWave13FFactories.vasiliyPostBleedUnlock()));
 
         add(cards, CardBuilder.create("201430")
@@ -3477,7 +3514,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("dom pre vic AUS THA")
                         .providedGameAction(VampireWave10GFactories.virstaniaFreeSlaveGargoyleAction())
-                        .providedGameAction(VampireWave10GFactories.virstaniaNonSlaveGargoyleBleed()));
+                        .providedGameAction(VampireWave10GFactories.virstaniaNonSlaveGargoyleBleed())
+                        .actionModifier(CryptBleedStealthModifiers.virstaniaGargoyleBleedBonus()));
 
         add(cards, CardBuilder.create("201455")
                         .name("Vittorio Giovanni (G2)")
@@ -3519,7 +3557,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("ani"));
 
-        // Volker, The Puppet Prince (201458): cannot attempt to block primogen (VampireActionRules)
+        // Volker, The Puppet Prince (201458): cannot attempt to block primogen
                 add(cards, CardBuilder.create("201458")
                         .name("Volker, The Puppet Prince (G2)")
                         .type("Vampire")
@@ -3529,7 +3567,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRINCE)
                         .city("Frankfurt")
-                        .disciplines("pot CEL"));
+                        .disciplines("pot CEL")
+                        .actionModifier(CryptActionModifiers.cannotBlockTitle(Title.PRIMOGEN)));
 
         // Volo (201459): -1 stealth when hunting via VampireSpecialRules
                 add(cards, CardBuilder.create("201459")
@@ -3541,7 +3580,8 @@ public final class CryptCardsStoZ {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("pro san POT")
-                        .sterile());
+                        .sterile()
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnActionKind(ActionKind.HUNT, -1)));
 
         add(cards, CardBuilder.create("201823")
                         .name("Vritra (G6)")
@@ -3700,7 +3740,8 @@ public final class CryptCardsStoZ {
                         .capacity(8)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("cel DOM FOR PRE"));
+                        .disciplines("cel DOM FOR PRE")
+                        .actionModifier(CryptBleedStealthModifiers.weirichControlledPrimogenStealthAura()));
 
         add(cards, CardBuilder.create("201466")
                         .name("Wendy Wade (G2)")
@@ -3982,7 +4023,8 @@ public final class CryptCardsStoZ {
                         .disciplines("ani dom obf CEL QUI")
                         .advanced()
                         .blackHand()
-                        .attributeEffect(VampireWave10EFactories.yazidMergedAnarchSect()));
+                        .attributeEffect(VampireWave10EFactories.yazidMergedAnarchSect())
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnDirected(1)));
 
         add(cards, CardBuilder.create("201485")
                         .name("Yazid Tamari (G3)")
@@ -4032,7 +4074,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .title(Title.CARDINAL)
                         .disciplines("aus ANI OBF POT THA")
-                        .advanced());
+                        .advanced()
+                        .actionModifier(CryptBleedStealthModifiers.yongSunAdvAshHeapVampiresBleed()));
 
         // Yong-Sun, Harmonist (201488): D action burn top card of prey's crypt
                 add(cards, CardBuilder.create("201488")
@@ -4065,7 +4108,7 @@ public final class CryptCardsStoZ {
                         .title(Title.CARDINAL)
                         .disciplines("obt ANI DEM FOR OBF POT"));
 
-        // Yseult (201492): after replacing a [mel] card Yseult played, draw 1 extra card; cannot block vampires capacity 5+ (via VampireSpecialRules)
+        // Yseult (201492): after replacing a [mel] card Yseult played, draw 1 extra card; cannot block vampires capacity 5+
                 add(cards, CardBuilder.create("201492")
                         .name("Yseult (G3)")
                         .type("Vampire")
@@ -4074,6 +4117,7 @@ public final class CryptCardsStoZ {
                         .group(3)
                         .sect(Sect.SABBAT)
                         .disciplines("FOR MEL PRE")
+                        .actionModifier(CryptActionModifiers.cannotBlockCapacityAtLeast(5))
                         .trigger(CryptCardHelpers.yseultMelReplaceTrigger())
                         .providedGameAction(VampireWave10IFactories.yseultMelExtraDraw()));
 
@@ -4106,7 +4150,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel pot pre"));
 
-        // Yusuf, Scribe of Alamut (201495): after successful equip of Banu Haqim equipment (VampireActionRules), unlock during discard phase
+        // Yusuf, Scribe of Alamut (201495): after successful equip of Banu Haqim equipment, unlock during discard phase
                 add(cards, CardBuilder.create("201495")
                         .name("Yusuf, Scribe of Alamut (G2)")
                         .type("Vampire")
@@ -4116,6 +4160,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus obf qui CEL")
                         .bloodCursed()
+                        .trigger(CryptActionTriggers.yusufBanuEquipUnlockTrigger())
                         .providedGameAction(VampireWave12CFactories.yusufDiscardUnlock()));
 
         add(cards, CardBuilder.create("201496")
@@ -4339,7 +4384,8 @@ public final class CryptCardsStoZ {
                         .capacity(3)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("cel obf AUS"));
+                        .disciplines("cel obf AUS")
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnActionKind(ActionKind.HUNT, -1)));
 
         // Zubeida (201510): +1 bleed vs Methuselah without ready vampire of cap > 6 via VampireSpecialRules
                 add(cards, CardBuilder.create("201510")
@@ -4352,7 +4398,8 @@ public final class CryptCardsStoZ {
                         .disciplines("for ser OBF PRE PRO")
                         .scarce()
                         .blackHand()
-                        .sterile());
+                        .sterile()
+                        .actionModifier(CryptBleedStealthModifiers.zubeidaNoBigVampireBleed()));
 
         add(cards, CardBuilder.create("201511")
                         .name("Zygodat (G4)")

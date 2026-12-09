@@ -509,6 +509,22 @@ public interface CombatModifier {
     }
 
     /**
+     * Tests whether {@code subject} is forbidden from using cards requiring {@code disciplineKey}
+     * during {@code combat}.
+     *
+     * @param game          current game instance
+     * @param combat        active combat view
+     * @param source        uncontested in-play entity providing this modifier
+     * @param subject       candidate minion view
+     * @param disciplineKey full discipline key from {@link net.vekn.vtes.cards.Disciplines}
+     * @return {@code true} if {@code subject} cannot use {@code disciplineKey} in {@code combat}
+     */
+    default boolean isDisciplineUsageForbidden(
+            Game game, CombatView combat, View source, View subject, String disciplineKey) {
+        return false;
+    }
+
+    /**
      * Tests whether {@code permanent}'s abilities are currently suppressed by any active in-play
      * {@link CombatModifier}.
      *
@@ -526,6 +542,34 @@ public interface CombatModifier {
             }
             for (CombatModifier mod : modifiersOf(source)) {
                 if (mod.suppressesPermanent(game, source, permanent)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether {@code subject} is forbidden from using cards requiring {@code disciplineKey}
+     * in {@code combat} by any active in-play {@link CombatModifier}.
+     *
+     * @param game          current game instance
+     * @param combat        active combat view, may be null
+     * @param subject       candidate minion view, may be null
+     * @param disciplineKey full discipline key from {@link net.vekn.vtes.cards.Disciplines}
+     * @return {@code true} if any active combat modifier forbids {@code disciplineKey}
+     */
+    static boolean isDisciplineUsageForbidden(
+            Game game, CombatView combat, View subject, String disciplineKey) {
+        if (game == null || combat == null || subject == null || disciplineKey == null || subject.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.isDisciplineUsageForbidden(game, combat, source, subject, disciplineKey)) {
                     return true;
                 }
             }

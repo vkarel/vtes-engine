@@ -45,25 +45,25 @@ import net.vekn.vtes.views.View;
  * Covers active abilities, combat effects, cost modifiers, and attribute effects for 20 Group 3
  * vampires:
  * <ul>
- *   <li>{@code 200943} Martin Franckel (-1 bleed vs Methuselah without ready Tremere / Tremere antitribu — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200943} Martin Franckel (-1 bleed vs Methuselah without ready Tremere / Tremere antitribu — via card modifiers and triggers)</li>
  *   <li>{@code 200966} Maxwell (once/turn burn 1 blood for +1 stealth on [pre] action; untitled Camarilla +1 stealth referendum for Prince of Chicago)</li>
  *   <li>{@code 200976} Menele (ADV) (while Helena ready, minion cards cost -1 blood; MERGED close-range strike: steal 2 blood/life)</li>
  *   <li>{@code 200987} Miguel Santo Domingo (during bleed, burn 1 blood to give another controlled acting Sabbat vampire +1 bleed)</li>
- *   <li>{@code 200992} Mina Grotius (when predator/prey vampire burned, +3 blood via {@link VampireSpecialRules}; once/action burn 1 blood for +1 bleed)</li>
+ *   <li>{@code 200992} Mina Grotius (when predator/prey vampire burned, +3 blood via card modifiers and triggers; once/action burn 1 blood for +1 bleed)</li>
  *   <li>{@code 201075} Olga Triminov (Black Hand vampires may steal Olga as a D action costing 1 pool)</li>
  *   <li>{@code 201076} Oliver Thrace (opposing vampires cannot S:CE; once/action burn [tha] card from hand for +1 bleed)</li>
  *   <li>{@code 201087} Owain Evans, The Wanderer (during any Methuselah's unlock phase, move 1 blood to a vampire they control)</li>
  *   <li>{@code 201125} Pieter van Dorn (D action: burn 1 blood from a ready Tremere)</li>
  *   <li>{@code 201142} Quentin King III (ADV) (MERGED: unlock phase move 1 blood to ready older vampire; once/action burn 1 blood for +1 bleed)</li>
  *   <li>{@code 201170} Rebekah (polling step: discard [aus] card from hand for +2 votes, once/referendum)</li>
- *   <li>{@code 201232} Sandra White (diablerizing an older vampire burns 1 pool from victim's controller — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201232} Sandra White (diablerizing an older vampire burns 1 pool from victim's controller — via card modifiers and triggers)</li>
  *   <li>{@code 201257} Sébastien Goulet (allies/retainers cost -1 blood/pool; once/action burn 1 blood for +1 bleed)</li>
- *   <li>{@code 201258} Sébastien Goulet (ADV) (+1 stealth on recruit/employ via {@link VampireSpecialRules}; MERGED +1 stealth D steal ally/retainer)</li>
- *   <li>{@code 201291} Sir Ralph Hamilton (+1 strength vs younger Camarilla vampire; Ministries +1 bleed vs controller via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201258} Sébastien Goulet (ADV) (+1 stealth on recruit/employ via card modifiers and triggers; MERGED +1 stealth D steal ally/retainer)</li>
+ *   <li>{@code 201291} Sir Ralph Hamilton (+1 strength vs younger Camarilla vampire; Ministries +1 bleed vs controller via card modifiers and triggers)</li>
  *   <li>{@code 201325} Sundown (polling step: burn 1 blood for +1 vote once/referendum)</li>
  *   <li>{@code 201335} Tabitha Fisk (unlock phase: controlled archbishop may move 1 blood to Tabitha)</li>
  *   <li>{@code 201338} Tammy Walenski (1 optional maneuver each combat)</li>
- *   <li>{@code 201354} Teresita, The Godmother (+1 intercept vs Camarilla vampires — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201354} Teresita, The Godmother (+1 intercept vs Camarilla vampires — via card modifiers and triggers)</li>
  *   <li>{@code 201356} Terrell Harding (+1 stealth D action: steal 1 blood from a younger vampire)</li>
  * </ul>
  */
@@ -107,7 +107,7 @@ public final class VampireWave10DFactories {
                             && action.state() == ActionState.BLOCK_ATTEMPT
                             && action.blockingMinionId().isPresent()
                             && action.intercept() >= action.stealth()
-                            && VampireSpecialRules.actionRequiresDiscipline(game, action, Disciplines.PRESENCE);
+                            && ActionModifier.actionRequiresDiscipline(game, action, Disciplines.PRESENCE);
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(maxwell -> game.view().currentAction()
                         .ifPresent(action -> {

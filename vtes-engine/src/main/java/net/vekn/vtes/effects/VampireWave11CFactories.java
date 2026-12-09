@@ -35,25 +35,25 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers 20 Group 2 vampires:
  * <ul>
- *   <li>{@code 200306} Cynthia Ingold (Sabbat; +1 strength vs Camarilla vampire — via {@link VampireCombatRules})</li>
- *   <li>{@code 200318} Danny Larkshill (+1 strength vs younger vampire — via {@link VampireCombatRules})</li>
+ *   <li>{@code 200306} Cynthia Ingold (Sabbat; +1 strength vs Camarilla vampire — via {@link CombatModifier})</li>
+ *   <li>{@code 200318} Danny Larkshill (+1 strength vs younger vampire — via {@link CombatModifier})</li>
  *   <li>{@code 200320} Darius Styx (D action: look at 1 random card from another Methuselah's hand; if equipment or retainer, put it on Darius ignoring requirements and cost)</li>
- *   <li>{@code 200328} Dedefra (Independent; +1 strength vs Camarilla vampire — via {@link VampireCombatRules})</li>
- *   <li>{@code 200331} Delilah Monroe (-1 intercept vs older vampires — via {@link VampireActionRules})</li>
+ *   <li>{@code 200328} Dedefra (Independent; +1 strength vs Camarilla vampire — via {@link CombatModifier})</li>
+ *   <li>{@code 200331} Delilah Monroe (-1 intercept vs older vampires — via {@link ActionModifier})</li>
  *   <li>{@code 200357} Dominique (D action: put a vandal counter on a location; burn when counters reach printed cost or 1 if costless)</li>
  *   <li>{@code 200358} Dominique (ADV) (unlock phase: burn controlled location to gain X pool = printed cost; MERGED Anarch Baron of Paris)</li>
- *   <li>{@code 200364} Dónal O'Connor (any vampire blocking Dónal burns 1 blood before combat — via {@link VampireActionRules})</li>
+ *   <li>{@code 200364} Dónal O'Connor (any vampire blocking Dónal burns 1 blood before combat — via {@code BLOCK_SUCCEEDED} trigger)</li>
  *   <li>{@code 200386} Dragos (does not burn blood to pay the cost of combat cards he plays)</li>
- *   <li>{@code 200395} Dylan (ADV) (+1 stealth when bleeding — via {@link VampireActionRules})</li>
- *   <li>{@code 200405} Egothha (unlock phase: prey burns top card of library; if master, Egothha gains 1 blood — via {@link VampireLifecycleRules})</li>
- *   <li>{@code 200412} Elisabetta Romano (+1 bleed vs Methuselah controlling a ready Ministry — via {@link VampireActionRules})</li>
+ *   <li>{@code 200395} Dylan (ADV) (+1 stealth when bleeding — via {@link ActionModifier})</li>
+ *   <li>{@code 200405} Egothha (unlock phase: prey burns top card of library; if master, Egothha gains 1 blood — via card modifiers and triggers)</li>
+ *   <li>{@code 200412} Elisabetta Romano (+1 bleed vs Methuselah controlling a ready Ministry — via {@link ActionModifier})</li>
  *   <li>{@code 200426} Enzo Giovanni (ADV) (polling step: burn 1 blood for +4 votes against; MERGED if referendum fails, prey burns 1 pool)</li>
  *   <li>{@code 200433} Erinyi (-1 strength vs Gangrel antitribu; Flight)</li>
  *   <li>{@code 200438} Ethan Locke (D action: steal a Discipline master card from another vampire if Ethan does not already possess that Discipline at superior)</li>
  *   <li>{@code 200440} Etrius (+1 stealth D action: steal up to 3 blood from a Tremere vampire)</li>
  *   <li>{@code 200450} Ezmerelda (unlock phase: remove Ezmerelda from the game to gain 11 pool)</li>
  *   <li>{@code 200464} Ferox, The Rock Lord (D action enter combat with a Nosferatu; younger vampires burn 1 blood to attempt to block; cannot commit diablerie; Flight)</li>
- *   <li>{@code 200467} Fidus, The Shrunken Beast (+1 stealth on undirected actions — via {@link VampireActionRules}; Flight)</li>
+ *   <li>{@code 200467} Fidus, The Shrunken Beast (+1 stealth on undirected actions — via {@link ActionModifier}; Flight)</li>
  *   <li>{@code 200478} François Villon (+1 stealth D action: steal up to 2 blood from a younger vampire)</li>
  * </ul>
  */

@@ -41,26 +41,26 @@ import net.vekn.vtes.views.View;
  * <p>
  * Covers 20 Group 2 vampires:
  * <ul>
- *   <li>{@code 200135} Arika (prey's unlock phase: prey pays 1 pool or burns each location — via {@link VampireLifecycleRules})</li>
+ *   <li>{@code 200135} Arika (prey's unlock phase: prey pays 1 pool or burns each location — via card modifiers and triggers)</li>
  *   <li>{@code 200155} Aziz, Dammar of Istanbul (status counter when opposing vampire burned in combat; +1 vote per counter — via {@link ReferendumModifier})</li>
  *   <li>{@code 200162} Bajazet al-Nasir (once/combat burn 1 blood for aggravated hand strikes this round)</li>
- *   <li>{@code 200170} Barry (+1 strength vs ally or younger vampire — via {@link VampireCombatRules})</li>
- *   <li>{@code 200172} Bartholomew (if unlocked at start of controller's turn, +1 pool — via {@link VampireLifecycleRules})</li>
- *   <li>{@code 200173} Basil (older vampires get +1 strength in combat with Basil — via {@link VampireCombatRules})</li>
- *   <li>{@code 200179} Beast, The Leatherface of Detroit (cannot play action cards or have equipment/retainers via {@link VampireActionRules}; D action enter combat with any other Methuselah's ready minion)</li>
+ *   <li>{@code 200170} Barry (+1 strength vs ally or younger vampire — via {@link CombatModifier})</li>
+ *   <li>{@code 200172} Bartholomew (if unlocked at start of controller's turn, +1 pool — via card modifiers and triggers)</li>
+ *   <li>{@code 200173} Basil (older vampires get +1 strength in combat with Basil — via {@link CombatModifier})</li>
+ *   <li>{@code 200179} Beast, The Leatherface of Detroit (cannot play action cards or have equipment/retainers via {@link ActionModifier}; D action enter combat with any other Methuselah's ready minion)</li>
  *   <li>{@code 200199} Bindusara, Historian of the Kindred (action search library for Arcane Library / Elder Library / Fragment of the Book of Nod, put in play paying cost, shuffle)</li>
  *   <li>{@code 200206} Blanche Hill (once/turn unlock after successfully hunting)</li>
- *   <li>{@code 200210} Blythe Candeleria (-1 strength vs Malkavian — via {@link VampireCombatRules})</li>
+ *   <li>{@code 200210} Blythe Candeleria (-1 strength vs Malkavian — via {@link CombatModifier})</li>
  *   <li>{@code 200220} Bronwen (once/combat strike: dodge)</li>
  *   <li>{@code 200232} Cailean (before range, set range for the round and skip Determine Range)</li>
  *   <li>{@code 200235} Calebros, The Martyr (older Camarilla vampire controlled by another Methuselah may steal Prince of New York title as D action Calebros cannot block)</li>
  *   <li>{@code 200245} Carlotta Giovanni (+1 stealth action costing 1 blood to exchange 1 card in hand for 1 library card in ash heap)</li>
- *   <li>{@code 200258} Céleste, The Voice of a Secret (+1 bleed vs controller of ready Toreador; -1 intercept on bleed — via {@link VampireActionRules})</li>
- *   <li>{@code 200272} Christanius Lionel, The Mad Chronicler (+1 hand size while ready — via {@link VampireLifecycleRules})</li>
- *   <li>{@code 200273} Christine Boscacci (-1 intercept on bleed — via {@link VampireActionRules})</li>
- *   <li>{@code 200275} Cicatriz (+1 discard phase action while ready — via {@link VampireLifecycleRules})</li>
- *   <li>{@code 200289} Constanza Vinti (+2 bleed vs controller of ready Ventrue — via {@link VampireActionRules})</li>
- *   <li>{@code 200291} Cornelius Ottavio (+1 additional bleed vs controller of ready non-Camarilla vampire — via {@link VampireActionRules})</li>
+ *   <li>{@code 200258} Céleste, The Voice of a Secret (+1 bleed vs controller of ready Toreador; -1 intercept on bleed — via {@link ActionModifier})</li>
+ *   <li>{@code 200272} Christanius Lionel, The Mad Chronicler (+1 hand size while ready — via card modifiers and triggers)</li>
+ *   <li>{@code 200273} Christine Boscacci (-1 intercept on bleed — via {@link ActionModifier})</li>
+ *   <li>{@code 200275} Cicatriz (+1 discard phase action while ready — via card modifiers and triggers)</li>
+ *   <li>{@code 200289} Constanza Vinti (+2 bleed vs controller of ready Ventrue — via {@link ActionModifier})</li>
+ *   <li>{@code 200291} Cornelius Ottavio (+1 additional bleed vs controller of ready non-Camarilla vampire — via {@link ActionModifier})</li>
  * </ul>
  */
 public final class VampireWave11BFactories {

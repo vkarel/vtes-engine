@@ -54,14 +54,14 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200779} Khalu (burn 5 blood reflex to cancel a minion card played by predator or prey, no cost paid)</li>
  *   <li>{@code 200942} Marthe Dizier (when combat involving Marthe ends, burn 1 blood to move a combat card she played from ash heap to hand)</li>
  *   <li>{@code 200982} Michael Luther (lock during referendum to force a Camarilla vampire's votes/ballots; draw 1 &amp; discard down when entering combat)</li>
- *   <li>{@code 200985} Midget (while acting or in combat, animal retainers lose their abilities — via {@link VampireSpecialRules})</li>
- *   <li>{@code 201001} Mithras (+2 votes via {@link VampireSpecialRules}; once/action burn 2 blood reflex to cancel a reaction card played by a younger vampire)</li>
- *   <li>{@code 201040} Nedal, The Careless (combat cards Nedal plays are not replaced until controller's next unlock phase — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 200985} Midget (while acting or in combat, animal retainers lose their abilities — via card modifiers and triggers)</li>
+ *   <li>{@code 201001} Mithras (+2 votes via card modifiers and triggers; once/action burn 2 blood reflex to cancel a reaction card played by a younger vampire)</li>
+ *   <li>{@code 201040} Nedal, The Careless (combat cards Nedal plays are not replaced until controller's next unlock phase — via card modifiers and triggers)</li>
  *   <li>{@code 201148} Rachel Brandywine (end of discard phase: shuffle cards discarded during that discard phase back into library)</li>
- *   <li>{@code 201299} Smallpox Griet (hand damage in consecutive rounds gives pox counter; 1 damage on unlock; burn all pox counters when Smallpox leaves ready — via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201299} Smallpox Griet (hand damage in consecutive rounds gives pox counter; 1 damage on unlock; burn all pox counters when Smallpox leaves ready — via card modifiers and triggers)</li>
  *   <li>{@code 201326} Sundown (ADV) (MERGED polling step: discard a political action card to force any vampire to abstain)</li>
  *   <li>{@code 201456} Vlad Tepes (plays/uses cards requiring a title or sect as if meeting that requirement — via {@link CardRequirements})</li>
- *   <li>{@code 201492} Yseult (after replacing a [mel] card Yseult played, draw 1 additional card; cannot block vampires capacity 5+ via {@link VampireSpecialRules})</li>
+ *   <li>{@code 201492} Yseult (after replacing a [mel] card Yseult played, draw 1 additional card; cannot block vampires capacity 5+ via card modifiers and triggers)</li>
  * </ul>
  */
 public final class VampireWave10IFactories {
@@ -77,9 +77,6 @@ public final class VampireWave10IFactories {
 
     /** Serialized CSV of combat card entity UUIDs recoverable by {@code Marthe Dizier} after combat ends. */
     public static final String MARTHE_RECOVERABLE_CARDS = "martheRecoverableCards";
-
-    /** Serialized player attribute counting combat cards played by {@code Nedal, The Careless} ({@code 201040}) awaiting unlock replacement. */
-    public static final String NEDAL_DELAYED_DRAWS = "nedalDelayedDraws";
 
     /** Serialized CSV of card entity UUIDs discarded during controller's discard phase while {@code Rachel Brandywine} ({@code 201148}) is ready. */
     public static final String RACHEL_DISCARDED_CARDS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("rachelDiscardedCards");

@@ -169,7 +169,7 @@ public final class VampireWave9DFactories {
                 && !v.id().equals(pavlo.id())
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && (v.optionalCard().map(c -> c.hasSubtype("Kiev")).orElse(false)
-                        || VampireSpecialRules.isWildcardBloodBrotherCircle(v));
+                        || ActionModifier.isWildcardBloodBrotherCircle(v));
     }
 
     /**
