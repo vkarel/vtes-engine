@@ -893,18 +893,12 @@ public final class MasterCardFactories {
                 .type(MASTER_TYPE)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
-                        .delayReplacementAfterAction()
                         .evaluate((game, av) -> {
                             PlayerView player = game.view().player(av.controllerId());
                             StandardGameActions.discardPlayedMasterCard(game, av);
                             List<CardView> toDiscard = List.copyOf(player.hand());
                             for (CardView card : toDiscard) {
                                 card.moveTo(Region.ASH_HEAP);
-                            }
-                            player.reconcile();
-                            int targetSize = player.handSize();
-                            while (player.hand().size() < targetSize && !player.library().isEmpty()) {
-                                player.drawCard();
                             }
                             player.reconcile();
                         }));

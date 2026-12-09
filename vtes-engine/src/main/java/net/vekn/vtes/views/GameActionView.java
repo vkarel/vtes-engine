@@ -204,6 +204,26 @@ public class GameActionView extends View {
                             set(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, true);
                             delayed = true;
                         }
+                        if (!delayed
+                                && game().view().optionalId(Attributes.ACTIVE_PLAYER)
+                                        .map(player.id()::equals)
+                                        .orElse(false)
+                                && game().view().phase() != net.vekn.vtes.enums.Phase.DISCARD) {
+                            List<View> unlockedHagars = game().views()
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> !v.isContested())
+                                    .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> "200560".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .toList();
+                            if (!unlockedHagars.isEmpty()) {
+                                unlockedHagars.forEach(h -> h.set(
+                                        net.vekn.vtes.effects.VampireWave9FFactories.HAGAR_DELAYED_DRAW, true));
+                                player.addDelayedHagarReplacement(drawCtx);
+                                set(Attributes.DELAYED_HAGAR_REPLACEMENT_ADDED, true);
+                                delayed = true;
+                            }
+                        }
                         if (!delayed) {
                             player.enqueueDrawContext(drawCtx);
                         }
@@ -527,6 +547,10 @@ public class GameActionView extends View {
             }
             if (optionalBoolean(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, false)) {
                 player.removeDelayedCombatReplacement(playedCardId);
+                hadDelayed = true;
+            }
+            if (optionalBoolean(Attributes.DELAYED_HAGAR_REPLACEMENT_ADDED, false)) {
+                player.removeDelayedHagarReplacement(playedCardId);
                 hadDelayed = true;
             }
             if (!hadDelayed && playedCardId != null) {

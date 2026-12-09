@@ -536,6 +536,7 @@ public class GameView extends View {
                 && def.type() != GameActionType.PAY_COST
                 && def.type() != GameActionType.REFERENDUM
                 && !StandardGameActions.CHOOSE_DRAW_REPLACEMENT.equals(actionId)
+                && !StandardGameActions.FRAGMENT_DISCARD.equals(actionId)
                 && !StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(actionId)
                 && !StandardGameActions.GOLCONDA_CANCEL_PROMPT.equals(actionId)
                 && !net.vekn.vtes.effects.CardCostCalculator.PAY_COST_ACTION_ID.equals(actionId);

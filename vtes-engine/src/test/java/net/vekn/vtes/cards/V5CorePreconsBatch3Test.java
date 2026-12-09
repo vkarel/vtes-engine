@@ -263,7 +263,7 @@ class V5CorePreconsBatch3Test {
         CardView lenelle = spawnMinion(t, t.alice(), "201721", Region.READY, 6);
         CardView handCard = spawnLibraryCard(t, t.alice(), "100001", Region.HAND, 0);
         CardView ashCard = spawnLibraryCard(t, t.alice(), "100001", Region.ASH_HEAP, 0);
-        t.alice().set(Attributes.HAND_SIZE, "0");
+        t.alice().set(Attributes.HAND_SIZE, "1");
 
         chooseAction(t, t.aliceExt(), t.alice(), "201721:exchange", lenelle.id(), lenelle.id());
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_CARD, handCard.id().toString());

@@ -40,7 +40,7 @@ class DrawReplacementPipelineTest {
     private static final String RAVNOS = "201800"; // Sreelekha (Ravnos)
     private static final String MAGNUM = "100001"; // .44 Magnum
     private static final String ENHANCED_SENSES = "100644";
-    private static final String BLOOD_DOLL = "100201";
+    private static final String BLOOD_DOLL = "100199";
 
     private static CardView spawnRemoved(CardTestHarness t, net.vekn.vtes.views.PlayerView owner, String cardId) {
         CardView card = t.spawnLibraryCard(owner, cardId);
@@ -110,11 +110,13 @@ class DrawReplacementPipelineTest {
         assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
                 .isEqualTo("101767:draw");
 
-        // Choose tarotStored from Shilmulo Tarot -> moves to Alice's hand, library untouched
+        // Choose tarotStored from Shilmulo Tarot -> moves to Alice's hand (8 > 7), discard down to 7
         t.provideArg(t.alice(), Attributes.TARGET_CARD, tarotStored);
         assertThat(tarotStored.region()).isEqualTo(Region.HAND);
         assertThat(libTop.region()).isEqualTo(Region.LIBRARY);
         assertThat(t.alice().pendingDirectDraws()).isZero();
+        t.discardDownToHandSize(t.alice(), tarotStored);
+        assertThat(t.alice().hand()).hasSize(7);
 
         // Re-store a card on Shilmulo Tarot so both are active again, then pick STANDARD_DRAW directly
         CardView tarotStored2 = spawnRemoved(t, t.alice(), BLOOD_DOLL);
@@ -482,5 +484,85 @@ class DrawReplacementPipelineTest {
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, lib2));
         assertThat(t.alice().hand()).hasSize(7);
         assertThat(t.alice().optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0)).isZero();
+    }
+
+    @Test
+    void exceedingMaxHandSizeAfterAnyGameActionAutomaticallyForcesDiscardDownUntilCompliant() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        t.spawnVampire(t.alice(), ANSON, 8);
+        CardView lib1 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
+        CardView lib2 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
+        for (int i = 0; i < 7; i++) {
+            t.spawnHandCard(t.alice(), ENHANCED_SENSES);
+        }
+        t.game().reconcile();
+
+        // Queue 2 direct library draws WITHOUT setting FRAGMENT_DISCARD_PENDING -> hand becomes 9 > 7
+        GameEventHandler.enqueueLibraryDraw(t.game(), t.alice().id(), 2);
+        t.game().handleAllEvents();
+
+        // Engine automatically opens non-cancellable discard-down prompt and repeats until hand size == 7
+        assertThat(lib1.region()).isEqualTo(Region.HAND);
+        assertThat(lib2.region()).isEqualTo(Region.HAND);
+        assertThat(t.alice().hand()).hasSize(9);
+        assertThat(t.game().view().currentGameAction()).isPresent();
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
+                .isEqualTo(StandardGameActions.FRAGMENT_DISCARD);
+        assertThat(t.game().view().currentGameAction().orElseThrow().isCancellableDuringArguments()).isFalse();
+
+        // First discard: 9 -> 8 -> still > 7, so prompt automatically repeats
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, lib1);
+        assertThat(lib1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.alice().hand()).hasSize(8);
+        assertThat(t.game().view().currentGameAction()).isPresent();
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
+                .isEqualTo(StandardGameActions.FRAGMENT_DISCARD);
+
+        // Second discard: 8 -> 7 -> compliant, prompt closes cleanly
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, lib2);
+        assertThat(lib2.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.alice().hand()).hasSize(7);
+        assertThat(t.game().view().currentGameAction()).isEmpty();
+    }
+
+    @Test
+    void delayedReplacementReducesEffectiveHandSizeForExtraDrawsAndHagarStone() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        CardView hagar = t.spawnVampire(t.alice(), "200560", 6); // +1 hand size (7 -> 8); unlocked delays replacements
+        CardView lib1 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
+        CardView lib2 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
+        for (int i = 0; i < 7; i++) {
+            t.spawnHandCard(t.alice(), ENHANCED_SENSES);
+        }
+        CardView master = t.spawnHandCard(t.alice(), BLOOD_DOLL);
+        t.game().reconcile();
+
+        assertThat(t.alice().effectiveHandSize()).isEqualTo(8);
+        assertThat(t.alice().hand()).hasSize(8);
+
+        // Play Blood Doll while Hagar is unlocked -> hand 8 -> 7, effectiveHandSize 8 -> 7 (temporary -1!)
+        t.enterMasterPhase(t.alice(), 1);
+        t.playMaster(t.alice(), master, CardTestHarness.Arg.of(Attributes.TARGET_MINION, hagar));
+        assertThat(t.alice().hand()).hasSize(7);
+        assertThat(t.alice().effectiveHandSize()).isEqualTo(7);
+        assertThat(lib1.region()).isEqualTo(Region.LIBRARY);
+
+        // Extra draw while unreplaced card is pending -> hand becomes 8 > effectiveHandSize(7) -> MUST discard down to 7!
+        GameEventHandler.enqueueLibraryDraw(t.game(), t.alice().id(), 1);
+        t.game().handleAllEvents();
+        assertThat(lib1.region()).isEqualTo(Region.HAND);
+        assertThat(t.alice().hand()).hasSize(8);
+        assertThat(t.game().view().currentGameAction()).isPresent();
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
+                .isEqualTo(StandardGameActions.FRAGMENT_DISCARD);
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, lib1);
+        assertThat(t.alice().hand()).hasSize(7);
+
+        // Locking Hagar removes the temporary -1 -> effectiveHandSize returns to 8 and draws lib2!
+        hagar.set(Attributes.LOCKED, true);
+        t.pushAndHandle(net.vekn.vtes.events.Events.checkGameState());
+        assertThat(t.alice().effectiveHandSize()).isEqualTo(8);
+        assertThat(lib2.region()).isEqualTo(Region.HAND);
+        assertThat(t.alice().hand()).hasSize(8);
     }
 }

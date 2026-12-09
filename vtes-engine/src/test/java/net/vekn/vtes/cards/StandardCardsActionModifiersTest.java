@@ -332,6 +332,7 @@ class StandardCardsActionModifiersTest {
         CardView foreshadowCard = t.spawnHandCard(t.alice(), "100765");
         CardView changelingInfCard = t.spawnHandCard(t.alice(), "100324");
         CardView changelingSupCard = t.spawnHandCard(t.alice(), "100324");
+        t.alice().set(Attributes.HAND_SIZE, 20);
 
         // 1. Conditioning [DOM] (+3 bleed, -1 blood, blocks other limited bleed) + Command of the Beast [DOM] (+1)
         ActionView bleedDom = t.declareBleed(t.alice(), abraham);

@@ -655,7 +655,7 @@ class MasterWave12Test {
         CardView seraph = t3.spawnVampire(t3.alice(), VAMP_SERAPH, 6);
         CardView wt1 = t3.spawnHandCard(t3.alice(), "102155");
         CardView wt2 = t3.spawnHandCard(t3.alice(), "102156");
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 5; i++) {
             t3.spawnHandCard(t3.alice(), "101097");
         }
         for (int i = 0; i < 4; i++) {
@@ -668,6 +668,7 @@ class MasterWave12Test {
         int handBefore3 = t3.alice().hand().size();
         t3.playAction(t3.alice(), "102155:draw3", t3.alice(), wt1);
         assertThat(t3.alice().hand().size()).isGreaterThanOrEqualTo(handBefore3 + 3);
+        t3.discardDownToHandSize(t3.alice(), wt2);
         // Playing a second Watchtower burns the first one
         t3.playAction(t3.alice(), "102156", t3.alice(), wt2);
         assertThat(wt1.region()).isEqualTo(Region.ASH_HEAP);

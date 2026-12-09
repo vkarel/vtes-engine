@@ -82,6 +82,7 @@ class StandardCardsActionsTest {
         CardView scoutingInf = t.spawnHandCard(t.alice(), "101698");
         CardView publicInf = t.spawnHandCard(t.alice(), "101513");
         CardView mediaInf = t.spawnHandCard(t.alice(), "101193");
+        t.alice().set(Attributes.HAND_SIZE, 20);
 
         assertThat(defs.byId("100768").isAssignable(t.game(), aaron)).isFalse();
         assertThat(defs.byId("100768").isAssignable(t.game(), accorri)).isTrue();

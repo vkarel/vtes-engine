@@ -224,10 +224,11 @@ public class PlayerView extends View {
     }
 
     /**
-     * Returns the effective hand-size target for automatic draw-to-hand-size,
-     * reduced by any pending delayed card replacements.
+     * Returns the player's current effective hand size for both drawing up and discarding down,
+     * including passive ready-vampire bonuses and subtracting active temporary hand-size
+     * reductions (delayed card replacements per VEKN rulings and {@code Raptor [ANI]}).
      *
-     * @return effective target hand size ({@code >= 0})
+     * @return current effective hand size ({@code >= 0})
      */
     public int effectiveHandSize() {
         int raptorPenalty = game().view().currentCombat()
@@ -322,7 +323,8 @@ public class PlayerView extends View {
 
     /**
      * Returns the total number of pending delayed card replacements across all
-     * phases.
+     * buckets (phase, action, combat, Hagar Stone, and Nedal). Each unreplaced
+     * card acts as a temporary {@code -1} modifier to {@link #effectiveHandSize()}.
      *
      * @return pending delayed replacement count
      */
@@ -330,7 +332,57 @@ public class PlayerView extends View {
         int phaseCount = parseDelayedReplacements().values().stream().mapToInt(Integer::intValue).sum();
         int actionCount = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
         int combatCount = optionalInteger(Attributes.DELAYED_COMBAT_REPLACEMENTS, 0);
-        return phaseCount + actionCount + combatCount;
+        int hagarCount = optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0);
+        int nedalCount = optionalInteger(net.vekn.vtes.effects.VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0);
+        return phaseCount + actionCount + combatCount + hagarCount + nedalCount;
+    }
+
+    /**
+     * Records one card whose replacement is delayed while {@code Hagar Stone} is unlocked
+     * during this player's turn (acting as a temporary {@code -1} hand-size modifier until
+     * Hagar locks, leaves ready, or the turn ends).
+     *
+     * @param context optional draw context to promote on release
+     */
+    public void addDelayedHagarReplacement(DrawContext context) {
+        int current = optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0);
+        set(Attributes.DELAYED_HAGAR_REPLACEMENTS, current + 1);
+        if (context != null) {
+            addDelayedDrawContext("HAGAR", context);
+        }
+    }
+
+    /**
+     * Removes one pending Hagar Stone delayed replacement (e.g. when cancelling argument gathering).
+     *
+     * @param sourceCardId optional card entity UUID whose delayed context should be removed
+     */
+    public void removeDelayedHagarReplacement(UUID sourceCardId) {
+        int current = optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0);
+        if (current <= 1) {
+            set(Attributes.DELAYED_HAGAR_REPLACEMENTS, (String) null);
+        } else {
+            set(Attributes.DELAYED_HAGAR_REPLACEMENTS, current - 1);
+        }
+        if (sourceCardId != null) {
+            removeDelayedDrawContext("HAGAR", sourceCardId);
+        }
+    }
+
+    /**
+     * Releases and clears any card replacements delayed by {@code Hagar Stone},
+     * promoting any associated delayed {@link DrawContext} entries into the pending draw queue.
+     *
+     * @return number of delayed Hagar Stone replacements released
+     */
+    public int releaseDelayedHagarReplacements() {
+        int current = optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0);
+        if (current <= 0) {
+            return 0;
+        }
+        set(Attributes.DELAYED_HAGAR_REPLACEMENTS, (String) null);
+        promoteDelayedDrawContexts("HAGAR");
+        return current;
     }
 
     /**

@@ -280,6 +280,7 @@ class VampireWave8CTest {
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(t.alice().hand()).hasSize(handBefore + 2);
+        t.discardDownToHandSize(t.alice());
 
         // Lydia: cannot use Celerity cards (even if given Celerity), can burn 1 blood for +1 stealth
         lydia.set(Disciplines.CELERITY, "SUPERIOR");

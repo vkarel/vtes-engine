@@ -54,7 +54,7 @@ class VampireWave12DTest {
         PlayerView alice = t.alice();
         PlayerView bob = t.bob();
 
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 6; i++) {
             t.spawnHandCard(alice, CARD_BLOOD_DOLL);
             t.spawnHandCard(bob, CARD_BLOOD_DOLL);
         }
@@ -195,7 +195,7 @@ class VampireWave12DTest {
         PlayerView alice = t.alice();
         PlayerView bob = t.bob();
 
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 6; i++) {
             t.spawnHandCard(alice, CARD_BLOOD_DOLL);
             t.spawnHandCard(bob, CARD_BLOOD_DOLL);
         }
@@ -291,6 +291,7 @@ class VampireWave12DTest {
         assertThat(saschaAdv.optionalInteger(VampireWave12DFactories.SASCHA_ADV_DRAW_COUNT, 0)).isEqualTo(1);
         t.playAction(alice, "201245:draw_after_master", alice, saschaAdv);
         assertThat(aliceLibDraw.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
+        t.discardDownToHandSize(alice, aliceLibDraw);
 
         assertThat(CardRequirements.hasTitle(Title.CARDINAL).test(t.game(), saschaAdv)).isFalse();
         saschaAdv.set(Attributes.MERGED, true);

@@ -13,6 +13,8 @@ Follow this runbook whenever analyzing or implementing a batch of VTES cards so
 card lookup, engine wiring, and integration testing stay fast, consistent, and
 free of boilerplate.
 
+> **Required Rules & Audit Reference:** Always consult [docs/card-effect-semantics-and-audit.md](../../../docs/card-effect-semantics-and-audit.md) for the authoritative VTES-to-engine interpretation rules (optional vs. automatic triggers, stealth/intercept gating, draw replacement pipeline, city titles/contesting, card trait attributes, timing windows) and the 8-point card audit checklist & status tracker.
+
 ## 1. Fast Batch Workflow
 
 1. **Inspect remaining cards in a deck/set** (instant, offline via `.cache/vtes.json`):
@@ -224,7 +226,7 @@ Every player-visible game action must produce a serialized `EntityType.ACTION_LO
   - Standalone `USE` abilities played outside an active Master/Action/Combat/Referendum (e.g., unlock-phase Hunting Grounds, mandatory unlock-phase actions such as *Anarch Revolt* / *Army of Rats* / *Spectral Servitor*, influence transfers, discard/edge actions).
   - Standalone lifecycle triggers outside an active action (e.g., *Fame* torpor entry, *Tension in the Ranks*, *Cursed Abattoir*).
 - **Dependent / Child entries (must set `Attributes.PARENT` to the master/enclosing log entry ID):**
-  - **Cancel-window plays** (e.g., *Direct Intervention*, *Sudden Reversal*, *Wash*, *Delaying Tactics*, *Meditative Grove* cancel) → nested under the cancelled/target `GameActionView`'s `ACTION_LOG_ID`.
+  - **Cancel-window plays** (e.g., *Direct Intervention*, *Sudden Reversal*, *Wash*, *Meditative Grove* cancel) → nested under the cancelled/target `GameActionView`'s `ACTION_LOG_ID`.
   - **Follow-up decision prompts** (`openFollowUpPrompt(...)`, referendum terms, secret choice reveals, alternate cost payments) → nested under the originating Master/Action/Combat/Trigger's `ACTION_LOG_ID`. Never bypass `recordActionLog` when registering follow-up `GameAction` entities.
   - **Action modifiers, reactions, block statuses, and in-action abilities** (e.g., *Conditioning*, *Spirit's Touch*, *Screamer*, block declared/ceased/succeeded/failed) → nested under `CURRENT_ACTION_LOG_ID`.
   - **Referendum sub-events** (votes cast, Priscus ballots, Edge burned, referendum passed/failed tally) → nested under the calling political action's `CURRENT_ACTION_LOG_ID`.

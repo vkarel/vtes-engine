@@ -179,6 +179,7 @@ class VampireWave12CTest {
         t.playAction(alice, "201413:search_tajdid", alice, urShulgi,
                 CardTestHarness.Arg.of(VampireWave12CFactories.SEARCH_LIBRARY_CARD, tajdid));
         assertThat(tajdid.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
+        t.discardDownToHandSize(alice, tajdid);
 
         // Minion phase actions
         t.enterMinionPhase(alice);

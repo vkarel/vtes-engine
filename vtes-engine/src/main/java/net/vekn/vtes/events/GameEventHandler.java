@@ -315,14 +315,9 @@ public class GameEventHandler {
                 activeCtx = DrawContext.directLibraryDraw();
                 player.setActiveDrawContext(activeCtx);
             } else {
-                if (player.hand().size() >= net.vekn.vtes.effects.VampireSpecialRules
-                        .effectiveReplacementHandSize(game, player)) {
+                if (player.hand().size() >= player.effectiveHandSize()) {
                     player.clearNonDirectDrawContexts();
                     player.clearDeclinedDrawReplacements();
-                    context.leave();
-                    return;
-                }
-                if (net.vekn.vtes.effects.VampireSpecialRules.shouldDelayCardReplacement(game, player.id())) {
                     context.leave();
                     return;
                 }
@@ -994,29 +989,57 @@ public class GameEventHandler {
     }
 
     private static void maybeOpenPendingDiscardDown(Game game) {
-        if (game.view().currentGameAction().isPresent()) {
+        if (game.view().currentGameAction().isPresent()
+                || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
             return;
         }
-        game.views()
-                .filter(PlayerView.class::isInstance)
-                .map(PlayerView.class::cast)
-                .filter(p -> p.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false))
-                .filter(p -> p.pendingDirectDraws() == 0
-                        && p.activeDrawContext().isEmpty()
-                        && p.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) == 0)
-                .findFirst()
-                .ifPresent(p -> {
-                    if (p.hand().size() <= p.handSize()) {
-                        p.set(Attributes.FRAGMENT_DISCARD_PENDING, (String) null);
-                    } else {
-                        game.view().newGameAction(ChooseGameAction.builder()
-                                .gameId(game.id())
-                                .playerId(p.id())
-                                .actionId(net.vekn.vtes.effects.StandardGameActions.FRAGMENT_DISCARD)
-                                .subjectId(p.id())
-                                .build());
-                    }
-                });
+        if (game.gameActionDefinitions() == null
+                || game.gameActionDefinitions().findById(StandardGameActions.FRAGMENT_DISCARD).isEmpty()) {
+            return;
+        }
+        List<PlayerView> gamePlayers = game.view().players();
+        List<PlayerView> allPlayers = (gamePlayers != null && !gamePlayers.isEmpty())
+                ? gamePlayers
+                : game.views()
+                        .filter(PlayerView.class::isInstance)
+                        .map(PlayerView.class::cast)
+                        .toList();
+        for (PlayerView p : allPlayers) {
+            if (p.isOusted()) {
+                continue;
+            }
+            boolean aisataReturnPending = game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> p.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "200028".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .anyMatch(v -> v.optionalBoolean(
+                            net.vekn.vtes.effects.VampireWave9AFactories.AISATA_RETURN_PENDING, false));
+            if (p.pendingDirectDraws() > 0
+                    || p.activeDrawContext().isPresent()
+                    || p.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) > 0
+                    || aisataReturnPending) {
+                continue;
+            }
+            boolean hasHandLimit = p.optionalInteger(Attributes.HAND_SIZE).isPresent()
+                    || p.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false);
+            if (!hasHandLimit) {
+                continue;
+            }
+            if (p.hand().size() <= p.effectiveHandSize()) {
+                if (p.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false)) {
+                    p.set(Attributes.FRAGMENT_DISCARD_PENDING, (String) null);
+                }
+                continue;
+            }
+            game.view().newGameAction(ChooseGameAction.builder()
+                    .gameId(game.id())
+                    .playerId(p.id())
+                    .actionId(StandardGameActions.FRAGMENT_DISCARD)
+                    .subjectId(p.id())
+                    .build());
+            return;
+        }
     }
 
     private static boolean needsDrawProcessing(PlayerView player) {
@@ -1753,6 +1776,7 @@ public class GameEventHandler {
             StandardGameActions.maybePromptIlonkaBleedResponse(game, ilonkaVictimId, ilonkaActorPlayerId);
         }
         releaseDelayedActionReplacements(game);
+        maybeOpenPendingDiscardDown(game);
         enqueueCheckGameState(game);
         context.leave();
     }
@@ -1799,6 +1823,7 @@ public class GameEventHandler {
             net.vekn.vtes.effects.VampireSpecialRules.onReferendumFailedOrCancelled(game, referendum);
             game.view().appendActionLogDetail(referendum.resolveLogTargetId(), "Referendum cancelled");
             referendum.finishCancelledAndCleanup();
+            maybeOpenPendingDiscardDown(game);
             enqueueCheckGameState(game);
             context.leave();
             return;
@@ -2290,6 +2315,7 @@ public class GameEventHandler {
         StandardGameActions.launchQueuedCombatIfPresent(game);
         releaseDelayedActionReplacements(game);
         startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId);
+        maybeOpenPendingDiscardDown(game);
         enqueueCheckGameState(game);
         context.leave();
     }

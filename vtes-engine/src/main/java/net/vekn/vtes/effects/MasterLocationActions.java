@@ -2350,12 +2350,14 @@ public final class MasterLocationActions {
 
     static GameActionDefinition fragmentDiscardDown() {
         return GameActionDefinitionBuilder.create(FRAGMENT_DISCARD)
-                .name("Fragment of the Book of Nod: Discard Down to Hand Size")
+                .name("Discard Down to Hand Size")
                 .use()
+                .allowOutOfTurn()
                 .assignable(isPlayer())
                 .usable((game, subject) -> subject instanceof PlayerView player
-                        && player.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false)
-                        && player.hand().size() > player.handSize())
+                        && (player.optionalInteger(Attributes.HAND_SIZE).isPresent()
+                                || player.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false))
+                        && player.hand().size() > player.effectiveHandSize())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.HAND)
@@ -2379,7 +2381,7 @@ public final class MasterLocationActions {
                         remaining.get(i).set(Attributes.INDEX, i);
                     }
                     player.reconcile();
-                    if (player.hand().size() <= player.handSize()) {
+                    if (player.hand().size() <= player.effectiveHandSize()) {
                         player.set(Attributes.FRAGMENT_DISCARD_PENDING, (String) null);
                     }
                 })

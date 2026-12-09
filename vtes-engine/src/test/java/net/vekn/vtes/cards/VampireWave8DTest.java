@@ -111,6 +111,7 @@ class VampireWave8DTest {
         t.startCombatAtStep(mikael, defender, CombatStep.CHOOSE_STRIKES, t.alice());
         t.playAction(t.alice(), "200988:search_aim", t.alice(), mikael);
         assertThat(aim.region()).isEqualTo(Region.HAND);
+        t.discardDownToHandSize(t.alice(), aim);
         t.resolveHandStrikeCombat();
 
         // Nitidas: lock (even in torpor) for +1 hand size until EOT (8 -> 9, restored after discard phase)

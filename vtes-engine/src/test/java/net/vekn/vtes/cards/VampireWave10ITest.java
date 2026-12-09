@@ -194,12 +194,9 @@ class VampireWave10ITest {
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceSideslip1));
         assertThat(marthe.blood()).isEqualTo(martheBloodBefore - 1);
         assertThat(aliceSideslip1.region()).isEqualTo(Region.HAND);
+        t.discardDownToHandSize(t.alice(), aliceSideslip1, aliceAncilla);
 
         // Michael Luther (200982): draw 1 & discard down when entering combat + lock in referendum to force Camarilla vampire's votes
-        while (t.alice().hand().size() > 7) {
-            t.alice().hand().getLast().moveTo(Region.ASH_HEAP);
-            t.alice().reconcile();
-        }
         t.spawnLibraryCard(t.alice(), CARD_BLOOD_DOLL);
         int libBeforeMichael = t.alice().library().size();
         CombatView michaelCombat = t.startCombatAtStep(michael, bobSabbat, CombatStep.BEFORE_RANGE, t.alice());
@@ -346,6 +343,7 @@ class VampireWave10ITest {
         int handBeforeExtra = t.alice().hand().size();
         t.playAction(t.alice(), "201492:mel_extra_draw", t.alice(), yseult);
         assertThat(t.alice().hand().size()).isEqualTo(handBeforeExtra + 1);
+        t.discardDownToHandSize(t.alice(), aliceAncilla1, aliceAncilla2);
         assertThat(isProvidedUsable(t, yseult, "201492:mel_extra_draw", t.alice())).isFalse();
         t.resolveCurrentActionUnblocked();
 

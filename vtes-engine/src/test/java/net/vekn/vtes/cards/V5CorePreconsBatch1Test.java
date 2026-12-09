@@ -203,6 +203,7 @@ class V5CorePreconsBatch1Test {
         assertThat(magnum.region()).isEqualTo(Region.IN_PLAY);
         assertThat(magnum.attachedToId()).contains(rosalina.id());
 
+        t.alice().set(Attributes.HAND_SIZE, "7");
         CardView larissa = spawnMinion(t, t.alice(), "201553", Region.READY, 6);
         CardView pret = spawnLibraryCard(t, t.alice(), "101483", Region.HAND, 1);
         CardView torn = spawnLibraryCard(t, t.alice(), "101993", Region.HAND, 2);

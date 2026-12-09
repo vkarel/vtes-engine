@@ -73,6 +73,7 @@ class VampireWave9BTest {
         t.resolveCurrentActionUnblocked();
         assertThat(t.alice().pool()).isEqualTo(alicePoolBefore - 1);
         assertThat(libLoc.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
+        t.discardDownToHandSize(t.alice(), libLoc);
 
         // Darius Shirazi: steals non-electronic, non-vehicle, non-weapon equipment (Flak Jacket)
         t.playAction(t.alice(), "201640:steal_equipment", darius, darius,

@@ -205,7 +205,7 @@ class ActionWave16Test {
         assertThat(aidan.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
 
         // 8. Cull the Herd (100479): discard allies/retainers from opponent's hand -> gain blood
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 5; i++) {
             t.spawnHandCard(t.bob(), BLOOD_DOLL);
         }
         CardView bobHandRet = t.spawnHandCard(t.bob(), RAVEN_SPY);
@@ -524,6 +524,7 @@ class ActionWave16Test {
         t.resolveCurrentActionUnblocked();
         assertThat(lib1.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         assertThat(lib2.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
+        t.discardDownToHandSize(t.alice(), lib1, lib2);
 
         // 6. Shadow of the Beast (101740) [PRO]: attach
         CardView sotb = t.spawnHandCard(t.alice(), SHADOW_BEAST);

@@ -324,6 +324,8 @@ class StandardCardsCombatIntegrationTest {
         assertThat(aliceActor.blood()).isEqualTo(5);
 
         // Unlock Alice's vampire and enter combat with Bob's defender -> Murder of Crows auto-attaches
+        t.alice().set(Attributes.HAND_SIZE, 10);
+        t.bob().set(Attributes.HAND_SIZE, 10);
         aliceActor.set(Attributes.LOCKED, false);
         CardView rushCard = t.spawnHandCard(t.alice(), "100266");
         CardView blurCard = t.spawnHandCard(t.alice(), "100227");

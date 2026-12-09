@@ -102,6 +102,7 @@ class StandardCardsReactionsTest {
         CardView watchCmdCard = t.spawnHandCard(t.bob(), "102154");
         CardView telMisInfCard = t.spawnHandCard(t.bob(), "101949");
         CardView myEnemyInfCard = t.spawnHandCard(t.bob(), "101259");
+        t.bob().set(Attributes.HAND_SIZE, 20);
 
         // 1. Enhanced Senses (100644 / 100644_2), Rooftop Shadow [cel], Venetian Conference invalid vs Independent
         ActionView bleedAabbt = startBleed(t, aabbt, t.bob().id());

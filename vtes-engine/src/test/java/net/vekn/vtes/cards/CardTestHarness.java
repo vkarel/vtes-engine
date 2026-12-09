@@ -1631,6 +1631,39 @@ public final class CardTestHarness {
     }
 
     /**
+     * Resolves any currently open mandatory discard-down-to-hand-size
+     * ({@link StandardGameActions#FRAGMENT_DISCARD}) prompts for {@code player},
+     * avoiding discarding any card in {@code keep} when other hand cards exist.
+     *
+     * @param player Methuselah discarding down to hand size
+     * @param keep   optional hand cards to preserve while discarding others
+     * @return this harness
+     */
+    public CardTestHarness discardDownToHandSize(PlayerView player, CardView... keep) {
+        java.util.Set<UUID> keepIds = new java.util.HashSet<>();
+        if (keep != null) {
+            for (CardView cv : keep) {
+                if (cv != null) {
+                    keepIds.add(cv.id());
+                }
+            }
+        }
+        int guard = 0;
+        while (game.view().currentGameAction().isPresent()
+                && StandardGameActions.FRAGMENT_DISCARD.equals(
+                        game.view().currentGameAction().orElseThrow().definition().id())
+                && player.id().equals(game.view().currentGameAction().orElseThrow().controllerId())
+                && guard++ < IMPULSE_GUARD) {
+            CardView toDiscard = player.hand().stream()
+                    .filter(c -> !keepIds.contains(c.id()))
+                    .findFirst()
+                    .orElseGet(() -> player.hand().getLast());
+            provideArg(player, Attributes.TARGET_CARD, toDiscard);
+        }
+        return this;
+    }
+
+    /**
      * Passes remaining combat impulses through {@link CombatStep#END_OF_ROUND} and
      * {@link CombatStep#END_OF_COMBAT} until combat closes.
      *

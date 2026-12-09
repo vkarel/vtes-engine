@@ -88,6 +88,7 @@ class VampireWave11ETest {
         t.playAction(t.alice(), "200648:unlock_search_equipment", t.alice(), ivan,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceLibEquip));
         assertThat(aliceLibEquip.region()).isEqualTo(Region.HAND);
+        t.discardDownToHandSize(t.alice(), aliceLibEquip, aliceHandEquip);
 
         // Ivan Krenyenko (ADV) (200649): equipment costs 2 fewer blood or pool; [MERGED] +1 strength
         ivan.burn(Region.ASH_HEAP);

@@ -305,7 +305,7 @@ class FirstBloodVampiresBatch2BTest {
                 Table t = createTable();
                 t.game().view().setPhase(Phase.MASTER);
                 t.game().view().setWindow(GameWindow.MASTER_PHASE);
-                t.alice().set(Attributes.HAND_SIZE, "0");
+                t.alice().set(Attributes.HAND_SIZE, "2");
 
                 MinionView victor = addVampire(t, t.alice(), "201438", 6, Region.READY);
                 MinionView golcondaTarget = addVampire(t, t.bob(), "201438", 8, Region.READY);
@@ -357,6 +357,7 @@ class FirstBloodVampiresBatch2BTest {
                                 .anyMatch(a -> "201438:recycle_golconda".equals(a.id()));
 
                 // Alice uses Victor's ability -> Golconda moves to library
+                t.alice().set(Attributes.HAND_SIZE, "0");
                 send(t, t.alice(), ChooseGameAction.builder()
                                 .gameId(t.game().id()).playerId(t.alice().id())
                                 .subjectId(t.alice().id()).providerId(victor.id())

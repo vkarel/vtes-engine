@@ -397,7 +397,7 @@ class EquipmentActionWave14Test {
         assertThat(bobMalk.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
 
         // 6. Distraction (100560) [cel] draw 5 + [CEL] lock prey minion
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 6; i++) {
             t.spawnHandCard(t.alice(), BLOOD_DOLL);
         }
         for (int i = 0; i < 6; i++) {
@@ -408,6 +408,8 @@ class EquipmentActionWave14Test {
         t.playCardAction(t.alice(), dist1, 0, akram);
         t.resolveCurrentActionUnblocked();
         assertThat(t.alice().hand().size()).isGreaterThanOrEqualTo(handBefore + 4);
+        t.discardDownToHandSize(t.alice());
+        assertThat(t.alice().hand()).hasSize(7);
         akram.set(Attributes.LOCKED, false);
         bobBig.set(Attributes.LOCKED, false);
         CardView dist2 = t.spawnHandCard(t.alice(), DISTRACTION);

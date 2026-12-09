@@ -560,8 +560,13 @@ final class VampireLifecycleRules {
                 .toList()
                 .forEach(hagar -> {
                     hagar.set(VampireWave9FFactories.HAGAR_DELAYED_DRAW, (String) null);
-                    hagar.optionalId(Attributes.CONTROLLER)
-                            .ifPresent(ctrlId -> GameEventHandler.enqueueDrawToHandSize(game, ctrlId));
+                    hagar.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> {
+                        PlayerView ctrl = game.view().player(ctrlId);
+                        if (ctrl != null) {
+                            ctrl.releaseDelayedHagarReplacements();
+                        }
+                        GameEventHandler.enqueueDrawToHandSize(game, ctrlId);
+                    });
                 });
         // Julius (200737): if Julius goes into torpor, burn him
         game.views()
@@ -612,34 +617,17 @@ final class VampireLifecycleRules {
     }
 
     /**
-     * Tests whether card replacement for {@code playerId} is currently delayed by an unlocked
-     * {@code Hagar Stone} ({@code 200560}) during their turn, marking Hagar so replacement occurs
-     * when he locks or the turn ends.
+     * Retained for compatibility; {@code Hagar Stone} ({@code 200560}) now applies a temporary
+     * {@code -1} hand-size reduction per played card via
+     * {@link PlayerView#addDelayedHagarReplacement(DrawContext)} so additional draws still obey
+     * effective hand size per VEKN rulings.
      *
      * @param game     current game instance
      * @param playerId Methuselah attempting to replace cards
-     * @return {@code true} if replacement should be skipped until Hagar locks or turn ends
+     * @return always {@code false}
      */
     static boolean shouldDelayCardReplacement(Game game, UUID playerId) {
-        if (game == null || playerId == null) {
-            return false;
-        }
-        UUID activePlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
-        if (!playerId.equals(activePlayerId) || game.view().phase() == Phase.DISCARD) {
-            return false;
-        }
-        List<View> unlockedHagars = game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
-                .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> "200560".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .toList();
-        if (unlockedHagars.isEmpty()) {
-            return false;
-        }
-        unlockedHagars.forEach(h -> h.set(VampireWave9FFactories.HAGAR_DELAYED_DRAW, true));
-        return true;
+        return false;
     }
 
     /**
@@ -658,7 +646,9 @@ final class VampireLifecycleRules {
                 .filter(v -> endingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> v.optionalBoolean(VampireWave9FFactories.HAGAR_DELAYED_DRAW, false))
                 .toList();
-        if (!pendingHagars.isEmpty()) {
+        PlayerView endingPlayer = game.view().player(endingPlayerId);
+        int released = endingPlayer != null ? endingPlayer.releaseDelayedHagarReplacements() : 0;
+        if (!pendingHagars.isEmpty() || released > 0) {
             pendingHagars.forEach(h -> h.set(VampireWave9FFactories.HAGAR_DELAYED_DRAW, (String) null));
             GameEventHandler.enqueueDrawToHandSize(game, endingPlayerId);
         }
@@ -689,9 +679,9 @@ final class VampireLifecycleRules {
     }
 
     /**
-     * Computes the effective replacement draw cap for {@code player}, accounting for
-     * {@code Nedal, The Careless} ({@code 201040}) delaying combat-card replacement until
-     * controller's next unlock phase.
+     * Computes the effective replacement draw cap for {@code player}, delegating to the unified
+     * {@link PlayerView#effectiveHandSize()} (which includes {@code Nedal, The Careless} and
+     * {@code Hagar Stone} temporary hand-size reductions).
      *
      * @param game   current game instance
      * @param player Methuselah drawing to hand size
@@ -701,9 +691,7 @@ final class VampireLifecycleRules {
         if (player == null) {
             return 0;
         }
-        int base = player.effectiveHandSize();
-        int delayed = player.optionalInteger(VampireWave10IFactories.NEDAL_DELAYED_DRAWS, 0);
-        return Math.max(0, base - Math.max(0, delayed));
+        return player.effectiveHandSize();
     }
 
     /**

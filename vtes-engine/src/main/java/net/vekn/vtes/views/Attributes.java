@@ -953,4 +953,8 @@ public interface Attributes {
     String INFERNAL_PURSUIT_PLAYERS = "infernalPursuitPlayers";
     /** Boolean flag on a permanent or vampire ({@code Learjet}, {@code Count Vladimir Rustovitch}, {@code Duality}) enabling an optional post-replace extra draw (with discard down afterward). */
     String EXTRA_DRAW_AFTER_REPLACE_READY = "extraDrawAfterReplaceReady";
+    /** Attribute key on {@code PlayerView} storing card replacements delayed while {@code Hagar Stone} is unlocked during controller's turn. */
+    String DELAYED_HAGAR_REPLACEMENTS = "delayedHagarReplacements";
+    /** Boolean flag on {@code GameActionView} tracking whether a Hagar Stone delayed replacement was added on init. */
+    String DELAYED_HAGAR_REPLACEMENT_ADDED = "delayedHagarReplacementAdded";
 }
