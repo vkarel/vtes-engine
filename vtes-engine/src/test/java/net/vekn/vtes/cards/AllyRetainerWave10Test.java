@@ -198,6 +198,7 @@ class AllyRetainerWave10Test {
         {
             CardTestHarness t = CardTestHarness.twoPlayer();
             CardView a = t.spawnVampire(t.alice(), VAMP_THA, 5);
+            a.set(Attributes.STEALTH, 1);
             CardView b = t.spawnVampire(t.bob(), VAMP_THA, 5);
             CardView cm = t.attachInPlayCard(t.bob(), b, "100428");
             t.game().reconcile();
@@ -284,11 +285,12 @@ class AllyRetainerWave10Test {
 
             t.enterMinionPhase(t.alice());
             ActionView act = t.declareBleed(t.alice(), a);
+            t.passActionImpulseTo(t.bob());
+            t.declareBlock(t.bob(), b);
+            t.passActionImpulseTo(t.alice());
             t.playAction(t.alice(), "101148:stealth", a, mal);
             assertThat(act.stealth()).isEqualTo(1);
             assertThat(mal.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-            t.passActionImpulseTo(t.bob());
-            t.declareBlock(t.bob(), b);
             t.passAllActionImpulse();
             assertThat(mal.region()).isEqualTo(Region.ASH_HEAP);
         }
@@ -328,11 +330,15 @@ class AllyRetainerWave10Test {
             for (int i = 0; i < 7; i++) {
                 t.spawnHandCard(t.alice(), "100318");
             }
+            CardView blocker = t.spawnVampire(t.bob(), VAMP_THA, 5);
             t.game().reconcile();
 
             assertThat(a.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
             t.enterMinionPhase(t.alice());
             ActionView act = t.declareBleed(t.alice(), a);
+            t.passActionImpulseTo(t.bob());
+            t.declareBlock(t.bob(), blocker);
+            t.passActionImpulseTo(t.alice());
             t.playAction(t.alice(), "101750:stealth", a, sh);
             assertThat(act.stealth()).isEqualTo(1);
             assertThat(sh.region()).isEqualTo(Region.LIBRARY);
@@ -542,6 +548,7 @@ class AllyRetainerWave10Test {
             t.game().reconcile();
 
             t.enterMinionPhase(t.alice());
+            a.set(Attributes.STEALTH, 1);
             ActionView act = t.declareBleed(t.alice(), a);
             t.passActionImpulseTo(t.bob());
             t.declareBlock(t.bob(), ally);
@@ -676,10 +683,14 @@ class AllyRetainerWave10Test {
             CardView a = t.spawnVampire(t.alice(), VAMP_THA, 5);
             a.set(Attributes.CLAN, "Ravnos");
             CardView ally = t.spawnAlly(t.alice(), "101650", 2);
+            CardView blocker = t.spawnVampire(t.bob(), VAMP_THA, 5);
             t.game().reconcile();
 
             t.enterMinionPhase(t.alice());
             ActionView act = t.declareBleed(t.alice(), a);
+            t.passActionImpulseTo(t.bob());
+            t.declareBlock(t.bob(), blocker);
+            t.passActionImpulseTo(t.alice());
             t.playAction(t.alice(), "101650:stealth", a, ally);
             assertThat(ally.optionalBoolean(Attributes.LOCKED, false)).isTrue();
             assertThat(act.stealth()).isEqualTo(1);

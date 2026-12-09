@@ -796,6 +796,7 @@ public final class ModifierReactionWave11Factories {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
+                                .evenIfNotNeeded()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Stealth Ritus")
                                 .onAttach((game, action, eff) -> eff.optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView)
@@ -1512,6 +1513,7 @@ public final class ModifierReactionWave11Factories {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Read the Winds")
+                                .evenIfNotNeeded()
                                 .requiresBlock()
                                 .onAttach((game, action, eff) -> eff.subject()
                                         .ifPresent(s -> s.set(Attributes.LOCKED, false))))
@@ -1549,13 +1551,19 @@ public final class ModifierReactionWave11Factories {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Speak with Spirits")
+                                .evenIfNotNeeded()
                                 .requiresBlock()
                                 .onAttach((game, action, eff) -> eff.subject().ifPresent(s -> {
                                     StandardGameActions.payBlood(s, 1);
                                     s.set(Attributes.LOCKED, false);
                                 })))
                         .assignable(vampireWithSuperior("spi"))
-                        .usable(allOf(canPayBlood(1), StandardGameActions::canMinionAttemptUnlockBlock)));
+                        .usable(allOf(
+                                canPayBlood(1),
+                                StandardGameActions::canMinionAttemptUnlockBlock,
+                                (game, subject) -> subject != null && game.view().currentAction()
+                                        .map(a -> a.stealth() > subject.integerValue(Attributes.INTERCEPT, 0).value())
+                                        .orElse(false))));
     }
 
     /**

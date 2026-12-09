@@ -216,12 +216,6 @@ final class VampireReferendumRules {
                 && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             bonus += 1;
         }
-        // Lucita (ADV) (200875): [MERGED] Archbishop of Aragon (2 votes)
-        if ("200875".equals(cardId)
-                && minion.optionalBoolean(Attributes.MERGED, false)
-                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
-            bonus += Title.ARCHBISHOP.votes();
-        }
         // Tegyrius, Vizier (ADV) (201353): [MERGED] Banu Haqim Justicar (3 votes)
         if ("201353".equals(cardId)
                 && minion.optionalBoolean(Attributes.MERGED, false)

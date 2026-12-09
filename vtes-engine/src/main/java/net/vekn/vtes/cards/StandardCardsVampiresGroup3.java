@@ -120,6 +120,8 @@ final class StandardCardsVampiresGroup3 {
                 .advanced()
                 .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
                         Title.ARCHBISHOP, "Alfred Benezri (MERGED: Archbishop of Montreal)"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect(
+                        "Montreal", "Alfred Benezri (MERGED: Archbishop of Montreal)"))
                 .providedGameAction(VampireWave10AFactories.alfredAdvEndSabbatCombat())
                 .providedGameAction(VampireWave10AFactories.alfredAdvMergedPollingVote()));
 
@@ -428,7 +430,9 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("dom for pro PRE")
                 .advanced()
                 .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
-                        Title.BARON, "Boss Callihan (MERGED: Baron of New York)")));
+                        Title.BARON, "Boss Callihan (MERGED: Baron of New York)"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect(
+                        "New York", "Boss Callihan (MERGED: Baron of New York)")));
 
         // Boss Callihan (200212): cannot rescue other vampires from torpor via VampireSpecialRules
         add(cards, CardBuilder.create("200212")
@@ -604,6 +608,8 @@ final class StandardCardsVampiresGroup3 {
                 .advanced()
                 .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
                         Title.BARON, "Danielle Diron (MERGED: Baron of Berlin)"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect(
+                        "Berlin", "Danielle Diron (MERGED: Baron of Berlin)"))
                 .providedGameAction(VampireWave10AFactories.danielleAdvPollingVote()));
 
         // Danielle Diron (200316): 1 vote (titled); unlock phase at 0 blood -> +2 blood via VampireSpecialRules
@@ -716,6 +722,8 @@ final class StandardCardsVampiresGroup3 {
                 .advanced()
                 .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
                         Title.ARCHBISHOP, "Dr. Julius Sutphen (MERGED: Archbishop of Atlanta)"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect(
+                        "Atlanta", "Dr. Julius Sutphen (MERGED: Archbishop of Atlanta)"))
                 .attributeEffect(VampireWave10BFactories.juliusAdvMergedCamarillaStrength())
                 .providedGameAction(VampireWave10BFactories.juliusAdvBurnBloodForStealth()));
 
@@ -1469,6 +1477,8 @@ final class StandardCardsVampiresGroup3 {
                 .advanced()
                 .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
                         Title.BARON, "Jeremy MacNeil (MERGED: Baron of Los Angeles)"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect(
+                        "Los Angeles", "Jeremy MacNeil (MERGED: Baron of Los Angeles)"))
                 .gameAction(VampireWave10CFactories.jeremyMacNeilEnterCombat()));
 
         add(cards, CardBuilder.create("200693")
@@ -1915,7 +1925,9 @@ final class StandardCardsVampiresGroup3 {
                 .disciplines("for pre AUS")
                 .advanced()
                 .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
-                        Title.BARON, "Maldavis (MERGED: Baron of Chicago)")));
+                        Title.BARON, "Maldavis (MERGED: Baron of Chicago)"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect(
+                        "Chicago", "Maldavis (MERGED: Baron of Chicago)")));
 
         // Maldavis (200903): any ready primogen may burn 1 blood from Maldavis (+1 stealth D); -1 bleed vs ready primogen
         add(cards, CardBuilder.create("200903")

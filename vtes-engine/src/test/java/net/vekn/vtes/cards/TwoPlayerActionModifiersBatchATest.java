@@ -427,8 +427,17 @@ class TwoPlayerActionModifiersBatchATest {
         TwoPlayerFixture f = createFixture("201736", "201711"); // Agnieszka (Cathari, PRE)
         View sub = createCard(f.game(), f.alice(), "102341", Region.HAND);
         startBleed(f);
+        // Before any block attempt, only +1 bleed (limited) is usable (stealth options require stealth need)
+        assertThat(usableDefinitions(f.game(), sub, f.aliceVamp())).hasSize(1);
+        passActionDeclarationImpulse(f.game(), f.alice(), f.bob());
+        f.game().input().receive(f.bobExtId(), DeclareBlock.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobVamp().id()).build());
+        drain(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drain(f.game());
         List<GameActionDefinition> defs = usableDefinitions(f.game(), sub, f.aliceVamp());
-        // 3 options during bleed: +1 stealth, +1 bleed (limited), +1 stealth & +1 bleed (limited)
+        // All 3 options usable during BLOCK_ATTEMPT: +1 stealth, +1 bleed (limited), +1 stealth & +1 bleed (limited)
         assertThat(defs).hasSize(3);
         playModifier(f, sub, defs.get(2));
         ActionView action = f.game().view().currentAction().orElseThrow();

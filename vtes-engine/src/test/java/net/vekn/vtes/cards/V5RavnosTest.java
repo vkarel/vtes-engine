@@ -61,7 +61,8 @@ class V5RavnosTest {
         assertThat(hound2.isInPlay()).isTrue();
         assertThat(ravnosSup.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
-        // When Carol bleeds Alice and ravnosInf attempts to block, locking hound1 gives +1 intercept
+        // When Carol bleeds Alice at +1 stealth and ravnosInf attempts to block, locking hound1 gives +1 intercept
+        opp.set(Attributes.STEALTH, 1);
         t.enterMinionPhase(t.carol());
         ActionView bleedAction = t.declareBleed(t.carol(), opp);
         t.passActionImpulse(t.carol()).declareBlock(t.alice(), ravnosInf);

@@ -257,7 +257,9 @@ public final class VampireWave10FFactories {
                     }
                     ActionView action = game.view().currentAction().orElse(null);
                     if (action == null
-                            || !action.blockingMinionId().map(provider.id()::equals).orElse(false)) {
+                            || action.state() != ActionState.BLOCK_ATTEMPT
+                            || !action.blockingMinionId().map(provider.id()::equals).orElse(false)
+                            || action.stealth() <= action.intercept()) {
                         return false;
                     }
                     View actor = action.actingMinion().orElse(null);
@@ -634,8 +636,9 @@ public final class VampireWave10FFactories {
                     }
                     ActionView action = game.view().currentAction().orElse(null);
                     if (action == null
-                            || action.state() == ActionState.RESOLVING
-                            || action.state() == ActionState.RESOLVED) {
+                            || action.state() != ActionState.BLOCK_ATTEMPT
+                            || action.blockingMinionId().isEmpty()
+                            || action.intercept() < action.stealth()) {
                         return false;
                     }
                     View actor = action.actingMinion().orElse(null);

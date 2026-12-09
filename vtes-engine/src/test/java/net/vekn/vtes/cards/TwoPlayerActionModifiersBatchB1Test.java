@@ -275,6 +275,15 @@ class TwoPlayerActionModifiersBatchB1Test {
         TwoPlayerFixture f = createFixture("201664", "201711"); // Adrino (ANI DOM PRO)
         View bm = createCard(f.game(), f.alice(), "100146", Region.HAND);
         startBleed(f);
+        assertThat(usableDefinitions(f.game(), bm, f.aliceVamp())).isEmpty(); // +1 stealth not needed yet
+        f.bobVamp().set(Attributes.INTERCEPT, 1);
+        passUntilSelectBlockers(f.game(), f.alice(), f.bob());
+        f.game().input().receive(f.bobExtId(), DeclareBlock.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobVamp().id()).build());
+        drain(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drain(f.game());
         List<GameActionDefinition> bleedDefs = usableDefinitions(f.game(), bm, f.aliceVamp());
         assertThat(bleedDefs).hasSize(1); // Superior [ANI][PRO] not usable on bleed
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
@@ -285,15 +294,6 @@ class TwoPlayerActionModifiersBatchB1Test {
         passAllCancel(f.game());
         drain(f.game());
         assertThat(f.game().view().currentAction().orElseThrow().stealth()).isEqualTo(1);
-
-        f.bobVamp().set(Attributes.INTERCEPT, 1);
-        passUntilSelectBlockers(f.game(), f.alice(), f.bob());
-        f.game().input().receive(f.bobExtId(), DeclareBlock.builder()
-                .gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobVamp().id()).build());
-        drain(f.game());
-        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
-                .gameId(f.game().id()).playerId(f.bob().id()).build());
-        drain(f.game());
         f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drain(f.game());
@@ -308,10 +308,10 @@ class TwoPlayerActionModifiersBatchB1Test {
         View bm2 = createCard(f2.game(), f2.alice(), "100146", Region.HAND);
         startHunt(f2);
         List<GameActionDefinition> huntDefs = usableDefinitions(f2.game(), bm2, f2.aliceVamp());
-        assertThat(huntDefs).hasSize(2);
+        assertThat(huntDefs).hasSize(1); // Only Superior [ANI][PRO] usable as announced; [ani][pro] requires stealth need
         f2.game().input().receive(f2.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f2.game().id()).playerId(f2.alice().id())
-                .actionId(huntDefs.get(1).id())
+                .actionId(huntDefs.getFirst().id())
                 .subjectId(f2.aliceVamp().id()).providerId(bm2.id()).build());
         drain(f2.game());
         passAllCancel(f2.game());
@@ -384,6 +384,15 @@ class TwoPlayerActionModifiersBatchB1Test {
         createCard(f.game(), f.alice(), "100501", Region.LIBRARY);
         View mw = createCard(f.game(), f.alice(), "101223", Region.HAND);
         startBleed(f);
+        // Bob blocks with +1 intercept -> Mirror Walk [THA] becomes usable during BLOCK_ATTEMPT
+        f.bobVamp().set(Attributes.INTERCEPT, 1);
+        passUntilSelectBlockers(f.game(), f.alice(), f.bob());
+        f.game().input().receive(f.bobExtId(), DeclareBlock.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobVamp().id()).build());
+        drain(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drain(f.game());
         List<GameActionDefinition> defs = usableDefinitions(f.game(), mw, f.aliceVamp());
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
@@ -397,15 +406,7 @@ class TwoPlayerActionModifiersBatchB1Test {
         assertThat(f.alice().hand()).hasSize(6);
         assertThat(f.alice().delayedReplacementCount()).isEqualTo(1);
 
-        // Bob blocks with +1 intercept -> Mirror Walk [THA] locks Bob's blocker and ends action without combat
-        f.bobVamp().set(Attributes.INTERCEPT, 1);
-        passUntilSelectBlockers(f.game(), f.alice(), f.bob());
-        f.game().input().receive(f.bobExtId(), DeclareBlock.builder()
-                .gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobVamp().id()).build());
-        drain(f.game());
-        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
-                .gameId(f.game().id()).playerId(f.bob().id()).build());
-        drain(f.game());
+        // Mirror Walk [THA] locks Bob's blocker and ends action without combat when blocked
         f.game().input().receive(f.aliceExtId(), DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drain(f.game());

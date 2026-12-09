@@ -54,11 +54,15 @@ class SV5PathOfDeathTest {
         CardView zombie = t.spawnAlly(t.alice(), AGGRESSIVE_CORPSE, 3);
         CardView anson = t.spawnVampire(t.bob(), ANSON, 8);
 
-        // 1. Lock Fiorella for +1 stealth on zombie's action (cannot target self)
+        // 1. Lock Fiorella for +1 stealth on zombie's action (only when stealth is needed; cannot target self)
         t.enterMinionPhase(t.alice());
         t.chooseAction(t.alice(), StandardGameActions.BLEED, zombie);
         ActionView bleed = t.game().view().currentAction().orElseThrow();
         assertThat(bleed.stealth()).isZero();
+        assertThat(isUsable(t, "102322:stealth", zombie, fiorella)).isFalse();
+        t.passActionImpulse(t.alice());
+        bleed.declareBlock(t.bob().id(), anson.id());
+        t.passActionImpulseTo(t.alice());
         assertThat(isUsable(t, "102322:stealth", zombie, fiorella)).isTrue();
         assertThat(isUsable(t, "102322:stealth", fiorella, fiorella)).isFalse();
         t.playAction(t.alice(), "102322:stealth", zombie, fiorella);
@@ -66,14 +70,17 @@ class SV5PathOfDeathTest {
         assertThat(bleed.stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
-        // 2. Unlock Fiorella; lock for +1 intercept when zombie blocks Bob's Anson
+        // 2. Unlock Fiorella; lock for +1 intercept when zombie blocks Bob's Anson (+1 stealth)
         fiorella.set(Attributes.LOCKED, false);
         zombie.set(Attributes.LOCKED, false);
+        anson.set(Attributes.LOCKED, false);
+        anson.set(Attributes.STEALTH, 1);
         t.enterMinionPhase(t.bob());
         t.chooseAction(t.bob(), StandardGameActions.BLEED, anson);
         ActionView bobBleed = t.game().view().currentAction().orElseThrow();
         t.passActionImpulse(t.bob());
         bobBleed.declareBlock(t.alice().id(), zombie.id());
+        t.passActionImpulseTo(t.alice());
         assertThat(isUsable(t, "102322:intercept", zombie, fiorella)).isTrue();
         t.playAction(t.alice(), "102322:intercept", zombie, fiorella);
         assertThat(fiorella.optionalBoolean(Attributes.LOCKED, false)).isTrue();

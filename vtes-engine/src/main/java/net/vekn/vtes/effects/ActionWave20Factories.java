@@ -193,7 +193,9 @@ public final class ActionWave20Factories {
                                 .directed(false)
                                 .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
                                     actor.set(Attributes.SECT, Sect.ANARCH);
-                                    Optional<String> city = actor.optionalString(Attributes.CITY)
+                                    Optional<String> city = Optional.ofNullable(actor.value(Attributes.CITY, null).value())
+                                            .filter(s -> !s.isBlank())
+                                            .or(() -> actor.optionalString(Attributes.CITY).filter(s -> !s.isBlank()))
                                             .or(() -> actor.optionalCard().map(c -> c.get(Card.CITY))
                                                     .filter(s -> s != null && !s.isBlank()));
                                     if (city.isPresent()) {

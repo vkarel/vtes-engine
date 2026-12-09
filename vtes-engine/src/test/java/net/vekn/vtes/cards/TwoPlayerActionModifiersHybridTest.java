@@ -44,17 +44,17 @@ class TwoPlayerActionModifiersHybridTest {
         CardView sbtn2 = t.spawnHandCard(t.alice(), "101913");
 
         t.declareBleed(t.alice(), s.aliceVamp());
+        assertThat(t.usableActions(sbtn1, s.aliceVamp())).isEmpty();
+        // Bob blocks with +1 intercept -> [obf] stealth modifier becomes usable during BLOCK_ATTEMPT
+        s.bobVamp().set(Attributes.INTERCEPT, 1);
+        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
+        t.declareBlock(t.bob(), s.bobVamp()).passActionImpulse(t.bob());
         List<GameActionDefinition> defs = t.usableActions(sbtn1, s.aliceVamp());
-        assertThat(defs).hasSize(1); // [obf] modifier only during action
+        assertThat(defs).hasSize(1); // [obf] modifier only during BLOCK_ATTEMPT when stealth is needed
         t.playAction(t.alice(), defs.getFirst().id(), s.aliceVamp(), sbtn1);
         assertThat(t.currentAction().stealth()).isEqualTo(1);
 
-        // Bob blocks with +1 intercept -> enter combat
-        s.bobVamp().set(Attributes.INTERCEPT, 1);
-        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
-        t.declareBlock(t.bob(), s.bobVamp())
-                .passActionImpulse(t.bob())
-                .declareBlocked(t.alice())
+        t.declareBlocked(t.alice())
                 .passAllActionImpulse()
                 .advanceCombatTo(CombatStep.DETERMINE_RANGE);
 
@@ -76,6 +76,7 @@ class TwoPlayerActionModifiersHybridTest {
         CardView batMod = t.spawnHandCard(t.alice(), "102223");
         CardView batReact = t.spawnHandCard(t.bob(), "102223");
 
+        s.aliceVamp().set(Attributes.STEALTH, 1); // stealth > intercept so Bob can play +1 intercept
         t.declareBleed(t.alice(), s.aliceVamp());
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         t.declareBlock(t.bob(), s.bobVamp());
@@ -93,7 +94,7 @@ class TwoPlayerActionModifiersHybridTest {
         t.playAction(t.alice(), modDefs.getFirst().id(), s.aliceVamp(), batMod);
         assertThat(t.currentAction().intercept()).isZero();
 
-        // Give Bob +1 intercept so block succeeds and combat starts with carryover on both
+        // Give Bob +1 intercept so block succeeds against 1 stealth and combat starts with carryover on both
         s.bobVamp().set(Attributes.INTERCEPT, 1);
         t.declareBlocked(t.alice()).passAllActionImpulse();
 
@@ -165,19 +166,19 @@ class TwoPlayerActionModifiersHybridTest {
         CardView ofCombat2 = t.spawnHandCard(t.alice(), "102255");
 
         t.declareBleed(t.alice(), s.aliceVamp());
+        assertThat(t.usableActions(ofMod, s.aliceVamp())).isEmpty();
+        // Ally blocks -> Obedient Flesh becomes usable during BLOCK_ATTEMPT and reduces ally intercept (1 - 1 = 0)
+        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
+        t.declareBlock(t.bob(), bobAlly).passActionImpulse(t.bob());
         List<GameActionDefinition> modDefs = t.usableActions(ofMod, s.aliceVamp());
         assertThat(modDefs).hasSize(1);
         t.playAction(t.alice(), modDefs.getFirst().id(), s.aliceVamp(), ofMod);
         assertThat(t.currentAction().stealth()).isEqualTo(1);
-
-        // Ally blocks -> ally gets -1 intercept from Obedient Flesh (1 - 1 = 0)
-        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
-        t.declareBlock(t.bob(), bobAlly);
         assertThat(t.currentAction().intercept()).isZero();
 
-        // Give ally +1 extra intercept so block proceeds to combat
-        bobAlly.set(Attributes.INTERCEPT, 2);
-        t.passActionImpulse(t.bob()).declareBlocked(t.alice()).passAllActionImpulse();
+        // Give ally +2 extra intercept (3 - 1 = 2 >= 1 stealth) so block proceeds to combat
+        bobAlly.set(Attributes.INTERCEPT, 3);
+        t.declareBlocked(t.alice()).passAllActionImpulse();
 
         CombatView combat = t.currentCombat();
         assertThat(combat.step()).isEqualTo(CombatStep.BEFORE_RANGE);
@@ -212,17 +213,17 @@ class TwoPlayerActionModifiersHybridTest {
         CardView scDodge = t.spawnHandCard(t.alice(), "102342");
 
         t.declareBleed(t.alice(), s.aliceVamp());
+        assertThat(t.usableActions(scStealth, s.aliceVamp())).isEmpty();
+        // Bob blocks with +1 intercept -> Swift Cover stealth modifier becomes usable during BLOCK_ATTEMPT
+        s.bobVamp().set(Attributes.INTERCEPT, 1);
+        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
+        t.declareBlock(t.bob(), s.bobVamp()).passActionImpulse(t.bob());
         List<GameActionDefinition> modDefs = t.usableActions(scStealth, s.aliceVamp());
         assertThat(modDefs).hasSize(1);
         t.playAction(t.alice(), modDefs.getFirst().id(), s.aliceVamp(), scStealth);
         assertThat(t.currentAction().stealth()).isEqualTo(1);
 
-        // Bob blocks with +1 intercept
-        s.bobVamp().set(Attributes.INTERCEPT, 1);
-        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
-        t.declareBlock(t.bob(), s.bobVamp())
-                .passActionImpulse(t.bob())
-                .declareBlocked(t.alice())
+        t.declareBlocked(t.alice())
                 .passAllActionImpulse()
                 .advanceCombatTo(CombatStep.CHOOSE_STRIKES);
 

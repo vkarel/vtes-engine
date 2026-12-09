@@ -173,6 +173,7 @@ class ActionEndToEndTest {
                                 .type("Action Modifier")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .modifier(ActionEffectDefinition.modifier()
+                                                                .evenIfNotNeeded()
                                                                 .delta(Attributes.STEALTH, 1, "+1 stealth"))
                                                 .usable(CardRequirements.canGainStealth()))
                                 .build());
@@ -280,6 +281,7 @@ class ActionEndToEndTest {
                                 .bloodCost(1)
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .modifier(ActionEffectDefinition.modifier()
+                                                                .evenIfNotNeeded()
                                                                 .delta(Attributes.STEALTH, 1, "+1 stealth")
                                                                 .onAttach((g, act, eff) -> effectLog
                                                                                 .add("mod_blood_on_attach:"
@@ -297,6 +299,7 @@ class ActionEndToEndTest {
                                 .type("Reaction")
                                 .gameAction(GameActionDefinitionBuilder.create()
                                                 .reaction(ActionEffectDefinition.reaction()
+                                                                .evenIfNotNeeded()
                                                                 .delta(Attributes.INTERCEPT, 2, "+2 intercept")
                                                                 .requiresBlock()
                                                                 .onAttach((g, act, eff) -> eff.subject()

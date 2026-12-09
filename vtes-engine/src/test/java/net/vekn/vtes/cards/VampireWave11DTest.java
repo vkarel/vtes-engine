@@ -320,7 +320,12 @@ class VampireWave11DTest {
         t.resolveCurrentActionUnblocked();
 
         angra.set(Attributes.LOCKED, false);
+        CardView bobBlocker = t.spawnVampire(t.bob(), "200001", 4);
+        bobBlocker.set(Attributes.INTERCEPT, 1);
+        t.game().reconcile();
         t.playAction(t.alice(), StandardGameActions.HUNT, angra, angra);
+        assertThat(isProvidedUsable(t, angra, "200597:burn_edge_stealth", t.alice())).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobBlocker).passActionImpulse(t.bob());
         assertThat(isProvidedUsable(t, angra, "200597:burn_edge_stealth", t.alice())).isTrue();
         int stealthBefore = t.currentAction().stealth();
         t.playAction(t.alice(), "200597:burn_edge_stealth", t.alice(), angra);

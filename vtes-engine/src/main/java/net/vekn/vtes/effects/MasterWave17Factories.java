@@ -593,12 +593,32 @@ public final class MasterWave17Factories {
                                 return false;
                             }
                             View actor = action.actingMinion().orElse(null);
-                            return actor != null
-                                    && player.id().equals(actor.controllerId())
-                                    && vampireOfSect(Sect.CAMARILLA).test(game, actor);
+                            if (actor == null
+                                    || !player.id().equals(actor.controllerId())
+                                    || !vampireOfSect(Sect.CAMARILLA).test(game, actor)) {
+                                return false;
+                            }
+                            boolean stealthNeeded = action.state() == ActionState.BLOCK_ATTEMPT
+                                    && action.blockingMinionId().isPresent()
+                                    && action.intercept() >= action.stealth();
+                            boolean referendumOpen = game.view().currentReferendum().isPresent();
+                            return stealthNeeded || referendumOpen;
                         })
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                                .options(optionItems("STEALTH", "MINUS_VOTE"))
+                                .options(av -> {
+                                    List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
+                                    ActionView action = av.game().view().currentAction().orElse(null);
+                                    if (action != null
+                                            && action.state() == ActionState.BLOCK_ATTEMPT
+                                            && action.blockingMinionId().isPresent()
+                                            && action.intercept() >= action.stealth()) {
+                                        items.add(new ArgumentPromptSpec.OptionItem("STEALTH", "STEALTH"));
+                                    }
+                                    if (av.game().view().currentReferendum().isPresent()) {
+                                        items.add(new ArgumentPromptSpec.OptionItem("MINUS_VOTE", "MINUS_VOTE"));
+                                    }
+                                    return items;
+                                })
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(card -> {
                             int counters = card.optionalInteger(Attributes.BLOOD, 0);
@@ -712,7 +732,19 @@ public final class MasterWave17Factories {
                                 && subject != null
                                 && Objects.equals(provider.optionalId(Attributes.ATTACHED_TO).orElse(null), subject.id()))
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                                .options(optionItems("BLEED", "VOTES", "INTERCEPT"))
+                                .options(av -> {
+                                    List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
+                                    items.add(new ArgumentPromptSpec.OptionItem("BLEED", "BLEED"));
+                                    items.add(new ArgumentPromptSpec.OptionItem("VOTES", "VOTES"));
+                                    ActionView action = av.game().view().currentAction().orElse(null);
+                                    if (action != null
+                                            && action.state() == ActionState.BLOCK_ATTEMPT
+                                            && action.blockingMinionId().isPresent()
+                                            && action.stealth() > action.intercept()) {
+                                        items.add(new ArgumentPromptSpec.OptionItem("INTERCEPT", "INTERCEPT"));
+                                    }
+                                    return items;
+                                })
                                 .build())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1787,7 +1819,13 @@ public final class MasterWave17Factories {
                                 return false;
                             }
                             ActionView action = game.view().currentAction().orElse(null);
-                            View actor = action != null ? action.actingMinion().orElse(null) : null;
+                            if (action == null
+                                    || action.state() != ActionState.BLOCK_ATTEMPT
+                                    || action.blockingMinionId().isEmpty()
+                                    || action.intercept() < action.stealth()) {
+                                return false;
+                            }
+                            View actor = action.actingMinion().orElse(null);
                             return actor != null
                                     && subject.id().equals(actor.controllerId())
                                     && vampireOfClan(CLAN_DAUGHTER).test(game, actor);
@@ -1803,6 +1841,11 @@ public final class MasterWave17Factories {
                         .assignable(isPlayer())
                         .usable(allOf(isPlayer(), hasActiveAction()))
                         .usable((game, provider, subject) -> unlockedControlledByPlayer(provider, subject)
+                                && game.view().currentAction()
+                                        .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                        .filter(a -> a.blockingMinionId().isPresent())
+                                        .filter(a -> a.intercept() >= a.stealth())
+                                        .isPresent()
                                 && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
                                         && isReadyAndUnlocked().test(game, v)
                                         && vampireOfClan(CLAN_DAUGHTER).test(game, v)))
@@ -2041,7 +2084,11 @@ public final class MasterWave17Factories {
                                 return false;
                             }
                             ActionView action = game.view().currentAction().orElse(null);
-                            if (action == null || action.actionKind() != ActionKind.POLITICAL) {
+                            if (action == null
+                                    || action.actionKind() != ActionKind.POLITICAL
+                                    || action.state() != ActionState.BLOCK_ATTEMPT
+                                    || action.blockingMinionId().isEmpty()
+                                    || action.intercept() < action.stealth()) {
                                 return false;
                             }
                             View actor = action.actingMinion().orElse(null);
@@ -2133,13 +2180,26 @@ public final class MasterWave17Factories {
                         .use()
                         .assignable(isPlayer())
                         .usable(allOf(isPlayer(), hasActiveAction()))
-                        .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay() && !provider.isContested()
-                                && subject instanceof PlayerView player
-                                && player.id().equals(provider.controllerId())
-                                && game.views().anyMatch(v -> player.id().equals(v.controllerId())
-                                        && isReadyAndUnlocked().test(game, v)
-                                        && vampireOfClan(CLAN_CAITIFF).test(game, v)))
+                        .usable((game, provider, subject) -> {
+                            if (provider == null
+                                    || !provider.isInPlay() || provider.isContested()
+                                    || !(subject instanceof PlayerView player)
+                                    || !player.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || action.state() != ActionState.BLOCK_ATTEMPT
+                                    || action.blockingMinionId().isEmpty()) {
+                                return false;
+                            }
+                            boolean canStealth = action.intercept() >= action.stealth();
+                            boolean canIntercept = action.stealth() > action.intercept();
+                            return (canStealth || canIntercept)
+                                    && game.views().anyMatch(v -> player.id().equals(v.controllerId())
+                                            && isReadyAndUnlocked().test(game, v)
+                                            && vampireOfClan(CLAN_CAITIFF).test(game, v));
+                        })
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
@@ -2151,7 +2211,21 @@ public final class MasterWave17Factories {
                                         .toList())
                                 .build())
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                                .options(optionItems("STEALTH", "INTERCEPT"))
+                                .options(av -> {
+                                    List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
+                                    ActionView action = av.game().view().currentAction().orElse(null);
+                                    if (action != null
+                                            && action.state() == ActionState.BLOCK_ATTEMPT
+                                            && action.blockingMinionId().isPresent()) {
+                                        if (action.intercept() >= action.stealth()) {
+                                            items.add(new ArgumentPromptSpec.OptionItem("STEALTH", "STEALTH"));
+                                        }
+                                        if (action.stealth() > action.intercept()) {
+                                            items.add(new ArgumentPromptSpec.OptionItem("INTERCEPT", "INTERCEPT"));
+                                        }
+                                    }
+                                    return items;
+                                })
                                 .build())
                         .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
                                 .flatMap(tid -> findView(game, tid))

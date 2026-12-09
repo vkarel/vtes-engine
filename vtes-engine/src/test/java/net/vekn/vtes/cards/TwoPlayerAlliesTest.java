@@ -99,12 +99,17 @@ class TwoPlayerAlliesTest {
         CardView taxi = spawnReadyAlly(t, "102234", 2, 0, 0, t.alice());
         CardView defender = spawnVampireMatching(t, null, null, null, t.bob());
 
-        // 1. Lock City Star Taxi to give Ravnos +1 stealth on bleed
+        // 1. Lock City Star Taxi to give Ravnos +1 stealth on bleed when blocked
         ActionView action = t.declareBleed(t.alice(), ravnos);
+        t.passActionImpulse(t.alice());
+        t.declareBlock(t.bob(), defender);
+        t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), "102234:stealth", ravnos, taxi);
 
         assertThat(taxi.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(action.stealth()).isEqualTo(1);
+        t.passActionImpulseTo(t.bob());
+        t.ceaseBlock(t.bob());
         t.resolveCurrentActionUnblocked();
 
         // 2. City Star Taxi in combat has 1 optional maneuver and 1R strike

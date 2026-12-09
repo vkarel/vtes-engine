@@ -1348,9 +1348,9 @@ public final class MinionActionResolvers {
 
     /**
      * Resolves playing a {@code Fee Stake} card: moves it to
-     * {@link Region#IN_PLAY},
-     * attaches it to the acting Anarch vampire, checks contest status, and
-     * reconciles the acting player.
+     * {@link Region#IN_PLAY}, attaches it to the acting Anarch vampire (granting
+     * {@link Title#BARON} and the associated city), reconciles, and checks for
+     * per-city title contesting.
      *
      * @param game   the current game instance, may be {@code null}
      * @param action the ongoing action view, may be {@code null}
@@ -1368,8 +1368,8 @@ public final class MinionActionResolvers {
         View actor = actorOpt.get();
         card.moveTo(Region.IN_PLAY);
         actor.attachView(card);
-        game.checkContest(card);
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        game.reconcile();
+        game.checkTitleContest(actor);
     }
 
     /**
@@ -1387,26 +1387,19 @@ public final class MinionActionResolvers {
                 .name("Burn Fee Stake: " + city)
                 .political(ReferendumDefinition.builder()
                         .id("fee_stake_burn:" + cardId)
-                        .resolvePassed((game, referendum) -> game.views()
+                        .resolvePassed((game, referendum) -> referendum.action()
+                                .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD))
+                                .filter(game::hasView)
+                                .map(game::getView)
                                 .filter(v -> v.isInPlay()
                                         && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                                .findFirst()
+                                .or(() -> game.views()
+                                        .filter(v -> v.isInPlay()
+                                                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        .findFirst())
                                 .ifPresent(target -> {
-                                    UUID ownerId = target.optionalId(Attributes.OWNER).orElse(null);
-                                    UUID ctrlId = target.optionalId(Attributes.CONTROLLER).orElse(null);
                                     target.moveTo(Region.ASH_HEAP);
-                                    if (ownerId != null) {
-                                        PlayerView owner = resolvePlayerView(game, ownerId);
-                                        if (owner != null) {
-                                            owner.reconcile();
-                                        }
-                                    }
-                                    if (ctrlId != null && !ctrlId.equals(ownerId)) {
-                                        PlayerView ctrl = resolvePlayerView(game, ctrlId);
-                                        if (ctrl != null) {
-                                            ctrl.reconcile();
-                                        }
-                                    }
+                                    game.reconcile();
                                 })))
                 .assignable(isVampire())
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))

@@ -63,13 +63,12 @@ class ActionModifiersStaplesBatchTest {
 
         t.enterMinionPhase(t.alice());
         ActionView action = t.declareBleed(t.alice(), alice);
-        t.playAction(t.alice(), "100036_2", alice, alacrity);
-        assertThat(alice.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(4);
-        assertThat(action.stealth()).isEqualTo(1);
-
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         t.declareBlock(t.bob(), bob);
         t.passActionImpulseTo(t.alice());
+        t.playAction(t.alice(), "100036_2", alice, alacrity);
+        assertThat(alice.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(4);
+        assertThat(action.stealth()).isEqualTo(1);
         t.declareBlocked(t.alice());
         t.passAllActionImpulse();
 
@@ -239,16 +238,22 @@ class ActionModifiersStaplesBatchTest {
         t1.resolveCurrentActionUnblocked();
         assertThat(alice1.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
-        // [CEL][FOR]: +1 stealth; on success burns 1 blood to unlock
+        // [CEL][FOR]: +1 stealth (only usable when stealth is needed); on success burns 1 blood to unlock
         CardTestHarness t2 = CardTestHarness.threePlayer();
         CardView alice2 = t2.spawnVampire(t2.alice(), APPOLONIUS, 5);
-        t2.spawnVampire(t2.bob(), CALIBAN, 6);
+        CardView bob2 = t2.spawnVampire(t2.bob(), CALIBAN, 6);
         CardView fmSup = t2.spawnHandCard(t2.alice(), "100761");
 
         t2.enterMinionPhase(t2.alice());
         ActionView action2 = t2.declareBleed(t2.alice(), alice2);
+        assertThat(t2.usableActions(fmSup, alice2)).isEmpty();
+        t2.advanceActionTo(ActionState.SELECT_BLOCKERS);
+        t2.declareBlock(t2.bob(), bob2);
+        t2.passActionImpulseTo(t2.alice());
         t2.playAction(t2.alice(), "100761_2", alice2, fmSup);
         assertThat(action2.stealth()).isEqualTo(1);
+        t2.passActionImpulseTo(t2.bob());
+        t2.ceaseBlock(t2.bob());
         t2.resolveCurrentActionUnblocked();
         assertThat(alice2.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(4);
         assertThat(alice2.optionalBoolean(Attributes.LOCKED, false)).isFalse();
@@ -413,12 +418,11 @@ class ActionModifiersStaplesBatchTest {
 
         t.enterMinionPhase(t.alice());
         ActionView action = t.declareBleed(t.alice(), alice);
-        t.playAction(t.alice(), "101774_2", alice, shroud);
-        assertThat(action.stealth()).isEqualTo(1);
-
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         t.declareBlock(t.bob(), bob);
         t.passActionImpulseTo(t.alice());
+        t.playAction(t.alice(), "101774_2", alice, shroud);
+        assertThat(action.stealth()).isEqualTo(1);
         t.declareBlocked(t.alice());
         t.passAllActionImpulse();
 
@@ -468,11 +472,18 @@ class ActionModifiersStaplesBatchTest {
 
         t.enterMinionPhase(t.alice());
         ActionView action = t.declareBleed(t.alice(), alice);
+        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
+        // First blocker triggers BLOCK_ATTEMPT so Tenebrous Form [OBT] can be played when stealth is needed
+        t.declareBlock(t.bob(), obtVamp);
+        t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), "101957_2", alice, tf);
         assertThat(action.stealth()).isEqualTo(1);
         assertThat(alice.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(5);
 
-        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
+        // Return to SELECT_BLOCKERS to test block-attempt cost enforcement against subsequent blockers
+        t.passActionImpulseTo(t.bob());
+        t.ceaseBlock(t.bob());
+        t.passActionImpulseTo(t.bob());
         // Ally cannot pay blood cost to attempt to block
         assertThat(action.canMinionPayBlockAttemptCosts(ally)).isFalse();
         // Vampire with OBT pays 0 blood to attempt to block

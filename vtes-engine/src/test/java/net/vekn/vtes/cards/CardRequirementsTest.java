@@ -453,9 +453,11 @@ class CardRequirementsTest {
 
         ActionDefinition bleedActionDef = ActionDefinition.builder("req_bleed").bleed().build();
         ActionEffectDefinition modEffectDef = ActionEffectDefinition.modifier("req_mod")
+                .evenIfNotNeeded()
                 .delta(Attributes.STEALTH, 1, "+1 stealth")
                 .build();
         ActionEffectDefinition reactEffectDef = ActionEffectDefinition.reaction("req_react")
+                .evenIfNotNeeded()
                 .delta(Attributes.INTERCEPT, 1, "+1 intercept")
                 .build();
         ActionEffectDefinition forbidEffectDef = ActionEffectDefinition.modifier("req_forbid")

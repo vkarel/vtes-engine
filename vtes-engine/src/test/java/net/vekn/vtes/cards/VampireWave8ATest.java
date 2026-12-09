@@ -358,4 +358,55 @@ class VampireWave8ATest {
         ref.castVotes(t.bob().id(), t.bob().id(), VoteSide.AGAINST, 1, true);
         assertThat(melissa.blood()).isEqualTo(3);
     }
+
+    @Test
+    void allMergedBaronPrinceAndArchbishopVampiresProvideTitleAndCity() {
+        record MergedCityExpectation(String cardId, Title title, String city) {
+        }
+        java.util.List<MergedCityExpectation> expectations = java.util.List.of(
+                new MergedCityExpectation("200052", Title.ARCHBISHOP, "Montreal"),
+                new MergedCityExpectation("200126", Title.BARON, "London"),
+                new MergedCityExpectation("200213", Title.BARON, "New York"),
+                new MergedCityExpectation("200227", Title.PRINCE, "Budapest"),
+                new MergedCityExpectation("200317", Title.BARON, "Berlin"),
+                new MergedCityExpectation("200358", Title.BARON, "Paris"),
+                new MergedCityExpectation("200379", Title.ARCHBISHOP, "Atlanta"),
+                new MergedCityExpectation("200681", Title.BARON, "Barcelona"),
+                new MergedCityExpectation("200694", Title.BARON, "Los Angeles"),
+                new MergedCityExpectation("200700", Title.ARCHBISHOP, "Brussels"),
+                new MergedCityExpectation("200875", Title.ARCHBISHOP, "Aragon"),
+                new MergedCityExpectation("200904", Title.BARON, "Chicago"),
+                new MergedCityExpectation("200951", Title.PRINCE, "Lisbon"));
+
+        for (MergedCityExpectation exp : expectations) {
+            CardTestHarness t = CardTestHarness.twoPlayer();
+            CardView vamp = t.spawnVampire(t.alice(), exp.cardId(), 8);
+            t.game().reconcile();
+
+            assertThat(vamp.value(Attributes.CITY, null).value())
+                    .as("Unmerged %s should not have merged city %s", exp.cardId(), exp.city())
+                    .isNullOrEmpty();
+
+            vamp.set(Attributes.MERGED, true);
+            assertThat(vamp.enumValue(Attributes.TITLE, Title.class, null).value())
+                    .as("Merged %s should hold title %s", exp.cardId(), exp.title())
+                    .isEqualTo(exp.title());
+            assertThat(vamp.value(Attributes.CITY, null).value())
+                    .as("Merged %s should provide city %s", exp.cardId(), exp.city())
+                    .isEqualTo(exp.city());
+        }
+
+        // Verify PER_CITY title contesting recognizes merged city (Appolonius Baron of London vs another Baron of London)
+        CardTestHarness contest = CardTestHarness.twoPlayer();
+        CardView appolonius = contest.spawnVampire(contest.alice(), "200126", 10);
+        CardView rivalBaron = contest.spawnVampire(contest.bob(), VAMP_UNTITLED_CAP4, 4);
+        rivalBaron.set(Attributes.TITLE, Title.BARON);
+        rivalBaron.set(Attributes.CITY, "London");
+        contest.game().reconcile();
+
+        assertThat(contest.game().hasOtherTitleContender(appolonius)).isFalse();
+        appolonius.set(Attributes.MERGED, true);
+        assertThat(contest.game().hasOtherTitleContender(appolonius)).isTrue();
+        assertThat(contest.game().hasOtherTitleContender(rivalBaron)).isTrue();
+    }
 }

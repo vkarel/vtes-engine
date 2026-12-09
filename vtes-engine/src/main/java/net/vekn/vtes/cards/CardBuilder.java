@@ -644,6 +644,52 @@ public final class CardBuilder {
     }
 
     /**
+     * Adds a constant string override attribute effect unconditionally (for example, granting a
+     * city name via {@link net.vekn.vtes.views.Attributes#CITY} on title cards).
+     *
+     * @param attribute target attribute name, must not be null
+     * @param value     string value to set, must not be null
+     * @return this builder
+     */
+    public CardBuilder attributeEffect(String attribute, String value) {
+        return attributeEffect(attribute, value, null);
+    }
+
+    /**
+     * Adds a constant string override attribute effect conditionally.
+     *
+     * @param attribute target attribute name, must not be null
+     * @param value     string value to set, must not be null
+     * @param condition optional predicate condition on host view, may be {@code null}
+     * @return this builder
+     */
+    public CardBuilder attributeEffect(String attribute, String value, Predicate<View> condition) {
+        Objects.requireNonNull(attribute, "attribute is null");
+        Objects.requireNonNull(value, "value is null");
+        String cardName = attributes.get(Card.NAME);
+        String desc = attribute + " set to " + value
+                + (cardName != null ? " by " + cardName : "");
+        return attributeEffect(new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return attribute;
+            }
+
+            @Override
+            public boolean test(View host) {
+                return condition == null || condition.test(host);
+            }
+
+            @Override
+            public net.vekn.vtes.views.Value<String> alter(net.vekn.vtes.views.Value<String> current) {
+                return current != null
+                        ? current.alter(value, desc)
+                        : net.vekn.vtes.views.Value.of(value, desc);
+            }
+        });
+    }
+
+    /**
      * Adds an ongoing attribute effect increasing a vampire's discipline proficiency by one level.
      *
      * @param discipline the discipline name or 3-letter code, must not be null

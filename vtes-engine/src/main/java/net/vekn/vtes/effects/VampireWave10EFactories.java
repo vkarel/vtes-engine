@@ -602,8 +602,9 @@ public final class VampireWave10EFactories {
                     ActionView action = game.view().currentAction().orElse(null);
                     return action != null
                             && provider.id().equals(action.actingMinionId())
-                            && action.state() != ActionState.RESOLVING
-                            && action.state() != ActionState.RESOLVED
+                            && action.state() == ActionState.BLOCK_ATTEMPT
+                            && action.blockingMinionId().isPresent()
+                            && action.intercept() >= action.stealth()
                             && !action.id().toString().equals(provider.optionalString(WILLIAM_USED_ACTION).orElse(null));
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(william -> game.view().currentAction()
@@ -813,8 +814,9 @@ public final class VampireWave10EFactories {
                     ActionView action = game.view().currentAction().orElse(null);
                     return action != null
                             && provider.id().equals(action.actingMinionId())
-                            && action.state() != ActionState.RESOLVING
-                            && action.state() != ActionState.RESOLVED;
+                            && action.state() == ActionState.BLOCK_ATTEMPT
+                            && action.blockingMinionId().isPresent()
+                            && action.intercept() >= action.stealth();
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(zayyat -> game.view().currentAction()
                         .ifPresent(action -> {

@@ -113,7 +113,9 @@ public final class VampireWave8EFactories {
                         && subject != null
                         && subject.id().equals(provider.controllerId())
                         && game.view().currentAction()
-                                .filter(a -> a.state() != ActionState.RESOLVED && a.state() != ActionState.IN_COMBAT)
+                                .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                .filter(a -> a.blockingMinionId().isPresent())
+                                .filter(a -> a.intercept() >= a.stealth())
                                 .flatMap(ActionView::actingMinion)
                                 .filter(actor -> !actor.id().equals(provider.id()))
                                 .filter(actor -> hasClan("Nosferatu").test(game, actor))

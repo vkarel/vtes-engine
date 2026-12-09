@@ -44,6 +44,7 @@ class V5Group7VampiresBatchTest {
         CardView bleeder = t.spawnVampire(t.alice(), "201800", 4);
         CardView bruxa = t.spawnVampire(t.bob(), "201790", 5);
 
+        bleeder.set(Attributes.STEALTH, 1);
         ActionView action = t.declareBleed(t.alice(), bleeder);
         t.passActionImpulse(t.alice()).declareBlock(t.bob(), bruxa);
         assertThat(action.intercept()).isEqualTo(0);
@@ -120,6 +121,7 @@ class V5Group7VampiresBatchTest {
         CardView blocker = t.spawnVampire(t.bob(), "201799", 7); // Hellene (Camarilla)
         CardView gianni = t.spawnVampire(t.bob(), "201798", 5);
 
+        bleeder.set(Attributes.STEALTH, 1);
         ActionView action = t.declareBleed(t.alice(), bleeder);
         t.passActionImpulse(t.alice()).declareBlock(t.bob(), blocker);
 
@@ -156,6 +158,7 @@ class V5Group7VampiresBatchTest {
         CardTestHarness t = CardTestHarness.twoPlayer();
         CardView hope = t.spawnVampire(t.alice(), "201800", 4);
 
+        CardView bobBlocker = t.spawnVampire(t.bob(), "201799", 5);
         ActionView action = t.declareBleed(t.alice(), hope);
         var stealthEntry = t.alice().gameActionEntries().stream()
                 .filter(e -> "201800:stealth".equals(e.definition().id()))
@@ -166,8 +169,14 @@ class V5Group7VampiresBatchTest {
                 .findFirst()
                 .orElseThrow();
 
-        t.chooseAction(t.alice(), stealthEntry.definition().id(), t.alice(), t.game().getView(stealthEntry.providerId()))
-                .chooseAction(t.alice(), bleedEntry.definition().id(), t.alice(), t.game().getView(bleedEntry.providerId()));
+        // Before block attempt: bleed boost is usable, stealth boost is NOT usable
+        assertThat(bleedEntry.definition().isUsable(t.game(), t.game().getView(bleedEntry.providerId()), t.alice())).isTrue();
+        assertThat(stealthEntry.definition().isUsable(t.game(), t.game().getView(stealthEntry.providerId()), t.alice())).isFalse();
+        t.chooseAction(t.alice(), bleedEntry.definition().id(), t.alice(), t.game().getView(bleedEntry.providerId()));
+
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobBlocker).passActionImpulse(t.bob());
+        assertThat(stealthEntry.definition().isUsable(t.game(), t.game().getView(stealthEntry.providerId()), t.alice())).isTrue();
+        t.chooseAction(t.alice(), stealthEntry.definition().id(), t.alice(), t.game().getView(stealthEntry.providerId()));
 
         assertThat(hope.blood()).isEqualTo(2);
         assertThat(action.stealth()).isEqualTo(1);

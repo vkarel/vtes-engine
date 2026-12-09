@@ -243,11 +243,28 @@ class V5CorePreconsBatch1Test {
         CardView freak = spawnLibraryCard(t, t.alice(), "100788", Region.HAND, 0);
         CardView resist = spawnLibraryCard(t, t.alice(), "101610", Region.HAND, 1);
 
+        CardView enemy = spawnMinion(t, t.bob(), "201553", Region.READY, 6);
         chooseAction(t, t.aliceExt(), t.alice(), StandardGameActions.BLEED, roger.id(), null);
+        // Bob declares block so stealth is needed for Resist Earth's Grasp [PRO]
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.DeclareBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).minionId(enemy.id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        t.game().handleAllEvents();
         String supResistId = t.env().cards().byId("101610").gameActions(t.game()).toList().get(1).id();
         chooseAction(t, t.aliceExt(), t.alice(), supResistId, roger.id(), resist.id());
         passCancelWindow(t);
         assertThat(t.game().view().currentAction().orElseThrow().stealth()).isEqualTo(1);
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.CeaseBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        t.game().handleAllEvents();
         passAllActionImpulses(t);
 
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.POST_ACTION);
@@ -258,7 +275,6 @@ class V5CorePreconsBatch1Test {
         assertThat(roger.optionalBoolean(Attributes.LOCKED, true)).isFalse();
         assertThat(roger.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(8);
 
-        CardView enemy = spawnMinion(t, t.bob(), "201553", Region.READY, 6);
         CardView resist2 = spawnLibraryCard(t, t.alice(), "101610", Region.HAND, 2);
         CombatView combat = CombatView.createStandalone(t.game(), maila.id(), enemy.id());
         combat.setStep(CombatStep.DETERMINE_RANGE);
@@ -349,6 +365,7 @@ class V5CorePreconsBatch1Test {
         enemy.attachView(bowl);
         t.game().reconcile();
         assertThat(enemy.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
+        larissa.set(Attributes.STEALTH, 2);
         chooseAction(t, t.aliceExt(), t.alice(), StandardGameActions.BLEED, larissa.id(), null);
         t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());

@@ -229,8 +229,9 @@ class VampireWave10GTest {
         assertThat(maris.optionalString(VampireWave10GFactories.MARIS_PEEKED_TOP5)).isPresent();
         assertThat(lib2.region()).isEqualTo(Region.LIBRARY);
 
-        // Maris Streck (200935): even while locked, burns 1 blood to give blocking minion +1 intercept;
+        // Maris Streck (200935): even while locked, burns 1 blood to give blocking minion +1 intercept when stealth > intercept;
         // Lucas Halton (200868): once/turn burns 1 blood instead of locking for a successful block!
+        len.set(Attributes.STEALTH, 1);
         ActionView lenBleed = t.declareBleed(t.alice(), len);
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         t.passActionImpulseTo(t.bob());

@@ -179,6 +179,39 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this effect grants a positive {@link Attributes#STEALTH} bonus.
+     * Unless {@link #isUsableEvenIfNotNeeded()} is {@code true}, modifiers granting positive
+     * stealth are only usable during a block attempt when blocking intercept is at least stealth.
+     *
+     * @return {@code true} if this effect grants positive stealth
+     */
+    default boolean grantsPositiveStealth() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this effect grants a positive {@link Attributes#INTERCEPT} bonus.
+     * Unless {@link #isUsableEvenIfNotNeeded()} is {@code true}, reactions granting positive
+     * intercept are only usable during a block attempt when action stealth exceeds intercept.
+     *
+     * @return {@code true} if this effect grants positive intercept
+     */
+    default boolean grantsPositiveIntercept() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the card text explicitly permits playing this effect to gain
+     * stealth or intercept even when stealth/intercept is not yet needed (e.g.
+     * {@code Guardian Vigil [aus]}, {@code Creepshow Casino}, {@code Paths in Two Worlds}).
+     *
+     * @return {@code true} if stealth/intercept need gating is explicitly bypassed
+     */
+    default boolean isUsableEvenIfNotNeeded() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if this modifier is played in {@link net.vekn.vtes.enums.ActionState#POST_ACTION}
      * immediately after a successful action resolves (such as {@code Shadow Cast [OBL]} or
      * {@code Shadow Cloak [OBL]}).
@@ -293,6 +326,9 @@ public interface ActionEffectDefinition {
         private boolean usableAfterBlocking;
         private boolean usablePostAction;
         private boolean onlyWhenBlocked;
+        private boolean usableEvenIfNotNeeded;
+        private boolean grantsPositiveStealth;
+        private boolean grantsPositiveIntercept;
         private ActionEffectConsumer onAttachEffect;
 
         private Builder() {
@@ -376,7 +412,15 @@ public interface ActionEffectDefinition {
          * @throws NullPointerException if {@code effect} is null
          */
         public Builder attributeEffect(AttributeEffect effect) {
-            this.attributeEffects.add(Objects.requireNonNull(effect, "AttributeEffect is null"));
+            Objects.requireNonNull(effect, "AttributeEffect is null");
+            this.attributeEffects.add(effect);
+            if (effect instanceof NumericAttributeEffect nae && nae.modifier().applyAsInt(0) > 0) {
+                if (Attributes.STEALTH.equals(nae.attribute())) {
+                    this.grantsPositiveStealth = true;
+                } else if (Attributes.INTERCEPT.equals(nae.attribute())) {
+                    this.grantsPositiveIntercept = true;
+                }
+            }
             return this;
         }
 
@@ -408,6 +452,13 @@ public interface ActionEffectDefinition {
          * @return this builder
          */
         public Builder delta(String attribute, int delta, String description) {
+            if (delta > 0) {
+                if (Attributes.STEALTH.equals(attribute)) {
+                    this.grantsPositiveStealth = true;
+                } else if (Attributes.INTERCEPT.equals(attribute)) {
+                    this.grantsPositiveIntercept = true;
+                }
+            }
             return attributeEffect(NumericAttributeEffect.delta(attribute, delta, description));
         }
 
@@ -427,6 +478,13 @@ public interface ActionEffectDefinition {
                 int delta,
                 String description,
                 ActionContextCondition condition) {
+            if (delta > 0) {
+                if (Attributes.STEALTH.equals(attribute)) {
+                    this.grantsPositiveStealth = true;
+                } else if (Attributes.INTERCEPT.equals(attribute)) {
+                    this.grantsPositiveIntercept = true;
+                }
+            }
             return attributeEffect(
                     ConditionalActionAttributeEffect.delta(attribute, delta, description, condition));
         }
@@ -683,6 +741,18 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this effect as explicitly usable to grant stealth or intercept even when
+         * stealth/intercept is not yet needed (matching card text such as
+         * {@code "even if stealth/intercept is not yet needed"}).
+         *
+         * @return this builder
+         */
+        public Builder evenIfNotNeeded() {
+            this.usableEvenIfNotNeeded = true;
+            return this;
+        }
+
+        /**
          * Registers a combat carryover specification promoted into any matching combat resulting
          * from the host action.
          *
@@ -735,6 +805,9 @@ public interface ActionEffectDefinition {
             final boolean afterBlockingReaction = this.usableAfterBlocking;
             final boolean postActionModifier = this.usablePostAction;
             final boolean blockedOnly = this.onlyWhenBlocked;
+            final boolean evenIfNotNeededFlag = this.usableEvenIfNotNeeded;
+            final boolean positiveStealth = this.grantsPositiveStealth;
+            final boolean positiveIntercept = this.grantsPositiveIntercept;
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
 
             return new ActionEffectDefinition() {
@@ -816,6 +889,21 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean isUsableOnlyWhenBlocked() {
                     return blockedOnly;
+                }
+
+                @Override
+                public boolean grantsPositiveStealth() {
+                    return positiveStealth;
+                }
+
+                @Override
+                public boolean grantsPositiveIntercept() {
+                    return positiveIntercept;
+                }
+
+                @Override
+                public boolean isUsableEvenIfNotNeeded() {
+                    return evenIfNotNeededFlag;
                 }
 
                 @Override

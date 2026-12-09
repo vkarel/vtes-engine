@@ -190,6 +190,17 @@ class TwoPlayerVampiresBatch3Test {
         assertThat(t.alice().usableGameActions().stream()
                 .anyMatch(ga -> "201553:bleed_boost".equals(ga.id()))).isFalse();
 
+        // Maila stealth boost requires BLOCK_ATTEMPT where intercept >= stealth
+        CardView bobBlocker = spawnMinion(t, t.bob(), "201553", Region.READY, 4);
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.DeclareBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).minionId(bobBlocker.id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        t.game().handleAllEvents();
         chooseAction(t, t.aliceExt(), t.alice(), "201633:stealth_boost", t.alice().id(), maila.id());
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_CARD, krc.id().toString());
 
@@ -232,21 +243,40 @@ class TwoPlayerVampiresBatch3Test {
     void gathiiRevealsTopLibraryCardMasterBurnsBloodElseStealth() {
         Table t = createTable();
         CardView gathii = spawnMinion(t, t.alice(), "201672", Region.READY, 5);
+        CardView bob1 = spawnMinion(t, t.bob(), "201553", Region.READY, 4);
         spawnLibraryCard(t, t.alice(), "100199", Region.LIBRARY, 0);
 
         chooseAction(t, t.aliceExt(), t.alice(), StandardGameActions.BLEED, gathii.id(), null);
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.DeclareBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).minionId(bob1.id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        t.game().handleAllEvents();
         ActionView action1 = t.game().view().currentAction().orElseThrow();
         chooseAction(t, t.aliceExt(), t.alice(), "201672:reveal_top", t.alice().id(), gathii.id());
 
         assertThat(gathii.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
         assertThat(action1.stealth()).isEqualTo(0);
-        passAllActionImpulses(t);
 
         Table t2 = createTable();
         CardView gathii2 = spawnMinion(t2, t2.alice(), "201672", Region.READY, 5);
+        CardView bob2 = spawnMinion(t2, t2.bob(), "201553", Region.READY, 4);
         spawnLibraryCard(t2, t2.alice(), "100515", Region.LIBRARY, 0);
 
         chooseAction(t2, t2.aliceExt(), t2.alice(), StandardGameActions.BLEED, gathii2.id(), null);
+        t2.game().input().receive(t2.aliceExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t2.game().id()).playerId(t2.alice().id()).build());
+        t2.game().handleAllEvents();
+        t2.game().input().receive(t2.bobExt(), net.vekn.vtes.messages.DeclareBlock.builder()
+                .gameId(t2.game().id()).playerId(t2.bob().id()).minionId(bob2.id()).build());
+        t2.game().handleAllEvents();
+        t2.game().input().receive(t2.bobExt(), net.vekn.vtes.messages.PassActionImpulse.builder()
+                .gameId(t2.game().id()).playerId(t2.bob().id()).build());
+        t2.game().handleAllEvents();
         ActionView action2 = t2.game().view().currentAction().orElseThrow();
         chooseAction(t2, t2.aliceExt(), t2.alice(), "201672:reveal_top", t2.alice().id(), gathii2.id());
 

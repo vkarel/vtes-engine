@@ -1326,10 +1326,17 @@ public final class StandardGameActions {
                 .usable(StandardGameActions::isUnresolvedTitleContestDuringUnlock)
                 .mandatory(StandardGameActions::isUnresolvedTitleContestDuringUnlock)
                 .evaluate((game, actionView) -> actionView.subject().ifPresent(vampire -> {
+                    vampire.attachedViews().stream()
+                            .filter(att -> att.isInPlay()
+                                    && att.providedAttributeEffects(vampire).stream()
+                                            .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
+                            .toList()
+                            .forEach(att -> burnPermanentToAshHeap(game, att));
                     vampire.set(Attributes.TITLE, "");
                     vampire.set(Attributes.CITY, "");
                     vampire.set(Attributes.CONTESTED_TITLE, false);
                     vampire.set(Attributes.TITLE_CONTEST_RESOLVED_THIS_TURN, true);
+                    game.reconcile();
                 }))
                 .build();
     }

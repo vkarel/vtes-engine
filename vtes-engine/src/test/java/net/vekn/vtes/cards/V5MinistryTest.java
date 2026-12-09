@@ -213,14 +213,13 @@ class V5MinistryTest {
         CardView gaze = t.spawnHandCard(t.alice(), "102221");
 
         ActionView action = t.declareBleed(t.alice(), ministry);
-        t.playAction(t.alice(), "102221_2", ministry, gaze);
-        assertThat(action.stealth()).isEqualTo(1);
-
         t.passActionImpulse(t.alice()).declareBlock(t.bob(), opp);
         assertThat(action.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
-
         t.passActionImpulse(t.bob())
-                .playAction(t.alice(), StandardGameActions.ENCHANTING_GAZE_FAIL_BLOCK, ministry, null);
+                .playAction(t.alice(), "102221_2", ministry, gaze);
+        assertThat(action.stealth()).isEqualTo(1);
+
+        t.playAction(t.alice(), StandardGameActions.ENCHANTING_GAZE_FAIL_BLOCK, ministry, null);
 
         assertThat(StandardGameActions.corruptionCounters(opp, t.alice().id())).isEqualTo(0);
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
@@ -243,6 +242,8 @@ class V5MinistryTest {
 
         int bobPoolBefore = t.bob().pool();
         ActionView action = t.declareBleed(t.alice(), ministry);
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), opp);
+        t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), "102233_4", ministry, rev);
 
         assertThat(action.stealth()).isEqualTo(1);
@@ -253,7 +254,8 @@ class V5MinistryTest {
                 .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("not usable");
 
-        t.passAllActionImpulse();
+        t.passActionImpulseTo(t.bob()).ceaseBlock(t.bob());
+        t.resolveCurrentActionUnblocked();
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 2);
         assertThat(ministry.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 

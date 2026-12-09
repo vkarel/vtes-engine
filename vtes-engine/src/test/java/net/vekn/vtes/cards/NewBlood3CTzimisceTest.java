@@ -58,14 +58,19 @@ class NewBlood3CTzimisceTest {
         CardView rc1 = t.spawnHandCard(t.alice(), "101542");
         CardView rc2 = t.spawnHandCard(t.alice(), "101542");
 
-        // 1. [pro] +1 stealth action modifier (costs 1 blood)
+        // 1. [pro] +1 stealth action modifier (costs 1 blood, usable when stealth is needed)
         t.enterMinionPhase(t.alice());
         t.chooseAction(t.alice(), StandardGameActions.BLEED, clara);
         ActionView bleed = t.game().view().currentAction().orElseThrow();
         assertThat(bleed.stealth()).isZero();
+        t.passActionImpulse(t.alice());
+        t.declareBlock(t.bob(), anson);
+        t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), "101542", clara, rc1);
         assertThat(clara.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
         assertThat(bleed.stealth()).isEqualTo(1);
+        t.passActionImpulseTo(t.bob());
+        t.ceaseBlock(t.bob());
         t.resolveCurrentActionUnblocked();
 
         // 2. [PRO] Strike: combat ends (costs 1 blood)

@@ -36,6 +36,7 @@ import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.allOf;
+import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
 import static net.vekn.vtes.cards.CardRequirements.hasClan;
 import static net.vekn.vtes.cards.CardRequirements.hasNotSect;
@@ -174,7 +175,7 @@ public final class AllyRetainerFactories {
                                         .orElse(1))
                                 .build())
                         .assignable(isVampire())
-                        .usable(allOf(isVampire(), isBlockingMinion(), canPayBlood(1)))
+                        .usable(allOf(isVampire(), canGainIntercept(), canPayBlood(1)))
                         .usable(providerAttachedToSubject()));
     }
 

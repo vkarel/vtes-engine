@@ -622,6 +622,7 @@ public class ReferendumView extends View {
                         && "100061".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
                 ? 1
                 : 0;
+        int feeStakeCallerBonus = feeStakeCallerVoteBonus(minion);
         int unexpectedCoalitionBonus = optionalId(Attributes.UNEXPECTED_COALITION_SUBJECT).isPresent()
                 && CardRequirements.hasClan("Brujah antitribu").test(game(), minion)
                 ? 1
@@ -630,7 +631,35 @@ public class ReferendumView extends View {
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
                         + versaillesBonus + carterBonus + newCarthageDelta
-                        + ancestorSpiritBonus + unexpectedCoalitionBonus - nonPathPenalty);
+                        + ancestorSpiritBonus + feeStakeCallerBonus + unexpectedCoalitionBonus - nonPathPenalty);
+    }
+
+    private int feeStakeCallerVoteBonus(View minion) {
+        if (!callingMinionId().map(minion.id()::equals).orElse(false)
+                || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            return 0;
+        }
+        int bonus = 0;
+        for (View att : minion.attachedViews()) {
+            if (!att.isInPlay() || att.isContested()) {
+                continue;
+            }
+            String cardId = att.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("100712".equals(cardId)
+                    && (CardRequirements.hasClan("Toreador").test(game(), minion)
+                            || CardRequirements.hasClan("Toreador antitribu").test(game(), minion))) {
+                bonus++;
+            } else if ("100715".equals(cardId)
+                    && (CardRequirements.hasClan("Brujah").test(game(), minion)
+                            || CardRequirements.hasClan("Brujah antitribu").test(game(), minion))) {
+                bonus++;
+            } else if ("100717".equals(cardId)
+                    && (CardRequirements.hasClan("Gangrel").test(game(), minion)
+                            || CardRequirements.hasClan("Gangrel antitribu").test(game(), minion))) {
+                bonus++;
+            }
+        }
+        return bonus;
     }
 
     /**

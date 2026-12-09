@@ -104,9 +104,10 @@ class VampireWave8ETest {
                 t.game(), loc, null, GameActionType.MASTER, t.alice(), t.alice(), null, 0, 2, 0, 0)).poolCost())
                 .isEqualTo(1);
 
-        // Daria locks to give another Nosferatu +1 stealth; directed action by Daria costs +1 blood
+        // Daria locks to give another Nosferatu +1 stealth when blocked; directed action by Daria costs +1 blood
         t.enterMinionPhase(t.alice());
         ActionView nosBleed = t.declareBleed(t.alice(), otherNos);
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), guardian).passActionImpulse(t.bob());
         t.playAction(t.alice(), "201639:lock_stealth", t.alice(), daria);
         assertThat(daria.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(nosBleed.stealth()).isEqualTo(1);

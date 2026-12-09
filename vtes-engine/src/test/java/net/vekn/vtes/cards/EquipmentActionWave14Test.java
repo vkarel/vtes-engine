@@ -721,10 +721,17 @@ class EquipmentActionWave14Test {
         t.resolveCurrentActionUnblocked();
         assertThat(zip.attachedToId()).contains(aaron.id());
         aaron.set(Attributes.LOCKED, false);
+        CardView zipBlocker = t.spawnVampire(t.bob(), "200001", 4);
+        t.game().reconcile();
         t.playAction(t.alice(), StandardGameActions.BLEED, aaron, null);
+        t.passActionImpulse(t.alice());
+        t.declareBlock(t.bob(), zipBlocker);
+        t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), ZIP_LINE + ":stealth", aaron, zip);
         assertThat(t.game().view().currentAction().orElseThrow().stealth()).isEqualTo(1);
         assertThat(zip.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
+        t.passActionImpulseTo(t.bob());
+        t.ceaseBlock(t.bob());
         t.resolveCurrentActionUnblocked();
     }
 }

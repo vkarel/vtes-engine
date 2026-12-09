@@ -94,6 +94,7 @@ class CardCostPaymentTest {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
+                                .evenIfNotNeeded()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth"))
                         .assignable(CardRequirements.isVampire())
                         .usable(CardRequirements.allOf(

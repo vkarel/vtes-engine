@@ -293,9 +293,11 @@ class VampireWave10ETest {
         assertThat(primBleed.stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
-        // William Biltmore (201469): once/action burn 1 blood for +1 stealth
+        // William Biltmore (201469): once/action burn 1 blood for +1 stealth when blocked
         ActionView willBleed = t.declareBleed(t.alice(), william);
         int willBefore = william.blood();
+        assertThat(isProvidedUsable(t, william, "201469:burn_for_stealth", t.alice())).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobSmall).passActionImpulse(t.bob());
         assertThat(isProvidedUsable(t, william, "201469:burn_for_stealth", t.alice())).isTrue();
         t.playAction(t.alice(), "201469:burn_for_stealth", t.alice(), william);
         assertThat(william.blood()).isEqualTo(willBefore - 1);
@@ -333,16 +335,20 @@ class VampireWave10ETest {
 
         // Zayyat, The Sandstorm (201502): +1 stealth transfer up to 3 blood to younger uncontrolled + once/turn burn 2 for +2 stealth
         int zayyatBefore = zayyat.blood();
+        bobSmall.set(Attributes.INTERCEPT, 1);
         t.playAction(t.alice(), "201502:transfer_uncontrolled", zayyat, zayyat,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, aliceUncontrolled),
                 CardTestHarness.Arg.of(Attributes.AMOUNT, "3"));
         ActionView zayyatAct = t.currentAction();
         assertThat(zayyatAct.stealth()).isEqualTo(1);
+        assertThat(isProvidedUsable(t, zayyat, "201502:burn_2_stealth_2", t.alice())).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobSmall).passActionImpulse(t.bob());
         assertThat(isProvidedUsable(t, zayyat, "201502:burn_2_stealth_2", t.alice())).isTrue();
         t.playAction(t.alice(), "201502:burn_2_stealth_2", t.alice(), zayyat);
         assertThat(zayyatAct.stealth()).isEqualTo(3);
         assertThat(isProvidedUsable(t, zayyat, "201502:burn_2_stealth_2", t.alice())).isFalse();
         t.resolveCurrentActionUnblocked();
+        bobSmall.set(Attributes.INTERCEPT, 0);
         assertThat(zayyat.blood()).isEqualTo(zayyatBefore - 5); // 2 burned + 3 moved
         assertThat(aliceUncontrolled.blood()).isEqualTo(3);
 

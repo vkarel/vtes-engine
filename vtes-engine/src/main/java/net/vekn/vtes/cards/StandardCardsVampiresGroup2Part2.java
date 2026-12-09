@@ -13,6 +13,7 @@ import net.vekn.vtes.effects.VampireWave12BFactories;
 import net.vekn.vtes.effects.VampireWave12CFactories;
 import net.vekn.vtes.effects.VampireWave12DFactories;
 import net.vekn.vtes.effects.VampireWave12EFactories;
+import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Phase;
@@ -262,7 +263,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("aus VIC"));
 
-        // Lucita (ADV) (200875): burn 2 blood during her action to cancel reaction by cap <= 5 vampire; [MERGED] Archbishop of Aragon (CardRequirements/VampireReferendumRules)
+        // Lucita (ADV) (200875): burn 2 blood during her action to cancel reaction by cap <= 5 vampire; [MERGED] Archbishop of Aragon
         add(cards, CardBuilder.create("200875")
                 .name("Lucita (G2 ADV)")
                 .type("Vampire")
@@ -272,6 +273,10 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.SABBAT)
                 .disciplines("cel pot DOM FOR OBT")
                 .advanced()
+                .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
+                        Title.ARCHBISHOP, "Lucita (ADV) [MERGED: Archbishop of Aragon]"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect(
+                        "Aragon", "Lucita (ADV) [MERGED: Archbishop of Aragon]"))
                 .providedGameAction(VampireWave12EFactories.lucitaAdvCancelReaction()));
 
         // Lucita (200874): younger Sabbat vampires get -1 intercept against Lucita (VampireActionRules)

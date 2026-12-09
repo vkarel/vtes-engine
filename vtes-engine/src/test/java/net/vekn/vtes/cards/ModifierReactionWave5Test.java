@@ -457,11 +457,19 @@ class ModifierReactionWave5Test {
         assertThat(t.game().gameActionDefinitions().byId("100877").isUsable(t.game(), actor)).isFalse();
         t.resolveCurrentActionUnblocked();
 
-        // Usable during equip action: [THN] +1 stealth and unlocks on success
+        // Usable during equip action: [THN] +1 stealth (when stealth is needed) and unlocks on success
+        CardView bobBlocker = t.spawnVampire(t.bob(), VAMP_CAM_VENTRUE, 5);
+        bobBlocker.set(Attributes.INTERCEPT, 1);
+        t.game().reconcile();
         actor.set(Attributes.LOCKED, false);
         t.playAction(t.alice(), EQUIP_LEATHER_JACKET, actor, equip);
+        t.passActionImpulse(t.alice());
+        t.declareBlock(t.bob(), bobBlocker);
+        t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), "100877_3", actor, hw);
         assertThat(t.currentAction().stealth()).isEqualTo(2); // 1 base equip + 1
+        t.passActionImpulseTo(t.bob());
+        t.ceaseBlock(t.bob());
         t.resolveCurrentActionUnblocked();
         assertThat(actor.optionalBoolean(Attributes.LOCKED, false)).isFalse();
     }

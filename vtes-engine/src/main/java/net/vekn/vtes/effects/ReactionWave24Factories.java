@@ -1113,6 +1113,7 @@ public final class ReactionWave24Factories {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 2, "+2 intercept from Open Dossier")
+                                .evenIfNotNeeded()
                                 .wakesSubject()
                                 .requiresBlock()
                                 .combatCarryover(CombatCarryoverSpec.onBlocked(
@@ -1982,6 +1983,7 @@ public final class ReactionWave24Factories {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Strix")
+                                .evenIfNotNeeded()
                                 .onBlocked((game, action, eff) -> {
                                     if (eff.subjectId().equals(action.blockingMinionId())) {
                                         eff.subject().ifPresent(s -> s.set(Attributes.LOCKED, false));

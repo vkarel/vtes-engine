@@ -148,14 +148,14 @@ class ArchetypeMastersTest {
         cardMap.put("990411", CardBuilder.create("990411")
                 .name("Pre Mod").type("Action Modifier").disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier(ActionEffectDefinition.modifier("990411").delta(Attributes.STEALTH, 1, "+1 stealth").build())
+                        .modifier(ActionEffectDefinition.modifier("990411").evenIfNotNeeded().delta(Attributes.STEALTH, 1, "+1 stealth").build())
                         .assignable(CardRequirements.isVampire())
                         .usable(CardRequirements.isReady()))
                 .build());
         cardMap.put("990412", CardBuilder.create("990412")
                 .name("Obf Mod").type("Action Modifier").disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier(ActionEffectDefinition.modifier("990412").delta(Attributes.STEALTH, 1, "+1 stealth").build())
+                        .modifier(ActionEffectDefinition.modifier("990412").evenIfNotNeeded().delta(Attributes.STEALTH, 1, "+1 stealth").build())
                         .assignable(CardRequirements.isVampire())
                         .usable(CardRequirements.isReady()))
                 .build());

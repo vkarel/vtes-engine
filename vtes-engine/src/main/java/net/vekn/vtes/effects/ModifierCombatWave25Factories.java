@@ -376,6 +376,7 @@ public final class ModifierCombatWave25Factories {
                         .name("Predator's Transformation [abo] (+1 Stealth)")
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
+                                .evenIfNotNeeded()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Predator's Transformation"))
                         .assignable(vampireWith("abo"))
                         .usable(isReady()))

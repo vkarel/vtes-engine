@@ -13,6 +13,7 @@ import net.vekn.vtes.effects.ReferendumDefinition;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireAbilityFactories;
 import net.vekn.vtes.effects.VampireAbilityFactories.UsageLimit;
+import net.vekn.vtes.effects.VampireWave8AFactories;
 import net.vekn.vtes.effects.VampireWave9AFactories;
 import net.vekn.vtes.effects.VampireWave9BFactories;
 import net.vekn.vtes.effects.VampireWave9CFactories;
@@ -558,7 +559,11 @@ final class StandardCardsVampiresGroup5 {
                 .sect(Sect.CAMARILLA)
                 .disciplines("pot pre AUS DOM FOR")
                 .advanced()
-                .strength(2));
+                .strength(2)
+                .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
+                        Title.PRINCE, "Bulscu (ADV) [MERGED: Prince of Budapest]"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect(
+                        "Budapest", "Bulscu (ADV) [MERGED: Prince of Budapest]")));
 
         add(cards, CardBuilder.create("200226")
                 .name("Bulscu (G5)")

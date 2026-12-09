@@ -170,10 +170,9 @@ public final class VampireWave10BFactories {
                         && game.view().currentAction()
                                 .filter(ActionView::isDirected)
                                 .filter(a -> provider.id().equals(a.actingMinionId()))
-                                .filter(a -> a.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                                        || a.state() == ActionState.MODIFY_ACTION
-                                        || a.state() == ActionState.SELECT_BLOCKERS
-                                        || a.state() == ActionState.BLOCK_ATTEMPT)
+                                .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                .filter(a -> a.blockingMinionId().isPresent())
+                                .filter(a -> a.intercept() >= a.stealth())
                                 .isPresent())
                 .evaluate((game, av) -> av.provider().ifPresent(julius -> game.view().currentAction()
                         .ifPresent(action -> {
@@ -411,10 +410,9 @@ public final class VampireWave10BFactories {
                         && subject.id().equals(provider.controllerId())
                         && game.view().currentAction()
                                 .filter(a -> provider.id().equals(a.actingMinionId()))
-                                .filter(a -> a.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                                        || a.state() == ActionState.MODIFY_ACTION
-                                        || a.state() == ActionState.SELECT_BLOCKERS
-                                        || a.state() == ActionState.BLOCK_ATTEMPT)
+                                .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                .filter(a -> a.blockingMinionId().isPresent())
+                                .filter(a -> a.intercept() >= a.stealth())
                                 .isPresent()
                         && findReadyEdithWithBlood(game, provider.controllerId()) != null)
                 .evaluate((game, av) -> av.provider().ifPresent(enid -> game.view().currentAction()

@@ -82,12 +82,16 @@ class VampireWave10DTest {
         bobTremAnti.moveTo(Region.TORPOR);
         t.game().reconcile();
 
-        // Maxwell (200966): once/turn burn 1 blood for +1 stealth on [pre] action (Enchant Kindred)
+        // Maxwell (200966): once/turn burn 1 blood for +1 stealth on [pre] action (Enchant Kindred) when blocked
+        CardView bobBlocker = t.spawnVampire(t.bob(), "200001", 4);
+        t.game().reconcile();
         t.playFirstUsableAction(t.alice(), maxwell, enchant);
         ActionView preAction = t.currentAction();
         assertThat(preAction).isNotNull();
         int stealthBefore = preAction.stealth();
         int maxwellBlood = maxwell.blood();
+        assertThat(isProvidedUsable(t, maxwell, "200966:pre_stealth", t.alice())).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobBlocker).passActionImpulse(t.bob());
         assertThat(isProvidedUsable(t, maxwell, "200966:pre_stealth", t.alice())).isTrue();
         t.playAction(t.alice(), "200966:pre_stealth", t.alice(), maxwell);
         assertThat(maxwell.blood()).isEqualTo(maxwellBlood - 1);

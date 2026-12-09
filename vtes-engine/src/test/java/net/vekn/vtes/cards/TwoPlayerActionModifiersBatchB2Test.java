@@ -278,12 +278,12 @@ class TwoPlayerActionModifiersBatchB2Test {
         startBleed(f);
         passUntilState(f.game(), f.alice(), f.bob(), ActionState.BLOCKS_DECLINED);
 
-        // Play superior Spying Mission [OBF] in BLOCKS_DECLINED
+        // Play superior Spying Mission [OBF] in BLOCKS_DECLINED ([obf] stealth mode is not usable without a block attempt)
         List<GameActionDefinition> defs = usableDefinitions(f.game(), sm, f.aliceVamp());
-        assertThat(defs).hasSize(2);
+        assertThat(defs).hasSize(1);
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
-                .actionId(defs.get(1).id())
+                .actionId(defs.getFirst().id())
                 .subjectId(f.aliceVamp().id()).providerId(sm.id()).build());
         drain(f.game());
         passAllCancel(f.game());
@@ -350,9 +350,17 @@ class TwoPlayerActionModifiersBatchB2Test {
         assertThat(sc.region()).isEqualTo(Region.IN_PLAY);
         assertThat(sc.attachedToId()).contains(f.aliceVamp().id());
 
-        // On next directed action against Bob, burn Shadow Cast for +1 stealth
+        // On next directed action against Bob, burn Shadow Cast for +1 stealth when blocked
         f.aliceVamp().set(Attributes.LOCKED, false);
         startBleed(f);
+        assertThat(usableDefinitions(f.game(), sc, f.aliceVamp())).isEmpty();
+        passUntilState(f.game(), f.alice(), f.bob(), ActionState.SELECT_BLOCKERS);
+        f.game().input().receive(f.bobExtId(), DeclareBlock.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).minionId(f.bobVamp().id()).build());
+        drain(f.game());
+        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drain(f.game());
         List<GameActionDefinition> provided = usableDefinitions(f.game(), sc, f.aliceVamp());
         assertThat(provided).hasSize(1);
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()

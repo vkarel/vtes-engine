@@ -1481,6 +1481,7 @@ public final class MasterLocationActions {
         return GameActionDefinitionBuilder.create(CREEPSHOW_CASINO_STEALTH)
                 .name("Creepshow Casino: +1 Stealth")
                 .modifier(ActionEffectDefinition.modifier()
+                        .evenIfNotNeeded()
                         .delta(Attributes.STEALTH, 1, "+1 stealth from Creepshow Casino"))
                 .assignable(isVampire())
                 .usable(allOf(isActingMinion(), not(isDirectedAction())))

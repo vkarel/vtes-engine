@@ -252,6 +252,7 @@ class VampireWave8DTest {
         t.enterMinionPhase(t.alice());
         aline.set(Attributes.LOCKED, true);
         ActionView b2 = t.declareBleed(t.alice(), abraham);
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobPrince).passActionImpulse(t.bob());
         t.playAction(t.alice(), "201623:discard_tha", t.alice(), abraham,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, thaCard));
         assertThat(b2.stealth()).isEqualTo(1);

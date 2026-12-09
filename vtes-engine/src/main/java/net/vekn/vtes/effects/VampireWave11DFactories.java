@@ -15,6 +15,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.EntityType;
@@ -812,7 +813,10 @@ public final class VampireWave11DFactories {
                     ActionView action = game.view().currentAction().orElse(null);
                     return action != null
                             && action.actionKind() != ActionKind.BLEED
-                            && provider.id().equals(action.actingMinionId());
+                            && provider.id().equals(action.actingMinionId())
+                            && action.state() == ActionState.BLOCK_ATTEMPT
+                            && action.blockingMinionId().isPresent()
+                            && action.intercept() >= action.stealth();
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(angra -> game.view().currentAction()
                         .ifPresent(action -> {

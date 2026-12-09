@@ -235,7 +235,8 @@ class VampireWave10FTest {
         t.resolveCurrentActionUnblocked();
 
         // Lille Haake (200835): +1 bleed vs Methuselah with ready Sabbat (Julio) -> 2;
-        // Julio Martinez (200736): repeatable burn 1 blood for +1 intercept blocking Camarilla (Lille)
+        // Julio Martinez (200736): repeatable burn 1 blood for +1 intercept blocking Camarilla (Lille) while stealth > intercept
+        lille.set(Attributes.STEALTH, 2);
         ActionView lilleBleed = t.declareBleed(t.alice(), lille);
         assertThat(lilleBleed.bleedAmount()).isEqualTo(2);
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);
@@ -247,6 +248,7 @@ class VampireWave10FTest {
         t.playAction(t.bob(), "200736:burn_for_intercept", t.bob(), julio);
         assertThat(julio.blood()).isEqualTo(julioBefore - 2);
         assertThat(lilleBleed.intercept()).isEqualTo(2);
+        assertThat(isProvidedUsable(t, julio, "200736:burn_for_intercept", t.bob())).isFalse();
         lilleBleed.failCurrentBlock();
         t.resolveCurrentActionUnblocked();
 
@@ -360,6 +362,8 @@ class VampireWave10FTest {
         montano.moveTo(Region.TORPOR);
         ActionView mariaBleed = t.declareBleed(t.alice(), maria);
         int montBefore = montano.blood();
+        assertThat(isProvidedUsable(t, montano, "201006:burn_for_stealth", t.alice())).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobSabbat).passActionImpulse(t.bob());
         assertThat(isProvidedUsable(t, montano, "201006:burn_for_stealth", t.alice())).isTrue();
         t.playAction(t.alice(), "201006:burn_for_stealth", t.alice(), montano);
         assertThat(montano.blood()).isEqualTo(montBefore - 1);

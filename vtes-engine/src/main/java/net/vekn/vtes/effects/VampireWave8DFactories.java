@@ -786,9 +786,12 @@ public final class VampireWave8DFactories {
                         && subject != null
                         && subject.id().equals(provider.controllerId())
                         && game.view().currentAction()
-                                .filter(a -> provider.id().equals(a.actingMinionId())
-                                        || a.blockingMinionId().map(provider.id()::equals).orElse(false))
-                                .filter(a -> a.state() != ActionState.RESOLVED && a.state() != ActionState.IN_COMBAT)
+                                .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                .filter(a -> a.blockingMinionId().isPresent())
+                                .filter(a -> (provider.id().equals(a.actingMinionId())
+                                                && a.intercept() >= a.stealth())
+                                        || (a.blockingMinionId().map(provider.id()::equals).orElse(false)
+                                                && a.stealth() > a.intercept()))
                                 .filter(a -> !a.id().toString().equals(
                                         provider.optionalString("usedAction:" + actionId).orElse(null)))
                                 .isPresent()

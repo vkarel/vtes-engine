@@ -413,7 +413,10 @@ public final class VampireWave10GFactories {
                         return false;
                     }
                     ActionView action = game.view().currentAction().orElse(null);
-                    return action != null && action.blockingMinionId().isPresent();
+                    return action != null
+                            && action.state() == ActionState.BLOCK_ATTEMPT
+                            && action.blockingMinionId().isPresent()
+                            && action.stealth() > action.intercept();
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(maris -> game.view().currentAction()
                         .ifPresent(action -> {

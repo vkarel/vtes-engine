@@ -231,6 +231,7 @@ class TwoPlayerActionsBatchCTest {
                 assertThat(corte.region()).isEqualTo(Region.IN_PLAY);
                 assertThat(corte.attachedToId()).contains(f.aliceVamp().id());
                 assertThat(f.aliceVamp().enumValue(Attributes.TITLE, Title.class, null).value()).isEqualTo(Title.BARON);
+                assertThat(f.aliceVamp().value(Attributes.CITY, null).value()).isEqualTo("Corte");
 
                 // Call the burn referendum with a Prince (bobVamp): Prince normally has 2
                 // votes,
@@ -275,6 +276,7 @@ class TwoPlayerActionsBatchCTest {
 
                 assertThat(corte.region()).isEqualTo(Region.ASH_HEAP);
                 assertThat(f.aliceVamp().enumValue(Attributes.TITLE, Title.class, null).value()).isNull();
+                assertThat(f.aliceVamp().value(Attributes.CITY, null).value()).isNull();
         }
 
         @Test

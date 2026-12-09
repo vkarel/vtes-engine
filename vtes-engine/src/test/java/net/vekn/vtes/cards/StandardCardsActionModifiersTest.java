@@ -363,6 +363,9 @@ class StandardCardsActionModifiersTest {
 
         abraham.set(Attributes.LOCKED, false);
         ActionView bleedBonding = t.declareBleed(t.alice(), abraham);
+        assertThat(defs.byId("100236").isUsable(t.game(), abraham)).isTrue();
+        assertThat(defs.byId("100236_2").isUsable(t.game(), abraham)).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobBlocker).passActionImpulse(t.bob());
         assertThat(defs.byId("100236_2").isUsable(t.game(), abraham)).isTrue();
         t.playAction(t.alice(), "100236_2", abraham, bondingSupCard);
         assertThat(bleedBonding.stealth()).isEqualTo(1);
@@ -371,6 +374,9 @@ class StandardCardsActionModifiersTest {
 
         // 3. Confusion [DEM] + Aire of Elation (non-Toreador vs Toreador)
         ActionView bleedAleister = t.declareBleed(t.alice(), aleister);
+        assertThat(defs.byId("100405").isUsable(t.game(), aleister)).isTrue();
+        assertThat(defs.byId("100405_2").isUsable(t.game(), aleister)).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobBlocker).passActionImpulse(t.bob());
         assertThat(defs.byId("100405_2").isUsable(t.game(), aleister)).isTrue();
         t.playAction(t.alice(), "100405_2", aleister, confusionSupCard);
         assertThat(bleedAleister.stealth()).isEqualTo(1);

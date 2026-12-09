@@ -319,8 +319,11 @@ public final class PoliticalWave22Factories {
                                     if (sabbat == null || prince == null) {
                                         return;
                                     }
-                                    String city = prince.optionalString(Attributes.CITY)
-                                            .or(() -> prince.optionalCard().map(c -> c.get(Card.CITY)))
+                                    String city = Optional.ofNullable(prince.value(Attributes.CITY, null).value())
+                                            .filter(s -> !s.isBlank())
+                                            .or(() -> prince.optionalString(Attributes.CITY).filter(s -> !s.isBlank()))
+                                            .or(() -> prince.optionalCard().map(c -> c.get(Card.CITY))
+                                                    .filter(s -> !s.isBlank()))
                                             .orElse(null);
                                     stripTitle(game, prince);
                                     putReferendumCardInPlayOnHost(game, ref, sabbat);

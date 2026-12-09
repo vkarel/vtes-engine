@@ -2324,8 +2324,9 @@ final class StandardCardsVampiresGroup6 {
                             ActionView action = game.view().currentAction().orElse(null);
                             if (action == null
                                     || !subject.id().equals(action.actingPlayerId())
-                                    || action.state() == ActionState.RESOLVING
-                                    || action.state() == ActionState.RESOLVED) {
+                                    || action.state() != ActionState.BLOCK_ATTEMPT
+                                    || action.blockingMinionId().isEmpty()
+                                    || action.intercept() < action.stealth()) {
                                 return false;
                             }
                             return hasMatchingHandCard(game, subject.id(),

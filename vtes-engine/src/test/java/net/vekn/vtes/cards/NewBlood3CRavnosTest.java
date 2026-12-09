@@ -67,12 +67,14 @@ class NewBlood3CRavnosTest {
         t.playMaster(t.alice(), kumpania);
         assertThat(kumpania.region()).isEqualTo(Region.IN_PLAY);
 
-        // Bob bleeds Alice -> Alice's Spider-Killer blocks and locks Kumpania for +1 intercept
+        // Bob bleeds Alice at +1 stealth -> Alice's Spider-Killer blocks and locks Kumpania for +1 intercept
         t.enterMinionPhase(t.bob());
+        matthias.set(Attributes.STEALTH, 1);
         t.chooseAction(t.bob(), StandardGameActions.BLEED, matthias);
         ActionView bleed = t.game().view().currentAction().orElseThrow();
         t.passActionImpulse(t.bob()); // -> SELECT_BLOCKERS (impulse -> Alice)
         bleed.declareBlock(t.alice().id(), spider.id());
+        t.passActionImpulseTo(t.alice());
         assertThat(bleed.intercept()).isZero();
         assertThat(isUsable(t, "101068:intercept", spider, kumpania)).isTrue();
         t.playAction(t.alice(), "101068:intercept", spider, kumpania);

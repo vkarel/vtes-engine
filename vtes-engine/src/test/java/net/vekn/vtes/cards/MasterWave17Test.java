@@ -199,6 +199,7 @@ class MasterWave17Test {
         // 8. Camarilla Conclave (102269): 4 counters; burn 1 for +1 stealth on Camarilla political action
         CardTestHarness t8 = CardTestHarness.twoPlayer();
         CardView justicar = t8.spawnVampire(t8.alice(), VAMP_JUSTICAR, 6);
+        CardView blocker8 = t8.spawnVampire(t8.bob(), VAMP_TREMERE, 5);
         CardView conclave = t8.spawnHandCard(t8.alice(), "102269");
         CardView pol8 = t8.spawnHandCard(t8.alice(), POL_ANARCHIST_UPRISING);
         t8.enterMasterPhase(t8.alice(), 1);
@@ -208,6 +209,10 @@ class MasterWave17Test {
         t8.playAction(t8.alice(), POL_ANARCHIST_UPRISING, justicar, pol8);
         ActionView act8 = t8.currentAction();
         int stealthBefore = act8.stealth();
+        blocker8.set(Attributes.INTERCEPT, stealthBefore);
+        t8.passActionImpulseTo(t8.bob());
+        t8.declareBlock(t8.bob(), blocker8);
+        t8.passActionImpulseTo(t8.alice());
         t8.playAction(t8.alice(), "102269:use", t8.alice(), conclave,
                 CardTestHarness.Arg.of(Attributes.OPTION, "STEALTH"));
         assertThat(act8.stealth()).isEqualTo(stealthBefore + 1);
@@ -543,11 +548,15 @@ class MasterWave17Test {
         // 33. Paris Opera House (101352): lock for Daughter of Cacophony +1 stealth
         CardTestHarness t33 = CardTestHarness.twoPlayer();
         CardView d33 = t33.spawnVampire(t33.alice(), VAMP_DAUGHTER, 2);
+        CardView blocker33 = t33.spawnVampire(t33.bob(), VAMP_TREMERE, 5);
         CardView poh = t33.spawnHandCard(t33.alice(), "101352");
         t33.enterMasterPhase(t33.alice(), 1);
         t33.playAction(t33.alice(), "101352", t33.alice(), poh);
         t33.enterMinionPhase(t33.alice());
         ActionView bleed33 = t33.declareBleed(t33.alice(), d33);
+        t33.passActionImpulseTo(t33.bob());
+        t33.declareBlock(t33.bob(), blocker33);
+        t33.passActionImpulseTo(t33.alice());
         t33.playAction(t33.alice(), "101352:stealth_daughter", t33.alice(), poh);
         assertThat(isLocked(poh)).isTrue();
         assertThat(bleed33.stealth()).isEqualTo(1);
@@ -604,6 +613,7 @@ class MasterWave17Test {
         // 37. Convento da Penha, Vila Velha (102375): other player locks and pays 1 pool to controller for +1 stealth on political
         CardTestHarness t37 = CardTestHarness.twoPlayer();
         CardView bobPol = t37.spawnVampire(t37.bob(), VAMP_JUSTICAR, 6);
+        CardView blocker37 = t37.spawnVampire(t37.alice(), VAMP_TREMERE, 5);
         CardView pol37 = t37.spawnHandCard(t37.bob(), POL_ANARCHIST_UPRISING);
         CardView conv = t37.spawnHandCard(t37.alice(), "102375");
         t37.enterMasterPhase(t37.alice(), 1);
@@ -613,6 +623,10 @@ class MasterWave17Test {
         t37.enterMinionPhase(t37.bob());
         t37.playAction(t37.bob(), POL_ANARCHIST_UPRISING, bobPol, pol37);
         int stealthBefore37 = t37.currentAction().stealth();
+        blocker37.set(Attributes.INTERCEPT, stealthBefore37);
+        t37.passActionImpulseTo(t37.alice());
+        t37.declareBlock(t37.alice(), blocker37);
+        t37.passActionImpulseTo(t37.bob());
         t37.playAction(t37.bob(), "102375:stealth", t37.bob(), conv);
         assertThat(isLocked(conv)).isTrue();
         assertThat(t37.alice().pool()).isEqualTo(alicePoolBefore37 + 1);
@@ -634,11 +648,15 @@ class MasterWave17Test {
         CardTestHarness t39 = CardTestHarness.twoPlayer();
         CardView caitiff = t39.spawnVampire(t39.alice(), VAMP_CAITIFF, 3);
         CardView actor39 = t39.spawnVampire(t39.alice(), VAMP_TREMERE, 5);
+        CardView blocker39 = t39.spawnVampire(t39.bob(), VAMP_TREMERE, 5);
         CardView ps = t39.spawnHandCard(t39.alice(), "102387");
         t39.enterMasterPhase(t39.alice(), 1);
         t39.playAction(t39.alice(), "102387", t39.alice(), ps);
         t39.enterMinionPhase(t39.alice());
         ActionView bleed39 = t39.declareBleed(t39.alice(), actor39);
+        t39.passActionImpulseTo(t39.bob());
+        t39.declareBlock(t39.bob(), blocker39);
+        t39.passActionImpulseTo(t39.alice());
         t39.playAction(t39.alice(), "102387:support", t39.alice(), ps,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, caitiff.id()),
                 CardTestHarness.Arg.of(Attributes.OPTION, "STEALTH"));

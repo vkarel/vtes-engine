@@ -1230,6 +1230,8 @@ final class StandardCardsActionModifiers {
                         .assignable(vampireWith("pro")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
+                                .asActionIsAnnounced()
+                                .evenIfNotNeeded()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Form of the Cobra"))
                         .assignable(vampireWithSuperior("pro"))
                         .usable(allOf(isReady(), inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED)))));
@@ -2110,6 +2112,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
+                                .evenIfNotNeeded()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Paths in Two Worlds"))
                         .assignable(vampireWith("obl"))
                         .usable(allOf(
@@ -2124,6 +2127,7 @@ final class StandardCardsActionModifiers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
+                                .evenIfNotNeeded()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Paths in Two Worlds")
                                 .resolutionEffect(new net.vekn.vtes.effects.ActionResolutionEffect(
                                         net.vekn.vtes.enums.ActionResolutionTiming.ON_SUCCESS,

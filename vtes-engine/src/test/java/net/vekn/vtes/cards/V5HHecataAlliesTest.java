@@ -131,11 +131,18 @@ class V5HHecataAlliesTest {
         // but CANNOT play [obl] Action cards (another Spectral Servitor) or [OBL] superior modes
         assertThat(t.game().gameActionDefinitions().byId("102296").isAssignable(t.game(), servitorInf)).isFalse();
         assertThat(anotherServitor.region()).isEqualTo(Region.HAND);
+        CardView bobBlocker = t.spawnVampire(t.bob(), "200001", 4);
+        t.game().reconcile();
         t.declareBleed(t.alice(), servitorInf);
         assertThat(t.game().gameActionDefinitions().byId("102280").isAssignable(t.game(), servitorInf)).isTrue();
         assertThat(t.game().gameActionDefinitions().byId("102280_2").isAssignable(t.game(), servitorInf)).isFalse();
+        t.passActionImpulse(t.alice());
+        t.declareBlock(t.bob(), bobBlocker);
+        t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), "102280", servitorInf, shadowCast);
         assertThat(t.currentAction().stealth()).isEqualTo(1);
+        t.passActionImpulseTo(t.bob());
+        t.ceaseBlock(t.bob());
         t.resolveCurrentActionUnblocked();
 
         // During Alice's next unlock phase: both servitors have mandatory unlock actions (blocking END_PHASE)

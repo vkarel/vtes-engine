@@ -512,6 +512,7 @@ class ModifierReactionWave11Test {
         // 7. Speak with Spirits (101840): [SPI] burn 1 blood, unlock & attempt block +1 intercept (action _4)
         CardTestHarness t7 = CardTestHarness.twoPlayer();
         CardView actor7 = t7.spawnVampire(t7.alice(), VAMP_SABBAT, 6);
+        actor7.set(Attributes.STEALTH, 1); // intercept needed
         CardView spiBob = t7.spawnVampire(t7.bob(), VAMP_SPI, 6);
         spiBob.set(Attributes.LOCKED, true);
         CardView sws = t7.spawnHandCard(t7.bob(), "101840");

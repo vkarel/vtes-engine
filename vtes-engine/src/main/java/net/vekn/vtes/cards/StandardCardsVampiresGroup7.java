@@ -341,8 +341,9 @@ final class StandardCardsVampiresGroup7 {
                             ActionView action = game.view().currentAction().orElse(null);
                             if (action == null
                                     || !provider.id().equals(action.actingMinionId())
-                                    || action.state() == ActionState.RESOLVING
-                                    || action.state() == ActionState.RESOLVED
+                                    || action.state() != ActionState.BLOCK_ATTEMPT
+                                    || action.blockingMinionId().isEmpty()
+                                    || action.intercept() < action.stealth()
                                     || action.id().equals(provider.optionalId(Attributes.GATHII_REVEAL_ACTION_ID).orElse(null))) {
                                 return false;
                             }
@@ -931,6 +932,7 @@ final class StandardCardsVampiresGroup7 {
                             return game.view().currentAction()
                                     .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
                                     .filter(a -> Optional.of(provider.id()).equals(a.blockingMinionId()))
+                                    .filter(a -> a.stealth() > a.intercept())
                                     .isPresent();
                         })
                         .evaluate((game, actionView) -> actionView.provider().ifPresent(bruxa ->
@@ -1051,6 +1053,7 @@ final class StandardCardsVampiresGroup7 {
                             }
                             return game.view().currentAction()
                                     .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                    .filter(a -> a.stealth() > a.intercept())
                                     .flatMap(ActionView::blockingMinion)
                                     .filter(b -> !b.id().equals(provider.id()))
                                     .filter(b -> subject.id().equals(b.controllerId()))
@@ -1090,7 +1093,12 @@ final class StandardCardsVampiresGroup7 {
                         .name("Hope: Burn 1 Blood for +1 Stealth")
                         .use()
                         .assignable(isPlayer())
-                        .usable((game, provider, subject) -> isHopeBleedUsable(provider, subject, game))
+                        .usable((game, provider, subject) -> isHopeBleedUsable(provider, subject, game)
+                                && game.view().currentAction()
+                                        .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                        .filter(a -> a.blockingMinionId().isPresent())
+                                        .filter(a -> a.intercept() >= a.stealth())
+                                        .isPresent())
                         .evaluate((game, actionView) -> actionView.provider().ifPresent(hope ->
                                 game.view().currentAction().ifPresent(action -> {
                                     StandardGameActions.payBlood(hope, 1);

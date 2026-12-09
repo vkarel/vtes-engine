@@ -313,7 +313,9 @@ final class StandardCardsEquipment {
                             }
                             ActionView action = game.view().currentAction().orElse(null);
                             return action != null
-                                    && bearerId.equals(action.blockingMinionId().orElse(null));
+                                    && action.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT
+                                    && bearerId.equals(action.blockingMinionId().orElse(null))
+                                    && action.stealth() > action.intercept();
                         })
                         .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                             UUID bearerId = provider.attachedToId().orElse(null);

@@ -136,6 +136,7 @@ final class StandardCardsVampiresGroup1 {
                 .advanced()
                 .attributeEffect(VampireWave8AFactories.appoloniusBleedEffect())
                 .attributeEffect(VampireWave8AFactories.mergedTitleEffect(Title.BARON, "Baron of London (Merged)"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect("London", "Baron of London (Merged)"))
                 .gameAction(VampireWave8AFactories.appoloniusMergedRush()));
 
         add(cards, CardBuilder.create("200125")
@@ -770,6 +771,7 @@ final class StandardCardsVampiresGroup1 {
                 .disciplines("AUS CEL PRE")
                 .advanced()
                 .attributeEffect(VampireWave8AFactories.mergedTitleEffect(Title.PRINCE, "Prince of Lisbon (Merged)"))
+                .attributeEffect(VampireWave8AFactories.mergedCityEffect("Lisbon", "Prince of Lisbon (Merged)"))
                 .providedGameAction(VampireWave8AFactories.masikaDiscardForIntercept()));
 
         add(cards, CardBuilder.create("200950")

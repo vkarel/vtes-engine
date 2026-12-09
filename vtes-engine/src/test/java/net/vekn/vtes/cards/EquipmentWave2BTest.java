@@ -231,9 +231,11 @@ class EquipmentWave2BTest {
                 .isEqualTo(DisciplineLevel.SUPERIOR);
 
         t.enterMinionPhase(t.alice());
+        aliceVamp.set(Attributes.STEALTH, 1);
         t.declareBleed(t.alice(), aliceVamp);
         t.passActionImpulse(t.alice());
         t.declareBlock(t.bob(), bobVamp);
+        t.passActionImpulseTo(t.bob());
         int interceptBefore = t.currentAction().intercept();
 
         t.playAction(t.bob(), "100325:intercept", bobVamp, mask);

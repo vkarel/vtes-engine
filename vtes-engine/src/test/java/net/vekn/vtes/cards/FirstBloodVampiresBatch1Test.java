@@ -402,10 +402,16 @@ class FirstBloodVampiresBatch1Test {
         MinionView thomas = addVampire(t, t.bob(), "201366", 4, Region.READY);
         CardView hg = addCard(t, t.alice(), "100081", Region.IN_PLAY); // Arcane Library (location)
 
-        // Osric bleeds and burns a location for +1 stealth
+        // Osric bleeds; Thomas attempts to block -> Osric burns a location for +1 stealth
         send(t, t.alice(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .actionId(StandardGameActions.BLEED).subjectId(osric.id()).build());
+        send(t, t.alice(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        send(t, t.bob(), DeclareBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).minionId(thomas.id()).build());
+        send(t, t.bob(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
         send(t, t.alice(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .actionId("201085:burn_location").subjectId(osric.id()).build());
@@ -415,6 +421,10 @@ class FirstBloodVampiresBatch1Test {
         ActionView osricAction = t.game().view().currentAction().orElseThrow();
         assertThat(osricAction.stealth()).isEqualTo(1);
         assertThat(hg.region()).isEqualTo(Region.ASH_HEAP);
+        while (t.game().view().currentAction().isPresent()
+                && t.game().view().currentAction().get().state() == ActionState.BLOCK_ATTEMPT) {
+            passCurrentActionImpulse(t);
+        }
         resolveActionUnblocked(t);
 
         // Rutor vs Tzimisce blocker: -1 intercept

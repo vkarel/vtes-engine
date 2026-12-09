@@ -104,8 +104,9 @@ public final class VampireWave10DFactories {
                     ActionView action = game.view().currentAction().orElse(null);
                     return action != null
                             && provider.id().equals(action.actingMinionId())
-                            && action.state() != ActionState.RESOLVING
-                            && action.state() != ActionState.RESOLVED
+                            && action.state() == ActionState.BLOCK_ATTEMPT
+                            && action.blockingMinionId().isPresent()
+                            && action.intercept() >= action.stealth()
                             && VampireSpecialRules.actionRequiresDiscipline(game, action, Disciplines.PRESENCE);
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(maxwell -> game.view().currentAction()

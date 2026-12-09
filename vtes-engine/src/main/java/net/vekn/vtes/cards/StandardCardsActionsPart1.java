@@ -2289,74 +2289,17 @@ final class StandardCardsActionsPart1 {
                                                 .assignable(allOf(vampireWithSuperior("dom"), hasClan("Salubri")))
                                                 .usable(readyWithBlood(1))));
 
-                add(cards, CardBuilder.create("100712")
-                                .name("Fee Stake: Boston")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, feeStakeCard("100712", "Boston"));
 
-                add(cards, CardBuilder.create("100713")
-                                .name("Fee Stake: Corte")
-                                .type("Action")
-                                .unique()
-                                .attributeEffect(Attributes.TITLE, Title.BARON)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .baseStealth(1)
-                                                                .directed(false)
-                                                                .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
-                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(isReadyAndUnlocked()))
-                                .providedGameAction(
-                                                StandardGameActions.feeStakeBurnPoliticalAction("100713", "Corte")));
+                add(cards, feeStakeCard("100713", "Corte"));
 
-                add(cards, CardBuilder.create("100714")
-                                .name("Fee Stake: Los Angeles")
-                                .type("Action")
-                                .unique()
-                                .attributeEffect(Attributes.TITLE, Title.BARON)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .baseStealth(1)
-                                                                .directed(false)
-                                                                .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
-                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(isReadyAndUnlocked()))
-                                .providedGameAction(StandardGameActions.feeStakeBurnPoliticalAction("100714",
-                                                "Los Angeles")));
+                add(cards, feeStakeCard("100714", "Los Angeles"));
 
-                add(cards, CardBuilder.create("100715")
-                                .name("Fee Stake: New York")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, feeStakeCard("100715", "New York"));
 
-                add(cards, CardBuilder.create("100716")
-                                .name("Fee Stake: Perth")
-                                .type("Action")
-                                .unique()
-                                .attributeEffect(Attributes.TITLE, Title.BARON)
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action(ActionDefinition.builder()
-                                                                .baseStealth(1)
-                                                                .directed(false)
-                                                                .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
-                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(isReadyAndUnlocked()))
-                                .providedGameAction(
-                                                StandardGameActions.feeStakeBurnPoliticalAction("100716", "Perth")));
+                add(cards, feeStakeCard("100716", "Perth"));
 
-                add(cards, CardBuilder.create("100717")
-                                .name("Fee Stake: Seattle")
-                                .type("Action")
-                                .gameAction(GameActionDefinitionBuilder.create()
-                                                .action()
-                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
-                                                .usable(isReadyAndUnlocked())));
+                add(cards, feeStakeCard("100717", "Seattle"));
 
                 add(cards, EquipmentActionWave14Factories.felineSaboteur("100718"));
 
@@ -2413,6 +2356,23 @@ final class StandardCardsActionsPart1 {
                                                 .usable(allOf(
                                                         readyWithBlood(1),
                                                         StandardGameActions.hasOtherVampireInPlay()))));
+        }
+
+        private static CardBuilder feeStakeCard(String id, String city) {
+                return CardBuilder.create(id)
+                                .name("Fee Stake: " + city)
+                                .type("Action")
+                                .city(city)
+                                .attributeEffect(Attributes.TITLE, Title.BARON)
+                                .attributeEffect(Attributes.CITY, city)
+                                .gameAction(GameActionDefinitionBuilder.create()
+                                                .action(ActionDefinition.builder()
+                                                                .baseStealth(1)
+                                                                .directed(false)
+                                                                .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
+                                                .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
+                                                .usable(isReadyAndUnlocked()))
+                                .providedGameAction(StandardGameActions.feeStakeBurnPoliticalAction(id, city));
         }
 
 }

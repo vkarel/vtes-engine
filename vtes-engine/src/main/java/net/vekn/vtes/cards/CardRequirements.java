@@ -331,13 +331,6 @@ public final class CardRequirements {
                 && "201245".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
-    private static boolean isMergedLucitaAdv(View subject) {
-        return subject != null
-                && !subject.isContested()
-                && subject.optionalBoolean(Attributes.MERGED, false)
-                && "200875".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
-    }
-
     private static boolean isMergedTegyriusAdv(View subject) {
         return subject != null
                 && !subject.isContested()
@@ -959,9 +952,6 @@ public final class CardRequirements {
             if (title == Title.JUSTICAR && (isMergedKemintiriAdv(subject) || isMergedTegyriusAdv(subject))) {
                 return true;
             }
-            if (title == Title.ARCHBISHOP && isMergedLucitaAdv(subject)) {
-                return true;
-            }
             if ((title == Title.ARCHBISHOP || title == Title.CARDINAL)
                     && isMatteusFleshSculptor(subject)
                     && (game == null || game.view().currentReferendum().isEmpty())) {
@@ -1005,9 +995,6 @@ public final class CardRequirements {
                     && (isMergedKemintiriAdv(subject) || isMergedTegyriusAdv(subject))) {
                 return true;
             }
-            if (allowed.contains(Title.ARCHBISHOP) && isMergedLucitaAdv(subject)) {
-                return true;
-            }
             if ((allowed.contains(Title.ARCHBISHOP) || allowed.contains(Title.CARDINAL))
                     && isMatteusFleshSculptor(subject)
                     && (game == null || game.view().currentReferendum().isEmpty())) {
@@ -1036,7 +1023,6 @@ public final class CardRequirements {
                         && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
                         || isMergedKemintiriAdv(subject)
                         || isMergedAlAshradAdv(subject)
-                        || isMergedLucitaAdv(subject)
                         || isMergedTegyriusAdv(subject)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
@@ -1050,7 +1036,6 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && !isMergedKemintiriAdv(subject)
                 && !isMergedAlAshradAdv(subject)
-                && !isMergedLucitaAdv(subject)
                 && !isMergedTegyriusAdv(subject)
                 && (subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() == null);
@@ -2162,15 +2147,15 @@ public final class CardRequirements {
 
     /**
      * Requires the subject acting minion to be allowed to gain stealth: holds
-     * impulse during an
-     * active action with a blocking minion whose intercept is at least the acting
-     * minion's stealth.
+     * impulse during a {@link ActionState#BLOCK_ATTEMPT} with a blocking minion
+     * whose intercept is at least the acting minion's stealth.
      *
      * @return gain-stealth requirement predicate
      */
     public static BiPredicate<Game, View> canGainStealth() {
         BiPredicate<Game, View> base = allOf(
                 hasActiveAction(),
+                inActionState(ActionState.BLOCK_ATTEMPT),
                 isActingMinion(),
                 hasImpulse(),
                 hasBlockingMinion());
@@ -2184,16 +2169,40 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires an active {@link ActionState#BLOCK_ATTEMPT} with a blocking minion whose
+     * intercept is at least the acting minion's stealth while the acting player holds
+     * impulse (supporting stealth-granting abilities activated by the acting player or
+     * non-acting permanents such as locations, retainers, allies, or other vampires).
+     *
+     * @return grant-stealth requirement predicate
+     */
+    public static BiPredicate<Game, View> canGrantStealth() {
+        BiPredicate<Game, View> base = allOf(
+                hasActiveAction(),
+                inActionState(ActionState.BLOCK_ATTEMPT),
+                hasBlockingMinion(),
+                hasImpulse(),
+                isActingPlayer());
+        return (game, subject) -> {
+            if (!base.test(game, subject)) {
+                return false;
+            }
+            ActionView action = game.view().currentAction().orElse(null);
+            return action != null && action.intercept() >= action.stealth();
+        };
+    }
+
+    /**
      * Requires the subject blocking minion to be allowed to gain intercept: holds
-     * impulse during
-     * an active action while acting minion stealth strictly exceeds current
-     * blocking intercept.
+     * impulse during a {@link ActionState#BLOCK_ATTEMPT} while acting minion stealth
+     * strictly exceeds current blocking intercept.
      *
      * @return gain-intercept requirement predicate
      */
     public static BiPredicate<Game, View> canGainIntercept() {
         BiPredicate<Game, View> base = allOf(
                 hasActiveAction(),
+                inActionState(ActionState.BLOCK_ATTEMPT),
                 isBlockingMinion(),
                 hasImpulse());
         return (game, subject) -> {

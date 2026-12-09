@@ -79,12 +79,13 @@ class VampireWave12ETest {
 
         t.enterMinionPhase(alice);
 
-        // Lucita (ADV) (200875): burn 2 blood in CANCEL_WINDOW to cancel reaction by cap <= 5 vampire; MERGED Archbishop
+        // Lucita (ADV) (200875): burn 2 blood in CANCEL_WINDOW to cancel reaction by cap <= 5 vampire; MERGED Archbishop of Aragon
         assertThat(CardRequirements.hasTitle(Title.ARCHBISHOP).test(t.game(), lucitaAdv)).isFalse();
+        assertThat(lucitaAdv.value(Attributes.CITY, null).value()).isNull();
         lucitaAdv.set(Attributes.MERGED, true);
         assertThat(CardRequirements.hasTitle(Title.ARCHBISHOP).test(t.game(), lucitaAdv)).isTrue();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(
-                t.game(), Mockito.mock(ReferendumView.class), lucitaAdv)).isEqualTo(2);
+        assertThat(lucitaAdv.enumValue(Attributes.TITLE, Title.class, null).value()).isEqualTo(Title.ARCHBISHOP);
+        assertThat(lucitaAdv.value(Attributes.CITY, null).value()).isEqualTo("Aragon");
 
         bobSmall.set(Attributes.LOCKED, true);
         t.declareBleed(alice, lucitaAdv);

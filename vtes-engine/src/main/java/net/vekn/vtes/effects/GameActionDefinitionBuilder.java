@@ -1443,6 +1443,9 @@ public class GameActionDefinitionBuilder {
                 boolean postAction = effectDef != null && effectDef.isUsablePostAction();
                 boolean postBlock = effectDef != null && effectDef.isUsableAfterBlocking();
                 boolean onlyWhenBlocked = effectDef != null && effectDef.isUsableOnlyWhenBlocked();
+                boolean requiresStealthNeed = effectDef != null
+                        && effectDef.grantsPositiveStealth()
+                        && !effectDef.isUsableEvenIfNotNeeded();
                 boolean forbiddenWhenBlocked = effectDef != null
                         && (effectDef.modifiesStealthOrIntercept() || !effectDef.blockRestrictions().isEmpty());
                 BiPredicate<Game, View> stateReq;
@@ -1452,6 +1455,8 @@ public class GameActionDefinitionBuilder {
                     stateReq = CardRequirements.inActionState(ActionState.POST_BLOCK);
                 } else if (onlyWhenBlocked) {
                     stateReq = CardRequirements.inActionState(ActionState.ACTION_BLOCKED);
+                } else if (requiresStealthNeed) {
+                    stateReq = CardRequirements.inActionState(ActionState.BLOCK_ATTEMPT);
                 } else if (forbiddenWhenBlocked) {
                     stateReq = CardRequirements.inActionState(
                             ActionState.AS_THE_ACTION_IS_ANNOUNCED,
@@ -1478,6 +1483,12 @@ public class GameActionDefinitionBuilder {
                         nonActing
                                 ? CardRequirements.not(CardRequirements.isActingMinion())
                                 : CardRequirements.isActingMinion());
+                if (requiresStealthNeed) {
+                    base = base.and(CardRequirements.hasBlockingMinion())
+                            .and((game, subject) -> game.view().currentAction()
+                                    .map(action -> action.intercept() >= action.stealth())
+                                    .orElse(false));
+                }
                 if (cardId != null && !cardId.isBlank()) {
                     base = base.and(CardRequirements.notPlayedModifierInAction(cardId));
                 }
@@ -1490,6 +1501,9 @@ public class GameActionDefinitionBuilder {
                 boolean postAction = effectDef != null && effectDef.isUsablePostAction();
                 boolean postBlock = effectDef != null && effectDef.isUsableAfterBlocking();
                 boolean onlyWhenBlocked = effectDef != null && effectDef.isUsableOnlyWhenBlocked();
+                boolean requiresInterceptNeed = effectDef != null
+                        && effectDef.grantsPositiveIntercept()
+                        && !effectDef.isUsableEvenIfNotNeeded();
                 boolean forbiddenWhenBlocked = effectDef != null
                         && (effectDef.modifiesStealthOrIntercept()
                                 || effectDef.requiresBlockDeclaration()
@@ -1517,24 +1531,35 @@ public class GameActionDefinitionBuilder {
                             CardRequirements.isBlockingMinion(),
                             CardRequirements.not(CardRequirements.isActingPlayer()));
                 } else {
-                    BiPredicate<Game, View> stateReq = forbiddenWhenBlocked
-                            ? CardRequirements.inActionState(
-                                    ActionState.SELECT_BLOCKERS,
-                                    ActionState.BLOCK_ATTEMPT,
-                                    ActionState.BLOCKS_DECLINED,
-                                    ActionState.REFERENDUM)
-                            : CardRequirements.inActionState(
-                                    ActionState.SELECT_BLOCKERS,
-                                    ActionState.BLOCK_ATTEMPT,
-                                    ActionState.ACTION_BLOCKED,
-                                    ActionState.BLOCKS_DECLINED,
-                                    ActionState.REFERENDUM);
+                    BiPredicate<Game, View> stateReq;
+                    if (requiresInterceptNeed) {
+                        stateReq = CardRequirements.inActionState(ActionState.BLOCK_ATTEMPT);
+                    } else if (forbiddenWhenBlocked) {
+                        stateReq = CardRequirements.inActionState(
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED,
+                                ActionState.REFERENDUM);
+                    } else {
+                        stateReq = CardRequirements.inActionState(
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.ACTION_BLOCKED,
+                                ActionState.BLOCKS_DECLINED,
+                                ActionState.REFERENDUM);
+                    }
                     base = CardRequirements.allOf(
                             CardRequirements.hasActiveAction(),
                             stateReq,
                             CardRequirements.hasImpulse(),
                             CardRequirements.not(CardRequirements.isActingMinion()),
                             CardRequirements.not(CardRequirements.isActingPlayer()));
+                    if (requiresInterceptNeed) {
+                        base = base.and(CardRequirements.hasBlockingMinion())
+                                .and((game, subject) -> game.view().currentAction()
+                                        .map(action -> action.stealth() > action.intercept())
+                                        .orElse(false));
+                    }
                 }
                 base = base.and((game, subject) -> subject == null
                         || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));

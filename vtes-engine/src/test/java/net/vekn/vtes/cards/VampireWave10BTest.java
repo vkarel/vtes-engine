@@ -111,9 +111,11 @@ class VampireWave10BTest {
         t.currentAction().failCurrentBlock();
         t.resolveCurrentActionUnblocked();
 
-        // Dr. Julius Sutphen (ADV) (200379): directed action burn 1 blood for +1 stealth; MERGED +1 strength vs Camarilla
+        // Dr. Julius Sutphen (ADV) (200379): directed action burn 1 blood for +1 stealth when blocked; MERGED +1 strength vs Camarilla
         t.declareBleed(t.alice(), juliusAdv);
         int juliusAdvBefore = juliusAdv.blood();
+        assertThat(isProvidedUsable(t, juliusAdv, "200379:directed_stealth", t.alice())).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobYounger).passActionImpulse(t.bob());
         assertThat(isProvidedUsable(t, juliusAdv, "200379:directed_stealth", t.alice())).isTrue();
         t.playAction(t.alice(), "200379:directed_stealth", t.alice(), juliusAdv);
         assertThat(juliusAdv.blood()).isEqualTo(juliusAdvBefore - 1);
@@ -169,15 +171,19 @@ class VampireWave10BTest {
         assertThat(edwardNeally.optionalString(VampireWave10BFactories.EDWARD_NEALLY_REVEALED_HAND))
                 .isPresent();
 
-        // Enid Blount (200423): Edith burns 1 blood to give Enid +1 stealth (repeatable!)
+        // Enid Blount (200423): Edith burns 1 blood to give Enid +1 stealth (repeatable while stealth is needed!)
+        bobVamp.set(Attributes.INTERCEPT, 1);
         t.declareBleed(t.alice(), enid);
         int edithBefore = edith.blood();
+        assertThat(isProvidedUsable(t, enid, "200423:edith_burn_stealth", t.alice())).isFalse();
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobVamp).passActionImpulse(t.bob());
         assertThat(isProvidedUsable(t, enid, "200423:edith_burn_stealth", t.alice())).isTrue();
         t.playAction(t.alice(), "200423:edith_burn_stealth", t.alice(), enid);
         t.playAction(t.alice(), "200423:edith_burn_stealth", t.alice(), enid);
         assertThat(edith.blood()).isEqualTo(edithBefore - 2);
         assertThat(t.currentAction().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
+        bobVamp.set(Attributes.INTERCEPT, 0);
 
         // Edith Blount (200401): with Enid ready, gets 1 optional maneuver and 1 optional press each combat
         CombatView edithCombat = t.startCombatAtStep(edith, bobVamp, CombatStep.DETERMINE_RANGE, t.alice());

@@ -314,6 +314,36 @@ public final class VampireWave8AFactories {
     }
 
     /**
+     * Builds a {@code [MERGED]} city {@link AttributeEffect} granting {@code city} on
+     * {@link Attributes#CITY} while the advanced vampire is merged and uncontested.
+     *
+     * @param city the city name associated with the merged Baron, Prince, or Archbishop title
+     * @param desc human-readable explanation for the evaluated attribute
+     * @return configured {@link AttributeEffect}
+     */
+    public static AttributeEffect mergedCityEffect(String city, String desc) {
+        return new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return Attributes.CITY;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> value) {
+                return value;
+            }
+
+            @Override
+            public Value<String> alter(View provider, View host, Value<String> value) {
+                if (host == null || host.isContested() || !host.optionalBoolean(Attributes.MERGED, false)) {
+                    return value;
+                }
+                return (value != null ? value : Value.of("")).alter(city, desc);
+            }
+        };
+    }
+
+    /**
      * Builds the {@code [MERGED]} enter-combat action for {@code Appolonius} ({@code 200126}).
      *
      * @return configured {@link GameActionDefinitionBuilder}
@@ -716,6 +746,7 @@ public final class VampireWave8AFactories {
                         && subject.id().equals(provider.controllerId())
                         && game.view().currentAction()
                                 .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                .filter(a -> a.stealth() > a.intercept())
                                 .filter(a -> a.blockingMinion()
                                         .map(b -> subject.id().equals(b.controllerId()))
                                         .orElse(false))

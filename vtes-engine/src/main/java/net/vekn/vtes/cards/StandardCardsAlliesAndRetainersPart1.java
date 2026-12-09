@@ -1012,8 +1012,10 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                         UUID bearerId = provider.attachedToId().orElse(null);
                                                         ActionView action = game.view().currentAction().orElse(null);
                                                         return bearerId != null && action != null
+                                                                        && action.state() == ActionState.BLOCK_ATTEMPT
                                                                         && bearerId.equals(action.blockingMinionId()
-                                                                                        .orElse(null));
+                                                                                        .orElse(null))
+                                                                        && action.stealth() > action.intercept();
                                                 })
                                                 .evaluate((game, av) -> av.provider().ifPresent(provider -> {
                                                         ActionView action = game.view().currentAction().orElse(null);
@@ -1044,14 +1046,7 @@ final class StandardCardsAlliesAndRetainersPart1 {
                                                 .use()
                                                 .assignable(isMinion())
                                                 .usable(allOf(
-                                                        isActingMinion(),
-                                                        inActionState(
-                                                                                ActionState.DECLARED,
-                                                                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
-                                                                                ActionState.MODIFY_ACTION,
-                                                                                ActionState.SELECT_BLOCKERS,
-                                                                                ActionState.BLOCK_ATTEMPT,
-                                                                                ActionState.BLOCKS_DECLINED),
+                                                        canGainStealth(),
                                                         (game, subject) -> subject != null
                                                                                 && subject.optionalCard()
                                                                                                 .map(c -> c.isAlly()

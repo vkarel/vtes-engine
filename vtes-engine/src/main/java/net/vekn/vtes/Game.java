@@ -687,7 +687,9 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     /**
      * Checks whether a title (and city for city-bound titles) is currently held by two or more
      * in-play, uncontested minions, setting {@link Attributes#CONTESTED_TITLE} to {@code true}
-     * on all holders when contested.
+     * on all holders when contested. City-bound titles ({@link Title#PRINCE},
+     * {@link Title#ARCHBISHOP}, and {@link Title#BARON}) contest one another across sects for the
+     * same city.
      *
      * @param title the title to check
      * @param city  the city name for city-bound titles ({@code PRINCE}, {@code ARCHBISHOP}, {@code BARON})
@@ -700,9 +702,11 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     /**
      * Checks whether a title is currently held by two or more in-play, uncontested minions under
      * its {@link Title#uniqueness()} rule, setting {@link Attributes#CONTESTED_TITLE} to
-     * {@code true} on all holders when contested. Does not clear {@code CONTESTED_TITLE} when
-     * fewer than two holders remain; the last remaining contender regains full title benefits
-     * during its controller's next unlock phase.
+     * {@code true} on all holders when contested. For {@link TitleUniqueness#PER_CITY} titles
+     * ({@link Title#PRINCE}, {@link Title#ARCHBISHOP}, {@link Title#BARON}), any two holders of a
+     * city title for the same city contest one another regardless of sect/title kind. Does not
+     * clear {@code CONTESTED_TITLE} when fewer than two holders remain; the last remaining
+     * contender regains full title benefits during its controller's next unlock phase.
      *
      * @param title the title to check
      * @param city  the city name for {@link TitleUniqueness#PER_CITY} titles
@@ -727,7 +731,8 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
 
     /**
      * Returns {@code true} if another in-play, uncontested minion besides {@code vampire} holds
-     * the same unique/per-city/per-clan title.
+     * the same unique/per-clan title or any city title ({@link Title#PRINCE},
+     * {@link Title#ARCHBISHOP}, {@link Title#BARON}) for the same city.
      *
      * @param vampire the vampire view to check, may be null
      * @return {@code true} if at least one other contender exists
@@ -761,29 +766,42 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         String normalizedClan = clan != null ? clan.trim() : null;
         return views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested())
-                .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == title)
-                .filter(v -> switch (uniqueness) {
-                    case NON_UNIQUE -> false;
-                    case UNIQUE -> true;
-                    case PER_CITY -> {
-                        String holderCity = resolveTitleCity(v);
-                        yield holderCity != null && holderCity.trim().equalsIgnoreCase(normalizedCity);
+                .filter(v -> {
+                    Title holderTitle = v.enumValue(Attributes.TITLE, Title.class, null).value();
+                    if (holderTitle == null) {
+                        return false;
                     }
-                    case PER_CLAN -> {
-                        String holderClan = resolveTitleClan(v);
-                        yield holderClan != null && holderClan.trim().equalsIgnoreCase(normalizedClan);
-                    }
+                    return switch (uniqueness) {
+                        case NON_UNIQUE -> false;
+                        case UNIQUE -> holderTitle == title;
+                        case PER_CITY -> {
+                            if (holderTitle.uniqueness() != TitleUniqueness.PER_CITY) {
+                                yield false;
+                            }
+                            String holderCity = resolveTitleCity(v);
+                            yield holderCity != null && holderCity.trim().equalsIgnoreCase(normalizedCity);
+                        }
+                        case PER_CLAN -> {
+                            if (holderTitle != title) {
+                                yield false;
+                            }
+                            String holderClan = resolveTitleClan(v);
+                            yield holderClan != null && holderClan.trim().equalsIgnoreCase(normalizedClan);
+                        }
+                    };
                 })
                 .toList();
     }
 
     private static String resolveTitleCity(View view) {
-        return view.optionalString(Attributes.CITY)
+        return Optional.ofNullable(view.value(Attributes.CITY, null).value())
                 .filter(s -> !s.isBlank())
+                .or(() -> view.optionalString(Attributes.CITY).filter(s -> !s.isBlank()))
                 .or(() -> view.optionalCard().map(c -> c.get(Card.CITY)).filter(s -> !s.isBlank()))
                 .or(() -> view.attachedViews().stream()
-                        .map(attached -> attached.optionalString(Attributes.CITY)
+                        .map(attached -> Optional.ofNullable(attached.value(Attributes.CITY, null).value())
                                 .filter(s -> !s.isBlank())
+                                .or(() -> attached.optionalString(Attributes.CITY).filter(s -> !s.isBlank()))
                                 .or(() -> attached.optionalCard()
                                         .map(c -> c.get(Card.CITY))
                                         .filter(s -> !s.isBlank()))
