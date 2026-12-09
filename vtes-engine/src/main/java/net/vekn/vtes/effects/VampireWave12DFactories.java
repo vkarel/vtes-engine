@@ -22,12 +22,14 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
@@ -203,6 +205,46 @@ public final class VampireWave12DFactories {
                         (game, subject) -> subject != null
                                 && !subject.isContested()
                                 && !findLibraryCardsById(game, subject.controllerId(), CARD_EYE_OF_HAZIMEL).isEmpty()));
+    }
+
+    /**
+     * Builds the optional {@code [MERGED]} post-action unlock ability of {@code Lambach (ADV)}
+     * ({@code 200811}): in the {@link ActionState#POST_ACTION} step after Lambach successfully
+     * performs an action to put a vampire in play, Lambach can unlock.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder lambachAdvMergedPostActionUnlock() {
+        String actionId = "200811:merged_post_action_unlock";
+        return GameActionDefinitionBuilder.create(actionId)
+                .name("Lambach (ADV) [MERGED]: Unlock After Putting Vampire in Play")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !provider.optionalBoolean(Attributes.MERGED, false)
+                            || !provider.optionalBoolean(Attributes.LOCKED, false)
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (action == null || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL) {
+                        return false;
+                    }
+                    if (action.state() != ActionState.POST_ACTION
+                            && game.view().currentWindow() != GameWindow.POST_ACTION) {
+                        return false;
+                    }
+                    return provider.id().equals(action.actingMinionId())
+                            && action.definition().putsVampireInPlay();
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(lambach -> {
+                    lambach.set(Attributes.LOCKED, false);
+                    game.reconcile();
+                }));
     }
 
     /**

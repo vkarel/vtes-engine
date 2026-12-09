@@ -105,6 +105,7 @@ class StandardCardsCombatIntegrationTest {
                 Disciplines.AUSPEX, DisciplineLevel.INFERIOR));
 
         CardView bumsRush = t.spawnHandCard(t.alice(), "100266");
+        CardView boxedIn = t.spawnHandCard(t.alice(), "100244");
         CardView tornSignpost = t.spawnHandCard(t.alice(), "101993");
         CardView immortalGrapple = t.spawnHandCard(t.alice(), "100959");
         CardView tasteOfVitae = t.spawnHandCard(t.alice(), "101945");
@@ -133,7 +134,8 @@ class StandardCardsCombatIntegrationTest {
         CombatView combat = t.currentCombat();
         assertThat(rushAction.state()).isEqualTo(ActionState.IN_COMBAT);
         assertThat(combat.step()).isEqualTo(CombatStep.BEFORE_RANGE);
-        CombatEffectView bumsPress = t.findCombatEffect("100266:press");
+        CombatEffectView bumsManeuver = t.findCombatEffect("100266:maneuver");
+        assertThat(bumsManeuver).isNotNull();
 
         // Advance BEFORE_RANGE -> DETERMINE_RANGE -> BEFORE_STRIKES
         t.passCombatStep();
@@ -187,8 +189,10 @@ class StandardCardsCombatIntegrationTest {
         t.passCombatStep();
         assertThat(combat.step()).isEqualTo(CombatStep.PRESS);
 
-        // Alice uses Bum's Rush carryover press to CONTINUE
-        t.press(t.alice(), bumsPress.id(), "press", PressDirection.CONTINUE);
+        // Alice plays Boxed In and uses its press to CONTINUE
+        t.playAction(t.alice(), "100244", aliceActor, boxedIn);
+        CombatEffectView boxedInPress = t.findCombatEffect("100244:press");
+        t.press(t.alice(), boxedInPress.id(), "press", PressDirection.CONTINUE);
         assertThat(combat.pressContinues()).isTrue();
 
         // Finish PRESS -> END_OF_ROUND
@@ -205,11 +209,11 @@ class StandardCardsCombatIntegrationTest {
 
         assertThat(combat.round()).isEqualTo(2);
         assertThat(combat.step()).isEqualTo(CombatStep.BEFORE_RANGE);
-        // Torn Signpost (COMBAT) persists into Round 2; ROUND and exhausted UNTIL_USED effects were cleaned up
+        // Torn Signpost (COMBAT) and unused Bum's Rush maneuver (UNTIL_USED) persist into Round 2; ROUND effects were cleaned up
         assertThat(combat.effectiveStrength(aliceActor.id())).isEqualTo(3);
         assertThat(combat.attachedEffects())
                 .extracting(CombatEffectView::definitionId)
-                .containsExactly("101993_2");
+                .containsExactlyInAnyOrder("101993_2", "100266:maneuver");
     }
 
     @Test

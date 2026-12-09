@@ -335,6 +335,11 @@ class ModifierReactionWave18Test {
         t20.passActionImpulse(t20.alice());
         t20.declareBlock(t20.bob(), b20);
         t20.passActionImpulseTo(t20.alice());
+        // Not usable during BLOCK_ATTEMPT (must be blocked first -> ACTION_BLOCKED)
+        assertThat(t20.game().cards().byId("101224").gameActions(t20.game()).toList().getFirst()
+                .isUsable(t20.game(), mv, chi20)).isFalse();
+        t20.declareBlocked(t20.alice());
+        t20.passActionImpulseTo(t20.alice());
         t20.playCardAction(t20.alice(), mv, 0, chi20);
         assertThat(isLocked(chi20)).isFalse();
         assertThat(isLocked(b20)).isTrue();

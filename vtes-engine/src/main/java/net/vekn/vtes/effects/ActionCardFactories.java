@@ -239,10 +239,11 @@ public final class ActionCardFactories {
                                 .resolveAction((game, action) -> {
                                     StandardGameActions.resolveBleedAction(game, action);
                                     action.actingPlayer().ifPresent(p -> {
-                                        for (int i = 0; i < 2 && !p.library().isEmpty(); i++) {
-                                            p.drawCard();
+                                        int draws = Math.min(2, p.library().size());
+                                        if (draws > 0) {
+                                            net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(
+                                                    game, p.id(), draws);
                                         }
-                                        p.reconcile();
                                     });
                                 }))
                         .assignable(vampireWith("cel"))

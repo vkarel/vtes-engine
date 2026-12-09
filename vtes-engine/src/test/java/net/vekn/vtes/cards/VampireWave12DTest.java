@@ -105,8 +105,12 @@ class VampireWave12DTest {
         String embraceActionId = t.game().cards().byId(CARD_THE_EMBRACE)
                 .gameActions(t.game()).findFirst().orElseThrow().id();
         t.playAction(alice, embraceActionId, lambachAdv, embrace);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(net.vekn.vtes.enums.ActionState.POST_ACTION);
+        // Optional POST_ACTION unlock: Lambach stays locked until controller activates it
+        assertThat(lambachAdv.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        t.playAction(alice, "200811:merged_post_action_unlock", alice, lambachAdv);
         assertThat(lambachAdv.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        t.passActionImpulse(alice);
 
         // Le Dinh Tho (200824): -1 stealth when hunting; +1 stealth D discard 1 card from Bob's hand & Bob draws back
         leDinhTho.set(Attributes.BLOOD, 3);

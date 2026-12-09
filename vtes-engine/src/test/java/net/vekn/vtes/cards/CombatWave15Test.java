@@ -418,6 +418,7 @@ class CombatWave15Test {
         t.finishCombat();
         int bobBloodBefore = bobCam.optionalInteger(Attributes.BLOOD, 0);
         t.enterUnlockPhase(t.bob());
+        t.playAction(t.bob(), "101203:unlock_dmg", t.bob(), mercy);
         assertThat(bobCam.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(bobBloodBefore - 1);
 
         // 4. Mummify (101251) [ser]: S:CE + unlock + pending torpor + attach

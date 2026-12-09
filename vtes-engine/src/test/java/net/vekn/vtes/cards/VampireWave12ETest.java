@@ -145,9 +145,13 @@ class VampireWave12ETest {
         String bikeActionId = t.game().cards().byId(CARD_SPORT_BIKE)
                 .gameActions(t.game()).findFirst().orElseThrow().id();
         t.playAction(alice, bikeActionId, tori, bike);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(net.vekn.vtes.enums.ActionState.POST_ACTION);
+        // Optional POST_ACTION unlock: Tori stays locked until controller activates Vulture's ability
+        assertThat(tori.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        t.playAction(alice, "201460:unlock_after_vehicle", alice, vulture);
         assertThat(tori.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(vulture.optionalBoolean(VampireWave12EFactories.VULTURE_UNLOCK_USED, false)).isTrue();
+        t.passActionImpulse(alice);
 
         // Matteus, Flesh Sculptor (200960): archbishop/cardinal action card surcharge; burn 1 blood for +1 intercept
         assertThat(CardRequirements.hasTitle(Title.ARCHBISHOP).test(t.game(), matteus)).isTrue();

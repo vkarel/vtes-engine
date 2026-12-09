@@ -871,6 +871,40 @@ public class GameEventHandler {
                 actionView.subject().ifPresent(card -> movePlayedCardToAshHeap(game, card));
             }
         } else if (actionView.state() == GameActionState.CANCELLED) {
+            // [LSJ 20080630] [LSJ 20011023]: Canceling a card as played also cancels its own
+            // "Do not replace until..." clause; the card is replaced normally (unless another
+            // in-play effect such as Hagar Stone or Skidmark delays it).
+            if (controllerView instanceof PlayerView cancelledPlayer) {
+                UUID playedCardId = actionView.optionalId(Attributes.PLAYED_FROM_HAND_CARD).orElse(null);
+                boolean cardDelayCanceled = false;
+                if (actionView.optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)
+                        && actionView.definition().delayedReplacementUntil() != null) {
+                    cancelledPlayer.removeDelayedReplacement(
+                            actionView.definition().delayedReplacementUntil(), playedCardId);
+                    cardDelayCanceled = true;
+                }
+                if (actionView.optionalBoolean(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, false)
+                        && actionView.definition().delayReplacementAfterAction()) {
+                    cancelledPlayer.removeDelayedActionReplacement(playedCardId);
+                    cardDelayCanceled = true;
+                }
+                if (actionView.optionalBoolean(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, false)
+                        && actionView.definition().delayReplacementAfterCombat()) {
+                    cancelledPlayer.removeDelayedCombatReplacement(playedCardId);
+                    cardDelayCanceled = true;
+                }
+                if (cardDelayCanceled && playedCardId != null) {
+                    String defId = game.hasView(playedCardId)
+                            ? game.getView(playedCardId).optionalString(Attributes.CARD_ID).orElse(null)
+                            : null;
+                    UUID playingMinionId = actionView.subject()
+                            .filter(s -> s.type() == EntityType.MINION || s.type() == EntityType.CARD)
+                            .map(View::id)
+                            .orElse(null);
+                    cancelledPlayer.enqueueDrawContext(
+                            DrawContext.cardPlayReplacement(playedCardId, defId, playingMinionId));
+                }
+            }
             actionView.provider().ifPresent(card -> movePlayedCardToAshHeap(game, card));
             actionView.subject().ifPresent(card -> movePlayedCardToAshHeap(game, card));
             View cancelledCard = actionView.provider()
@@ -2619,7 +2653,9 @@ public class GameEventHandler {
         boolean hasPlayablePostActionUnlock = actingPlayer.gameActionEntries().stream()
                 .filter(e -> "200168:unlock".equals(e.definition().id())
                         || "200206:hunt_unlock".equals(e.definition().id())
+                        || "200811:merged_post_action_unlock".equals(e.definition().id())
                         || "201332:equip_unlock".equals(e.definition().id())
+                        || "201460:unlock_after_vehicle".equals(e.definition().id())
                         || "201576:unlock".equals(e.definition().id())
                         || "201659:unlock".equals(e.definition().id())
                         || "201725:unlock_hecata".equals(e.definition().id())

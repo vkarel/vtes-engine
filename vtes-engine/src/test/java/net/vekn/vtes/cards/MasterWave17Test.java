@@ -136,8 +136,7 @@ class MasterWave17Test {
         t3.playAction(t3.alice(), "100073", t3.alice(), aw);
         int bobPoolBefore = t3.bob().pool();
         t3.enterUnlockPhase(t3.bob());
-        t3.game().view().nextPhase();
-        t3.game().handleAllEvents();
+        t3.playAction(t3.bob(), "100073:unlock_burn", t3.bob(), aw);
         assertThat(t3.bob().pool()).isEqualTo(bobPoolBefore - 1);
 
         // 4. Bastille Opera House (100140): lock during polling -> direct votes = ready Daughters of Cacophony

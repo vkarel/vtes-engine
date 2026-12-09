@@ -638,12 +638,7 @@ public final class VampireWave10HFactories {
                     if (ctrl == null || ctrl.library().isEmpty()) {
                         return;
                     }
-                    ctrl.drawCard();
-                    ctrl.reconcile();
-                    while (ctrl.hand().size() > ctrl.effectiveHandSize() && !ctrl.hand().isEmpty()) {
-                        ctrl.hand().getFirst().moveTo(Region.ASH_HEAP);
-                        ctrl.reconcile();
-                    }
+                    net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
                 }));
     }
 

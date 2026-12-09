@@ -829,17 +829,17 @@ public final class CombatWave9Factories {
     public static CardBuilder vengeanceOfSamiel(String id) {
         return combatCard(id, "Vengeance of Samiel", "val pot", 1)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(handOrMeleeStrikeEffect(id + ":pot", 1, 1, false, false, null))
+                        .combat(handOrMeleeStrikeEffect(id + ":pot", 1, 1, false, null))
                         .argument(optionalMeleeWeaponArgument())
                         .assignable(vampireWith("pot"))
                         .usable(allOf(canPayBlood(1), atRange(CombatRange.CLOSE))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(handOrMeleeStrikeEffect(id + ":val", 1, 1, true, false, null))
+                        .combat(handOrMeleeStrikeEffect(id + ":val", 1, 1, true, null))
                         .argument(optionalMeleeWeaponArgument())
                         .assignable(vampireWith("val"))
                         .usable(allOf(canPayBlood(1), atRange(CombatRange.CLOSE))))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(handOrMeleeStrikeEffect(id + ":sup", 2, 2, true, false, null))
+                        .combat(handOrMeleeStrikeEffect(id + ":sup", 2, 2, true, null))
                         .argument(optionalMeleeWeaponArgument())
                         .assignable(vampireWithSuperior("val"))
                         .usable(allOf(canPayBlood(1), atRange(CombatRange.CLOSE))));
@@ -1160,7 +1160,7 @@ public final class CombatWave9Factories {
         return combatCard(id, "Mighty Grapple", "pot", 0)
                 .gameAction(discOption(pressEffect(id + ":inf", PressDirection.CONTINUE), "pot", false, 0, null))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(handOrMeleeStrikeEffect(id + ":sup", 1, 1, false, false, PressDirection.CONTINUE))
+                        .combat(handOrMeleeStrikeEffect(id + ":sup", 1, 1, false, PressDirection.CONTINUE))
                         .argument(optionalMeleeWeaponArgument())
                         .assignable(vampireWithSuperior("pot"))
                         .usable(atRange(CombatRange.CLOSE)));
@@ -1304,12 +1304,14 @@ public final class CombatWave9Factories {
     public static CardBuilder bruteForce(String id) {
         return combatCard(id, "Brute Force", "pot", 0)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(handOrMeleeStrikeEffect(id + ":inf", 1, 2, false, true, null))
+                        .combat(handOrMeleeStrikeEffect(id + ":inf", 1, 2, false, null))
+                        .delayReplacementAfterCombat()
                         .argument(optionalMeleeWeaponArgument())
                         .assignable(vampireWith("pot"))
                         .usable(atRange(CombatRange.CLOSE)))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(handOrMeleeStrikeEffect(id + ":sup", 2, 3, false, true, null))
+                        .combat(handOrMeleeStrikeEffect(id + ":sup", 2, 3, false, null))
+                        .delayReplacementAfterCombat()
                         .argument(optionalMeleeWeaponArgument())
                         .assignable(vampireWithSuperior("pot"))
                         .usable(atRange(CombatRange.CLOSE)));
@@ -1341,7 +1343,7 @@ public final class CombatWave9Factories {
         };
         return combatCard(id, "Decapitate", "pot", 2)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(handOrMeleeStrikeEffect(id + ":inf", 2, 2, false, false, null))
+                        .combat(handOrMeleeStrikeEffect(id + ":inf", 2, 2, false, null))
                         .argument(optionalMeleeWeaponArgument())
                         .assignable(vampireWith("pot"))
                         .usable(allOf(canPayBlood(2), atRange(CombatRange.CLOSE))))
@@ -1816,7 +1818,6 @@ public final class CombatWave9Factories {
             int handBonus,
             int meleeBonus,
             boolean undodgeable,
-            boolean delayReplacementAfterCombat,
             PressDirection pressDir) {
         CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(id)
                 .duration(pressDir != null ? CombatEffectDuration.ROUND : CombatEffectDuration.STRIKE)
@@ -1875,10 +1876,6 @@ public final class CombatWave9Factories {
                     .direction(pressDir)
                     .usage(CombatGrantUsage.SINGLE_USE)
                     .build());
-        }
-        if (delayReplacementAfterCombat) {
-            b.onAttach((game, combat, eff) -> eff.subject()
-                    .ifPresent(s -> game.view().player(s.controllerId()).addDelayedCombatReplacement()));
         }
         return b;
     }

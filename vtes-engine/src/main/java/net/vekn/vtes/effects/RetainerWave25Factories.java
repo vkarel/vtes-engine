@@ -712,12 +712,28 @@ public final class RetainerWave25Factories {
                 .subtype("Animal")
                 .bloodCost(1)
                 .life(1)
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .effect((game, trigger, ctx) -> trigger.source(game).ifPresent(swarm -> {
-                            if (!swarm.isInPlay() || swarm.isContested()) {
-                                return;
-                            }
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock")
+                        .name("Swarm: Burn 1 Life or Steal 1 Blood/Life")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                net.vekn.vtes.cards.CardRequirements.inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock")
+                                && subject != null
+                                && provider.attachedTo()
+                                        .filter(host -> host.isInPlay()
+                                                && subject.id().equals(host.controllerId()))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider().ifPresent(swarm -> {
+                            swarm.markUsedThisTurn(id + ":unlock");
                             View host = swarm.attachedTo().orElse(null);
                             if (host == null || !host.isInPlay()) {
                                 return;
@@ -737,8 +753,8 @@ public final class RetainerWave25Factories {
                                     }
                                 }
                             }
-                        }))
-                        .build())
+                            game.reconcile();
+                        })))
                 .gameAction(employOnAnyMinion(id, 1, 1, vampireOfSect(Sect.LAIBON), readyWithBlood(1)));
     }
 

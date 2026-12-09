@@ -214,31 +214,44 @@ public final class MasterWave12Factories {
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
-                .trigger(TriggerDefinitionBuilder.create()
-                        .id(id + ":unlock_burn")
-                        .name("Arcanum Chapterhouse: Predator/Prey Hunting Ground Burn")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay() && !src.isContested())
-                                .ifPresent(src -> {
-                                    UUID activeId = context.subjectId();
-                                    if (activeId == null) {
-                                        return;
-                                    }
-                                    PlayerView ctrl = game.view().player(src.controllerId());
-                                    if (!activeId.equals(ctrl.predator().id()) && !activeId.equals(ctrl.prey().id())) {
-                                        return;
-                                    }
-                                    int hgCount = (int) game.views()
-                                            .filter(v -> v.isInPlay() && !v.isContested()
-                                                    && activeId.equals(v.controllerId())
-                                                    && v.optionalCard().map(Card::isHuntingGround).orElse(false))
-                                            .count();
-                                    if (hgCount > 0) {
-                                        StandardGameActions.payPool(game, game.view().player(activeId), hgCount);
-                                    }
-                                })))
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
+                        .name("Arcanum Chapterhouse, Alexandria: Burn Pool for Hunting Grounds")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    || provider.isUsedThisTurn(id + ":unlock_burn")
+                                    || !(subject instanceof PlayerView active) || active.isOusted()) {
+                                return false;
+                            }
+                            PlayerView ctrl = game.view().player(provider.controllerId());
+                            if (!active.id().equals(ctrl.predator().id()) && !active.id().equals(ctrl.prey().id())) {
+                                return false;
+                            }
+                            return game.views().anyMatch(v -> v.isInPlay() && !v.isContested()
+                                    && active.id().equals(v.controllerId())
+                                    && v.optionalCard().map(Card::isHuntingGround).orElse(false));
+                        })
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            src.markUsedThisTurn(id + ":unlock_burn");
+                            PlayerView active = game.view().player(av.controllerId());
+                            int hgCount = (int) game.views()
+                                    .filter(v -> v.isInPlay() && !v.isContested()
+                                            && active.id().equals(v.controllerId())
+                                            && v.optionalCard().map(Card::isHuntingGround).orElse(false))
+                                    .count();
+                            if (hgCount > 0) {
+                                StandardGameActions.payPool(game, active, hgCount);
+                            }
+                            game.reconcile();
+                        })))
                 .providedGameAction(burnPermanentDirectedAction(
                         id + ":burn", "Burn Arcanum Chapterhouse, Alexandria", isMinion(), 0));
     }
@@ -738,19 +751,37 @@ public final class MasterWave12Factories {
                 .poolCost(1)
                 .gameAction(attachMasterToControlledMinion(
                         id, 1, "Samedi", allOf(isReady(), vampireOfClan("Samedi")), 0))
-                .trigger(TriggerDefinitionBuilder.create()
-                        .id(id + ":unlock_blood")
-                        .name("Houngan: Gain 1 Blood in Unlock Phase")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(true)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay() && !src.isContested())
-                                .flatMap(src -> src.optionalId(Attributes.ATTACHED_TO))
-                                .filter(game::hasView)
-                                .map(game::getView)
-                                .filter(v -> isReady().test(game, v))
-                                .ifPresent(samedi -> StandardGameActions.gainBloodCapped(samedi, 1))))
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_gain")
+                        .name("Houngan: Attached Samedi Gains 1 Blood")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock_gain")
+                                && subject != null
+                                && subject.id().equals(provider.controllerId())
+                                && provider.optionalId(Attributes.ATTACHED_TO)
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .filter(v -> isReady().test(game, v))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            src.markUsedThisTurn(id + ":unlock_gain");
+                            src.optionalId(Attributes.ATTACHED_TO)
+                                    .filter(game::hasView)
+                                    .map(game::getView)
+                                    .filter(v -> isReady().test(game, v))
+                                    .ifPresent(samedi -> StandardGameActions.gainBloodCapped(samedi, 1));
+                            game.reconcile();
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":lock_extra_blood")
                         .name("Houngan: Lock Samedi for +1 Blood")
                         .use()
@@ -933,6 +964,7 @@ public final class MasterWave12Factories {
                 .type(MASTER_TYPE)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
+                        .delayedReplacementUntil(Phase.DISCARD)
                         .assignable(isPlayer())
                         .usable((game, s) -> s instanceof PlayerView p && p.library().size() >= 7)
                         .evaluate((game, av) -> {
@@ -943,8 +975,6 @@ public final class MasterWave12Factories {
                                 lib.get(i).moveTo(Region.ASH_HEAP);
                             }
                             gainPool(ctrl, 3);
-                            ctrl.addDelayedReplacement(Phase.DISCARD);
-                            av.set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
                             StandardGameActions.discardPlayedMasterCard(game, av);
                         }));
     }
@@ -1948,10 +1978,9 @@ public final class MasterWave12Factories {
                         .evaluate((game, av) -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
                             int draws = Math.min(3, ctrl.library().size());
-                            for (int i = 0; i < draws; i++) {
-                                ctrl.drawCard();
+                            if (draws > 0) {
+                                net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), draws);
                             }
-                            game.reconcile();
                         }));
     }
 

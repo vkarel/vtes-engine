@@ -449,6 +449,7 @@ class ClientContextAndPromptsProjectionTest {
         View defender = addMinion(t.game(), t.bob(), "201529", 6);
         View bumsRush = addHandCard(t.game(), t.alice(), "100266", 0);
         View tornSignpost = addHandCard(t.game(), t.alice(), "101993", 1);
+        View boxedIn = addHandCard(t.game(), t.alice(), "100244", 2);
         View magnum = addHandCard(t.game(), t.bob(), "100001", 0);
         View skinOfSteel = addHandCard(t.game(), t.bob(), "101792", 1);
 
@@ -670,7 +671,20 @@ class ClientContextAndPromptsProjectionTest {
                 .build());
         drain(t.game());
 
-        // In PRESS step, Alice holds Bum's Rush press option (CONTINUE)
+        // In PRESS step, Alice plays Boxed In, Bob passes impulse back, and Alice holds press option (EITHER -> CONTINUE)
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100244")
+                .subjectId(actor.id())
+                .providerId(boxedIn.id())
+                .build());
+        passAllCancelPriority(t.game());
+        t.game().input().receive(t.bobExt(), PassCombatImpulse.builder()
+                .gameId(t.game().id())
+                .playerId(t.bob().id())
+                .build());
+        drain(t.game());
         ClientGameUpdate alicePress = serializer.project(t.game(), t.alice(), ClientSerializationMode.ALL);
         assertThat(alicePress.combat().step()).isEqualTo(CombatStep.PRESS);
         assertThat(alicePress.prompts().combatPrompt().pressOptions())

@@ -1837,13 +1837,6 @@ final class VampireActionRules {
                     && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                 StandardGameActions.payBlood(actor, 1);
             }
-            // Lambach (ADV) (200811) [MERGED]: unlock after successfully performing an action to put a vampire in play
-            if (!actor.isContested()
-                    && "200811".equals(actorCardId)
-                    && actor.optionalBoolean(Attributes.MERGED, false)
-                    && action.definition().putsVampireInPlay()) {
-                actor.set(Attributes.LOCKED, false);
-            }
             // Reg Driscoll (201173): after successful equip action, may move the equipment to any ready minion you control
             if (!actor.isContested() && "201173".equals(actorCardId)) {
                 View srcView = action.sourceCard().orElse(null);
@@ -1875,25 +1868,6 @@ final class VampireActionRules {
                                     .filter(p -> !p.isOusted())
                                     .ifPresent(p -> p.set(Attributes.POOL, p.pool() + 1)));
                 }
-            }
-            // Vulture (201460): once/turn a controlled Anarch can unlock after successfully equipping a vehicle from hand
-            if (!actor.isContested()
-                    && actor.controllerId() != null
-                    && resolvedCard != null
-                    && resolvedCard.isVehicle()
-                    && CardRequirements.hasSect(Sect.ANARCH).test(game, actor)) {
-                UUID actorCtrl = actor.controllerId();
-                game.views()
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                        .filter(v -> !v.isContested())
-                        .filter(v -> actorCtrl.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .filter(v -> "201460".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                        .filter(v -> !v.optionalBoolean(VampireWave12EFactories.VULTURE_UNLOCK_USED, false))
-                        .findFirst()
-                        .ifPresent(vulture -> {
-                            actor.set(Attributes.LOCKED, false);
-                            vulture.set(VampireWave12EFactories.VULTURE_UNLOCK_USED, true);
-                        });
             }
             // Amenophobis (200073): draw 1 card (discard down) after resolution of any successful action requiring [ser]
             if (actionRequiresDiscipline(game, action, Disciplines.SERPENTIS)) {

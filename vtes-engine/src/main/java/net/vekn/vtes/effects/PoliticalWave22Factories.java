@@ -470,23 +470,43 @@ public final class PoliticalWave22Factories {
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> activePlayers(game).stream()
                                         .anyMatch(p -> !p.optionalBoolean(TARGET_COUNTER_ATTR, false)))))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_damage")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, ctx) -> {
-                            View card = trigger.source(game).orElse(null);
-                            UUID activeId = game.view().activePlayerId();
-                            if (card == null || !card.isInPlay() || activeId == null
-                                    || !game.view().player(activeId).optionalBoolean(TARGET_COUNTER_ATTR, false)) {
-                                return;
-                            }
-                            game.views()
-                                    .filter(v -> activeId.equals(v.controllerId())
-                                            && isReady().test(game, v) && isMinion().test(game, v))
-                                    .findFirst()
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_damage")
+                        .name("Deploy the Hand: Choose Ready Minion to Take 2 Unpreventable Damage")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock_damage")
+                                && subject instanceof PlayerView active
+                                && !active.isOusted()
+                                && active.optionalBoolean(TARGET_COUNTER_ATTR, false)
+                                && game.views().anyMatch(v -> active.id().equals(v.controllerId())
+                                        && isReady().test(game, v) && isMinion().test(game, v)))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> av.controllerId().equals(v.controllerId())
+                                                && isReady().test(av.game(), v) && isMinion().test(av.game(), v))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
+                        .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                            card.markUsedThisTurn(id + ":unlock_damage");
+                            av.optionalId(Attributes.TARGET_MINION)
+                                    .filter(game::hasView)
+                                    .map(game::getView)
                                     .ifPresent(m -> dealDamage(game, m, 2));
-                        })
-                        .build())
+                            game.reconcile();
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_edge")
                         .name("Deploy the Hand: Burn Edge to Remove Target Counter")
                         .use()
@@ -1128,14 +1148,28 @@ public final class PoliticalWave22Factories {
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> game.views().noneMatch(v -> v.isInPlay()
                                         && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))))))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_counter")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .effect((game, trigger, ctx) -> trigger.source(game)
-                                .filter(c -> c.isInPlay() && !c.isContested())
-                                .ifPresent(card -> card.set(Attributes.COUNTERS,
-                                        card.optionalInteger(Attributes.COUNTERS, 0) + 1)))
-                        .build())
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_counter")
+                        .name("National Guard Support: Add 1 Counter")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock_counter")
+                                && subject != null
+                                && subject.id().equals(provider.controllerId()))
+                        .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                            card.markUsedThisTurn(id + ":unlock_counter");
+                            card.set(Attributes.COUNTERS, card.optionalInteger(Attributes.COUNTERS, 0) + 1);
+                            game.reconcile();
+                        })))
                 .referendumDefinition(burnCardReferendumDef(id + ":burn_ref:ref", true))
                 .providedGameAction(burnCardReferendumAction(
                         id + ":burn_ref", "Call Referendum to Burn National Guard Support", isVampire()));
@@ -1602,22 +1636,33 @@ public final class PoliticalWave22Factories {
                                 }))
                         .assignable(vampireWithTitle(Title.PRINCE, Title.JUSTICAR))
                         .usable(isReadyAndUnlocked()))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_burn")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, ctx) -> {
-                            View card = trigger.source(game).orElse(null);
-                            UUID activeId = game.view().activePlayerId();
-                            if (card == null || !card.isInPlay() || activeId == null) {
-                                return;
-                            }
-                            PlayerView active = game.view().player(activeId);
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
+                        .name("Sabbat Threat: Burn Pool for Threat Counters")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock_burn")
+                                && subject instanceof PlayerView active
+                                && !active.isOusted()
+                                && active.optionalInteger(THREAT_COUNTER_ATTR, 0) > 0)
+                        .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                            card.markUsedThisTurn(id + ":unlock_burn");
+                            PlayerView active = game.view().player(av.controllerId());
                             int counters = active.optionalInteger(THREAT_COUNTER_ATTR, 0);
                             if (counters > 0) {
                                 StandardGameActions.payPool(game, active, counters);
                             }
-                        })
-                        .build())
+                            game.reconcile();
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_edge")
                         .name("Sabbat Threat: Burn Edge to Clear Threat Counters")
                         .use()

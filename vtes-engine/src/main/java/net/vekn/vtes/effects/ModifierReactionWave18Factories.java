@@ -683,11 +683,13 @@ public final class ModifierReactionWave18Factories {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Into Thin Air"))
+                        .delayedReplacementUntil(Phase.UNLOCK)
                         .assignable(vampireWith("obf"))
                         .usable(allOf(isReady(), isActingMinion(), canGainStealth(), noLostInCrowds)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 2, "+2 stealth from Into Thin Air"))
+                        .delayedReplacementUntil(Phase.UNLOCK)
                         .assignable(vampireWithSuperior("obf"))
                         .usable(allOf(isReady(), isActingMinion(), canGainStealth(), noLostInCrowds)));
     }
@@ -919,6 +921,7 @@ public final class ModifierReactionWave18Factories {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
+                                .onlyWhenBlocked()
                                 .onAttach((game, action, eff) -> {
                                     action.actingMinion().ifPresent(a -> {
                                         a.set(Attributes.LOCKED, false);
@@ -928,7 +931,7 @@ public final class ModifierReactionWave18Factories {
                                     action.failFromEffect();
                                 }))
                         .assignable(vampireWith("chi"))
-                        .usable(allOf(isReady(), canPayBlood(1), isActingMinion(), hasBlockingMinion())))
+                        .usable(allOf(isReady(), canPayBlood(1), isActingMinion())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, eff) -> {
@@ -2103,6 +2106,7 @@ public final class ModifierReactionWave18Factories {
                                                 .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     }
                                 }))
+                        .delayReplacementAfterAction()
                         .assignable(allOf(isVampire(), isBlackHand()))
                         .usable(allOf(readyToReactWithBlood(1), canGainIntercept())));
     }

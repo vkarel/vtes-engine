@@ -20,7 +20,7 @@
 
 ## Cards
 - [ ] Spying Mission is playeable for stealth even when stealth is not needed
-- [ ] Verify `Heart of Nizchetus` (`100903`) behavior in [StandardCardsEquipment.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEquipment.java): ensure the entire draw-up-to-3 + put-same-number-on-bottom-of-library sequence resolves atomically within one game action (no discard-to-hand-size during resolution, and verify interaction with draw-replacement effects such as `Black Market Cache` / `Shilmulo Tarot` and `Blackhorse Tanner`)
+- [x] Verify `Heart of Nizchetus` (`100903`) behavior in [StandardCardsEquipment.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEquipment.java): enforced atomic completion (`GameView.newGameAction` blocks any non-`100903:bottom` action while `HEART_OF_NIZCHETUS_PENDING_BOTTOM > 0`, `maybeOpenPendingDiscardDown` skips discard-down during resolution, and `handProviderUsable()` guards the equip action) with regression coverage in `DrawReplacementPipelineTest`
 
 ## Operations & Deployment
 - [ ] Verify partial-rebuild `Build & Deploy` workflow ([deploy.yml](../.github/workflows/deploy.yml)) in production (e.g. `build_backend` + `build_web_client` only) and confirm `Caddyfile` reload + live `inf`/`sup` mode badges and Rumor Mill fix

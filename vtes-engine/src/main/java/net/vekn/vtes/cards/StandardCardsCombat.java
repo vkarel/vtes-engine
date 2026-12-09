@@ -546,7 +546,7 @@ final class StandardCardsCombat {
     }
 
     static CombatEffectDefinition.Builder handOrMeleeWeaponBonusStrike(
-            String id, int bonusDamage, boolean delayReplacementAfterCombat) {
+            String id, int bonusDamage) {
         CombatEffectDefinition.Builder builder = CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -632,10 +632,6 @@ final class StandardCardsCombat {
                                     .build());
                         })
                         .build());
-        if (delayReplacementAfterCombat) {
-            builder.onAttach((game, combat, effect) -> effect.subject()
-                    .ifPresent(s -> game.view().player(s.controllerId()).addDelayedCombatReplacement()));
-        }
         return builder;
     }
 

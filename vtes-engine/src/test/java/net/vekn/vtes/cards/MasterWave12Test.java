@@ -119,6 +119,7 @@ class MasterWave12Test {
         t3.playAction(t3.alice(), "100082", t3.alice(), ac);
         int bobPoolBefore = t3.bob().pool();
         t3.enterUnlockPhase(t3.bob());
+        t3.playAction(t3.bob(), "100082:unlock_burn", t3.bob(), ac);
         assertThat(t3.bob().pool()).isEqualTo(bobPoolBefore - 1);
 
         // 4. Blessed Resilience (100181): move FOR+NEC vampire from ash heap to ready with 0 blood
@@ -266,6 +267,7 @@ class MasterWave12Test {
         t4.playAction(t4.alice(), "100940", t4.alice(), houngan,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, samedi.id()));
         t4.enterUnlockPhase(t4.alice());
+        t4.playAction(t4.alice(), "100940:unlock_gain", t4.alice(), houngan);
         assertThat(samedi.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(2);
         t4.playAction(t4.alice(), "100940:lock_extra_blood", samedi, houngan);
         assertThat(samedi.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(3);

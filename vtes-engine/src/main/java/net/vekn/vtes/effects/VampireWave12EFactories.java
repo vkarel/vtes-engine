@@ -17,6 +17,8 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.enums.ActionOutcome;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -102,6 +104,58 @@ public final class VampireWave12EFactories {
     public static final String QUENTIN_USED_IN_REF = "quentinUsedInRef";
 
     private VampireWave12EFactories() {
+    }
+
+    /**
+     * Builds the optional once-per-turn post-action unlock ability of {@code Vulture}
+     * ({@code 201460}): in the {@link ActionState#POST_ACTION} step after a controlled Anarch
+     * successfully equips with a vehicle from hand, unlock that Anarch.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder vulturePostEquipVehicleUnlock() {
+        String actionId = "201460:unlock_after_vehicle";
+        return GameActionDefinitionBuilder.create(actionId)
+                .name("Vulture: Unlock Controlled Anarch After Equipping Vehicle")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || provider.optionalBoolean(VULTURE_UNLOCK_USED, false)
+                            || subject == null
+                            || !subject.id().equals(provider.controllerId())) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (action == null || action.outcome().orElse(null) != ActionOutcome.SUCCESSFUL) {
+                        return false;
+                    }
+                    if (action.state() != ActionState.POST_ACTION
+                            && game.view().currentWindow() != GameWindow.POST_ACTION) {
+                        return false;
+                    }
+                    View actor = action.actingMinion().orElse(null);
+                    if (actor == null
+                            || actor.isContested()
+                            || !actor.optionalBoolean(Attributes.LOCKED, false)
+                            || !subject.id().equals(actor.controllerId())
+                            || !hasSect(Sect.ANARCH).test(game, actor)) {
+                        return false;
+                    }
+                    Card resolvedCard = action.sourceCard().flatMap(View::optionalCard)
+                            .or(() -> action.optionalCardId().map(game.cards()::byId))
+                            .orElse(null);
+                    return resolvedCard != null && resolvedCard.isVehicle();
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(vulture -> game.view().currentAction()
+                        .flatMap(ActionView::actingMinion)
+                        .ifPresent(actor -> {
+                            actor.set(Attributes.LOCKED, false);
+                            vulture.set(VULTURE_UNLOCK_USED, true);
+                            game.reconcile();
+                        })));
     }
 
     /**

@@ -25,6 +25,7 @@ import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
@@ -276,9 +277,8 @@ final class StandardCardsReactions {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
-                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Elder Intervention")
-                                .onAttach((game, action, effect) -> effect.effectPlayerId()
-                                        .ifPresent(pid -> game.view().player(pid).addDelayedActionReplacement())))
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Elder Intervention"))
+                        .delayReplacementAfterAction()
                         .assignable(isVampire())
                         .usable(allOf(
                                 readyToReactWithBlood(1),
@@ -803,9 +803,8 @@ final class StandardCardsReactions {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
-                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Pack Tactics")
-                                .onAttach((game, action, effect) -> effect.effectPlayerId()
-                                        .ifPresent(pid -> game.view().player(pid).addDelayedActionReplacement())))
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Pack Tactics"))
+                        .delayReplacementAfterAction()
                         .assignable(isVampire())
                         .usable(allOf(
                                 readyToReactWithBlood(1),
@@ -1355,6 +1354,7 @@ final class StandardCardsReactions {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .wakesSubject())
+                        .delayedReplacementUntil(Phase.UNLOCK)
                         .assignable(isVampire())
                         .usable(allOf(
                                 isReady(),

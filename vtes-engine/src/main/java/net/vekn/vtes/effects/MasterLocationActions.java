@@ -571,6 +571,7 @@ public final class MasterLocationActions {
     public static GameActionDefinitionBuilder wash() {
         return GameActionDefinitionBuilder.create()
                 .masterOutOfTurn()
+                .delayedReplacementUntil(Phase.UNLOCK)
                 .assignable(isPlayer())
                 .usable(allOf(
                         inWindow(GameWindow.CANCEL_WINDOW),

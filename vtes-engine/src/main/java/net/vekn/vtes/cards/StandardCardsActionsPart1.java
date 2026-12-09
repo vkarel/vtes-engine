@@ -895,11 +895,11 @@ final class StandardCardsActionsPart1 {
                 add(cards, CardBuilder.create("100266")
                                 .name("Bum's Rush")
                                 .type("Action")
-                                .combatEffect(CombatEffectDefinition.builder("100266:press")
+                                .combatEffect(CombatEffectDefinition.builder("100266:maneuver")
                                                 .duration(CombatEffectDuration.UNTIL_USED)
                                                 .initialUses(1)
-                                                .pressGrant(PressGrant.builder("press")
-                                                                .direction(PressDirection.CONTINUE)
+                                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                                                .direction(CombatRangeDirection.EITHER)
                                                                 .usage(CombatGrantUsage.SINGLE_USE)
                                                                 .build()))
                                 .gameAction(GameActionDefinitionBuilder.create()
@@ -909,7 +909,8 @@ final class StandardCardsActionsPart1 {
                                                                 .resolveAction(StandardGameActions::resolveEnterCombatAction)
                                                                 .combatCarryover(CombatCarryoverSpec.onEnterCombat(
                                                                                 CombatCarryoverSpec.Target.ACTING_MINION,
-                                                                                "100266:press")))
+                                                                                "100266:maneuver")))
+                                                .delayReplacementAfterAction()
                                                 .argumentValidator(Attributes.TARGET_MINION,
                                                                 (actionView, valueStr) -> StandardGameActions
                                                                                 .minionTargetValidator(isReady())

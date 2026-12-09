@@ -905,10 +905,10 @@ public final class EquipmentActionWave14Factories {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> action.actingPlayer().ifPresent(p -> {
-                                    for (int i = 0; i < 5 && !p.library().isEmpty(); i++) {
-                                        p.drawCard();
+                                    int draws = Math.min(5, p.library().size());
+                                    if (draws > 0) {
+                                        net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, p.id(), draws);
                                     }
-                                    p.reconcile();
                                 })))
                         .assignable(vampireWith("cel"))
                         .usable(readyWithBlood(1)))

@@ -203,6 +203,7 @@ class VampireWave10ITest {
         assertThat(isProvidedUsable(t, michael, "200982:combat_draw", t.alice())).isTrue();
         t.playAction(t.alice(), "200982:combat_draw", t.alice(), michael);
         assertThat(t.alice().library().size()).isEqualTo(libBeforeMichael - 1);
+        t.discardDownToHandSize(t.alice(), aliceAncilla);
         assertThat(t.alice().hand().size()).isEqualTo(t.alice().effectiveHandSize());
         assertThat(isProvidedUsable(t, michael, "200982:combat_draw", t.alice())).isFalse();
         michaelCombat.enterEndOfCombat();

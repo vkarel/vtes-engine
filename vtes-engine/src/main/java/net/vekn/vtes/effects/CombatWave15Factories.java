@@ -616,13 +616,11 @@ public final class CombatWave15Factories {
                                 .pressGrant(PressGrant.builder("press_end")
                                         .direction(PressDirection.END)
                                         .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
-                                .onAttach((game, combat, eff) -> eff.subject()
-                                        .ifPresent(s -> game.view().player(s.controllerId()).addDelayedCombatReplacement())))
+                                        .build()))
+                        .delayReplacementAfterCombat()
                         .assignable(isMinion()))
-                .gameAction(cancelOpposingGrappleAction(isVampire(), 1,
-                        (game, av) -> av.subject().ifPresent(s ->
-                                game.view().player(s.controllerId()).addDelayedCombatReplacement())));
+                .gameAction(cancelOpposingGrappleAction(isVampire(), 1, null)
+                        .delayReplacementAfterCombat());
     }
 
     /**
@@ -1224,7 +1222,6 @@ public final class CombatWave15Factories {
                         })
                         .onAttach((game, combat, eff) -> eff.subject().ifPresent(s -> {
                             PlayerView ctrl = game.view().player(s.controllerId());
-                            ctrl.addDelayedCombatReplacement();
                             List<UUID> burned = game.view().currentGameAction()
                                     .map(ga -> parseUuidCsv(ga.optionalString(Attributes.TARGET_CARD_2).orElse("")))
                                     .orElse(List.of());
@@ -1243,6 +1240,7 @@ public final class CombatWave15Factories {
                                 eff.set(Attributes.AMOUNT, count * strPerCard);
                             }
                         })))
+                .delayReplacementAfterCombat()
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD_2)
                         .entityTypes(EntityType.CARD)
                         .selections(1, 4)
@@ -1304,17 +1302,33 @@ public final class CombatWave15Factories {
                         "nec", false, 1, null))
                 .gameAction(discOption(attachOnStrikeEffect(id + ":sup", 1, Attributes.EFFECT_LEVEL_SUPERIOR, true),
                         "nec", true, 1, null))
-                .trigger(TriggerDefinitionBuilder.create()
-                        .id(id + ":unlock_dmg")
-                        .name("Mercy for Seth: Unlock Phase Damage")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay() && !src.isContested())
-                                .flatMap(View::attachedToId)
-                                .flatMap(hid -> findView(game, hid))
-                                .filter(host -> Objects.equals(context.subjectId(), host.controllerId()))
-                                .ifPresent(host -> inflictNonCombatDamage(game, host, 1))))
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_dmg")
+                        .name("Mercy for Seth: Attached Minion Takes 1 Unpreventable Damage")
+                        .use()
+                        .mandatory()
+                        .assignable(net.vekn.vtes.cards.CardRequirements.isPlayer())
+                        .usable(allOf(
+                                net.vekn.vtes.cards.CardRequirements.isPlayer(),
+                                net.vekn.vtes.cards.CardRequirements.inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock_dmg")
+                                && subject != null
+                                && provider.attachedToId()
+                                        .flatMap(hid -> findView(game, hid))
+                                        .filter(host -> Objects.equals(subject.id(), host.controllerId()))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            src.markUsedThisTurn(id + ":unlock_dmg");
+                            src.attachedToId()
+                                    .flatMap(hid -> findView(game, hid))
+                                    .ifPresent(host -> inflictNonCombatDamage(game, host, 1));
+                            game.reconcile();
+                        })))
                 .providedGameAction(burnAttachedSelfAction(id, "Mercy for Seth", 1));
     }
 
@@ -1575,8 +1589,6 @@ public final class CombatWave15Factories {
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .firstStrikeScope(CombatEffectDefinition.FirstStrikeScope.ALL)
-                                .onAttach((game, combat, eff) -> eff.subject()
-                                        .ifPresent(s -> game.view().player(s.controllerId()).addDelayedCombatReplacement()))
                                 .strikeDefinition(StrikeDefinition.builder(id + ":hand", StrikeKind.HAND_STRIKE)
                                         .allowedRanges(CLOSE_ONLY)
                                         .firstStrike(true)
@@ -1597,6 +1609,7 @@ public final class CombatWave15Factories {
                                             }
                                         })
                                         .build()))
+                        .delayReplacementAfterCombat()
                         .assignable(isMinion()));
     }
 

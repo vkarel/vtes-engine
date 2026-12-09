@@ -1508,6 +1508,7 @@ public final class ModifierReactionWave11Factories {
                                         eff.subject().ifPresent(s -> s.set(Attributes.LOCKED, false));
                                     }
                                 }))
+                        .delayReplacementAfterAction()
                         .assignable(vampireWithAll("ani", "aus"))
                         .usable(allOf(readyToReactWithBlood(1), canGainIntercept())))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1517,6 +1518,7 @@ public final class ModifierReactionWave11Factories {
                                 .requiresBlock()
                                 .onAttach((game, action, eff) -> eff.subject()
                                         .ifPresent(s -> s.set(Attributes.LOCKED, false))))
+                        .delayReplacementAfterAction()
                         .assignable(vampireWithAllSuperior("ani", "aus"))
                         .usable(allOf(canPayBlood(1), StandardGameActions::canMinionAttemptUnlockBlock)));
     }

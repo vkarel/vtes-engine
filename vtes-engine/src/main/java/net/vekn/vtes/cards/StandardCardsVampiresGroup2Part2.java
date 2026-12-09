@@ -108,7 +108,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ser"));
 
-        // Lambach (ADV) (200811): +1 stealth search library for Eye of Hazimel & equip free; [MERGED] unlock after putting vampire in play (VampireActionRules)
+        // Lambach (ADV) (200811): +1 stealth search library for Eye of Hazimel & equip free; [MERGED] optional POST_ACTION unlock after putting vampire in play
         add(cards, CardBuilder.create("200811")
                 .name("Lambach (G2 ADV)")
                 .type("Vampire")
@@ -119,7 +119,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .title(Title.VOTES_2)
                 .disciplines("pre ANI AUS DOM VIC")
                 .advanced()
-                .providedGameAction(VampireWave12DFactories.lambachAdvSearchEyeOfHazimel()));
+                .providedGameAction(VampireWave12DFactories.lambachAdvSearchEyeOfHazimel())
+                .providedGameAction(VampireWave12DFactories.lambachAdvMergedPostActionUnlock()));
 
         // Lambach (200810): once/combat burn 1 blood for aggravated hand strikes this round (VampireCombatRules); +1 strength
         add(cards, CardBuilder.create("200810")
@@ -2076,7 +2077,7 @@ final class StandardCardsVampiresGroup2Part2 {
                 .city("Frankfurt")
                 .disciplines("pot CEL"));
 
-        // Vulture (201460): once/turn controlled Anarch unlocks after equipping a vehicle from hand (VampireActionRules)
+        // Vulture (201460): once/turn optional POST_ACTION unlock for controlled Anarch after equipping a vehicle from hand
         add(cards, CardBuilder.create("201460")
                 .name("Vulture (G2)")
                 .type("Vampire")
@@ -2084,7 +2085,8 @@ final class StandardCardsVampiresGroup2Part2 {
                 .capacity(7)
                 .group(2)
                 .sect(Sect.ANARCH)
-                .disciplines("for pre ANI POT PRO"));
+                .disciplines("for pre ANI POT PRO")
+                .providedGameAction(VampireWave12EFactories.vulturePostEquipVehicleUnlock()));
 
         // Watenda (201464): once/combat cancel opposing combat card by burning blood equal to its blood/pool cost
         add(cards, CardBuilder.create("201464")

@@ -2280,20 +2280,38 @@ public final class CombatWave19Factories {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null && provider.isInPlay()))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_burn_blood")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(View::isInPlay)
-                                .filter(src -> src.optionalInteger(Attributes.COUNTERS, 0) > 0)
-                                .flatMap(View::attachedToId)
-                                .flatMap(hid -> findView(game, hid))
-                                .filter(host -> Objects.equals(host.controllerId(), game.view().activePlayerId()))
-                                .ifPresent(host -> {
-                                    if (host.optionalInteger(Attributes.BLOOD, 0) > 0) {
-                                        StandardGameActions.payBlood(host, 1);
-                                    }
-                                })));
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn_blood")
+                        .name("Scorpion's Touch: Attached Minion Burns 1 Blood or Life")
+                        .use()
+                        .mandatory()
+                        .assignable(net.vekn.vtes.cards.CardRequirements.isPlayer())
+                        .usable(allOf(
+                                net.vekn.vtes.cards.CardRequirements.isPlayer(),
+                                net.vekn.vtes.cards.CardRequirements.inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.optionalInteger(Attributes.COUNTERS, 0) > 0
+                                && !provider.isUsedThisTurn(id + ":unlock_burn_blood")
+                                && subject != null
+                                && provider.attachedToId()
+                                        .flatMap(hid -> findView(game, hid))
+                                        .filter(host -> Objects.equals(subject.id(), host.controllerId()))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            src.markUsedThisTurn(id + ":unlock_burn_blood");
+                            src.attachedToId()
+                                    .flatMap(hid -> findView(game, hid))
+                                    .ifPresent(host -> {
+                                        if (host.optionalInteger(Attributes.BLOOD, 0) > 0) {
+                                            StandardGameActions.payBlood(host, 1);
+                                        }
+                                    });
+                            game.reconcile();
+                        })));
     }
 
     private static CombatEffectDefinition scorpionsTouchEffect(String defId, String cardId, boolean superior) {

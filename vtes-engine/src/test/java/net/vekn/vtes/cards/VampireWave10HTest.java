@@ -373,6 +373,7 @@ class VampireWave10HTest {
 
         t.playAction(t.alice(), "200639:aus_extra_draw", t.alice(), ira);
         assertThat(t.alice().library().size()).isLessThan(libBeforeIra);
+        t.discardDownToHandSize(t.alice());
         assertThat(t.alice().hand().size()).isEqualTo(t.alice().effectiveHandSize());
         assertThat(t.alice().ashHeap().size()).isGreaterThan(ashBeforeIra);
         assertThat(isProvidedUsable(t, ira, "200639:aus_extra_draw", t.alice())).isFalse();

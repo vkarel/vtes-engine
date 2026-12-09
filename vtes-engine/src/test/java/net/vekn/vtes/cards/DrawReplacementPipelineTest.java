@@ -462,6 +462,7 @@ class DrawReplacementPipelineTest {
         CardTestHarness t = CardTestHarness.twoPlayer();
         CardView vamp = t.spawnVampire(t.alice(), ANSON, 8);
         CardView heart = t.attachInPlayCard(t.alice(), vamp, "100903");
+        CardView barrens = t.spawnInPlayCard(t.alice(), "100135");
         CardView lib1 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
         CardView lib2 = t.spawnLibraryCard(t.alice(), ENHANCED_SENSES);
         for (int i = 0; i < 7; i++) {
@@ -477,6 +478,11 @@ class DrawReplacementPipelineTest {
         assertThat(t.alice().hand()).hasSize(9);
         assertThat(t.game().view().currentGameAction()).isEmpty();
         assertThat(t.alice().optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0)).isEqualTo(2);
+
+        // No other action (e.g. The Barrens) can interleave while Heart of Nizchetus return is pending
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> t.chooseAction(t.alice(), "100135:use", t.alice(), barrens))
+                .isInstanceOf(net.vekn.vtes.exceptions.EngineInvalidArgumentException.class)
+                .hasMessageContaining("Heart of Nizchetus");
 
         t.playAction(t.alice(), "100903:bottom", t.alice(), heart,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, lib1));
@@ -564,5 +570,34 @@ class DrawReplacementPipelineTest {
         assertThat(t.alice().effectiveHandSize()).isEqualTo(8);
         assertThat(lib2.region()).isEqualTo(Region.HAND);
         assertThat(t.alice().hand()).hasSize(8);
+    }
+
+    @Test
+    void cancelingDelayedReplacementCardCancelsDelayClauseAndReplacesNormally() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        CardView lucitaAdv = t.spawnVampire(t.alice(), "200875", 8);
+        CardView bobSmall = t.spawnVampire(t.bob(), "200080", 3);
+        bobSmall.set(Attributes.LOCKED, true);
+        CardView wake = t.spawnHandCard(t.bob(), "102137"); // Wake with Evening's Freshness (delay until UNLOCK)
+        for (int i = 0; i < 6; i++) {
+            t.spawnHandCard(t.bob(), ENHANCED_SENSES);
+        }
+        CardView bobLib = t.spawnLibraryCard(t.bob(), ENHANCED_SENSES);
+        t.game().reconcile();
+
+        t.enterMinionPhase(t.alice());
+        t.declareBleed(t.alice(), lucitaAdv);
+        t.passActionImpulse(t.alice());
+
+        // Bob plays Wake with Evening's Freshness -> Lucita (ADV) cancels it in CANCEL_WINDOW
+        String wakeActionId = t.game().cards().byId("102137")
+                .gameActions(t.game()).findFirst().orElseThrow().id();
+        t.chooseAction(t.bob(), wakeActionId, bobSmall, wake);
+        t.playAction(t.alice(), "200875:cancel_reaction", lucitaAdv, lucitaAdv);
+
+        // [LSJ 20080630]: cancel also cancels "Do not replace until your next unlock phase" -> replaced immediately!
+        assertThat(t.bob().effectiveHandSize()).isEqualTo(7);
+        assertThat(bobLib.region()).isEqualTo(Region.HAND);
+        assertThat(t.bob().hand()).hasSize(7);
     }
 }

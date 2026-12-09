@@ -501,6 +501,11 @@ public class GameView extends View {
         context.require(() -> def.isAssignable(game(), usabilityTarget)
                         && def.isUsable(game(), resolvedProvider, usabilityTarget),
                 "GameAction '${actionId}' is not usable");
+        if (playerView instanceof PlayerView actingPlayer
+                && actingPlayer.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) > 0) {
+            context.require(() -> "100903:bottom".equals(actionId),
+                    "Must finish returning cards to the bottom of the library for Heart of Nizchetus first");
+        }
         if (playerView instanceof PlayerView actingPlayer && isMinionMandatoryOnly(actingPlayer)) {
             context.require(() -> def.isMandatory(game(), resolvedProvider, usabilityTarget),
                     "GameAction '${actionId}' cannot be chosen while mandatory game actions remain in MINION phase");

@@ -689,7 +689,13 @@ final class StandardCardsMastersPart3 {
                                                                                 UUID targetCardId = actionView
                                                                                                 .mandatoryId(Attributes.TARGET_CARD);
                                                                                 player.discardCard(targetCardId);
-                                                                                player.drawCard();
+                                                                                if (!player.library().isEmpty()) {
+                                                                                        net.vekn.vtes.events.GameEventHandler
+                                                                                                        .enqueueLibraryDraw(
+                                                                                                                        game,
+                                                                                                                        player.id(),
+                                                                                                                        1);
+                                                                                }
                                                                         });
                                                 })));
 

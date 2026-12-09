@@ -550,7 +550,9 @@ public final class VampireWave9DFactories {
                         .ifPresent(masterCard -> {
                             PlayerView ctrl = game.view().player(actor.controllerId());
                             ctrl.discardCard(masterCard);
-                            ctrl.drawCard();
+                            if (!ctrl.library().isEmpty()) {
+                                net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
+                            }
                         })));
     }
 

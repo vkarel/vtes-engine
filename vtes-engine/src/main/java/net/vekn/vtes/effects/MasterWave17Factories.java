@@ -249,22 +249,31 @@ public final class MasterWave17Factories {
                 .type(MASTER_TYPE)
                 .unique()
                 .gameAction(putInPlayMasterAction(0, null))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_burn_pool")
-                        .onPhaseEnd(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> {
-                            View src = trigger.source(game).orElse(null);
-                            if (src == null || !src.isInPlay() || src.isContested()) {
-                                return;
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
+                        .name("Antediluvian Awakening: Burn 1 Pool")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock_burn")
+                                && subject instanceof PlayerView active
+                                && !active.isOusted())
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            src.markUsedThisTurn(id + ":unlock_burn");
+                            PlayerView active = game.view().player(av.controllerId());
+                            if (!active.isOusted()) {
+                                burnPool(game, active, 1);
                             }
-                            UUID activeId = game.view().activePlayerId();
-                            if (activeId != null) {
-                                PlayerView active = game.view().player(activeId);
-                                if (!active.isOusted()) {
-                                    burnPool(game, active, 1);
-                                }
-                            }
-                        }))
+                            game.reconcile();
+                        })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":sacrifice")
                         .name("Antediluvian Awakening: Burn Capacity 4+ Vampire to Burn This Card")
                         .use()
@@ -2394,7 +2403,7 @@ public final class MasterWave17Factories {
                         .subjectScope(TriggerSubjectScope.ATTACHED_HOST)
                         .effect((game, trigger, context) -> {
                             View src = trigger.source(game).orElse(null);
-                            if (src == null || !src.isInPlay()) {
+                            if (src == null || !src.isInPlay() || src.isContested()) {
                                 return;
                             }
                             UUID hostId = src.optionalId(Attributes.ATTACHED_TO).orElse(null);
@@ -2517,8 +2526,10 @@ public final class MasterWave17Factories {
                             ctrl.discardCard(first);
                             ctrl.discardCard(second);
                             gainPool(ctrl, 1);
-                            ctrl.drawCard();
-                            ctrl.drawCard();
+                            int draws = Math.min(2, ctrl.library().size());
+                            if (draws > 0) {
+                                net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), draws);
+                            }
                         })));
     }
 

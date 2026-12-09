@@ -619,8 +619,10 @@ public final class VampireWave9AFactories {
                             if (remaining >= 1) {
                                 ctrl.set(Attributes.DISCARD_ACTIONS, remaining - 1);
                                 ctrl.discardCard(card);
-                                ctrl.drawCard();
                                 ctrl.set(Attributes.POOL, ctrl.optionalInteger(Attributes.POOL, 0) + 1);
+                                if (!ctrl.library().isEmpty()) {
+                                    net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
+                                }
                             }
                         })));
     }

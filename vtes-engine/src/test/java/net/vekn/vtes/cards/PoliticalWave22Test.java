@@ -208,6 +208,8 @@ class PoliticalWave22Test {
         t11.resolveReferendumFor(t11.alice(), a11);
         assertThat(t11.bob().optionalBoolean("deployTheHandCounter", false)).isTrue();
         t11.advanceToNextUnlock(t11.bob());
+        t11.playAction(t11.bob(), "100525:unlock_damage", t11.bob(), c11,
+                CardTestHarness.Arg.of(Attributes.TARGET_MINION, bv11));
         assertThat(bv11.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
 
         // 12. Dogs of War (100569): puts in play & burns to cancel Blood Hunt on Brujah antitribu
@@ -479,6 +481,7 @@ class PoliticalWave22Test {
         t33.resolveReferendumFor(t33.alice(), a33);
         assertThat(c33.region()).isEqualTo(Region.IN_PLAY);
         t33.advanceToNextUnlock(t33.alice());
+        t33.playAction(t33.alice(), "101266:unlock_counter", t33.alice(), c33);
         assertThat(c33.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
 
         // 34. Overseer (101339): grants Magaji title to acting Laibon (cap > 4)
@@ -666,6 +669,7 @@ class PoliticalWave22Test {
         assertThat(t48.bob().optionalInteger("sabbatThreatCounters", 0)).isEqualTo(1);
         int bobP48 = t48.bob().pool();
         t48.advanceToNextUnlock(t48.bob());
+        t48.playAction(t48.bob(), "101668:unlock_burn", t48.bob(), c48);
         assertThat(t48.bob().pool()).isEqualTo(bobP48 - 1);
 
         // 49. Seraph (101723): attaches to Black Hand cap > 5 vampire, gains 2 blood, becomes Seraph

@@ -293,9 +293,11 @@ class RetainerWave25Test {
         camBlocker.attachView(swarm);
         int bloodBefore = camBlocker.optionalInteger(Attributes.BLOOD, 0);
         t.enterUnlockPhase(t.bob());
+        t.playAction(t.bob(), "101914:unlock", t.bob(), swarm);
         assertThat(camBlocker.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(bloodBefore - 1);
         assertThat(swarm.optionalInteger(Attributes.LIFE, 0)).isEqualTo(2);
         t.enterUnlockPhase(t.bob());
+        t.playAction(t.bob(), "101914:unlock", t.bob(), swarm);
         assertThat(swarm.optionalInteger(Attributes.LIFE, 0)).isEqualTo(1);
     }
 }

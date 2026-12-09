@@ -176,7 +176,7 @@ class P1CardsTest {
                 .passActionImpulse(t2.bob());
         assertThat(t2.currentCombat().availableManeuverGrants(a2.id())).isEmpty();
 
-        // 3. Unblocked Bum's Rush grants press, blocked Bum's Rush does NOT
+        // 3. Unblocked Bum's Rush grants maneuver, blocked Bum's Rush does NOT
         CardTestHarness t3 = createTable();
         CardView a3 = addVampire(t3, t3.alice(), 5, 5, Map.of(), "Nosferatu", Region.READY);
         CardView d3 = addVampire(t3, t3.bob(), 5, 5, Map.of(), "Ventrue", Region.READY);
@@ -185,7 +185,7 @@ class P1CardsTest {
         t3.playCardAction(t3.alice(), rush, 0, a3, Arg.of(Attributes.TARGET_MINION, d3))
                 .resolveCurrentActionUnblocked();
         assertThat(t3.currentCombat().attachedEffects())
-                .anyMatch(e -> "100266:press".equals(e.definitionId()));
+                .anyMatch(e -> "100266:maneuver".equals(e.definitionId()));
 
         CardTestHarness t4 = createTable();
         CardView a4 = addVampire(t4, t4.alice(), 5, 5, Map.of(), "Nosferatu", Region.READY);
@@ -200,7 +200,7 @@ class P1CardsTest {
                 .declareBlocked(t4.alice())
                 .passActionImpulse(t4.bob());
         assertThat(t4.currentCombat().attachedEffects())
-                .noneMatch(e -> "100266:press".equals(e.definitionId()));
+                .noneMatch(e -> "100266:maneuver".equals(e.definitionId()));
     }
 
     @Test

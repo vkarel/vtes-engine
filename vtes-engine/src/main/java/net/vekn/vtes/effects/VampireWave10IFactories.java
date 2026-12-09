@@ -154,8 +154,7 @@ public final class VampireWave10IFactories {
                     drawn.set(Attributes.INDEX, bottomIndex);
                     drawn.moveTo(Region.LIBRARY);
                     ctrl.reconcile();
-                    ctrl.drawCard();
-                    ctrl.reconcile();
+                    net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
                 }));
     }
 
@@ -547,12 +546,7 @@ public final class VampireWave10IFactories {
                                 return;
                             }
                             michael.set(MICHAEL_DRAWN_COMBAT, combat.id().toString());
-                            ctrl.drawCard();
-                            ctrl.reconcile();
-                            while (ctrl.hand().size() > ctrl.effectiveHandSize() && !ctrl.hand().isEmpty()) {
-                                ctrl.hand().getFirst().moveTo(Region.ASH_HEAP);
-                                ctrl.reconcile();
-                            }
+                            net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
                         })));
     }
 
@@ -768,8 +762,7 @@ public final class VampireWave10IFactories {
                     yseult.set(YSEULT_EXTRA_DRAW_READY, (String) null);
                     PlayerView ctrl = game.view().player(yseult.controllerId());
                     if (ctrl != null && !ctrl.library().isEmpty()) {
-                        ctrl.drawCard();
-                        ctrl.reconcile();
+                        net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
                     }
                 }));
     }

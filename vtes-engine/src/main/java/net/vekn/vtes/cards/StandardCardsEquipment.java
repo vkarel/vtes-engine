@@ -124,7 +124,8 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, EquipmentCardFactories.agateTalisman("100024"));
 
@@ -136,7 +137,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100048")
                 .name("Amulet of Temporal Perception")
@@ -227,7 +229,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, EquipmentCardFactories.blackGloves("100166"));
 
@@ -291,7 +294,8 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(readyWithPool(1)))
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("100243:aus_intercept")
                         .name("Bowl of Convergence [AUS]: Burn 1 Blood for +1 Intercept")
                         .use()
@@ -401,7 +405,8 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(readyWithPool(1)))
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("100374:bleed")
                         .name("Codex of the Edenic Groundskeepers: Bleed (1 Blood)")
                         .action(ActionDefinition.builder("100374:bleed")
@@ -426,7 +431,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, EquipmentActionWave14Factories.cooler("100422"));
 
@@ -437,7 +443,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
     }
 
     static void registerPart2(Map<String, Card> cards) {
@@ -526,7 +533,8 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100657")
                 .name("Erebus Mask")
@@ -679,7 +687,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, EquipmentCardFactories.fixedCloseWeapon(
                 "100811", "Gas-Powered Chainsaw", 1, 3, DamageType.NORMAL, true, true));
@@ -713,7 +722,8 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(readyWithPool(1)))
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("100903:draw")
                         .name("Heart of Nizchetus: Draw up to 3 Cards")
                         .use()
@@ -819,7 +829,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100989")
                 .name("Inscription")
@@ -857,7 +868,8 @@ final class StandardCardsEquipment {
                                 .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
                                         game, action, 0, 1, 0, null)))
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101020")
                 .name("Jar of Skin Eaters")
@@ -1237,7 +1249,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101289")
                 .name("Nkishi")
@@ -1365,7 +1378,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101643")
                 .name("Ritual Scalpel")
@@ -1631,7 +1645,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101856")
                 .name("Sport Bike")
@@ -1851,7 +1866,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("100448")
                 .name("The Crimson Sentinel")
@@ -1880,7 +1896,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101962")
                 .name("The Textbook Damnation")
@@ -1889,7 +1906,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101985")
                 .name("Tinglestripe")
@@ -1973,7 +1991,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, EquipmentActionWave14Factories.vialOfGarouBlood("102115"));
 
@@ -1984,7 +2003,8 @@ final class StandardCardsEquipment {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(isMinion())
-                        .usable(readyWithPool(1))));
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102170")
                 .name("Weirding Stone")

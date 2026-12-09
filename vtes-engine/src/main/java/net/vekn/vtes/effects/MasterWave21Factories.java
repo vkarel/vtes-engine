@@ -287,15 +287,30 @@ public final class MasterWave21Factories {
     public static CardBuilder cultivatedBloodShortage(String id) {
         return masterCard(id, "Cultivated Blood Shortage", null, 0, false, false, false, false)
                 .gameAction(putInPlayMasterAction(0, null))
-                .trigger(TriggerDefinitionBuilder.create(id + ":ventrue_tax")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> {
-                            View src = trigger.source(game).orElse(null);
-                            if (src == null || !src.isInPlay() || src.isContested()) {
-                                return;
-                            }
-                            UUID activeId = game.view().activePlayerId();
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
+                        .name("Cultivated Blood Shortage: Ventrue Burn 1 Blood or Lock")
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                net.vekn.vtes.cards.CardRequirements.inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock_burn")
+                                && subject instanceof PlayerView active
+                                && !active.isOusted()
+                                && game.views().anyMatch(v -> v.isInPlay() && !v.isContested()
+                                        && active.id().equals(v.controllerId())
+                                        && isReady().test(game, v)
+                                        && hasClan("Ventrue").test(game, v)))
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            src.markUsedThisTurn(id + ":unlock_burn");
+                            UUID activeId = av.controllerId();
                             game.views()
                                     .filter(v -> v.isInPlay() && !v.isContested()
                                             && activeId.equals(v.controllerId())
@@ -309,7 +324,8 @@ public final class MasterWave21Factories {
                                             v.set(Attributes.LOCKED, true);
                                         }
                                     });
-                        }))
+                            game.reconcile();
+                        })))
                 .providedGameAction(burnMasterAsAction(id, "Cultivated Blood Shortage", 1, true));
     }
 
@@ -1310,7 +1326,7 @@ public final class MasterWave21Factories {
                                 .onAttach((game, action, eff) -> {
                                     PlayerView ctrl = game.view().player(action.actingPlayerId());
                                     if (!ctrl.library().isEmpty()) {
-                                        ctrl.drawCard();
+                                        net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
                                     }
                                 }))
                         .assignable(isMinion())

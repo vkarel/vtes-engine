@@ -793,10 +793,8 @@ final class StandardCardsCombatPart1 {
                                 .pressGrant(PressGrant.builder("press")
                                         .direction(PressDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(s -> game.view().player(s.controllerId())
-                                                .addDelayedCombatReplacement())))
+                                        .build()))
+                        .delayReplacementAfterCombat()
                         .assignable(isMinion())
                         .usable(StandardGameActions.handProviderUsable())));
 
@@ -1472,6 +1470,7 @@ final class StandardCardsCombatPart1 {
                                 .strikeDefinition(StrikeDefinition.builder("100567:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
+                        .delayReplacementAfterCombat()
                         .assignable(isMinion())));
 
         StandardCardsCombat.add(cards, CombatWave9Factories.donnybrook("100576"));
@@ -1608,10 +1607,8 @@ final class StandardCardsCombatPart1 {
                                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(s -> game.view().player(s.controllerId())
-                                                .addDelayedCombatReplacement())))
+                                        .build()))
+                        .delayReplacementAfterCombat()
                         .assignable(isMinion())
                         .usable(StandardGameActions.handProviderUsable())));
 
@@ -2320,7 +2317,8 @@ final class StandardCardsCombatPart1 {
                 .name("Lucky Blow")
                 .type("Combat")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(StandardCardsCombat.handOrMeleeWeaponBonusStrike("101131:strike", 1, true))
+                        .combat(StandardCardsCombat.handOrMeleeWeaponBonusStrike("101131:strike", 1))
+                        .delayReplacementAfterCombat()
                         .argument(StandardCardsCombat.optionalMeleeWeaponArgument())
                         .assignable(isMinion())
                         .usable(inCombatRange(CombatRange.CLOSE))

@@ -398,8 +398,9 @@ public final class VampireWave9CFactories {
                         for (CardView card : toDiscard) {
                             ctrl.discardCard(card);
                         }
-                        for (int i = 0; i < toDiscard.size(); i++) {
-                            ctrl.drawCard();
+                        int draws = Math.min(toDiscard.size(), ctrl.library().size());
+                        if (draws > 0) {
+                            net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), draws);
                         }
                     }
                 }));

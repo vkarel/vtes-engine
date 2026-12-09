@@ -136,8 +136,10 @@ public final class CombatUtilityFactories {
      */
     public static CardBuilder apparition(String id) {
         return combatCard(id, "Apparition", "chi", 1)
-                .gameAction(discOption(perRoundPreventEffect(id + ":inf", 1, false, true), "chi", false, 1, null))
-                .gameAction(discOption(perRoundPreventEffect(id + ":sup", 2, false, true), "chi", true, 1, null));
+                .gameAction(discOption(perRoundPreventEffect(id + ":inf", 1, false), "chi", false, 1, null)
+                        .delayReplacementAfterCombat())
+                .gameAction(discOption(perRoundPreventEffect(id + ":sup", 2, false), "chi", true, 1, null)
+                        .delayReplacementAfterCombat());
     }
 
     /**
@@ -174,11 +176,11 @@ public final class CombatUtilityFactories {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder skinOfTheAdder(String id) {
-        CombatEffectDefinition.Builder inf = perRoundPreventEffect(id + ":inf", 1, false, false)
+        CombatEffectDefinition.Builder inf = perRoundPreventEffect(id + ":inf", 1, false)
                 .usableSteps(CombatStep.BEFORE_RANGE)
                 .onAttach((game, combat, e) -> e.subject()
                         .ifPresent(s -> combat.markCombatUsedAction(s.id() + ":" + id)));
-        CombatEffectDefinition.Builder sup = perRoundPreventEffect(id + ":sup", 1, false, false)
+        CombatEffectDefinition.Builder sup = perRoundPreventEffect(id + ":sup", 1, false)
                 .usableSteps(CombatStep.BEFORE_RANGE)
                 .delta(Attributes.HAND_STRIKE_DAMAGE_BONUS, 1, "Skin of the Adder: +1 hand strike damage")
                 .onAttach((game, combat, e) -> e.subject()
@@ -200,10 +202,10 @@ public final class CombatUtilityFactories {
                 .duration(CombatEffectDuration.COMBAT)
                 .usableSteps(CombatStep.BEFORE_RANGE)
                 .delta(Attributes.STRENGTH, 1, "Typhonic Beast: +1 strength");
-        CombatEffectDefinition.Builder dualInf = perRoundPreventEffect(id + ":inf", 1, false, false)
+        CombatEffectDefinition.Builder dualInf = perRoundPreventEffect(id + ":inf", 1, false)
                 .usableSteps(CombatStep.BEFORE_RANGE)
                 .delta(Attributes.STRENGTH, 1, "Typhonic Beast: +1 strength");
-        CombatEffectDefinition.Builder dualSup = perRoundPreventEffect(id + ":sup", 1, false, false)
+        CombatEffectDefinition.Builder dualSup = perRoundPreventEffect(id + ":sup", 1, false)
                 .usableSteps(CombatStep.BEFORE_RANGE)
                 .delta(Attributes.STRENGTH, 1, "Typhonic Beast: +1 strength")
                 .pressGrant(PressGrant.builder("press")
@@ -636,7 +638,7 @@ public final class CombatUtilityFactories {
     }
 
     private static CombatEffectDefinition.Builder perRoundPreventEffect(
-            String id, int amount, boolean strikeOnly, boolean delayReplacementAfterCombat) {
+            String id, int amount, boolean strikeOnly) {
         DamagePreventionSpec.Builder spec = DamagePreventionSpec.builder("prevent")
                 .amount(amount)
                 .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
@@ -646,15 +648,10 @@ public final class CombatUtilityFactories {
         } else {
             spec.allowedSources(DamageSourceKind.MINION, DamageSourceKind.RETAINER, DamageSourceKind.CARD);
         }
-        CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(id)
+        return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.COMBAT)
                 .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES, CombatStep.DAMAGE_RESOLUTION)
                 .preventionSpec(spec.build());
-        if (delayReplacementAfterCombat) {
-            b.onAttach((game, combat, e) -> e.subject()
-                    .ifPresent(s -> game.view().player(s.controllerId()).addDelayedCombatReplacement()));
-        }
-        return b;
     }
 
     private static CombatEffectDefinition.Builder frenzyShieldEffect(String id, int preventAmount) {

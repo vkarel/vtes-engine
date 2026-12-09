@@ -1530,23 +1530,39 @@ public final class ActionWave16Factories {
         return actionCard(id, "The Haunting", "dem", null, 0, false, false)
                 .gameAction(theHauntingAction(targetMinion, 0, vampireWith("dem")))
                 .gameAction(theHauntingAction(targetMinion, 1, vampireWithSuperior("dem")))
-                .trigger(TriggerDefinitionBuilder.create()
-                        .id(id + ":unlock_burn")
-                        .name("The Haunting: Burn 1 Blood/Life at Unlock")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay() && !src.isContested())
-                                .flatMap(View::attachedToId)
-                                .flatMap(hid -> findView(game, hid))
-                                .filter(host -> Objects.equals(context.subjectId(), host.controllerId()))
-                                .ifPresent(host -> {
-                                    if (isAlly().test(game, host)) {
-                                        inflictDamage(game, host, 1);
-                                    } else {
-                                        burnUpToBlood(host, 1);
-                                    }
-                                })))
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
+                        .name("The Haunting: Burn 1 Blood or Life")
+                        .use()
+                        .mandatory()
+                        .assignable(net.vekn.vtes.cards.CardRequirements.isPlayer())
+                        .usable(allOf(
+                                net.vekn.vtes.cards.CardRequirements.isPlayer(),
+                                net.vekn.vtes.cards.CardRequirements.inPhase(Phase.UNLOCK),
+                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
+                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.isUsedThisTurn(id + ":unlock_burn")
+                                && subject != null
+                                && provider.attachedToId()
+                                        .flatMap(hid -> findView(game, hid))
+                                        .filter(host -> Objects.equals(subject.id(), host.controllerId()))
+                                        .isPresent())
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            src.markUsedThisTurn(id + ":unlock_burn");
+                            src.attachedToId()
+                                    .flatMap(hid -> findView(game, hid))
+                                    .ifPresent(host -> {
+                                        if (isAlly().test(game, host)) {
+                                            inflictDamage(game, host, 1);
+                                        } else {
+                                            burnUpToBlood(host, 1);
+                                        }
+                                    });
+                            game.reconcile();
+                        })))
                 .providedGameAction(MinionActionResolvers.burnInPlayCardAction(id));
     }
 
