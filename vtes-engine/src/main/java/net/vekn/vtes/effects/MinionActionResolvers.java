@@ -175,6 +175,7 @@ public final class MinionActionResolvers {
                                     }
                                 })))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose an uncontested card in play to burn")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.IN_PLAY)
                         .candidates(actionView -> actionView.game().views()
@@ -228,6 +229,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument stealLocationTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .description("Choose an in-play location to steal")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
                 .candidates(actionView -> {
@@ -250,6 +252,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument stealAllyTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose a ready ally to steal")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -273,6 +276,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument stealRetainerTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .description("Choose an in-play retainer to steal")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
                 .candidates(actionView -> {
@@ -294,6 +298,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument otherVampireInPlayTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose another vampire in play")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY, Region.TORPOR)
                 .candidates(actionView -> {
@@ -320,6 +325,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument otherMethuselahTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                .description("Choose another Methuselah")
                 .entityTypes(EntityType.PLAYER)
                 .candidates(actionView -> {
                     UUID ctrlId = actionView.controllerId();
@@ -339,6 +345,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument preyMinionWithBloodOrLifeTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose a ready minion controlled by your prey")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -364,6 +371,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument attachToAnyMinionTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose a minion in play")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY, Region.TORPOR)
                 .candidates(actionView -> {
@@ -384,6 +392,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument allyInAnyAshHeapTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .description("Choose an ally card in any ash heap")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.ASH_HEAP)
                 .candidates(actionView -> {
@@ -404,6 +413,7 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument putrescentBeneficiaryTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose the acting vampire or a ready Zombie ally you control")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -1054,6 +1064,7 @@ public final class MinionActionResolvers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready unlocked minion you control to lock")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> {
@@ -1310,6 +1321,7 @@ public final class MinionActionResolvers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose an uncontrolled Salubri vampire to add 2 blood")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.UNCONTROLLED)
                         .candidates(actionView -> {
@@ -1719,6 +1731,7 @@ public final class MinionActionResolvers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready minion to receive a corruption counter")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> {
@@ -1789,6 +1802,7 @@ public final class MinionActionResolvers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready unlocked minion to lock")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> {
@@ -1908,6 +1922,7 @@ public final class MinionActionResolvers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose an eligible ally controlled by your prey to burn (optional)")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .selections(0, 1)
@@ -2047,6 +2062,7 @@ public final class MinionActionResolvers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a card from your hand to discard")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.HAND)
                         .candidates(actionView -> {
@@ -2165,6 +2181,7 @@ public final class MinionActionResolvers {
                 .usable((game, subject) -> false)
                 .argument(
                         OptionChoiceArgument.builder(Attributes.ENTHRALL_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                .description("Choose whether to burn 1 blood to draw a crypt card")
                                 .options(actionView -> List.of(
                                         new ArgumentPromptSpec.OptionItem("YES", "Burn 1 blood to draw 1 crypt card"),
                                         new ArgumentPromptSpec.OptionItem("NO", "Decline")))
@@ -2429,6 +2446,7 @@ public final class MinionActionResolvers {
                 .assignable(isVampire())
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose top library cards in desired order (optional)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
                         .selections(0, 5)
@@ -2501,6 +2519,7 @@ public final class MinionActionResolvers {
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
                         Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to look at hand and discard a random card")
                         .options(av -> List.of(
                                 new ArgumentPromptSpec.OptionItem(
                                         "DISCARD", "Look at hand and discard 1 card at random"),

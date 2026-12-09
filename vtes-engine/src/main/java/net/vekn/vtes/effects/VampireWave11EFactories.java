@@ -123,6 +123,7 @@ public final class VampireWave11EFactories {
                             targetPlayer.reconcile();
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                        .description("Choose your predator or prey")
                         .entityTypes(EntityType.PLAYER)
                         .candidates(av -> {
                             View imogen = av.subject().orElse(null);
@@ -133,6 +134,7 @@ public final class VampireWave11EFactories {
                         })
                         .build())
                 .argument(EntityChoiceArgument.builder(IMOGEN_ASH_CARD)
+                        .description("Choose a library card from that Methuselah's ash heap to return to their hand")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.ASH_HEAP)
                         .candidates(av -> {
@@ -486,6 +488,7 @@ public final class VampireWave11EFactories {
                 .use()
                 .assignable(isPlayer())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a Chicago Circle Blood Brother to move 1 blood from")
                         .entityTypes(EntityType.MINION)
                         .regions(Region.READY)
                         .candidates(av -> {
@@ -500,6 +503,7 @@ public final class VampireWave11EFactories {
                         })
                         .build())
                 .argument(EntityChoiceArgument.builder(JERRY_RECIPIENT_MINION)
+                        .description("Choose a Chicago Circle Blood Brother to receive 1 blood")
                         .entityTypes(EntityType.MINION)
                         .regions(Region.READY)
                         .candidates(av -> {

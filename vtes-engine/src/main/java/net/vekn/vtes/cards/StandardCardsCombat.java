@@ -236,6 +236,7 @@ final class StandardCardsCombat {
 
     static EntityChoiceArgument contrabandEquipmentArgument(boolean superior) {
         return EntityChoiceArgument.builder(Attributes.EQUIPMENT_CARD)
+                .description("Choose an equipment card from your hand")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.subject()
                         .map(subject -> actionView.game().view().player(subject.controllerId()).hand().stream()
@@ -522,6 +523,7 @@ final class StandardCardsCombat {
 
     static EntityChoiceArgument optionalMeleeWeaponArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .description("Choose a melee weapon to strike with (optional)")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
                 .selections(0, 1)
@@ -653,6 +655,7 @@ final class StandardCardsCombat {
 
     static EntityChoiceArgument opposingWeaponArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .description("Choose a weapon on the opposing minion")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
                 .candidates(av -> av.subject()
@@ -758,6 +761,7 @@ final class StandardCardsCombat {
 
     static EntityChoiceArgument opposingEquipmentArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .description("Choose an equipment card on the opposing minion")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
                 .candidates(av -> av.subject()

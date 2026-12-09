@@ -357,6 +357,7 @@ public final class VampireWave12CFactories {
                             shuffleLibrary(ctrl);
                         }))
                 .argument(EntityChoiceArgument.builder(POCHTLI_CARD_1)
+                        .description("Choose a library card from your ash heap to shuffle into your library")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.ASH_HEAP)
                         .candidates(av -> av.subject()
@@ -364,6 +365,7 @@ public final class VampireWave12CFactories {
                                 .orElse(List.of()))
                         .build())
                 .argument(EntityChoiceArgument.builder(POCHTLI_CARD_2)
+                        .description("Choose a second library card from your ash heap to shuffle into your library (optional)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.ASH_HEAP)
                         .selections(0, 1)
@@ -585,6 +587,7 @@ public final class VampireWave12CFactories {
                 .name("Ur-Shulgi: Search Library for Tajdid")
                 .use()
                 .argument(EntityChoiceArgument.builder(SEARCH_LIBRARY_CARD)
+                        .description("Choose a Tajdid card from your library")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
                         .candidates(av -> av.provider()
@@ -783,6 +786,7 @@ public final class VampireWave12CFactories {
                             }
                         }))
                 .argument(EntityChoiceArgument.builder(SEARCH_LIBRARY_CARD)
+                        .description("Choose a matching card from your library")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
                         .candidates(av -> av.subject()

@@ -23,6 +23,7 @@ import net.vekn.vtes.views.GameActionView;
 public final class EntityChoiceArgument implements GameActionArgument {
 
     private final String name;
+    private final String description;
     private final List<EntityType> entityTypes;
     private final List<Region> regions;
     private final Function<GameActionView, List<UUID>> candidatesSupplier;
@@ -35,6 +36,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
 
     private EntityChoiceArgument(Builder builder) {
         this.name = Objects.requireNonNull(builder.name, "Argument name is null");
+        this.description = builder.description;
         Objects.requireNonNull(builder.entityTypes, "entityTypes is null");
         this.entityTypes = List.copyOf(builder.entityTypes);
         if (this.entityTypes.isEmpty()) {
@@ -66,6 +68,129 @@ public final class EntityChoiceArgument implements GameActionArgument {
     @Override
     public String name() {
         return name;
+    }
+
+    @Override
+    public String description() {
+        if (description != null && !description.isBlank()) {
+            return description;
+        }
+        return deriveDefaultDescription();
+    }
+
+    private String deriveDefaultDescription() {
+        Set<Region> regionSet = regions != null ? Set.copyOf(regions) : Set.of();
+        String singular;
+        String plural;
+        if (entityTypes.equals(List.of(EntityType.PLAYER))) {
+            singular = "Methuselah";
+            plural = "Methuselahs";
+        } else if (entityTypes.contains(EntityType.MINION) && !entityTypes.contains(EntityType.PLAYER)) {
+            if (regionSet.equals(Set.of(Region.TORPOR))) {
+                singular = "minion in torpor";
+                plural = "minions in torpor";
+            } else if (regionSet.equals(Set.of(Region.UNCONTROLLED))) {
+                singular = "uncontrolled vampire";
+                plural = "uncontrolled vampires";
+            } else if (regionSet.equals(Set.of(Region.READY))) {
+                singular = "ready minion";
+                plural = "ready minions";
+            } else if (regionSet.equals(Set.of(Region.READY, Region.TORPOR))) {
+                singular = "minion in play";
+                plural = "minions in play";
+            } else if (regionSet.equals(Set.of(Region.READY, Region.IN_PLAY))
+                    || regionSet.equals(Set.of(Region.READY, Region.TORPOR, Region.IN_PLAY))) {
+                singular = "minion or permanent in play";
+                plural = "minions or permanents in play";
+            } else {
+                singular = "target minion";
+                plural = "target minions";
+            }
+            if (net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(name)) {
+                singular = "second " + singular;
+            }
+        } else if (entityTypes.equals(List.of(EntityType.CARD))) {
+            if (regionSet.equals(Set.of(Region.HAND))) {
+                singular = "card from your hand";
+                plural = "cards from your hand";
+            } else if (regionSet.equals(Set.of(Region.ASH_HEAP))) {
+                singular = "card from ash heap";
+                plural = "cards from ash heap";
+            } else if (regionSet.equals(Set.of(Region.LIBRARY))) {
+                singular = "card from your library";
+                plural = "cards from your library";
+            } else if (regionSet.equals(Set.of(Region.UNCONTROLLED))) {
+                singular = "uncontrolled vampire";
+                plural = "uncontrolled vampires";
+            } else if (regionSet.equals(Set.of(Region.CRYPT))) {
+                singular = "crypt card";
+                plural = "crypt cards";
+            } else if (regionSet.equals(Set.of(Region.IN_PLAY))) {
+                singular = "card in play";
+                plural = "cards in play";
+            } else if (regionSet.equals(Set.of(Region.READY))) {
+                singular = "ready card";
+                plural = "ready cards";
+            } else if (regionSet.equals(Set.of(Region.READY, Region.IN_PLAY))) {
+                singular = "permanent in play";
+                plural = "permanents in play";
+            } else if (regionSet.equals(Set.of(Region.HAND, Region.LIBRARY, Region.ASH_HEAP))) {
+                singular = "card from hand, library, or ash heap";
+                plural = "cards from hand, library, or ash heap";
+            } else if (regionSet.equals(Set.of(Region.LIBRARY, Region.ASH_HEAP))) {
+                singular = "card from library or ash heap";
+                plural = "cards from library or ash heap";
+            } else if (regionSet.equals(Set.of(Region.HAND, Region.ASH_HEAP))) {
+                singular = "card from hand or ash heap";
+                plural = "cards from hand or ash heap";
+            } else if (regionSet.equals(Set.of(Region.HAND, Region.LIBRARY))) {
+                singular = "card from hand or library";
+                plural = "cards from hand or library";
+            } else if (regionSet.equals(Set.of(Region.CRYPT, Region.ASH_HEAP))) {
+                singular = "vampire from crypt or ash heap";
+                plural = "vampires from crypt or ash heap";
+            } else {
+                singular = "target card";
+                plural = "target cards";
+            }
+            if (net.vekn.vtes.views.Attributes.TARGET_CARD_2.equals(name)) {
+                singular = "second " + singular;
+            }
+        } else if (entityTypes.contains(EntityType.PLAYER) && entityTypes.contains(EntityType.MINION)) {
+            singular = "Methuselah or minion";
+            plural = "Methuselahs or minions";
+        } else {
+            singular = "target";
+            plural = "targets";
+        }
+        return formatChoicePrompt(singular, plural);
+    }
+
+    private String formatChoicePrompt(String singular, String plural) {
+        if (maxSelectionsSupplier != null || minSelectionsSupplier != null) {
+            return minSelections == 0 ? "Choose 0 or more " + plural : "Choose " + plural;
+        }
+        if (minSelections == 1 && maxSelections == 1) {
+            return "Choose " + withIndefiniteArticle(singular);
+        }
+        if (minSelections == 0 && maxSelections == 1) {
+            return "Choose " + withIndefiniteArticle(singular) + " (optional)";
+        }
+        if (minSelections == maxSelections && minSelections > 1) {
+            return "Choose " + minSelections + " " + plural;
+        }
+        if (minSelections == 0 && maxSelections > 1) {
+            return "Choose up to " + maxSelections + " " + plural;
+        }
+        return "Choose " + minSelections + " to " + maxSelections + " " + plural;
+    }
+
+    private static String withIndefiniteArticle(String phrase) {
+        if (phrase == null || phrase.isEmpty()) {
+            return "a target";
+        }
+        char first = Character.toLowerCase(phrase.charAt(0));
+        return ("aeiou".indexOf(first) >= 0 ? "an " : "a ") + phrase;
     }
 
     @Override
@@ -171,6 +296,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
      */
     public static final class Builder {
         private final String name;
+        private String description;
         private List<EntityType> entityTypes = List.of();
         private List<Region> regions;
         private Function<GameActionView, List<UUID>> candidatesSupplier;
@@ -183,6 +309,17 @@ public final class EntityChoiceArgument implements GameActionArgument {
 
         private Builder(String name) {
             this.name = Objects.requireNonNull(name, "Argument name is null");
+        }
+
+        /**
+         * Sets an explicit human-readable prompt description shown to the player when choosing.
+         *
+         * @param description human-readable prompt description
+         * @return this builder
+         */
+        public Builder description(String description) {
+            this.description = description;
+            return this;
         }
 
         /**

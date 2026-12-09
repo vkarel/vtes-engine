@@ -305,6 +305,7 @@ public final class VampireWave11BFactories {
                 .use()
                 .allowOutOfTurn()
                 .argument(OptionChoiceArgument.builder(Attributes.COMBAT_RANGE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose combat range (Close or Long)")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem(CombatRange.CLOSE.name(), "Close"),
                                 new ArgumentPromptSpec.OptionItem(CombatRange.LONG.name(), "Long")))
@@ -424,6 +425,7 @@ public final class VampireWave11BFactories {
                             ctrl.reconcile();
                         })))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a card from your hand to discard")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.HAND)
                         .candidates(av -> {
@@ -432,6 +434,7 @@ public final class VampireWave11BFactories {
                         })
                         .build())
                 .argument(EntityChoiceArgument.builder(CARLOTTA_ASH_CARD)
+                        .description("Choose a library card from your ash heap to return to hand")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.ASH_HEAP)
                         .candidates(av -> findLibraryCardsInAshHeap(av.game(), av.controllerId()))

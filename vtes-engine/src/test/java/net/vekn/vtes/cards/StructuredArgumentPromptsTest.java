@@ -326,4 +326,79 @@ class StructuredArgumentPromptsTest {
                 .as("All GameActionDefinitions and ReferendumDefinitions must use typed structured arguments")
                 .isEmpty();
     }
+
+    @Test
+    void allRegisteredArgumentsHaveHumanReadablePromptDescriptions() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        List<String> violations = new java.util.ArrayList<>();
+        java.util.regex.Pattern camelCaseToken = java.util.regex.Pattern.compile("\\b[a-z]+[A-Z][A-Za-z]*\\b");
+        List<String> allowedPrefixes = List.of("Choose ", "Allocate ", "Select ", "Pick ", "Discard ", "Burn ", "Move ");
+
+        java.util.function.BiConsumer<String, GameActionArgument> checkArg = (ownerId, arg) -> {
+            String desc = arg.description();
+            if (desc == null || desc.isBlank()) {
+                violations.add(ownerId + " arg '" + arg.name() + "' has blank description");
+                return;
+            }
+            boolean validPrefix = allowedPrefixes.stream().anyMatch(desc::startsWith);
+            if (!validPrefix) {
+                violations.add(ownerId + " arg '" + arg.name() + "' does not start with imperative verb: '" + desc + "'");
+            }
+            if (desc.contains("_") || camelCaseToken.matcher(desc).find()) {
+                violations.add(ownerId + " arg '" + arg.name() + "' leaks raw identifier token: '" + desc + "'");
+            }
+        };
+
+        var repo = (net.vekn.vtes.effects.GameActionDefinitionsRepository) t.game().gameActionDefinitions();
+        for (GameActionDefinition def : repo.all()) {
+            if (StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(def.id())) {
+                continue;
+            }
+            for (GameActionArgument arg : def.arguments()) {
+                checkArg.accept("GameAction " + def.id(), arg);
+            }
+        }
+        for (ReferendumDefinition refDef : t.cards().referendumDefinitions()) {
+            for (GameActionArgument term : refDef.terms()) {
+                checkArg.accept("Referendum " + refDef.id(), term);
+            }
+        }
+
+        assertThat(violations)
+                .as("All registered GameActionArguments must have clean, human-readable prompt descriptions")
+                .isEmpty();
+
+        // Representative spot checks for semantic specificity
+        GameActionDefinition misere = t.game().gameActionDefinitions().byId("101147");
+        assertThat(misere.arguments()).extracting(GameActionArgument::description)
+                .containsExactly(
+                        "Choose Disciplines to use",
+                        "Choose a locked ready minion controlled by another Methuselah");
+
+        GameActionDefinition magicOfTheSmith = t.game().gameActionDefinitions().byId("101143");
+        assertThat(magicOfTheSmith.arguments()).extracting(GameActionArgument::description)
+                .containsExactly("Choose an equipment card from your library");
+
+        GameActionDefinition dawnDecision = t.game().gameActionDefinitions().byId("100501:decision");
+        assertThat(dawnDecision.arguments()).extracting(GameActionArgument::description)
+                .containsExactly("Choose whether to cancel the block attempt or continue");
+
+        GameActionDefinition pochtli = t.game().gameActionDefinitions().byId("201127:ash_to_library");
+        assertThat(pochtli.arguments()).extracting(GameActionArgument::description)
+                .containsExactly(
+                        "Choose a library card from your ash heap to shuffle into your library",
+                        "Choose a second library card from your ash heap to shuffle into your library (optional)");
+
+        GameActionDefinition lazar = t.game().gameActionDefinitions().byId("200819:move_uncontrolled_blood");
+        assertThat(lazar.arguments()).extracting(GameActionArgument::description)
+                .containsExactly(
+                        "Choose your prey",
+                        "Choose an uncontrolled vampire controlled by your prey to take 1 blood from",
+                        "Choose an uncontrolled vampire you control to receive 1 blood");
+
+        ReferendumDefinition consanguineousBoon = t.game().referendumDefinitions().byId("100410");
+        assertThat(consanguineousBoon.terms())
+                .extracting(GameActionArgument::description)
+                .containsExactly("Choose a Clan");
+    }
 }

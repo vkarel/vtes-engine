@@ -24,6 +24,7 @@ import net.vekn.vtes.views.GameActionView;
 public final class OptionChoiceArgument implements GameActionArgument {
 
     private final String name;
+    private final String description;
     private final ArgumentPromptSpec.OptionDomain domain;
     private final Function<GameActionView, List<ArgumentPromptSpec.OptionItem>> optionsSupplier;
     private final int minSelections;
@@ -33,6 +34,7 @@ public final class OptionChoiceArgument implements GameActionArgument {
 
     private OptionChoiceArgument(Builder builder) {
         this.name = Objects.requireNonNull(builder.name, "Argument name is null");
+        this.description = builder.description;
         this.domain = Objects.requireNonNull(builder.domain, "domain is null");
         this.optionsSupplier = Objects.requireNonNull(builder.optionsSupplier, "optionsSupplier is null");
         if (builder.minSelections < 0 || builder.maxSelections < builder.minSelections) {
@@ -142,6 +144,25 @@ public final class OptionChoiceArgument implements GameActionArgument {
     @Override
     public String name() {
         return name;
+    }
+
+    @Override
+    public String description() {
+        if (description != null && !description.isBlank()) {
+            return description;
+        }
+        return switch (domain) {
+            case DISCIPLINE -> maxSelections > 1 ? "Choose Disciplines to use" : "Choose a Discipline";
+            case CLAN -> maxSelections > 1 ? "Choose Clans" : "Choose a Clan";
+            case SECT -> maxSelections > 1 ? "Choose Sects" : "Choose a Sect";
+            case CARD_TYPE -> maxSelections > 1 ? "Choose card types" : "Choose a card type";
+            case CUSTOM -> switch (name) {
+                case "voteSide" -> "Choose vote side (For / Against)";
+                case "combatRange" -> "Choose combat range";
+                case "chosenPath" -> "Choose Sabbat Path";
+                default -> maxSelections > 1 ? "Choose options" : "Choose an option";
+            };
+        };
     }
 
     /**
@@ -275,6 +296,7 @@ public final class OptionChoiceArgument implements GameActionArgument {
      */
     public static final class Builder {
         private final String name;
+        private String description;
         private final ArgumentPromptSpec.OptionDomain domain;
         private Function<GameActionView, List<ArgumentPromptSpec.OptionItem>> optionsSupplier = av -> List.of();
         private int minSelections = 1;
@@ -285,6 +307,17 @@ public final class OptionChoiceArgument implements GameActionArgument {
         private Builder(String name, ArgumentPromptSpec.OptionDomain domain) {
             this.name = Objects.requireNonNull(name, "Argument name is null");
             this.domain = Objects.requireNonNull(domain, "domain is null");
+        }
+
+        /**
+         * Sets an explicit human-readable prompt description shown to the player when choosing.
+         *
+         * @param description human-readable prompt description
+         * @return this builder
+         */
+        public Builder description(String description) {
+            this.description = description;
+            return this;
         }
 
         /**

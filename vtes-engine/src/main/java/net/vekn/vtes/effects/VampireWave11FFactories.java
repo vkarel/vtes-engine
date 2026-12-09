@@ -126,6 +126,7 @@ public final class VampireWave11FFactories {
                             game.reconcile();
                         }))
                 .argument(EntityChoiceArgument.builder(AUGUSTUS_TARGET_VAMPIRE)
+                        .description("Choose a burned vampire from ash heap to return to play")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.ASH_HEAP)
                         .candidates(av -> av.subject()

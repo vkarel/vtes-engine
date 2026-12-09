@@ -63,6 +63,7 @@ final class StandardCardsActions {
 
         static net.vekn.vtes.effects.EntityChoiceArgument magicOfTheSmithTargetArgument() {
                 return net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .description("Choose an equipment card from your library")
                                 .entityTypes(net.vekn.vtes.enums.EntityType.CARD)
                                 .regions(net.vekn.vtes.enums.Region.LIBRARY)
                                 .candidates(actionView -> {
@@ -195,7 +196,8 @@ final class StandardCardsActions {
                                                                                 && !subject.controllerId()
                                                                                                 .equals(v.controllerId()))))
                                 .argument(StandardGameActions.otherControllerMinionTargetArgument(
-                                                allOf(isReady(), isLocked())));
+                                                allOf(isReady(), isLocked()))
+                                                .withDescription("Choose a locked ready minion controlled by another Methuselah"));
         }
 
         static List<UUID> controlledNonCamarillaVampireIds(net.vekn.vtes.Game game, UUID controllerId) {

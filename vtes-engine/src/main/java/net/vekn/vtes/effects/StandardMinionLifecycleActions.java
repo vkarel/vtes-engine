@@ -131,6 +131,7 @@ public final class StandardMinionLifecycleActions {
 
     static GameActionArgument diablerieTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a vampire in torpor to diablerize")
                 .entityTypes(EntityType.MINION)
                 .regions(Region.TORPOR)
                 .candidates(actionView -> {
@@ -214,6 +215,7 @@ public final class StandardMinionLifecycleActions {
                                 .filter(raw -> !raw.isBlank())
                                 .isPresent())
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose draw replacement effect")
                         .options(av -> {
                             if (!(av.controller() instanceof PlayerView player)) {
                                 return List.of();
@@ -375,6 +377,7 @@ public final class StandardMinionLifecycleActions {
      */
     public static GameActionArgument handCardArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a card from your hand")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.HAND)
                 .candidates(actionView -> {
@@ -400,6 +403,7 @@ public final class StandardMinionLifecycleActions {
                 .name("Influence To")
                 .use()
                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .description("Choose number of transfers to move to this vampire")
                         .min(1)
                         .max(actionView -> {
                             PlayerView player = actionView.controller().as(PlayerView.class);
@@ -438,6 +442,7 @@ public final class StandardMinionLifecycleActions {
                 .name("Influence From")
                 .use()
                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .description("Choose amount of blood to move back to your pool")
                         .min(1)
                         .max(actionView -> {
                             PlayerView player = actionView.controller().as(PlayerView.class);
@@ -1289,6 +1294,7 @@ public final class StandardMinionLifecycleActions {
      */
     public static EntityChoiceArgument controlledUnlockedUnmergedVampireArgument(String argName) {
         return EntityChoiceArgument.builder(argName)
+                .description("Choose an unlocked unmerged vampire you control")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .candidates(actionView -> {
                     Game game = actionView.game();

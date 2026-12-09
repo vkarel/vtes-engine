@@ -20,6 +20,7 @@ import net.vekn.vtes.views.GameActionView;
 public final class NumberRangeArgument implements GameActionArgument {
 
     private final String name;
+    private final String description;
     private final ToIntFunction<GameActionView> minSupplier;
     private final ToIntFunction<GameActionView> maxSupplier;
     private final int step;
@@ -32,6 +33,7 @@ public final class NumberRangeArgument implements GameActionArgument {
 
     private NumberRangeArgument(Builder builder) {
         this.name = Objects.requireNonNull(builder.name, "Argument name is null");
+        this.description = builder.description;
         this.minSupplier = Objects.requireNonNull(builder.minSupplier, "minSupplier is null");
         this.maxSupplier = Objects.requireNonNull(builder.maxSupplier, "maxSupplier is null");
         if (builder.step <= 0) {
@@ -59,6 +61,28 @@ public final class NumberRangeArgument implements GameActionArgument {
     @Override
     public String name() {
         return name;
+    }
+
+    @Override
+    public String description() {
+        if (description != null && !description.isBlank()) {
+            return description;
+        }
+        if (unit != null && !unit.isBlank()) {
+            return switch (unit.trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "blood" -> "Choose amount of blood";
+                case "pool" -> "Choose amount of pool";
+                case "cards" -> "Choose number of cards";
+                case "retainers" -> "Choose number of retainers";
+                case "vampires" -> "Choose number of vampires";
+                case "counters" -> "Choose number of counters";
+                case "life" -> "Choose amount of life";
+                case "damage" -> "Choose amount of damage";
+                case "votes" -> "Choose number of votes";
+                default -> "Choose amount (" + unit.trim() + ")";
+            };
+        }
+        return GameActionArgument.defaultDescriptionForName(name);
     }
 
     /**
@@ -131,6 +155,7 @@ public final class NumberRangeArgument implements GameActionArgument {
      */
     public static final class Builder {
         private final String name;
+        private String description;
         private ToIntFunction<GameActionView> minSupplier = av -> 0;
         private ToIntFunction<GameActionView> maxSupplier;
         private int step = 1;
@@ -143,6 +168,17 @@ public final class NumberRangeArgument implements GameActionArgument {
 
         private Builder(String name) {
             this.name = Objects.requireNonNull(name, "Argument name is null");
+        }
+
+        /**
+         * Sets an explicit human-readable prompt description shown to the player when choosing.
+         *
+         * @param description human-readable prompt description
+         * @return this builder
+         */
+        public Builder description(String description) {
+            this.description = description;
+            return this;
         }
 
         /**

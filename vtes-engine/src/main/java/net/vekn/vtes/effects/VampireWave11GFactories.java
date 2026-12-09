@@ -187,6 +187,7 @@ public final class VampireWave11GFactories {
                 .use()
                 .allowOutOfTurn()
                 .argument(EntityChoiceArgument.builder(HUSAMETTIN_DISCIPLINE_CARD)
+                        .description("Choose a Master: Discipline card from your library")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
                         .candidates(av -> av.provider()

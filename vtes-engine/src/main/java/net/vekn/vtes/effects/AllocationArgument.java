@@ -25,6 +25,7 @@ import net.vekn.vtes.views.GameActionView;
 public final class AllocationArgument implements GameActionArgument {
 
     private final String name;
+    private final String description;
     private final List<EntityType> targetEntityTypes;
     private final Function<GameActionView, List<UUID>> candidatesSupplier;
     private final ToIntFunction<GameActionView> minTotalSupplier;
@@ -40,6 +41,7 @@ public final class AllocationArgument implements GameActionArgument {
 
     private AllocationArgument(Builder builder) {
         this.name = Objects.requireNonNull(builder.name, "Argument name is null");
+        this.description = builder.description;
         Objects.requireNonNull(builder.targetEntityTypes, "targetEntityTypes is null");
         this.targetEntityTypes = List.copyOf(builder.targetEntityTypes);
         if (this.targetEntityTypes.isEmpty()) {
@@ -83,6 +85,21 @@ public final class AllocationArgument implements GameActionArgument {
     @Override
     public String name() {
         return name;
+    }
+
+    @Override
+    public String description() {
+        if (description != null && !description.isBlank()) {
+            return description;
+        }
+        String resource = (unit != null && !unit.isBlank()) ? unit.trim() : "points";
+        if (targetEntityTypes.equals(List.of(EntityType.PLAYER))) {
+            return "Allocate " + resource + " among Methuselahs";
+        }
+        if (targetEntityTypes.contains(EntityType.MINION)) {
+            return "Allocate " + resource + " among minions";
+        }
+        return "Allocate " + resource;
     }
 
     @Override
@@ -196,6 +213,7 @@ public final class AllocationArgument implements GameActionArgument {
      */
     public static final class Builder {
         private final String name;
+        private String description;
         private List<EntityType> targetEntityTypes = List.of();
         private Function<GameActionView, List<UUID>> candidatesSupplier;
         private ToIntFunction<GameActionView> minTotalSupplier = av -> 0;
@@ -211,6 +229,17 @@ public final class AllocationArgument implements GameActionArgument {
 
         private Builder(String name) {
             this.name = Objects.requireNonNull(name, "Argument name is null");
+        }
+
+        /**
+         * Sets an explicit human-readable prompt description shown to the player when allocating.
+         *
+         * @param description human-readable prompt description
+         * @return this builder
+         */
+        public Builder description(String description) {
+            this.description = description;
+            return this;
         }
 
         /**

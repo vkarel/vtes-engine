@@ -74,6 +74,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(NumberRangeArgument.builder(Attributes.RESCUE_ACTOR_BLOOD)
+                        .description("Choose blood paid by the acting minion")
                         .min(actionView -> {
                             int cost = actionView.optionalInteger(Attributes.AMOUNT, DEFAULT_RESCUE_BLOOD_COST);
                             int targetBlood = actionView.optionalId(Attributes.TARGET_MINION)
@@ -118,6 +119,7 @@ public final class StandardCardFollowUpActions {
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument
                         .builder(Attributes.DIABLERIE_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to commit diablerie or decline")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem(CHOICE_DIABLERIE, "Commit Diablerie"),
                                 new ArgumentPromptSpec.OptionItem(CHOICE_DECLINE, "Decline")))
@@ -154,6 +156,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose an ally or retainer you control to burn")
                         .entityTypes(EntityType.CARD, EntityType.MINION)
                         .regions(Region.READY, Region.UNCONTROLLED, Region.IN_PLAY)
                         .candidates(av -> {
@@ -256,6 +259,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a Discipline master card from your library, hand, or ash heap (optional)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY, Region.HAND, Region.ASH_HEAP)
                         .selections(0, 1)
@@ -547,6 +551,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose an ally or vampire from your ash heap to remove (or skip to burn Rotting Behemoth)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.ASH_HEAP)
                         .selections(0, 1)
@@ -606,6 +611,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn 1 blood to unlock")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem("UNLOCK", "Burn 1 blood to unlock"),
                                 new ArgumentPromptSpec.OptionItem("KEEP_LOCKED", "Stay locked")))
@@ -640,6 +646,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a Wraith or Zombie ally from your ash heap")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.ASH_HEAP)
                         .candidates(av -> {
@@ -762,6 +769,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a Hecata vampire you control to gain 1 blood (optional)")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .selections(0, 1)
@@ -841,6 +849,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose an unlocked Sabbat vampire you control to enter combat (optional)")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .selections(0, 1)
@@ -944,6 +953,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to lock Privileged Position so your prey burns 1 pool")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem("BURN", "Lock Privileged Position (prey burns 1 pool)"),
                                 new ArgumentPromptSpec.OptionItem("PASS", "Do not lock")))
@@ -1020,6 +1030,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a Discipline master card from your library, hand, or ash heap (optional)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY, Region.HAND, Region.ASH_HEAP)
                         .selections(0, 1)
@@ -1126,6 +1137,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn corruption counters to steal this minion")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem("STEAL", "Burn corruption counters and steal minion"),
                                 new ArgumentPromptSpec.OptionItem("PASS", "Keep corruption counters")))
@@ -1163,6 +1175,7 @@ public final class StandardCardFollowUpActions {
     public static GameActionArgument otherPlayersPoolAllocationArgument(
             String argumentName, int minTargets, int expectedTotal) {
         return AllocationArgument.builder(argumentName)
+                .description("Allocate pool among other Methuselahs")
                 .targetEntityTypes(EntityType.PLAYER)
                 .candidates(actionView -> actionView.game().view().players().stream()
                         .filter(p -> !p.isOusted() && !actionView.controllerId().equals(p.id()))
@@ -1188,6 +1201,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn 1 blood to unlock the acting ally")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem("UNLOCK", "Burn 1 blood to unlock acting ally"),
                                 new ArgumentPromptSpec.OptionItem("KEEP_LOCKED", "Keep acting ally locked")))
@@ -1261,6 +1275,7 @@ public final class StandardCardFollowUpActions {
                             return combatCards >= 2;
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose 2 combat cards from your hand to discard")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.HAND)
                         .selections(2, 2)
@@ -1319,6 +1334,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn 2 blood to move the stolen vampire to ready")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem("MOVE_TO_READY", "Burn 2 blood to move to ready"),
                                 new ArgumentPromptSpec.OptionItem("KEEP_IN_TORPOR", "Keep in torpor")))
@@ -1372,6 +1388,7 @@ public final class StandardCardFollowUpActions {
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a Discipline master card from your library (optional)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
                         .selections(0, 1)
@@ -1605,6 +1622,7 @@ public final class StandardCardFollowUpActions {
      */
     public static GameActionArgument variableBloodCostArgument(String argumentName, int min) {
         return NumberRangeArgument.builder(argumentName)
+                .description("Choose amount of blood to spend")
                 .min(min)
                 .max(actionView -> {
                     Game game = actionView.game();
@@ -1826,6 +1844,9 @@ public final class StandardCardFollowUpActions {
                         .enterCombat()
                         .resolveAction((game, action) -> resolveAllyEnterCombatAction(game, action, lifeCost)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description(vampiresOnly
+                                ? "Choose a ready vampire controlled by another Methuselah to enter combat with"
+                                : "Choose a ready minion controlled by another Methuselah to enter combat with")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> actionView.subject()
@@ -2153,6 +2174,7 @@ public final class StandardCardFollowUpActions {
         Objects.requireNonNull(argumentName, "argumentName is null");
         Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose an uncontrolled vampire you control")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.UNCONTROLLED)
                 .candidates(actionView -> {
@@ -2179,6 +2201,7 @@ public final class StandardCardFollowUpActions {
     public static EntityChoiceArgument youngerUncontrolledVampireTargetArgument(String argumentName) {
         Objects.requireNonNull(argumentName, "argumentName is null");
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a younger uncontrolled vampire you control")
                 .entityTypes(EntityType.CARD)
                 .regions(Region.UNCONTROLLED)
                 .candidates(actionView -> {
@@ -2212,6 +2235,7 @@ public final class StandardCardFollowUpActions {
     public static EntityChoiceArgument youngerReadyVampireTargetArgument(String argumentName) {
         Objects.requireNonNull(argumentName, "argumentName is null");
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a younger ready vampire")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -2241,6 +2265,7 @@ public final class StandardCardFollowUpActions {
      */
     public static EntityChoiceArgument bleedRedirectTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                .description("Choose a Methuselah to redirect the bleed to")
                 .entityTypes(EntityType.PLAYER)
                 .candidates(actionView -> {
                     Game game = actionView.game();

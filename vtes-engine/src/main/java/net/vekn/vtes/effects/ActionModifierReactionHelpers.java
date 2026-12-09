@@ -181,6 +181,7 @@ public final class ActionModifierReactionHelpers {
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
                         Attributes.DAWN_OPERATION_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to cancel the block attempt or continue")
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("CANCEL_BLOCK", "Cancel block attempt"),
                                 new ArgumentPromptSpec.OptionItem("CONTINUE", "Continue blocking")))
@@ -284,6 +285,7 @@ public final class ActionModifierReactionHelpers {
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
                         Attributes.FEVER_PITCH_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to attach Fever Pitch or decline")
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("YES", "Put Fever Pitch on this vampire"),
                                 new ArgumentPromptSpec.OptionItem("NO", "Decline (burn to ash heap)")))
@@ -606,6 +608,7 @@ public final class ActionModifierReactionHelpers {
      */
     public static GameActionArgument lockedReadyVampireTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a locked ready vampire")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.game().views()
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -627,6 +630,7 @@ public final class ActionModifierReactionHelpers {
      */
     public static GameActionArgument readyVampireTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a ready vampire")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.game().views()
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -939,6 +943,7 @@ public final class ActionModifierReactionHelpers {
      */
     public static GameActionArgument lockedReadyWraithOrZombieAllyTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a locked ready Wraith or Zombie ally you control")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.game().views()
                         .filter(v -> isEligibleShadowSentinelAlly(

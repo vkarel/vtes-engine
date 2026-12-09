@@ -1984,6 +1984,7 @@ public final class StandardGameActions {
                 .assignable(isPlayer())
                 .usable(inPhase(Phase.MASTER))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a vampire to receive " + discipline)
                         .entityTypes(EntityType.MINION)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(actionView -> actionView.game().views()
@@ -2784,6 +2785,7 @@ public final class StandardGameActions {
             BiPredicate<Game, View> requirement) {
         Objects.requireNonNull(requirement, "requirement is null");
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose the blocking minion")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -2814,6 +2816,7 @@ public final class StandardGameActions {
     public static EntityChoiceArgument unlockAndBlockTargetArgument(BiPredicate<Game, View> minionRequirement) {
         Objects.requireNonNull(minionRequirement, "minionRequirement is null");
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose a locked minion to unlock and attempt to block")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -3000,6 +3003,7 @@ public final class StandardGameActions {
             BiPredicate<Game, View> minionRequirement) {
         Objects.requireNonNull(minionRequirement, "minionRequirement is null");
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose a ready minion controlled by another Methuselah")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -3032,6 +3036,7 @@ public final class StandardGameActions {
                 ? new Region[] { Region.READY, Region.TORPOR }
                 : regions;
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose a vampire you control")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(effectiveRegions)
                 .candidates(actionView -> {
@@ -3473,6 +3478,7 @@ public final class StandardGameActions {
                 .name("Mob Rule: Burn Blood for Votes")
                 .use()
                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .description("Choose amount of blood to burn for extra votes")
                         .min(1)
                         .max(av -> av.subject().map(s -> Math.max(1, s.optionalInteger(Attributes.BLOOD, 0))).orElse(1))
                         .unit("blood")

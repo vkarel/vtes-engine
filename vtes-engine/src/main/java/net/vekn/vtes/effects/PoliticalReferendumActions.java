@@ -234,6 +234,7 @@ public final class PoliticalReferendumActions {
      */
     public static EntityChoiceArgument referendumVotedVampireTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose a ready vampire who voted in this referendum")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -413,6 +414,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument anyOpponentPlayerTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose another Methuselah")
                 .entityTypes(EntityType.PLAYER)
                 .candidates(actionView -> {
                     Game game = actionView.game();
@@ -434,6 +436,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument torporVampireArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a vampire in torpor")
                 .entityTypes(EntityType.MINION)
                 .regions(Region.TORPOR)
                 .candidates(actionView -> {
@@ -477,6 +480,7 @@ public final class PoliticalReferendumActions {
             String argumentName, int minTargets, ToIntFunction<Game> totalSupplier) {
         Objects.requireNonNull(totalSupplier, "Total supplier is null");
         return AllocationArgument.builder(argumentName)
+                .description("Allocate pool among Methuselahs")
                 .targetEntityTypes(EntityType.PLAYER)
                 .candidates(actionView -> activePlayers(actionView.game()).stream()
                         .map(PlayerView::id)
@@ -498,6 +502,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument playerWithMorePoolTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose a Methuselah with more pool than you")
                 .entityTypes(EntityType.PLAYER)
                 .candidates(actionView -> {
                     Game game = actionView.game();
@@ -525,6 +530,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument parityShiftAllocationArgument(String argumentName) {
         return AllocationArgument.builder(argumentName)
+                .description("Allocate pool from the chosen Methuselah")
                 .targetEntityTypes(EntityType.PLAYER)
                 .candidates(actionView -> {
                     Optional<UUID> excluded = actionView.optionalId(Attributes.TARGET_PLAYER);
@@ -564,6 +570,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument aweBloodAmountArgument(String argumentName) {
         return NumberRangeArgument.builder(argumentName)
+                .description("Choose blood to burn for extra votes")
                 .min(0)
                 .max(actionView -> {
                     Game game = actionView.game();
@@ -587,6 +594,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument voterCaptivationPoolAmountArgument(String argumentName) {
         return NumberRangeArgument.builder(argumentName)
+                .description("Choose pool to gain instead of blood")
                 .min(0)
                 .max(actionView -> {
                     ReferendumView referendum = actionView.game().view().currentReferendum().orElse(null);
@@ -611,6 +619,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument amiciNoctisAllocationArgument(String argumentName) {
         return AllocationArgument.builder(argumentName)
+                .description("Allocate blood among your ready Lasombra and pool to yourself")
                 .targetEntityTypes(EntityType.PLAYER, EntityType.MINION)
                 .candidates(actionView -> {
                     Map<UUID, Integer> caps = computeAmiciNoctisCaps(actionView);
@@ -1020,6 +1029,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument magneticAuthorityTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose an uncontrolled Sabbat vampire you control")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> {
                     UUID ctrlId = actionView.controllerId();
@@ -1112,6 +1122,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument cardinalBenedictionTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                .description("Choose a ready Sabbat vampire (capacity 7 or more)")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.game().views()
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -1177,6 +1188,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument anyInPlayLocationTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose an in-play location")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.game().views()
                         .filter(v -> CardRequirements.isLocationPermanent().test(actionView.game(), v))
@@ -1205,6 +1217,7 @@ public final class PoliticalReferendumActions {
                 .political(ReferendumDefinition.builder()
                         .bonusVoteClan(clan)
                         .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .description("Choose a ready Camarilla " + clan + " vampire")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
@@ -1243,6 +1256,7 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionArgument anyActivePlayerTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
+                .description("Choose an active Methuselah")
                 .entityTypes(EntityType.PLAYER)
                 .candidates(actionView -> activePlayers(actionView.game()).stream()
                         .map(PlayerView::id)

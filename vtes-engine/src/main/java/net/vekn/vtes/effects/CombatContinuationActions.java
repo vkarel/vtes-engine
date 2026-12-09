@@ -139,6 +139,7 @@ public final class CombatContinuationActions {
                 .use()
                 .assignable(isPlayer())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready minion you control to take 1 unpreventable damage")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> {
@@ -614,6 +615,7 @@ public final class CombatContinuationActions {
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
                         Attributes.ANARCH_FREE_PRESS_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to lock The Anarch Free Press for +1 blood")
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("YES", "Lock The Anarch Free Press (+1 blood)"),
                                 new ArgumentPromptSpec.OptionItem("NO", "Decline")))
@@ -669,6 +671,7 @@ public final class CombatContinuationActions {
                             && !eligibleHuntingGroundTargets(game, player, hasSect(Sect.ANARCH)).isEmpty();
                 })
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose ready Anarch vampire(s) you control to gain 1 blood")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .selections(1, 2)
@@ -975,6 +978,7 @@ public final class CombatContinuationActions {
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
                         Attributes.RUTORS_HAND_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn 3 blood or take 1 aggravated damage")
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("BURN_3_BLOOD", "Burn 3 blood (immune to damage)"),
                                 new ArgumentPromptSpec.OptionItem("TAKE_DAMAGE", "Take 1 aggravated damage")))

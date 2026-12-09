@@ -254,7 +254,7 @@ class GameActionMetadataAndLogTest {
         assertThat(prompt.actionName()).isEqualTo("Thomas Arturo: Lock a Titled Vampire (+1 Stealth, 1 Blood)");
         assertThat(prompt.actionDescription()).contains("Directed action").contains("+1 stealth");
         assertThat(prompt.argumentName()).isEqualTo(Attributes.TARGET_MINION);
-        assertThat(prompt.argumentDescription()).isEqualTo("Choose target minion");
+        assertThat(prompt.argumentDescription()).isEqualTo("Choose a ready minion");
     }
 
     @Test

@@ -189,16 +189,31 @@ public interface GameActionArgument {
         }
         return switch (name) {
             case "targetPlayer" -> "Choose target Methuselah";
+            case "targetPlayers" -> "Choose target Methuselahs";
             case "targetMinion" -> "Choose target minion";
             case "targetMinion2" -> "Choose second target minion";
+            case "targetMinions" -> "Choose target minions";
             case "targetCard" -> "Choose target card";
             case "targetCard2" -> "Choose second target card";
+            case "target" -> "Choose target";
             case "amount" -> "Choose amount";
             case "allocations" -> "Allocate points";
             case "effectLevel" -> "Choose discipline level";
-            case "effectDisciplines" -> "Choose disciplines to use";
+            case "effectDisciplines" -> "Choose Disciplines to use";
             case "choice", "option" -> "Choose an option";
-            default -> name.replaceAll("([a-z])([A-Z])", "$1 $2").replace('_', ' ');
+            case "voteSide" -> "Choose vote side (For / Against)";
+            case "bloodToBurn" -> "Choose amount of blood to burn";
+            case "rescueActorBlood" -> "Choose blood paid by acting minion";
+            case "chosenPath" -> "Choose Sabbat Path";
+            case "combatRange" -> "Choose combat range";
+            case "counters" -> "Choose number of counters";
+            case "equipmentCard" -> "Choose equipment card";
+            case "clan" -> "Choose a Clan";
+            case "discipline" -> "Choose a Discipline";
+            case "sect" -> "Choose a Sect";
+            default -> "Choose " + name.replaceAll("([a-z])([A-Z])", "$1 $2")
+                    .replace('_', ' ')
+                    .toLowerCase(java.util.Locale.ROOT);
         };
     }
 

@@ -193,6 +193,7 @@ public final class VampireWave12DFactories {
                             game.reconcile();
                         }))
                 .argument(EntityChoiceArgument.builder(SEARCH_CARD)
+                        .description("Choose Eye of Hazimel from your library")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
                         .candidates(av -> av.subject()
@@ -324,6 +325,7 @@ public final class VampireWave12DFactories {
                 .name("Leandro: Burn 1 Pool or Lose All Transfers")
                 .use()
                 .argument(OptionChoiceArgument.builder(LEANDRO_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn 1 pool or lose all transfers")
                         .options(av -> av.subject()
                                 .filter(PlayerView.class::isInstance)
                                 .map(PlayerView.class::cast)
@@ -548,6 +550,7 @@ public final class VampireWave12DFactories {
                             game.reconcile();
                         }))
                 .argument(EntityChoiceArgument.builder(SEARCH_CARD)
+                        .description("Choose an Aabbt Kindred card from your crypt")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.CRYPT)
                         .candidates(av -> av.subject()
@@ -949,11 +952,13 @@ public final class VampireWave12DFactories {
                 .name("Sutekh: Move 1 Blood Between Sutekh and Another Ministry")
                 .use()
                 .argument(OptionChoiceArgument.builder(SUTEKH_DIRECTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose direction to move 1 blood")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem("from_sutekh", "Move 1 blood from Sutekh"),
                                 new ArgumentPromptSpec.OptionItem("to_sutekh", "Move 1 blood to Sutekh")))
                         .build())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose another ready Ministry vampire you control")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.provider()

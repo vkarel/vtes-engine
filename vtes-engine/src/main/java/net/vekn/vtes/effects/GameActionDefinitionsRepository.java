@@ -49,5 +49,14 @@ public class GameActionDefinitionsRepository implements GameActionDefinitions {
     public Optional<GameActionDefinition> findById(String id) {
         return id != null ? Optional.ofNullable(definitions.get(id)) : Optional.empty();
     }
+
+    /**
+     * Returns an unmodifiable view of all registered {@link GameActionDefinition}s.
+     *
+     * @return all registered game action definitions
+     */
+    public Collection<GameActionDefinition> all() {
+        return definitions.values();
+    }
 }
 
