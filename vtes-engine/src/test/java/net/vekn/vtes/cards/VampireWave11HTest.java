@@ -1,7 +1,8 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
-import net.vekn.vtes.effects.VampireSpecialRules;
+import net.vekn.vtes.effects.ReferendumModifier;
+import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;
@@ -90,7 +91,7 @@ class VampireWave11HTest {
         combat1.set(Attributes.COMBAT_STEP, CombatStep.CHOOSE_STRIKES);
         combat1.set(Attributes.IMPULSE_PLAYER, t.alice().id());
         assertThat(combat1.round()).isEqualTo(1);
-        assertThat(VampireSpecialRules.allowsFirstRoundBloodSorceryStrike(t.game(), alAshrad)).isTrue();
+        assertThat(StandardGameActions.allowsFirstRoundBloodSorceryStrike(t.game(), alAshrad)).isTrue();
         assertThat(t.usableActions(drain, alAshrad)).isNotEmpty();
         assertThat(t.usableActions(cauldron, alAshrad)).isNotEmpty();
         assertThat(t.usableActions(eldritch, alAshrad)).isNotEmpty();
@@ -102,14 +103,14 @@ class VampireWave11HTest {
         CombatView combat2 = t.startStandaloneCombat(otherTha, bobOpp);
         combat2.set(Attributes.COMBAT_STEP, CombatStep.CHOOSE_STRIKES);
         combat2.set(Attributes.IMPULSE_PLAYER, t.alice().id());
-        assertThat(VampireSpecialRules.allowsFirstRoundBloodSorceryStrike(t.game(), otherTha)).isFalse();
+        assertThat(StandardGameActions.allowsFirstRoundBloodSorceryStrike(t.game(), otherTha)).isFalse();
         assertThat(t.usableActions(drain, otherTha)).isEmpty();
         assertThat(t.usableActions(cauldron, otherTha)).isEmpty();
         assertThat(t.usableActions(eldritch, otherTha)).isEmpty();
         assertThat(t.usableActions(walk, otherTha)).isEmpty();
         // With Shotgun Ritual option active on combat2, otherTha CAN use them on round 1
         combat2.set(Attributes.OPTION, "shotgunRitual:" + otherTha.id());
-        assertThat(VampireSpecialRules.allowsFirstRoundBloodSorceryStrike(t.game(), otherTha)).isTrue();
+        assertThat(StandardGameActions.allowsFirstRoundBloodSorceryStrike(t.game(), otherTha)).isTrue();
         assertThat(t.usableActions(drain, otherTha)).isNotEmpty();
         combat2.enterEndOfCombat();
         t.finishCombat();
@@ -138,7 +139,7 @@ class VampireWave11HTest {
         t.playCardAction(t.alice(), polCard, 0, alAshrad);
         t.resolveCurrentActionUnblocked();
         ReferendumView ref = t.currentReferendum();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, alAshrad))
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, alAshrad))
                 .isEqualTo(Title.INNER_CIRCLE.votes());
     }
 }

@@ -469,6 +469,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("ANI CEL FOR POT PRO")
                         .advanced()
+                        .referendumModifier(CryptReferendumModifiers.karshAdvVoteBonus())
                         .gameAction(VampireWave10IFactories.karshAdvPlayBloodHunt()));
 
         // Karsh (200757): D enter combat with locked opponent non-Camarilla vampire; once/round burn 1 blood to treat agg as normal
@@ -786,7 +787,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus dem"));
 
-        // Kemintiri (ADV) (200770): Red List, +1 stealth; [MERGED] 3 votes titled (VampireReferendumRules) & meets Camarilla/Ventrue/Justicar requirements (CardRequirements)
+        // Kemintiri (ADV) (200770): Red List, +1 stealth; [MERGED] 3 votes titled & meets Camarilla/Ventrue/Justicar requirements (CardRequirements)
                 add(cards, CardBuilder.create("200770")
                         .name("Kemintiri (G2 ADV)")
                         .type("Vampire")
@@ -797,7 +798,8 @@ public final class CryptCardsKtoM {
                         .disciplines("aus dom OBF PRE SER THA")
                         .advanced()
                         .redList()
-                        .stealth(1));
+                        .stealth(1)
+                        .referendumModifier(CryptReferendumModifiers.mergedVoteBonus(3, false)));
 
         // Kemintiri (200769): +1 bleed & +1 stealth vs controller of a Ventrue (VampireActionRules)
                 add(cards, CardBuilder.create("200769")
@@ -926,7 +928,7 @@ public final class CryptCardsKtoM {
                         .disciplines("ani pro AUS CEL POT")
                         .providedGameAction(VampireWave10IFactories.khaluCancelPredPreyCard()));
 
-        // Khay'tall, Snake of Eden (200780): +1 stealth on political actions (VampireActionRules); corrupted vampires cannot vote/ballot against his referendums (VampireReferendumRules)
+        // Khay'tall, Snake of Eden (200780): +1 stealth on political actions (VampireActionRules); corrupted vampires cannot vote/ballot against his referendums
                 add(cards, CardBuilder.create("200780")
                         .name("Khay'tall, Snake of Eden (G2)")
                         .type("Vampire")
@@ -934,7 +936,8 @@ public final class CryptCardsKtoM {
                         .capacity(9)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("aus DOM OBF PRE SER"));
+                        .disciplines("aus DOM OBF PRE SER")
+                        .referendumModifier(CryptReferendumModifiers.khaytallForbidCorruptedAgainst()));
 
         add(cards, CardBuilder.create("201760")
                         .name("Khin Aye (G6)")
@@ -1563,6 +1566,7 @@ public final class CryptCardsKtoM {
                         .title(Title.ARCHBISHOP)
                         .city("Port-au-Prince")
                         .disciplines("obf PRE SER THA")
+                        .referendumModifier(CryptReferendumModifiers.legbaForbidOtherMinistries())
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "legbaBlockOtherMinistries", "Other Methuselahs' Ministries cannot vote/ballot in Legba's referendums")));
 
@@ -1809,7 +1813,7 @@ public final class CryptCardsKtoM {
                         .title(Title.BISHOP)
                         .disciplines("pro DOM POT"));
 
-        // Lithrac (200843): +2 controller votes in Blood Hunt against Lithrac (VampireReferendumRules); +1 stealth entering combat (VampireActionRules)
+        // Lithrac (200843): +2 controller votes in Blood Hunt against Lithrac (BLOOD_HUNT_START trigger); +1 stealth entering combat (VampireActionRules)
                 add(cards, CardBuilder.create("200843")
                         .name("Lithrac (G2)")
                         .type("Vampire")
@@ -2032,7 +2036,6 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .disciplines("DOM OBT POT THA"));
 
-        // Lorenzo Detuono (200858): burn 5 blood after combat to move non-ready opposing minion to ready region
                 add(cards, CardBuilder.create("200858")
                         .name("Lorenzo Detuono (G5)")
                         .type("Vampire")
@@ -2042,6 +2045,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus dem DOM NEC POT")
                         .redList()
+                        .trigger(CryptCombatTriggers.lorenzoStealTargetTrigger())
                         .providedGameAction(VampireWave9FFactories.lorenzoStealOpposingMinion()));
 
         add(cards, CardBuilder.create("200859")
@@ -2737,7 +2741,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ani"));
 
-        // Maldavis (ADV) (200904): Primogen +1 vote in her referendums via VampireSpecialRules; MERGED Baron of Chicago
+        // Maldavis (ADV) (200904): Primogen +1 vote in her referendums; MERGED Baron of Chicago
                 add(cards, CardBuilder.create("200904")
                         .name("Maldavis (G3 ADV)")
                         .type("Vampire")
@@ -2747,6 +2751,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.ANARCH)
                         .disciplines("for pre AUS")
                         .advanced()
+                        .referendumModifier(CryptReferendumModifiers.maldavisAdvPrimogenCallerBonus())
                         .attributeEffect(VampireWave8AFactories.mergedTitleEffect(
                                 Title.BARON, "Maldavis (MERGED: Baron of Chicago)"))
                         .attributeEffect(VampireWave8AFactories.mergedCityEffect(
@@ -3125,7 +3130,6 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel PRE"));
 
-        // Marianna (200925): other Methuselahs controlling ready Giovanni burn 1 pool at unlock (VampireLifecycleRules); +1 strength vs Giovanni (VampireCombatRules)
                 add(cards, CardBuilder.create("200925")
                         .name("Marianna (G2)")
                         .type("Vampire")
@@ -3134,6 +3138,7 @@ public final class CryptCardsKtoM {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus nec DOM POT THA")
+                        .attributeEffect(CryptCombatEffects.strengthVsClan(1, "Marianna", "Giovanni"))
                         .trigger(mariannaGiovanniPoolBurnTrigger()));
 
         add(cards, CardBuilder.create("200926")
@@ -3168,6 +3173,7 @@ public final class CryptCardsKtoM {
                         .group(6)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for nec THN")
+                        .trigger(CryptCombatTriggers.mariePierreFollowupTrigger())
                         .providedGameAction(VampireWave8DFactories.mariePierreFollowupCombat()));
 
         add(cards, CardBuilder.create("200930")
@@ -3187,6 +3193,7 @@ public final class CryptCardsKtoM {
                         .group(1)
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus tha DOM OBF")
+                        .trigger(CryptCombatTriggers.marielPostCombatDamageTrigger())
                         .providedGameAction(VampireWave8AFactories.marielEndCombatAbility()));
 
         add(cards, CardBuilder.create("200931")
@@ -3311,7 +3318,6 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .disciplines("aus dem"));
 
-        // Marthe Dizier (200942): when combat involving Marthe ends, burn 1 blood to move a card she played from ash heap to hand; +1 bleed
                 add(cards, CardBuilder.create("200942")
                         .name("Marthe Dizier (G3)")
                         .type("Vampire")
@@ -3323,6 +3329,7 @@ public final class CryptCardsKtoM {
                         .blackHand()
                         .bleed(2)
                         .trigger(CryptCardPlayedTriggers.martheCombatCardTrigger())
+                        .trigger(CryptCombatTriggers.marthePromoteCombatCardsTrigger())
                         .providedGameAction(VampireWave10IFactories.martheRecoverCombatCard()));
 
         // Martin Franckel (200943): -1 bleed vs Methuselah controlling neither ready Tremere nor ready Tremere antitribu (via VampireSpecialRules)
@@ -3508,7 +3515,6 @@ public final class CryptCardsKtoM {
                         .disciplines("aus for qui CHI OBF")
                         .redList());
 
-        // Matasuntha (200956): after a minion in combat with Matasuntha leaves ready region, may gain 1 pool; +2 strength
         add(cards, CardBuilder.create("200956")
                         .name("Matasuntha (G5)")
                         .type("Vampire")
@@ -3518,6 +3524,7 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ANI AUS CEL FOR PRO")
                         .strength(3)
+                        .trigger(CryptCombatTriggers.matasunthaPoolTrigger())
                         .providedGameAction(VampireWave13EFactories.matasunthaGainPool()));
 
         // Matata (200957): 1 optional press each combat; +1 strength
@@ -3541,7 +3548,6 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .disciplines("pre"));
 
-        // Mateusz Gryzbowsky (200958): at long range, strikes inflict 1 less damage (via VampireSpecialRules); +2 strength
                 add(cards, CardBuilder.create("200958")
                         .name("Mateusz Gryzbowsky (G3)")
                         .type("Vampire")
@@ -3550,7 +3556,8 @@ public final class CryptCardsKtoM {
                         .group(3)
                         .sect(Sect.SABBAT)
                         .disciplines("ANI OBF POT")
-                        .strength(3));
+                        .strength(3)
+                        .combatModifier(CryptCombatEffects.longRangeStrikeDamageDelta(-1)));
 
         add(cards, CardBuilder.create("200959")
                         .name("Mateusz Kazimirski, Biker of Blood (G6)")
@@ -3740,6 +3747,7 @@ public final class CryptCardsKtoM {
                         .group(1)
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel dom for pre")
+                        .trigger(CryptReferendumTriggers.melissaBartonEdgeBurnTrigger())
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "melissaEdgeBurnBlood", "Gains 1 blood whenever any Methuselah burns The Edge for a vote")));
 
@@ -3807,6 +3815,7 @@ public final class CryptCardsKtoM {
                         .group(1)
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus dom THA")
+                        .combatModifier(CryptCombatEffects.oncePerCombatTreatAggravatedAsNormal(1))
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "merrillTreatAggAsNormal", "Once each combat, treat 1 aggravated damage as normal")));
 
@@ -3872,9 +3881,9 @@ public final class CryptCardsKtoM {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pre pro ANI FOR POT THA")
                         .strength(2)
+                        .combatModifier(CryptCombatEffects.immuneToWeaponDamage())
                         .trigger(CryptBloodHuntTriggers.mictlantecuhtliDiablerieTrigger()));
 
-        // Midget (200985): while acting or in combat, animal retainers lose their abilities (via VampireSpecialRules); Infernal
                 add(cards, CardBuilder.create("200985")
                         .name("Midget (G3)")
                         .type("Vampire")
@@ -3883,7 +3892,8 @@ public final class CryptCardsKtoM {
                         .group(3)
                         .sect(Sect.SABBAT)
                         .disciplines("obf pre DEM")
-                        .infernal());
+                        .infernal()
+                        .combatModifier(CryptCombatEffects.suppressAnimalRetainersWhileActingOrInCombat()));
     }
 
     /**
@@ -4074,7 +4084,7 @@ public final class CryptCardsKtoM {
                         .disciplines("obt pot")
                         .beingRescuedCostDelta(1));
 
-        // Mithras (201001): +2 votes (via VampireSpecialRules); once/action burn 2 blood reflex to cancel younger vampire's reaction card; +2 bleed; +1 strength
+        // Mithras (201001): +2 votes; once/action burn 2 blood reflex to cancel younger vampire's reaction card; +2 bleed; +1 strength
                 add(cards, CardBuilder.create("201001")
                         .name("Mithras (G3)")
                         .type("Vampire")
@@ -4085,6 +4095,7 @@ public final class CryptCardsKtoM {
                         .disciplines("DOM FOR POT PRE QUI")
                         .bleed(3)
                         .strength(2)
+                        .referendumModifier(CryptReferendumModifiers.flatVoteBonus(2))
                         .providedGameAction(VampireWave10IFactories.mithrasCancelYoungerReaction()));
 
         add(cards, CardBuilder.create("201645")
@@ -4143,7 +4154,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("ANI OBF POT PRO")
-                        .strength(2));
+                        .strength(2)
+                        .referendumModifier(CryptReferendumModifiers.mollyPreyNonCamarillaBonus()));
 
         add(cards, CardBuilder.create("201003")
                         .name("Monica Chang (G5)")

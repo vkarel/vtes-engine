@@ -47,8 +47,8 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200395} Dylan (ADV) (+1 stealth when bleeding — via {@link VampireActionRules})</li>
  *   <li>{@code 200405} Egothha (unlock phase: prey burns top card of library; if master, Egothha gains 1 blood — via {@link VampireLifecycleRules})</li>
  *   <li>{@code 200412} Elisabetta Romano (+1 bleed vs Methuselah controlling a ready Ministry — via {@link VampireActionRules})</li>
- *   <li>{@code 200426} Enzo Giovanni (ADV) (polling step: burn 1 blood for +4 votes against; MERGED if referendum fails, prey burns 1 pool — via {@link VampireReferendumRules})</li>
- *   <li>{@code 200433} Erinyi (-1 strength vs Gangrel antitribu — via {@link VampireCombatRules}; Flight)</li>
+ *   <li>{@code 200426} Enzo Giovanni (ADV) (polling step: burn 1 blood for +4 votes against; MERGED if referendum fails, prey burns 1 pool)</li>
+ *   <li>{@code 200433} Erinyi (-1 strength vs Gangrel antitribu; Flight)</li>
  *   <li>{@code 200438} Ethan Locke (D action: steal a Discipline master card from another vampire if Ethan does not already possess that Discipline at superior)</li>
  *   <li>{@code 200440} Etrius (+1 stealth D action: steal up to 3 blood from a Tremere vampire)</li>
  *   <li>{@code 200450} Ezmerelda (unlock phase: remove Ezmerelda from the game to gain 11 pool)</li>
@@ -64,9 +64,6 @@ public final class VampireWave11CFactories {
 
     /** Serialized integer counting vandal counters placed on a location by {@code Dominique} ({@code 200357}). */
     public static final String VANDAL_COUNTERS = "vandalCounters";
-
-    /** Serialized integer on a {@link ReferendumView} accumulating votes against granted by {@code Enzo Giovanni (ADV)} ({@code 200426}). */
-    public static final String ENZO_ADV_AGAINST_VOTES = "enzoAdvAgainstVotes";
 
     private VampireWave11CFactories() {
     }
@@ -395,8 +392,7 @@ public final class VampireWave11CFactories {
                         .ifPresent(ref -> {
                             if (enzo.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(enzo, 1);
-                                ref.set(ENZO_ADV_AGAINST_VOTES,
-                                        ref.optionalInteger(ENZO_ADV_AGAINST_VOTES, 0) + 4);
+                                ref.addInitialVotesAgainst(4);
                             }
                         })));
     }

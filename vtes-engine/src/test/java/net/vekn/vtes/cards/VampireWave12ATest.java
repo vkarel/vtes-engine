@@ -6,6 +6,7 @@ import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave12AFactories;
 import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
@@ -122,7 +123,7 @@ class VampireWave12ATest {
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
 
         CombatView mCombat = t.startStandaloneCombat(marianna, bobGiovanni);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), mCombat, marianna.id())).isEqualTo(1);
+        assertThat(mCombat.effectiveStrength(marianna.id())).isEqualTo(2);
         mCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -130,10 +131,10 @@ class VampireWave12ATest {
         CombatView lCombat = t.startStandaloneCombat(lambach, bobGiovanni);
         lCombat.set(Attributes.COMBAT_STEP, CombatStep.CHOOSE_STRIKES);
         int lambachBlood = lambach.blood();
-        assertThat(VampireSpecialRules.isHandStrikeAggravated(t.game(), lCombat, lambach.id())).isFalse();
+        assertThat(lCombat.handStrikeDamageType(lambach.id())).isEqualTo(DamageType.NORMAL);
         t.playAction(t.alice(), "200810:agg_hand_strike", t.alice(), lambach);
         assertThat(lambach.blood()).isEqualTo(lambachBlood - 1);
-        assertThat(VampireSpecialRules.isHandStrikeAggravated(t.game(), lCombat, lambach.id())).isTrue();
+        assertThat(lCombat.handStrikeDamageType(lambach.id())).isEqualTo(DamageType.AGGRAVATED);
         lCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -143,7 +144,7 @@ class VampireWave12ATest {
         int maryBlood = mary.blood();
         t.playAction(t.alice(), "200948:agg_hand_strike", t.alice(), mary);
         assertThat(mary.blood()).isEqualTo(maryBlood - 1);
-        assertThat(VampireSpecialRules.isHandStrikeAggravated(t.game(), mbCombat, mary.id())).isTrue();
+        assertThat(mbCombat.handStrikeDamageType(mary.id())).isEqualTo(DamageType.AGGRAVATED);
         mbCombat.enterEndOfCombat();
         t.finishCombat();
 

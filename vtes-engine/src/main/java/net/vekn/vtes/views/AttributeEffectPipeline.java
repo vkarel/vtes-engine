@@ -82,7 +82,7 @@ final class AttributeEffectPipeline {
     List<AttributeEffect> providedEffects(View host) {
         if (owner.isContested()
                 || (owner.optionalEnum(Attributes.REGION, Region.class, null) != null && !owner.isInPlay())
-                || net.vekn.vtes.effects.VampireSpecialRules.isAnimalRetainerSuppressed(owner.game(), owner)) {
+                || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(owner.game(), owner)) {
             return List.of();
         }
         List<AttributeEffect> effects = new ArrayList<>();

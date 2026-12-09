@@ -2,6 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave11DFactories;
@@ -136,7 +137,7 @@ class VampireWave11DTest {
         t.resolveCurrentActionUnblocked();
         t.advanceReferendumTo(ReferendumState.POLLING);
         ReferendumView ref = t.currentReferendum();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, genevieve)).isEqualTo(1);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, genevieve)).isEqualTo(1);
         while (t.game().view().currentReferendum().isPresent()) {
             ReferendumView cur = t.game().view().currentReferendum().orElseThrow();
             t.passReferendumImpulse(t.game().view().player(cur.impulsePlayerId().orElseThrow()));

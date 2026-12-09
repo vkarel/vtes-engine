@@ -318,7 +318,7 @@ public final class CryptCardsGtoJ {
                         .disciplines("dem obf AUS")
                         .providedGameAction(VampireWave10GFactories.perfidioUnlockToBlockLocation()));
 
-        // Genevieve (200501): +1 additional vote during each political action (via VampireReferendumRules)
+        // Genevieve (200501): +1 additional vote during each political action
                 add(cards, CardBuilder.create("200501")
                         .name("Genevieve (G2)")
                         .type("Vampire")
@@ -327,7 +327,8 @@ public final class CryptCardsGtoJ {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .title(Title.PRISCUS)
-                        .disciplines("aus dom ANI FOR PRO"));
+                        .disciplines("aus dom ANI FOR PRO")
+                        .referendumModifier(CryptReferendumModifiers.politicalActionVoteBonus(1)));
 
         // Gengis (ADV) (200503): blocked by titled vampire -> skips next unlock via VampireSpecialRules; MERGED +1 level aus & cel
                 add(cards, CardBuilder.create("200503")
@@ -435,7 +436,8 @@ public final class CryptCardsGtoJ {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("AUS DOM FOR THA")
-                        .stealth(1));
+                        .stealth(1)
+                        .referendumModifier(CryptReferendumModifiers.geraldWindhamUntitledVotes()));
 
         add(cards, CardBuilder.create("200509")
                         .name("Gerard (G2)")
@@ -733,6 +735,7 @@ public final class CryptCardsGtoJ {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("cel POT PRE")
+                        .trigger(CryptCombatTriggers.goldPanDanUnlockTrigger())
                         .providedGameAction(VampireWave9BFactories.goldPanDanUnlock()));
 
         // Goratrix (ADV) (200529): D action burn Tremere antitribu; MERGED once/action burn 1 blood for +1 bleed
@@ -814,7 +817,7 @@ public final class CryptCardsGtoJ {
                         .city("Miami")
                         .disciplines("obf pre tha DOM FOR"));
 
-        // Gratiano (200534): +1 Priscus ballot (VampireReferendumRules)
+        // Gratiano (200534): +1 Priscus ballot
                 add(cards, CardBuilder.create("200534")
                         .name("Gratiano (G2)")
                         .type("Vampire")
@@ -824,7 +827,8 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.SABBAT)
                         .title(Title.PRISCUS)
                         .disciplines("obf pot DOM OBT")
-                        .bleed(2));
+                        .bleed(2)
+                        .referendumModifier(CryptReferendumModifiers.flatBallotBonus(1)));
 
         // Gravitnir (200535): polling burn 1 blood to force acting vampire to abstain
                 add(cards, CardBuilder.create("200535")
@@ -1369,7 +1373,6 @@ public final class CryptCardsGtoJ {
                         .bleed(3)
                         .providedGameAction(VampireWave11DFactories.harrodPeekPreyUncontrolled()));
 
-        // Harry Reese (200574): +1 damage on damage-dealing strikes vs non-mortal allies (via VampireSpecialRules)
                 add(cards, CardBuilder.create("200574")
                         .name("Harry Reese (G3)")
                         .type("Vampire")
@@ -1377,9 +1380,10 @@ public final class CryptCardsGtoJ {
                         .capacity(6)
                         .group(3)
                         .sect(Sect.SABBAT)
-                        .disciplines("cel obf FOR PRO"));
+                        .disciplines("cel obf FOR PRO")
+                        .combatModifier(CryptCombatEffects.damageVsNonMortalAlly(1)));
 
-        // Hartmut Stover (200575): vampires voting against his referendum burn 1 blood (via VampireSpecialRules); discard phase burn Edge for +1 pool
+        // Hartmut Stover (200575): vampires voting against his referendum burn 1 blood; discard phase burn Edge for +1 pool
                 add(cards, CardBuilder.create("200575")
                         .name("Hartmut Stover (G3)")
                         .type("Vampire")
@@ -1390,6 +1394,7 @@ public final class CryptCardsGtoJ {
                         .title(Title.ARCHBISHOP)
                         .city("Berlin")
                         .disciplines("dom for CEL OBF PRO")
+                        .trigger(CryptReferendumTriggers.punishOpposingVotersTrigger("200575", "Hartmut Stover"))
                         .providedGameAction(VampireWave10HFactories.hartmutDiscardEdgeForPool()));
 
         add(cards, CardBuilder.create("200576")
@@ -1458,7 +1463,8 @@ public final class CryptCardsGtoJ {
                         .capacity(5)
                         .group(4)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("dom nec AUS THA"));
+                        .disciplines("dom nec AUS THA")
+                        .allowsFirstRoundBloodSorceryStrike());
 
         add(cards, CardBuilder.create("200583")
                         .name("Heinrick Schlempt (G2)")
@@ -1552,7 +1558,6 @@ public final class CryptCardsGtoJ {
                         .disciplines("cel obf pre spi")
                         .sterile());
 
-        // Helena (ADV) (200587): no blood cost for [aus]/[dom] reactions; MERGED immune to demon damage & +1 level [dai]/[obt]
                 add(cards, CardBuilder.create("200587")
                         .name("Helena (G3 ADV)")
                         .type("Vampire")
@@ -1563,6 +1568,7 @@ public final class CryptCardsGtoJ {
                         .disciplines("dai obf pre tha AUS CEL DOM")
                         .advanced()
                         .infernal()
+                        .combatModifier(CryptCombatEffects.mergedImmuneToDemonDamage())
                         .costModifier(VampireWave10HFactories.helenaAdvFreeAusDomReactions())
                         .attributeEffect(VampireWave10HFactories.helenaAdvMergedDisciplinePlusOne(
                                 Disciplines.DAIMOINON, "Helena (ADV) [MERGED: +1 Daimoinon]"))
@@ -1610,7 +1616,6 @@ public final class CryptCardsGtoJ {
                         .city("New York")
                         .disciplines("AUS DOM FOR PRE"));
 
-        // Henri Lavenant (200589): +1 hand size while in combat via VampireSpecialRules
                 add(cards, CardBuilder.create("200589")
                         .name("Henri Lavenant (G3)")
                         .type("Vampire")
@@ -1619,7 +1624,8 @@ public final class CryptCardsGtoJ {
                         .group(3)
                         .sect(Sect.SABBAT)
                         .disciplines("pot qui DOM OBT")
-                        .blackHand());
+                        .blackHand()
+                        .combatHandSizeBonus(1));
 
         // Henry Taylor (200590): after action resolution, move a combat card Henry played from ash heap to top of library
                 add(cards, CardBuilder.create("200590")
@@ -2033,7 +2039,6 @@ public final class CryptCardsGtoJ {
                         .disciplines("ANI CHI FOR OBT")
                         .intercept(1));
 
-        // Ian Carfax (201697): once/turn after combat ends, may unlock if opposing minion is not ready; +1 intercept
         add(cards, CardBuilder.create("201697")
                         .name("Ian Carfax (G7)")
                         .type("Vampire")
@@ -2044,6 +2049,7 @@ public final class CryptCardsGtoJ {
                         .title(Title.JUSTICAR)
                         .disciplines("for pro AUS DOM THA")
                         .intercept(1)
+                        .trigger(CryptCombatTriggers.ianCarfaxUnlockTrigger())
                         .providedGameAction(VampireWave13DFactories.ianCarfaxPostCombatUnlock()));
 
         // Ian Forestal (200616): plays Discipline cards as basic; each attached Master: Discipline card gives superior (CardRequirements)
@@ -2208,6 +2214,7 @@ public final class CryptCardsGtoJ {
                         .title(Title.VOTES_1)
                         .disciplines("cel for pre OBF QUI")
                         .bloodCursed()
+                        .referendumModifier(CryptReferendumModifiers.callerVoteBonus(1))
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "imannaCallerVote", "+1 vote in referendums she calls")));
 
@@ -2480,7 +2487,6 @@ public final class CryptCardsGtoJ {
                         .providedGameAction(VampireWave11FFactories.jackLockLocationDiscount())
                         .costModifier(VampireWave11FFactories.jackLocationCostModifier()));
 
-        // Jack Dawson (ADV) (200654): burn 1 blood for 1 limited additional strike with weapon used this round; first strike vs werewolves (VampireCombatRules)
                 add(cards, CardBuilder.create("200654")
                         .name("Jack Dawson (G2 ADV)")
                         .type("Vampire")
@@ -2490,6 +2496,7 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("cel nec qui thn FOR OBF")
                         .advanced()
+                        .combatModifier(CryptCombatEffects.firstStrikeVsWerewolf())
                         .providedGameAction(VampireWave11GFactories.jackDawsonAdvWeaponAdditionalStrike()));
 
         // Jack Dawson (200653): when moved from uncontrolled to ready, may equip a weapon card from hand paying normal cost
@@ -2621,6 +2628,7 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pot CEL QUI")
                         .bloodCursed()
+                        .trigger(CryptCombatTriggers.jalalRematchTrigger())
                         .providedGameAction(VampireWave11FFactories.jalalRematchCombat()));
 
         // Jalan-Aajav (200667): once/round burn 1 blood to treat agg damage as normal; 1 optional press each combat
@@ -2639,7 +2647,6 @@ public final class CryptCardsGtoJ {
                                 "200667:agg_as_normal",
                                 "Jalan-Aajav: Burn 1 Blood to Treat Aggravated Damage as Normal This Round")));
 
-        // Jamal (200668): Independent; 2 votes; +1 strength in combat with ally or Camarilla vampire; Blood cursed; Red List; +1 bleed
         add(cards, CardBuilder.create("200668")
                         .name("Jamal (G5)")
                         .type("Vampire")
@@ -2651,9 +2658,10 @@ public final class CryptCardsGtoJ {
                         .disciplines("pot CEL OBF PRE PRO QUI")
                         .bloodCursed()
                         .redList()
-                        .bleed(2));
+                        .bleed(2)
+                        .attributeEffect(CryptCombatEffects.strengthVsAllyOrCamarillaVampire("Jamal")));
 
-        // Jan Pieterzoon (ADV) (200670): burn 3 blood to cancel a Gehenna card as played; [MERGED] +3 votes while Independent or Anarch and Gehenna in play (VampireReferendumRules)
+        // Jan Pieterzoon (ADV) (200670): burn 3 blood to cancel a Gehenna card as played; [MERGED] +3 votes while Independent or Anarch and Gehenna in play
                 add(cards, CardBuilder.create("200670")
                         .name("Jan Pieterzoon (G2 ADV)")
                         .type("Vampire")
@@ -2663,6 +2671,7 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("pot pre DOM FOR")
                         .advanced()
+                        .referendumModifier(CryptReferendumModifiers.janPieterzoonAdvMergedGehennaVotes())
                         .providedGameAction(VampireWave11GFactories.janPieterzoonAdvCancelGehenna()));
 
         // Jan Pieterzoon (200669): while ready, every Methuselah's hand size is reduced by 1 (VampireLifecycleRules)
@@ -2747,7 +2756,6 @@ public final class CryptCardsGtoJ {
                         .disciplines("aus pot ANI OBF")
                         .providedGameAction(VampireWave10HFactories.jaraUnlockSwapPredatorCard()));
 
-        // Jaroslav Pascek (200678): +2 damage with melee weapons (via VampireSpecialRules); D action: 1 damage to each of prey's Sabbat vampires; +1 intercept
                 add(cards, CardBuilder.create("200678")
                         .name("Jaroslav Pascek (G3)")
                         .type("Vampire")
@@ -2758,6 +2766,7 @@ public final class CryptCardsGtoJ {
                         .title(Title.JUSTICAR)
                         .disciplines("for obf CEL POT PRE")
                         .intercept(1)
+                        .combatModifier(CryptCombatEffects.meleeWeaponDamageBonus(2))
                         .gameAction(VampireWave10FFactories.jaroslavDamagePreySabbat()));
 
         add(cards, CardBuilder.create("201628")
@@ -2771,7 +2780,6 @@ public final class CryptCardsGtoJ {
                         .disciplines("pre AUS DOM OBF")
                         .bleed(2));
 
-        // Jason, The World's Voice (200679): blocker burns 1 blood after combat via VampireSpecialRules; once/action burn 1 blood for +1 bleed
                 add(cards, CardBuilder.create("200679")
                         .name("Jason, The World's Voice (G3)")
                         .type("Vampire")
@@ -2781,6 +2789,7 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("for AUS DEM OBF")
+                        .trigger(CryptCombatTriggers.jasonBlockerBurnTrigger())
                         .providedGameAction(VampireWave10CFactories.jasonBurnBloodForBleed()));
 
         add(cards, CardBuilder.create("200681")
@@ -3122,7 +3131,6 @@ public final class CryptCardsGtoJ {
                         .sect(Sect.ANARCH)
                         .disciplines("for pro"));
 
-        // Joaquin Murietta (200708): round 1 optional limited additional strike; long-range gun +1 damage via VampireSpecialRules
                 add(cards, CardBuilder.create("200708")
                         .name("Joaquin Murietta (G3)")
                         .type("Vampire")
@@ -3131,6 +3139,7 @@ public final class CryptCardsGtoJ {
                         .group(3)
                         .sect(Sect.CAMARILLA)
                         .disciplines("obf pre qui AUS CEL")
+                        .combatModifier(CryptCombatEffects.longRangeRangedWeaponDamageBonus(1))
                         .gameAction(VampireWave10CFactories.joaquinRound1AdditionalStrike()));
 
         // Joaquina Amaya (200709): +1 stealth during equip actions (VampireActionRules)

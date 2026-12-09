@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave10IFactories;
@@ -214,13 +215,13 @@ class VampireWave10ITest {
         t.resolveCurrentActionUnblocked();
         t.advanceReferendumTo(ReferendumState.POLLING);
         ReferendumView ref = t.currentReferendum();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, mithras)).isEqualTo(2);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, mithras)).isEqualTo(2);
         // Verify Karsh (ADV) blood hunt vote bonus directly on a blood-hunt referendum flag too
         ref.setBloodHunt(true);
         CardView karshCheck = t.spawnVampire(t.alice(), "200758", 10);
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, karshCheck)).isEqualTo(3);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, karshCheck)).isEqualTo(3);
         karshCheck.set(Attributes.MERGED, true);
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, karshCheck)).isEqualTo(6);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, karshCheck)).isEqualTo(6);
         ref.setBloodHunt(false);
         karshCheck.burn(Region.REMOVED);
         t.game().reconcile();
@@ -244,7 +245,7 @@ class VampireWave10ITest {
         // Midget (200985): while acting or in combat, animal retainers (Raven Spy) lose their abilities (+1 intercept)
         assertThat(bobSabbat.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
         t.declareBleed(t.alice(), midget);
-        assertThat(VampireSpecialRules.isAnimalRetainerSuppressed(t.game(), bobRaven)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(t.game(), bobRaven)).isTrue();
         assertThat(bobSabbat.integerValue(Attributes.INTERCEPT, 0).value()).isZero();
         t.resolveCurrentActionUnblocked();
         assertThat(bobSabbat.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);

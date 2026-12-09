@@ -971,4 +971,10 @@ public interface Attributes {
     String DELAYED_HAGAR_REPLACEMENTS = "delayedHagarReplacements";
     /** Boolean flag on {@code GameActionView} tracking whether a Hagar Stone delayed replacement was added on init. */
     String DELAYED_HAGAR_REPLACEMENT_ADDED = "delayedHagarReplacementAdded";
+    /** Integer attribute granting a temporary hand-size bonus to a combatant's controller while in combat. */
+    String COMBAT_HAND_SIZE_BONUS = "combatHandSizeBonus";
+    /** Boolean attribute allowing a vampire to use Blood Sorcery ({@code [tha]}) strikes forbidden on round 1. */
+    String ALLOWS_FIRST_ROUND_THA_STRIKE = "allowsFirstRoundThaStrike";
+    /** Boolean attribute marking a ready uncontested vampire that aligns non-abstaining Tremere votes with her own at referendum tally. */
+    String ALIGNS_TREMERE_VOTES = "alignsTremereVotes";
 }

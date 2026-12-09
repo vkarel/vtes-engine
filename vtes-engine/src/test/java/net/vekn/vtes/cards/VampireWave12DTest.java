@@ -3,6 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.MinionActionResolvers;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave12DFactories;
@@ -300,7 +301,7 @@ class VampireWave12DTest {
         assertThat(CardRequirements.hasTitle(Title.CARDINAL).test(t.game(), saschaAdv)).isFalse();
         saschaAdv.set(Attributes.MERGED, true);
         assertThat(CardRequirements.hasTitle(Title.CARDINAL).test(t.game(), saschaAdv)).isTrue();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(
+        assertThat(ReferendumModifier.minionVoteBonus(
                 t.game(), Mockito.mock(ReferendumView.class), saschaAdv)).isEqualTo(1);
 
         // Pariah cannot take undirected actions other than hunting (validateActionAnnouncement rejects)
@@ -356,10 +357,10 @@ class VampireWave12DTest {
         // Stanislava (201312): allies cannot block her; retainers on opposing combatant lose abilities
         assertThat(VampireSpecialRules.isBlockingForbidden(t.game(), null, stanislava, bobAlly)).isTrue();
         CombatView stanCombat = t.startStandaloneCombat(stanislava, bobVamp);
-        assertThat(VampireSpecialRules.isAnimalRetainerSuppressed(t.game(), bobRetainer)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(t.game(), bobRetainer)).isTrue();
         stanCombat.enterEndOfCombat();
         t.finishCombat();
-        assertThat(VampireSpecialRules.isAnimalRetainerSuppressed(t.game(), bobRetainer)).isFalse();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(t.game(), bobRetainer)).isFalse();
 
         // Sascha Vykos (201244): after opposing vampire in combat goes to torpor, +2 hand size until EOT
         CombatView saschaCombat = t.startStandaloneCombat(sascha, bobVamp);

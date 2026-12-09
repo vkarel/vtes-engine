@@ -324,7 +324,6 @@ public final class CryptCardsAtoB {
                         .gameAction(VampireWave8EFactories.adisaRush())
                         .attributeEffect(Attributes.SKIP_UNLOCK_AFTER_HUNT, 1));
 
-        // Adonai (200014): Sabbat; D action enter combat with another Methuselah's Camarilla vampire; +1 strength vs Tremere (via VampireSpecialRules); +1 bleed
         add(cards, CardBuilder.create("200014")
                         .name("Adonai (G2)")
                         .type("Vampire")
@@ -334,6 +333,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.SABBAT)
                         .disciplines("for AUS VAL")
                         .bleed(2)
+                        .attributeEffect(CryptCombatEffects.strengthVsClan(1, "Adonai", "Tremere"))
                         .gameAction(VampireWave11AFactories.adonaiEnterCombatCamarilla()));
 
         add(cards, CardBuilder.create("200015")
@@ -634,7 +634,6 @@ public final class CryptCardsAtoB {
                         .disciplines("pre spi")
                         .sterile());
 
-        // Akram (200033): once/turn after combat, if both ready, burn 1 blood to start another combat with opposing minion
         add(cards, CardBuilder.create("200033")
                         .name("Akram (G2)")
                         .type("Vampire")
@@ -644,6 +643,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("pot pre CEL QUI")
+                        .trigger(CryptCombatTriggers.akramRematchTrigger())
                         .providedGameAction(VampireWave11AFactories.akramRematchCombat()));
 
         // Aksinya Daclau (200034): once/turn after blocks declined on bleed against you, discard Master to redirect bleed
@@ -657,7 +657,7 @@ public final class CryptCardsAtoB {
                         .disciplines("cel tha ANI FOR PRE PRO")
                         .gameAction(VampireWave13CFactories.aksinyaRedirectBleed()));
 
-        // Al-Ashrad, Amr of Alamut (ADV) (200036): round-1 [tha] strikes (VampireCombatRules); blood cursed; [MERGED] Banu Haqim Inner Circle (CardRequirements/VampireReferendumRules) +1 bleed (VampireActionRules)
+        // Al-Ashrad, Amr of Alamut (ADV) (200036): round-1 [tha] strikes; blood cursed; [MERGED] Banu Haqim Inner Circle (4 votes) +1 bleed (VampireActionRules)
         add(cards, CardBuilder.create("200036")
                         .name("Al-Ashrad, Amr of Alamut (G2 ADV)")
                         .type("Vampire")
@@ -667,7 +667,9 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("AUS CEL OBF QUI THA")
                         .bloodCursed()
-                        .advanced());
+                        .advanced()
+                        .allowsFirstRoundBloodSorceryStrike()
+                        .referendumModifier(CryptReferendumModifiers.mergedVoteBonus(Title.INNER_CIRCLE.votes(), true)));
 
         // Al-Ashrad, Amr of Alamut (200035): D action costing 2 blood to burn a location requiring a clan; blood cursed; +1 bleed
         add(cards, CardBuilder.create("200035")
@@ -1119,6 +1121,7 @@ public final class CryptCardsAtoB {
                         .city("Pittsburgh")
                         .disciplines("dom pre OBT POT")
                         .bleed(2)
+                        .trigger(CryptReferendumTriggers.alvaroAbstainTrigger())
                         .providedGameAction(VampireWave11AFactories.alvaroAbstainGainBlood()));
 
         // Amadeo (200064): +1 hunt
@@ -1224,7 +1227,6 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel dom FOR PRE"));
 
-        // Amelia, The Blood Red Tears (200072): after combat, opposing minion burns 1 blood/life via VampireSpecialRules
                 add(cards, CardBuilder.create("200072")
                         .name("Amelia, The Blood Red Tears (G3)")
                         .type("Vampire")
@@ -1232,7 +1234,8 @@ public final class CryptCardsAtoB {
                         .capacity(5)
                         .group(3)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("ani obf POT"));
+                        .disciplines("ani obf POT")
+                        .trigger(CryptCombatTriggers.ameliaPostCombatBurnTrigger()));
 
         // Amenophobis (200073): +1 bleed vs Edge holder; draw 1 card & discard down after any successful [ser] action
                 add(cards, CardBuilder.create("200073")
@@ -1294,7 +1297,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("ani pro"));
 
-        // Anastasz di Zagreb (200078): -1 vote if another Justicar ready via VampireSpecialRules; ranged steal 1 blood strike
+        // Anastasz di Zagreb (200078): -1 vote if another Justicar ready; ranged steal 1 blood strike
                 add(cards, CardBuilder.create("200078")
                         .name("Anastasz di Zagreb (G3)")
                         .type("Vampire")
@@ -1304,6 +1307,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .title(Title.JUSTICAR)
                         .disciplines("ani cel dom AUS THA")
+                        .referendumModifier(CryptReferendumModifiers.anastaszOtherJusticarPenalty())
                         .combatEffect(VampireWave10AFactories.anastaszRangedStealStrike()));
 
         // Anatole, Prophet of Gehenna (200079): master phase look at & shuffle top 5 cards of library; +1 intercept
@@ -1890,6 +1894,7 @@ public final class CryptCardsAtoB {
                         .title(Title.ARCHBISHOP)
                         .city("Atlanta")
                         .disciplines("tha DOM OBT POT")
+                        .trigger(CryptReferendumTriggers.antonioDelgadoPassedTrigger())
                         .providedGameAction(VampireWave11AFactories.antonioDiscardUnlock()));
 
         // Antonio Veradas (200118): +1 stealth equipping weapon via VampireSpecialRules; discard phase burn 1 blood to unlock
@@ -2077,7 +2082,6 @@ public final class CryptCardsAtoB {
                         .disciplines("chi for DOM MYT OBT")
                         .providedGameAction(VampireWave9DFactories.theArcadianBleedAction()));
 
-        // Ardan Lane (200128): steals +1 additional blood on [tha] blood-stealing strikes (via VampireSpecialRules)
                 add(cards, CardBuilder.create("200128")
                         .name("Ardan Lane (G3)")
                         .type("Vampire")
@@ -2086,7 +2090,8 @@ public final class CryptCardsAtoB {
                         .group(3)
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
-                        .disciplines("dom obf pre AUS THA"));
+                        .disciplines("dom obf pre AUS THA")
+                        .combatModifier(CryptCombatEffects.bloodSorceryStealBloodBonus(1)));
 
         add(cards, CardBuilder.create("200129")
                         .name("Aredhel (G4)")
@@ -2098,7 +2103,7 @@ public final class CryptCardsAtoB {
                         .disciplines("aus FOR VAL")
                         .blackHand());
 
-        // Aren, Priest of Eshu (200130): +1 stealth political (VampireActionRules); opposing voters burn 1 blood (VampireReferendumRules)
+        // Aren, Priest of Eshu (200130): +1 stealth political (VampireActionRules); opposing voters burn 1 blood
                 add(cards, CardBuilder.create("200130")
                         .name("Aren, Priest of Eshu (G4)")
                         .type("Vampire")
@@ -2106,7 +2111,8 @@ public final class CryptCardsAtoB {
                         .capacity(7)
                         .group(4)
                         .sect(Sect.LAIBON)
-                        .disciplines("ani obf POT PRE"));
+                        .disciplines("ani obf POT PRE")
+                        .trigger(CryptReferendumTriggers.punishOpposingVotersTrigger("200130", "Aren, Priest of Eshu")));
 
         add(cards, CardBuilder.create("200131")
                         .name("Ariadne (G5)")
@@ -2135,7 +2141,6 @@ public final class CryptCardsAtoB {
                                                 .filter(a -> host.id().equals(a.actingMinionId()) && !a.isDirected())
                                                 .isPresent())));
 
-        // Arianne, The Conqueror (200133): round > 1 strike: combat ends + 1 post-combat damage
                 add(cards, CardBuilder.create("200133")
                         .name("Arianne, The Conqueror (G5)")
                         .type("Vampire")
@@ -2144,6 +2149,7 @@ public final class CryptCardsAtoB {
                         .group(5)
                         .sect(Sect.SABBAT)
                         .disciplines("aus CEL DOM PRE")
+                        .trigger(CryptCombatTriggers.ariannePostCombatDamageTrigger())
                         .gameAction(VampireWave9FFactories.arianneCombatEndsStrike()));
 
         add(cards, CardBuilder.create("200134")
@@ -2239,7 +2245,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .disciplines("obf THA"));
 
-        // Armin Brenner (200138): +1 pool after a referendum called by Armin passes (VampireReferendumRules)
+        // Armin Brenner (200138): +1 pool after a referendum called by Armin passes
                 add(cards, CardBuilder.create("200138")
                         .name("Armin Brenner (G4)")
                         .type("Vampire")
@@ -2249,7 +2255,8 @@ public final class CryptCardsAtoB {
                         .sect(Sect.SABBAT)
                         .title(Title.ARCHBISHOP)
                         .city("Washington")
-                        .disciplines("ani obf CEL FOR POT PRE"));
+                        .disciplines("ani obf CEL FOR POT PRE")
+                        .trigger(CryptReferendumTriggers.arminBrennerPassedPoolTrigger()));
 
         add(cards, CardBuilder.create("200139")
                         .name("Arnold Simpson (G3)")
@@ -2396,6 +2403,7 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
                         .disciplines("aus pot DOM THA")
+                        .alignsTremereVotes()
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "astridTremereVoteAlign", "Non-abstaining Tremere cast votes and ballots with Astrid at tally")));
 
@@ -2474,7 +2482,7 @@ public final class CryptCardsAtoB {
                         .city("Addis Ababa")
                         .disciplines("AUS DOM THA"));
 
-        // Ayo Igoli (200153): +1 vote per ready titled vampire you control (VampireReferendumRules); discard phase move 2 blood to uncontrolled Laibon
+        // Ayo Igoli (200153): +1 vote per ready titled vampire you control; discard phase move 2 blood to uncontrolled Laibon
         add(cards, CardBuilder.create("200153")
                         .name("Ayo Igoli (G4)")
                         .type("Vampire")
@@ -2483,6 +2491,7 @@ public final class CryptCardsAtoB {
                         .group(4)
                         .sect(Sect.LAIBON)
                         .disciplines("obf tha AUS CEL FOR PRE")
+                        .referendumModifier(CryptReferendumModifiers.ayoIgoliControllerTitledVotes())
                         .providedGameAction(VampireWave13AFactories.ayoDiscardMoveBlood()));
 
         add(cards, CardBuilder.create("201637")
@@ -2507,7 +2516,7 @@ public final class CryptCardsAtoB {
                         .infernal()
                         .costModifier(VampireWave13AFactories.azanealPutVampireDiscount()));
 
-        // Aziz, Dammar of Istanbul (200155): status counter on opposing vampire burned in combat; +1 vote per counter (via VampireReferendumRules)
+        // Aziz, Dammar of Istanbul (200155): status counter on opposing vampire burned in combat; +1 vote per counter
         add(cards, CardBuilder.create("200155")
                         .name("Aziz, Dammar of Istanbul (G2)")
                         .type("Vampire")
@@ -2519,6 +2528,7 @@ public final class CryptCardsAtoB {
                         .disciplines("ser CEL OBF PRE QUI")
                         .bloodCursed()
                         .strength(2)
+                        .referendumModifier(CryptReferendumModifiers.azizStatusCounterVotes())
                         .trigger(CryptCardHelpers.azizCombatBurnCounterTrigger()));
 
         add(cards, CardBuilder.create("200156")
@@ -2717,7 +2727,6 @@ public final class CryptCardsAtoB {
                                         && !hasClan("Giovanni").test(actor.game(), target)
                                         && !hasClan("Nosferatu").test(actor.game(), target))));
 
-        // Barry (200170): +1 strength vs ally or younger vampire (via VampireCombatRules); Sterile
                 add(cards, CardBuilder.create("200170")
                         .name("Barry (G2)")
                         .type("Vampire")
@@ -2727,7 +2736,8 @@ public final class CryptCardsAtoB {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .disciplines("ani for pot san vic")
-                        .sterile());
+                        .sterile()
+                        .attributeEffect(CryptCombatEffects.strengthVsAllyOrYoungerVampire("Barry")));
 
         // Barth (200171): prey/predator cap <= 3 vampires get -1 stealth while Barth is ready & unlocked via VampireSpecialRules
                 add(cards, CardBuilder.create("200171")
@@ -2750,7 +2760,6 @@ public final class CryptCardsAtoB {
                         .disciplines("dom obt AUS MYT NEC")
                         .trigger(bartholomewUnlockPoolTrigger()));
 
-        // Basil (200173): older vampires get +1 strength in combat with Basil (via VampireCombatRules)
                 add(cards, CardBuilder.create("200173")
                         .name("Basil (G2)")
                         .type("Vampire")
@@ -2758,7 +2767,8 @@ public final class CryptCardsAtoB {
                         .capacity(1)
                         .group(2)
                         .sect(Sect.SABBAT)
-                        .disciplines("obf"));
+                        .disciplines("obf")
+                        .attributeEffect(CryptCombatEffects.basilOlderOpponentStrengthAura()));
 
         add(cards, CardBuilder.create("200174")
                         .name("Basilia (G1)")
@@ -3251,7 +3261,6 @@ public final class CryptCardsAtoB {
                         .disciplines("pre AUS DEM OBF")
                         .bleed(2));
 
-        // Blythe Candeleria (200210): -1 strength vs Malkavian (via VampireCombatRules)
                 add(cards, CardBuilder.create("200210")
                         .name("Blythe Candeleria (G2)")
                         .type("Vampire")
@@ -3259,7 +3268,8 @@ public final class CryptCardsAtoB {
                         .capacity(3)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus THA"));
+                        .disciplines("aus THA")
+                        .attributeEffect(CryptCombatEffects.strengthVsClan(-1, "Blythe Candeleria", "Malkavian")));
 
         add(cards, CardBuilder.create("200211")
                         .name("Bobby Lemon (G3)")

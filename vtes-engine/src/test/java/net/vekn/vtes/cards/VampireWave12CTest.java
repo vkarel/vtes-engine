@@ -351,7 +351,7 @@ class VampireWave12CTest {
                 .findFirst().orElseThrow()
                 .combatEffectDefinition().orElseThrow()
                 .strikeDefinition().orElseThrow();
-        assertThat(VampireSpecialRules.effectStrikeDamageBonus(t.game(), null, blackwood, thaStrike))
+        assertThat(net.vekn.vtes.effects.CombatModifier.effectStrikeDamageBonus(t.game(), null, blackwood, thaStrike))
                 .isEqualTo(1);
 
         // Sarah Brando (201237): -1 stealth on actions directed at controller of a ready bishop or archbishop

@@ -1423,7 +1423,7 @@ public final class LibraryCardsVtoZ {
                                 .usable((g, s) -> g.view().currentCombat()
                                         .map(c -> c.round() > 1
                                                 || (c.round() == 1
-                                                        && net.vekn.vtes.effects.VampireSpecialRules
+                                                        && StandardGameActions
                                                                 .allowsFirstRoundBloodSorceryStrike(g, s)))
                                         .orElse(false)))
                         .gameAction(GameActionDefinitionBuilder.create()
@@ -1441,7 +1441,7 @@ public final class LibraryCardsVtoZ {
                                 .usable((g, s) -> g.view().currentCombat()
                                         .map(c -> c.round() > 1
                                                 || (c.round() == 1
-                                                        && net.vekn.vtes.effects.VampireSpecialRules
+                                                        && StandardGameActions
                                                                 .allowsFirstRoundBloodSorceryStrike(g, s)))
                                         .orElse(false))));
 

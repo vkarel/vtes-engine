@@ -7,6 +7,7 @@ import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.DeclaredStrike;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.enums.ActionState;
@@ -86,9 +87,9 @@ class VampireWave13ETest {
         // 6. Gerald Windham (200508): while untitled, +1 vote per ready titled vampire controlled by OTHER Methuselahs
         CardView gerald = t.spawnVampire(alice, "200508", 9);
         CardView bobPrince = t.spawnVampire(bob, VAMP_PRINCE, 7);
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, gerald)).isEqualTo(1);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, gerald)).isEqualTo(1);
         gerald.set(Attributes.TITLE, Title.PRINCE.name());
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, gerald)).isZero();
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, gerald)).isZero();
         while (t.game().view().currentReferendum().isPresent()) {
             ReferendumView cur = t.game().view().currentReferendum().orElseThrow();
             PlayerView imp = t.game().view().player(cur.impulsePlayerId().orElseThrow());
@@ -147,7 +148,7 @@ class VampireWave13ETest {
         // 5. Elimelech the Twice-Damned (200410): innate first strike
         CardView elimelech = t.spawnVampire(alice, "200410", 11);
         CombatView eliCombat = t.startStandaloneCombat(elimelech, bobPrince);
-        assertThat(VampireSpecialRules.hasInnateFirstStrike(t.game(), eliCombat, elimelech, bobPrince)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.hasInnateFirstStrike(t.game(), eliCombat, elimelech, bobPrince)).isTrue();
         eliCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -174,15 +175,15 @@ class VampireWave13ETest {
         CardView bobAlly = t.spawnAlly(bob, CARD_ALLY_CARLTON, 3);
         CardView bobSabbat = t.spawnVampire(bob, VAMP_SABBAT, 5);
         CombatView jVsAlly = t.startStandaloneCombat(jamal, bobAlly);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), jVsAlly, jamal.id())).isEqualTo(1);
+        assertThat(jVsAlly.effectiveStrength(jamal.id())).isEqualTo(2);
         jVsAlly.enterEndOfCombat();
         t.finishCombat();
         CombatView jVsCam = t.startStandaloneCombat(jamal, bobPrince);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), jVsCam, jamal.id())).isEqualTo(1);
+        assertThat(jVsCam.effectiveStrength(jamal.id())).isEqualTo(2);
         jVsCam.enterEndOfCombat();
         t.finishCombat();
         CombatView jVsSab = t.startStandaloneCombat(jamal, bobSabbat);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), jVsSab, jamal.id())).isZero();
+        assertThat(jVsSab.effectiveStrength(jamal.id())).isEqualTo(1);
         jVsSab.enterEndOfCombat();
         t.finishCombat();
     }
@@ -252,9 +253,9 @@ class VampireWave13ETest {
                 .damageType(DamageType.NORMAL)
                 .initialAmount(2)
                 .build();
-        assertThat(VampireSpecialRules.isImmuneToDamage(t.game(), micCombat, weaponPkt, mictlan)).isTrue();
-        assertThat(VampireSpecialRules.isImmuneToSourceDamage(t.game(), mictlan, bobMagnum)).isTrue();
-        assertThat(VampireSpecialRules.isImmuneToSourceDamage(t.game(), mictlan, bobVamp)).isFalse();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToDamage(t.game(), micCombat, weaponPkt, mictlan)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(t.game(), mictlan, bobMagnum)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(t.game(), mictlan, bobVamp)).isFalse();
         micCombat.enterEndOfCombat();
         t.finishCombat();
         fianna.set(Attributes.BLOOD, 5);

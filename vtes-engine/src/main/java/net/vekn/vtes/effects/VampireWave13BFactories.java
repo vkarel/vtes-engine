@@ -89,7 +89,7 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
  *   <li>{@code 200443} Eurayle Gelasia Mylonas (unlock a minion as an action; +2 stealth if you
  *       control that minion — via {@link VampireActionRules})</li>
  *   <li>{@code 200452} Fabrizia Contreraz (-2 votes while prey controls no ready Camarilla
- *       vampires — via {@link VampireReferendumRules})</li>
+ *       vampires — via {@link ReferendumModifier})</li>
  *   <li>{@code 200455} Fakir al Sidi (polling before votes/ballots cast: burn 3 blood to fail the
  *       referendum; 1 optional press each combat)</li>
  *   <li>{@code 200458} Father Juan Carlos (during bleed action burn 1 blood for -1 bleed and +1

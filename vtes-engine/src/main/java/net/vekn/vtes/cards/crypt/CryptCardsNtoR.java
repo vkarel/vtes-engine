@@ -695,6 +695,7 @@ public final class CryptCardsNtoR {
                         .group(6)
                         .sect(Sect.SABBAT)
                         .disciplines("cel dom AUS FOR VAL")
+                        .combatModifier(CryptCombatEffects.meleeWeaponDamageBonus(1))
                         .providedGameAction(VampireWave8DFactories.nurielRoundOneAdditionalStrike()));
 
         add(cards, CardBuilder.create("201810")
@@ -2437,7 +2438,6 @@ public final class CryptCardsNtoR {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus PRE"));
 
-        // Reverend Blackwood (201182): damaging strikes requiring [tha] inflict +1 damage (VampireCombatRules)
                 add(cards, CardBuilder.create("201182")
                         .name("Reverend Blackwood (G2)")
                         .type("Vampire")
@@ -2446,7 +2446,8 @@ public final class CryptCardsNtoR {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
-                        .disciplines("obf DOM THA"));
+                        .disciplines("obf DOM THA")
+                        .combatModifier(CryptCombatEffects.bloodSorceryStrikeDamageBonus(1)));
 
         add(cards, CardBuilder.create("201183")
                         .name("Reverend Djoser Jones (G4)")

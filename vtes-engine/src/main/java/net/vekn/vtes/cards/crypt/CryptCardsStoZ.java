@@ -364,7 +364,8 @@ public final class CryptCardsStoZ {
                         .group(7)
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
-                        .disciplines("cel pre tha OBF"));
+                        .disciplines("cel pre tha OBF")
+                        .referendumModifier(CryptReferendumModifiers.samiraForbidAgainstPrince()));
 
         add(cards, CardBuilder.create("201230")
                         .name("Sammy (G1)")
@@ -508,7 +509,7 @@ public final class CryptCardsStoZ {
                         .disciplines("aus nec ser OBF PRE")
                         .providedGameAction(VampireWave12BFactories.sarrasineBurnEdgeMasterAction()));
 
-        // Sascha Vykos (ADV) (201245): draw 1 card after another Methuselah plays a master; [MERGED] Sabbat Cardinal (CardRequirements/VampireReferendumRules)
+        // Sascha Vykos (ADV) (201245): draw 1 card after another Methuselah plays a master; [MERGED] Sabbat Cardinal (+1 vote over Archbishop)
                 add(cards, CardBuilder.create("201245")
                         .name("Sascha Vykos, The Angel of Caine (G2 ADV)")
                         .type("Vampire")
@@ -520,10 +521,10 @@ public final class CryptCardsStoZ {
                         .city("Washington")
                         .disciplines("ani dom AUS THA VIC")
                         .advanced()
+                        .referendumModifier(CryptReferendumModifiers.mergedVoteBonus(1, true))
                         .trigger(CryptCardPlayedTriggers.saschaAdvOtherMasterDrawTrigger())
                         .providedGameAction(VampireWave12DFactories.saschaAdvDrawAfterMaster()));
 
-        // Sascha Vykos (201244): once/turn after opposing vampire in combat goes to torpor (VampireCombatRules), +2 hand size until EOT
                 add(cards, CardBuilder.create("201244")
                         .name("Sascha Vykos, The Angel of Caine (G2)")
                         .type("Vampire")
@@ -533,6 +534,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .title(Title.PRISCUS)
                         .disciplines("ani dom AUS THA VIC")
+                        .trigger(CryptCombatTriggers.saschaTorporHandSizeTrigger())
                         .providedGameAction(VampireWave12DFactories.saschaTorporHandSize()));
 
         add(cards, CardBuilder.create("201246")
@@ -695,7 +697,6 @@ public final class CryptCardsStoZ {
                         .bleed(2)
                         .trigger(CryptStateCheckTriggers.selaArchbishopTrigger()));
 
-        // Selena (201261): damage inflicted by a werewolf is aggravated (via VampireSpecialRules)
                 add(cards, CardBuilder.create("201261")
                         .name("Selena (G3)")
                         .type("Vampire")
@@ -704,7 +705,8 @@ public final class CryptCardsStoZ {
                         .group(3)
                         .sect(Sect.SABBAT)
                         .disciplines("AUS DOM THA")
-                        .blackHand());
+                        .blackHand()
+                        .combatModifier(CryptCombatEffects.werewolfDamageAggravated()));
 
         add(cards, CardBuilder.create("201262")
                         .name("Selma the Repugnant (G1)")
@@ -1186,7 +1188,6 @@ public final class CryptCardsStoZ {
                         .disciplines("ani obf pot")
                         .trigger(CryptCardHelpers.slagReferendumRevealTrigger()));
 
-        // Smallpox Griet (201299): consecutive-round hand damage adds pox counter; mandatory 1 damage on unlock; burn counters if Smallpox leaves ready
                 add(cards, CardBuilder.create("201299")
                         .name("Smallpox Griet (G3)")
                         .type("Vampire")
@@ -1196,6 +1197,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .disciplines("thn ANI CEL OBF POT")
                         .providedGameAction(VampireWave10IFactories.smallpoxUnlockDamage())
+                        .trigger(CryptCombatTriggers.smallpoxGrietCombatDamageTrigger())
                         .trigger(CryptStateCheckTriggers.smallpoxPoxCleanupOnStateCheckTrigger())
                         .trigger(CryptStateCheckTriggers.smallpoxPoxCleanupOnLeaveReadyTrigger()));
 
@@ -1339,7 +1341,7 @@ public final class CryptCardsStoZ {
                         .disciplines("aus tha DOM")
                         .providedGameAction(VampireWave8EFactories.sriSansaUnlockTransfer()));
 
-        // Stanislava (201312): retainers on opposing combatant lose abilities (VampireCombatRules); allies cannot block her (VampireActionRules)
+        // Stanislava (201312): allies cannot block her (VampireActionRules)
                 add(cards, CardBuilder.create("201312")
                         .name("Stanislava (G2)")
                         .type("Vampire")
@@ -1349,7 +1351,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .title(Title.INNER_CIRCLE)
                         .disciplines("ANI CEL DOM FOR PRO")
-                        .bleed(3));
+                        .bleed(3)
+                        .combatModifier(CryptCombatEffects.suppressOpposingRetainersInCombat()));
 
         add(cards, CardBuilder.create("201313")
                         .name("Stavros (G4)")
@@ -1881,7 +1884,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .disciplines("cel AUS DEM PRE"));
 
-        // Tegyrius, Vizier (ADV) (201353): Camarilla Banu Haqim burn 1 blood for +1 vote in polling; [MERGED] Banu Haqim Justicar (CardRequirements/VampireReferendumRules)
+        // Tegyrius, Vizier (ADV) (201353): Camarilla Banu Haqim burn 1 blood for +1 vote in polling; [MERGED] Banu Haqim Justicar (3 votes)
                 add(cards, CardBuilder.create("201353")
                         .name("Tegyrius, Vizier (G2 ADV)")
                         .type("Vampire")
@@ -1892,6 +1895,7 @@ public final class CryptCardsStoZ {
                         .disciplines("AUS CEL FOR PRE QUI")
                         .bloodCursed()
                         .advanced()
+                        .referendumModifier(CryptReferendumModifiers.mergedVoteBonus(Title.JUSTICAR.votes(), true))
                         .providedGameAction(VampireWave12EFactories.tegyriusAdvCamarillaBanuVote()));
 
         // Tegyrius, Vizier (201352): any Banu Haqim +1 stealth action put 1 allegiance counter -> Camarilla (CardRequirements)
@@ -3406,7 +3410,6 @@ public final class CryptCardsStoZ {
                         .sect(Sect.SABBAT)
                         .disciplines("aus dom for pot tha"));
 
-        // Violet Tremain (201449): hand strike inflicting >= 2 damage to opposing vampire gives -1 capacity at end of combat (VampireCombatRules)
                 add(cards, CardBuilder.create("201449")
                         .name("Violet Tremain (G2)")
                         .type("Vampire")
@@ -3415,7 +3418,9 @@ public final class CryptCardsStoZ {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .title(Title.BISHOP)
-                        .disciplines("dom pre tha vic"));
+                        .disciplines("dom pre tha vic")
+                        .trigger(CryptCombatTriggers.violetTremainCombatDamageTrigger())
+                        .trigger(CryptCombatTriggers.violetTremainPostCombatCapacityTrigger()));
 
         add(cards, CardBuilder.create("201450")
                         .name("Violette Prentiss (G1)")
@@ -3780,6 +3785,7 @@ public final class CryptCardsStoZ {
                         .sect(Sect.CAMARILLA)
                         .disciplines("aus cel qui OBF")
                         .bloodCursed()
+                        .combatModifier(CryptCombatEffects.firstStrikeVsYoungerVampire())
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "wiseFrogFirstStrikeYounger", "Strikes with first strike in combat with a younger vampire")));
 

@@ -43,5 +43,13 @@ public enum TriggerType {
     /** Trigger fired when a Blood Hunt referendum is about to start (may cancel it or add initial votes). */
     BLOOD_HUNT_START,
     /** Trigger fired when a vampire finishes diablerizing another vampire (before Blood Hunt starts). */
-    DIABLERIE_COMPLETED
+    DIABLERIE_COMPLETED,
+    /** Trigger fired whenever unprevented combat damage is recorded against a combatant. */
+    COMBAT_DAMAGE_INFLICTED,
+    /** Trigger fired when any Methuselah burns The Edge for a vote during a referendum. */
+    EDGE_BURNED_FOR_VOTE,
+    /** Trigger fired after referendum outcome is determined, immediately before effects resolve. */
+    REFERENDUM_PRE_RESOLVE,
+    /** Trigger fired after a referendum resolves ({@code PASSED}, {@code FAILED}, or {@code CANCELLED}). */
+    REFERENDUM_RESOLVED
 }

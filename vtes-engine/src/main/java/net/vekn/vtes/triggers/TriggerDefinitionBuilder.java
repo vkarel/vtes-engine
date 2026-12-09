@@ -284,6 +284,79 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Configures this trigger to fire after a combat closes (defaulting to
+     * {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)} so both combatants and
+     * sideline observers can react).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCombatEnd() {
+        this.type = TriggerType.COMBAT_END;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire whenever unprevented combat damage is recorded against a
+     * combatant (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)} so
+     * either the damaged minion or the inflicting minion can react).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCombatDamageInflicted() {
+        this.type = TriggerType.COMBAT_DAMAGE_INFLICTED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire when any Methuselah burns The Edge for a vote in a referendum
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onEdgeBurnedForVote() {
+        this.type = TriggerType.EDGE_BURNED_FOR_VOTE;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire immediately before a referendum's pass/fail effects execute
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onReferendumPreResolve() {
+        this.type = TriggerType.REFERENDUM_PRE_RESOLVE;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire after a referendum resolves ({@code PASSED}, {@code FAILED},
+     * or {@code CANCELLED}; defaulting to {@link TriggerSubjectScope#SELF} with
+     * {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onReferendumResolved() {
+        this.type = TriggerType.REFERENDUM_RESOLVED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
      * Sets the registration scope controlling when this trigger is registered on its source view.
      *
      * @param registrationScope registration scope, must not be null

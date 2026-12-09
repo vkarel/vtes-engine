@@ -9,7 +9,6 @@ import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.StrikeDefinition;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave13FFactories;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
@@ -218,10 +217,10 @@ class VampireWave13FTest {
         StrikeDefinition rangedStrike = StrikeDefinition.builder("test:ranged", StrikeKind.SPECIAL)
                 .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                 .build();
-        assertThat(VampireSpecialRules.effectStrikeDamageBonus(t.game(), draconCombat, dracon, rangedStrike))
+        assertThat(net.vekn.vtes.effects.CombatModifier.effectStrikeDamageBonus(t.game(), draconCombat, dracon, rangedStrike))
                 .isEqualTo(1);
         CardView theftCard = t.spawnHandCard(alice, CARD_THEFT_OF_VITAE);
-        assertThat(VampireSpecialRules.stealBloodStrikeBonus(t.game(), dracon, theftCard, CARD_THEFT_OF_VITAE))
+        assertThat(net.vekn.vtes.effects.CombatModifier.stealBloodStrikeBonus(t.game(), dracon, theftCard, CARD_THEFT_OF_VITAE))
                 .isEqualTo(1);
         draconCombat.enterEndOfCombat();
         t.finishCombat();

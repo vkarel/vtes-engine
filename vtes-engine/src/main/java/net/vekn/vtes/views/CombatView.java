@@ -21,6 +21,7 @@ import net.vekn.vtes.client.ClientCombatLogEntry;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatCarryoverSpec;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.DamagePacket;
 import net.vekn.vtes.effects.DamagePreventionSpec;
 import net.vekn.vtes.effects.DeclaredStrike;
@@ -30,7 +31,6 @@ import net.vekn.vtes.effects.PressGrant;
 import net.vekn.vtes.effects.StrikeCandidate;
 import net.vekn.vtes.effects.StrikeDefinition;
 import net.vekn.vtes.effects.StrikeRestrictionPredicate;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
@@ -51,6 +51,8 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.triggers.Trigger;
+import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.utils.Conversions;
 
 /**
@@ -344,6 +346,22 @@ public class CombatView extends View {
                 .build();
         combat.reconcile();
         def.onAttach(game, combat, promoted);
+    }
+
+    /**
+     * Attaches a registered {@link CombatEffectDefinition} to this combat for {@code subjectId}.
+     *
+     * @param combatEffectDefinitionId registered combat effect definition ID, must not be null
+     * @param subjectId                beneficiary combatant UUID, may be null
+     * @param sourceCardId             originating entity UUID, may be null
+     * @param cardId                   originating KRCG card ID, may be null
+     */
+    public void attachEffect(
+            String combatEffectDefinitionId,
+            UUID subjectId,
+            UUID sourceCardId,
+            String cardId) {
+        promoteCarryover(game(), this, combatEffectDefinitionId, subjectId, sourceCardId, cardId, null);
     }
 
     @Override
@@ -845,7 +863,7 @@ public class CombatView extends View {
                 .argument("packet", packet)
                 .requireNonNull(packet, "DamagePacket is null");
         View target = findViewById(packet.targetMinionId()).orElse(null);
-        if (target != null && VampireSpecialRules.isImmuneToDamage(game(), this, packet, target)) {
+        if (target != null && CombatModifier.isImmuneToDamage(game(), this, packet, target)) {
             return;
         }
         if (target != null
@@ -873,7 +891,7 @@ public class CombatView extends View {
                 }
             }
             if (!upgradeToAggravated
-                    && VampireSpecialRules.shouldUpgradeDamageToAggravated(game(), this, packet, target)) {
+                    && CombatModifier.shouldUpgradeDamageToAggravated(game(), this, packet, target)) {
                 upgradeToAggravated = true;
             }
             if (upgradeToAggravated) {
@@ -1302,6 +1320,10 @@ public class CombatView extends View {
      * @param amount   non-negative damage points inflicted
      */
     public void recordDamageInflicted(UUID minionId, int amount) {
+        recordDamageInflicted(minionId, amount, false);
+    }
+
+    private void recordDamageInflicted(UUID minionId, int amount, boolean handDamage) {
         if (amount <= 0) {
             return;
         }
@@ -1310,17 +1332,15 @@ public class CombatView extends View {
                 : Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND;
         set(key, optionalInteger(key, 0) + amount);
         UUID inflictorId = isActingMinion(minionId) ? defendingMinionId() : actingMinionId();
-        View inflictor = inflictorId != null ? findViewById(inflictorId).orElse(null) : null;
         View target = findViewById(minionId).orElse(null);
-        if (inflictor != null && target != null && !inflictor.isContested()
-                && "201797".equals(inflictor.optionalString(Attributes.CARD_ID).orElse(null))
-                && !id().toString()
-                        .equals(inflictor.optionalString(Attributes.ELIE_CORRUPTION_COMBAT_ID).orElse(null))) {
-            inflictor.set(Attributes.ELIE_CORRUPTION_COMBAT_ID, id().toString());
-            net.vekn.vtes.effects.StandardGameActions.addCorruptionCounter(target, inflictor.controllerId(), 1);
-        }
         if (target != null) {
-            net.vekn.vtes.effects.VampireSpecialRules.onCombatDamageInflicted(game(), this, target, amount);
+            TriggerContext dmgCtx = TriggerContext.combatDamageInflicted(
+                    id(), inflictorId, target.id(), amount, handDamage);
+            for (Trigger trigger : game().view().matchingTriggers(dmgCtx)) {
+                game().view().trigger(trigger.id())
+                        .filter(t -> t.definition().condition().test(game(), t))
+                        .ifPresent(t -> t.definition().effect().execute(game(), t, dmgCtx));
+            }
         }
     }
 
@@ -1844,7 +1864,7 @@ public class CombatView extends View {
                 }
             }
         }
-        bonus += VampireSpecialRules.handStrikeDamageBonus(game(), this, minionId);
+        bonus += CombatModifier.handStrikeDamageBonus(game(), this, minionId);
         return bonus;
     }
 
@@ -1864,7 +1884,7 @@ public class CombatView extends View {
                 return DamageType.AGGRAVATED;
             }
         }
-        if (VampireSpecialRules.isHandStrikeAggravated(game(), this, minionId)) {
+        if (CombatModifier.isHandStrikeAggravated(game(), this, minionId)) {
             return DamageType.AGGRAVATED;
         }
         View minion = game().views().filter(v -> minionId.equals(v.id())).findFirst().orElse(null);
@@ -3115,7 +3135,7 @@ public class CombatView extends View {
         View owner = game().getView(ownerMinionId);
         for (View attached : List.copyOf(owner.attachedViews())) {
             if (!attached.isInPlay() || attached.isContested()
-                    || VampireSpecialRules.isAnimalRetainerSuppressed(game(), attached)) {
+                    || CombatModifier.isPermanentSuppressed(game(), attached)) {
                 continue;
             }
             String attachedCardId = attached.optionalString(Attributes.CARD_ID).orElse(null);
@@ -3241,7 +3261,7 @@ public class CombatView extends View {
                         Optional<WeaponDefinition> weaponOpt = weaponView.optionalCard().flatMap(Card::weaponDefinition);
                         weaponOpt.ifPresent(weapon -> {
                             DeclaredStrike weaponOpposing = (effectiveOpposing.kind() == StrikeKind.DODGE
-                                    && VampireSpecialRules.isWeaponStrikeUndodgeable(game(), this, striker, weapon))
+                                    && CombatModifier.isWeaponStrikeUndodgeable(game(), this, striker, weapon))
                                     ? DeclaredStrike.none()
                                     : effectiveOpposing;
                             weapon.strike().resolve(
@@ -3251,7 +3271,7 @@ public class CombatView extends View {
                             set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(snapshot));
                         } else {
                             int weaponBonus = weaponOpt
-                                    .map(w -> VampireSpecialRules.weaponStrikeDamageBonus(game(), this, striker, w))
+                                    .map(w -> CombatModifier.weaponStrikeDamageBonus(game(), this, striker, w))
                                     .orElse(0);
                             if (weaponBonus != 0) {
                                 List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
@@ -3322,7 +3342,7 @@ public class CombatView extends View {
         List<DamagePacket> snapshot = pendingDamagePackets();
         strikeDef.ifPresent(def -> {
             def.resolve(game(), this, striker, sourceView, declared, opposing);
-            int effectBonus = VampireSpecialRules.effectStrikeDamageBonus(game(), this, striker, def);
+            int effectBonus = CombatModifier.effectStrikeDamageBonus(game(), this, striker, def);
             if (effectBonus != 0) {
                 List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
                 if (after.size() > snapshot.size()) {
@@ -3752,7 +3772,7 @@ public class CombatView extends View {
                     ? Attributes.ACTING_CANNOT_PRESS_ROUND
                     : Attributes.DEFENDING_CANNOT_PRESS_ROUND, true);
         }
-        int aggConverted = VampireSpecialRules.aggravatedConvertedToNormal(game(), this, targetView, aggTotal);
+        int aggConverted = CombatModifier.aggravatedConvertedToNormal(game(), this, targetView, aggTotal);
         if (aggConverted > 0) {
             aggTotal -= aggConverted;
             normalTotal += aggConverted;
@@ -3796,9 +3816,6 @@ public class CombatView extends View {
                     ? Attributes.HAND_MELEE_DAMAGE_DEALT_BY_ACTING
                     : Attributes.HAND_MELEE_DAMAGE_DEALT_BY_DEFENDING, true);
         }
-        if (dealtHandDamage && strikerId != null && isCombatant(targetId)) {
-            VampireSpecialRules.onCombatHandDamageInflicted(game(), this, strikerId, targetView);
-        }
 
         if (targetView.type() != EntityType.MINION && !isCombatant(targetId)) {
             String retainerCardId = targetView.optionalString(Attributes.CARD_ID).orElse(null);
@@ -3835,7 +3852,7 @@ public class CombatView extends View {
             int nextLife = Math.max(0, currentLife - totalDamage);
             targetView.set(Attributes.LIFE, nextLife);
             if (isCombatant(targetId)) {
-                recordDamageInflicted(targetId, totalDamage);
+                recordDamageInflicted(targetId, totalDamage, dealtHandDamage);
             }
             if (nextLife <= 0) {
                 Region targetRegion = isImbued ? Region.INCAPACITATED : Region.ASH_HEAP;
@@ -3844,7 +3861,7 @@ public class CombatView extends View {
             return;
         }
 
-        applyVampireDamageAndMending(targetView, normalTotal, aggTotal);
+        applyVampireDamageAndMending(targetView, normalTotal, aggTotal, dealtHandDamage);
     }
 
     /**
@@ -3884,7 +3901,7 @@ public class CombatView extends View {
         View striker = findViewById(minionId).orElse(null);
         UUID oppId = opposingMinionId(minionId);
         View opp = oppId != null ? findViewById(oppId).orElse(null) : null;
-        if (VampireSpecialRules.hasInnateFirstStrike(game(), this, striker, opp)) {
+        if (CombatModifier.hasInnateFirstStrike(game(), this, striker, opp)) {
             return true;
         }
         for (CombatEffectView effect : attachedEffects()) {
@@ -3924,6 +3941,11 @@ public class CombatView extends View {
     }
 
     private void applyVampireDamageAndMending(View vampireView, int normalTotal, int aggTotal) {
+        applyVampireDamageAndMending(vampireView, normalTotal, aggTotal, false);
+    }
+
+    private void applyVampireDamageAndMending(
+            View vampireView, int normalTotal, int aggTotal, boolean handDamage) {
         UUID vampireId = vampireView.id();
         boolean treatAggAsNormal = false;
         boolean mendingForbidden = false;
@@ -3990,7 +4012,7 @@ public class CombatView extends View {
         vampireView.set(Attributes.BLOOD, blood);
         if (isCombatant(vampireId)) {
             recordBloodLostToDamage(vampireId, bloodBurned);
-            recordDamageInflicted(vampireId, effectiveNormal + effectiveAgg);
+            recordDamageInflicted(vampireId, effectiveNormal + effectiveAgg, handDamage);
         }
     }
 
@@ -5067,9 +5089,11 @@ public class CombatView extends View {
             }
             for (UUID cid : List.of(actingMinionId, defendingMinionId)) {
                 View m = game.getView(cid);
-                int handBonus = VampireSpecialRules.combatHandSizeBonus(game, m);
-                if (handBonus > 0) {
-                    grantCombatHandSizeBonus(game, m.controllerId(), handBonus);
+                if (!m.isContested()) {
+                    int handBonus = m.integerValue(Attributes.COMBAT_HAND_SIZE_BONUS, 0).value();
+                    if (handBonus > 0) {
+                        grantCombatHandSizeBonus(game, m.controllerId(), handBonus);
+                    }
                 }
             }
             context.leave();

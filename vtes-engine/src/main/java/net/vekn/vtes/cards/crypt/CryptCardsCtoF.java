@@ -114,7 +114,7 @@ public final class CryptCardsCtoF {
                         .path("Caine")
                         .disciplines("ANI OBF THA"));
 
-        // Cagliostro, The Grand Copht (200231): +1 discard action (VampireLifecycleRules); if blocked & combat occurs, +1 corruption counter on blocker after combat (VampireActionRules/VampireCombatRules)
+        // Cagliostro, The Grand Copht (200231): +1 discard action (VampireLifecycleRules); if blocked & combat occurs, +1 corruption counter on blocker after combat
                 add(cards, CardBuilder.create("200231")
                         .name("Cagliostro, The Grand Copht (G4)")
                         .type("Vampire")
@@ -122,7 +122,8 @@ public final class CryptCardsCtoF {
                         .capacity(8)
                         .group(4)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("nec pot OBF PRE SER"));
+                        .disciplines("nec pot OBF PRE SER")
+                        .trigger(CryptCombatTriggers.cagliostroPostCombatCorruptionTrigger()));
 
         // Cailean (200232): before range, set range for the round and skip Determine Range
                 add(cards, CardBuilder.create("200232")
@@ -261,7 +262,7 @@ public final class CryptCardsCtoF {
                         .city("Boston")
                         .disciplines("ani aus cel DOM FOR THA"));
 
-        // Carlak (200244): referendum blood gain via VampireSpecialRules + 1 optional press each combat
+        // Carlak (200244): referendum blood gain trigger + 1 optional press each combat
                 add(cards, CardBuilder.create("200244")
                         .name("Carlak (G5)")
                         .type("Vampire")
@@ -272,6 +273,7 @@ public final class CryptCardsCtoF {
                         .title(Title.PRINCE)
                         .city("Prague")
                         .disciplines("dom pot CEL PRE")
+                        .trigger(CryptReferendumTriggers.carlakReferendumBloodTrigger())
                         .combatEffect(VampireWave9FFactories.carlakOptionalPress()));
 
         // Carlotta Giovanni (200245): +1 stealth action costing 1 blood to exchange 1 card in hand for 1 library card in ash heap
@@ -338,7 +340,8 @@ public final class CryptCardsCtoF {
                         .sect(Sect.SABBAT)
                         .title(Title.ARCHBISHOP)
                         .city("Montreal")
-                        .disciplines("aus DOM OBT POT PRE"));
+                        .disciplines("aus DOM OBT POT PRE")
+                        .combatModifier(CryptCombatEffects.immuneToAllyAndRetainerDamage()));
 
         // Caroline Bishops (200250): cannot block non-Camarilla vampires (via VampireActionRules)
                 add(cards, CardBuilder.create("200250")
@@ -367,7 +370,8 @@ public final class CryptCardsCtoF {
                         .group(6)
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
-                        .disciplines("pro AUS DOM OBF"));
+                        .disciplines("pro AUS DOM OBF")
+                        .referendumModifier(CryptReferendumModifiers.carterCallerPrimogenVotes()));
 
         add(cards, CardBuilder.create("201521")
                         .name("Casey Snyder (G6)")
@@ -380,7 +384,6 @@ public final class CryptCardsCtoF {
                         .city("Columbus")
                         .disciplines("ani cel for PRO"));
 
-        // Casino Reeds (200252): transfer up to 3 blood to younger uncontrolled Nosferatu; +1 ranged strike damage via VampireSpecialRules
                 add(cards, CardBuilder.create("200252")
                         .name("Casino Reeds (G3)")
                         .type("Vampire")
@@ -391,6 +394,7 @@ public final class CryptCardsCtoF {
                         .title(Title.PRINCE)
                         .city("Seattle")
                         .disciplines("cel dem ANI OBF POT")
+                        .combatModifier(CryptCombatEffects.rangedStrikeDamageBonus(1))
                         .gameAction(VampireWave10AFactories.casinoTransferBloodAction()));
 
         add(cards, CardBuilder.create("200254")
@@ -488,6 +492,7 @@ public final class CryptCardsCtoF {
                         .group(6)
                         .sect(Sect.CAMARILLA)
                         .disciplines("pot ANI DOM OBF")
+                        .trigger(CryptReferendumTriggers.cedrickCalhounFailedOrCancelledTrigger())
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "cedrickTorporOnFailedRef", "Goes to torpor if referendum he calls is cancelled or fails")));
 
@@ -615,7 +620,6 @@ public final class CryptCardsCtoF {
                         .sect(Sect.SABBAT)
                         .disciplines("obf pro ser"));
 
-        // Chas Giovanni Tello (200268): +1 strength vs titled vampire (VampireCombatRules)
                 add(cards, CardBuilder.create("200268")
                         .name("Chas Giovanni Tello (G2)")
                         .type("Vampire")
@@ -624,6 +628,7 @@ public final class CryptCardsCtoF {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("DOM POT")
+                        .attributeEffect(CryptCombatEffects.strengthVsTitledVampire("Chas Giovanni Tello"))
                         .providedGameAction(VampireWave11FFactories.chasCancelAction()));
 
         // Chaundice (200269): twice/combat prevent 2 non-aggravated strike damage; Flight; Tremere antitribu slave
@@ -1007,6 +1012,7 @@ public final class CryptCardsCtoF {
                         .group(4)
                         .sect(Sect.SABBAT)
                         .disciplines("dom pot pro ANI AUS VIC fli")
+                        .attributeEffect(CryptCombatEffects.strengthVsWerewolf("Count Vladimir Rustovitch"))
                         .trigger(CryptCardHelpers.vladimirCombatReplaceTrigger())
                         .providedGameAction(GameActionDefinitionBuilder.create("200296:extra_draw")
                                 .name("Count Vladimir Rustovitch: Draw 1 Additional Card (Discard Down)")
@@ -1175,7 +1181,6 @@ public final class CryptCardsCtoF {
                         .trigger(VampireWave13BFactories.cybeleExtraMasterActionTrigger())
                         .providedGameAction(VampireWave13BFactories.cybeleBleedAction()));
 
-        // Cynthia Ingold (200306): Sabbat; +1 strength in combat with a Camarilla vampire (via VampireCombatRules); Sterile
                 add(cards, CardBuilder.create("200306")
                         .name("Cynthia Ingold (G2)")
                         .type("Vampire")
@@ -1184,7 +1189,8 @@ public final class CryptCardsCtoF {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .disciplines("ani for pre SPI")
-                        .sterile());
+                        .sterile()
+                        .attributeEffect(CryptCombatEffects.strengthVsCamarillaVampire("Cynthia Ingold")));
 
         // Cyscek (200307): ready after Gehenna event -> gain Edge + caster burns 1 pool
                 add(cards, CardBuilder.create("200307")
@@ -1284,6 +1290,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.ANARCH)
                         .disciplines("dom obf AUS CEL")
                         .advanced()
+                        .mergedCombatHandSizeBonus(1)
                         .attributeEffect(VampireWave8AFactories.passiveAbilityMarker(
                                 "dancinDanaCombatHandSize", "[MERGED] +1 hand size in combat")));
 
@@ -1334,7 +1341,6 @@ public final class CryptCardsCtoF {
                         .disciplines("chi for ANI PRO")
                         .trigger(danielleDironUnlockBloodTrigger()));
 
-        // Danny Larkshill (200318): +1 strength in combat with a younger vampire (via VampireCombatRules)
                 add(cards, CardBuilder.create("200318")
                         .name("Danny Larkshill (G2)")
                         .type("Vampire")
@@ -1342,7 +1348,8 @@ public final class CryptCardsCtoF {
                         .capacity(7)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("obf obt pot PRE SER"));
+                        .disciplines("obf obt pot PRE SER")
+                        .attributeEffect(CryptCombatEffects.strengthVsYoungerVampire("Danny Larkshill")));
 
         add(cards, CardBuilder.create("200319")
                         .name("Danylo (G5)")
@@ -1487,7 +1494,6 @@ public final class CryptCardsCtoF {
                         .city("Paris")
                         .disciplines("AUS DOM FOR PRE"));
 
-        // Dedefra (200328): Independent; +1 strength in combat with a Camarilla vampire (via VampireCombatRules)
                 add(cards, CardBuilder.create("200328")
                         .name("Dedefra (G2)")
                         .type("Vampire")
@@ -1495,7 +1501,8 @@ public final class CryptCardsCtoF {
                         .capacity(5)
                         .group(2)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("nec obf SER"));
+                        .disciplines("nec obf SER")
+                        .attributeEffect(CryptCombatEffects.strengthVsCamarillaVampire("Dedefra")));
 
         add(cards, CardBuilder.create("200329")
                         .name("Dela Eden (G3)")
@@ -1915,7 +1922,6 @@ public final class CryptCardsCtoF {
                         .disciplines("ani dom vic AUS FOR")
                         .gameAction(VampireWave11CFactories.dominiqueVandalLocationAction()));
 
-        // Dominique Santo Paulo (200359): +1 strength vs Nosferatu or Nosferatu antitribu (via VampireCombatRules)
                 add(cards, CardBuilder.create("200359")
                         .name("Dominique Santo Paulo (G4)")
                         .type("Vampire")
@@ -1924,7 +1930,9 @@ public final class CryptCardsCtoF {
                         .group(4)
                         .sect(Sect.SABBAT)
                         .disciplines("pot pre AUS CEL")
-                        .blackHand());
+                        .blackHand()
+                        .attributeEffect(CryptCombatEffects.strengthVsClan(
+                                1, "Dominique Santo Paulo", "Nosferatu", "Nosferatu antitribu")));
 
         add(cards, CardBuilder.create("200360")
                         .name("Don Caravelli (G5)")
@@ -1956,7 +1964,6 @@ public final class CryptCardsCtoF {
                         .disciplines("ani dom pro CEL POT PRE")
                         .combatEffect(VampireAbilityFactories.oncePerCombatBloodManeuver("200362", 1)));
 
-        // Don Michael Antonio Giovanni (200363): no S:CE or press to end; +1 strength after round 1
                 add(cards, CardBuilder.create("200363")
                         .name("Don Michael Antonio Giovanni (G4)")
                         .type("Vampire")
@@ -1966,6 +1973,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.INDEPENDENT)
                         .title(Title.VOTES_2)
                         .disciplines("DOM NEC POT")
+                        .attributeEffect(CryptCombatEffects.strengthAfterRoundOne("Don Michael Antonio Giovanni"))
                         .combatEffect(VampireWave13BFactories.donMichaelCombatEffect().build()));
 
         // Dónal O'Connor (200364): any vampire blocking Dónal burns 1 blood before combat begins (via VampireActionRules)
@@ -1992,7 +2000,7 @@ public final class CryptCardsCtoF {
                         .disciplines("CEL DOM POT")
                         .gameAction(VampireWave8EFactories.donalMinionPhaseUnlock()));
 
-        // Donald Cargill (200365): burns 1 blood after predator's referendum passes via VampireSpecialRules
+        // Donald Cargill (200365): burns 1 blood after predator's referendum passes
                 add(cards, CardBuilder.create("200365")
                         .name("Donald Cargill (G5)")
                         .type("Vampire")
@@ -2000,7 +2008,9 @@ public final class CryptCardsCtoF {
                         .capacity(1)
                         .group(5)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus"));
+                        .disciplines("aus")
+                        .trigger(CryptReferendumTriggers.donaldCargillPreResolveTrigger())
+                        .trigger(CryptReferendumTriggers.donaldCargillPostResolveTrigger()));
 
         add(cards, CardBuilder.create("200366")
                         .name("Donatello Giovanni (G4)")
@@ -2265,7 +2275,6 @@ public final class CryptCardsCtoF {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ani aus FOR PRO"));
 
-        // The Dracon (200385): [vic] cards cost -1 blood; +1 dmg/steal with ranged strikes; Flight; +1 bleed; +2 strength
         add(cards, CardBuilder.create("200385")
                         .name("The Dracon (G5)")
                         .type("Vampire")
@@ -2277,6 +2286,8 @@ public final class CryptCardsCtoF {
                         .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
                         .bleed(2)
                         .strength(3)
+                        .combatModifier(CryptCombatEffects.rangedStrikeDamageBonus(1))
+                        .combatModifier(CryptCombatEffects.rangedStrikeStealBloodBonus(1))
                         .costModifier(VampireWave13FFactories.theDraconVicDiscount()));
 
         // Dragos (200386): does not burn blood to pay the cost of combat cards he plays
@@ -2437,7 +2448,6 @@ public final class CryptCardsCtoF {
                         .disciplines("pro ANI OBF POT")
                         .gameAction(VampireWave8AFactories.ebanezerRush()));
 
-        // Echo (200399): +1 strength in combat with a Red List minion (via VampireCombatRules)
                 add(cards, CardBuilder.create("200399")
                         .name("Echo (G4)")
                         .type("Vampire")
@@ -2445,7 +2455,8 @@ public final class CryptCardsCtoF {
                         .capacity(7)
                         .group(4)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus dom CEL OBF POT"));
+                        .disciplines("aus dom CEL OBF POT")
+                        .attributeEffect(CryptCombatEffects.strengthVsRedList("Echo")));
 
         add(cards, CardBuilder.create("200400")
                         .name("Eddie Gaines (G3)")
@@ -2642,9 +2653,9 @@ public final class CryptCardsCtoF {
                         .capacity(7)
                         .group(6)
                         .sect(Sect.ANARCH)
-                        .disciplines("dom tha OBF PRE PRO"));
+                        .disciplines("dom tha OBF PRE PRO")
+                        .trigger(CryptCombatTriggers.elieCombatDamageTrigger()));
 
-        // Elihu (200409): +2 damage with melee weapons; melee weapon strikes undodgeable (via VampireCombatRules)
                 add(cards, CardBuilder.create("200409")
                         .name("Elihu (G4)")
                         .type("Vampire")
@@ -2653,7 +2664,9 @@ public final class CryptCardsCtoF {
                         .group(4)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("dai for POT PRE")
-                        .infernal());
+                        .infernal()
+                        .combatModifier(CryptCombatEffects.meleeWeaponDamageBonus(2))
+                        .combatModifier(CryptCombatEffects.meleeWeaponUndodgeable()));
 
         add(cards, CardBuilder.create("200410")
                         .name("Elimelech the Twice-Damned (G5)")
@@ -2666,7 +2679,8 @@ public final class CryptCardsCtoF {
                         .blackHand()
                         .seraph()
                         .bleed(2)
-                        .strength(2));
+                        .strength(2)
+                        .combatModifier(CryptCombatEffects.firstStrikeAlways()));
 
         add(cards, CardBuilder.create("200411")
                         .name("Eliott Sinclair, Virtuoso Thespian (G1)")
@@ -2847,7 +2861,7 @@ public final class CryptCardsCtoF {
                         .redList()
                         .strength(3));
 
-        // Enzo Giovanni (ADV) (200426): polling step burn 1 blood for +4 votes against; MERGED failed referendum burns 1 prey pool (via VampireReferendumRules)
+        // Enzo Giovanni (ADV) (200426): polling step burn 1 blood for +4 votes against; MERGED failed referendum burns 1 prey pool
                 add(cards, CardBuilder.create("200426")
                         .name("Enzo Giovanni, Pentex Board of Directors (G2 ADV)")
                         .type("Vampire")
@@ -2857,6 +2871,7 @@ public final class CryptCardsCtoF {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ani pre tha DOM NEC POT")
                         .advanced()
+                        .trigger(CryptReferendumTriggers.enzoAdvFailedReferendumPreyBurnTrigger())
                         .providedGameAction(VampireWave11CFactories.enzoAdvBurnForAgainstVotes()));
 
         // Enzo Giovanni, Pentex Board of Directors (200425): +1 intercept vs non-Prince/Justicar/Inner Circle political actions (VampireActionRules)
@@ -2973,7 +2988,6 @@ public final class CryptCardsCtoF {
                         .group(4)
                         .disciplines("inn jud"));
 
-        // Erinyi (200433): -1 strength in combat with a Gangrel antitribu (via VampireCombatRules); Flight
                 add(cards, CardBuilder.create("200433")
                         .name("Erinyi (G2)")
                         .type("Vampire")
@@ -2982,7 +2996,8 @@ public final class CryptCardsCtoF {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .disciplines("pot vis")
-                        .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR));
+                        .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                        .attributeEffect(CryptCombatEffects.strengthVsClan(-1, "Erinyi", "Gangrel antitribu")));
 
         // Erlik (200434): as enters play, distribute up to 5 blood to uncontrolled Harbingers of Skulls; +1 bleed; +1 hand size (via VampireSpecialRules)
                 add(cards, CardBuilder.create("200434")
@@ -3041,7 +3056,7 @@ public final class CryptCardsCtoF {
                         .disciplines("aus cel pot DOM THA")
                         .gameAction(VampireWave11CFactories.ethanStealDisciplineAction()));
 
-        // Étienne Fauberge (200439): directed actions at Étienne cost +1 blood; hand strikes agg vs Baali/Ministry (via VampireSpecialRules)
+        // Étienne Fauberge (200439): directed actions at Étienne cost +1 blood (VampireActionRules)
                 add(cards, CardBuilder.create("200439")
                         .name("\u00c9tienne Fauberge (G3)")
                         .type("Vampire")
@@ -3049,7 +3064,8 @@ public final class CryptCardsCtoF {
                         .capacity(8)
                         .group(3)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("ANI CEL CHI FOR"));
+                        .disciplines("ANI CEL CHI FOR")
+                        .combatModifier(CryptCombatEffects.aggravatedHandVsClans("Baali", "Ministry")));
 
         // Etrius (200440): +1 stealth D action steal up to 3 blood from a Tremere vampire; +2 bleed
                 add(cards, CardBuilder.create("200440")
@@ -3189,7 +3205,8 @@ public final class CryptCardsCtoF {
                         .group(3)
                         .sect(Sect.LAIBON)
                         .title(Title.MAGAJI)
-                        .disciplines("aus ANI NEC POT PRE THA"));
+                        .disciplines("aus ANI NEC POT PRE THA")
+                        .referendumModifier(CryptReferendumModifiers.flatVoteBonus(1)));
 
         add(cards, CardBuilder.create("200449")
                         .name("Ezekiel, Lord of Montreal (G3)")
@@ -3233,7 +3250,8 @@ public final class CryptCardsCtoF {
                         .sect(Sect.SABBAT)
                         .title(Title.ARCHBISHOP)
                         .city("Miami")
-                        .disciplines("dem pot"));
+                        .disciplines("dem pot")
+                        .referendumModifier(CryptReferendumModifiers.fabriziaNoCamarillaPreyPenalty()));
 
         add(cards, CardBuilder.create("200453")
                         .name("Fahd al-Zawba'a (G4)")
@@ -3569,7 +3587,6 @@ public final class CryptCardsCtoF {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("dom nec pot"));
 
-        // Francis Milliner (200475): +1 strength vs Toreador or Toreador antitribu (via VampireCombatRules)
                 add(cards, CardBuilder.create("200475")
                         .name("Francis Milliner (G4)")
                         .type("Vampire")
@@ -3577,7 +3594,9 @@ public final class CryptCardsCtoF {
                         .capacity(6)
                         .group(4)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("pre vic NEC POT"));
+                        .disciplines("pre vic NEC POT")
+                        .attributeEffect(CryptCombatEffects.strengthVsClan(
+                                1, "Francis Milliner", "Toreador", "Toreador antitribu")));
 
         add(cards, CardBuilder.create("200476")
                         .name("Francisco Domingo de Polonia (G2)")
@@ -3592,7 +3611,6 @@ public final class CryptCardsCtoF {
                         .gameAction(VampireAbilityFactories.burnBloodForBleed(
                                 "200476", "Francisco Domingo de Polonia", 1, 1, UsageLimit.ONCE_PER_TURN)));
 
-        // Franciscus (200477): burned without going into torpor if taking > 3 damage in a single combat (VampireCombatRules)
                 add(cards, CardBuilder.create("200477")
                         .name("Franciscus (G2)")
                         .type("Vampire")
@@ -3600,7 +3618,8 @@ public final class CryptCardsCtoF {
                         .capacity(1)
                         .group(2)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus"));
+                        .disciplines("aus")
+                        .trigger(CryptCombatTriggers.franciscusCombatDamageTrigger()));
 
         add(cards, CardBuilder.create("200479")
                         .name("Fran\u00e7ois \"Warden\" Loehr (G4)")

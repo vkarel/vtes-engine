@@ -40,7 +40,7 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200465} Ferox, The Rock Lord (ADV) (opposing combatant cannot play [nec]/[tha] cards via {@link VampireLifecycleRules}; cannot diablerize &amp; MERGED +1 intercept on directed actions via {@link VampireActionRules}; Flight)</li>
  *   <li>{@code 200490} Gabrin ([chi] cards cost 1 fewer blood; +1 stealth D action lock an ally or younger vampire)</li>
  *   <li>{@code 200495} Gaspare Giovanni (master phase: burn 2 blood to move a vampire from ash heap to top of crypt)</li>
- *   <li>{@code 200501} Genevieve (+1 vote during each political action — via {@link VampireReferendumRules})</li>
+ *   <li>{@code 200501} Genevieve (+1 vote during each political action — via {@link ReferendumModifier})</li>
  *   <li>{@code 200518} Gillespi Giovanni (Independent; +1 bleed vs Methuselah controlling a ready Camarilla vampire — via {@link VampireActionRules})</li>
  *   <li>{@code 200519} Gillian Krader (cannot perform political actions — via {@link VampireActionRules})</li>
  *   <li>{@code 200520} Giotto Verducci (another Methuselah's discard phase: discard 1 card and draw up; vampires burn 1 blood to block — via {@link VampireActionRules})</li>

@@ -2849,7 +2849,7 @@ public final class CombatWave15Factories {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> c.round() >= minRound
                         || (c.round() == 1
-                                && VampireSpecialRules.allowsFirstRoundBloodSorceryStrike(game, subject)))
+                                && StandardGameActions.allowsFirstRoundBloodSorceryStrike(game, subject)))
                 .orElse(false);
     }
 

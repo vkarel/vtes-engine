@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave11BFactories;
@@ -97,7 +98,7 @@ class VampireWave11BTest {
         t.resolveCurrentActionUnblocked();
         t.advanceReferendumTo(ReferendumState.POLLING);
         ReferendumView ref = t.currentReferendum();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, aziz)).isEqualTo(1);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, aziz)).isEqualTo(1);
         t.passReferendumImpulse(t.alice());
         t.passReferendumImpulse(t.bob());
         t.passReferendumImpulse(t.alice());
@@ -117,23 +118,24 @@ class VampireWave11BTest {
 
         // Barry (200170): +1 strength vs ally or younger vampire (0 vs older)
         CombatView barryVsAlly = t.startStandaloneCombat(barry, bobAlly);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), barryVsAlly, barry.id())).isEqualTo(1);
+        assertThat(barryVsAlly.effectiveStrength(barry.id())).isEqualTo(2);
         barryVsAlly.enterEndOfCombat();
         t.finishCombat();
 
         CombatView barryVsYoung = t.startStandaloneCombat(barry, bobSmall);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), barryVsYoung, barry.id())).isEqualTo(1);
+        assertThat(barryVsYoung.effectiveStrength(barry.id())).isEqualTo(2);
         barryVsYoung.enterEndOfCombat();
         t.finishCombat();
 
         CombatView barryVsOld = t.startStandaloneCombat(barry, bobPrince);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), barryVsOld, barry.id())).isZero();
+        assertThat(barryVsOld.effectiveStrength(barry.id())).isEqualTo(1);
         barryVsOld.enterEndOfCombat();
         t.finishCombat();
 
         // Basil (200173): older vampires get +1 strength in combat with Basil
+        int bobPrinceBaseStr = bobPrince.integerValue(Attributes.STRENGTH, 1).value();
         CombatView basilCombat = t.startStandaloneCombat(bobPrince, basil);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), basilCombat, bobPrince.id())).isEqualTo(1);
+        assertThat(basilCombat.effectiveStrength(bobPrince.id())).isEqualTo(bobPrinceBaseStr + 1);
         basilCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -212,7 +214,7 @@ class VampireWave11BTest {
 
         // Blythe Candeleria (200210): -1 strength vs Malkavian
         CombatView blytheCombat = t.startStandaloneCombat(blythe, bobMalkOlder);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), blytheCombat, blythe.id())).isEqualTo(-1);
+        assertThat(blytheCombat.effectiveStrength(blythe.id())).isZero();
         blytheCombat.enterEndOfCombat();
         t.finishCombat();
 

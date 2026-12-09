@@ -3,6 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.MinionActionResolvers;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave13AFactories;
@@ -325,7 +326,7 @@ class VampireWave13ATest {
         t.game().reconcile();
 
         // Ayo Igoli (200153): +1 vote per ready titled vampire controlled (armin = 1); discard phase move 2 blood to Laibon
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(
+        assertThat(ReferendumModifier.minionVoteBonus(
                 t.game(), Mockito.mock(ReferendumView.class), ayo)).isEqualTo(1);
         t.enterDiscardPhase(alice);
         alice.set(Attributes.DISCARD_ACTIONS, 1);

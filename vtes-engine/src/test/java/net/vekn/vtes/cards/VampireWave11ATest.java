@@ -69,7 +69,7 @@ class VampireWave11ATest {
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobTremereSmall));
         t.resolveCurrentActionUnblocked();
         CombatView adonaiCombat = t.currentCombat();
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), adonaiCombat, adonai.id())).isEqualTo(1);
+        assertThat(adonaiCombat.effectiveStrength(adonai.id())).isEqualTo(2);
         adonaiCombat.enterEndOfCombat();
         t.finishCombat();
 

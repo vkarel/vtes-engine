@@ -10,6 +10,7 @@ import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.Region;
 
 /**
@@ -70,6 +71,30 @@ public record TriggerContext(
     public static final String META_VICTIM_ID = "victimId";
     /** Metadata key storing the evaluated capacity of a diablerized victim vampire. */
     public static final String META_VICTIM_CAPACITY = "victimCapacity";
+    /** Metadata key storing the acting combatant UUID for a {@link TriggerType#COMBAT_END} trigger. */
+    public static final String META_ACTING_MINION_ID = "actingMinionId";
+    /** Metadata key storing the defending combatant UUID for a {@link TriggerType#COMBAT_END} trigger. */
+    public static final String META_DEFENDING_MINION_ID = "defendingMinionId";
+    /** Metadata key recording whether {@code Mariel, Lady Thunder} ended the combat. */
+    public static final String META_MARIEL_POST_COMBAT_DAMAGE = "marielPostCombatDamage";
+    /** Metadata key recording whether {@code Amaranth} resolved during the combat. */
+    public static final String META_AMARANTH_RESOLVED = "amaranthResolved";
+    /** Metadata key storing {@code Arianne, The Conqueror}'s post-combat damage target UUID, if any. */
+    public static final String META_ARIANNE_POST_COMBAT_TARGET = "ariannePostCombatTarget";
+    /** Metadata key storing the active {@code CombatView} UUID for combat-damage triggers. */
+    public static final String META_COMBAT_ID = "combatId";
+    /** Metadata key storing the inflicting combatant UUID for combat-damage triggers. */
+    public static final String META_INFLICTOR_ID = "inflictorId";
+    /** Metadata key storing the unprevented damage points recorded against the target combatant. */
+    public static final String META_DAMAGE_AMOUNT = "damageAmount";
+    /** Metadata key recording whether the inflicted combat damage included hand-strike damage. */
+    public static final String META_HAND_DAMAGE = "handDamage";
+    /** Metadata key storing the {@link ReferendumOutcome} name for referendum triggers. */
+    public static final String META_REFERENDUM_OUTCOME = "referendumOutcome";
+    /** Metadata key recording whether a referendum's votes were actually tallied (not auto-passed or forced-failed). */
+    public static final String META_WAS_TALLIED = "wasTallied";
+    /** Metadata key storing the Methuselah UUID who burned The Edge for a vote. */
+    public static final String META_BURNING_PLAYER_ID = "burningPlayerId";
 
     /**
      * Validates mandatory trigger context fields and copies metadata immutably.
@@ -309,6 +334,126 @@ public record TriggerContext(
     }
 
     /**
+     * Creates a {@link TriggerType#COMBAT_END} context after a combat closes.
+     *
+     * @param actingMinionId          acting combatant UUID, may be null
+     * @param defendingMinionId       defending combatant UUID, may be null
+     * @param marielPostCombatDamage  whether {@code Mariel, Lady Thunder} ended this combat
+     * @param amaranthResolved        whether {@code Amaranth} resolved during this combat
+     * @param ariannePostCombatTarget optional opposing target UUID for {@code Arianne}'s post-combat damage
+     * @return immutable combat-end {@link TriggerContext}
+     */
+    public static TriggerContext combatEnd(
+            UUID actingMinionId,
+            UUID defendingMinionId,
+            boolean marielPostCombatDamage,
+            boolean amaranthResolved,
+            UUID ariannePostCombatTarget) {
+        Map<String, String> meta = new LinkedHashMap<>();
+        if (actingMinionId != null) {
+            meta.put(META_ACTING_MINION_ID, actingMinionId.toString());
+        }
+        if (defendingMinionId != null) {
+            meta.put(META_DEFENDING_MINION_ID, defendingMinionId.toString());
+        }
+        if (marielPostCombatDamage) {
+            meta.put(META_MARIEL_POST_COMBAT_DAMAGE, Boolean.TRUE.toString());
+        }
+        if (amaranthResolved) {
+            meta.put(META_AMARANTH_RESOLVED, Boolean.TRUE.toString());
+        }
+        if (ariannePostCombatTarget != null) {
+            meta.put(META_ARIANNE_POST_COMBAT_TARGET, ariannePostCombatTarget.toString());
+        }
+        return new TriggerContext(TriggerType.COMBAT_END, null, actingMinionId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#COMBAT_DAMAGE_INFLICTED} context when unprevented damage is
+     * recorded against {@code targetId} in {@code combatId}.
+     *
+     * @param combatId    entity UUID of the active {@code CombatView}, must not be null
+     * @param inflictorId optional entity UUID of the opposing combatant inflicting the damage
+     * @param targetId    entity UUID of the damaged combatant (also the trigger subject), must not be null
+     * @param amount      positive unprevented damage points recorded
+     * @param handDamage  whether the damage batch included hand-strike damage
+     * @return immutable combat-damage-inflicted {@link TriggerContext}
+     */
+    public static TriggerContext combatDamageInflicted(
+            UUID combatId,
+            UUID inflictorId,
+            UUID targetId,
+            int amount,
+            boolean handDamage) {
+        Objects.requireNonNull(combatId, "Combat ID is null");
+        Objects.requireNonNull(targetId, "Target ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_COMBAT_ID, combatId.toString());
+        if (inflictorId != null) {
+            meta.put(META_INFLICTOR_ID, inflictorId.toString());
+        }
+        meta.put(META_DAMAGE_AMOUNT, Integer.toString(amount));
+        if (handDamage) {
+            meta.put(META_HAND_DAMAGE, Boolean.TRUE.toString());
+        }
+        return new TriggerContext(TriggerType.COMBAT_DAMAGE_INFLICTED, null, targetId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#EDGE_BURNED_FOR_VOTE} context when {@code burningPlayerId}
+     * burns The Edge for a vote in {@code referendumId}.
+     *
+     * @param referendumId    entity UUID of the active referendum, must not be null
+     * @param burningPlayerId Methuselah UUID who burned The Edge, may be null
+     * @return immutable edge-burned-for-vote {@link TriggerContext}
+     */
+    public static TriggerContext edgeBurnedForVote(UUID referendumId, UUID burningPlayerId) {
+        Objects.requireNonNull(referendumId, "Referendum ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        if (burningPlayerId != null) {
+            meta.put(META_BURNING_PLAYER_ID, burningPlayerId.toString());
+        }
+        return new TriggerContext(TriggerType.EDGE_BURNED_FOR_VOTE, null, referendumId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#REFERENDUM_PRE_RESOLVE} context immediately before a
+     * referendum's pass/fail effects execute.
+     *
+     * @param referendumId entity UUID of the resolving referendum, must not be null
+     * @param outcome      determined outcome, must not be null
+     * @return immutable referendum-pre-resolve {@link TriggerContext}
+     */
+    public static TriggerContext referendumPreResolve(UUID referendumId, ReferendumOutcome outcome) {
+        Objects.requireNonNull(referendumId, "Referendum ID is null");
+        Objects.requireNonNull(outcome, "ReferendumOutcome is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_REFERENDUM_OUTCOME, outcome.name());
+        return new TriggerContext(TriggerType.REFERENDUM_PRE_RESOLVE, null, referendumId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#REFERENDUM_RESOLVED} context after a referendum completes
+     * ({@code PASSED}, {@code FAILED}, or {@code CANCELLED}).
+     *
+     * @param referendumId entity UUID of the resolved referendum, must not be null
+     * @param outcome      final outcome, must not be null
+     * @param wasTallied   {@code true} when votes were tallied (not cancelled, forced-failed, or auto-passed)
+     * @return immutable referendum-resolved {@link TriggerContext}
+     */
+    public static TriggerContext referendumResolved(
+            UUID referendumId, ReferendumOutcome outcome, boolean wasTallied) {
+        Objects.requireNonNull(referendumId, "Referendum ID is null");
+        Objects.requireNonNull(outcome, "ReferendumOutcome is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_REFERENDUM_OUTCOME, outcome.name());
+        if (wasTallied) {
+            meta.put(META_WAS_TALLIED, Boolean.TRUE.toString());
+        }
+        return new TriggerContext(TriggerType.REFERENDUM_RESOLVED, null, referendumId, meta);
+    }
+
+    /**
      * Returns the optional source {@link Region} recorded in {@link #metadata()}.
      *
      * @return optional source region
@@ -539,6 +684,126 @@ public record TriggerContext(
             return 0;
         }
         return Integer.parseInt(raw);
+    }
+
+    /**
+     * Returns the optional acting combatant UUID for a {@link TriggerType#COMBAT_END} event.
+     *
+     * @return optional acting minion UUID
+     */
+    public Optional<UUID> actingMinionId() {
+        return parseUuid(metadata.get(META_ACTING_MINION_ID));
+    }
+
+    /**
+     * Returns the optional defending combatant UUID for a {@link TriggerType#COMBAT_END} event.
+     *
+     * @return optional defending minion UUID
+     */
+    public Optional<UUID> defendingMinionId() {
+        return parseUuid(metadata.get(META_DEFENDING_MINION_ID));
+    }
+
+    /**
+     * Returns {@code true} when {@code Mariel, Lady Thunder} ended the combat.
+     *
+     * @return {@code true} if Mariel's post-combat damage flag is set
+     */
+    public boolean marielPostCombatDamage() {
+        return Boolean.parseBoolean(metadata.get(META_MARIEL_POST_COMBAT_DAMAGE));
+    }
+
+    /**
+     * Returns {@code true} when {@code Amaranth} resolved during the combat.
+     *
+     * @return {@code true} if Amaranth resolved
+     */
+    public boolean amaranthResolved() {
+        return Boolean.parseBoolean(metadata.get(META_AMARANTH_RESOLVED));
+    }
+
+    /**
+     * Returns the optional post-combat damage target UUID recorded for {@code Arianne, The Conqueror}.
+     *
+     * @return optional opposing target UUID
+     */
+    public Optional<UUID> ariannePostCombatTarget() {
+        return parseUuid(metadata.get(META_ARIANNE_POST_COMBAT_TARGET));
+    }
+
+    /**
+     * Returns the optional active {@code CombatView} UUID for a
+     * {@link TriggerType#COMBAT_DAMAGE_INFLICTED} event.
+     *
+     * @return optional combat UUID
+     */
+    public Optional<UUID> combatId() {
+        return parseUuid(metadata.get(META_COMBAT_ID));
+    }
+
+    /**
+     * Returns the optional inflicting combatant UUID for a
+     * {@link TriggerType#COMBAT_DAMAGE_INFLICTED} event.
+     *
+     * @return optional inflictor minion UUID
+     */
+    public Optional<UUID> inflictorId() {
+        return parseUuid(metadata.get(META_INFLICTOR_ID));
+    }
+
+    /**
+     * Returns the unprevented damage points recorded for a
+     * {@link TriggerType#COMBAT_DAMAGE_INFLICTED} event, or {@code 0} when absent.
+     *
+     * @return damage amount
+     */
+    public int damageAmount() {
+        String raw = metadata.get(META_DAMAGE_AMOUNT);
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        return Integer.parseInt(raw);
+    }
+
+    /**
+     * Returns {@code true} when a {@link TriggerType#COMBAT_DAMAGE_INFLICTED} batch included
+     * hand-strike damage.
+     *
+     * @return {@code true} if hand-strike damage was dealt
+     */
+    public boolean isHandDamage() {
+        return Boolean.parseBoolean(metadata.get(META_HAND_DAMAGE));
+    }
+
+    /**
+     * Returns the optional {@link ReferendumOutcome} recorded for a referendum trigger.
+     *
+     * @return optional referendum outcome
+     */
+    public Optional<ReferendumOutcome> referendumOutcome() {
+        String raw = metadata.get(META_REFERENDUM_OUTCOME);
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(ReferendumOutcome.valueOf(raw));
+    }
+
+    /**
+     * Returns {@code true} when a {@link TriggerType#REFERENDUM_RESOLVED} event tallied votes.
+     *
+     * @return {@code true} when votes were tallied
+     */
+    public boolean wasTallied() {
+        return Boolean.parseBoolean(metadata.get(META_WAS_TALLIED));
+    }
+
+    /**
+     * Returns the optional Methuselah UUID who burned The Edge for a vote.
+     *
+     * @return optional burning player UUID
+     */
+    public Optional<UUID> burningPlayerId() {
+        return parseUuid(metadata.get(META_BURNING_PLAYER_ID));
     }
 
     private static Optional<UUID> parseUuid(String raw) {

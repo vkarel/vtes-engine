@@ -70,32 +70,32 @@ class VampireWave11CTest {
         // Cynthia (200306): Sabbat; +1 strength vs Camarilla, +0 vs Sabbat
         assertThat(cynthia.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.SABBAT);
         CombatView cynCam = t.startStandaloneCombat(cynthia, bobCam);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), cynCam, cynthia.id())).isEqualTo(1);
+        assertThat(cynCam.effectiveStrength(cynthia.id())).isEqualTo(2);
         cynCam.enterEndOfCombat();
         t.finishCombat();
         CombatView cynSab = t.startStandaloneCombat(cynthia, bobSabbat);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), cynSab, cynthia.id())).isZero();
+        assertThat(cynSab.effectiveStrength(cynthia.id())).isEqualTo(1);
         cynSab.enterEndOfCombat();
         t.finishCombat();
 
         // Dedefra (200328): Independent; +1 strength vs Camarilla, +0 vs Sabbat
         assertThat(dedefra.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.INDEPENDENT);
         CombatView dedCam = t.startStandaloneCombat(dedefra, bobCam);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), dedCam, dedefra.id())).isEqualTo(1);
+        assertThat(dedCam.effectiveStrength(dedefra.id())).isEqualTo(2);
         dedCam.enterEndOfCombat();
         t.finishCombat();
         CombatView dedSab = t.startStandaloneCombat(dedefra, bobSabbat);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), dedSab, dedefra.id())).isZero();
+        assertThat(dedSab.effectiveStrength(dedefra.id())).isEqualTo(1);
         dedSab.enterEndOfCombat();
         t.finishCombat();
 
         // Danny Larkshill (200318): +1 strength vs younger vampire (cap 3 < 7), +0 vs older (cap 9 > 7)
         CombatView danYoung = t.startStandaloneCombat(danny, bobCam);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), danYoung, danny.id())).isEqualTo(1);
+        assertThat(danYoung.effectiveStrength(danny.id())).isEqualTo(2);
         danYoung.enterEndOfCombat();
         t.finishCombat();
         CombatView danOlder = t.startStandaloneCombat(danny, darius);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), danOlder, danny.id())).isZero();
+        assertThat(danOlder.effectiveStrength(danny.id())).isEqualTo(1);
         danOlder.enterEndOfCombat();
         t.finishCombat();
 
@@ -238,11 +238,11 @@ class VampireWave11CTest {
         assertThat(erinyi.enumValue(Disciplines.FLIGHT, DisciplineLevel.class, DisciplineLevel.NONE).value())
                 .isEqualTo(DisciplineLevel.INFERIOR);
         CombatView erinyiVsGa = t.startStandaloneCombat(erinyi, bobGangrelAnti);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), erinyiVsGa, erinyi.id())).isEqualTo(-1);
+        assertThat(erinyiVsGa.effectiveStrength(erinyi.id())).isZero();
         erinyiVsGa.enterEndOfCombat();
         t.finishCombat();
         CombatView erinyiVsMin = t.startStandaloneCombat(erinyi, bobMinistry);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), erinyiVsMin, erinyi.id())).isZero();
+        assertThat(erinyiVsMin.effectiveStrength(erinyi.id())).isEqualTo(1);
         erinyiVsMin.enterEndOfCombat();
         t.finishCombat();
 

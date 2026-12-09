@@ -216,17 +216,19 @@ public final class VampireWave10GFactories {
                     if (combat == null || !combat.isCombatant(provider.id())) {
                         return false;
                     }
-                    boolean alreadyUsedThisRound = combat.id().toString()
-                            .equals(provider.optionalString(AGG_NORMAL_COMBAT).orElse(null))
-                            && provider.optionalInteger(AGG_NORMAL_ROUND, 0) == combat.round();
-                    return !alreadyUsedThisRound;
+                    return combat.attachedEffects().stream().noneMatch(e ->
+                            StandardGameActions.ROUND_TREAT_AGGRAVATED_AS_NORMAL.equals(e.definition().id())
+                                    && provider.id().equals(e.subjectId().orElse(null)));
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(vamp -> game.view().currentCombat()
                         .ifPresent(combat -> {
                             if (vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(vamp, 1);
-                                vamp.set(AGG_NORMAL_COMBAT, combat.id().toString());
-                                vamp.set(AGG_NORMAL_ROUND, combat.round());
+                                combat.attachEffect(
+                                        StandardGameActions.ROUND_TREAT_AGGRAVATED_AS_NORMAL,
+                                        vamp.id(),
+                                        vamp.id(),
+                                        vamp.optionalString(Attributes.CARD_ID).orElse(null));
                             }
                         })));
     }

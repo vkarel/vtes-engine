@@ -1,0 +1,535 @@
+package net.vekn.vtes.effects;
+
+import java.util.List;
+import java.util.UUID;
+
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.View;
+
+/**
+ * Composable passive combat modifier interface attached directly to {@link Card} definitions
+ * (vampires, retainers, equipment, masters, locations, etc.) via {@link net.vekn.vtes.cards.CardBuilder#combatModifier}.
+ * <p>
+ * Active modifiers on uncontested in-play entities are aggregated dynamically by the static
+ * evaluation helpers on this interface, eliminating centralized card-ID switches.
+ */
+public interface CombatModifier {
+
+    /**
+     * Tests whether {@code striker} gains innate First Strike against {@code opposing}.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view, may be null
+     * @param source   uncontested in-play entity providing this modifier
+     * @param striker  striking minion view
+     * @param opposing opposing minion view
+     * @return {@code true} if First Strike applies
+     */
+    default boolean hasFirstStrike(Game game, CombatView combat, View source, View striker, View opposing) {
+        return false;
+    }
+
+    /**
+     * Returns signed additional damage applied to {@code striker}'s hand strikes.
+     *
+     * @param game    current game instance
+     * @param combat  active combat view
+     * @param source  uncontested in-play entity providing this modifier
+     * @param striker striking minion view
+     * @return signed hand-strike damage delta
+     */
+    default int handStrikeDamageDelta(Game game, CombatView combat, View source, View striker) {
+        return 0;
+    }
+
+    /**
+     * Returns signed additional damage applied to {@code striker}'s weapon strikes using {@code weapon}.
+     *
+     * @param game    current game instance
+     * @param combat  active combat view, may be null
+     * @param source  uncontested in-play entity providing this modifier
+     * @param striker striking minion view
+     * @param weapon  resolved weapon definition
+     * @return signed weapon-strike damage delta
+     */
+    default int weaponStrikeDamageDelta(
+            Game game, CombatView combat, View source, View striker, WeaponDefinition weapon) {
+        return 0;
+    }
+
+    /**
+     * Tests whether {@code striker}'s weapon strike with {@code weapon} cannot be dodged.
+     *
+     * @param game    current game instance
+     * @param combat  active combat view, may be null
+     * @param source  uncontested in-play entity providing this modifier
+     * @param striker striking minion view
+     * @param weapon  resolved weapon definition
+     * @return {@code true} if the weapon strike is undodgeable
+     */
+    default boolean isWeaponStrikeUndodgeable(
+            Game game, CombatView combat, View source, View striker, WeaponDefinition weapon) {
+        return false;
+    }
+
+    /**
+     * Returns signed additional damage applied to {@code striker}'s non-weapon effect strike
+     * {@code strikeDef} when it inflicts positive damage.
+     *
+     * @param game      current game instance
+     * @param combat    active combat view, may be null
+     * @param source    uncontested in-play entity providing this modifier
+     * @param striker   striking minion view
+     * @param strikeDef resolved strike definition
+     * @return signed effect-strike damage delta
+     */
+    default int effectStrikeDamageDelta(
+            Game game, CombatView combat, View source, View striker, StrikeDefinition strikeDef) {
+        return 0;
+    }
+
+    /**
+     * Returns additional blood/life stolen when {@code striker} resolves a blood-stealing strike.
+     *
+     * @param game         current game instance
+     * @param source       uncontested in-play entity providing this modifier
+     * @param striker      striking minion view
+     * @param strikeSource backing strike source view, may be null
+     * @param strikeId     strike definition identifier, may be null
+     * @return non-negative extra blood stolen
+     */
+    default int stealBloodStrikeBonus(
+            Game game, View source, View striker, View strikeSource, String strikeId) {
+        return 0;
+    }
+
+    /**
+     * Tests whether {@code striker}'s hand strikes deal aggravated damage in {@code combat}.
+     *
+     * @param game    current game instance
+     * @param combat  active combat view
+     * @param source  uncontested in-play entity providing this modifier
+     * @param striker striking minion view
+     * @return {@code true} if hand strikes are aggravated
+     */
+    default boolean isHandStrikeAggravated(Game game, CombatView combat, View source, View striker) {
+        return false;
+    }
+
+    /**
+     * Returns how many points of incoming aggravated damage ({@code 0..remainingAgg}) inflicted on
+     * {@code target} in {@code combat} are converted to normal damage (may record per-combat usage
+     * state on {@code combat}).
+     *
+     * @param game         current game instance
+     * @param combat       active combat view
+     * @param source       uncontested in-play entity providing this modifier
+     * @param target       damaged minion view
+     * @param remainingAgg remaining aggravated damage points
+     * @return points converted from aggravated to normal
+     */
+    default int aggravatedConvertedToNormal(
+            Game game, CombatView combat, View source, View target, int remainingAgg) {
+        return 0;
+    }
+
+    /**
+     * Tests whether {@code target} is completely immune to {@code packet}.
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param source uncontested in-play entity providing this modifier
+     * @param packet incoming damage packet
+     * @param target target minion view
+     * @return {@code true} if damage is ignored completely
+     */
+    default boolean isImmuneToDamage(
+            Game game, CombatView combat, View source, DamagePacket packet, View target) {
+        return false;
+    }
+
+    /**
+     * Tests whether {@code target} is immune to damage from {@code damageSource} (combat or non-combat).
+     *
+     * @param game         current game instance
+     * @param source       uncontested in-play entity providing this modifier
+     * @param target       damaged minion view
+     * @param damageSource damage source view (ally, retainer, weapon, etc.)
+     * @return {@code true} if immune to damage from {@code damageSource}
+     */
+    default boolean isImmuneToSourceDamage(Game game, View source, View target, View damageSource) {
+        return false;
+    }
+
+    /**
+     * Tests whether a normal damage {@code packet} inflicted on {@code target} should be upgraded
+     * to aggravated damage.
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param source uncontested in-play entity providing this modifier
+     * @param packet incoming damage packet
+     * @param target target minion view
+     * @return {@code true} if normal damage is upgraded to aggravated
+     */
+    default boolean shouldUpgradeDamageToAggravated(
+            Game game, CombatView combat, View source, DamagePacket packet, View target) {
+        return false;
+    }
+
+    /**
+     * Tests whether {@code permanent}'s abilities (e.g., an animal retainer or an opposing minion's
+     * retainer in combat) are currently suppressed by {@code source}.
+     *
+     * @param game      current game instance
+     * @param source    uncontested in-play entity providing this modifier
+     * @param permanent candidate permanent view
+     * @return {@code true} if {@code permanent}'s abilities are suppressed
+     */
+    default boolean suppressesPermanent(Game game, View source, View permanent) {
+        return false;
+    }
+
+    // =========================================================================
+    // Static Aggregation Helpers
+    // =========================================================================
+
+    private static List<CombatModifier> modifiersOf(View source) {
+        return source.optionalCard().map(Card::combatModifiers).orElse(List.of());
+    }
+
+    /**
+     * Evaluates whether any active in-play {@link CombatModifier} grants First Strike to
+     * {@code striker} against {@code opposing}.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view, may be null
+     * @param striker  striking minion view, may be null
+     * @param opposing opposing minion view, may be null
+     * @return {@code true} if innate First Strike applies
+     */
+    static boolean hasInnateFirstStrike(Game game, CombatView combat, View striker, View opposing) {
+        if (game == null || striker == null || opposing == null || striker.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.hasFirstStrike(game, combat, source, striker, opposing)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sums hand-strike damage deltas from all active in-play {@link CombatModifier}s.
+     *
+     * @param game      current game instance
+     * @param combat    active combat view
+     * @param strikerId striking minion UUID
+     * @return signed hand-strike damage delta
+     */
+    static int handStrikeDamageBonus(Game game, CombatView combat, UUID strikerId) {
+        if (game == null || combat == null || strikerId == null || !game.hasView(strikerId)) {
+            return 0;
+        }
+        View striker = game.getView(strikerId);
+        if (striker.isContested()) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                total += mod.handStrikeDamageDelta(game, combat, source, striker);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Sums weapon-strike damage deltas from all active in-play {@link CombatModifier}s.
+     *
+     * @param game    current game instance
+     * @param combat  active combat view, may be null
+     * @param striker striking minion view
+     * @param weapon  resolved weapon definition
+     * @return signed weapon-strike damage delta
+     */
+    static int weaponStrikeDamageBonus(
+            Game game, CombatView combat, View striker, WeaponDefinition weapon) {
+        if (game == null || striker == null || weapon == null || striker.isContested()) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                total += mod.weaponStrikeDamageDelta(game, combat, source, striker, weapon);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Evaluates whether any active in-play {@link CombatModifier} makes {@code striker}'s strike
+     * with {@code weapon} undodgeable.
+     *
+     * @param game    current game instance
+     * @param combat  active combat view, may be null
+     * @param striker striking minion view
+     * @param weapon  resolved weapon definition
+     * @return {@code true} if the weapon strike cannot be dodged
+     */
+    static boolean isWeaponStrikeUndodgeable(
+            Game game, CombatView combat, View striker, WeaponDefinition weapon) {
+        if (game == null || striker == null || weapon == null || striker.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.isWeaponStrikeUndodgeable(game, combat, source, striker, weapon)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sums non-weapon effect-strike damage deltas from all active in-play {@link CombatModifier}s.
+     *
+     * @param game      current game instance
+     * @param combat    active combat view, may be null
+     * @param striker   striking minion view
+     * @param strikeDef resolved strike definition
+     * @return signed effect-strike damage delta
+     */
+    static int effectStrikeDamageBonus(
+            Game game, CombatView combat, View striker, StrikeDefinition strikeDef) {
+        if (game == null || striker == null || strikeDef == null || striker.isContested()) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                total += mod.effectStrikeDamageDelta(game, combat, source, striker, strikeDef);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Sums additional blood/life stolen by {@code striker} from all active in-play
+     * {@link CombatModifier}s.
+     *
+     * @param game         current game instance
+     * @param striker      striking minion view
+     * @param strikeSource backing strike source view, may be null
+     * @param strikeId     strike definition identifier, may be null
+     * @return non-negative extra blood stolen
+     */
+    static int stealBloodStrikeBonus(Game game, View striker, View strikeSource, String strikeId) {
+        if (game == null || striker == null || striker.isContested()) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                total += mod.stealBloodStrikeBonus(game, source, striker, strikeSource, strikeId);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Evaluates whether any active in-play {@link CombatModifier} makes {@code minionId}'s hand
+     * strikes aggravated in {@code combat}.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view
+     * @param minionId striking minion UUID
+     * @return {@code true} if hand strikes are aggravated
+     */
+    static boolean isHandStrikeAggravated(Game game, CombatView combat, UUID minionId) {
+        if (game == null || combat == null || minionId == null || !game.hasView(minionId)) {
+            return false;
+        }
+        View striker = game.getView(minionId);
+        if (striker.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.isHandStrikeAggravated(game, combat, source, striker)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Aggregates aggravated-to-normal damage conversions from all active in-play
+     * {@link CombatModifier}s, capped at {@code aggTotal}.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view
+     * @param target   damaged minion view
+     * @param aggTotal incoming aggravated damage total
+     * @return points converted from aggravated to normal ({@code 0..aggTotal})
+     */
+    static int aggravatedConvertedToNormal(Game game, CombatView combat, View target, int aggTotal) {
+        if (game == null || combat == null || target == null || aggTotal <= 0 || target.isContested()) {
+            return 0;
+        }
+        int converted = 0;
+        for (View source : game.views().toList()) {
+            if (converted >= aggTotal) {
+                break;
+            }
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                int remaining = aggTotal - converted;
+                if (remaining <= 0) {
+                    break;
+                }
+                int delta = mod.aggravatedConvertedToNormal(game, combat, source, target, remaining);
+                if (delta > 0) {
+                    converted += Math.min(delta, remaining);
+                }
+            }
+        }
+        return converted;
+    }
+
+    /**
+     * Tests whether {@code target} is immune to {@code packet} via any active in-play
+     * {@link CombatModifier}.
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param packet incoming damage packet
+     * @param target target minion view
+     * @return {@code true} if damage is ignored completely
+     */
+    static boolean isImmuneToDamage(Game game, CombatView combat, DamagePacket packet, View target) {
+        if (game == null || packet == null || target == null || target.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.isImmuneToDamage(game, combat, source, packet, target)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether {@code target} is immune to damage from {@code damageSource} (combat or
+     * non-combat) via any active in-play {@link CombatModifier}.
+     *
+     * @param game         current game instance
+     * @param target       damaged minion view
+     * @param damageSource damage source view
+     * @return {@code true} if immune to damage from {@code damageSource}
+     */
+    static boolean isImmuneToSourceDamage(Game game, View target, View damageSource) {
+        if (game == null || target == null || damageSource == null || target.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.isImmuneToSourceDamage(game, source, target, damageSource)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether a normal damage {@code packet} inflicted on {@code target} should be upgraded
+     * to aggravated via any active in-play {@link CombatModifier}.
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param packet incoming damage packet
+     * @param target target minion view
+     * @return {@code true} if normal damage should be upgraded to aggravated
+     */
+    static boolean shouldUpgradeDamageToAggravated(
+            Game game, CombatView combat, DamagePacket packet, View target) {
+        if (game == null || packet == null || target == null || target.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.shouldUpgradeDamageToAggravated(game, combat, source, packet, target)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether {@code permanent}'s abilities are currently suppressed by any active in-play
+     * {@link CombatModifier}.
+     *
+     * @param game      current game instance
+     * @param permanent candidate permanent view
+     * @return {@code true} if {@code permanent}'s abilities are suppressed
+     */
+    static boolean isPermanentSuppressed(Game game, View permanent) {
+        if (game == null || permanent == null || permanent.isContested()) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.suppressesPermanent(game, source, permanent)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}

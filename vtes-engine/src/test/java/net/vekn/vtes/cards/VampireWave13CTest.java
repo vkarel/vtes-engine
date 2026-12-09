@@ -102,12 +102,12 @@ class VampireWave13CTest {
                 .damageType(DamageType.NORMAL)
                 .initialAmount(1)
                 .build();
-        assertThat(VampireSpecialRules.isImmuneToDamage(t.game(), c, allyDmg, carolina)).isTrue();
-        assertThat(VampireSpecialRules.isImmuneToDamage(t.game(), c, retainerDmg, carolina)).isTrue();
-        assertThat(VampireSpecialRules.isImmuneToDamage(t.game(), c, vampDmg, carolina)).isFalse();
-        assertThat(VampireSpecialRules.isImmuneToSourceDamage(t.game(), carolina, bobAlly)).isTrue();
-        assertThat(VampireSpecialRules.isImmuneToSourceDamage(t.game(), carolina, bobRetainer)).isTrue();
-        assertThat(VampireSpecialRules.isImmuneToSourceDamage(t.game(), carolina, bobVamp)).isFalse();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToDamage(t.game(), c, allyDmg, carolina)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToDamage(t.game(), c, retainerDmg, carolina)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToDamage(t.game(), c, vampDmg, carolina)).isFalse();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(t.game(), carolina, bobAlly)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(t.game(), carolina, bobRetainer)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(t.game(), carolina, bobVamp)).isFalse();
         c.enterEndOfCombat();
         t.finishCombat();
 

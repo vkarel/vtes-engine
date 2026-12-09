@@ -42,7 +42,7 @@ import net.vekn.vtes.views.View;
  *   <li>{@code 200819} Lázár Dobrescu (D action: move 1 blood from prey's uncontrolled crypt card to own uncontrolled vampire)</li>
  *   <li>{@code 200832} Leon (Gangrel antitribu get -1 intercept against Leon via {@link VampireActionRules})</li>
  *   <li>{@code 200842} Lisette Vizquel (+1 intercept during diablerie actions via {@link VampireActionRules})</li>
- *   <li>{@code 200843} Lithrac (+2 controller votes on Blood Hunt against Lithrac via {@link VampireReferendumRules}; +1 stealth entering combat via {@link VampireActionRules})</li>
+ *   <li>{@code 200843} Lithrac (+2 controller votes on Blood Hunt against Lithrac via {@code BLOOD_HUNT_START} trigger; +1 stealth entering combat via {@link VampireActionRules})</li>
  *   <li>{@code 200874} Lucita (younger Sabbat vampires get -1 intercept against Lucita via {@link VampireActionRules})</li>
  *   <li>{@code 200889} Luther (+1 bleed vs controller of a ready Pander via {@link VampireActionRules})</li>
  *   <li>{@code 200911} March Halcyon (no Blood Hunt if diablerized via {@link VampireLifecycleRules})</li>
@@ -236,7 +236,11 @@ public final class VampireWave12AFactories {
                             if (lambach.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(lambach, 1);
                                 lambach.set(LAMBACH_USED_COMBAT, combat.id().toString());
-                                lambach.set(LAMBACH_AGG_ROUND, combat.id() + ":" + combat.round());
+                                combat.attachEffect(
+                                        StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE,
+                                        lambach.id(),
+                                        lambach.id(),
+                                        lambach.optionalString(Attributes.CARD_ID).orElse(null));
                             }
                         })));
     }
@@ -369,14 +373,19 @@ public final class VampireWave12AFactories {
                                     && combat.step() != CombatStep.CHOOSE_STRIKES)) {
                         return false;
                     }
-                    String roundToken = combat.id() + ":" + combat.round();
-                    return !roundToken.equals(provider.optionalString(MARY_BLACK_AGG_ROUND).orElse(null));
+                    return combat.attachedEffects().stream().noneMatch(e ->
+                            StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE.equals(e.definition().id())
+                                    && provider.id().equals(e.subjectId().orElse(null)));
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(mary -> game.view().currentCombat()
                         .ifPresent(combat -> {
                             if (mary.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(mary, 1);
-                                mary.set(MARY_BLACK_AGG_ROUND, combat.id() + ":" + combat.round());
+                                combat.attachEffect(
+                                        StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE,
+                                        mary.id(),
+                                        mary.id(),
+                                        mary.optionalString(Attributes.CARD_ID).orElse(null));
                             }
                         })));
     }

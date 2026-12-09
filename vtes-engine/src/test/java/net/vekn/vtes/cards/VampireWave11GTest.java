@@ -1,7 +1,7 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave11GFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -137,8 +137,8 @@ class VampireWave11GTest {
         t2.game().reconcile();
 
         CombatView combat = t2.startStandaloneCombat(jackAdv, bobWolf);
-        assertThat(VampireSpecialRules.hasInnateFirstStrike(t2.game(), combat, jackAdv, bobWolf)).isTrue();
-        assertThat(VampireSpecialRules.hasInnateFirstStrike(t2.game(), combat, jackAdv, jackAdv)).isFalse();
+        assertThat(net.vekn.vtes.effects.CombatModifier.hasInnateFirstStrike(t2.game(), combat, jackAdv, bobWolf)).isTrue();
+        assertThat(net.vekn.vtes.effects.CombatModifier.hasInnateFirstStrike(t2.game(), combat, jackAdv, jackAdv)).isFalse();
 
         // Advance to CHOOSE_STRIKES, strike with .44 Magnum, then use Jack ADV's additional strike in GAIN_ADDITIONAL_STRIKE
         combat.set(Attributes.COMBAT_STEP, CombatStep.CHOOSE_STRIKES);
@@ -207,20 +207,20 @@ class VampireWave11GTest {
         t.resolveCurrentActionUnblocked();
         ReferendumView ref = t.currentReferendum();
         janAdv.set(Attributes.MERGED, true);
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, janAdv)).isZero();
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, janAdv)).isZero();
         CardView inPlayGehenna = t.spawnInPlayCard(t.alice(), CARD_GEHENNA_EVENT);
         assertThat(inPlayGehenna.isInPlay()).isTrue();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, janAdv)).isEqualTo(3);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, janAdv)).isEqualTo(3);
 
         // Kemintiri (ADV) (200770) [MERGED]: 3 votes (titled) + meets Camarilla, Ventrue, and Justicar requirements
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, kemintiriAdv)).isZero();
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, kemintiriAdv)).isZero();
         assertThat(CardRequirements.isTitled().test(t.game(), kemintiriAdv)).isFalse();
         assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), kemintiriAdv)).isFalse();
         assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), kemintiriAdv)).isFalse();
         assertThat(CardRequirements.hasTitle(Title.JUSTICAR).test(t.game(), kemintiriAdv)).isFalse();
 
         kemintiriAdv.set(Attributes.MERGED, true);
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), ref, kemintiriAdv)).isEqualTo(3);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, kemintiriAdv)).isEqualTo(3);
         assertThat(CardRequirements.isTitled().test(t.game(), kemintiriAdv)).isTrue();
         assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), kemintiriAdv)).isTrue();
         assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), kemintiriAdv)).isTrue();

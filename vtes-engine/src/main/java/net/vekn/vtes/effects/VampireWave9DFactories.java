@@ -421,7 +421,7 @@ public final class VampireWave9DFactories {
      * @param game   current game instance
      * @param minion damaged minion view
      */
-    static void applyOneDamageToMinion(Game game, View minion) {
+    public static void applyOneDamageToMinion(Game game, View minion) {
         if (minion == null || !minion.isInPlay()) {
             return;
         }

@@ -37,6 +37,8 @@ import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.triggers.Trigger;
+import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.utils.Conversions;
 
 /**
@@ -602,7 +604,7 @@ public class ReferendumView extends View {
                 }
             }
         }
-        int carterBonus = net.vekn.vtes.effects.VampireSpecialRules.minionReferendumVoteBonus(game(), this, minion);
+        int modifierVoteBonus = net.vekn.vtes.effects.ReferendumModifier.minionVoteBonus(game(), this, minion);
         int newCarthageDelta = 0;
         if (CardRequirements.isVampire().test(game(), minion)
                 && game().views().anyMatch(v -> v.isInPlay()
@@ -630,7 +632,7 @@ public class ReferendumView extends View {
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
-                        + versaillesBonus + carterBonus + newCarthageDelta
+                        + versaillesBonus + modifierVoteBonus + newCarthageDelta
                         + ancestorSpiritBonus + feeStakeCallerBonus + unexpectedCoalitionBonus - nonPathPenalty);
     }
 
@@ -767,7 +769,7 @@ public class ReferendumView extends View {
         if (minion == null || side != VoteSide.AGAINST || game() == null || minion.isContested()) {
             return false;
         }
-        return net.vekn.vtes.effects.VampireSpecialRules.isMinionForbiddenFromVotingAgainst(game(), this, minion);
+        return net.vekn.vtes.effects.ReferendumModifier.isMinionForbiddenFromVotingAgainst(game(), this, minion);
     }
 
     private boolean requiresBloodToVoteAgainst(View minion, VoteSide side) {
@@ -964,7 +966,7 @@ public class ReferendumView extends View {
         }
         Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
         int baseBallots = title != null ? Math.max(0, title.ballots()) : 0;
-        int bonusBallots = net.vekn.vtes.effects.VampireSpecialRules.minionReferendumBallotBonus(game(), this, minion);
+        int bonusBallots = net.vekn.vtes.effects.ReferendumModifier.minionBallotBonus(game(), this, minion);
         return Math.max(0, baseBallots + bonusBallots);
     }
 
@@ -1030,7 +1032,7 @@ public class ReferendumView extends View {
                 && "100976".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
             return false;
         }
-        if (net.vekn.vtes.effects.VampireSpecialRules.isMinionForbiddenFromVoting(game(), this, minion)) {
+        if (net.vekn.vtes.effects.ReferendumModifier.isMinionForbiddenFromVoting(game(), this, minion)) {
             return false;
         }
         String allowedRaw = optionalString(Attributes.ALLOWED_VOTER_SECTS).orElse("");
@@ -1221,9 +1223,7 @@ public class ReferendumView extends View {
      * @return effective votes against
      */
     public int effectiveVotesAgainst() {
-        int vampireBonus = net.vekn.vtes.effects.VampireSpecialRules.referendumExtraVotesAgainst(game(), this);
         return Math.max(0, initialVotesAgainst() + castVotesAgainst() + priscusVotesAgainst()
-                + vampireBonus
                 + doubledActingVotesForSide(VoteSide.AGAINST)
                 - unexpectedCoalitionVoidedBonus(VoteSide.AGAINST));
     }
@@ -1581,7 +1581,12 @@ public class ReferendumView extends View {
                     "Player cannot burn The Edge for a vote");
             game().view().set(Attributes.EDGE_HOLDER, (UUID) null);
             set(Attributes.EDGE_BURNED, true);
-            net.vekn.vtes.effects.VampireSpecialRules.onEdgeBurnedForVote(game(), this, playerId);
+            TriggerContext edgeCtx = TriggerContext.edgeBurnedForVote(id(), playerId);
+            for (Trigger trigger : game().view().matchingTriggers(edgeCtx)) {
+                game().view().trigger(trigger.id())
+                        .filter(t -> t.definition().condition().test(game(), t))
+                        .ifPresent(t -> t.definition().effect().execute(game(), t, edgeCtx));
+            }
             int edgeVotes = (StandardGameActions.hasInPlayVampire(game(), playerId, "201616")
                     || StandardGameActions.hasInPlayVampire(game(), playerId, "201448")) ? 2 : 1;
             entries.add(new VoteEntry(VoteKind.EDGE, playerId, playerId, side, edgeVotes));
@@ -2122,7 +2127,12 @@ public class ReferendumView extends View {
      * abstains or cast no votes).
      */
     private void applyAstridThomasAlignment() {
-        Optional<UUID> astridOpt = net.vekn.vtes.effects.VampireSpecialRules.findActiveAstridThomas(game());
+        Optional<UUID> astridOpt = game().views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> v.booleanValue(Attributes.ALIGNS_TREMERE_VOTES, false).value())
+                .map(View::id)
+                .findFirst();
         if (astridOpt.isEmpty()) {
             return;
         }

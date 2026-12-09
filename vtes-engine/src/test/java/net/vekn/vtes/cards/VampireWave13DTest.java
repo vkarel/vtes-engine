@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave13DFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -251,10 +251,10 @@ class VampireWave13DTest {
                 .callingMinionId(molly.id())
                 .callingPlayerId(alice.id())
                 .build();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), mollyRef, molly)).isEqualTo(1);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), mollyRef, molly)).isEqualTo(1);
         // Burn Bob's non-Camarilla vampire -> Molly loses both bonuses
         bobTarget.moveTo(Region.ASH_HEAP);
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(t.game(), mollyRef, molly)).isZero();
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), mollyRef, molly)).isZero();
         t.game().removeEntity(mollyRef.id());
         t.advanceToNextUnlock(alice);
         t.enterMinionPhase(alice);

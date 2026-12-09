@@ -1990,7 +1990,8 @@ public class GameEventHandler {
         }
 
         if (referendum.outcome().orElse(null) == ReferendumOutcome.CANCELLED) {
-            net.vekn.vtes.effects.VampireSpecialRules.onReferendumFailedOrCancelled(game, referendum);
+            dispatchTriggersNow(game, TriggerContext.referendumResolved(
+                    referendum.id(), ReferendumOutcome.CANCELLED, false));
             game.view().appendActionLogDetail(referendum.resolveLogTargetId(), "Referendum cancelled");
             referendum.finishCancelledAndCleanup();
             maybeOpenPendingDiscardDown(game);
@@ -2021,14 +2022,11 @@ public class GameEventHandler {
                         : ((outcome == ReferendumOutcome.PASSED ? "Referendum passed" : "Referendum failed")
                                 + " (" + votesFor + " for, " + votesAgainst + " against)"));
 
-        List<UUID> donaldIds = outcome == ReferendumOutcome.PASSED
-                ? net.vekn.vtes.effects.VampireSpecialRules.findDonaldsForPredatorReferendum(game, referendum)
-                : List.of();
+        dispatchTriggersNow(game, TriggerContext.referendumPreResolve(referendum.id(), outcome));
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.definition().resolvePassed(game, referendum);
         } else {
             referendum.definition().resolveFailed(game, referendum);
-            net.vekn.vtes.effects.VampireSpecialRules.onReferendumFailedOrCancelled(game, referendum);
         }
 
         List<ActionEffectView> effects = referendum.action()
@@ -2049,8 +2047,8 @@ public class GameEventHandler {
             }
         }
         StandardGameActions.applyReferendumArchetypes(game, referendum, outcome);
-        net.vekn.vtes.effects.VampireSpecialRules.onReferendumResolved(
-                game, referendum, outcome, !forcedFailed && !autoPassed, donaldIds);
+        dispatchTriggersNow(game, TriggerContext.referendumResolved(
+                referendum.id(), outcome, !forcedFailed && !autoPassed));
 
         UUID callingPlayerId = referendum.callingPlayerId();
         UUID callingMinionId = referendum.callingMinionId().orElse(null);
@@ -2350,13 +2348,10 @@ public class GameEventHandler {
             if (gameView.currentWindow().isCombatWindow()) {
                 gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
             }
-            net.vekn.vtes.effects.VampireSpecialRules.onCombatEnded(
-                    game, actingMinionId, defendingMinionId, marielPostCombatDamage, amaranthResolved);
+            dispatchTriggersNow(game, TriggerContext.combatEnd(
+                    actingMinionId, defendingMinionId, marielPostCombatDamage, amaranthResolved,
+                    ariannePostCombatTarget));
             StandardGameActions.launchQueuedCombatIfPresent(game);
-            if (gameView.currentCombat().isEmpty() && ariannePostCombatTarget != null) {
-                net.vekn.vtes.effects.VampireSpecialRules.applyAriannePostCombatDamage(
-                        game, ariannePostCombatTarget);
-            }
             startDeferredAmaranthBloodHuntIfNeeded(game, amaranthBloodHuntDiableristId, amaranthBloodHuntVictimId);
             enqueueCheckGameState(game);
             context.leave();
@@ -2366,15 +2361,12 @@ public class GameEventHandler {
         ActionView action = optionalAction.get();
         StandardGameActions.applyPostCombatArchetypes(game, actingMinionId, defendingMinionId, action);
         checkRedListTrophyAfterCombat(game, actingMinionId, defendingMinionId);
-        net.vekn.vtes.effects.VampireSpecialRules.onCombatEnded(
-                game, actingMinionId, defendingMinionId, marielPostCombatDamage, amaranthResolved);
+        dispatchTriggersNow(game, TriggerContext.combatEnd(
+                actingMinionId, defendingMinionId, marielPostCombatDamage, amaranthResolved,
+                ariannePostCombatTarget));
         if (StandardGameActions.launchQueuedCombatForActionIfPresent(game, action)) {
             context.leave();
             return;
-        }
-        if (ariannePostCombatTarget != null) {
-            net.vekn.vtes.effects.VampireSpecialRules.applyAriannePostCombatDamage(
-                    game, ariannePostCombatTarget);
         }
         Optional<View> actingMinion = game.views().filter(v -> actingMinionId.equals(v.id())).findFirst();
         boolean actingReadyAndUncontested = actingMinion

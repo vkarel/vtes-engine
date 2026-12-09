@@ -2,6 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.StrikeCandidate;
 import net.vekn.vtes.effects.VampireSpecialRules;
@@ -342,7 +343,7 @@ class VampireWave13BTest {
 
         // Dominique Santo Paulo (200359): +1 strength vs Nosferatu
         CombatView domCombat = t.startCombatAtStep(dominique, bobNosferatu, CombatStep.CHOOSE_STRIKES, alice);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), domCombat, dominique.id())).isEqualTo(1);
+        assertThat(domCombat.effectiveStrength(dominique.id())).isEqualTo(2);
         domCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -353,9 +354,9 @@ class VampireWave13BTest {
                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                         .build())).isPresent();
         assertThat(donCombat.isPressToEndForbidden(donMichael.id())).isTrue();
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), donCombat, donMichael.id())).isZero();
+        assertThat(donCombat.effectiveStrength(donMichael.id())).isEqualTo(1);
         donCombat.set(Attributes.COMBAT_ROUND, 2);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), donCombat, donMichael.id())).isEqualTo(1);
+        assertThat(donCombat.effectiveStrength(donMichael.id())).isEqualTo(2);
         donCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -370,7 +371,7 @@ class VampireWave13BTest {
 
         // Echo (200399): +1 strength vs Red List minion
         CombatView echoCombat = t.startCombatAtStep(echo, bobRedList, CombatStep.CHOOSE_STRIKES, alice);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), echoCombat, echo.id())).isEqualTo(1);
+        assertThat(echoCombat.effectiveStrength(echo.id())).isEqualTo(2);
         echoCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -405,7 +406,7 @@ class VampireWave13BTest {
 
         // Francis Milliner (200475): +1 strength vs Toreador
         CombatView franCombat = t.startCombatAtStep(francis, bobToreador, CombatStep.CHOOSE_STRIKES, alice);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), franCombat, francis.id())).isEqualTo(1);
+        assertThat(franCombat.effectiveStrength(francis.id())).isEqualTo(2);
         franCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -438,11 +439,11 @@ class VampireWave13BTest {
 
         // Fabrizia Contreraz (200452): Sabbat Archbishop; -2 votes while prey (Bob) controls no ready Camarilla
         assertThat(CardRequirements.hasSect(Sect.SABBAT).test(t.game(), fabrizia)).isTrue();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(
+        assertThat(ReferendumModifier.minionVoteBonus(
                 t.game(), Mockito.mock(ReferendumView.class), fabrizia)).isEqualTo(-2);
         CardView bobCam = t.spawnVampire(bob, VAMP_TOREADOR, 3);
         t.game().reconcile();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(
+        assertThat(ReferendumModifier.minionVoteBonus(
                 t.game(), Mockito.mock(ReferendumView.class), fabrizia)).isZero();
         bobCam.burn();
 

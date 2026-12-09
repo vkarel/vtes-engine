@@ -2,6 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave11FFactories;
@@ -86,7 +87,7 @@ class VampireWave11FTest {
 
         // Chas Giovanni Tello (200268): +1 strength vs titled vampire; other Methuselah discards master card out-of-turn to fail action
         CombatView chasCombat = t.startStandaloneCombat(chas, bobPrince);
-        assertThat(VampireSpecialRules.handStrikeDamageBonus(t.game(), chasCombat, chas.id())).isEqualTo(1);
+        assertThat(chasCombat.effectiveStrength(chas.id())).isEqualTo(2);
         chasCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -259,7 +260,7 @@ class VampireWave11FTest {
         ReferendumView ref = t.currentReferendum();
         assertThat(ref.availableVotesForMinion(bobPrince, VoteSide.FOR)).isEqualTo(2);
         assertThat(ref.availableVotesForMinion(bobPrince, VoteSide.AGAINST)).isZero();
-        assertThat(VampireSpecialRules.isMinionForbiddenFromVotingAgainst(t.game(), ref, bobPriscus)).isTrue();
+        assertThat(ReferendumModifier.isMinionForbiddenFromVotingAgainst(t.game(), ref, bobPriscus)).isTrue();
         while (t.game().view().currentReferendum().isPresent()) {
             ReferendumView cur = t.game().view().currentReferendum().orElseThrow();
             t.passReferendumImpulse(t.game().view().player(cur.impulsePlayerId().orElseThrow()));

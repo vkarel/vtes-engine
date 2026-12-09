@@ -13,6 +13,7 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.EnumAttributeEffect;
@@ -20,6 +21,7 @@ import net.vekn.vtes.effects.GameActionDefinition;
 import net.vekn.vtes.effects.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.Clan;
@@ -53,6 +55,8 @@ public final class CardBuilder {
     private final List<CostModifier.AlternateCostSource> alternateCostSources = new ArrayList<>();
     private final List<CostModifier.TitleContestCostModifier> titleContestCostModifiers = new ArrayList<>();
     private final List<CostModifier.RescueCostModifier> rescueCostModifiers = new ArrayList<>();
+    private final List<CombatModifier> combatModifiers = new ArrayList<>();
+    private final List<ReferendumModifier> referendumModifiers = new ArrayList<>();
     private Boolean implementedOverride;
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
@@ -1704,7 +1708,9 @@ public final class CardBuilder {
                 costModifiers,
                 alternateCostSources,
                 titleContestCostModifiers,
-                rescueCostModifiers);
+                rescueCostModifiers,
+                combatModifiers,
+                referendumModifiers);
     }
 
     /**
@@ -1798,6 +1804,96 @@ public final class CardBuilder {
     public CardBuilder beingRescuedCostDelta(int delta) {
         return rescueCostModifier((game, source, actor, target) ->
                 target != null && source.id().equals(target.id()) ? delta : 0);
+    }
+
+    /**
+     * Grants a temporary hand-size bonus to this minion's controller while this minion is in combat.
+     *
+     * @param bonus positive hand-size bonus while in combat
+     * @return this builder
+     */
+    public CardBuilder combatHandSizeBonus(int bonus) {
+        return attributeEffect(net.vekn.vtes.views.Attributes.COMBAT_HAND_SIZE_BONUS, bonus);
+    }
+
+    /**
+     * Grants a temporary hand-size bonus to this minion's controller while this minion is merged
+     * ({@link net.vekn.vtes.views.Attributes#MERGED}) and in combat.
+     *
+     * @param bonus positive hand-size bonus while merged and in combat
+     * @return this builder
+     */
+    public CardBuilder mergedCombatHandSizeBonus(int bonus) {
+        return attributeEffect(new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return net.vekn.vtes.views.Attributes.COMBAT_HAND_SIZE_BONUS;
+            }
+
+            @Override
+            public net.vekn.vtes.views.Value<String> alter(net.vekn.vtes.views.Value<String> current) {
+                return current;
+            }
+
+            @Override
+            public net.vekn.vtes.views.Value<String> alter(
+                    net.vekn.vtes.views.View host, net.vekn.vtes.views.Value<String> current) {
+                if (host == null || host.isContested()
+                        || !host.optionalBoolean(net.vekn.vtes.views.Attributes.MERGED, false)) {
+                    return current;
+                }
+                int cur = Integer.parseInt(current.value());
+                return current.alter(String.valueOf(cur + bonus), "+" + bonus + " combat hand size [MERGED]");
+            }
+        });
+    }
+
+    /**
+     * Marks this minion as allowed to use Blood Sorcery ({@code [tha]}) strikes that normally
+     * cannot be used on the first round of combat.
+     *
+     * @return this builder
+     */
+    public CardBuilder allowsFirstRoundBloodSorceryStrike() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.ALLOWS_FIRST_ROUND_THA_STRIKE, "true");
+        return this;
+    }
+
+    /**
+     * Marks this vampire so non-abstaining Tremere cast their votes and ballots with her at
+     * referendum tally (unless she abstains or casts no votes).
+     *
+     * @return this builder
+     */
+    public CardBuilder alignsTremereVotes() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.ALIGNS_TREMERE_VOTES, "true");
+        return this;
+    }
+
+    /**
+     * Adds a {@link CombatModifier} contributed while this card is in play.
+     *
+     * @param modifier the combat modifier to add
+     * @return this builder
+     */
+    public CardBuilder combatModifier(CombatModifier modifier) {
+        if (modifier != null) {
+            combatModifiers.add(modifier);
+        }
+        return this;
+    }
+
+    /**
+     * Adds a {@link ReferendumModifier} contributed while this card is in play.
+     *
+     * @param modifier the referendum modifier to add
+     * @return this builder
+     */
+    public CardBuilder referendumModifier(ReferendumModifier modifier) {
+        if (modifier != null) {
+            referendumModifiers.add(modifier);
+        }
+        return this;
     }
 
     /**

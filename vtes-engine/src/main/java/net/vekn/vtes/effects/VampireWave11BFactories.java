@@ -42,7 +42,7 @@ import net.vekn.vtes.views.View;
  * Covers 20 Group 2 vampires:
  * <ul>
  *   <li>{@code 200135} Arika (prey's unlock phase: prey pays 1 pool or burns each location — via {@link VampireLifecycleRules})</li>
- *   <li>{@code 200155} Aziz, Dammar of Istanbul (status counter when opposing vampire burned in combat; +1 vote per counter — via {@link VampireLifecycleRules} &amp; {@link VampireReferendumRules})</li>
+ *   <li>{@code 200155} Aziz, Dammar of Istanbul (status counter when opposing vampire burned in combat; +1 vote per counter — via {@link ReferendumModifier})</li>
  *   <li>{@code 200162} Bajazet al-Nasir (once/combat burn 1 blood for aggravated hand strikes this round)</li>
  *   <li>{@code 200170} Barry (+1 strength vs ally or younger vampire — via {@link VampireCombatRules})</li>
  *   <li>{@code 200172} Bartholomew (if unlocked at start of controller's turn, +1 pool — via {@link VampireLifecycleRules})</li>
@@ -121,7 +121,11 @@ public final class VampireWave11BFactories {
                             if (bajazet.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(bajazet, 1);
                                 bajazet.set(BAJAZET_USED_COMBAT, combat.id().toString());
-                                bajazet.set(BAJAZET_AGG_ROUND, combat.id() + ":" + combat.round());
+                                combat.attachEffect(
+                                        StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE,
+                                        bajazet.id(),
+                                        bajazet.id(),
+                                        bajazet.optionalString(Attributes.CARD_ID).orElse(null));
                             }
                         })));
     }

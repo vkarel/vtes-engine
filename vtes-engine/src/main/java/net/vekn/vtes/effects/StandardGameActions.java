@@ -20,6 +20,7 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -1198,6 +1199,28 @@ public final class StandardGameActions {
     /** Delegates to {@link StandardMinionLifecycleActions#effectiveRescueCost}. */
     public static int effectiveRescueCost(Game game, View actor, View target) {
         return StandardMinionLifecycleActions.effectiveRescueCost(game, actor, target);
+    }
+
+    /**
+     * Tests whether {@code subject} is allowed to use strikes requiring Blood Sorcery ({@code [tha]})
+     * during the first round of combat even when the strike card normally forbids first-round use
+     * (via {@link Attributes#ALLOWS_FIRST_ROUND_THA_STRIKE} or active {@code Shotgun Ritual}).
+     *
+     * @param game    current game instance, may be null
+     * @param subject striking minion view, may be null
+     * @return {@code true} if round-1 Blood Sorcery strikes are allowed for {@code subject}
+     */
+    public static boolean allowsFirstRoundBloodSorceryStrike(Game game, View subject) {
+        if (game == null || subject == null || subject.isContested()) {
+            return false;
+        }
+        if (subject.booleanValue(Attributes.ALLOWS_FIRST_ROUND_THA_STRIKE, false).value()) {
+            return true;
+        }
+        String token = "shotgunRitual:" + subject.id();
+        return game.view().currentCombat()
+                .map(c -> token.equals(c.optionalString(Attributes.OPTION).orElse(null)))
+                .orElse(false);
     }
 
     /** Delegates to {@link StandardMinionLifecycleActions#hasAttachedCard}. */
@@ -3608,12 +3631,26 @@ public final class StandardGameActions {
      *              included, must not be null
      * @return the initialized combat effect definitions repository
      */
+    /** Standard round-duration combat effect making the subject's hand strikes aggravated. */
+    public static final String ROUND_AGGRAVATED_HAND_DAMAGE = "std:round_aggravated_hand_damage";
+
+    /** Standard round-duration combat effect treating aggravated damage suffered by the subject as normal. */
+    public static final String ROUND_TREAT_AGGRAVATED_AS_NORMAL = "std:round_treat_aggravated_as_normal";
+
     public static CombatEffectDefinitions combatEffectDefinitions(Cards cards) {
         Objects.requireNonNull(cards, "Cards is null");
         List<CombatEffectDefinition> defs = new ArrayList<>(cards.combatEffectDefinitions());
         defs.add(CombatContinuationActions.pocketOutOfTimeQueueCombatEffect());
         defs.add(CombatContinuationActions.showOfForceStrengthInfEffect());
         defs.add(CombatContinuationActions.showOfForceStrengthSupEffect());
+        defs.add(CombatEffectDefinition.builder(ROUND_AGGRAVATED_HAND_DAMAGE)
+                .duration(CombatEffectDuration.ROUND)
+                .aggravatedHandDamage(true)
+                .build());
+        defs.add(CombatEffectDefinition.builder(ROUND_TREAT_AGGRAVATED_AS_NORMAL)
+                .duration(CombatEffectDuration.ROUND)
+                .treatAggravatedAsNormal(true)
+                .build());
         return new CombatEffectDefinitionsRepository(defs);
     }
 

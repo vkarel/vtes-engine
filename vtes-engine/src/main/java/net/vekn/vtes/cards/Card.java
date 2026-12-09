@@ -8,9 +8,11 @@ import net.vekn.vtes.effects.ActionDefinition;
 import net.vekn.vtes.effects.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.WeaponDefinition;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
@@ -627,6 +629,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      * @return unmodifiable list of rescue cost modifiers
      */
     default List<CostModifier.RescueCostModifier> rescueCostModifiers() {
+        return List.of();
+    }
+
+    /**
+     * Returns any {@link CombatModifier} instances contributed while a copy of this card is in play.
+     *
+     * @return unmodifiable list of combat modifiers
+     */
+    default List<CombatModifier> combatModifiers() {
+        return List.of();
+    }
+
+    /**
+     * Returns any {@link ReferendumModifier} instances contributed while a copy of this card is in play.
+     *
+     * @return unmodifiable list of referendum modifiers
+     */
+    default List<ReferendumModifier> referendumModifiers() {
         return List.of();
     }
 }

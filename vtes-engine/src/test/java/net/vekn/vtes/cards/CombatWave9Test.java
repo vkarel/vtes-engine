@@ -509,16 +509,16 @@ class CombatWave9Test {
         // 26. Vengeance of Samiel [VAL] (102106): melee weapon +2 undodgeable
         {
             CardTestHarness t = CardTestHarness.twoPlayer();
-            CardView a = t.spawnVampire(t.alice(), VAMP_VAL, 5);
-            CardView b = t.spawnVampire(t.bob(), VAMP_THA, 6);
-            CardView sword = t.attachInPlayCard(t.alice(), a, WEAPON_MELEE); // Bastard Sword: str+1 = 2 dmg
+            CardView a = t.spawnVampire(t.alice(), VAMP_VAL, 5); // Adonai (+1 strength vs Tremere)
+            CardView b = t.spawnVampire(t.bob(), VAMP_THA, 6);   // Abraham DuSable (Tremere)
+            CardView sword = t.attachInPlayCard(t.alice(), a, WEAPON_MELEE); // Bastard Sword: str(2)+1 = 3 dmg
             CardView vos = t.spawnHandCard(t.alice(), "102106");
             t.game().reconcile();
 
             t.startCombatAtStep(a, b, CombatStep.CHOOSE_STRIKES, t.alice());
             t.playAction(t.alice(), "102106_3", a, vos, CardTestHarness.Arg.of(Attributes.TARGET_CARD, sword));
             t.chooseStrike(t.bob(), StrikeKind.DODGE);
-            assertThat(t.damagePacketFor(b).initialAmount()).isEqualTo(4);
+            assertThat(t.damagePacketFor(b).initialAmount()).isEqualTo(5);
         }
 
         // 27. Still the Mortal Flesh [DOM] (101871): burns opposing ally

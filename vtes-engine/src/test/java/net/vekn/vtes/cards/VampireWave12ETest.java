@@ -3,6 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DeclaredStrike;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.StandardGameActions;
 import net.vekn.vtes.effects.VampireSpecialRules;
 import net.vekn.vtes.effects.VampireWave12EFactories;
@@ -210,7 +211,7 @@ class VampireWave12ETest {
         CardView tegyriusAdv = t.spawnVampire(alice, "201353", 9);
         tegyriusAdv.set(Attributes.MERGED, true);
         assertThat(CardRequirements.hasTitle(Title.JUSTICAR).test(t.game(), tegyriusAdv)).isTrue();
-        assertThat(VampireSpecialRules.minionReferendumVoteBonus(
+        assertThat(ReferendumModifier.minionVoteBonus(
                 t.game(), Mockito.mock(ReferendumView.class), tegyriusAdv)).isEqualTo(3);
 
         // Theo Bell (ADV) (201363) + Quentin (201140) + Tegyrius (ADV) (201353) + Vincent Day (201448)
@@ -322,7 +323,7 @@ class VampireWave12ETest {
         int bobGioCap = bobGiovanni.integerValue(Attributes.CAPACITY, 0).value();
         CombatView violetCombat = t.startStandaloneCombat(violet, bobGiovanni);
         violetCombat.set(Attributes.ACTING_DECLARED_STRIKE, DeclaredStrike.handStrike().encode());
-        VampireSpecialRules.onCombatDamageInflicted(t.game(), violetCombat, bobGiovanni, 2);
+        violetCombat.recordDamageInflicted(bobGiovanni.id(), 2);
         violetCombat.enterEndOfCombat();
         t.finishCombat();
         assertThat(bobGiovanni.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(bobGioCap - 1);

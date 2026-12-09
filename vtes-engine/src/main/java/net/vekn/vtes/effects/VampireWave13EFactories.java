@@ -247,14 +247,19 @@ public final class VampireWave13EFactories {
                                     && combat.step() != CombatStep.CHOOSE_STRIKES)) {
                         return false;
                     }
-                    String roundToken = combat.id() + ":" + combat.round();
-                    return !roundToken.equals(provider.optionalString(BABA_YAGA_AGG_ROUND).orElse(null));
+                    return combat.attachedEffects().stream().noneMatch(e ->
+                            StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE.equals(e.definition().id())
+                                    && provider.id().equals(e.subjectId().orElse(null)));
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(baba -> game.view().currentCombat()
                         .ifPresent(combat -> {
                             if (baba.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(baba, 1);
-                                baba.set(BABA_YAGA_AGG_ROUND, combat.id() + ":" + combat.round());
+                                combat.attachEffect(
+                                        StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE,
+                                        baba.id(),
+                                        baba.id(),
+                                        baba.optionalString(Attributes.CARD_ID).orElse(null));
                             }
                         })));
     }
