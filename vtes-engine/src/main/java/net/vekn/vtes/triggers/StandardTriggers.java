@@ -216,6 +216,31 @@ public final class StandardTriggers {
     }
 
     /**
+     * Computes the total bonus influence transfers granted to {@code player} by uncontested
+     * in-play cards or ready minions they control carrying
+     * {@link Attributes#INFLUENCE_BONUS_TRANSFERS} (e.g., {@code Information Highway},
+     * {@code Ingrid Rossler}).
+     *
+     * @param game   the current game instance, may be {@code null}
+     * @param player the active Methuselah view, may be {@code null}
+     * @return non-negative sum of permanent influence transfer bonuses
+     */
+    public static int permanentInfluenceTransferBonus(Game game, PlayerView player) {
+        if (game == null || player == null) {
+            return 0;
+        }
+        return game.views()
+                .filter(v -> !v.isContested()
+                        && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> {
+                    Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                    return r == Region.READY || r == Region.IN_PLAY;
+                })
+                .mapToInt(v -> v.integerValue(Attributes.INFLUENCE_BONUS_TRANSFERS, 0).value())
+                .sum();
+    }
+
+    /**
      * Creates the built-in trigger definition that grants influence transfers
      * ({@code 1 -> 2 -> 3 -> 4}, remaining at {@link Constants#INFLUENCE_TRANSFERS} thereafter)
      * when the active Methuselah enters {@link Phase#INFLUENCE}.
@@ -231,15 +256,7 @@ public final class StandardTriggers {
                 .effect((game, trigger, context) -> trigger.subject(game)
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
-                            int permanentTransferBonus = game.views()
-                                    .filter(v -> !v.isContested()
-                                            && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                    .filter(v -> {
-                                        Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
-                                        return r == Region.READY || r == Region.IN_PLAY;
-                                    })
-                                    .mapToInt(v -> v.integerValue(Attributes.INFLUENCE_BONUS_TRANSFERS, 0).value())
-                                    .sum();
+                            int permanentTransferBonus = permanentInfluenceTransferBonus(game, player);
                             int bonusTransfers = player.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0);
                             player.set(Attributes.BONUS_TRANSFERS_THIS_TURN, (String) null);
                             player.set(

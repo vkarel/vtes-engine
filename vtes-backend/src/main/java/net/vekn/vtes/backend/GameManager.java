@@ -1086,9 +1086,9 @@ public class GameManager {
             CreateScenarioRequest.ScenarioPlayer activeScenarioPlayer = players.get(request.activePlayerIndex());
             if (!activeScenarioPlayer.attributes().containsKey(Attributes.TRANSFERS)) {
                 PlayerView activePlayer = game.view().activePlayer();
-                int infoHighwayBonus = StandardTriggers.informationHighwayBonus(game, activePlayer);
-                if (infoHighwayBonus > 0) {
-                    activePlayer.set(Attributes.TRANSFERS, activePlayer.transfers() + infoHighwayBonus);
+                int transferBonus = StandardTriggers.permanentInfluenceTransferBonus(game, activePlayer);
+                if (transferBonus > 0) {
+                    activePlayer.set(Attributes.TRANSFERS, activePlayer.transfers() + transferBonus);
                 }
             }
         }
