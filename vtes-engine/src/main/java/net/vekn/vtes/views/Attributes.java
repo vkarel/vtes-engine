@@ -945,6 +945,24 @@ public interface Attributes {
     String MASTER_DISCIPLINE_CARDS_ARE_TRIFLES = "masterDisciplineCardsAreTrifles";
     /** Boolean card marker indicating that while ready and uncontested, controlled vampires pay 0 blood for the Go Anarch action (e.g., {@code Brunhilde (ADV)}). */
     String FREE_GO_ANARCH = "freeGoAnarch";
+    /** Boolean weapon card marker indicating a ranged weapon is not a gun (e.g., {@code Flamethrower}, {@code Ivory Bow}). */
+    String NOT_GUN = "notGun";
+    /** Positive integer normal damage dealt by an attached retainer to the opposing minion during normal strike resolution. */
+    String RETAINER_COMBAT_DAMAGE = "retainerCombatDamage";
+    /** Boolean card marker restricting {@link #RETAINER_COMBAT_DAMAGE} to close range only. */
+    String RETAINER_COMBAT_DAMAGE_CLOSE_ONLY = "retainerCombatDamageCloseOnly";
+    /** Optional positive integer starting life for a retainer card when employed at superior discipline level (e.g., {@code Raven Spy [ANI]}). */
+    String SUPERIOR_LIFE = "superiorLife";
+    /** Boolean card marker indicating other Methuselahs cannot play Master cards targeting this card (e.g., {@code Mimir}). */
+    String IMMUNE_TO_OTHER_PLAYER_MASTERS = "immuneToOtherPlayerMasters";
+    /** Boolean attached-card marker indicating other Methuselahs cannot target the attached host with actions (e.g., {@code Secure Haven}). */
+    String HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS = "hostImmuneToOtherPlayerActions";
+    /** Boolean attached-card marker indicating other Methuselahs cannot target the attached host with actions while the host is ready (e.g., {@code Trophy: Safe Passage}). */
+    String HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS_WHEN_READY = "hostImmuneToOtherPlayerActionsWhenReady";
+    /** Boolean card marker indicating a vampire satisfies all sect and title card requirements (e.g., {@code Vlad Tepes}). */
+    String MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS = "meetsAllSectAndTitleRequirements";
+    /** Optional {@link net.vekn.vtes.enums.Title} name that a vampire counts as holding for card requirements (e.g., {@code Addison Payne} counts as {@code PRINCE}). */
+    String COUNTS_AS_TITLE_FOR_REQUIREMENTS = "countsAsTitleForRequirements";
     /** Boolean flag on {@code Bolesław Gutowski} ({@code 201528}) granting +1 strength until end of turn after revealing a non-Bolesław crypt card. */
     String BOLESLAW_STRENGTH_BONUS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("boleslawStrengthBonus");
     /** Optional deterministic coin-flip override ({@code "HEADS"} or {@code "TAILS"}) on {@code Evan Klein} ({@code 201627}) for testing. */
@@ -991,4 +1009,20 @@ public interface Attributes {
     String ALIGNS_TREMERE_VOTES = "alignsTremereVotes";
     /** Boolean attribute marking a ready uncontested vampire that counts as a member of any Blood Brother circle for {@code [san]}. */
     String WILDCARD_BLOOD_BROTHER_CIRCLE = "wildcardBloodBrotherCircle";
+    /** Boolean card marker indicating that when this retainer would lose life or be burned, its host burns blood/life instead (e.g., {@code Ilomba}). */
+    String HOST_TAKES_RETAINER_LOSS = "hostTakesRetainerLoss";
+    /** Boolean card marker indicating that when a minion controlled by controller's prey would be burned, it is removed from the game instead and this card gains 1 counter (e.g., {@code Charigger, The Axe}). */
+    String EXILE_PREY_BURNED_MINION_FOR_COUNTER = "exilePreyBurnedMinionForCounter";
+    /** Positive integer extra pool awarded to the predator when they oust their prey while controlling this card in play (e.g., {@code War of Ages}, {@code Khabar: Glory}). */
+    String PREDATOR_OUST_POOL_BONUS = "predatorOustPoolBonus";
+    /** Boolean card marker indicating a card with {@link #PREDATOR_OUST_POOL_BONUS} burns itself when awarding the bonus (e.g., {@code War of Ages}). */
+    String BURN_ON_PREDATOR_OUST = "burnOnPredatorOust";
+    /** Optional {@link net.vekn.vtes.enums.Sect} name: when the attached vampire is diablerized by a vampire of this sect, this attached card transfers to the diablerist (e.g., {@code Regent}). */
+    String TRANSFER_ON_DIABLERIE_SECT = "transferOnDiablerieSect";
+    /** Boolean card marker on a diablerie action modifier indicating each ready vampire controlled by the beneficiary gains blood equal to the diablerized vampire's blood (e.g., {@code Ritual of the Bitter Rose}). */
+    String DISTRIBUTE_DIABLERIE_BLOOD = "distributeDiablerieBlood";
+    /** Positive integer bleed bonus granted by burning this attached card when the host resolves a bleed against the card's recorded {@link #TARGET_PLAYER} (e.g., {@code Spying Mission}). */
+    String BURN_ATTACHED_FOR_TARGET_BLEED_BONUS = "burnAttachedForTargetBleedBonus";
+    /** Comma-separated {@code cardId:minCount} attachment requirements for Burn Option eligibility checks (e.g., {@code Transcendent Laibon}). */
+    String BURN_OPTION_REQUIRED_ATTACHMENTS = "burnOptionRequiredAttachments";
 }

@@ -1584,6 +1584,7 @@ public final class LibraryCardsC {
                         .type("Equipment")
                         .poolCost(1)
                         .unique()
+                        .actionModifier(LibraryActionModifiers.codexBleedAndStealthModifier())
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .action(ActionDefinition.builder()
                                         .baseStealth(1)
@@ -1711,6 +1712,7 @@ public final class LibraryCardsC {
                                         .type("Master")
                                         .location()
                                         .poolCost(1)
+                                        .actionModifier(LibraryActionModifiers.communalHavenTempleIntercept())
                                         .gameAction(StandardGameActions.locationPlay(
                                                         1,
                                                         (g, s) -> s instanceof PlayerView p
@@ -2736,6 +2738,7 @@ public final class LibraryCardsC {
                                         .life(3)
                                         .unique()
                                         .poolCost(1)
+                                        .retainerCombatDamage(1, false)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .actionKind(ActionKind.EMPLOY)

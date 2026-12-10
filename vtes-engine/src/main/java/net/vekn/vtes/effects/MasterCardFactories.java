@@ -453,6 +453,42 @@ public final class MasterCardFactories {
                 .name("Trophy: Library")
                 .type(MASTER_TYPE)
                 .trophy()
+                .attributeEffect(new AttributeEffect() {
+                    @Override
+                    public boolean isGlobal() {
+                        return true;
+                    }
+
+                    @Override
+                    public String attribute() {
+                        return Attributes.HAND_SIZE;
+                    }
+
+                    @Override
+                    public Value<String> alter(Value<String> current) {
+                        return current;
+                    }
+
+                    @Override
+                    public Value<String> alter(View provider, View host, Value<String> current) {
+                        if (provider == null || !(host instanceof PlayerView target)) {
+                            return current;
+                        }
+                        boolean attachedToControlled = provider.optionalId(Attributes.ATTACHED_TO)
+                                .filter(provider.game()::hasView)
+                                .map(provider.game()::getView)
+                                .filter(h -> h.isInPlay() && !h.isContested())
+                                .map(h -> target.id().equals(h.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .orElse(false);
+                        if (!attachedToControlled) {
+                            return current;
+                        }
+                        int base = current.value() != null && !current.value().isBlank()
+                                ? Integer.parseInt(current.value())
+                                : 0;
+                        return current.alter(Integer.toString(base + 2), "Trophy: Library");
+                    }
+                })
                 .gameAction(playUnattachedTrophy(0));
     }
 
@@ -521,6 +557,7 @@ public final class MasterCardFactories {
                 .name("Trophy: Safe Passage")
                 .type(MASTER_TYPE)
                 .trophy()
+                .hostImmuneToOtherPlayerActions(true)
                 .gameAction(playUnattachedTrophy(0));
     }
 
@@ -750,6 +787,16 @@ public final class MasterCardFactories {
                 .type(MASTER_TYPE)
                 .unique()
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1)
+                .referendumModifier(new ReferendumModifier() {
+                    @Override
+                    public int minionVoteBonus(Game game, net.vekn.vtes.views.ReferendumView referendum,
+                            View source, View minion) {
+                        return referendum.callingMinionId().map(minion.id()::equals).orElse(false)
+                                && source.optionalId(Attributes.ATTACHED_TO).map(minion.id()::equals).orElse(false)
+                                ? 1
+                                : 0;
+                    }
+                })
                 .gameAction(attachMasterToMinion(validHost, false));
     }
 

@@ -753,6 +753,8 @@ public final class LibraryCardsDtoE {
                                         .unique()
                                         .poolCost(1)
                                         .attributeEffect(Attributes.STRENGTH, 1)
+                                        .actionModifier(LibraryActionModifiers.attachedStealthOnActionKind(
+                                                ActionKind.DIABLERIE, 1))
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(
@@ -1231,6 +1233,7 @@ public final class LibraryCardsDtoE {
                                         .life(1)
                                         .clan("Gangrel")
                                         .poolCost(2)
+                                        .combatModifier(LibraryActionModifiers.dogPackNegateCombatEnds())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .actionKind(ActionKind.EMPLOY)
@@ -1493,6 +1496,7 @@ public final class LibraryCardsDtoE {
                                         .life(2)
                                         .disciplines("ani")
                                         .bloodCost(1)
+                                        .retainerCombatDamage(1, true)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .actionKind(ActionKind.EMPLOY)
@@ -1851,6 +1855,7 @@ public final class LibraryCardsDtoE {
                                         .name("Ecstatic Agony")
                                         .type("Action")
                                         .disciplines("aus")
+                                        .combatModifier(LibraryActionModifiers.ecstaticAgonyStrength())
                                         .combatEffect(CombatEffectDefinition.builder("100611:press")
                                                         .duration(CombatEffectDuration.COMBAT)
                                                         .pressGrant(PressGrant.builder("100611:press")
@@ -2202,6 +2207,7 @@ public final class LibraryCardsDtoE {
                         .type("Equipment")
                         .subtype("Weapon")
                         .poolCost(1)
+                        .trigger(LibraryActionModifiers.enhancedCoagulantHuntCleanupTrigger())
                         .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.builder("102238:strike", StrikeKind.WEAPON_STRIKE)
                                         .allowedRanges(CombatRange.CLOSE)

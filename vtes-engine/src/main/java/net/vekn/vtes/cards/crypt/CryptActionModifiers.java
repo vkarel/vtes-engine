@@ -580,4 +580,66 @@ final class CryptActionModifiers {
     static ActionModifier calebrosCannotBlockStealTitle() {
         return cannotBlockActionDefinition(VampireWave11BFactories.CALEBROS_STEAL_TITLE_ACTION);
     }
+
+    static ActionModifier cannotBlockCityTitleVampires() {
+        return new ActionModifier() {
+            @Override
+            public boolean isBlockingForbidden(
+                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                if (!source.id().equals(candidateBlocker.id()) || actor == null
+                        || !CardRequirements.isVampire().test(game, actor)
+                        || actor.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+                    return false;
+                }
+                Title title = actor.enumValue(Attributes.TITLE, Title.class, null).value();
+                return title == Title.PRINCE || title == Title.ARCHBISHOP || title == Title.BARON;
+            }
+        };
+    }
+
+    static ActionModifier blockAttemptBloodOrLifeCost(int cost) {
+        return new ActionModifier() {
+            @Override
+            public int blockAttemptBloodOrLifeCost(
+                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                return actor != null && source.id().equals(actor.id()) ? cost : 0;
+            }
+        };
+    }
+
+    static ActionModifier corruptedBlockerBloodOrLifeCost(int cost) {
+        return new ActionModifier() {
+            @Override
+            public int blockAttemptBloodOrLifeCost(
+                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                if (actor == null || action == null || !source.id().equals(actor.id())) {
+                    return 0;
+                }
+                return StandardGameActions.corruptionCounters(candidateBlocker, action.actingPlayerId()) >= 1
+                        ? cost
+                        : 0;
+            }
+        };
+    }
+
+    static ActionModifier parijatWraithZombieBlockLibraryBurn() {
+        return new ActionModifier() {
+            @Override
+            public int blockAttemptLibraryBurnCost(
+                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || actor == null) {
+                    return 0;
+                }
+                boolean actingWraithOrZombie = actor.optionalCard()
+                        .filter(Card::isAlly)
+                        .map(card -> {
+                            String subtype = card.get(Card.SUBTYPE);
+                            return "Wraith".equalsIgnoreCase(subtype) || "Zombie".equalsIgnoreCase(subtype);
+                        })
+                        .orElse(false);
+                return actingWraithOrZombie ? 1 : 0;
+            }
+        };
+    }
 }

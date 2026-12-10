@@ -605,26 +605,6 @@ public class ReferendumView extends View {
             }
         }
         int modifierVoteBonus = net.vekn.vtes.effects.ReferendumModifier.minionVoteBonus(game(), this, minion);
-        int newCarthageDelta = 0;
-        if (CardRequirements.isVampire().test(game(), minion)
-                && game().views().anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
-                        && "101277".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
-            if (CardRequirements.hasClan("Brujah").test(game(), minion)
-                    && CardRequirements.isTitled().test(game(), minion)) {
-                newCarthageDelta += 1;
-            }
-            if (CardRequirements.hasClan("Ventrue").test(game(), minion)) {
-                newCarthageDelta -= 1;
-            }
-        }
-        int ancestorSpiritBonus = callingMinionId().map(minion.id()::equals).orElse(false)
-                && minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                        && !att.isContested()
-                        && "100061".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
-                ? 1
-                : 0;
-        int feeStakeCallerBonus = feeStakeCallerVoteBonus(minion);
         int unexpectedCoalitionBonus = optionalId(Attributes.UNEXPECTED_COALITION_SUBJECT).isPresent()
                 && CardRequirements.hasClan("Brujah antitribu").test(game(), minion)
                 ? 1
@@ -632,36 +612,8 @@ public class ReferendumView extends View {
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
-                        + versaillesBonus + modifierVoteBonus + newCarthageDelta
-                        + ancestorSpiritBonus + feeStakeCallerBonus + unexpectedCoalitionBonus - nonPathPenalty);
-    }
-
-    private int feeStakeCallerVoteBonus(View minion) {
-        if (!callingMinionId().map(minion.id()::equals).orElse(false)
-                || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
-            return 0;
-        }
-        int bonus = 0;
-        for (View att : minion.attachedViews()) {
-            if (!att.isInPlay() || att.isContested()) {
-                continue;
-            }
-            String cardId = att.optionalString(Attributes.CARD_ID).orElse(null);
-            if ("100712".equals(cardId)
-                    && (CardRequirements.hasClan("Toreador").test(game(), minion)
-                            || CardRequirements.hasClan("Toreador antitribu").test(game(), minion))) {
-                bonus++;
-            } else if ("100715".equals(cardId)
-                    && (CardRequirements.hasClan("Brujah").test(game(), minion)
-                            || CardRequirements.hasClan("Brujah antitribu").test(game(), minion))) {
-                bonus++;
-            } else if ("100717".equals(cardId)
-                    && (CardRequirements.hasClan("Gangrel").test(game(), minion)
-                            || CardRequirements.hasClan("Gangrel antitribu").test(game(), minion))) {
-                bonus++;
-            }
-        }
-        return bonus;
+                        + versaillesBonus + modifierVoteBonus
+                        + unexpectedCoalitionBonus - nonPathPenalty);
     }
 
     /**
@@ -783,13 +735,7 @@ public class ReferendumView extends View {
         if (!CardRequirements.isVampire().test(game(), minion)) {
             return false;
         }
-        return callingMinion()
-                .filter(caller -> !caller.isContested())
-                .filter(caller -> {
-                    String cid = caller.optionalString(Attributes.CARD_ID).orElse(null);
-                    return "201530".equals(cid) || "200327".equals(cid);
-                })
-                .isPresent();
+        return net.vekn.vtes.effects.ReferendumModifier.requiresBloodToVoteAgainst(game(), this, minion);
     }
 
     /**

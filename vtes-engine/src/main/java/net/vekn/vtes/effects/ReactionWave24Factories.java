@@ -3410,6 +3410,7 @@ public final class ReactionWave24Factories {
         return CardBuilder.create(id)
                 .name("Ritual of the Bitter Rose")
                 .type("Action Modifier / Combat")
+                .distributesDiablerieBloodToReadyVampires()
                 .implemented(true)
                 .gameAction(GameActionDefinitionBuilder.create(id + ":modifier")
                         .name("Ritual of the Bitter Rose (Diablerie)")

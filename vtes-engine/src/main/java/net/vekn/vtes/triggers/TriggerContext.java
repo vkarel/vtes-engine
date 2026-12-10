@@ -102,10 +102,14 @@ public record TriggerContext(
     public static final String META_HUNT_BLOOD_GAINED = "huntBloodGained";
     /** Metadata key storing the {@code GameActionView} entity UUID for {@link TriggerType#GAME_ACTION_AS_PLAYED}. */
     public static final String META_GAME_ACTION_ID = "gameActionId";
+    /** Metadata key recording whether a combat began as the result of a successful block. */
+    public static final String META_COMBAT_FROM_BLOCK = "combatFromBlock";
     /** Metadata key storing the {@link ActionOutcome} name for {@link TriggerType#ACTION_RESOLVED}. */
     public static final String META_ACTION_OUTCOME = "actionOutcome";
     /** Metadata key storing the blocking minion UUID for block triggers. */
     public static final String META_BLOCKER_ID = "blockerId";
+    /** Metadata key for positive pool lost during a {@link TriggerType#BLEED_RESOLVED} trigger. */
+    public static final String META_BLEED_POOL_LOST = "bleedPoolLost";
 
     /**
      * Validates mandatory trigger context fields and copies metadata immutably.
@@ -515,6 +519,30 @@ public record TriggerContext(
     }
 
     /**
+     * Creates a {@link TriggerType#COMBAT_START} context when a new combat begins.
+     *
+     * @param combatId          UUID of the new {@code CombatView}, must not be null
+     * @param actingMinionId    UUID of the acting combatant, must not be null
+     * @param defendingMinionId UUID of the defending combatant, must not be null
+     * @param fromBlock         {@code true} when combat started from a successful block
+     * @return immutable combat-start {@link TriggerContext}
+     */
+    public static TriggerContext combatStart(
+            UUID combatId, UUID actingMinionId, UUID defendingMinionId, boolean fromBlock) {
+        Objects.requireNonNull(combatId, "Combat ID is null");
+        Objects.requireNonNull(actingMinionId, "Acting minion ID is null");
+        Objects.requireNonNull(defendingMinionId, "Defending minion ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_COMBAT_ID, combatId.toString());
+        meta.put(META_ACTING_MINION_ID, actingMinionId.toString());
+        meta.put(META_DEFENDING_MINION_ID, defendingMinionId.toString());
+        if (fromBlock) {
+            meta.put(META_COMBAT_FROM_BLOCK, Boolean.TRUE.toString());
+        }
+        return new TriggerContext(TriggerType.COMBAT_START, null, combatId, meta);
+    }
+
+    /**
      * Creates a {@link TriggerType#ACTION_RESOLVED} context when {@code actionViewId} finishes with
      * {@code outcome}.
      *
@@ -580,6 +608,42 @@ public record TriggerContext(
         meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
         meta.put(META_BLOCKER_ID, blockerId.toString());
         return new TriggerContext(TriggerType.BLOCK_SUCCEEDED, null, actionViewId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#HUNT_RESOLVED} context when {@code actorId} finishes resolving
+     * hunt action {@code actionViewId}.
+     *
+     * @param actorId      UUID of the hunting minion, must not be null
+     * @param actionViewId UUID of the hunt {@code ActionView}, may be null
+     * @param bloodGained  blood gained from the hunt
+     * @return immutable hunt-resolved {@link TriggerContext}
+     */
+    public static TriggerContext huntResolved(UUID actorId, UUID actionViewId, int bloodGained) {
+        Objects.requireNonNull(actorId, "Actor ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        if (actionViewId != null) {
+            meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
+        }
+        meta.put(META_HUNT_BLOOD_GAINED, Integer.toString(Math.max(0, bloodGained)));
+        return new TriggerContext(TriggerType.HUNT_RESOLVED, null, actorId, meta);
+    }
+
+    /**
+     * Creates a {@link TriggerType#BLEED_RESOLVED} context when {@code actorId} resolves a bleed
+     * causing {@code poolLost} pool loss.
+     *
+     * @param actionViewId UUID of the bleed {@code ActionView}, must not be null
+     * @param actorId      UUID of the bleeding minion, may be null
+     * @param poolLost     positive pool deducted from the target Methuselah
+     * @return immutable bleed-resolved {@link TriggerContext}
+     */
+    public static TriggerContext bleedResolved(UUID actionViewId, UUID actorId, int poolLost) {
+        Objects.requireNonNull(actionViewId, "ActionView ID is null");
+        Map<String, String> meta = new LinkedHashMap<>();
+        meta.put(META_ACTION_VIEW_ID, actionViewId.toString());
+        meta.put(META_BLEED_POOL_LOST, Integer.toString(Math.max(0, poolLost)));
+        return new TriggerContext(TriggerType.BLEED_RESOLVED, null, actorId, meta);
     }
 
     /**
@@ -987,6 +1051,29 @@ public record TriggerContext(
      */
     public Optional<UUID> gameActionId() {
         return parseUuid(metadata.get(META_GAME_ACTION_ID));
+    }
+
+    /**
+     * Returns whether the combat in a {@link TriggerType#COMBAT_START} trigger began from a block.
+     *
+     * @return {@code true} when combat started from a successful block
+     */
+    public boolean combatFromBlock() {
+        return Boolean.parseBoolean(metadata.get(META_COMBAT_FROM_BLOCK));
+    }
+
+    /**
+     * Returns the positive pool lost by the bleed target during a {@link TriggerType#BLEED_RESOLVED}
+     * trigger.
+     *
+     * @return pool lost, or {@code 0} if absent
+     */
+    public int bleedPoolLost() {
+        String raw = metadata.get(META_BLEED_POOL_LOST);
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        return Integer.parseInt(raw);
     }
 
     private static Optional<UUID> parseUuid(String raw) {

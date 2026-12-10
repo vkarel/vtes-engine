@@ -74,6 +74,20 @@ public interface ReferendumModifier {
         return 0;
     }
 
+    /**
+     * Tests whether {@code minion} must burn 1 blood to cast votes against {@code referendum}.
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param source     uncontested in-play entity providing this modifier
+     * @param minion     candidate voting minion view
+     * @return {@code true} if {@code minion} must burn 1 blood to vote against
+     */
+    default boolean requiresBloodToVoteAgainst(
+            Game game, ReferendumView referendum, View source, View minion) {
+        return false;
+    }
+
     // =========================================================================
     // Static Aggregation Helpers
     // =========================================================================
@@ -195,5 +209,31 @@ public interface ReferendumModifier {
             }
         }
         return total;
+    }
+
+    /**
+     * Tests whether any active uncontested in-play {@link ReferendumModifier} requires
+     * {@code minion} to burn 1 blood to cast votes against {@code referendum}.
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param minion     candidate voting minion view
+     * @return {@code true} if {@code minion} must burn 1 blood to vote against
+     */
+    static boolean requiresBloodToVoteAgainst(Game game, ReferendumView referendum, View minion) {
+        if (game == null || referendum == null || minion == null) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ReferendumModifier mod : modifiersOf(source)) {
+                if (mod.requiresBloodToVoteAgainst(game, referendum, source, minion)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

@@ -191,6 +191,7 @@ public final class LibraryCardsGtoH {
                                         .unique()
                                         .clan("Gangrel")
                                         .poolCost(1)
+                                        .combatModifier(LibraryActionModifiers.gangrelRevelStrength())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(canPayPool(1), controlsReadyClan("Gangrel")))
@@ -1295,6 +1296,7 @@ public final class LibraryCardsGtoH {
                                         .name("Guardian Angel")
                                         .type("Master")
                                         .poolCost(2)
+                                        .actionModifier(LibraryActionModifiers.guardianAngelBleedIntercept())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(
@@ -1962,6 +1964,7 @@ public final class LibraryCardsGtoH {
                                         .type("Action")
                                         .disciplines("pot")
                                         .bloodCost(3)
+                                        .combatModifier(LibraryActionModifiers.heroicMightStrength())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .baseStealth(3)
@@ -2456,6 +2459,7 @@ public final class LibraryCardsGtoH {
                                         .unique()
                                         .location()
                                         .poolCost(2)
+                                        .actionModifier(LibraryActionModifiers.hungryCoyoteHuntBonus())
                                         .gameAction(StandardGameActions.locationPlay(2, null)));
 
         add(cards, MasterWave21Factories.theHuntClub("100946"));
@@ -2537,6 +2541,30 @@ public final class LibraryCardsGtoH {
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR);
                                                                                 StandardGameActions.resolveEnterCombatAction(
                                                                                                 game, action);
+                                                                        })
+                                                                        .onPostCombat((game, combat, parentAction) -> {
+                                                                                View actingVamp = parentAction.actingMinion().orElse(null);
+                                                                                View opposingVamp = parentAction.targetMinion().orElse(null);
+                                                                                if (actingVamp == null || opposingVamp == null) {
+                                                                                        return;
+                                                                                }
+                                                                                boolean actingReady = actingVamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
+                                                                                boolean opposingReady = opposingVamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
+                                                                                if (actingReady && !opposingReady) {
+                                                                                        UUID actorPlayerId = parentAction.actingPlayerId();
+                                                                                        boolean hasUncontrolledSalubri = game.views()
+                                                                                                        .anyMatch(v -> actorPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                                                                                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                                                                                                        && hasClan("Salubri").test(game, v));
+                                                                                        if (hasUncontrolledSalubri) {
+                                                                                                StandardGameActions.openFollowUpPrompt(
+                                                                                                                game,
+                                                                                                                StandardGameActions.HUNTING_THE_BEAST_ADD_BLOOD,
+                                                                                                                actorPlayerId,
+                                                                                                                actorPlayerId,
+                                                                                                                parentAction.id());
+                                                                                        }
+                                                                                }
                                                                         }))
                                                         .argument(StandardGameActions.otherControllerMinionTargetArgument(
                                                                         allOf(isVampire(), isReady())))

@@ -662,7 +662,7 @@ public final class StandardMinionLifecycleActions {
         boolean requiresBlackHand = Boolean.parseBoolean(card.get(Card.BLACK_HAND));
         boolean requiresInfernal = Boolean.parseBoolean(card.get(Card.INFERNAL));
         boolean requiresRedList = Boolean.parseBoolean(card.get(Card.RED_LIST));
-        boolean isTranscendentLaibon = "102009".equals(card.id());
+        String requiredAttachments = card.get(Attributes.BURN_OPTION_REQUIRED_ATTACHMENTS);
         for (View minion : minions) {
             if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
                 continue;
@@ -706,15 +706,21 @@ public final class StandardMinionLifecycleActions {
             if (matches && requiresRedList && !CardRequirements.isRedList().test(game, minion)) {
                 matches = false;
             }
-            if (matches && isTranscendentLaibon) {
-                long ayeCount = minion.attachedViews().stream()
-                        .filter(a -> a.isInPlay() && "100119".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
-                        .count();
-                long orunCount = minion.attachedViews().stream()
-                        .filter(a -> a.isInPlay() && "101334".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
-                        .count();
-                if (!hasSect(Sect.LAIBON).test(game, minion) || ayeCount < 3 || orunCount < 3) {
-                    matches = false;
+            if (matches && requiredAttachments != null && !requiredAttachments.isBlank()) {
+                for (String token : requiredAttachments.split(",")) {
+                    String[] parts = token.trim().split(":");
+                    if (parts.length == 2) {
+                        String reqCardId = parts[0].trim();
+                        int minCount = Integer.parseInt(parts[1].trim());
+                        long actual = minion.attachedViews().stream()
+                                .filter(a -> a.isInPlay()
+                                        && reqCardId.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .count();
+                        if (actual < minCount) {
+                            matches = false;
+                            break;
+                        }
+                    }
                 }
             }
             if (matches) {
@@ -1536,35 +1542,8 @@ public final class StandardMinionLifecycleActions {
                     && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
                 actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
             }
-            for (View attached : List.copyOf(actor.attachedViews())) {
-                if ("102238".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
-                        && attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
-                        && attached instanceof CardView cv) {
-                    cv.set(Attributes.ATTACHED_TO, (UUID) null);
-                    cv.set(Attributes.COAGULANT_PENALTY, false);
-                    cv.moveTo(Region.ASH_HEAP);
-                }
-            }
-            if (game != null && hasSect(Sect.ANARCH).test(game, actor)) {
-                UUID controllerId = actor.controllerId();
-                game.views()
-                        .filter(CardView.class::isInstance)
-                        .map(CardView.class::cast)
-                        .filter(c -> c.isInPlay()
-                                && !c.isContested()
-                                && !c.optionalBoolean(Attributes.LOCKED, false)
-                                && controllerId.equals(c.controllerId())
-                                && "100052".equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
-                        .findFirst()
-                        .ifPresent(press -> openFollowUpPrompt(
-                                game,
-                                ANARCH_FREE_PRESS_HUNT,
-                                controllerId,
-                                controllerId,
-                                action.id(),
-                                Map.of(
-                                        Attributes.TARGET_CARD, press.id().toString(),
-                                        Attributes.TARGET_MINION, actor.id().toString())));
+            if (game != null) {
+                game.view().fireTriggersNow(TriggerContext.huntResolved(actor.id(), action.id(), amount));
             }
         });
     }
@@ -1982,7 +1961,10 @@ public final class StandardMinionLifecycleActions {
         if (victimBlood > 0) {
             game.view().currentAction().ifPresent(activeAction -> {
                 for (ActionEffectView eff : activeAction.attachedEffects()) {
-                    if ("101642".equals(eff.optionalCardId().orElse(null))) {
+                    boolean distributes = eff.optionalCard()
+                            .map(c -> Boolean.parseBoolean(c.get(Attributes.DISTRIBUTE_DIABLERIE_BLOOD)))
+                            .orElse(false);
+                    if (distributes) {
                         UUID beneficiaryPlayerId = eff.effectPlayerId().orElse(activeAction.actingPlayerId());
                         game.views()
                                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -2002,9 +1984,13 @@ public final class StandardMinionLifecycleActions {
             boolean isEquipment = attached.optionalCard()
                     .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
                     .orElse(false);
-            boolean isRegentForSabbat = "101587".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
-                    && hasSect(Sect.SABBAT).test(game, diablerist);
-            if (isEquipment || isRegentForSabbat) {
+            boolean transfersToSect = attached.optionalCard()
+                    .map(c -> c.get(Attributes.TRANSFER_ON_DIABLERIE_SECT))
+                    .filter(s -> !s.isBlank())
+                    .map(Sect::valueOf)
+                    .map(sect -> hasSect(sect).test(game, diablerist))
+                    .orElse(false);
+            if (isEquipment || transfersToSect) {
                 victim.detachView(attached);
                 if (diableristCtrlId != null) {
                     attached.set(Attributes.CONTROLLER, diableristCtrlId);
@@ -2240,36 +2226,32 @@ public final class StandardMinionLifecycleActions {
         if (amount <= 0) {
             return 0;
         }
-        View spyingMission = action.actingMinion()
+        View targetBleedBonusCard = action.actingMinion()
                 .flatMap(actor -> actor.attachedViews().stream()
                         .filter(att -> att.isInPlay()
                                 && !att.isContested()
-                                && "101857".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                                && att.optionalCard()
+                                        .map(c -> c.get(Attributes.BURN_ATTACHED_FOR_TARGET_BLEED_BONUS))
+                                        .filter(s -> !s.isBlank())
+                                        .map(Integer::parseInt)
+                                        .orElse(0) > 0
                                 && target.id().equals(att.optionalId(Attributes.TARGET_PLAYER).orElse(null)))
                         .findFirst())
                 .orElse(null);
-        if (spyingMission != null) {
-            burnPermanentToAshHeap(game, spyingMission);
-            amount += 2;
+        if (targetBleedBonusCard != null) {
+            int bonus = targetBleedBonusCard.optionalCard()
+                    .map(c -> c.get(Attributes.BURN_ATTACHED_FOR_TARGET_BLEED_BONUS))
+                    .filter(s -> !s.isBlank())
+                    .map(Integer::parseInt)
+                    .orElse(0);
+            burnPermanentToAshHeap(game, targetBleedBonusCard);
+            amount += bonus;
         }
         int targetPoolBefore = target.pool();
         payPool(game, target, amount);
         int poolLost = Math.min(targetPoolBefore, amount);
         if (poolLost > 0) {
-            action.actingMinion()
-                    .filter(actor -> CardRequirements.isVampire().test(game, actor)
-                            && CardRequirements.hasClan("Banu Haqim").test(game, actor))
-                    .ifPresent(actor -> {
-                        UUID ctrlId = actor.controllerId();
-                        game.views()
-                                .filter(v -> v.isInPlay()
-                                        && !v.isContested()
-                                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                        && "100037".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                                .forEach(alamut -> alamut.set(
-                                        Attributes.COUNTERS,
-                                        alamut.optionalInteger(Attributes.COUNTERS, 0) + poolLost));
-                    });
+            game.view().fireTriggersNow(TriggerContext.bleedResolved(action.id(), action.actingMinionId(), poolLost));
         }
         action.set(Attributes.RESOLVED_BLEED_AMOUNT, amount);
         game.view().appendCurrentActionLogDetail(

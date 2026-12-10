@@ -839,6 +839,7 @@ public final class LibraryCardsSaToSl {
                                         .location()
                                         .subtype("Haven")
                                         .poolCost(1)
+                                        .hostImmuneToOtherPlayerActions(false)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(
@@ -2047,6 +2048,7 @@ public final class LibraryCardsSaToSl {
                                         .type("Action")
                                         .disciplines("dom")
                                         .bloodCost(2)
+                                        .actionModifier(LibraryActionModifiers.actionCardAlliesCannotBlockBleed())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .bleed(2)

@@ -16,6 +16,8 @@ import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.View;
 
 /**
  * Static definition describing the ongoing minion-action lifecycle characteristics and resolution
@@ -251,6 +253,37 @@ public interface ActionDefinition {
     }
 
     /**
+     * Callback invoked immediately after a minion action is successfully blocked, before combat
+     * starts (or before skipped combat completes).
+     */
+    @FunctionalInterface
+    interface BlockedHandler {
+        /**
+         * Applies custom blocked-action behavior for {@code action}.
+         *
+         * @param game    the current game instance
+         * @param action  the blocked minion action view
+         * @param blocker the blocking minion view, may be {@code null}
+         */
+        void onBlocked(Game game, ActionView action, View blocker);
+    }
+
+    /**
+     * Callback invoked when combat initiated by an action finishes.
+     */
+    @FunctionalInterface
+    interface PostCombatHandler {
+        /**
+         * Applies custom post-combat behavior for {@code parentAction}.
+         *
+         * @param game         the current game instance
+         * @param combat       the finishing combat view
+         * @param parentAction the parent minion action view
+         */
+        void onPostCombat(Game game, CombatView combat, ActionView parentAction);
+    }
+
+    /**
      * Returns {@code true} if blocking this action skips normal combat and delegates
      * to special post-block handling (such as self-rescue from torpor).
      *
@@ -258,6 +291,26 @@ public interface ActionDefinition {
      */
     default boolean skipsCombatOnBlock() {
         return false;
+    }
+
+    /**
+     * Hook invoked when this action is successfully blocked, before combat starts.
+     *
+     * @param game    the current game instance
+     * @param action  the blocked minion action view
+     * @param blocker the blocking minion view, may be {@code null}
+     */
+    default void onBlocked(Game game, ActionView action, View blocker) {
+    }
+
+    /**
+     * Hook invoked when combat created by this action finishes.
+     *
+     * @param game         the current game instance
+     * @param combat       the finishing combat view
+     * @param parentAction the parent minion action view
+     */
+    default void onPostCombat(Game game, CombatView combat, ActionView parentAction) {
     }
 
     /**
@@ -301,6 +354,8 @@ public interface ActionDefinition {
         private ToIntBiFunction<Game, ActionView> variablePoolCostFn;
         private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
         private BiFunction<Game, ActionView, List<CombatCarryoverSpec>> dynamicCombatCarryoversFn;
+        private BlockedHandler blockedHandler;
+        private PostCombatHandler postCombatHandler;
 
         private Builder() {
         }
@@ -641,6 +696,28 @@ public interface ActionDefinition {
         }
 
         /**
+         * Registers a handler invoked when this action is successfully blocked, before combat starts.
+         *
+         * @param handler the blocked-action callback, may be {@code null}
+         * @return this builder
+         */
+        public Builder onBlocked(BlockedHandler handler) {
+            this.blockedHandler = handler;
+            return this;
+        }
+
+        /**
+         * Registers a handler invoked when combat created by this action finishes.
+         *
+         * @param handler the post-combat callback, may be {@code null}
+         * @return this builder
+         */
+        public Builder onPostCombat(PostCombatHandler handler) {
+            this.postCombatHandler = handler;
+            return this;
+        }
+
+        /**
          * Builds and returns a new immutable {@link ActionDefinition} instance.
          *
          * @return the constructed action definition
@@ -667,6 +744,8 @@ public interface ActionDefinition {
             final boolean skipCombat = this.skipsCombatOnBlock;
             final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
             final BiFunction<Game, ActionView, List<CombatCarryoverSpec>> dynamicCarryovers = this.dynamicCombatCarryoversFn;
+            final BlockedHandler onBlockedHandler = this.blockedHandler;
+            final PostCombatHandler onPostCombatHandler = this.postCombatHandler;
 
             return new ActionDefinition() {
                 @Override
@@ -775,6 +854,20 @@ public interface ActionDefinition {
                 @Override
                 public boolean skipsCombatOnBlock() {
                     return skipCombat;
+                }
+
+                @Override
+                public void onBlocked(Game game, ActionView action, View blocker) {
+                    if (onBlockedHandler != null) {
+                        onBlockedHandler.onBlocked(game, action, blocker);
+                    }
+                }
+
+                @Override
+                public void onPostCombat(Game game, CombatView combat, ActionView parentAction) {
+                    if (onPostCombatHandler != null) {
+                        onPostCombatHandler.onPostCombat(game, combat, parentAction);
+                    }
                 }
             };
         }

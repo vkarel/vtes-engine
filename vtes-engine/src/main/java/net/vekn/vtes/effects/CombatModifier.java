@@ -525,6 +525,37 @@ public interface CombatModifier {
     }
 
     /**
+     * Returns signed combat strength delta applied to {@code minion} fighting {@code opponent} in
+     * {@code combat}.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view
+     * @param source   uncontested in-play entity providing this modifier
+     * @param minion   combatant whose strength is being computed
+     * @param opponent opposing combatant view, may be null
+     * @return signed strength delta
+     */
+    default int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
+        return 0;
+    }
+
+    /**
+     * Tests whether {@code strikingMinion}'s {@code COMBAT_ENDS} strike is negated against
+     * {@code opposingMinion} during {@code combat}.
+     *
+     * @param game           current game instance
+     * @param combat         active combat view
+     * @param source         uncontested in-play entity providing this modifier
+     * @param strikingMinion minion declaring {@code COMBAT_ENDS}
+     * @param opposingMinion opposing combatant view
+     * @return {@code true} if the {@code COMBAT_ENDS} strike is negated
+     */
+    default boolean negatesOpposingCombatEnds(
+            Game game, CombatView combat, View source, View strikingMinion, View opposingMinion) {
+        return false;
+    }
+
+    /**
      * Tests whether {@code permanent}'s abilities are currently suppressed by any active in-play
      * {@link CombatModifier}.
      *
@@ -570,6 +601,60 @@ public interface CombatModifier {
             }
             for (CombatModifier mod : modifiersOf(source)) {
                 if (mod.isDisciplineUsageForbidden(game, combat, source, subject, disciplineKey)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sums combat strength deltas for {@code minion} fighting {@code opponent} from all active
+     * uncontested in-play {@link CombatModifier}s.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view
+     * @param minion   combatant whose strength is being computed
+     * @param opponent opposing combatant view, may be null
+     * @return signed cumulative strength delta
+     */
+    static int strengthDelta(Game game, CombatView combat, View minion, View opponent) {
+        if (game == null || combat == null || minion == null) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                total += mod.strengthDelta(game, combat, source, minion, opponent);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Tests whether {@code strikingMinion}'s {@code COMBAT_ENDS} strike is negated against
+     * {@code opposingMinion} by any active uncontested in-play {@link CombatModifier}.
+     *
+     * @param game           current game instance
+     * @param combat         active combat view
+     * @param strikingMinion minion declaring {@code COMBAT_ENDS}, may be null
+     * @param opposingMinion opposing combatant view, may be null
+     * @return {@code true} if {@code COMBAT_ENDS} is negated
+     */
+    static boolean negatesOpposingCombatEnds(
+            Game game, CombatView combat, View strikingMinion, View opposingMinion) {
+        if (game == null || combat == null || strikingMinion == null || opposingMinion == null) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.negatesOpposingCombatEnds(game, combat, source, strikingMinion, opposingMinion)) {
                     return true;
                 }
             }

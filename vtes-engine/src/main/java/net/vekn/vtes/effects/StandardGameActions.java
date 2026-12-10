@@ -5349,30 +5349,6 @@ public final class StandardGameActions {
     }
 
     /**
-     * Applies post-combat effects for Batch B action cards ({@code Abuse of Power},
-     * {@code Pillars Fall}, and {@code Hunting the Beast [AUS]}) when combat
-     * created by {@code parentAction} ends.
-     *
-     * @param game         the current game instance, may be {@code null}
-     * @param combat       the finishing combat view, may be {@code null}
-     * @param parentAction the parent action view, may be {@code null}
-     */
-    public static void applyPostCombatActionEffects(Game game, CombatView combat, ActionView parentAction) {
-        MinionActionResolvers.applyPostCombatActionEffects(game, combat, parentAction);
-    }
-
-    /**
-     * Applies superior {@code Phantasmagoria [PRE]}: when the attached minion is
-     * blocked, it burns 1 blood or life before block resolution.
-     *
-     * @param game   the current game instance, may be {@code null}
-     * @param action the blocked action view, may be {@code null}
-     */
-    public static void applyPhantasmagoriaOnBlocked(Game game, ActionView action) {
-        MinionActionResolvers.applyPhantasmagoriaOnBlocked(game, action);
-    }
-
-    /**
      * Validates that {@code TARGET_MINION} refers to any uncontested
      * {@link Region#READY} minion (used by {@code Phantasmagoria}).
      *

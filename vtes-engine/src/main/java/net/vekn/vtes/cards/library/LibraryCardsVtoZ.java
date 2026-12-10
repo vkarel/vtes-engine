@@ -564,6 +564,7 @@ public final class LibraryCardsVtoZ {
                                         .name("Visit from the Capuchin")
                                         .type("Master")
                                         .unique()
+                                        .attributeEffect(LibraryActionModifiers.visitFromTheCapuchinHandSize())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .evaluate((game, actionView) -> actionView.provider()
@@ -1760,6 +1761,7 @@ public final class LibraryCardsVtoZ {
                         .name("War of Ages")
                         .type("Political Action")
                         .unique()
+                        .predatorOustPoolBonus(3, true)
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .political(ReferendumDefinition.builder()
                                         .resolvePassed((game, ref) -> {

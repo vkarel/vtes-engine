@@ -607,6 +607,108 @@ final class CryptCombatEffects {
         };
     }
 
+    static CombatModifier kevinJacksonVsBrujahStrength() {
+        return new CombatModifier() {
+            @Override
+            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
+                if (opponent == null) {
+                    return 0;
+                }
+                if (source.id().equals(minion.id())
+                        && CardRequirements.isVampire().test(game, opponent)
+                        && CardRequirements.hasClan("Brujah").test(game, opponent)) {
+                    return 1;
+                }
+                if (source.id().equals(opponent.id())
+                        && CardRequirements.isVampire().test(game, minion)
+                        && CardRequirements.hasClan("Brujah").test(game, minion)) {
+                    return 1;
+                }
+                return 0;
+            }
+        };
+    }
+
+    static CombatModifier ragnarStrengthVsAllyOrYounger() {
+        return new CombatModifier() {
+            @Override
+            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
+                if (!source.id().equals(minion.id()) || opponent == null) {
+                    return 0;
+                }
+                boolean oppAlly = CardRequirements.isAlly().test(game, opponent);
+                boolean oppYounger = CardRequirements.isVampire().test(game, opponent)
+                        && opponent.integerValue(Attributes.CAPACITY, 0).value()
+                                < minion.integerValue(Attributes.CAPACITY, 0).value();
+                return oppAlly || oppYounger ? 1 : 0;
+            }
+        };
+    }
+
+    static CombatModifier royStrengthVsTitled() {
+        return new CombatModifier() {
+            @Override
+            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
+                if (!source.id().equals(minion.id()) || opponent == null) {
+                    return 0;
+                }
+                return CardRequirements.isVampire().test(game, opponent)
+                        && CardRequirements.isTitled().test(game, opponent)
+                        ? 1
+                        : 0;
+            }
+        };
+    }
+
+    static net.vekn.vtes.triggers.TriggerDefinitionBuilder caiqueCombatStartDiscardTrigger() {
+        return net.vekn.vtes.triggers.TriggerDefinitionBuilder.create("201792:combat_start_discard")
+                .name("Caique: Controller Discards 1 Random Card on Entering Combat")
+                .onCombatStart()
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .ifPresent(caique -> {
+                            boolean inCombat = context.actingMinionId().map(caique.id()::equals).orElse(false)
+                                    || context.defendingMinionId().map(caique.id()::equals).orElse(false);
+                            if (!inCombat) {
+                                return;
+                            }
+                            java.util.List<net.vekn.vtes.views.CardView> hand = game.view()
+                                    .player(caique.controllerId()).hand();
+                            if (!hand.isEmpty()) {
+                                hand.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(hand.size()))
+                                        .moveTo(net.vekn.vtes.enums.Region.ASH_HEAP);
+                            }
+                        }));
+    }
+
+    static net.vekn.vtes.triggers.TriggerDefinitionBuilder padraicBlockOlderCombatStartDiscardTrigger() {
+        return net.vekn.vtes.triggers.TriggerDefinitionBuilder.create("201812:block_older_discard")
+                .name("Padraic Conroy: Controller Discards 1 Random Card When Blocking Older Vampire")
+                .onCombatStart()
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .ifPresent(padraic -> {
+                            if (!context.combatFromBlock()
+                                    || !context.defendingMinionId().map(padraic.id()::equals).orElse(false)) {
+                                return;
+                            }
+                            View acting = context.actingMinionId().filter(game::hasView)
+                                    .map(game::getView).orElse(null);
+                            if (acting == null
+                                    || !CardRequirements.isVampire().test(game, acting)
+                                    || acting.integerValue(Attributes.CAPACITY, 0).value()
+                                            <= padraic.integerValue(Attributes.CAPACITY, 0).value()) {
+                                return;
+                            }
+                            java.util.List<net.vekn.vtes.views.CardView> hand = game.view()
+                                    .player(padraic.controllerId()).hand();
+                            if (!hand.isEmpty()) {
+                                hand.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(hand.size()))
+                                        .moveTo(net.vekn.vtes.enums.Region.ASH_HEAP);
+                            }
+                        }));
+    }
+
     private static Card resolveStrikeCard(Game game, View source, String strikeId) {
         Card card = null;
         if (source != null) {

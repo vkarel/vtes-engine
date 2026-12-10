@@ -184,6 +184,51 @@ public interface ActionModifier {
         return 0;
     }
 
+    /**
+     * Returns signed passive hunt blood-gain delta for {@code actingMinion} performing a hunt.
+     *
+     * @param game         current game instance
+     * @param action       ongoing hunt action view
+     * @param source       uncontested in-play entity providing this modifier
+     * @param actingMinion acting minion view
+     * @return signed hunt delta
+     */
+    default int huntDelta(Game game, ActionView action, View source, View actingMinion) {
+        return 0;
+    }
+
+    /**
+     * Returns additional blood-or-life cost required from {@code candidateBlocker} (vampire blood
+     * or ally life) to attempt to block {@code action}.
+     *
+     * @param game             current game instance
+     * @param action           ongoing action view, may be null
+     * @param source           uncontested in-play entity providing this modifier
+     * @param actor            acting minion view, may be null
+     * @param candidateBlocker candidate blocking minion view
+     * @return non-negative extra blood-or-life cost
+     */
+    default int blockAttemptBloodOrLifeCost(
+            Game game, ActionView action, View source, View actor, View candidateBlocker) {
+        return 0;
+    }
+
+    /**
+     * Returns number of top library cards the blocking minion's controller must burn to attempt to
+     * block {@code action}.
+     *
+     * @param game             current game instance
+     * @param action           ongoing action view, may be null
+     * @param source           uncontested in-play entity providing this modifier
+     * @param actor            acting minion view, may be null
+     * @param candidateBlocker candidate blocking minion view
+     * @return non-negative library cards to burn
+     */
+    default int blockAttemptLibraryBurnCost(
+            Game game, ActionView action, View source, View actor, View candidateBlocker) {
+        return 0;
+    }
+
     // =========================================================================
     // Static Aggregation Helpers
     // =========================================================================
@@ -340,6 +385,14 @@ public interface ActionModifier {
                 }
             }
         }
+        if (action != null) {
+            View actionSource = action.sourceCard().orElse(null);
+            for (ActionModifier mod : actionCardModifiers(game, action, actionSource)) {
+                if (mod.isBlockingForbidden(game, action, actionSource, actor, candidateBlocker)) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 
@@ -418,6 +471,10 @@ public interface ActionModifier {
             for (ActionModifier mod : modifiersOf(source)) {
                 total += mod.blockerInterceptDelta(game, action, source, actor, blocker);
             }
+        }
+        View actionSource = action.sourceCard().orElse(null);
+        for (ActionModifier mod : actionCardModifiers(game, action, actionSource)) {
+            total += mod.blockerInterceptDelta(game, action, actionSource, actor, blocker);
         }
         if (action.optionalId(VampireWave12DFactories.MARCIANA_INTERCEPT_RECIPIENT)
                 .map(blocker.id()::equals)
@@ -511,6 +568,95 @@ public interface ActionModifier {
             total -= 1;
         }
         return total;
+    }
+
+    /**
+     * Sums passive hunt blood-gain deltas for {@code actingMinion} performing {@code action} from
+     * all active uncontested in-play {@link ActionModifier}s.
+     *
+     * @param game         current game instance
+     * @param action       ongoing hunt action view
+     * @param actingMinion acting minion view, may be null
+     * @return signed cumulative hunt delta
+     */
+    static int huntDelta(Game game, ActionView action, View actingMinion) {
+        if (game == null || action == null || actingMinion == null) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += mod.huntDelta(game, action, source, actingMinion);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Sums additional blood-or-life cost required from {@code blocker} to attempt to block
+     * {@code action} from all active uncontested in-play {@link ActionModifier}s.
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view, may be null
+     * @param actor   acting minion view, may be null
+     * @param blocker candidate blocking minion view, may be null
+     * @return non-negative extra blood-or-life cost
+     */
+    static int blockAttemptBloodOrLifeCost(
+            Game game, ActionView action, View actor, View blocker) {
+        if (game == null || blocker == null) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += mod.blockAttemptBloodOrLifeCost(game, action, source, actor, blocker);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Sums top library cards the blocking minion's controller must burn to attempt to block
+     * {@code action} from all active uncontested in-play {@link ActionModifier}s.
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view, may be null
+     * @param actor   acting minion view, may be null
+     * @param blocker candidate blocking minion view, may be null
+     * @return non-negative library cards to burn
+     */
+    static int blockAttemptLibraryBurnCost(
+            Game game, ActionView action, View actor, View blocker) {
+        if (game == null || blocker == null) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += mod.blockAttemptLibraryBurnCost(game, action, source, actor, blocker);
+            }
+        }
+        return total;
+    }
+
+    private static List<ActionModifier> actionCardModifiers(Game game, ActionView action, View actionSource) {
+        if (actionSource != null && actionSource.isInPlay()) {
+            return List.of();
+        }
+        Card actionCard = actionSource != null
+                ? actionSource.optionalCard().orElse(null)
+                : action.optionalCardId().map(game.cards()::byId).orElse(null);
+        return actionCard != null ? actionCard.actionModifiers() : List.of();
     }
 
     // =========================================================================

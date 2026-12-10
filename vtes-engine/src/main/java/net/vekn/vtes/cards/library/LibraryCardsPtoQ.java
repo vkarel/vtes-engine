@@ -516,6 +516,7 @@ public final class LibraryCardsPtoQ {
                                         .type("Master")
                                         .unique()
                                         .poolCost(2)
+                                        .actionModifier(LibraryActionModifiers.attachedHostCannotBlock())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(
@@ -682,6 +683,7 @@ public final class LibraryCardsPtoQ {
                                         .disciplines("pre")
                                         .bloodCost(1)
                                         .attributeEffect(Attributes.STEALTH, -1)
+                                        .trigger(LibraryActionModifiers.phantasmagoriaBlockedBurnTrigger())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .baseStealth(1)
@@ -771,7 +773,23 @@ public final class LibraryCardsPtoQ {
                                                         .action(ActionDefinition.builder()
                                                                         .directed(true)
                                                                         .enterCombat()
-                                                                        .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                                                                        .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                                                        .onPostCombat((game, combat, parentAction) -> {
+                                                                                View actingVamp = parentAction.actingMinion().orElse(null);
+                                                                                View opposingVamp = parentAction.targetMinion().orElse(null);
+                                                                                if (actingVamp == null || opposingVamp == null) {
+                                                                                        return;
+                                                                                }
+                                                                                boolean opposingReady = opposingVamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
+                                                                                if (!opposingReady && !StandardGameActions.hasAttachedCard(actingVamp, "102333")) {
+                                                                                        parentAction.sourceCard().ifPresent(card -> {
+                                                                                                card.moveTo(Region.IN_PLAY);
+                                                                                                actingVamp.attachView(card);
+                                                                                                game.checkContest(card);
+                                                                                                parentAction.actingPlayer().ifPresent(PlayerView::reconcile);
+                                                                                        });
+                                                                                }
+                                                                        }))
                                                         .argument(StandardGameActions.otherControllerMinionTargetArgument(
                                                                         allOf(isVampire(), isReady())))
                                                         .assignable(allOf(isVampire(), hasPath("Caine")))

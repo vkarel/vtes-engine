@@ -681,6 +681,7 @@ public final class LibraryCardsItoL {
                         .type("Equipment")
                         .poolCost(1)
                         .unique()
+                        .notGun()
                         .weapon(WeaponDefinition.builder(
                                         StrikeDefinition.fixedDamage(
                                                 "101014:strike",
@@ -1023,6 +1024,7 @@ public final class LibraryCardsItoL {
                                         .unique()
                                         .clan("Banu Haqim")
                                         .poolCost(2)
+                                        .actionModifier(LibraryActionModifiers.khabarCommunityStealth())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(canPayPool(2), controlsReadyClan("Banu Haqim")))
@@ -1051,6 +1053,8 @@ public final class LibraryCardsItoL {
                                         .type("Action")
                                         .clan("Banu Haqim")
                                         .unique()
+                                        .predatorOustPoolBonus(4, false)
+                                        .actionModifier(LibraryActionModifiers.attachedBleedBonus(1, false))
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .baseStealth(1)
@@ -1585,6 +1589,7 @@ public final class LibraryCardsItoL {
                                         .type("Master")
                                         .sect(Sect.ANARCH)
                                         .poolCost(1)
+                                        .actionModifier(LibraryActionModifiers.libertasAlliesCannotBlockAnarch())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(
@@ -1915,6 +1920,7 @@ public final class LibraryCardsItoL {
                         .name("Loup")
                         .type("Action Modifier")
                         .clan("Toreador")
+                        .actionModifier(LibraryActionModifiers.globalClanStealth("Toreador", 1))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .modifier(ActionEffectDefinition.modifier()
                                         .onAttach(StandardGameActions::applyLoup))

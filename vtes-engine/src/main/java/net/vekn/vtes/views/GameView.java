@@ -1859,25 +1859,26 @@ public class GameView extends View {
             victoryPoints += 1;
         }
 
-        // Award victory points and +6 pool to predator
+        // Award victory points and +6 pool to predator, plus any in-play predator oust pool bonuses
         predator.set(Attributes.POOL, predator.pool() + 6);
         predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + victoryPoints);
         game().views()
                 .filter(v -> v.isInPlay()
                         && !v.isContested()
-                        && "102348".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && predatorId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .toList()
-                .forEach(warOfAges -> {
-                    StandardGameActions.burnPermanentToAshHeap(game(), warOfAges);
-                    predator.set(Attributes.POOL, predator.pool() + 3);
-                });
-        game().views()
-                .filter(v -> v.isInPlay()
-                        && !v.isContested()
-                        && "101043".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && predatorId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .forEach(ignored -> predator.set(Attributes.POOL, predator.pool() + 4));
+                .forEach(view -> view.optionalCard().ifPresent(card -> {
+                    String bonusRaw = card.get(Attributes.PREDATOR_OUST_POOL_BONUS);
+                    if (bonusRaw != null && !bonusRaw.isBlank()) {
+                        int bonus = Integer.parseInt(bonusRaw);
+                        if (bonus > 0) {
+                            if (Boolean.parseBoolean(card.get(Attributes.BURN_ON_PREDATOR_OUST))) {
+                                StandardGameActions.burnPermanentToAshHeap(game(), view);
+                            }
+                            predator.set(Attributes.POOL, predator.pool() + bonus);
+                        }
+                    }
+                }));
 
         // If only one non-ousted player remains, resolve the game
         if (predatorId.equals(preyId)) {

@@ -458,6 +458,48 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Configures this trigger to fire synchronously when a combat begins (defaulting to
+     * {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onCombatStart() {
+        this.type = TriggerType.COMBAT_START;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire synchronously when a hunt action finishes resolving
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onHuntResolved() {
+        this.type = TriggerType.HUNT_RESOLVED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
+     * Configures this trigger to fire synchronously after a bleed action deducts positive pool
+     * (defaulting to {@link TriggerSubjectScope#SELF} with {@code matchSubject(false)}).
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onBleedResolved() {
+        this.type = TriggerType.BLEED_RESOLVED;
+        this.phase = null;
+        this.subjectScope = TriggerSubjectScope.SELF;
+        this.matchSubject = false;
+        return this;
+    }
+
+    /**
      * Sets the registration scope controlling when this trigger is registered on its source view.
      *
      * @param registrationScope registration scope, must not be null

@@ -306,6 +306,25 @@ final class CryptActionTriggers {
                         }));
     }
 
+    static TriggerDefinitionBuilder marialenaBlockedBurnTrigger() {
+        return TriggerDefinitionBuilder.create("201677:blocked_burn")
+                .name("Marialena: Burn 1 Blood When Blocked")
+                .onBlockSucceeded()
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .ifPresent(marialena -> {
+                            ActionView action = resolveAction(game, context);
+                            if (action != null && marialena.id().equals(action.actingMinionId())) {
+                                int blood = marialena.optionalInteger(Attributes.BLOOD, 0);
+                                if (blood > 0) {
+                                    marialena.set(Attributes.BLOOD, blood - 1);
+                                    game.view().appendCurrentActionLogDetail(
+                                            "Marialena burns 1 blood before block resolution");
+                                }
+                            }
+                        }));
+    }
+
     static TriggerDefinitionBuilder assadBlockGainBloodTrigger() {
         return TriggerDefinitionBuilder.create("200147:block_gain_blood")
                 .name("Assad Salhoum: Gain 1 Blood on Successful Block")

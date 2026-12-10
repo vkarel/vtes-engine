@@ -201,27 +201,10 @@ public class PlayerView extends View {
      * @return effective hand size
      */
     public int handSize() {
-        int capuchinBonus = game().views()
-                .filter(v -> v.isInPlay() && !v.isContested())
-                .filter(v -> id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> "102126".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .mapToInt(v -> v.optionalInteger(Attributes.COUNTERS, 0))
-                .sum();
-        int trophyLibraryBonus = (int) game().views()
-                .filter(v -> v.isInPlay() && !v.isContested())
-                .filter(v -> "102033".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> v.optionalId(Attributes.ATTACHED_TO)
-                        .flatMap(hostId -> game().views().filter(h -> hostId.equals(h.id())).findFirst())
-                        .filter(h -> h.isInPlay() && !h.isContested())
-                        .map(h -> id().equals(h.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .orElse(false))
-                .count() * 2;
         return Math.max(0, integerValue(Attributes.HAND_SIZE, 0).value()
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0)
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0)
-                + optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0)
-                + capuchinBonus
-                + trophyLibraryBonus);
+                + optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0));
     }
 
     /**
@@ -236,33 +219,13 @@ public class PlayerView extends View {
 
     /**
      * Returns the player's current effective hand size for both drawing up and discarding down,
-     * including passive ready-vampire bonuses and subtracting active temporary hand-size
-     * reductions (delayed card replacements per VEKN rulings and {@code Raptor [ANI]}).
+     * including active {@link Attributes#HAND_SIZE} attribute effects and subtracting active
+     * delayed card replacements per VEKN rulings.
      *
      * @return current effective hand size ({@code >= 0})
      */
     public int effectiveHandSize() {
-        int raptorPenalty = game().view().currentCombat()
-                .map(combat -> {
-                    UUID oppMinionId = null;
-                    if (id().equals(combat.actingPlayerId())) {
-                        oppMinionId = combat.defendingMinionId();
-                    } else if (id().equals(combat.defendingPlayerId())) {
-                        oppMinionId = combat.actingMinionId();
-                    }
-                    if (oppMinionId == null || !game().hasView(oppMinionId)) {
-                        return 0;
-                    }
-                    return (int) game().getView(oppMinionId).attachedViews().stream()
-                            .filter(v -> v.isInPlay()
-                                    && !v.isContested()
-                                    && "101545".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                                    && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                                            v.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
-                            .count();
-                })
-                .orElse(0);
-        return Math.max(0, handSize() - delayedReplacementCount() - raptorPenalty);
+        return Math.max(0, handSize() - delayedReplacementCount());
     }
 
     /**

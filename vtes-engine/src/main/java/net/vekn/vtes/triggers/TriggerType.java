@@ -61,5 +61,11 @@ public enum TriggerType {
     /** Trigger fired after a minion gains blood from a hunt action. */
     HUNT_BLOOD_GAINED,
     /** Trigger fired immediately before a game action enters the cancel window. */
-    GAME_ACTION_AS_PLAYED
+    GAME_ACTION_AS_PLAYED,
+    /** Trigger fired synchronously when a combat begins. */
+    COMBAT_START,
+    /** Trigger fired synchronously when a hunt action finishes resolving. */
+    HUNT_RESOLVED,
+    /** Trigger fired synchronously after a bleed action deducts positive pool from the target Methuselah. */
+    BLEED_RESOLVED
 }

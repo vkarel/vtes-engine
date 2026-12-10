@@ -932,6 +932,7 @@ public final class LibraryCardsTtoU {
                                         .name("Tier of Souls")
                                         .type("Action")
                                         .disciplines("ani")
+                                        .actionModifier(LibraryActionModifiers.attachedBleedBonus(1, true))
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .directed(true)
@@ -989,6 +990,7 @@ public final class LibraryCardsTtoU {
                                         .type("Master")
                                         .clan("Toreador")
                                         .poolCost(1)
+                                        .actionModifier(LibraryActionModifiers.grandBallUnblockable())
                                         .attributeEffect(new AttributeEffect() {
                                                 @Override
                                                 public boolean isGlobal() {
@@ -1423,7 +1425,9 @@ public final class LibraryCardsTtoU {
         add(cards, CardBuilder.create("102009")
                                         .name("Transcendent Laibon")
                                         .type("Master")
+                                        .sect(Sect.LAIBON)
                                         .burnOption()
+                                        .burnOptionRequiredAttachments("100119:3,101334:3")
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()));
     }
@@ -2582,6 +2586,7 @@ public final class LibraryCardsTtoU {
                         .type("Equipment")
                         .vehicle()
                         .subtype("Vehicle")
+                        .actionModifier(LibraryActionModifiers.attachedHuntOrRecruitOrEmployStealth(1))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .action(ActionDefinition.builder()
                                         .baseStealth(2)

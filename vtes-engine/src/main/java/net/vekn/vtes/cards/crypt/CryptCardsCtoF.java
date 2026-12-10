@@ -147,7 +147,8 @@ public final class CryptCardsCtoF {
                         .capacity(1)
                         .group(7)
                         .sect(Sect.ANARCH)
-                        .disciplines("dom"));
+                        .disciplines("dom")
+                        .trigger(CryptCombatEffects.caiqueCombatStartDiscardTrigger()));
 
         add(cards, CardBuilder.create("200233")
                         .name("Caitlin (G2)")
@@ -1510,7 +1511,8 @@ public final class CryptCardsCtoF {
                         .sect(Sect.SABBAT)
                         .title(Title.ARCHBISHOP)
                         .city("Paris")
-                        .disciplines("AUS DOM FOR PRE"));
+                        .disciplines("AUS DOM FOR PRE")
+                        .referendumModifier(CryptReferendumModifiers.callerVampiresMustBurnBloodToVoteAgainst()));
 
                 add(cards, CardBuilder.create("200328")
                         .name("Dedefra (G2)")
@@ -3738,7 +3740,8 @@ public final class CryptCardsCtoF {
                         .group(6)
                         .sect(Sect.SABBAT)
                         .disciplines("aus dom for OBL THA")
-                        .path("Death and the Soul"));
+                        .path("Death and the Soul")
+                        .actionModifier(CryptBleedStealthModifiers.stealthOnRecruitOrEmploy(1, false)));
 
         // Freddy Gage (200482): Titled vampires +1 bleed against controller via VampireSpecialRules
                 add(cards, CardBuilder.create("200482")

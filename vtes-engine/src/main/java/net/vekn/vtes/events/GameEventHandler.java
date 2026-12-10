@@ -565,9 +565,12 @@ public class GameEventHandler {
         boolean wasVampire = CardRequirements.isVampire().test(game, permanent);
         int minionCapacity = permanent.integerValue(Attributes.CAPACITY, 0).value();
         Region effectiveTargetRegion = event.targetRegion();
-        // Ilomba (100956): if Ilomba would be burned while host is in play (and host is not burning),
+        // Host-absorbs-burn retainers (e.g. Ilomba): if burned while host is in play (and host is not burning),
         // host burns 1 blood/life instead (or burns if it cannot).
-        if ("100956".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
+        boolean hostTakesLoss = permanent.optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.HOST_TAKES_RETAINER_LOSS)))
+                .orElse(false);
+        if (hostTakesLoss
                 && effectiveTargetRegion == Region.ASH_HEAP
                 && permanent.attachedTo().isPresent()) {
             View host = permanent.attachedTo().get();
@@ -588,12 +591,14 @@ public class GameEventHandler {
                 return;
             }
         }
-        // Charigger, The Axe (100331): if a minion controlled by controller's prey would be burned,
-        // instead remove it from the game and put 1 soul counter on Charigger.
+        // Prey-minion exile retainers (e.g. Charigger, The Axe): if a minion controlled by controller's prey
+        // would be burned, instead remove it from the game and put 1 counter on the retainer.
         if (wasMinion && effectiveTargetRegion == Region.ASH_HEAP && previousControllerId != null) {
-            View charigger = game.views()
+            View exiler = game.views()
                     .filter(v -> v.isInPlay() && !v.isContested())
-                    .filter(v -> "100331".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> v.optionalCard()
+                            .map(c -> Boolean.parseBoolean(c.get(Attributes.EXILE_PREY_BURNED_MINION_FOR_COUNTER)))
+                            .orElse(false))
                     .filter(v -> v.attachedTo()
                             .map(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                     && !host.isContested())
@@ -604,9 +609,9 @@ public class GameEventHandler {
                     })
                     .findFirst()
                     .orElse(null);
-            if (charigger != null) {
+            if (exiler != null) {
                 effectiveTargetRegion = Region.REMOVED;
-                charigger.set(Attributes.COUNTERS, charigger.optionalInteger(Attributes.COUNTERS, 0) + 1);
+                exiler.set(Attributes.COUNTERS, exiler.optionalInteger(Attributes.COUNTERS, 0) + 1);
             }
         }
         boolean isBurnDestination = effectiveTargetRegion == Region.ASH_HEAP
@@ -1818,27 +1823,7 @@ public class GameEventHandler {
                 dispatchTriggersNow(game, TriggerContext.blockSucceeded(action.id(), blocker.id()));
             }
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
-            StandardGameActions.applyPhantasmagoriaOnBlocked(game, action);
-            if ("100818:deliver".equals(action.actionDefinitionId())) {
-                if (blocker != null) {
-                    blocker.set(Attributes.LOCKED, false);
-                }
-                action.sourceCard().ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
-                game.reconcile();
-            } else if ("101914".equals(action.optionalCardId().orElse(null))) {
-                action.actingMinion().ifPresent(actor -> action.sourceCard().ifPresent(swarm -> {
-                    boolean alreadyHasSwarm = actor.attachedViews().stream()
-                            .anyMatch(att -> att.isInPlay()
-                                    && "101914".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
-                    if (!alreadyHasSwarm) {
-                        swarm.set(Attributes.CONTROLLER, actor.controllerId());
-                        swarm.set(Attributes.LIFE, 1);
-                        swarm.moveTo(Region.IN_PLAY);
-                        actor.attachView(swarm);
-                        game.reconcile();
-                    }
-                }));
-            }
+            action.definition().onBlocked(game, action, blocker);
             UUID combatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
             boolean actorStillReady = game.views()
                     .filter(v -> combatActorId.equals(v.id()))
@@ -2306,7 +2291,7 @@ public class GameEventHandler {
                                                 .recordActionDisciplines(parentAction, card));
                             }
                         }
-                        StandardGameActions.applyPostCombatActionEffects(game, combat, parentAction);
+                        parentAction.definition().onPostCombat(game, combat, parentAction);
                     });
         }
 

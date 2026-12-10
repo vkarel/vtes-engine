@@ -3533,7 +3533,8 @@ public final class CryptCardsGtoJ {
                         .title(Title.ARCHBISHOP)
                         .city("Mannheim")
                         .disciplines("obf AUS CEL PRE")
-                        .path("Cathari"));
+                        .path("Cathari")
+                        .actionModifier(CryptActionModifiers.blockAttemptBloodOrLifeCost(1)));
 
         add(cards, CardBuilder.create("200740")
                         .name("Justine Chen, Innocent (G4)")

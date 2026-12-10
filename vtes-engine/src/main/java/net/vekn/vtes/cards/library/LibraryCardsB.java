@@ -1936,6 +1936,7 @@ public final class LibraryCardsB {
                                         .type("Master")
                                         .clan("Brujah")
                                         .poolCost(1)
+                                        .combatModifier(LibraryActionModifiers.brujahDebateStrength())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(canPayPool(1), controlsReadyClan("Brujah")))

@@ -317,4 +317,15 @@ final class CryptReferendumModifiers {
             }
         };
     }
+
+    static ReferendumModifier callerVampiresMustBurnBloodToVoteAgainst() {
+        return new ReferendumModifier() {
+            @Override
+            public boolean requiresBloodToVoteAgainst(
+                    Game game, ReferendumView referendum, View source, View minion) {
+                return referendum.callingMinionId().map(source.id()::equals).orElse(false)
+                        && CardRequirements.isVampire().test(game, minion);
+            }
+        };
+    }
 }

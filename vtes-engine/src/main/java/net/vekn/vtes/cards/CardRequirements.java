@@ -96,9 +96,8 @@ public final class CardRequirements {
             return false;
         }
         var def = actionView.definition();
-        // Mimir (200991): other Methuselahs cannot play master cards targeting Mimir
         if (def.type() == net.vekn.vtes.enums.GameActionType.MASTER
-                && "200991".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && hasCardFlag(target, Attributes.IMMUNE_TO_OTHER_PLAYER_MASTERS)
                 && !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))) {
             return true;
         }
@@ -106,8 +105,8 @@ public final class CardRequirements {
                 && !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
                 && target.attachedViews().stream().anyMatch(att -> att.isInPlay()
                         && !att.isContested()
-                        && ("101711".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
-                                || ("102038".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && (hasCardFlag(att, Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS)
+                                || (hasCardFlag(att, Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS_WHEN_READY)
                                         && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)))) {
             return true;
         }
@@ -927,7 +926,7 @@ public final class CardRequirements {
                 return sect == Sect.INDEPENDENT;
             }
             if (!subject.isContested()
-                    && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
                 return true;
             }
             if (net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsSect(subject, sect)) {
@@ -960,7 +959,7 @@ public final class CardRequirements {
                 return allowed.contains(Sect.INDEPENDENT);
             }
             if (!subject.isContested()
-                    && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
                 return true;
             }
             if (allowed.contains(Sect.CAMARILLA)
@@ -1003,14 +1002,14 @@ public final class CardRequirements {
             if (subject == null || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
                 return false;
             }
-            if (title == Title.PRINCE && !subject.isContested()
-                    && ("201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
-                            || (isVictorGerard(subject)
+            if (!subject.isContested()
+                    && (countsAsTitleForRequirements(subject, title)
+                            || (title == Title.PRINCE && isVictorGerard(subject)
                                     && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
                 return true;
             }
             if (!subject.isContested()
-                    && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
                 return true;
             }
             if (title == Title.JUSTICAR && (isMergedKemintiriAdv(subject) || isMergedTegyriusAdv(subject))) {
@@ -1045,14 +1044,14 @@ public final class CardRequirements {
                 return false;
             }
             java.util.List<Title> allowed = Arrays.asList(titles);
-            if (allowed.contains(Title.PRINCE) && !subject.isContested()
-                    && ("201787".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
-                            || (isVictorGerard(subject)
+            if (!subject.isContested()
+                    && (allowed.stream().anyMatch(t -> countsAsTitleForRequirements(subject, t))
+                            || (allowed.contains(Title.PRINCE) && isVictorGerard(subject)
                                     && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
                 return true;
             }
             if (!subject.isContested()
-                    && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
                 return true;
             }
             if (allowed.stream().anyMatch(t ->
@@ -1088,12 +1087,33 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && ((!subject.isContested()
-                        && "201456".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS))
                         || net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsAnyTitle(subject)
                         || isMergedKemintiriAdv(subject)
                         || isMergedAlAshradAdv(subject)
                         || isMergedTegyriusAdv(subject)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
+    }
+
+    private static boolean hasCardFlag(View view, String attribute) {
+        if (view == null) {
+            return false;
+        }
+        return view.optionalCard().map(c -> Boolean.parseBoolean(c.get(attribute))).orElse(false)
+                || view.optionalMergedCard().map(c -> Boolean.parseBoolean(c.get(attribute))).orElse(false);
+    }
+
+    private static boolean countsAsTitleForRequirements(View view, Title title) {
+        if (view == null || title == null) {
+            return false;
+        }
+        String name = title.name();
+        return view.optionalCard()
+                        .map(c -> name.equalsIgnoreCase(c.get(Attributes.COUNTS_AS_TITLE_FOR_REQUIREMENTS)))
+                        .orElse(false)
+                || view.optionalMergedCard()
+                        .map(c -> name.equalsIgnoreCase(c.get(Attributes.COUNTS_AS_TITLE_FOR_REQUIREMENTS)))
+                        .orElse(false);
     }
 
     /**

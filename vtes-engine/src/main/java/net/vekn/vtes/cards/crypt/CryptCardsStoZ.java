@@ -837,7 +837,8 @@ public final class CryptCardsStoZ {
                         .sect(Sect.ANARCH)
                         .title(Title.BARON)
                         .city("Santo Domingo")
-                        .disciplines("aus pot OBF PRE PRO"));
+                        .disciplines("aus pot OBF PRE PRO")
+                        .actionModifier(CryptActionModifiers.corruptedBlockerBloodOrLifeCost(1)));
 
         add(cards, CardBuilder.create("201772")
                         .name("Serhat Gunde, Combat Junkie (G6)")
@@ -3546,7 +3547,8 @@ public final class CryptCardsStoZ {
                         .group(3)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("aus ANI DOM PRO THA VIC")
-                        .bleed(2));
+                        .bleed(2)
+                        .meetsAllSectAndTitleRequirements());
 
         add(cards, CardBuilder.create("201457")
                         .name("Vliam Andor (G1)")

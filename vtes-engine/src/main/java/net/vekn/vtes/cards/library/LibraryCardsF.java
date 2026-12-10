@@ -535,17 +535,23 @@ public final class LibraryCardsF {
                                                         .assignable(allOf(vampireWithSuperior("dom"), hasClan("Salubri")))
                                                         .usable(readyWithBlood(1))));
 
-        add(cards, feeStakeCard("100712", "Boston"));
+        add(cards, feeStakeCard("100712", "Boston")
+                        .referendumModifier(LibraryActionModifiers.feeStakeCallerVoteBonus(
+                                "Toreador", "Toreador antitribu")));
 
         add(cards, feeStakeCard("100713", "Corte"));
 
         add(cards, feeStakeCard("100714", "Los Angeles"));
 
-        add(cards, feeStakeCard("100715", "New York"));
+        add(cards, feeStakeCard("100715", "New York")
+                        .referendumModifier(LibraryActionModifiers.feeStakeCallerVoteBonus(
+                                "Brujah", "Brujah antitribu")));
 
         add(cards, feeStakeCard("100716", "Perth"));
 
-        add(cards, feeStakeCard("100717", "Seattle"));
+        add(cards, feeStakeCard("100717", "Seattle")
+                        .referendumModifier(LibraryActionModifiers.feeStakeCallerVoteBonus(
+                                "Gangrel", "Gangrel antitribu")));
 
         add(cards, EquipmentActionWave14Factories.felineSaboteur("100718"));
 
@@ -771,6 +777,8 @@ public final class LibraryCardsF {
         add(cards, CardBuilder.create("100726")
                                         .name("Fiendish Tongue")
                                         .type("Action")
+                                        .actionModifier(LibraryActionModifiers.actionCardBlockerSectIntercept(
+                                                Sect.ANARCH, -1))
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .bleed(1)
@@ -931,6 +939,7 @@ public final class LibraryCardsF {
                         .name("Flamethrower")
                         .type("Equipment")
                         .poolCost(4)
+                        .notGun()
                         .weapon(WeaponDefinition.builder(
                                         StrikeDefinition.fixedDamage(
                                                 "100742:strike",

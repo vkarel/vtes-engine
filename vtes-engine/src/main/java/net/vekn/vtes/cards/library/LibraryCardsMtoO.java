@@ -1950,6 +1950,8 @@ public final class LibraryCardsMtoO {
                                         .unique()
                                         .location()
                                         .clan("Brujah")
+                                        .actionModifier(LibraryActionModifiers.newCarthageBleedBonus())
+                                        .referendumModifier(LibraryActionModifiers.newCarthageVoteModifier())
                                         .poolCost(3)
                                         .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan("Brujah"))));
 

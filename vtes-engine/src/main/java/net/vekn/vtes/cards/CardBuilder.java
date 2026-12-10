@@ -2005,6 +2005,209 @@ public final class CardBuilder {
         return this;
     }
 
+    /**
+     * Marks a ranged weapon card as not being a gun (e.g., {@code Flamethrower}, {@code Ivory Bow}),
+     * excluding it from gun-only First Strike effects.
+     *
+     * @return this builder
+     */
+    public CardBuilder notGun() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.NOT_GUN, "true");
+        return this;
+    }
+
+    /**
+     * Marks a retainer card as automatically dealing {@code amount} normal damage to the opposing
+     * minion during normal strike resolution (optionally restricted to close range).
+     *
+     * @param amount         positive normal damage dealt per combat round
+     * @param closeRangeOnly {@code true} if damage applies only at close range
+     * @return this builder
+     */
+    public CardBuilder retainerCombatDamage(int amount, boolean closeRangeOnly) {
+        if (amount > 0) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_DAMAGE, Integer.toString(amount));
+            if (closeRangeOnly) {
+                this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_DAMAGE_CLOSE_ONLY, "true");
+            }
+        }
+        return this;
+    }
+
+    /**
+     * Records starting life for a retainer when employed at superior discipline level (e.g.,
+     * {@code Raven Spy [ANI]}).
+     *
+     * @param life positive superior starting life
+     * @return this builder
+     */
+    public CardBuilder superiorLife(int life) {
+        if (life > 0) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.SUPERIOR_LIFE, Integer.toString(life));
+        }
+        return this;
+    }
+
+    /**
+     * Marks this card as untargetable by Master cards played by other Methuselahs (e.g.,
+     * {@code Mimir}).
+     *
+     * @return this builder
+     */
+    public CardBuilder immuneToOtherPlayerMasters() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.IMMUNE_TO_OTHER_PLAYER_MASTERS, "true");
+        return this;
+    }
+
+    /**
+     * Marks this attached card as making its host untargetable by actions played by other
+     * Methuselahs (optionally only while the host is in the ready region).
+     *
+     * @param readyOnly {@code true} if protection applies only while the host is ready
+     * @return this builder
+     */
+    public CardBuilder hostImmuneToOtherPlayerActions(boolean readyOnly) {
+        this.attributes.put(
+                readyOnly
+                        ? net.vekn.vtes.views.Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS_WHEN_READY
+                        : net.vekn.vtes.views.Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS,
+                "true");
+        return this;
+    }
+
+    /**
+     * Marks this vampire as satisfying all sect and title requirements on cards (e.g.,
+     * {@code Vlad Tepes}).
+     *
+     * @return this builder
+     */
+    public CardBuilder meetsAllSectAndTitleRequirements() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS, "true");
+        return this;
+    }
+
+    /**
+     * Marks this vampire as counting as holding {@code title} for card requirements (e.g.,
+     * {@code Addison Payne} counts as a Prince).
+     *
+     * @param title political title satisfied for card requirements
+     * @return this builder
+     */
+    public CardBuilder countsAsTitleForRequirements(Title title) {
+        if (title != null) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.COUNTS_AS_TITLE_FOR_REQUIREMENTS, title.name());
+        }
+        return this;
+    }
+
+    /**
+     * Marks this retainer card as immune to non-aggravated damage (e.g., {@code Masquer},
+     * {@code Spiritual Protector}).
+     *
+     * @return this builder
+     */
+    public CardBuilder immuneToNonAggravated() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.IMMUNE_TO_NON_AGGRAVATED, "true");
+        return this;
+    }
+
+    /**
+     * Marks this retainer card so that when it would burn life or be burned while its host is in
+     * play, the host burns blood/life instead (e.g., {@code Ilomba}).
+     *
+     * @return this builder
+     */
+    public CardBuilder hostTakesRetainerLoss() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.HOST_TAKES_RETAINER_LOSS, "true");
+        return this;
+    }
+
+    /**
+     * Marks this attached card so that when a minion controlled by its controller's prey would be
+     * burned, the minion is removed from the game instead and this card gains 1 counter (e.g.,
+     * {@code Charigger, The Axe}).
+     *
+     * @return this builder
+     */
+    public CardBuilder exilePreyBurnedMinionForCounter() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.EXILE_PREY_BURNED_MINION_FOR_COUNTER, "true");
+        return this;
+    }
+
+    /**
+     * Awards {@code bonus} additional pool when this card's controller ousts their prey, optionally
+     * burning this card when triggered (e.g., {@code War of Ages}, {@code Khabar: Glory}).
+     *
+     * @param bonus         additional pool gained on oust
+     * @param burnOnTrigger {@code true} if this card burns to the ash heap when granting the bonus
+     * @return this builder
+     */
+    public CardBuilder predatorOustPoolBonus(int bonus, boolean burnOnTrigger) {
+        if (bonus > 0) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.PREDATOR_OUST_POOL_BONUS, Integer.toString(bonus));
+            if (burnOnTrigger) {
+                this.attributes.put(net.vekn.vtes.views.Attributes.BURN_ON_PREDATOR_OUST, "true");
+            }
+        }
+        return this;
+    }
+
+    /**
+     * Marks this attached card as transferring to a diablerist of {@code sect} when its host is
+     * diablerized (e.g., {@code Regent} transfers to a Sabbat diablerist).
+     *
+     * @param sect sect eligible to take over this attached card on diablerie
+     * @return this builder
+     */
+    public CardBuilder transfersOnDiablerieToSect(Sect sect) {
+        if (sect != null) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.TRANSFER_ON_DIABLERIE_SECT, sect.name());
+        }
+        return this;
+    }
+
+    /**
+     * Marks this action modifier card as distributing the diablerized vampire's blood to every
+     * ready vampire controlled by the beneficiary (e.g., {@code Ritual of the Bitter Rose}).
+     *
+     * @return this builder
+     */
+    public CardBuilder distributesDiablerieBloodToReadyVampires() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.DISTRIBUTE_DIABLERIE_BLOOD, "true");
+        return this;
+    }
+
+    /**
+     * Marks this attached card so it burns when its host resolves a bleed against the card's
+     * recorded {@link net.vekn.vtes.views.Attributes#TARGET_PLAYER}, adding {@code bonus} bleed
+     * (e.g., {@code Spying Mission}).
+     *
+     * @param bonus additional bleed applied when burned
+     * @return this builder
+     */
+    public CardBuilder burnAttachedForTargetBleedBonus(int bonus) {
+        if (bonus > 0) {
+            this.attributes.put(
+                    net.vekn.vtes.views.Attributes.BURN_ATTACHED_FOR_TARGET_BLEED_BONUS,
+                    Integer.toString(bonus));
+        }
+        return this;
+    }
+
+    /**
+     * Records comma-separated {@code cardId:minCount} attachment requirements for Burn Option
+     * eligibility checks (e.g., {@code Transcendent Laibon}).
+     *
+     * @param spec comma-separated {@code cardId:minCount} specification
+     * @return this builder
+     */
+    public CardBuilder burnOptionRequiredAttachments(String spec) {
+        if (spec != null && !spec.isBlank()) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.BURN_OPTION_REQUIRED_ATTACHMENTS, spec.trim());
+        }
+        return this;
+    }
+
     private static void addUnique(List<String> list, String value) {
         if (!list.contains(value)) {
             list.add(value);

@@ -1197,7 +1197,8 @@ public final class CryptCardsNtoR {
                         .capacity(4)
                         .group(7)
                         .sect(Sect.ANARCH)
-                        .disciplines("dom obf AUS"));
+                        .disciplines("dom obf AUS")
+                        .trigger(CryptCombatEffects.padraicBlockOlderCombatStartDiscardTrigger()));
 
         add(cards, CardBuilder.create("201090")
                         .name("Panagos Levidis (G2)")
@@ -1266,7 +1267,8 @@ public final class CryptCardsNtoR {
                         .capacity(7)
                         .group(6)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("AUS DOM FOR OBL"));
+                        .disciplines("AUS DOM FOR OBL")
+                        .actionModifier(CryptActionModifiers.parijatWraithZombieBlockLibraryBurn()));
 
         // Parmenides (201095): on entering play, predator takes control until owner's next unlock phase
                 add(cards, CardBuilder.create("201095")
@@ -2078,6 +2080,7 @@ public final class CryptCardsNtoR {
                         .group(6)
                         .sect(Sect.ANARCH)
                         .disciplines("cel pot ANI FOR PRO")
+                        .combatModifier(CryptCombatEffects.ragnarStrengthVsAllyOrYounger())
                         .costModifier(ctx -> {
                             if (ctx == null || ctx.payingMinion() == null || ctx.card() == null
                                     || !ctx.payingMinion().isInPlay() || ctx.payingMinion().isContested()
@@ -2897,7 +2900,8 @@ public final class CryptCardsNtoR {
                         .capacity(2)
                         .group(7)
                         .sect(Sect.ANARCH)
-                        .disciplines("obf"));
+                        .disciplines("obf")
+                        .combatModifier(CryptCombatEffects.royStrengthVsTitled()));
 
         // Royce (201208): -1 stealth when bleeding (VampireActionRules)
                 add(cards, CardBuilder.create("201208")

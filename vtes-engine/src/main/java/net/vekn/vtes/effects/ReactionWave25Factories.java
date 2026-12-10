@@ -788,6 +788,17 @@ public final class ReactionWave25Factories {
                 .type("Reaction")
                 .boon()
                 .clan("Guruhi")
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public boolean isBlockingForbidden(
+                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                        return actor != null
+                                && Optional.of(candidateBlocker.id())
+                                        .equals(source.optionalId(Attributes.KINGS_FAVOR_ACTING_VAMPIRE))
+                                && Optional.of(actor.id())
+                                        .equals(source.optionalId(Attributes.KINGS_FAVOR_BENEFICIARY));
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create(id)
                         .name("King's Favor")
                         .reaction(ActionEffectDefinition.reaction()

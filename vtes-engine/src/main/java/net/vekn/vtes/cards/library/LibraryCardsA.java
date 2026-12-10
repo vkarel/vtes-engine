@@ -200,6 +200,7 @@ public final class LibraryCardsA {
         add(cards, CardBuilder.create("100006")
                                         .name("Abbot")
                                         .type("Action")
+                                        .actionModifier(LibraryActionModifiers.abbotDirectedIntercept())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .baseStealth(1)
@@ -330,7 +331,23 @@ public final class LibraryCardsA {
                                                                         .baseStealth(1)
                                                                         .directed(true)
                                                                         .enterCombat()
-                                                                        .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                                                                        .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                                                        .onPostCombat((game, combat, parentAction) -> {
+                                                                                View actingVamp = parentAction.actingMinion().orElse(null);
+                                                                                View opposingVamp = parentAction.targetMinion().orElse(null);
+                                                                                if (actingVamp == null || opposingVamp == null) {
+                                                                                        return;
+                                                                                }
+                                                                                boolean actingReady = actingVamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
+                                                                                boolean opposingReady = opposingVamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
+                                                                                if (actingReady != opposingReady) {
+                                                                                        opposingVamp.optionalId(Attributes.CONTROLLER)
+                                                                                                        .filter(game::hasView)
+                                                                                                        .map(id -> game.getView(id, PlayerView.class))
+                                                                                                        .filter(p -> !p.isOusted())
+                                                                                                        .ifPresent(oppCtrl -> StandardGameActions.payPool(game, oppCtrl, 1));
+                                                                                }
+                                                                        }))
                                                         .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady()))
                                                         .assignable(allOf(isVampire(), hasPath("Caine")))
                                                         .usable(isReadyAndUnlocked())));
@@ -391,6 +408,7 @@ public final class LibraryCardsA {
                                         .type("Master")
                                         .clan("Toreador")
                                         .poolCost(2)
+                                        .trigger(LibraryActionModifiers.achingBeautyBlockAttemptPoolBurnTrigger())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(canPayPool(2), controlsReadyClan("Toreador")))
@@ -638,6 +656,7 @@ public final class LibraryCardsA {
                                         .location()
                                         .clan("Banu Haqim")
                                         .poolCost(1)
+                                        .trigger(LibraryActionModifiers.alamutBleedCountersTrigger())
                                         .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan("Banu Haqim")))
                                         .providedGameAction(GameActionDefinitionBuilder.create("100037:votes")
                                                         .name("Alamut: Burn Counters for +X Votes")
@@ -874,6 +893,7 @@ public final class LibraryCardsA {
                                         .sect(Sect.ANARCH)
                                         .unique()
                                         .poolCost(1)
+                                        .trigger(LibraryActionModifiers.anarchFreePressHuntTrigger())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
                                                         .usable(allOf(
@@ -1574,6 +1594,7 @@ public final class LibraryCardsA {
                                         .type("Action")
                                         .unique()
                                         .poolCost(1)
+                                        .actionModifier(LibraryActionModifiers.aranthebesDefensiveBleedPenalty())
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .action(ActionDefinition.builder()
                                                                         .baseStealth(1)
@@ -1742,6 +1763,7 @@ public final class LibraryCardsA {
         add(cards, CardBuilder.create("100084")
                         .name("Archon")
                         .type("Political Action")
+                        .trigger(LibraryActionModifiers.archonBlockAttemptBloodBurnTrigger())
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .political(ReferendumDefinition.builder("100084")
                                         .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)

@@ -47,11 +47,7 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
 import static net.vekn.vtes.cards.CardRequirements.not;
 import static net.vekn.vtes.effects.StandardGameActions.BREAK_THE_BONDS_BLOOD;
 import static net.vekn.vtes.effects.StandardGameActions.BREAK_THE_BONDS_LOCK;
-import static net.vekn.vtes.effects.StandardGameActions.CARD_ABUSE_OF_POWER;
 import static net.vekn.vtes.effects.StandardGameActions.CARD_AUGURY_OF_DOOM;
-import static net.vekn.vtes.effects.StandardGameActions.CARD_HUNTING_THE_BEAST;
-import static net.vekn.vtes.effects.StandardGameActions.CARD_PHANTASMAGORIA;
-import static net.vekn.vtes.effects.StandardGameActions.CARD_PILLARS_FALL;
 import static net.vekn.vtes.effects.StandardGameActions.CARD_TIER_OF_SOULS;
 import static net.vekn.vtes.effects.StandardGameActions.ENTHRALL_DRAW_CRYPT;
 import static net.vekn.vtes.effects.StandardGameActions.FIENDISH_TONGUE_UNLOCK;
@@ -1339,122 +1335,6 @@ public final class MinionActionResolvers {
                     target.set(Attributes.BLOOD, target.optionalInteger(Attributes.BLOOD, 0) + 2);
                 })
                 .build();
-    }
-
-    /**
-     * Applies post-combat effects for Batch B action cards ({@code Abuse of Power},
-     * {@code Pillars Fall}, and {@code Hunting the Beast [AUS]}) when combat
-     * created by {@code parentAction} ends.
-     *
-     * @param game         the current game instance, may be {@code null}
-     * @param combat       the finishing combat view, may be {@code null}
-     * @param parentAction the parent action view, may be {@code null}
-     */
-    public static void applyPostCombatActionEffects(Game game, CombatView combat, ActionView parentAction) {
-        if (game == null || combat == null || parentAction == null) {
-            return;
-        }
-        String cardId = parentAction.optionalString(Attributes.CARD_ID).orElse(null);
-        if (cardId == null) {
-            return;
-        }
-        View actingVamp = parentAction.actingMinion().orElse(null);
-        View opposingVamp = parentAction.targetMinion().orElse(null);
-        if (actingVamp == null || opposingVamp == null) {
-            return;
-        }
-        boolean actingReady = actingVamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
-        boolean opposingReady = opposingVamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
-
-        if (CARD_ABUSE_OF_POWER.equals(cardId)) {
-            if (actingReady != opposingReady) {
-                opposingVamp.optionalId(Attributes.CONTROLLER)
-                        .map(id -> resolvePlayerView(game, id))
-                        .filter(p -> !p.isOusted())
-                        .ifPresent(oppCtrl -> payPool(game, oppCtrl, 1));
-            }
-        } else if (CARD_PILLARS_FALL.equals(cardId)) {
-            if (!opposingReady && !hasAttachedCard(actingVamp, CARD_PILLARS_FALL)) {
-                parentAction.sourceCard().ifPresent(card -> {
-                    card.moveTo(Region.IN_PLAY);
-                    actingVamp.attachView(card);
-                    game.checkContest(card);
-                    parentAction.actingPlayer().ifPresent(PlayerView::reconcile);
-                });
-            }
-        } else if (CARD_HUNTING_THE_BEAST.equals(cardId)
-                && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                        parentAction.optionalString(Attributes.EFFECT_LEVEL).orElse(null))) {
-            if (actingReady && !opposingReady) {
-                UUID actorPlayerId = parentAction.actingPlayerId();
-                boolean hasUncontrolledSalubri = game.views()
-                        .anyMatch(v -> actorPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                && hasClan("Salubri").test(game, v));
-                if (hasUncontrolledSalubri) {
-                    openFollowUpPrompt(game, HUNTING_THE_BEAST_ADD_BLOOD, actorPlayerId, actorPlayerId,
-                            parentAction.id());
-                }
-            }
-        }
-    }
-
-    /**
-     * Applies superior {@code Phantasmagoria [PRE]}: when the attached minion is
-     * blocked, it burns 1 blood or life before block resolution.
-     *
-     * @param game   the current game instance, may be {@code null}
-     * @param action the blocked action view, may be {@code null}
-     */
-    public static void applyPhantasmagoriaOnBlocked(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
-        Optional<View> actorOpt = action.actingMinion();
-        if (actorOpt.isEmpty()) {
-            return;
-        }
-        View actor = actorOpt.get();
-        if (!actor.isContested()
-                && "201677".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
-            int blood = actor.optionalInteger(Attributes.BLOOD, 0);
-            if (blood > 0) {
-                actor.set(Attributes.BLOOD, blood - 1);
-                game.view().appendCurrentActionLogDetail("Marialena burns 1 blood before block resolution");
-            }
-        }
-        long count = actor.attachedViews().stream()
-                .filter(v -> v.isInPlay()
-                        && !v.isContested()
-                        && CARD_PHANTASMAGORIA.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                                v.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
-                .count();
-        for (int i = 0; i < count; i++) {
-            if (isVampire().test(game, actor)) {
-                int blood = actor.optionalInteger(Attributes.BLOOD, 0);
-                if (blood > 0) {
-                    actor.set(Attributes.BLOOD, blood - 1);
-                }
-            } else if (isAlly().test(game, actor)) {
-                int life = actor.optionalInteger(Attributes.LIFE, 0);
-                if (life > 0) {
-                    int remaining = life - 1;
-                    actor.set(Attributes.LIFE, remaining);
-                    if (remaining <= 0) {
-                        UUID ownerId = actor.optionalId(Attributes.OWNER).orElse(null);
-                        actor.moveTo(Region.ASH_HEAP);
-                        if (ownerId != null) {
-                            PlayerView owner = resolvePlayerView(game, ownerId);
-                            if (owner != null) {
-                                owner.reconcile();
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
-        }
     }
 
     /**

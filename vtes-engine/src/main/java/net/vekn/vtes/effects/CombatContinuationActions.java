@@ -772,16 +772,14 @@ public final class CombatContinuationActions {
     }
 
     private static int startingAnimalRetainerLife(Game game, View subject, Card card) {
-        int printedLife = CardCostCalculator.parsePrintedCost(card, Card.LIFE);
-        if (printedLife > 0) {
-            return printedLife;
+        if (hasSuperiorDiscipline("ani").test(game, subject)) {
+            int superiorLife = CardCostCalculator.parsePrintedCost(card, Attributes.SUPERIOR_LIFE);
+            if (superiorLife > 0) {
+                return superiorLife;
+            }
         }
-        return switch (card.id()) {
-            case "100626" -> 3; // Elephant Guardian
-            case "102317", "100593", "102191" -> 2; // Dread Mastiff, Duma Rafiki, Wolf Companion
-            case "101550" -> hasSuperiorDiscipline("ani").test(game, subject) ? 2 : 1; // Raven Spy
-            default -> 1;
-        };
+        int printedLife = CardCostCalculator.parsePrintedCost(card, Card.LIFE);
+        return printedLife > 0 ? printedLife : 1;
     }
 
     /**

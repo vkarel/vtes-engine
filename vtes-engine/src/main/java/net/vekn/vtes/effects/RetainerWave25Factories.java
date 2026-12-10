@@ -3,6 +3,7 @@ package net.vekn.vtes.effects;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.enums.ActionKind;
@@ -141,6 +142,7 @@ public final class RetainerWave25Factories {
                 .unique()
                 .clan("Giovanni")
                 .life(1)
+                .exilePreyBurnedMinionForCounter()
                 .attributeEffect(new AttributeEffect() {
                     @Override
                     public String attribute() {
@@ -363,6 +365,14 @@ public final class RetainerWave25Factories {
                         .action(ActionDefinition.builder(id + ":deliver")
                                 .baseStealth(1)
                                 .skipsCombatOnBlock(true)
+                                .onBlocked((game, action, blocker) -> {
+                                    if (blocker != null) {
+                                        blocker.set(Attributes.LOCKED, false);
+                                    }
+                                    action.sourceCard()
+                                            .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                                    game.reconcile();
+                                })
                                 .directed((game, action) -> action != null
                                         && action.targetMinion()
                                                 .map(t -> !action.actingPlayerId().equals(t.controllerId()))
@@ -492,6 +502,7 @@ public final class RetainerWave25Factories {
                 .type("Retainer")
                 .subtype("Animal")
                 .life(1)
+                .hostTakesRetainerLoss()
                 .gameAction(employOnAnyMinion(id, 0, 1, vampireOfSect(Sect.LAIBON), isReadyAndUnlocked()));
     }
 
@@ -530,6 +541,7 @@ public final class RetainerWave25Factories {
                 .disciplines("nec")
                 .bloodCost(1)
                 .life(1)
+                .immuneToNonAggravated()
                 .attributeEffect(deltaEffect(Attributes.INTERCEPT, 1, "+1 intercept from Masquer"))
                 .gameAction(employRetainer(1, 0, 1, Attributes.EFFECT_LEVEL_INFERIOR,
                         vampireWith("nec"), readyWithBlood(1)))
@@ -634,6 +646,20 @@ public final class RetainerWave25Factories {
                         return value.alter(String.valueOf(cur + 1), "+1 bleed from Priestess of Sekhmet");
                     }
                 })
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public int actorInterceptDelta(
+                            Game game, ActionView action, View source, View actor, View blocker) {
+                        if (action == null || action.actionKind() != ActionKind.BLEED
+                                || !source.optionalId(Attributes.ATTACHED_TO).map(actor.id()::equals).orElse(false)) {
+                            return 0;
+                        }
+                        return CardRequirements.isVampire().test(game, blocker)
+                                && CardRequirements.hasSect(Sect.CAMARILLA).test(game, blocker)
+                                ? -1
+                                : 0;
+                    }
+                })
                 .gameAction(employRetainer(1, 0, 1, null,
                         vampireOfClan("Ministry"), allOf(readyWithBlood(1), noPriestessYet)));
     }
@@ -654,6 +680,20 @@ public final class RetainerWave25Factories {
                 .disciplines("myt")
                 .bloodCost(2)
                 .life(2)
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public int blockAttemptBloodCost(
+                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                        if (actor == null
+                                || !source.optionalId(Attributes.ATTACHED_TO).map(actor.id()::equals).orElse(false)) {
+                            return 0;
+                        }
+                        return CardRequirements.isVampire().test(game, candidateBlocker)
+                                && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value() < 7
+                                ? 1
+                                : 0;
+                    }
+                })
                 .gameAction(employRetainer(2, 0, 2, Attributes.EFFECT_LEVEL_INFERIOR,
                         vampireWith("myt"), readyWithBlood(2)))
                 .gameAction(employRetainer(1, 0, 2, Attributes.EFFECT_LEVEL_SUPERIOR,
@@ -677,6 +717,7 @@ public final class RetainerWave25Factories {
                 .clan("Giovanni")
                 .bloodCost(3)
                 .life(1)
+                .immuneToNonAggravated()
                 .combatEffect(CombatEffectDefinition.builder(id + ":combat")
                         .duration(CombatEffectDuration.COMBAT)
                         .forbidsStrike((game, combat, effectView, striker, candidate) -> {
@@ -755,7 +796,20 @@ public final class RetainerWave25Factories {
                             }
                             game.reconcile();
                         })))
-                .gameAction(employOnAnyMinion(id, 1, 1, vampireOfSect(Sect.LAIBON), readyWithBlood(1)));
+                .gameAction(employOnAnyMinion(id, 1, 1, vampireOfSect(Sect.LAIBON), readyWithBlood(1),
+                        (game, action, blocker) -> action.actingMinion()
+                                .ifPresent(actor -> action.sourceCard().ifPresent(swarm -> {
+                                    boolean alreadyHasSwarm = actor.attachedViews().stream()
+                                            .anyMatch(att -> att.isInPlay()
+                                                    && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                                    if (!alreadyHasSwarm) {
+                                        swarm.set(Attributes.CONTROLLER, actor.controllerId());
+                                        swarm.set(Attributes.LIFE, 1);
+                                        swarm.moveTo(Region.IN_PLAY);
+                                        actor.attachView(swarm);
+                                        game.reconcile();
+                                    }
+                                }))));
     }
 
     // =========================================================================
@@ -786,9 +840,20 @@ public final class RetainerWave25Factories {
             int life,
             BiPredicate<Game, View> assignable,
             BiPredicate<Game, View> usable) {
+        return employOnAnyMinion(cardId, bloodCost, life, assignable, usable, null);
+    }
+
+    private static GameActionDefinitionBuilder employOnAnyMinion(
+            String cardId,
+            int bloodCost,
+            int life,
+            BiPredicate<Game, View> assignable,
+            BiPredicate<Game, View> usable,
+            ActionDefinition.BlockedHandler onBlocked) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
                         .baseStealth(1)
+                        .onBlocked(onBlocked)
                         .directed((game, action) -> action != null
                                 && action.targetMinion()
                                         .map(t -> !action.actingPlayerId().equals(t.controllerId()))

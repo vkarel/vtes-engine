@@ -886,7 +886,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRINCE)
                         .city("Chicago")
-                        .disciplines("DOM FOR PRE"));
+                        .disciplines("DOM FOR PRE")
+                        .combatModifier(CryptCombatEffects.kevinJacksonVsBrujahStrength()));
 
         add(cards, CardBuilder.create("201599")
                         .name("Khadija Al-Kindi (G6)")
@@ -3157,7 +3158,8 @@ public final class CryptCardsKtoM {
                         .capacity(5)
                         .group(6)
                         .sect(Sect.ANARCH)
-                        .disciplines("ani DOM PRO"));
+                        .disciplines("ani DOM PRO")
+                        .trigger(CryptActionTriggers.marialenaBlockedBurnTrigger()));
 
         add(cards, CardBuilder.create("200924")
                         .name("Mariana Gilbert (G1)")
@@ -3730,7 +3732,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRINCE)
                         .city("Campina Grande")
-                        .disciplines("CEL DOM POT PRE"));
+                        .disciplines("CEL DOM POT PRE")
+                        .actionModifier(CryptActionModifiers.cannotBlockCityTitleVampires()));
 
         add(cards, CardBuilder.create("201603")
                         .name("Melech (G6)")
@@ -4025,7 +4028,8 @@ public final class CryptCardsKtoM {
                         .sect(Sect.SABBAT)
                         .title(Title.CARDINAL)
                         .disciplines("dom ANI FOR PRO THA")
-                        .bleed(2));
+                        .bleed(2)
+                        .immuneToOtherPlayerMasters());
 
         add(cards, CardBuilder.create("201560")
                         .name("Min-seo (G6)")

@@ -275,7 +275,8 @@ public final class CryptCardsAtoB {
                         .group(6)
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRIMOGEN)
-                        .disciplines("obf pot DOM FOR PRE"));
+                        .disciplines("obf pot DOM FOR PRE")
+                        .countsAsTitleForRequirements(Title.PRINCE));
 
         add(cards, CardBuilder.create("200012")
                         .name("Adelaide Davis (G3)")
@@ -869,7 +870,8 @@ public final class CryptCardsAtoB {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRINCE)
                         .city("Birmingham")
-                        .disciplines("pre AUS DOM OBF"));
+                        .disciplines("pre AUS DOM OBF")
+                        .referendumModifier(CryptReferendumModifiers.callerVampiresMustBurnBloodToVoteAgainst()));
 
         // Alexandra (200049): once during your turn lock or unlock another ready Toreador; +2 bleed
                 add(cards, CardBuilder.create("200049")
