@@ -1,10 +1,12 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsMaToMe;
+import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave10GFactories;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -226,7 +228,7 @@ class VampireWave10GTest {
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(t.alice().library().getFirst().id()).isEqualTo(lib3.id());
-        assertThat(maris.optionalString(VampireWave10GFactories.MARIS_PEEKED_TOP5)).isPresent();
+        assertThat(maris.optionalString(CryptCardsMaToMe.MARIS_PEEKED_TOP5)).isPresent();
         assertThat(lib2.region()).isEqualTo(Region.LIBRARY);
 
         // Maris Streck (200935): even while locked, burns 1 blood to give blocking minion +1 intercept when stealth > intercept;
@@ -350,7 +352,7 @@ class VampireWave10GTest {
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobMage));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
-        assertThat(bobMage.optionalInteger(VampireWave10GFactories.QUINCY_TRAP_COUNTERS, 0)).isEqualTo(1);
+        assertThat(bobMage.optionalInteger(CryptCardsPtoQ.QUINCY_TRAP_COUNTERS, 0)).isEqualTo(1);
         assertThat(bobMage.region()).isEqualTo(Region.READY);
 
         quincy.set(Attributes.LOCKED, false);

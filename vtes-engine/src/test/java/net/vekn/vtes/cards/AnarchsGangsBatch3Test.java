@@ -2,7 +2,7 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -61,7 +61,7 @@ class AnarchsGangsBatch3Test {
         assertThat(t.usableActions(amaranth, alice)).isEmpty();
 
         // Inflict 1 aggravated damage on Bob -> marks Bob for TORPOR while retaining 2 blood
-        combat.addPendingDamagePacket(net.vekn.vtes.effects.DamagePacket.builder()
+        combat.addPendingDamagePacket(net.vekn.vtes.effects.combat.DamagePacket.builder()
                 .packetId(combat.nextDamageSequence())
                 .targetMinionId(bob.id())
                 .sourceKind(DamageSourceKind.MINION)
@@ -427,7 +427,7 @@ class AnarchsGangsBatch3Test {
         tBurn.advanceCombatTo(CombatStep.BEFORE_STRIKES);
 
         // Inflict 1 aggravated damage at 0 blood while wounded under Undead Persistence -> BURNED!
-        cBurn.addPendingDamagePacket(net.vekn.vtes.effects.DamagePacket.builder()
+        cBurn.addPendingDamagePacket(net.vekn.vtes.effects.combat.DamagePacket.builder()
                 .packetId(cBurn.nextDamageSequence())
                 .targetMinionId(bobBurn.id())
                 .sourceKind(DamageSourceKind.MINION)

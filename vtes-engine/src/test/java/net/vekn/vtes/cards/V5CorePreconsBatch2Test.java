@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;

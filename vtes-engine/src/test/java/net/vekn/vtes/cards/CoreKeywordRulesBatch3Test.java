@@ -1,8 +1,8 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;

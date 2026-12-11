@@ -1,11 +1,12 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
+
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave11FFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
@@ -65,7 +66,7 @@ class VampireWave11FTest {
         t.game().reconcile();
         int alicePoolBefore = t.alice().pool();
         t.playAction(t.alice(), "200149:revive_vampire", augustus, augustus,
-                CardTestHarness.Arg.of(VampireWave11FFactories.AUGUSTUS_TARGET_VAMPIRE, aliceVictim));
+                CardTestHarness.Arg.of(CryptCardsAmToAz.AUGUSTUS_TARGET_VAMPIRE, aliceVictim));
         t.resolveCurrentActionUnblocked();
         assertThat(t.alice().pool()).isEqualTo(alicePoolBefore - 1);
         assertThat(aliceVictim.region()).isEqualTo(Region.READY);

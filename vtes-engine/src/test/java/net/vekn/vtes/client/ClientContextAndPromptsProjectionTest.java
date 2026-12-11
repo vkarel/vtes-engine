@@ -9,7 +9,7 @@ import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;

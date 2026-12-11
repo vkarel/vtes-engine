@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import java.util.List;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 51 Wave 24 Reaction cards implemented in
- * {@link net.vekn.vtes.effects.ReactionWave24Factories}.
+ * {@code net.vekn.vtes.cards.library.reaction}.
  */
 class ReactionWave24Test {
 

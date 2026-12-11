@@ -1,10 +1,11 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsD;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.VampireWave11CFactories;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
@@ -113,7 +114,7 @@ class VampireWave11CTest {
 
         // Darius Styx (200320): D action look at 1 random card from Bob's hand -> steals equipment/retainer, ignores master
         t.enterMinionPhase(t.alice());
-        darius.set(VampireWave11CFactories.DARIUS_FORCED_CARD, bobMagnum.id());
+        darius.set(CryptCardsD.DARIUS_FORCED_CARD, bobMagnum.id());
         t.playAction(t.alice(), "200320:look_hand_steal", darius, darius,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
         t.resolveCurrentActionUnblocked();
@@ -122,7 +123,7 @@ class VampireWave11CTest {
         assertThat(bobMagnum.controllerId()).isEqualTo(t.alice().id());
 
         darius.set(Attributes.LOCKED, false);
-        darius.set(VampireWave11CFactories.DARIUS_FORCED_CARD, bobOwl.id());
+        darius.set(CryptCardsD.DARIUS_FORCED_CARD, bobOwl.id());
         t.playAction(t.alice(), "200320:look_hand_steal", darius, darius,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
         t.resolveCurrentActionUnblocked();
@@ -131,7 +132,7 @@ class VampireWave11CTest {
         assertThat(bobOwl.optionalInteger(Attributes.LIFE, 0)).isGreaterThan(0);
 
         darius.set(Attributes.LOCKED, false);
-        darius.set(VampireWave11CFactories.DARIUS_FORCED_CARD, bobDoll.id());
+        darius.set(CryptCardsD.DARIUS_FORCED_CARD, bobDoll.id());
         t.playAction(t.alice(), "200320:look_hand_steal", darius, darius,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
         t.resolveCurrentActionUnblocked();
@@ -141,7 +142,7 @@ class VampireWave11CTest {
         t.playAction(t.alice(), "200357:vandal_location", dominique, dominique,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobLoc));
         t.resolveCurrentActionUnblocked();
-        assertThat(bobLoc.optionalInteger(VampireWave11CFactories.VANDAL_COUNTERS, 0)).isEqualTo(1);
+        assertThat(bobLoc.optionalInteger(CryptCardsD.VANDAL_COUNTERS, 0)).isEqualTo(1);
         assertThat(bobLoc.region()).isEqualTo(Region.IN_PLAY);
 
         dominique.set(Attributes.LOCKED, false);

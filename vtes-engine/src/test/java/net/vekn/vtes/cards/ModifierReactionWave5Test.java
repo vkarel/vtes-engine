@@ -2,7 +2,7 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.ReferendumState;
@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 30 Wave 5 Action Modifiers and Reactions implemented in
- * {@link net.vekn.vtes.effects.ModifierReactionFactories}.
+ * {@code net.vekn.vtes.cards.library.modifier}.
  */
 class ModifierReactionWave5Test {
 

@@ -1,9 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsEtoF;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave10FFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -80,7 +81,7 @@ class VampireWave10FTest {
         assertThat(cockRobin.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
         // Esau (200436): coin flip on bleed (base bleed 2 + 1 on HEADS = 3)
-        esau.set(VampireWave10FFactories.ESAU_FORCED_FLIP, "HEADS");
+        esau.set(CryptCardsEtoF.ESAU_FORCED_FLIP, "HEADS");
         ActionView esauBleed = t.declareBleed(t.alice(), esau);
         int esauBefore = esau.blood();
         assertThat(isProvidedUsable(t, esau, "200436:coin_flip_bleed", t.alice())).isTrue();

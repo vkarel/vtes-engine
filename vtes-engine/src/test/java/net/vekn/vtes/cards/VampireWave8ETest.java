@@ -2,7 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;

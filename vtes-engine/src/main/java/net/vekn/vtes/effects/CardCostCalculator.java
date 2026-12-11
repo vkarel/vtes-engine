@@ -1,5 +1,8 @@
 package net.vekn.vtes.effects;
 
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;

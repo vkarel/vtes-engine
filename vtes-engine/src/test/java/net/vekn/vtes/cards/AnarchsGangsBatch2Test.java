@@ -2,8 +2,8 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;

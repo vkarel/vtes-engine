@@ -8,9 +8,9 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
-import net.vekn.vtes.effects.ActionDefinition;
-import net.vekn.vtes.effects.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
@@ -33,7 +33,7 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
  * Shared miscellaneous helper methods and constants used by library card registrations
  * in {@code net.vekn.vtes.cards.library}.
  */
-final class LibraryMiscHelpers {
+public final class LibraryMiscHelpers {
 
     private static final Set<String> REACT_WITH_CONVICTION_DISCIPLINES = Set.of(
             Disciplines.CHIMERSTRY,
@@ -45,12 +45,12 @@ final class LibraryMiscHelpers {
     private LibraryMiscHelpers() {
     }
 
-    static void add(Map<String, Card> cards, CardBuilder builder) {
+    public static void add(Map<String, Card> cards, CardBuilder builder) {
         Card card = builder.build();
         cards.put(card.id(), card);
     }
 
-    static int printedLife(View ally) {
+    public static int printedLife(View ally) {
         if (ally == null) {
             return 0;
         }
@@ -67,7 +67,7 @@ final class LibraryMiscHelpers {
         }).orElse(0);
     }
 
-    static CardBuilder feeStakeCard(String id, String city) {
+    public static CardBuilder feeStakeCard(String id, String city) {
         return CardBuilder.create(id)
                 .name("Fee Stake: " + city)
                 .type("Action")
@@ -85,7 +85,7 @@ final class LibraryMiscHelpers {
                 .providedGameAction(StandardGameActions.feeStakeBurnPoliticalAction(id, city));
     }
 
-    static GameActionDefinitionBuilder convictionAttachAction(String id, String name) {
+    public static GameActionDefinitionBuilder convictionAttachAction(String id, String name) {
         return GameActionDefinitionBuilder.create(id)
                 .name(name)
                 .use()
@@ -111,7 +111,7 @@ final class LibraryMiscHelpers {
                 });
     }
 
-    static boolean isReactWithConvictionCancelTarget(Game game, View imbued) {
+    public static boolean isReactWithConvictionCancelTarget(Game game, View imbued) {
         GameActionView parent = game.view().currentGameAction().orElse(null);
         if (parent == null) {
             return false;
@@ -142,7 +142,7 @@ final class LibraryMiscHelpers {
                 && parent.definition().name().toLowerCase(Locale.ROOT).contains("steal");
     }
 
-    static boolean hasMindControlDiscipline(Card card) {
+    public static boolean hasMindControlDiscipline(Card card) {
         for (String disc : REACT_WITH_CONVICTION_DISCIPLINES) {
             if (card.get(disc) != null) {
                 return true;

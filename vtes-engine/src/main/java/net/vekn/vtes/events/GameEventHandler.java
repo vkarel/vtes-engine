@@ -14,14 +14,14 @@ import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.effects.ActionEffectDefinition;
-import net.vekn.vtes.effects.ActionResolutionEffect;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.ActionResolutionEffect;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.DrawContext;
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.ReferendumEffectConsumer;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.StandardMinionLifecycleActions;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.ReferendumEffectConsumer;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -1013,7 +1013,7 @@ public class GameEventHandler {
             game.view().newGameAction(ChooseGameAction.builder()
                     .gameId(game.id())
                     .playerId(casterId)
-                    .actionId(net.vekn.vtes.effects.StandardGameActions.GAME_OF_MALKAV_CHOOSE)
+                    .actionId(net.vekn.vtes.effects.standard.StandardGameActions.GAME_OF_MALKAV_CHOOSE)
                     .subjectId(casterId)
                     .build());
         }
@@ -1024,7 +1024,7 @@ public class GameEventHandler {
             game.view().newGameAction(ChooseGameAction.builder()
                     .gameId(game.id())
                     .playerId(targetCtrlId)
-                    .actionId(net.vekn.vtes.effects.StandardGameActions.GOLCONDA_CANCEL_PROMPT)
+                    .actionId(net.vekn.vtes.effects.standard.StandardGameActions.GOLCONDA_CANCEL_PROMPT)
                     .subjectId(targetId)
                     .build());
             game.view().set(Attributes.PENDING_GOLCONDA_TARGET, (UUID) null);
@@ -1121,7 +1121,7 @@ public class GameEventHandler {
                     .filter(v -> p.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                     .filter(v -> "200028".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .anyMatch(v -> v.optionalBoolean(
-                            net.vekn.vtes.effects.VampireWave9AFactories.AISATA_RETURN_PENDING, false));
+                            net.vekn.vtes.cards.crypt.CryptCardsAaToAl.AISATA_RETURN_PENDING, false));
             if (p.pendingDirectDraws() > 0
                     || p.activeDrawContext().isPresent()
                     || p.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) > 0
@@ -2254,8 +2254,8 @@ public class GameEventHandler {
                         .anyMatch(e -> "100043".equals(e.optionalCardId().orElse(null)));
         UUID ariannePostCombatTarget = combat.optionalBoolean(Attributes.COMBAT_ENDED_BY_STRIKE, false)
                 && combat.optionalInteger(
-                        net.vekn.vtes.effects.VampireWave9FFactories.ARIANNE_STRIKE_ROUND, -1) == combat.round()
-                ? combat.optionalId(net.vekn.vtes.effects.VampireWave9FFactories.ARIANNE_POST_COMBAT_TARGET)
+                        net.vekn.vtes.cards.crypt.CryptCardsAmToAz.ARIANNE_STRIKE_ROUND, -1) == combat.round()
+                ? combat.optionalId(net.vekn.vtes.cards.crypt.CryptCardsAmToAz.ARIANNE_POST_COMBAT_TARGET)
                         .orElse(null)
                 : null;
         UUID contractCardId = combat.optionalId(Attributes.CONTRACT_CARD_ID).orElse(null);

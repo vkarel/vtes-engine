@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 47 Wave 12 Master cards implemented in
- * {@link net.vekn.vtes.effects.MasterWave12Factories}.
+ * {@code net.vekn.vtes.cards.library.master}.
  */
 class MasterWave12Test {
 

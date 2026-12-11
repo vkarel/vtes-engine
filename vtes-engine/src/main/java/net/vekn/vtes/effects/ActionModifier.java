@@ -1,5 +1,9 @@
 package net.vekn.vtes.effects;
 
+import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
+import net.vekn.vtes.cards.crypt.CryptCardsD;
+import net.vekn.vtes.cards.crypt.CryptCardsMaToMe;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -476,10 +480,10 @@ public interface ActionModifier {
         for (ActionModifier mod : actionCardModifiers(game, action, actionSource)) {
             total += mod.blockerInterceptDelta(game, action, actionSource, actor, blocker);
         }
-        if (action.optionalId(VampireWave12DFactories.MARCIANA_INTERCEPT_RECIPIENT)
+        if (action.optionalId(CryptCardsMaToMe.MARCIANA_INTERCEPT_RECIPIENT)
                 .map(blocker.id()::equals)
                 .orElse(false)) {
-            total += action.optionalInteger(VampireWave12DFactories.MARCIANA_INTERCEPT_BONUS, 0);
+            total += action.optionalInteger(CryptCardsMaToMe.MARCIANA_INTERCEPT_BONUS, 0);
         }
         return total;
     }
@@ -535,7 +539,7 @@ public interface ActionModifier {
         // Annabelle Triabell (200103): turn-long +1 bleed for all Toreador (persists even if Annabelle leaves play)
         if (CardRequirements.isVampire().test(game, actingMinion)
                 && CardRequirements.hasClan("Toreador").test(game, actingMinion)) {
-            total += game.view().optionalInteger(VampireWave10AFactories.ANNABELLE_TOREADOR_BLEED_TURN, 0);
+            total += game.view().optionalInteger(CryptCardsAmToAz.ANNABELLE_TOREADOR_BLEED_TURN, 0);
         }
         return total;
     }
@@ -564,7 +568,7 @@ public interface ActionModifier {
         }
         // Dr. Morrow, The Skindoctor (200381): graft counters on an ally impose -1 stealth (persists on ally)
         if (CardRequirements.isAlly().test(game, actingMinion)
-                && actingMinion.optionalInteger(VampireWave9BFactories.GRAFT_COUNTERS, 0) > 0) {
+                && actingMinion.optionalInteger(CryptCardsD.GRAFT_COUNTERS, 0) > 0) {
             total -= 1;
         }
         return total;

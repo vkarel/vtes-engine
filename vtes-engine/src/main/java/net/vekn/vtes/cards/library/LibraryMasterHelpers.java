@@ -17,12 +17,12 @@ import static net.vekn.vtes.cards.CardRequirements.*;
 /**
  * Registry helper for standard Master library cards.
  */
-final class LibraryMasterHelpers {
+public final class LibraryMasterHelpers {
 
         private LibraryMasterHelpers() {
         }
 
-        static int smilingJackPaidThisTurn(View provider) {
+        public static int smilingJackPaidThisTurn(View provider) {
                 int paid = 0;
                 while (provider.isUsedThisTurn("paid_" + (paid + 1))) {
                         paid++;
@@ -30,7 +30,7 @@ final class LibraryMasterHelpers {
                 return paid;
         }
 
-        static void lockAndTickDreamsOfTheSphinx(Game game, View card) {
+        public static void lockAndTickDreamsOfTheSphinx(Game game, View card) {
                 card.set(Attributes.LOCKED, true);
                 int counters = card.optionalInteger(Attributes.COUNTERS, 0) + 1;
                 if (counters >= 3) {
@@ -41,7 +41,7 @@ final class LibraryMasterHelpers {
                 }
         }
 
-        static List<UUID> oldestReadyBrujahIds(Game game, UUID controllerId) {
+        public static List<UUID> oldestReadyBrujahIds(Game game, UUID controllerId) {
                 if (game == null || controllerId == null) {
                         return List.of();
                 }
@@ -61,7 +61,7 @@ final class LibraryMasterHelpers {
                                 .toList();
         }
 
-        static void armBlackThroneForContract(Game game, View contract) {
+        public static void armBlackThroneForContract(Game game, View contract) {
                 if (game == null || contract == null || !contract.isInPlay() || contract.isContested()) {
                         return;
                 }
@@ -94,7 +94,7 @@ final class LibraryMasterHelpers {
                                 });
         }
 
-        static boolean isControlledReadyBanuHaqim(Game game, View view, UUID controllerId) {
+        public static boolean isControlledReadyBanuHaqim(Game game, View view, UUID controllerId) {
                 return view != null
                                 && controllerId != null
                                 && view.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -104,7 +104,7 @@ final class LibraryMasterHelpers {
                                 && hasClan("Banu Haqim").test(game, view);
         }
 
-        static boolean referendumChoosesControlledReadyBanuHaqim(
+        public static boolean referendumChoosesControlledReadyBanuHaqim(
                         Game game, ReferendumView ref, UUID controllerId) {
                 if (game == null || ref == null || controllerId == null) {
                         return false;
@@ -140,7 +140,7 @@ final class LibraryMasterHelpers {
                 return false;
         }
 
-        static void add(Map<String, Card> cards, CardBuilder builder) {
+        public static void add(Map<String, Card> cards, CardBuilder builder) {
                 Card card = builder.build();
                 cards.put(card.id(), card);
         }

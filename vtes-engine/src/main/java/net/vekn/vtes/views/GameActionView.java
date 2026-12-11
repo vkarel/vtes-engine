@@ -12,14 +12,14 @@ import java.util.UUID;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.effects.AllocationArgument;
+import net.vekn.vtes.effects.arguments.AllocationArgument;
 import net.vekn.vtes.effects.DrawContext;
-import net.vekn.vtes.effects.EntityChoiceArgument;
-import net.vekn.vtes.effects.GameActionArgument;
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.NumberRangeArgument;
-import net.vekn.vtes.effects.OptionChoiceArgument;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.arguments.NumberRangeArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
@@ -218,7 +218,7 @@ public class GameActionView extends View {
                                     .toList();
                             if (!unlockedHagars.isEmpty()) {
                                 unlockedHagars.forEach(h -> h.set(
-                                        net.vekn.vtes.effects.VampireWave9FFactories.HAGAR_DELAYED_DRAW, true));
+                                        net.vekn.vtes.cards.crypt.CryptCardsHtoI.HAGAR_DELAYED_DRAW, true));
                                 player.addDelayedHagarReplacement(drawCtx);
                                 set(Attributes.DELAYED_HAGAR_REPLACEMENT_ADDED, true);
                                 delayed = true;

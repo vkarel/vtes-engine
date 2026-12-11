@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import java.util.List;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ReferendumOutcome;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 52 Wave 21 Master cards implemented in
- * {@link net.vekn.vtes.effects.MasterWave21Factories}.
+ * {@code net.vekn.vtes.cards.library.master}.
  */
 class MasterWave21Test {
 

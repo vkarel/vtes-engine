@@ -1,9 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsEtoF;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave10BFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -168,7 +169,7 @@ class VampireWave10BTest {
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(edwardNeally.blood()).isEqualTo(edNeallyBefore - 1);
-        assertThat(edwardNeally.optionalString(VampireWave10BFactories.EDWARD_NEALLY_REVEALED_HAND))
+        assertThat(edwardNeally.optionalString(CryptCardsEtoF.EDWARD_NEALLY_REVEALED_HAND))
                 .isPresent();
 
         // Enid Blount (200423): Edith burns 1 blood to give Enid +1 stealth (repeatable while stealth is needed!)

@@ -3,9 +3,9 @@ package net.vekn.vtes.cards;
 import java.util.List;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.DeclaredStrike;
-import net.vekn.vtes.effects.PendingRegionChange;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.DeclaredStrike;
+import net.vekn.vtes.effects.combat.PendingRegionChange;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 52 Wave 19 Combat cards implemented in
- * {@link net.vekn.vtes.effects.CombatWave19Factories}.
+ * {@code net.vekn.vtes.cards.library.combat}.
  */
 class CombatWave19Test {
 

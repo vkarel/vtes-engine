@@ -1,8 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsHtoI;
+import net.vekn.vtes.cards.crypt.CryptCardsJ;
+
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave11GFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
@@ -77,14 +79,14 @@ class VampireWave11GTest {
         t.pushAndHandle(Events.burnPermanent(bobVictim.id(), Region.ASH_HEAP));
         hCombat.enterEndOfCombat();
         t.game().reconcile();
-        assertThat(husamettin.optionalInteger(VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT, 0))
+        assertThat(husamettin.optionalInteger(CryptCardsHtoI.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT, 0))
                 .isEqualTo(1);
         t.playAction(t.alice(), "200614:search_discipline", t.alice(), husamettin,
-                CardTestHarness.Arg.of(VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_CARD, potenceInLib));
+                CardTestHarness.Arg.of(CryptCardsHtoI.HUSAMETTIN_DISCIPLINE_CARD, potenceInLib));
         assertThat(potenceInLib.region()).isEqualTo(Region.IN_PLAY);
         assertThat(husamettin.attachedViews()).anyMatch(v -> v.id().equals(potenceInLib.id()));
         assertThat(CardRequirements.hasDiscipline("pot").test(t.game(), husamettin)).isTrue();
-        assertThat(husamettin.optionalInteger(VampireWave11GFactories.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT, 0)).isZero();
+        assertThat(husamettin.optionalInteger(CryptCardsHtoI.HUSAMETTIN_DISCIPLINE_SEARCH_COUNT, 0)).isZero();
 
         // Ian Forestal (200616): plays Discipline cards as basic; Master: Discipline on him grants superior
         assertThat(CardRequirements.hasDiscipline("pot").test(t.game(), ian)).isTrue();
@@ -121,13 +123,13 @@ class VampireWave11GTest {
         int poolBefore = t.alice().pool();
         t.playAction(t.alice(), StandardGameActions.INFLUENCE_OUT, jack, null);
         assertThat(jack.region()).isEqualTo(Region.READY);
-        assertThat(jack.optionalBoolean(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, false)).isTrue();
+        assertThat(jack.optionalBoolean(CryptCardsJ.JACK_DAWSON_EQUIP_READY, false)).isTrue();
 
         t.playAction(t.alice(), "200653:equip_weapon_on_ready", t.alice(), jack,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, magnum));
         assertThat(t.alice().pool()).isEqualTo(poolBefore - 2);
         assertThat(jack.attachedViews()).anyMatch(v -> v.id().equals(magnum.id()));
-        assertThat(jack.optionalBoolean(VampireWave11GFactories.JACK_DAWSON_EQUIP_READY, false)).isFalse();
+        assertThat(jack.optionalBoolean(CryptCardsJ.JACK_DAWSON_EQUIP_READY, false)).isFalse();
 
         // Jack Dawson (ADV) (200654): first strike vs werewolf + burn 1 blood for 1 limited additional strike with weapon used this round
         CardTestHarness t2 = CardTestHarness.twoPlayer();

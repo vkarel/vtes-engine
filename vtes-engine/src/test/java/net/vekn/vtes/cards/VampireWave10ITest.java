@@ -1,9 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsS;
+
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave10IFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameWindow;
@@ -372,14 +373,14 @@ class VampireWave10ITest {
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.advanceCombatTo(CombatStep.PRESS);
-        assertThat(bobPrince.optionalInteger(VampireWave10IFactories.SMALLPOX_POX_COUNTERS, 0)).isZero();
+        assertThat(bobPrince.optionalInteger(CryptCardsS.SMALLPOX_POX_COUNTERS, 0)).isZero();
         // Advance into Round 2 and deal hand damage again
         poxCombat.startNewRoundFromEndOfCombat();
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.advanceCombatTo(CombatStep.PRESS);
-        assertThat(bobPrince.optionalInteger(VampireWave10IFactories.SMALLPOX_POX_COUNTERS, 0)).isEqualTo(1);
+        assertThat(bobPrince.optionalInteger(CryptCardsS.SMALLPOX_POX_COUNTERS, 0)).isEqualTo(1);
         poxCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -394,7 +395,7 @@ class VampireWave10ITest {
 
         smallpox.moveTo(Region.TORPOR);
         t.pushAndHandle(Events.checkGameState());
-        assertThat(bobPrince.optionalInteger(VampireWave10IFactories.SMALLPOX_POX_COUNTERS, 0)).isZero();
+        assertThat(bobPrince.optionalInteger(CryptCardsS.SMALLPOX_POX_COUNTERS, 0)).isZero();
 
         // Rachel Brandywine (201148): end of discard phase shuffle cards discarded during that discard phase into library
         t.enterDiscardPhase(t.alice());

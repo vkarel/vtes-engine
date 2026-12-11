@@ -1,9 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardHelpers;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave10CFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -71,7 +72,7 @@ class VampireWave10CTest {
 
         // Unlock phase: Ozzy forced roll 1 -> +1 stealth; Jeremy Talbot even pool (30) -> +1 blood;
         // John Paleologus burns 2 blood to burn 1 pool from prey (Bob)
-        ozzy.set(VampireWave10CFactories.OZZY_FORCED_ROLL, 1);
+        ozzy.set(CryptCardHelpers.OZZY_FORCED_ROLL, 1);
         t.alice().set(Attributes.POOL, 30);
         t.advanceToNextUnlock(t.alice());
         assertThat(jeremyTalbot.blood()).isEqualTo(3);
@@ -99,7 +100,7 @@ class VampireWave10CTest {
         t.resolveCurrentActionUnblocked();
 
         // Ozzy forced roll 6 + Jeremy Talbot odd pool (29 -> burns 1 blood; advance through Bob's turn to a fresh Alice unlock)
-        ozzy.set(VampireWave10CFactories.OZZY_FORCED_ROLL, 6);
+        ozzy.set(CryptCardHelpers.OZZY_FORCED_ROLL, 6);
         t.game().view().set(Attributes.EDGE_HOLDER, (java.util.UUID) null);
         t.alice().set(Attributes.POOL, 29);
         t.advanceToNextUnlock(t.bob());

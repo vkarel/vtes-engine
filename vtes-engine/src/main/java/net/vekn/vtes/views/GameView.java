@@ -17,13 +17,13 @@ import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.effects.AllocationArgument;
-import net.vekn.vtes.effects.EntityChoiceArgument;
-import net.vekn.vtes.effects.GameActionArgument;
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.NumberRangeArgument;
-import net.vekn.vtes.effects.OptionChoiceArgument;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.arguments.AllocationArgument;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.arguments.NumberRangeArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.EntityType;
@@ -257,9 +257,9 @@ public class GameView extends View {
             PlayerView active = player(activeId.get());
             if (phase == Phase.UNLOCK) {
                 active.set(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0);
-                net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), active.id());
-                net.vekn.vtes.effects.StandardGameActions.clearShadowSentinelForPlayer(game(), active.id());
-                net.vekn.vtes.effects.StandardGameActions.maybeTriggerGnaeusUnlock(game(), active);
+                net.vekn.vtes.effects.standard.StandardGameActions.burnShadowCloaksForPlayer(game(), active.id());
+                net.vekn.vtes.effects.standard.StandardGameActions.clearShadowSentinelForPlayer(game(), active.id());
+                net.vekn.vtes.effects.standard.StandardGameActions.maybeTriggerGnaeusUnlock(game(), active);
                 TimedMinionRestrictions.expireForPlayerUnlock(game(), active.id());
             }
             if (phase == Phase.DISCARD) {
@@ -380,7 +380,7 @@ public class GameView extends View {
         set(Attributes.LOUP_PLAYED_THIS_TURN, (String) null);
         outgoing.set(Attributes.POWERBASE_LA_DISCARD_USES, (String) null);
         outgoing.set(Attributes.POWERBASE_LA_UNLOCK_PENDING, (String) null);
-        net.vekn.vtes.effects.StandardGameActions.burnAllInPlayLoups(game());
+        net.vekn.vtes.effects.standard.StandardGameActions.burnAllInPlayLoups(game());
         StandardGameActions.returnTemporaryControlMinions(game());
         TimedMinionRestrictions.expireForTurnEnd(game());
         UUID incomingId = outgoing.preyId();
@@ -389,8 +389,8 @@ public class GameView extends View {
         set(Attributes.GAME_WINDOW, baseWindowForPhase(Phase.UNLOCK));
         fireTriggers(TriggerContext.phaseBegin(Phase.UNLOCK, incomingId));
         PlayerView incoming = player(incomingId);
-        net.vekn.vtes.effects.StandardGameActions.burnShadowCloaksForPlayer(game(), incomingId);
-        net.vekn.vtes.effects.StandardGameActions.clearShadowSentinelForPlayer(game(), incomingId);
+        net.vekn.vtes.effects.standard.StandardGameActions.burnShadowCloaksForPlayer(game(), incomingId);
+        net.vekn.vtes.effects.standard.StandardGameActions.clearShadowSentinelForPlayer(game(), incomingId);
         TimedMinionRestrictions.expireForPlayerUnlock(game(), incomingId);
         if (!incoming.isOusted() && incoming.releaseDelayedReplacements(Phase.UNLOCK) > 0
                 && incoming.hand().size() < incoming.effectiveHandSize()) {
@@ -511,7 +511,7 @@ public class GameView extends View {
                     "GameAction '${actionId}' cannot be chosen while mandatory game actions remain in MINION phase");
         }
         if (def.type() == GameActionType.ACTION
-                && net.vekn.vtes.effects.StandardGameActions.isElenMandatoryBleedCondition(game(), usabilityTarget)
+                && net.vekn.vtes.effects.standard.StandardGameActions.isElenMandatoryBleedCondition(game(), usabilityTarget)
                 && usabilityTarget.isUsedThisTurn("bleed_action")) {
             throw context.invalidArgument(
                     "Elen Kamjian must bleed but has already performed a bleed action this turn").build();

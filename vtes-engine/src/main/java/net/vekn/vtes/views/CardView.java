@@ -7,7 +7,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.NumericAttributeEffect;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 

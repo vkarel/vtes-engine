@@ -9,8 +9,8 @@ import java.util.UUID;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.GameActionMap;

@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 52 Wave 20 Action cards implemented in
- * {@link net.vekn.vtes.effects.ActionWave20Factories}.
+ * {@code net.vekn.vtes.cards.library.action}.
  */
 class ActionWave20Test {
 

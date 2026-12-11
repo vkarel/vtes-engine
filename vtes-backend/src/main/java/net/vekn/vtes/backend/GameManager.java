@@ -45,7 +45,7 @@ import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameMode;
 import net.vekn.vtes.enums.GameWindow;

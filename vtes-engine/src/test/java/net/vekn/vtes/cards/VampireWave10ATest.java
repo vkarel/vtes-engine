@@ -1,7 +1,9 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave10AFactories;
+import net.vekn.vtes.cards.crypt.CryptCardsAaToAl;
+import net.vekn.vtes.cards.crypt.CryptCardsB;
+
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -216,7 +218,7 @@ class VampireWave10ATest {
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, barth));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
-        assertThat(barth.optionalInteger(VampireWave10AFactories.BARBARO_TAINT_COUNTERS, 0)).isEqualTo(1);
+        assertThat(barth.optionalInteger(CryptCardsB.BARBARO_TAINT_COUNTERS, 0)).isEqualTo(1);
         assertThat(CardRequirements.isInfernal().test(t.game(), barth)).isFalse();
 
         // Second taint action (next turn / unlocked) turns Barth infernal
@@ -225,7 +227,7 @@ class VampireWave10ATest {
         t.playAction(t.alice(), "200166:taint_minion", barbaro, barbaro,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, barth));
         t.resolveCurrentActionUnblocked();
-        assertThat(barth.optionalInteger(VampireWave10AFactories.BARBARO_TAINT_COUNTERS, 0)).isEqualTo(0);
+        assertThat(barth.optionalInteger(CryptCardsB.BARBARO_TAINT_COUNTERS, 0)).isEqualTo(0);
         assertThat(CardRequirements.isInfernal().test(t.game(), barth)).isTrue();
 
         // Boss Callihan (ADV) (200213): -1 intercept against Sabbat vampire (Antonio)
@@ -273,7 +275,7 @@ class VampireWave10ATest {
         t.playAction(t.alice(), "200061:burn_edge_look", t.alice(), alonzo,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
         assertThat(t.game().view().optionalId(Attributes.EDGE_HOLDER)).isEmpty();
-        assertThat(alonzo.optionalId(VampireWave10AFactories.ALONZO_LAST_REVEALED_PLAYER))
+        assertThat(alonzo.optionalId(CryptCardsAaToAl.ALONZO_LAST_REVEALED_PLAYER))
                 .contains(t.bob().id());
 
         assertThat(isProvidedUsable(t, christopher, "200274:mark_minion", t.alice())).isTrue();

@@ -12,7 +12,7 @@ import java.util.function.Function;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.BurnPermanentEvent;
@@ -166,7 +166,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     int oldPool = Integer.parseInt(current);
                     int newPool = Integer.parseInt(value);
                     if (newPool < oldPool) {
-                        net.vekn.vtes.effects.StandardGameActions.applyPreyPoolLossArchetypes(game, pv);
+                        net.vekn.vtes.effects.standard.StandardGameActions.applyPreyPoolLossArchetypes(game, pv);
                     }
                 } catch (NumberFormatException ignored) {
                     // Non-numeric pool values are ignored.

@@ -1,11 +1,12 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsHtoI;
+
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave11DFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
@@ -340,7 +341,7 @@ class VampireWave11DTest {
         assertThat(isProvidedUsable(t, harrod, "200573:peek_prey_uncontrolled", t.alice())).isTrue();
         t.playAction(t.alice(), "200573:peek_prey_uncontrolled", t.alice(), harrod,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobUncontrolled));
-        assertThat(harrod.optionalId(VampireWave11DFactories.HARROD_LAST_PEEKED)).contains(bobUncontrolled.id());
+        assertThat(harrod.optionalId(CryptCardsHtoI.HARROD_LAST_PEEKED)).contains(bobUncontrolled.id());
         assertThat(isProvidedUsable(t, harrod, "200573:peek_prey_uncontrolled", t.alice())).isFalse();
 
         // Huitzilopochtli (200611): master phase burn 1 pool for +1 master phase action
@@ -357,7 +358,7 @@ class VampireWave11DTest {
         t.playFirstUsableAction(t.alice(), idalia, aliceMagnum);
         t.resolveCurrentActionUnblocked();
         assertThat(idalia.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(idalia.optionalBoolean(VampireWave11DFactories.IDALIA_DISCARD_UNLOCK_READY, false)).isTrue();
+        assertThat(idalia.optionalBoolean(CryptCardsHtoI.IDALIA_DISCARD_UNLOCK_READY, false)).isTrue();
         t.game().view().set(Attributes.PHASE, Phase.DISCARD);
         assertThat(isProvidedUsable(t, idalia, "200620:discard_unlock", t.alice())).isTrue();
         t.playAction(t.alice(), "200620:discard_unlock", t.alice(), idalia);

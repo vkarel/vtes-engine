@@ -20,12 +20,12 @@ import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.effects.ActionDefinition;
-import net.vekn.vtes.effects.ActionDefinitionsRepository;
-import net.vekn.vtes.effects.CombatEffectDefinition;
-import net.vekn.vtes.effects.CombatEffectDefinitionsRepository;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.DamagePreventionSpec;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionDefinitionsRepository;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.CombatEffectDefinitionsRepository;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.DamagePreventionSpec;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.CombatEffectDuration;
@@ -305,7 +305,7 @@ class CombatDamageAndMendingTest {
             RegionChangeCause expectedCause = RegionChangeCause.valueOf(expectedCauseName);
             assertThat(f.defender().leavingReadyRegion()).isTrue();
             assertThat(f.combat().pendingRegionChange(f.defender().id()))
-                    .contains(new net.vekn.vtes.effects.PendingRegionChange(
+                    .contains(new net.vekn.vtes.effects.combat.PendingRegionChange(
                             f.defender().id(), expectedRegion, expectedCause));
             assertThat(f.combat().step()).isEqualTo(CombatStep.END_OF_ROUND);
             assertThat(f.combat().pressContinues()).isFalse();

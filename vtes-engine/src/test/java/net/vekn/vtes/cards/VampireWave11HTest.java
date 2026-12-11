@@ -2,7 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Title;

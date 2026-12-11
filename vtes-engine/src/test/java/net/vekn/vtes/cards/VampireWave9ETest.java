@@ -1,8 +1,9 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.StandardMinionLifecycleActions;
-import net.vekn.vtes.effects.VampireWave9EFactories;
+import net.vekn.vtes.cards.crypt.CryptCardsG;
+
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.Region;
@@ -121,12 +122,12 @@ class VampireWave9ETest {
 
         // Gwen Brand: mandatory unlock founder counter while opponent controls Gehenna; at 4+ gets ANI/AUS/CHI/FOR, +1 bleed, +1 cap
         t.spawnInPlayCard(t.bob(), CARD_GEHENNA);
-        gwen.set(VampireWave9EFactories.GWEN_FOUNDER_COUNTERS, 3);
+        gwen.set(CryptCardsG.GWEN_FOUNDER_COUNTERS, 3);
         assertThat(gwen.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
         t.enterUnlockPhase(t.alice());
         assertThat(t.game().view().hasMandatoryGameActions()).isTrue();
         t.playAction(t.alice(), "200553:founder_counter", t.alice(), gwen);
-        assertThat(gwen.optionalInteger(VampireWave9EFactories.GWEN_FOUNDER_COUNTERS, 0)).isEqualTo(4);
+        assertThat(gwen.optionalInteger(CryptCardsG.GWEN_FOUNDER_COUNTERS, 0)).isEqualTo(4);
         assertThat(gwen.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
         assertThat(gwen.integerValue(Attributes.CAPACITY, 3).value()).isEqualTo(4);
         assertThat(CardRequirements.vampireWithSuperior("ani").test(t.game(), gwen)).isTrue();

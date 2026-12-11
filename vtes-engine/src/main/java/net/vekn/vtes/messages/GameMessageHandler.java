@@ -6,7 +6,7 @@ import java.util.logging.Logger;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DrawActionRole;

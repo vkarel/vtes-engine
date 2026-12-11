@@ -1,5 +1,7 @@
 package net.vekn.vtes.effects;
 
+import net.vekn.vtes.effects.standard.StandardGameActions;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

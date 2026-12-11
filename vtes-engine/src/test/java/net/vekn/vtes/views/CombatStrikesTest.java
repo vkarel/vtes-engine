@@ -22,15 +22,15 @@ import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.effects.ActionDefinition;
-import net.vekn.vtes.effects.ActionDefinitionsRepository;
-import net.vekn.vtes.effects.CombatEffectDefinition;
-import net.vekn.vtes.effects.CombatEffectDefinitionsRepository;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.PendingRegionChange;
-import net.vekn.vtes.effects.StrikeCandidate;
-import net.vekn.vtes.effects.StrikeDefinition;
-import net.vekn.vtes.effects.WeaponDefinition;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionDefinitionsRepository;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.CombatEffectDefinitionsRepository;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.PendingRegionChange;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
+import net.vekn.vtes.effects.combat.WeaponDefinition;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -702,7 +702,7 @@ class CombatStrikesTest {
         assertThat(f.combat().strikePass()).isEqualTo(1);
         assertThat(f.combat().additionalStrikes(f.actor().id())).isEqualTo(1);
         assertThat(f.combat().defendingDeclaredStrike()).contains(
-                net.vekn.vtes.effects.DeclaredStrike.none());
+                net.vekn.vtes.effects.combat.DeclaredStrike.none());
         f.game().input().receive(f.p1ExtId(), ChooseStrike.builder()
                 .gameId(f.game().id()).playerId(f.p1().id()).kind(StrikeKind.HAND_STRIKE).build());
         drainEvents(f.game());

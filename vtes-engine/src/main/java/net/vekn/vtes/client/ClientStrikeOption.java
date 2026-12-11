@@ -7,7 +7,7 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import net.vekn.vtes.effects.StrikeCandidate;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.StrikeKind;
 

@@ -24,7 +24,7 @@ import io.quarkus.test.Mock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import net.vekn.vtes.client.ClientSerializationMode;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.GameMessage;
 import net.vekn.vtes.messages.GameStateMessage;

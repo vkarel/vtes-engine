@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;

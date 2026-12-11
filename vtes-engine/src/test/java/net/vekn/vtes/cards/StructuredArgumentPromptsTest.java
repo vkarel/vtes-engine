@@ -9,14 +9,14 @@ import net.vekn.vtes.client.ClientArgumentPrompt;
 import net.vekn.vtes.client.ClientGameUpdate;
 import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.effects.AllocationArgument;
-import net.vekn.vtes.effects.EntityChoiceArgument;
-import net.vekn.vtes.effects.GameActionArgument;
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.NumberRangeArgument;
-import net.vekn.vtes.effects.OptionChoiceArgument;
-import net.vekn.vtes.effects.ReferendumDefinition;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.arguments.AllocationArgument;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.arguments.NumberRangeArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
@@ -29,8 +29,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Verifies structured {@link ArgumentPromptSpec} generation for cards migrated from legacy
- * {@code .argumentValidator(...)} / raw validators to typed {@link net.vekn.vtes.effects.EntityChoiceArgument},
- * {@link net.vekn.vtes.effects.AllocationArgument}, and {@link net.vekn.vtes.effects.OptionChoiceArgument}.
+ * {@code .argumentValidator(...)} / raw validators to typed {@link net.vekn.vtes.effects.arguments.EntityChoiceArgument},
+ * {@link net.vekn.vtes.effects.arguments.AllocationArgument}, and {@link net.vekn.vtes.effects.arguments.OptionChoiceArgument}.
  */
 class StructuredArgumentPromptsTest {
 
@@ -349,7 +349,7 @@ class StructuredArgumentPromptsTest {
             }
         };
 
-        var repo = (net.vekn.vtes.effects.GameActionDefinitionsRepository) t.game().gameActionDefinitions();
+        var repo = (net.vekn.vtes.effects.definitions.GameActionDefinitionsRepository) t.game().gameActionDefinitions();
         for (GameActionDefinition def : repo.all()) {
             if (StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(def.id())) {
                 continue;

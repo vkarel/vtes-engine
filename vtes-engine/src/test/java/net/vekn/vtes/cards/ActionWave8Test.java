@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 32 Wave 8 Action cards implemented in
- * {@link net.vekn.vtes.effects.ActionCardFactories}.
+ * {@code net.vekn.vtes.cards.library.action}.
  */
 class ActionWave8Test {
 

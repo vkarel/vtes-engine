@@ -2,7 +2,7 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 46 Wave 11 Action Modifiers (24) and Reactions (22)
- * implemented in {@link net.vekn.vtes.effects.ModifierReactionWave11Factories}.
+ * implemented in {@code net.vekn.vtes.cards.library.modifier}.
  */
 class ModifierReactionWave11Test {
 

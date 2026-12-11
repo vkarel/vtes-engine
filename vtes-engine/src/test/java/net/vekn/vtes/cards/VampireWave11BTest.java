@@ -1,9 +1,12 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardHelpers;
+import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
+import net.vekn.vtes.cards.crypt.CryptCardsC;
+
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave11BFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -65,7 +68,7 @@ class VampireWave11BTest {
         CardView bobAlly = t.spawnAlly(t.bob(), CARD_ALIA, 3);
         CardView bobLocPay = t.spawnInPlayCard(t.bob(), CARD_BARRENS);
         CardView bobLocBurn = t.spawnInPlayCard(t.bob(), CARD_ARCANE_LIB);
-        bobLocBurn.set(VampireWave11BFactories.ARIKA_PREFER_BURN, true);
+        bobLocBurn.set(CryptCardHelpers.ARIKA_PREFER_BURN, true);
         t.game().reconcile();
 
         // Bartholomew (200172): unlocked at start of Alice's turn -> +1 pool; locked -> +0 pool
@@ -89,7 +92,7 @@ class VampireWave11BTest {
         CombatView azizCombat = t.startStandaloneCombat(aziz, bobSabbat);
         bobSabbat.burn(Region.ASH_HEAP);
         t.pushAndHandle(Events.checkGameState());
-        assertThat(aziz.optionalInteger(VampireWave11BFactories.AZIZ_STATUS_COUNTERS, 0)).isEqualTo(1);
+        assertThat(aziz.optionalInteger(CryptCardsAmToAz.AZIZ_STATUS_COUNTERS, 0)).isEqualTo(1);
         azizCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -243,7 +246,7 @@ class VampireWave11BTest {
         int carlottaBefore = carlotta.blood();
         t.playAction(t.alice(), "200245:exchange_hand_ash", carlotta, carlotta,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceHandCard),
-                CardTestHarness.Arg.of(VampireWave11BFactories.CARLOTTA_ASH_CARD, aliceAshCard));
+                CardTestHarness.Arg.of(CryptCardsC.CARLOTTA_ASH_CARD, aliceAshCard));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(carlotta.blood()).isEqualTo(carlottaBefore - 1);
@@ -252,7 +255,7 @@ class VampireWave11BTest {
 
         // Calebros, The Martyr (200235): older Camarilla vampire steals Prince of New York title; Calebros cannot block
         t.enterMinionPhase(t.bob());
-        t.playAction(t.bob(), VampireWave11BFactories.CALEBROS_STEAL_TITLE_ACTION, bobMalkOlder, calebros);
+        t.playAction(t.bob(), CryptCardsC.CALEBROS_STEAL_TITLE_ACTION, bobMalkOlder, calebros);
         assertThat(ActionModifier.isBlockingForbidden(t.game(), t.currentAction(), bobMalkOlder, calebros))
                 .isTrue();
         t.resolveCurrentActionUnblocked();

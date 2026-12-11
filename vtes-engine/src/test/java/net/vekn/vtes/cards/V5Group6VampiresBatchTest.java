@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;

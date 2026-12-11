@@ -16,9 +16,9 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.GameActionArgument;
-import net.vekn.vtes.effects.ReferendumDefinition;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.EntityType;
@@ -729,7 +729,7 @@ public class ReferendumView extends View {
             return false;
         }
         if (optionalBoolean(Attributes.CORRUPTED_CANNOT_VOTE, false)
-                && net.vekn.vtes.effects.StandardGameActions.totalCorruptionCounters(minion) > 0) {
+                && net.vekn.vtes.effects.standard.StandardGameActions.totalCorruptionCounters(minion) > 0) {
             return false;
         }
         if (!CardRequirements.isVampire().test(game(), minion)) {
@@ -967,7 +967,7 @@ public class ReferendumView extends View {
             return false;
         }
         if (optionalBoolean(Attributes.CORRUPTED_CANNOT_VOTE, false)
-                && net.vekn.vtes.effects.StandardGameActions.totalCorruptionCounters(minion) > 0) {
+                && net.vekn.vtes.effects.standard.StandardGameActions.totalCorruptionCounters(minion) > 0) {
             return false;
         }
         if (!CardRequirements.isVampire().test(game(), minion)) {

@@ -14,7 +14,7 @@ import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ClientGameUpdate;
 import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameMode;
 import net.vekn.vtes.enums.GameWindow;

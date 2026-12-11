@@ -11,9 +11,9 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.StrikeCandidate;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;

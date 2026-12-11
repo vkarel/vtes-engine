@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration and parameterized tests for all 37 Wave 6 keyword-structured Master cards
- * implemented in {@link net.vekn.vtes.effects.MasterCardFactories}.
+ * implemented in {@code net.vekn.vtes.cards.library.master}.
  */
 class MasterWave6Test {
 

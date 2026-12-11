@@ -8,7 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;

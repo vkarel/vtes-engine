@@ -11,7 +11,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * Message indicating that the Methuselah holding combat impulse activates a damage prevention
  * capability during {@link net.vekn.vtes.enums.CombatStep#DAMAGE_RESOLUTION} against a
- * specific pending {@link net.vekn.vtes.effects.DamagePacket}.
+ * specific pending {@link net.vekn.vtes.effects.combat.DamagePacket}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class PreventDamage implements InboundGameMessage {
@@ -90,7 +90,7 @@ public class PreventDamage implements InboundGameMessage {
     }
 
     /**
-     * Returns the monotonic identifier of the target {@link net.vekn.vtes.effects.DamagePacket}.
+     * Returns the monotonic identifier of the target {@link net.vekn.vtes.effects.combat.DamagePacket}.
      *
      * @return non-negative target packet ID
      */
@@ -154,7 +154,7 @@ public class PreventDamage implements InboundGameMessage {
         }
 
         /**
-         * Sets the target {@link net.vekn.vtes.effects.DamagePacket} identifier.
+         * Sets the target {@link net.vekn.vtes.effects.combat.DamagePacket} identifier.
          *
          * @param packetId non-negative packet ID
          * @return this builder

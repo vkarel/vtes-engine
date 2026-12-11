@@ -10,8 +10,8 @@ import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.effects.PendingRegionChange;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.combat.PendingRegionChange;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatEffectView;
@@ -116,7 +116,7 @@ class CombatWave9Test {
             CombatView c = t.startCombatAtStep(a, b, CombatStep.BEFORE_RANGE, t.alice());
             t.playAction(t.alice(), "101679", a, se);
             assertThat(c.strikeRestrictionReason(b.id(),
-                    net.vekn.vtes.effects.StrikeCandidate.builder(StrikeKind.DODGE)
+                    net.vekn.vtes.effects.combat.StrikeCandidate.builder(StrikeKind.DODGE)
                             .allowedRanges(CombatRange.CLOSE, CombatRange.LONG).build())).isPresent();
         }
         {
@@ -129,7 +129,7 @@ class CombatWave9Test {
             CombatView c = t.startCombatAtStep(a, b, CombatStep.BEFORE_RANGE, t.alice());
             t.playAction(t.alice(), "101679_2", a, se);
             assertThat(c.strikeRestrictionReason(b.id(),
-                    net.vekn.vtes.effects.StrikeCandidate.builder(StrikeKind.COMBAT_ENDS)
+                    net.vekn.vtes.effects.combat.StrikeCandidate.builder(StrikeKind.COMBAT_ENDS)
                             .allowedRanges(CombatRange.CLOSE, CombatRange.LONG).build())).isPresent();
         }
 
@@ -249,7 +249,7 @@ class CombatWave9Test {
             CombatView c = t.startCombatAtStep(a, b, CombatStep.BEFORE_RANGE, t.alice());
             t.playAction(t.alice(), "101976_2", a, tb);
             assertThat(c.strikeRestrictionReason(b.id(),
-                    net.vekn.vtes.effects.StrikeCandidate.builder(StrikeKind.SPECIAL)
+                    net.vekn.vtes.effects.combat.StrikeCandidate.builder(StrikeKind.SPECIAL)
                             .sourceCardId(java.util.UUID.randomUUID())
                             .allowedRanges(CombatRange.CLOSE).build())).isPresent();
         }

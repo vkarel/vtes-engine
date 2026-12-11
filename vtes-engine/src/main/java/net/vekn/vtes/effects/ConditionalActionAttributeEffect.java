@@ -1,5 +1,7 @@
 package net.vekn.vtes.effects;
 
+import net.vekn.vtes.effects.definitions.ActionContextCondition;
+
 import java.util.Objects;
 import java.util.function.IntUnaryOperator;
 

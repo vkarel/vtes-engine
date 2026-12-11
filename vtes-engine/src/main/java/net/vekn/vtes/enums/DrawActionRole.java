@@ -1,7 +1,7 @@
 package net.vekn.vtes.enums;
 
 /**
- * Classifies how a {@link net.vekn.vtes.effects.GameActionDefinition} participates
+ * Classifies how a {@link net.vekn.vtes.effects.definitions.GameActionDefinition} participates
  * in automatic draw-to-hand-size resolution.
  */
 public enum DrawActionRole {

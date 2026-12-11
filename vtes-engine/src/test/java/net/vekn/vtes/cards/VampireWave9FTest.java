@@ -1,7 +1,9 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave9FFactories;
+import net.vekn.vtes.cards.crypt.CryptCardHelpers;
+import net.vekn.vtes.cards.crypt.CryptCardsHtoI;
+
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.PressDirection;
@@ -201,7 +203,7 @@ class VampireWave9FTest {
         camBlocker.set(Attributes.LOCKED, false);
         t.declareBlock(t.bob(), camBlocker);
         t.passAllActionImpulse();
-        assertThat(irisAct.optionalId(VampireWave9FFactories.IRIS_HAND_REVEALED_TO))
+        assertThat(irisAct.optionalId(CryptCardsHtoI.IRIS_HAND_REVEALED_TO))
                 .contains(t.bob().id());
         t.resolveHandStrikeCombat();
 
@@ -276,7 +278,7 @@ class VampireWave9FTest {
 
         // Alice plays Bewitching Oration in referendum and replaces it -> Slag reveals libCard!
         t.playFirstUsableAction(t.alice(), carlak, bewitching);
-        assertThat(slag.optionalId(VampireWave9FFactories.SLAG_LAST_REVEALED_CARD)).contains(libCard.id());
+        assertThat(slag.optionalId(CryptCardHelpers.SLAG_LAST_REVEALED_CARD)).contains(libCard.id());
 
         // Carlak casts 4 votes FOR (Prince 2 + Bewitching Oration 2); Bob's Prince casts 2 votes AGAINST
         t.castVotes(t.alice(), carlak, VoteSide.FOR, 4);

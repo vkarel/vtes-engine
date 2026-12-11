@@ -1,8 +1,8 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.PendingRegionChange;
-import net.vekn.vtes.effects.ReactionWave25Factories;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.cards.library.LibraryCardSupport;
+import net.vekn.vtes.effects.combat.PendingRegionChange;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
@@ -130,7 +130,7 @@ class CombatReactionWave25Test {
         t.passCombatImpulseTo(t.bob());
         CardView oath = t.spawnHandCard(t.bob(), "101307");
         t.playAction(t.bob(), "101307:combat", bobVamp, oath);
-        assertThat(ReactionWave25Factories.oathCountersFrom(aliceVamp, bobVamp.id())).isEqualTo(1);
+        assertThat(LibraryCardSupport.oathCountersFrom(aliceVamp, bobVamp.id())).isEqualTo(1);
         assertThat(oath.region()).isEqualTo(Region.IN_PLAY);
         assertThat(oath.attachedToId()).contains(bobVamp.id());
         t.resolveHandStrikeCombat();
@@ -140,7 +140,7 @@ class CombatReactionWave25Test {
         t.playAction(t.bob(), "101307:add_counter", bobVamp, oath,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, aliceVamp));
         t.resolveCurrentActionUnblocked();
-        assertThat(ReactionWave25Factories.oathCountersFrom(aliceVamp, bobVamp.id())).isEqualTo(2);
+        assertThat(LibraryCardSupport.oathCountersFrom(aliceVamp, bobVamp.id())).isEqualTo(2);
 
         // Alice's vampire with 2 oath counters from Bob's vampire is now forbidden from blocking Bob's vampire
         bobVamp.set(Attributes.LOCKED, false);

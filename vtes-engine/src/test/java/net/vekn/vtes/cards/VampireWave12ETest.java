@@ -1,12 +1,14 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsB;
+import net.vekn.vtes.cards.crypt.CryptCardsUtoV;
+
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.DeclaredStrike;
+import net.vekn.vtes.effects.combat.DeclaredStrike;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave12EFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -152,7 +154,7 @@ class VampireWave12ETest {
         assertThat(tori.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         t.playAction(alice, "201460:unlock_after_vehicle", alice, vulture);
         assertThat(tori.optionalBoolean(Attributes.LOCKED, false)).isFalse();
-        assertThat(vulture.optionalBoolean(VampireWave12EFactories.VULTURE_UNLOCK_USED, false)).isTrue();
+        assertThat(vulture.optionalBoolean(CryptCardsUtoV.VULTURE_UNLOCK_USED, false)).isTrue();
         t.passActionImpulse(alice);
 
         // Matteus, Flesh Sculptor (200960): archbishop/cardinal action card surcharge; burn 1 blood for +1 intercept
@@ -282,7 +284,7 @@ class VampireWave12ETest {
 
         // The Baron (200167): unlock phase look at hand of each Methuselah controlling a ready Giovanni
         t.playAction(alice, "200167:look_at_giovanni_hands", alice, theBaron);
-        assertThat(theBaron.optionalString(VampireWave12EFactories.BARON_REVEALED_PLAYERS).orElse(""))
+        assertThat(theBaron.optionalString(CryptCardsB.BARON_REVEALED_PLAYERS).orElse(""))
                 .contains(bob.id().toString());
 
         // Tariq, The Silent (201344): -4 capacity while controlled (7 -> 3); no blood hunts; D enter combat

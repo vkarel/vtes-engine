@@ -7,10 +7,10 @@ import net.vekn.vtes.cards.CardRequirements;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.vekn.vtes.effects.ActionDefinition;
-import net.vekn.vtes.effects.CombatCarryoverSpec;
-import net.vekn.vtes.effects.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.views.Attributes;
@@ -21,12 +21,12 @@ import static net.vekn.vtes.cards.CardRequirements.*;
 /**
  * Registry helper for standard Action library cards.
  */
-final class LibraryActionHelpers {
+public final class LibraryActionHelpers {
 
         private LibraryActionHelpers() {
         }
 
-        static boolean hasEquippableLibraryEquipment(net.vekn.vtes.Game game,
+        public static boolean hasEquippableLibraryEquipment(net.vekn.vtes.Game game,
                         net.vekn.vtes.views.View subject) {
                 if (game == null || subject == null) {
                         return false;
@@ -39,7 +39,7 @@ final class LibraryActionHelpers {
                                                 && isEligibleMagicOfTheSmithEquipment(game, subject, v));
         }
 
-        static boolean validateMagicOfTheSmithTarget(
+        public static boolean validateMagicOfTheSmithTarget(
                         net.vekn.vtes.views.GameActionView actionView, String valueStr) {
                 if (actionView == null || valueStr == null || valueStr.isBlank()) {
                         return false;
@@ -65,8 +65,8 @@ final class LibraryActionHelpers {
                 }
         }
 
-        static net.vekn.vtes.effects.EntityChoiceArgument magicOfTheSmithTargetArgument() {
-                return net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+        public static net.vekn.vtes.effects.arguments.EntityChoiceArgument magicOfTheSmithTargetArgument() {
+                return net.vekn.vtes.effects.arguments.EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose an equipment card from your library")
                                 .entityTypes(net.vekn.vtes.enums.EntityType.CARD)
                                 .regions(net.vekn.vtes.enums.Region.LIBRARY)
@@ -90,7 +90,7 @@ final class LibraryActionHelpers {
                                 .build();
         }
 
-        static boolean isEligibleMagicOfTheSmithEquipment(
+        public static boolean isEligibleMagicOfTheSmithEquipment(
                         net.vekn.vtes.Game game, net.vekn.vtes.views.View subject, net.vekn.vtes.views.View eqView) {
                 Card eqCard = eqView.optionalCard().orElse(null);
                 if (eqCard == null || !"Equipment".equals(eqCard.get(Card.TYPE))) {
@@ -108,7 +108,7 @@ final class LibraryActionHelpers {
                                 || eqCard.gameActions(game).anyMatch(def -> def.isAssignable(game, subject));
         }
 
-        static void resolveMagicOfTheSmith(
+        public static void resolveMagicOfTheSmith(
                         net.vekn.vtes.Game game, net.vekn.vtes.views.ActionView action) {
                 net.vekn.vtes.views.View actor = action.actingMinion().orElse(null);
                 net.vekn.vtes.views.PlayerView actorPlayer = action.actingPlayer().orElse(null);
@@ -142,7 +142,7 @@ final class LibraryActionHelpers {
                                 });
         }
 
-        static void resolvePreternaturalStrength(
+        public static void resolvePreternaturalStrength(
                         net.vekn.vtes.Game game, net.vekn.vtes.views.ActionView action, String level) {
                 net.vekn.vtes.views.View actor = action.actingMinion().orElse(null);
                 net.vekn.vtes.views.View card = action.optionalId(Attributes.SOURCE_CARD)
@@ -156,7 +156,7 @@ final class LibraryActionHelpers {
                 }
         }
 
-        static GameActionDefinitionBuilder makeTheMisereAction() {
+        public static GameActionDefinitionBuilder makeTheMisereAction() {
                 ActionDefinition.Builder def = ActionDefinition.builder()
                                 .directed(true)
                                 .enterCombat()
@@ -187,7 +187,7 @@ final class LibraryActionHelpers {
                                 });
                 return GameActionDefinitionBuilder.create()
                                 .action(def)
-                                .argument(net.vekn.vtes.effects.OptionChoiceArgument.multiDiscipline("cel", "obf", "pot"))
+                                .argument(net.vekn.vtes.effects.arguments.OptionChoiceArgument.multiDiscipline("cel", "obf", "pot"))
                                 .assignable(allOf(vampireWithAny("cel", "obf", "pot"), hasSect(Sect.ANARCH)))
                                 .usable(allOf(
                                                 isReadyAndUnlocked(),
@@ -204,7 +204,7 @@ final class LibraryActionHelpers {
                                                 .withDescription("Choose a locked ready minion controlled by another Methuselah"));
         }
 
-        static List<UUID> controlledNonCamarillaVampireIds(net.vekn.vtes.Game game, UUID controllerId) {
+        public static List<UUID> controlledNonCamarillaVampireIds(net.vekn.vtes.Game game, UUID controllerId) {
                 if (game == null || controllerId == null) {
                         return List.of();
                 }
@@ -218,14 +218,14 @@ final class LibraryActionHelpers {
                                 .toList();
         }
 
-        static boolean hasAttachedCardId(net.vekn.vtes.views.View subject, String cardId) {
+        public static boolean hasAttachedCardId(net.vekn.vtes.views.View subject, String cardId) {
                 return subject != null && subject.attachedViews().stream()
                                 .anyMatch(v -> v.isInPlay()
                                                 && !v.isContested()
                                                 && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
         }
 
-        static void add(Map<String, Card> cards, CardBuilder builder) {
+        public static void add(Map<String, Card> cards, CardBuilder builder) {
                 Card card = builder.build();
                 cards.put(card.id(), card);
         }

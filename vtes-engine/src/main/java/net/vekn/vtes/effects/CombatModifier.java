@@ -1,5 +1,9 @@
 package net.vekn.vtes.effects;
 
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
+import net.vekn.vtes.effects.combat.WeaponDefinition;
+
 import java.util.List;
 import java.util.UUID;
 

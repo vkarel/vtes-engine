@@ -19,19 +19,19 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.client.ClientCombatLogEntry;
 import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.CombatCarryoverSpec;
-import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.DamagePreventionSpec;
-import net.vekn.vtes.effects.DeclaredStrike;
-import net.vekn.vtes.effects.ManeuverGrant;
-import net.vekn.vtes.effects.PendingRegionChange;
-import net.vekn.vtes.effects.PressGrant;
-import net.vekn.vtes.effects.StrikeCandidate;
-import net.vekn.vtes.effects.StrikeDefinition;
-import net.vekn.vtes.effects.StrikeRestrictionPredicate;
-import net.vekn.vtes.effects.WeaponDefinition;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.DamagePreventionSpec;
+import net.vekn.vtes.effects.combat.DeclaredStrike;
+import net.vekn.vtes.effects.combat.ManeuverGrant;
+import net.vekn.vtes.effects.combat.PendingRegionChange;
+import net.vekn.vtes.effects.combat.PressGrant;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
+import net.vekn.vtes.effects.combat.StrikeRestrictionPredicate;
+import net.vekn.vtes.effects.combat.WeaponDefinition;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
@@ -2041,7 +2041,7 @@ public class CombatView extends View {
 
         consumeGrant(grant.usage(), token, sourceView);
         if (grant.bloodCost() > 0) {
-            net.vekn.vtes.effects.StandardGameActions.payBlood(minion, grant.bloodCost());
+            net.vekn.vtes.effects.standard.StandardGameActions.payBlood(minion, grant.bloodCost());
         }
         setRange(targetRange);
         set(Attributes.LAST_MANEUVER_MINION, minionId);
@@ -2134,7 +2134,7 @@ public class CombatView extends View {
 
         consumeGrant(grant.usage(), token, sourceView);
         if (grant.bloodCost() > 0) {
-            net.vekn.vtes.effects.StandardGameActions.payBlood(minion, grant.bloodCost());
+            net.vekn.vtes.effects.standard.StandardGameActions.payBlood(minion, grant.bloodCost());
         }
         setPressContinues(targetContinues);
         if (direction == PressDirection.CONTINUE
@@ -2142,7 +2142,7 @@ public class CombatView extends View {
             View opponent = game().getView(opposingMinionId(minionId));
             int burnOnContinue = opponent.optionalInteger(Attributes.BURN_BLOOD_ON_OPPONENT_CONTINUE_PRESS, 0);
             if (burnOnContinue > 0) {
-                net.vekn.vtes.effects.StandardGameActions.payBlood(minion, burnOnContinue);
+                net.vekn.vtes.effects.standard.StandardGameActions.payBlood(minion, burnOnContinue);
             }
         }
         set(Attributes.LAST_PRESS_MINION, minionId);
@@ -2972,12 +2972,12 @@ public class CombatView extends View {
             }
             if (acting.kind() == StrikeKind.COMBAT_ENDS) {
                 resolveSingleStrike(actingMinionId(), acting, defending);
-                net.vekn.vtes.effects.StandardGameActions.applyStrikeArchetypes(
+                net.vekn.vtes.effects.standard.StandardGameActions.applyStrikeArchetypes(
                         game(), defendingMinion(), actingMinion(), StrikeKind.COMBAT_ENDS);
             }
             if (defending.kind() == StrikeKind.COMBAT_ENDS) {
                 resolveSingleStrike(defendingMinionId(), defending, acting);
-                net.vekn.vtes.effects.StandardGameActions.applyStrikeArchetypes(
+                net.vekn.vtes.effects.standard.StandardGameActions.applyStrikeArchetypes(
                         game(), actingMinion(), defendingMinion(), StrikeKind.COMBAT_ENDS);
             }
             cleanupStrikePassState();
@@ -2986,11 +2986,11 @@ public class CombatView extends View {
         }
 
         if (acting.kind() == StrikeKind.DODGE) {
-            net.vekn.vtes.effects.StandardGameActions.applyStrikeArchetypes(
+            net.vekn.vtes.effects.standard.StandardGameActions.applyStrikeArchetypes(
                     game(), defendingMinion(), actingMinion(), StrikeKind.DODGE);
         }
         if (defending.kind() == StrikeKind.DODGE) {
-            net.vekn.vtes.effects.StandardGameActions.applyStrikeArchetypes(
+            net.vekn.vtes.effects.standard.StandardGameActions.applyStrikeArchetypes(
                     game(), actingMinion(), defendingMinion(), StrikeKind.DODGE);
         }
 
@@ -3500,7 +3500,7 @@ public class CombatView extends View {
                 "Prevention amount exceeds grant capacity of " + spec.amount());
 
         if (spec.bloodCost() > 0) {
-            net.vekn.vtes.effects.StandardGameActions.payBlood(preventingMinion, spec.bloodCost());
+            net.vekn.vtes.effects.standard.StandardGameActions.payBlood(preventingMinion, spec.bloodCost());
         }
         int applied = Math.min(amount, packet.remaining());
         updateDamagePacket(packet.withAdditionalPrevention(applied));
@@ -4122,7 +4122,7 @@ public class CombatView extends View {
                             int remaining = life - 1;
                             target.set(Attributes.LIFE, remaining);
                             if (remaining <= 0) {
-                                net.vekn.vtes.effects.StandardGameActions.burnPermanentToAshHeap(game(), target);
+                                net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(game(), target);
                             }
                         }
                     }
@@ -4135,7 +4135,7 @@ public class CombatView extends View {
                 for (View attached : List.copyOf(combatant.attachedViews())) {
                     if (attached.isInPlay()
                             && "101235".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
-                        net.vekn.vtes.effects.StandardGameActions.burnPermanentToAshHeap(game(), attached);
+                        net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(game(), attached);
                     }
                 }
             }

@@ -286,8 +286,8 @@ class StandardDeckValidatorTest {
         net.vekn.vtes.cards.Card reqOnlyAction = net.vekn.vtes.cards.CardBuilder.create("999901")
                 .name("Requirement Only Action")
                 .type("Action")
-                .gameAction(net.vekn.vtes.effects.GameActionDefinitionBuilder.create()
-                        .action(net.vekn.vtes.effects.ActionDefinition.builder()
+                .gameAction(net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.create()
+                        .action(net.vekn.vtes.effects.definitions.ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)))
                 .build();
@@ -296,7 +296,7 @@ class StandardDeckValidatorTest {
         net.vekn.vtes.cards.Card barePolitical = net.vekn.vtes.cards.CardBuilder.create("999902")
                 .name("Bare Political Stub")
                 .type("Political Action")
-                .gameAction(net.vekn.vtes.effects.GameActionDefinitionBuilder.create()
+                .gameAction(net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.create()
                         .political())
                 .build();
         assertThat(barePolitical.isImplemented()).isFalse();

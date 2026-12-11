@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 52 Wave 18 Action Modifiers (30) and Reactions (22)
- * implemented in {@link net.vekn.vtes.effects.ModifierReactionWave18Factories}.
+ * implemented in {@code net.vekn.vtes.cards.library.modifier}.
  */
 class ModifierReactionWave18Test {
 
@@ -709,7 +709,7 @@ class ModifierReactionWave18Test {
         CardView react48 = t48.spawnVampire(t48.bob(), VAMP_MYT, 5);
         CardView mi = t48.spawnHandCard(t48.bob(), "101227");
         t48.enterMinionPhase(t48.alice());
-        t48.playAction(t48.alice(), net.vekn.vtes.effects.StandardGameActions.HUNT, va48, va48);
+        t48.playAction(t48.alice(), net.vekn.vtes.effects.standard.StandardGameActions.HUNT, va48, va48);
         t48.passActionImpulse(t48.alice());
         t48.playCardAction(t48.bob(), mi, 0, react48);
         t48.game().handleAllEvents();

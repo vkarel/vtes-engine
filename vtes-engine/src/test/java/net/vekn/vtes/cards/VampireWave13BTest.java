@@ -1,12 +1,14 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsC;
+import net.vekn.vtes.cards.crypt.CryptCardsEtoF;
+
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.StrikeCandidate;
-import net.vekn.vtes.effects.VampireWave13BFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -155,7 +157,7 @@ class VampireWave13BTest {
 
         // Cybele (200305): 1-blood +2 bleed D action
         int cybBlood = cybele.blood();
-        t.playAction(alice, VampireWave13BFactories.CYBELE_BLEED_ACTION, cybele, cybele);
+        t.playAction(alice, CryptCardsC.CYBELE_BLEED_ACTION, cybele, cybele);
         assertThat(t.currentAction().bleedAmount()).isEqualTo(3); // base 1 + 2 = 3
         t.resolveCurrentActionUnblocked();
         assertThat(cybele.blood()).isEqualTo(cybBlood - 1);
@@ -212,7 +214,7 @@ class VampireWave13BTest {
 
         // Eurayle Gelasia Mylonas (200443): unlock a minion (+2 stealth if yours)
         doyle.set(Attributes.LOCKED, true);
-        t.playAction(alice, VampireWave13BFactories.EURAYLE_UNLOCK_ACTION, eurayle, eurayle,
+        t.playAction(alice, CryptCardsEtoF.EURAYLE_UNLOCK_ACTION, eurayle, eurayle,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, doyle));
         assertThat(t.currentAction().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();

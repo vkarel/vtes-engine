@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;

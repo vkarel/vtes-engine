@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
-import net.vekn.vtes.effects.ActionDefinition;
-import net.vekn.vtes.effects.ActionEffectDefinition;
-import net.vekn.vtes.effects.CombatEffectDefinition;
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.ReferendumDefinition;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.triggers.TriggerDefinition;
 
 /**

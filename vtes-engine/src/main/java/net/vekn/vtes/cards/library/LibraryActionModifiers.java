@@ -10,7 +10,7 @@ import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -27,7 +27,7 @@ import net.vekn.vtes.views.View;
  * Reusable {@link ActionModifier} and {@code BLOCK_ATTEMPTED} trigger factories attached directly
  * to library card definitions.
  */
-final class LibraryActionModifiers {
+public final class LibraryActionModifiers {
 
     private LibraryActionModifiers() {
     }
@@ -36,7 +36,7 @@ final class LibraryActionModifiers {
     // Stealth Modifiers
     // =========================================================================
 
-    static ActionModifier attachedStealthOnActionKind(ActionKind kind, int delta) {
+    public static ActionModifier attachedStealthOnActionKind(ActionKind kind, int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -48,7 +48,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier attachedHuntOrRecruitOrEmployStealth(int delta) {
+    public static ActionModifier attachedHuntOrRecruitOrEmployStealth(int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -59,7 +59,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier globalClanStealth(String clan, int delta) {
+    public static ActionModifier globalClanStealth(String clan, int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -68,7 +68,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier khabarCommunityStealth() {
+    public static ActionModifier khabarCommunityStealth() {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -91,7 +91,7 @@ final class LibraryActionModifiers {
     // Intercept Modifiers
     // =========================================================================
 
-    static ActionModifier communalHavenTempleIntercept() {
+    public static ActionModifier communalHavenTempleIntercept() {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(
@@ -114,7 +114,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier actionCardBlockerSectIntercept(Sect sect, int delta) {
+    public static ActionModifier actionCardBlockerSectIntercept(Sect sect, int delta) {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(
@@ -124,7 +124,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier abbotDirectedIntercept() {
+    public static ActionModifier abbotDirectedIntercept() {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(
@@ -138,7 +138,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier guardianAngelBleedIntercept() {
+    public static ActionModifier guardianAngelBleedIntercept() {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(
@@ -152,7 +152,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier stolenPoliceCruiserModifier() {
+    public static ActionModifier stolenPoliceCruiserModifier() {
         return new ActionModifier() {
             @Override
             public int actorInterceptDelta(
@@ -183,7 +183,7 @@ final class LibraryActionModifiers {
     // Bleed & Hunt Modifiers
     // =========================================================================
 
-    static ActionModifier attachedBleedBonus(int delta, boolean preyOnly) {
+    public static ActionModifier attachedBleedBonus(int delta, boolean preyOnly) {
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -202,7 +202,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier codexBleedAndStealthModifier() {
+    public static ActionModifier codexBleedAndStealthModifier() {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -228,7 +228,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier raisingThePortcullisBleed() {
+    public static ActionModifier raisingThePortcullisBleed() {
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -250,7 +250,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier aranthebesDefensiveBleedPenalty() {
+    public static ActionModifier aranthebesDefensiveBleedPenalty() {
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -266,7 +266,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier newCarthageBleedBonus() {
+    public static ActionModifier newCarthageBleedBonus() {
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -280,7 +280,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier hungryCoyoteHuntBonus() {
+    public static ActionModifier hungryCoyoteHuntBonus() {
         return new ActionModifier() {
             @Override
             public int huntDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -296,7 +296,7 @@ final class LibraryActionModifiers {
     // Blocking Restrictions
     // =========================================================================
 
-    static ActionModifier attachedHostCannotBlock() {
+    public static ActionModifier attachedHostCannotBlock() {
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
@@ -306,7 +306,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier grandBallUnblockable() {
+    public static ActionModifier grandBallUnblockable() {
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
@@ -321,7 +321,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier actionCardAlliesCannotBlockBleed() {
+    public static ActionModifier actionCardAlliesCannotBlockBleed() {
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
@@ -333,7 +333,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ActionModifier libertasAlliesCannotBlockAnarch() {
+    public static ActionModifier libertasAlliesCannotBlockAnarch() {
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
@@ -350,7 +350,7 @@ final class LibraryActionModifiers {
     // BLOCK_ATTEMPTED Triggers
     // =========================================================================
 
-    static TriggerDefinitionBuilder archonBlockAttemptBloodBurnTrigger() {
+    public static TriggerDefinitionBuilder archonBlockAttemptBloodBurnTrigger() {
         return TriggerDefinitionBuilder.create("100084:block_attempt_blood_burn")
                 .name("Archon: Blocking Vampire Burns 1 Blood")
                 .onBlockAttempted()
@@ -370,7 +370,7 @@ final class LibraryActionModifiers {
                         }));
     }
 
-    static TriggerDefinitionBuilder achingBeautyBlockAttemptPoolBurnTrigger() {
+    public static TriggerDefinitionBuilder achingBeautyBlockAttemptPoolBurnTrigger() {
         return TriggerDefinitionBuilder.create("100018:block_attempt_pool_burn")
                 .name("Aching Beauty: Blocking Controller Burns 1 Pool")
                 .onBlockAttempted()
@@ -411,7 +411,7 @@ final class LibraryActionModifiers {
                 .orElse(null);
     }
 
-    static TriggerDefinitionBuilder phantasmagoriaBlockedBurnTrigger() {
+    public static TriggerDefinitionBuilder phantasmagoriaBlockedBurnTrigger() {
         return TriggerDefinitionBuilder.create("102358:blocked_burn")
                 .name("Phantasmagoria [PRE]: Burn 1 Blood/Life When Blocked")
                 .onBlockSucceeded()
@@ -451,7 +451,7 @@ final class LibraryActionModifiers {
                         }));
     }
 
-    static TriggerDefinitionBuilder alamutBleedCountersTrigger() {
+    public static TriggerDefinitionBuilder alamutBleedCountersTrigger() {
         return TriggerDefinitionBuilder.create("100037:bleed_counters")
                 .name("Alamut: Gain Counters on Banu Haqim Bleed")
                 .onBleedResolved()
@@ -480,7 +480,7 @@ final class LibraryActionModifiers {
                 });
     }
 
-    static TriggerDefinitionBuilder anarchFreePressHuntTrigger() {
+    public static TriggerDefinitionBuilder anarchFreePressHuntTrigger() {
         return TriggerDefinitionBuilder.create("100052:anarch_hunt_followup")
                 .name("The Anarch Free Press: Optional Follow-up on Anarch Hunt")
                 .onHuntResolved()
@@ -513,7 +513,7 @@ final class LibraryActionModifiers {
                 });
     }
 
-    static TriggerDefinitionBuilder enhancedCoagulantHuntCleanupTrigger() {
+    public static TriggerDefinitionBuilder enhancedCoagulantHuntCleanupTrigger() {
         return TriggerDefinitionBuilder.create("102238:hunt_cleanup")
                 .name("Enhanced Coagulant: Burn Penalty on Host Hunt")
                 .onHuntResolved()
@@ -541,7 +541,7 @@ final class LibraryActionModifiers {
     // Referendum Modifiers
     // =========================================================================
 
-    static ReferendumModifier newCarthageVoteModifier() {
+    public static ReferendumModifier newCarthageVoteModifier() {
         return new ReferendumModifier() {
             @Override
             public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -561,7 +561,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static ReferendumModifier feeStakeCallerVoteBonus(String... clans) {
+    public static ReferendumModifier feeStakeCallerVoteBonus(String... clans) {
         return new ReferendumModifier() {
             @Override
             public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -579,7 +579,7 @@ final class LibraryActionModifiers {
     // Combat Modifiers
     // =========================================================================
 
-    static CombatModifier heroicMightStrength() {
+    public static CombatModifier heroicMightStrength() {
         return new CombatModifier() {
             @Override
             public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
@@ -593,7 +593,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static CombatModifier ecstaticAgonyStrength() {
+    public static CombatModifier ecstaticAgonyStrength() {
         return new CombatModifier() {
             @Override
             public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
@@ -602,7 +602,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static CombatModifier gangrelRevelStrength() {
+    public static CombatModifier gangrelRevelStrength() {
         return new CombatModifier() {
             @Override
             public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
@@ -614,7 +614,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static CombatModifier brujahDebateStrength() {
+    public static CombatModifier brujahDebateStrength() {
         return new CombatModifier() {
             @Override
             public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
@@ -626,7 +626,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static CombatModifier dogPackNegateCombatEnds() {
+    public static CombatModifier dogPackNegateCombatEnds() {
         return new CombatModifier() {
             @Override
             public boolean negatesOpposingCombatEnds(
@@ -640,7 +640,7 @@ final class LibraryActionModifiers {
     // Global Hand-Size AttributeEffects
     // =========================================================================
 
-    static AttributeEffect visitFromTheCapuchinHandSize() {
+    public static AttributeEffect visitFromTheCapuchinHandSize() {
         return new AttributeEffect() {
             @Override
             public boolean isGlobal() {
@@ -675,7 +675,7 @@ final class LibraryActionModifiers {
         };
     }
 
-    static AttributeEffect raptorOpposingHandSizePenalty() {
+    public static AttributeEffect raptorOpposingHandSizePenalty() {
         return new AttributeEffect() {
             @Override
             public boolean isGlobal() {

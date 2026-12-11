@@ -13,7 +13,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ClientGameUpdate;
 import net.vekn.vtes.client.ClientSecretChoicePrompt;
 import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;

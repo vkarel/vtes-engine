@@ -13,10 +13,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import net.vekn.vtes.cards.Disciplines;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.DeclaredStrike;
-import net.vekn.vtes.effects.PendingRegionChange;
-import net.vekn.vtes.effects.StrikeCandidate;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.DeclaredStrike;
+import net.vekn.vtes.effects.combat.PendingRegionChange;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatEffectDuration;

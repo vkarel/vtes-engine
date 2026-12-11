@@ -1,11 +1,13 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsHtoI;
+import net.vekn.vtes.cards.crypt.CryptCardsJ;
+
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave10HFactories;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
@@ -326,7 +328,7 @@ class VampireWave10HTest {
         // Jara Drory (200677): unlock phase burn 1 blood to swap random card in predator's hand with predator's ash heap
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.alice().id());
         t.game().view().set(Attributes.PHASE, Phase.UNLOCK);
-        jara.set(VampireWave10HFactories.JARA_FORCED_HAND_CARD, bobHandCard.id());
+        jara.set(CryptCardsJ.JARA_FORCED_HAND_CARD, bobHandCard.id());
         int jaraBloodBefore = jara.blood();
         assertThat(isProvidedUsable(t, jara, "200677:unlock_swap_predator", t.alice())).isTrue();
         t.playAction(t.alice(), "200677:unlock_swap_predator", t.alice(), jara,
@@ -368,7 +370,7 @@ class VampireWave10HTest {
         int libBeforeIra = t.alice().library().size();
         int ashBeforeIra = t.alice().ashHeap().size();
         t.playFirstUsableAction(t.alice(), ira, aliceTelepathic);
-        assertThat(ira.optionalBoolean(VampireWave10HFactories.IRA_EXTRA_DRAW_READY, false)).isTrue();
+        assertThat(ira.optionalBoolean(CryptCardsHtoI.IRA_EXTRA_DRAW_READY, false)).isTrue();
         assertThat(isProvidedUsable(t, ira, "200639:aus_extra_draw", t.alice())).isTrue();
 
         t.playAction(t.alice(), "200639:aus_extra_draw", t.alice(), ira);

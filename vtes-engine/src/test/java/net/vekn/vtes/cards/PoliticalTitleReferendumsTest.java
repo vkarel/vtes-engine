@@ -578,7 +578,7 @@ class PoliticalTitleReferendumsTest {
 
         // Yielding contested Baron title burns Fee Stake: Boston and clears both title and city
         t1.enterUnlockPhase(t1.alice());
-        t1.playAction(t1.alice(), net.vekn.vtes.effects.StandardGameActions.YIELD_TITLE_CONTEST, baron, null);
+        t1.playAction(t1.alice(), net.vekn.vtes.effects.standard.StandardGameActions.YIELD_TITLE_CONTEST, baron, null);
         assertThat(feeStakeBoston.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(baron.enumValue(Attributes.TITLE, Title.class, null).value()).isNull();
         assertThat(baron.value(Attributes.CITY, null).value()).isNullOrEmpty();

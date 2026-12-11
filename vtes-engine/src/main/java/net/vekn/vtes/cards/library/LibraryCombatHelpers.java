@@ -11,13 +11,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.CombatEffectDefinition;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.DamagePreventionSpec;
-import net.vekn.vtes.effects.EntityChoiceArgument;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.StrikeDefinition;
-import net.vekn.vtes.effects.WeaponDefinition;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.DamagePreventionSpec;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
+import net.vekn.vtes.effects.combat.WeaponDefinition;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
@@ -41,12 +41,12 @@ import static net.vekn.vtes.cards.CardRequirements.*;
 /**
  * Registry helper for standard Combat library cards.
  */
-final class LibraryCombatHelpers {
+public final class LibraryCombatHelpers {
 
     private LibraryCombatHelpers() {
     }
 
-    static CombatEffectDefinition.Builder rageOfApedemakEffect(int bonus) {
+    public static CombatEffectDefinition.Builder rageOfApedemakEffect(int bonus) {
         return CombatEffectDefinition.builder()
                 .duration(CombatEffectDuration.COMBAT)
                 .usableSteps(CombatStep.BEFORE_RANGE)
@@ -61,7 +61,7 @@ final class LibraryCombatHelpers {
                 }));
     }
 
-    static CombatEffectDefinition.Builder tranquilityShieldEffect(int preventAmount) {
+    public static CombatEffectDefinition.Builder tranquilityShieldEffect(int preventAmount) {
         return CombatEffectDefinition.builder()
                 .duration(CombatEffectDuration.COMBAT)
                 .usableSteps(CombatStep.BEFORE_RANGE)
@@ -80,7 +80,7 @@ final class LibraryCombatHelpers {
                 }));
     }
 
-    static CombatEffectDefinition.Builder wallOfFilthAttachEffect(DisciplineLevel level) {
+    public static CombatEffectDefinition.Builder wallOfFilthAttachEffect(DisciplineLevel level) {
         return CombatEffectDefinition.builder()
                 .duration(CombatEffectDuration.ROUND)
                 .usableSteps(CombatStep.BEFORE_RANGE)
@@ -96,14 +96,14 @@ final class LibraryCombatHelpers {
                         })));
     }
 
-    static java.util.function.BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.View> notPlayedMorbidityThisRound() {
+    public static java.util.function.BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.View> notPlayedMorbidityThisRound() {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
                         .map(combat -> !combat.hasRoundUsedAction("102332:" + subject.id()))
                         .orElse(false);
     }
 
-    static CombatEffectDefinition.Builder morbidityEffect(boolean superior) {
+    public static CombatEffectDefinition.Builder morbidityEffect(boolean superior) {
         String id = superior ? "102332:sup" : "102332:inf";
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.COMBAT)
@@ -144,14 +144,14 @@ final class LibraryCombatHelpers {
                         })));
     }
 
-    static boolean hasPreventableCombatDamageForFortitude(net.vekn.vtes.Game game) {
+    public static boolean hasPreventableCombatDamageForFortitude(net.vekn.vtes.Game game) {
         return game != null && game.view().currentCombat()
                 .map(combat -> combat.pendingDamagePackets().stream()
                         .anyMatch(p -> p.remaining() > 0 && !p.fortitudeUnpreventable()))
                 .orElse(false);
     }
 
-    static void applyMartyrsResilience(
+    public static void applyMartyrsResilience(
             net.vekn.vtes.Game game,
             net.vekn.vtes.views.GameActionView actionView,
             int bonusBurn) {
@@ -162,7 +162,7 @@ final class LibraryCombatHelpers {
                         .ifPresent(p -> combat.applyExternalPrevention(p.packetId(), 1 + bonusBurn)));
     }
 
-    static void applyHiddenStrength(
+    public static void applyHiddenStrength(
             net.vekn.vtes.Game game,
             net.vekn.vtes.views.GameActionView actionView,
             boolean superior) {
@@ -190,14 +190,14 @@ final class LibraryCombatHelpers {
         });
     }
 
-    static boolean hasPreternaturalStrength(net.vekn.vtes.views.View subject) {
+    public static boolean hasPreternaturalStrength(net.vekn.vtes.views.View subject) {
         return subject != null && subject.attachedViews().stream()
                 .anyMatch(v -> v.isInPlay()
                         && !v.isContested()
                         && "101483".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
-    static int cardInt(Card card, String attr) {
+    public static int cardInt(Card card, String attr) {
         String raw = card.get(attr);
         if (raw == null || raw.isBlank()) {
             return 0;
@@ -205,7 +205,7 @@ final class LibraryCombatHelpers {
         return Integer.parseInt(raw.trim());
     }
 
-    static boolean isEligibleContrabandEquipment(
+    public static boolean isEligibleContrabandEquipment(
             net.vekn.vtes.Game game,
             net.vekn.vtes.views.View subject,
             net.vekn.vtes.views.View cardView,
@@ -226,7 +226,7 @@ final class LibraryCombatHelpers {
                 && subject.optionalInteger(Attributes.BLOOD, 0) >= bloodCost + (poolCost > controller.pool() ? poolCost - controller.pool() : 0);
     }
 
-    static boolean hasContrabandEquipment(
+    public static boolean hasContrabandEquipment(
             net.vekn.vtes.Game game,
             net.vekn.vtes.views.View subject,
             boolean superior) {
@@ -238,7 +238,7 @@ final class LibraryCombatHelpers {
                 .anyMatch(card -> isEligibleContrabandEquipment(game, subject, card, superior));
     }
 
-    static EntityChoiceArgument contrabandEquipmentArgument(boolean superior) {
+    public static EntityChoiceArgument contrabandEquipmentArgument(boolean superior) {
         return EntityChoiceArgument.builder(Attributes.EQUIPMENT_CARD)
                 .description("Choose an equipment card from your hand")
                 .entityTypes(EntityType.CARD)
@@ -251,7 +251,7 @@ final class LibraryCombatHelpers {
                 .build();
     }
 
-    static void resolveContraband(
+    public static void resolveContraband(
             net.vekn.vtes.Game game,
             net.vekn.vtes.views.GameActionView actionView,
             boolean superior) {
@@ -283,7 +283,7 @@ final class LibraryCombatHelpers {
         controller.reconcile();
     }
 
-    static void suppressOpposingWeaponDamage(
+    public static void suppressOpposingWeaponDamage(
             net.vekn.vtes.Game game,
             CombatView combat,
             CombatEffectView effect) {
@@ -296,25 +296,25 @@ final class LibraryCombatHelpers {
         });
     }
 
-    static boolean notPlayedPackAlphaThisRound(Game game, View subject) {
+    public static boolean notPlayedPackAlphaThisRound(Game game, View subject) {
         return game != null && subject != null
                 && game.view().currentCombat().isPresent()
                 && !subject.isUsedInCombatRound("101348");
     }
 
-    static void markPackAlphaUsedThisRound(Game game, View subject) {
+    public static void markPackAlphaUsedThisRound(Game game, View subject) {
         if (subject != null) {
             subject.markUsedInCombatRound("101348");
         }
     }
 
-    static boolean isAnimalRetainerCard(View cardView) {
+    public static boolean isAnimalRetainerCard(View cardView) {
         return cardView != null && cardView.optionalCard()
                 .map(c -> "Retainer".equals(c.get(Card.TYPE)) && "Animal".equals(c.get(Card.SUBTYPE)))
                 .orElse(false);
     }
 
-    static List<UUID> eligiblePackAlphaHandRetainers(Game game, View subject) {
+    public static List<UUID> eligiblePackAlphaHandRetainers(Game game, View subject) {
         if (game == null || subject == null) {
             return List.of();
         }
@@ -325,7 +325,7 @@ final class LibraryCombatHelpers {
                 .toList();
     }
 
-    static boolean isEligiblePackAlphaHandRetainer(
+    public static boolean isEligiblePackAlphaHandRetainer(
             Game game, View subject, PlayerView controller, View cardView) {
         if (!isAnimalRetainerCard(cardView)) {
             return false;
@@ -341,7 +341,7 @@ final class LibraryCombatHelpers {
             return false;
         }
         if (game.gameActionDefinitions() != null) {
-            List<net.vekn.vtes.effects.GameActionDefinition> defs = Stream.of(
+            List<net.vekn.vtes.effects.definitions.GameActionDefinition> defs = Stream.of(
                             card.id(), card.id() + "_1", card.id() + "_2")
                     .map(id -> game.gameActionDefinitions().findById(id))
                     .flatMap(Optional::stream)
@@ -354,7 +354,7 @@ final class LibraryCombatHelpers {
         return true;
     }
 
-    static List<UUID> attachedAnimalRetainers(View subject) {
+    public static List<UUID> attachedAnimalRetainers(View subject) {
         if (subject == null) {
             return List.of();
         }
@@ -364,7 +364,7 @@ final class LibraryCombatHelpers {
                 .toList();
     }
 
-    static void resolvePackAlphaInferior(Game game, net.vekn.vtes.views.GameActionView actionView) {
+    public static void resolvePackAlphaInferior(Game game, net.vekn.vtes.views.GameActionView actionView) {
         View subject = actionView.subject().orElse(null);
         UUID targetCardId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
         if (subject == null || targetCardId == null) {
@@ -401,7 +401,7 @@ final class LibraryCombatHelpers {
         controller.reconcile();
     }
 
-    static void resolvePackAlphaSuperior(Game game, net.vekn.vtes.views.GameActionView actionView) {
+    public static void resolvePackAlphaSuperior(Game game, net.vekn.vtes.views.GameActionView actionView) {
         View subject = actionView.subject().orElse(null);
         UUID targetCardId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
         View packAlpha = actionView.provider().orElse(null);
@@ -417,7 +417,7 @@ final class LibraryCombatHelpers {
         game.view().player(subject.controllerId()).reconcile();
     }
 
-    static int lightningReflexesMaxBurn(Game game, View subject, View provider) {
+    public static int lightningReflexesMaxBurn(Game game, View subject, View provider) {
         if (game == null || subject == null) {
             return 0;
         }
@@ -435,7 +435,7 @@ final class LibraryCombatHelpers {
         return Math.max(0, subject.optionalInteger(Attributes.BLOOD, 0) - effectiveBloodCost);
     }
 
-    static CombatEffectDefinition.Builder limitedAdditionalStrikeEffect() {
+    public static CombatEffectDefinition.Builder limitedAdditionalStrikeEffect() {
         return CombatEffectDefinition.builder()
                 .duration(CombatEffectDuration.ROUND)
                 .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
@@ -445,7 +445,7 @@ final class LibraryCombatHelpers {
                         .ifPresent(subject -> combat.addLimitedAdditionalStrike(subject.id())));
     }
 
-    static StrikeDefinition stealBloodStrikeDefinition(String id, int amount) {
+    public static StrikeDefinition stealBloodStrikeDefinition(String id, int amount) {
         return StrikeDefinition.builder(id, StrikeKind.SPECIAL)
                 .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                 .resolver((game, combat, striker, source, declared, opposing) -> {
@@ -471,7 +471,7 @@ final class LibraryCombatHelpers {
                 .build();
     }
 
-    static List<UUID> opposingCombatantEquipment(Game game, View subject) {
+    public static List<UUID> opposingCombatantEquipment(Game game, View subject) {
         if (game == null || subject == null) {
             return List.of();
         }
@@ -487,7 +487,7 @@ final class LibraryCombatHelpers {
                 .orElse(List.of());
     }
 
-    static boolean isOpposingCombatantVampire(Game game, View subject) {
+    public static boolean isOpposingCombatantVampire(Game game, View subject) {
         if (game == null || subject == null) {
             return false;
         }
@@ -498,7 +498,7 @@ final class LibraryCombatHelpers {
                 .orElse(false);
     }
 
-    static CombatEffectDefinition.Builder drawingOutTheBeastEffect(String id, boolean superior) {
+    public static CombatEffectDefinition.Builder drawingOutTheBeastEffect(String id, boolean superior) {
         CombatEffectDefinition.Builder builder = CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.COMBAT)
                 .usableSteps(CombatStep.BEFORE_RANGE)
@@ -525,7 +525,7 @@ final class LibraryCombatHelpers {
         return builder;
     }
 
-    static EntityChoiceArgument optionalMeleeWeaponArgument() {
+    public static EntityChoiceArgument optionalMeleeWeaponArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .description("Choose a melee weapon to strike with (optional)")
                 .entityTypes(EntityType.CARD)
@@ -551,7 +551,7 @@ final class LibraryCombatHelpers {
                 .build();
     }
 
-    static CombatEffectDefinition.Builder handOrMeleeWeaponBonusStrike(
+    public static CombatEffectDefinition.Builder handOrMeleeWeaponBonusStrike(
             String id, int bonusDamage) {
         CombatEffectDefinition.Builder builder = CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
@@ -641,7 +641,7 @@ final class LibraryCombatHelpers {
         return builder;
     }
 
-    static List<UUID> opposingCombatantWeapons(Game game, View subject) {
+    public static List<UUID> opposingCombatantWeapons(Game game, View subject) {
         if (game == null || subject == null) {
             return List.of();
         }
@@ -657,7 +657,7 @@ final class LibraryCombatHelpers {
                 .orElse(List.of());
     }
 
-    static EntityChoiceArgument opposingWeaponArgument() {
+    public static EntityChoiceArgument opposingWeaponArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .description("Choose a weapon on the opposing minion")
                 .entityTypes(EntityType.CARD)
@@ -668,7 +668,7 @@ final class LibraryCombatHelpers {
                 .build();
     }
 
-    static CombatEffectDefinition.Builder stealWeaponStrikeEffect(String id, boolean firstStrike) {
+    public static CombatEffectDefinition.Builder stealWeaponStrikeEffect(String id, boolean firstStrike) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -713,7 +713,7 @@ final class LibraryCombatHelpers {
                         .build());
     }
 
-    static boolean notPlayedImprovisedTacticsThisCombat(Game game, View subject) {
+    public static boolean notPlayedImprovisedTacticsThisCombat(Game game, View subject) {
         if (game == null || subject == null) {
             return false;
         }
@@ -724,7 +724,7 @@ final class LibraryCombatHelpers {
                 .orElse(false);
     }
 
-    static void resolveImprovisedTacticsAusPressStep(
+    public static void resolveImprovisedTacticsAusPressStep(
             Game game, CombatView combat, CombatEffectView effect) {
         effect.subject().ifPresent(subject -> {
             UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
@@ -763,7 +763,7 @@ final class LibraryCombatHelpers {
         });
     }
 
-    static EntityChoiceArgument opposingEquipmentArgument() {
+    public static EntityChoiceArgument opposingEquipmentArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .description("Choose an equipment card on the opposing minion")
                 .entityTypes(EntityType.CARD)
@@ -774,7 +774,7 @@ final class LibraryCombatHelpers {
                 .build();
     }
 
-    static CombatEffectDefinition.Builder destroyEquipmentStrikeEffect(String id, boolean withOneDamage) {
+    public static CombatEffectDefinition.Builder destroyEquipmentStrikeEffect(String id, boolean withOneDamage) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -810,7 +810,7 @@ final class LibraryCombatHelpers {
                         .build());
     }
 
-    static CombatEffectDefinition.Builder breathOfTheDragonEffect(String id, int amount) {
+    public static CombatEffectDefinition.Builder breathOfTheDragonEffect(String id, int amount) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -846,7 +846,7 @@ final class LibraryCombatHelpers {
                         .build());
     }
 
-    static CombatEffectDefinition.Builder dodgeStrikeEffect(String id) {
+    public static CombatEffectDefinition.Builder dodgeStrikeEffect(String id) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -856,7 +856,7 @@ final class LibraryCombatHelpers {
                         .build());
     }
 
-    static void add(Map<String, Card> cards, CardBuilder builder) {
+    public static void add(Map<String, Card> cards, CardBuilder builder) {
         Card card = builder.build();
         cards.put(card.id(), card);
     }

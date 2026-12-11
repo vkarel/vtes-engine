@@ -1,11 +1,14 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsHtoI;
+import net.vekn.vtes.cards.crypt.CryptCardsJ;
+import net.vekn.vtes.cards.crypt.CryptCardsK;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.StandardMinionLifecycleActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.VampireWave11EFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
@@ -104,10 +107,10 @@ class VampireWave11ETest {
 
         // Imogen (200631): +1 stealth D action exchanges prey's hand card with library card in prey's ash heap
         t.enterMinionPhase(t.alice());
-        imogen.set(VampireWave11EFactories.IMOGEN_FORCED_HAND_CARD, bobHandCard.id());
+        imogen.set(CryptCardsHtoI.IMOGEN_FORCED_HAND_CARD, bobHandCard.id());
         t.playAction(t.alice(), "200631:exchange_hand_ash", imogen, imogen,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()),
-                CardTestHarness.Arg.of(VampireWave11EFactories.IMOGEN_ASH_CARD, bobAshCard));
+                CardTestHarness.Arg.of(CryptCardsHtoI.IMOGEN_ASH_CARD, bobAshCard));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(bobHandCard.region()).isEqualTo(Region.ASH_HEAP);
@@ -154,10 +157,10 @@ class VampireWave11ETest {
         t.game().view().set(Attributes.PHASE, Phase.MASTER);
         t.playAction(t.alice(), "200697:circle_move_blood", t.alice(), jerry,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, jerry),
-                CardTestHarness.Arg.of(VampireWave11EFactories.JERRY_RECIPIENT_MINION, barry));
+                CardTestHarness.Arg.of(CryptCardsJ.JERRY_RECIPIENT_MINION, barry));
         t.playAction(t.alice(), "200697:circle_move_blood", t.alice(), jerry,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, jerry),
-                CardTestHarness.Arg.of(VampireWave11EFactories.JERRY_RECIPIENT_MINION, barry));
+                CardTestHarness.Arg.of(CryptCardsJ.JERRY_RECIPIENT_MINION, barry));
         assertThat(jerry.blood()).isEqualTo(3);
         assertThat(barry.blood()).isEqualTo(4);
 
@@ -238,7 +241,7 @@ class VampireWave11ETest {
 
         // Kendrick (200771): master phase -> look at random card in prey's hand; discard if political action
         t.game().view().set(Attributes.PHASE, Phase.MASTER);
-        kendrick.set(VampireWave11EFactories.KENDRICK_FORCED_CARD, bobPolCard.id());
+        kendrick.set(CryptCardsK.KENDRICK_FORCED_CARD, bobPolCard.id());
         t.playAction(t.alice(), "200771:master_peek_discard_pol", t.alice(), kendrick);
         assertThat(bobPolCard.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(bobNonPolCard.region()).isEqualTo(Region.HAND);
@@ -246,7 +249,7 @@ class VampireWave11ETest {
         // Kalinda (200745): +1 stealth, +1 bleed D bleed action costing 2 blood
         t.enterMinionPhase(t.alice());
         int bobPoolBefore = t.bob().pool();
-        t.playAction(t.alice(), VampireWave11EFactories.KALINDA_BLEED_ACTION, kalinda, kalinda,
+        t.playAction(t.alice(), CryptCardsK.KALINDA_BLEED_ACTION, kalinda, kalinda,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         assertThat(t.currentAction().bleedAmount()).isEqualTo(2);
@@ -260,7 +263,7 @@ class VampireWave11ETest {
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(kanimana.blood()).isEqualTo(6);
-        assertThat(kanimana.optionalInteger(VampireWave11EFactories.KANIMANA_RESEARCH_COUNTERS, 0)).isEqualTo(1);
+        assertThat(kanimana.optionalInteger(CryptCardsK.KANIMANA_RESEARCH_COUNTERS, 0)).isEqualTo(1);
         assertThat(t.alice().effectiveHandSize()).isEqualTo(8);
         kanimana.moveTo(Region.TORPOR);
         t.game().reconcile();

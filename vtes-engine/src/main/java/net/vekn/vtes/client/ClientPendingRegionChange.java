@@ -5,7 +5,7 @@ import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import net.vekn.vtes.effects.PendingRegionChange;
+import net.vekn.vtes.effects.combat.PendingRegionChange;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
 

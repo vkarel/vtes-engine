@@ -1,14 +1,16 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsAaToAl;
+import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
+
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.DamagePacket;
+import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.VampireWave13CFactories;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -264,7 +266,7 @@ class VampireWave13CTest {
         assertThat(bobGe1.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(bobGe2.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(bobNonGe.region()).isEqualTo(Region.HAND);
-        assertThat(aliciaB.optionalString(VampireWave13CFactories.ALICIA_REVEALED_HAND)).isPresent();
+        assertThat(aliciaB.optionalString(CryptCardsAaToAl.ALICIA_REVEALED_HAND)).isPresent();
     }
 
     @Test
@@ -303,7 +305,7 @@ class VampireWave13CTest {
         t.enterMinionPhase(alice);
         int andrewBloodBefore = andrew.blood();
         t.playFirstUsableAction(alice, andrew, rutor);
-        assertThat(andrew.optionalString(VampireWave13CFactories.ANDREW_LAST_REVEALED_CARD))
+        assertThat(andrew.optionalString(CryptCardsAmToAz.ANDREW_LAST_REVEALED_CARD))
                 .contains(CARD_THEFT_OF_VITAE);
         assertThat(andrew.blood()).isEqualTo(andrewBloodBefore - 1);
         assertThat(rutor.region()).isEqualTo(Region.ASH_HEAP);

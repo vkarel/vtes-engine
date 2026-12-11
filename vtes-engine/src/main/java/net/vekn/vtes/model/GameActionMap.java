@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 
 /**
  * Tracks {@link GameActionDefinition} instances assigned to a {@link net.vekn.vtes.views.View},

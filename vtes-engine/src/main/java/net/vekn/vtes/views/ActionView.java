@@ -16,14 +16,14 @@ import java.util.UUID;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.effects.ActionDefinition;
-import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.BlockRestrictionPredicate;
-import net.vekn.vtes.effects.GameActionArgument;
-import net.vekn.vtes.effects.ReferendumDefinition;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.definitions.BlockRestrictionPredicate;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
@@ -206,11 +206,11 @@ public class ActionView extends View {
             game.view().set(Attributes.NON_MANDATORY_ACTION_PERFORMED_THIS_TURN, true);
         }
         if (sourceCard != null) {
-            net.vekn.vtes.effects.StandardGameActions.recordActionDisciplines(actionView, sourceCard);
+            net.vekn.vtes.effects.standard.StandardGameActions.recordActionDisciplines(actionView, sourceCard);
         }
         if (actionDef.actionKind() == ActionKind.DIABLERIE) {
             actionView.targetMinionId()
-                    .ifPresent(targetId -> net.vekn.vtes.effects.StandardGameActions
+                    .ifPresent(targetId -> net.vekn.vtes.effects.standard.StandardGameActions
                             .recordDiablerieTargetThisTurn(actingMinion, targetId));
         }
         findPlayerView(game, actingPlayerId).ifPresent(player -> {
@@ -1118,7 +1118,7 @@ public class ActionView extends View {
                 && actingMinion().map(actor -> CardRequirements.isVampire().test(game(), actor)).orElse(false)) {
             return true;
         }
-        if (actingMinion().map(actor -> net.vekn.vtes.effects.ReactionWave25Factories.oathCountersFrom(
+        if (actingMinion().map(actor -> net.vekn.vtes.cards.library.LibraryCardSupport.oathCountersFrom(
                 candidateMinion, actor.id()) >= 2).orElse(false)) {
             return true;
         }
@@ -1697,7 +1697,7 @@ public class ActionView extends View {
                 findPlayerView(game(), blockingPlayerId)
                         .filter(bp -> !bp.isOusted())
                         .ifPresent(bp -> {
-                            net.vekn.vtes.effects.StandardGameActions.payPool(game(), bp, 1);
+                            net.vekn.vtes.effects.standard.StandardGameActions.payPool(game(), bp, 1);
                             game().view().recordActionStatusLog(
                                     blockingPlayerId,
                                     actor.id(),
@@ -1892,7 +1892,7 @@ public class ActionView extends View {
         if (effectView.effectKind() == GameActionType.MODIFIER) {
             effectView.optionalId(Attributes.SOURCE_CARD)
                     .flatMap(id -> findView(game(), id))
-                    .ifPresent(card -> net.vekn.vtes.effects.StandardGameActions
+                    .ifPresent(card -> net.vekn.vtes.effects.standard.StandardGameActions
                             .recordActionDisciplines(this, card));
         } else if (effectView.effectKind() == GameActionType.REACTION
                 && effectView.optionalId(Attributes.SOURCE_CARD).isPresent()) {
@@ -2238,7 +2238,7 @@ public class ActionView extends View {
                 && actionKind() == ActionKind.POLITICAL
                 && state() != ActionState.REFERENDUM) {
             if (!optionalBoolean(Attributes.YAWP_COURT_CHECKED, false)
-                    && net.vekn.vtes.effects.StandardGameActions.openYawpCourtIfApplicable(game(), this)) {
+                    && net.vekn.vtes.effects.standard.StandardGameActions.openYawpCourtIfApplicable(game(), this)) {
                 return;
             }
             startReferendum();

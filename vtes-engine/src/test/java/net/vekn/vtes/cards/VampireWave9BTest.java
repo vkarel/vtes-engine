@@ -1,9 +1,10 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsD;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.VampireWave9BFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.PressDirection;
@@ -142,7 +143,7 @@ class VampireWave9BTest {
         t.playAction(t.alice(), "200381:graft_ally", morrow, morrow,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobAlly));
         t.resolveCurrentActionUnblocked();
-        assertThat(bobAlly.optionalInteger(VampireWave9BFactories.GRAFT_COUNTERS, 0)).isEqualTo(1);
+        assertThat(bobAlly.optionalInteger(CryptCardsD.GRAFT_COUNTERS, 0)).isEqualTo(1);
 
         // Drozodny: moves political action card from ash heap to hand as +1 stealth action
         t.playAction(t.alice(), "200389:retrieve_political", drozodny, drozodny,

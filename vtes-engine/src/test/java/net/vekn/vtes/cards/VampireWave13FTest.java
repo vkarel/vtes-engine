@@ -1,5 +1,12 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardHelpers;
+import net.vekn.vtes.cards.crypt.CryptCardsNtoO;
+import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
+import net.vekn.vtes.cards.crypt.CryptCardsS;
+import net.vekn.vtes.cards.crypt.CryptCardsUtoV;
+import net.vekn.vtes.cards.crypt.CryptCardsWtoZ;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -8,8 +15,7 @@ import org.junit.jupiter.api.Test;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.StrikeDefinition;
-import net.vekn.vtes.effects.VampireWave13FFactories;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.DisciplineLevel;
@@ -69,7 +75,7 @@ class VampireWave13FTest {
         CostModifier.CostContext nergalCtx = new CostModifier.CostContext(
                 t.game(), t.env().cards().byId(CARD_RUTORS_HAND), rutor,
                 GameActionType.ACTION, nergal, alice, null, 2, 0, 0, 0);
-        assertThat(VampireWave13FFactories.nergalAlternateCostSource().availableBloodContribution(nergalCtx, 0))
+        assertThat(CryptCardsNtoO.nergalAlternateCostSource().availableBloodContribution(nergalCtx, 0))
                 .isEqualTo(1);
         Entity nergalPay = Entity.builder()
                 .id(UUID.randomUUID())
@@ -93,7 +99,7 @@ class VampireWave13FTest {
         assertThat(nergal.blood()).isEqualTo(9);
         assertThat(t.game().hasView(nergalPay.id())).isFalse();
         assertThat(isProvidedUsable(t, nergal, "201048:reduce_blood_cost", alice)).isFalse();
-        assertThat(VampireWave13FFactories.nergalAlternateCostSource().availableBloodContribution(nergalCtx, 0))
+        assertThat(CryptCardsNtoO.nergalAlternateCostSource().availableBloodContribution(nergalCtx, 0))
                 .isZero();
         t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
 
@@ -132,7 +138,7 @@ class VampireWave13FTest {
         assertThat(isProvidedUsable(t, porphyrion, "201129:search_treaty", alice)).isTrue();
         t.playAction(alice, "201129:search_treaty", alice, porphyrion);
         assertThat(treaty.region()).isEqualTo(Region.HAND);
-        assertThat(porphyrion.optionalString(VampireWave13FFactories.PORPHYRION_REVEALED_CARD))
+        assertThat(porphyrion.optionalString(CryptCardsPtoQ.PORPHYRION_REVEALED_CARD))
                 .contains(treaty.id().toString());
         assertThat(isProvidedUsable(t, porphyrion, "201129:search_treaty", alice)).isFalse();
 
@@ -159,7 +165,7 @@ class VampireWave13FTest {
                 Arg.of(Attributes.TARGET_CARD, aliceAction));
         assertThat(sergei.blood()).isEqualTo(sergeiBefore - 1);
         assertThat(aliceAction.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(sergei.optionalString(VampireWave13FFactories.SERGEI_REVEALED_HAND)).isPresent();
+        assertThat(sergei.optionalString(CryptCardsS.SERGEI_REVEALED_HAND)).isPresent();
         t.game().view().clearCurrentAction();
         t.game().removeEntity(bleedForSergei.id());
 
@@ -239,21 +245,21 @@ class VampireWave13FTest {
         CardView vidal = t.spawnVampire(alice, "201446", 8);
         assertThat(CardRequirements.meetsClanRequirement("Ventrue").test(t.game(), vidal)).isFalse();
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
-                Arg.of(VampireWave13FFactories.VIDAL_CLAIM_OPTION, "clan:Ventrue"));
+                Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "clan:Ventrue"));
         assertThat(CardRequirements.meetsClanRequirement("Ventrue").test(t.game(), vidal)).isTrue();
         // Claiming a title also satisfies its underlying sect and isTitled
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
-                Arg.of(VampireWave13FFactories.VIDAL_CLAIM_OPTION, "title:ARCHBISHOP"));
+                Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "title:ARCHBISHOP"));
         assertThat(CardRequirements.isTitled().test(t.game(), vidal)).isTrue();
         assertThat(CardRequirements.hasAnyTitle(Title.ARCHBISHOP).test(t.game(), vidal)).isTrue();
         assertThat(CardRequirements.hasSect(Sect.SABBAT).test(t.game(), vidal)).isTrue();
         // Claiming a non-infernal trait works; re-claiming an already-used requirement does NOT re-activate it
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
-                Arg.of(VampireWave13FFactories.VIDAL_CLAIM_OPTION, "trait:blackHand"));
+                Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "trait:blackHand"));
         assertThat(CardRequirements.isBlackHand().test(t.game(), vidal)).isTrue();
-        vidal.set(VampireWave13FFactories.VIDAL_ACTIVE_REQUIREMENT, (String) null);
+        vidal.set(CryptCardHelpers.VIDAL_ACTIVE_REQUIREMENT, (String) null);
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
-                Arg.of(VampireWave13FFactories.VIDAL_CLAIM_OPTION, "trait:blackHand"));
+                Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "trait:blackHand"));
         assertThat(CardRequirements.isBlackHand().test(t.game(), vidal)).isFalse();
 
         // 13. Xipe Totec (201482): +1 stealth D action costing 1 blood to steal an ally or retainer
@@ -286,7 +292,7 @@ class VampireWave13FTest {
         CostModifier.CostContext locCtx = new CostModifier.CostContext(
                 t.game(), t.env().cards().byId(CARD_ARCANE_LIBRARY), arcaneLib,
                 GameActionType.MASTER, null, alice, null, 0, 2, 0, 0);
-        assertThat(VampireWave13FFactories.zeliosAlternateCostSource().availablePoolContribution(locCtx, 0))
+        assertThat(CryptCardsWtoZ.zeliosAlternateCostSource().availablePoolContribution(locCtx, 0))
                 .isEqualTo(8);
         Entity zeliosPay = Entity.builder()
                 .id(UUID.randomUUID())

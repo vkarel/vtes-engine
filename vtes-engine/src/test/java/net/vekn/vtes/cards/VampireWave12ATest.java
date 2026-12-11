@@ -1,10 +1,11 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsL;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.VampireWave12AFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.GameActionType;
@@ -96,8 +97,8 @@ class VampireWave12ATest {
 
         t.playAction(t.alice(), "200819:move_uncontrolled_blood", lazar, lazar,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()),
-                CardTestHarness.Arg.of(VampireWave12AFactories.LAZAR_SOURCE_UNCONTROLLED, bobUnctrl),
-                CardTestHarness.Arg.of(VampireWave12AFactories.LAZAR_DEST_UNCONTROLLED, aliceUnctrl));
+                CardTestHarness.Arg.of(CryptCardsL.LAZAR_SOURCE_UNCONTROLLED, bobUnctrl),
+                CardTestHarness.Arg.of(CryptCardsL.LAZAR_DEST_UNCONTROLLED, aliceUnctrl));
         t.resolveCurrentActionUnblocked();
         assertThat(bobUnctrl.blood()).isEqualTo(1);
         assertThat(aliceUnctrl.blood()).isEqualTo(4);

@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import java.util.List;
 import java.util.UUID;
 
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.Region;
@@ -207,13 +207,13 @@ class AnarchsCryptBatch1Test {
         CardView ivoryBow = t.attachInPlayCard(t.alice(), ruth, IVORY_BOW);
 
         CombatView combat = t.startCombatAtStep(ruth, victim, CombatStep.CHOOSE_STRIKES, t.alice());
-        List<net.vekn.vtes.effects.StrikeCandidate> closeCandidates = combat.legalStrikeCandidates(ruth.id());
+        List<net.vekn.vtes.effects.combat.StrikeCandidate> closeCandidates = combat.legalStrikeCandidates(ruth.id());
         assertThat(closeCandidates)
                 .anyMatch(c -> magnum.id().equals(c.weaponCardId()) && c.firstStrike());
 
         // At LONG range, Ivory Bow (non-gun ranged weapon) does NOT gain First Strike
         combat.setRange(net.vekn.vtes.enums.CombatRange.LONG);
-        List<net.vekn.vtes.effects.StrikeCandidate> longCandidates = combat.legalStrikeCandidates(ruth.id());
+        List<net.vekn.vtes.effects.combat.StrikeCandidate> longCandidates = combat.legalStrikeCandidates(ruth.id());
         assertThat(longCandidates)
                 .anyMatch(c -> magnum.id().equals(c.weaponCardId()) && c.firstStrike());
         assertThat(longCandidates)

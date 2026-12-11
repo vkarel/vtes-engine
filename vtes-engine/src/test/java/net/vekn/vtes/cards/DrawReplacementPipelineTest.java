@@ -1,12 +1,13 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsB;
+
 import java.util.List;
 import java.util.UUID;
 
 import net.vekn.vtes.effects.DrawContext;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.StandardMinionLifecycleActions;
-import net.vekn.vtes.effects.VampireWave10IFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.DrawCause;
@@ -268,7 +269,7 @@ class DrawReplacementPipelineTest {
 
         assertThat(aliceLib.region()).isEqualTo(Region.HAND);
         assertThat(bobLib.region()).isEqualTo(Region.LIBRARY);
-        assertThat(blackhorse.optionalId(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN))
+        assertThat(blackhorse.optionalId(CryptCardsB.BLACKHORSE_LAST_DRAWN))
                 .contains(aliceLib.id());
     }
 
@@ -664,7 +665,7 @@ class DrawReplacementPipelineTest {
         assertThat(bobPreyLib.region()).isEqualTo(Region.HAND);
         assertThat(bobPreyLib.controllerId()).isEqualTo(t.alice().id());
         assertThat(aliceLib1.region()).isEqualTo(Region.LIBRARY);
-        assertThat(blackhorse.optionalId(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN)).isEmpty();
+        assertThat(blackhorse.optionalId(CryptCardsB.BLACKHORSE_LAST_DRAWN)).isEmpty();
 
         // Layer 2b (Vladimir AND Learjet) BOTH stack and unlock on top of the Layer 2a Agaitas draw!
         assertThat(vlad.optionalBoolean(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, false)).isTrue();
@@ -676,7 +677,7 @@ class DrawReplacementPipelineTest {
         t.provideArg(t.alice(), Attributes.TARGET_CARD, "");
         // Own-library extra draw arms Layer 3 Blackhorse Tanner and opens discard-down (8 > 7)
         assertThat(aliceLib1.region()).isEqualTo(Region.HAND);
-        assertThat(blackhorse.optionalId(VampireWave10IFactories.BLACKHORSE_LAST_DRAWN)).contains(aliceLib1.id());
+        assertThat(blackhorse.optionalId(CryptCardsB.BLACKHORSE_LAST_DRAWN)).contains(aliceLib1.id());
         assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
                 .isEqualTo(StandardGameActions.FRAGMENT_DISCARD);
         t.provideArg(t.alice(), Attributes.TARGET_CARD, aliceLib1);

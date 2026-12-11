@@ -2,7 +2,7 @@ package net.vekn.vtes.cards;
 
 import java.util.List;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.PressDirection;

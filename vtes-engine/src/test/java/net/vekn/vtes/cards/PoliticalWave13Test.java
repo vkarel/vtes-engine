@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for all 42 Wave 13 Political Action cards implemented in
- * {@link net.vekn.vtes.effects.PoliticalWave13Factories}.
+ * {@code net.vekn.vtes.cards.library.political}.
  */
 class PoliticalWave13Test {
 

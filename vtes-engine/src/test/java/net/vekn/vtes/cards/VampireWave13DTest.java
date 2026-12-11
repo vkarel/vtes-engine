@@ -1,13 +1,14 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsNtoO;
+
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave13DFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
@@ -60,8 +61,8 @@ class VampireWave13DTest {
         t.pushAndHandle(Events.checkGameState());
         assertThat(isProvidedUsable(t, newBlood, "201052:choose_circle", alice)).isTrue();
         t.playAction(alice, "201052:choose_circle", alice, newBlood,
-                Arg.of(VampireWave13DFactories.NEW_BLOOD_CIRCLE, "Chicago"));
-        assertThat(newBlood.optionalString(VampireWave13DFactories.NEW_BLOOD_CIRCLE)).contains("Chicago");
+                Arg.of(CryptCardsNtoO.NEW_BLOOD_CIRCLE, "Chicago"));
+        assertThat(newBlood.optionalString(CryptCardsNtoO.NEW_BLOOD_CIRCLE)).contains("Chicago");
         assertThat(newBlood.optionalString(Card.SUBTYPE)).contains("Chicago");
         assertThat(cryptCard.region()).isEqualTo(Region.UNCONTROLLED);
         assertThat(isProvidedUsable(t, newBlood, "201052:choose_circle", alice)).isFalse();

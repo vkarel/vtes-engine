@@ -1,6 +1,6 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.views.ActionView;

@@ -1,5 +1,13 @@
 package net.vekn.vtes.effects;
 
+import net.vekn.vtes.effects.definitions.ActionContextCondition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinitionsRepository;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+
 import java.util.List;
 import java.util.UUID;
 

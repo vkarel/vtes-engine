@@ -13,8 +13,8 @@ import java.util.function.BooleanSupplier;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier.CostContext;
-import net.vekn.vtes.effects.DamagePacket;
-import net.vekn.vtes.effects.GameActionDefinition;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
@@ -354,7 +354,7 @@ public final class CardRequirements {
         return subject != null
                 && !subject.isContested()
                 && subject.optionalInteger(
-                        net.vekn.vtes.effects.VampireWave12EFactories.TEGYRIUS_ALLEGIANCE_COUNTERS, 0) > 0
+                        net.vekn.vtes.cards.crypt.CryptCardsT.TEGYRIUS_ALLEGIANCE_COUNTERS, 0) > 0
                 && "Banu Haqim".equals(subject.value(Attributes.CLAN).value());
     }
 
@@ -363,7 +363,7 @@ public final class CardRequirements {
             return false;
         }
         int counters = subject.optionalInteger(
-                net.vekn.vtes.effects.VampireWave12EFactories.THERON_DERANGEMENT_COUNTERS, 0);
+                net.vekn.vtes.cards.crypt.CryptCardsT.THERON_DERANGEMENT_COUNTERS, 0);
         if (counters <= 0) {
             return false;
         }
@@ -827,7 +827,7 @@ public final class CardRequirements {
                             && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject)))
                     || ("Malkavian antitribu".equals(clan)
                             && isTheronDerangedMalkavianAnti(subject))
-                    || net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsClan(subject, clan)) {
+                    || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, clan)) {
                 return true;
             }
             String playAs = subject.get(Attributes.PLAY_AS_CLAN);
@@ -929,7 +929,7 @@ public final class CardRequirements {
                     && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
                 return true;
             }
-            if (net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsSect(subject, sect)) {
+            if (net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsSect(subject, sect)) {
                 return true;
             }
             if (sect == Sect.CAMARILLA
@@ -1055,7 +1055,7 @@ public final class CardRequirements {
                 return true;
             }
             if (allowed.stream().anyMatch(t ->
-                    net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsTitle(subject, t))) {
+                    net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsTitle(subject, t))) {
                 return true;
             }
             if (allowed.contains(Title.JUSTICAR)
@@ -1088,7 +1088,7 @@ public final class CardRequirements {
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && ((!subject.isContested()
                         && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS))
-                        || net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsAnyTitle(subject)
+                        || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsAnyTitle(subject)
                         || isMergedKemintiriAdv(subject)
                         || isMergedAlAshradAdv(subject)
                         || isMergedTegyriusAdv(subject)
@@ -1181,7 +1181,7 @@ public final class CardRequirements {
         Objects.requireNonNull(traitAttribute, "traitAttribute is null");
         return (game, subject) -> subject != null
                 && (subject.booleanValue(traitAttribute, false).value()
-                        || net.vekn.vtes.effects.VampireWave13FFactories.vidalMeetsTrait(subject, traitAttribute));
+                        || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsTrait(subject, traitAttribute));
     }
 
     /**
@@ -1566,7 +1566,7 @@ public final class CardRequirements {
      * @param cost printed pool cost of the provider card
      * @return card-aware pool cost requirement predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate canPayCardPool(int cost) {
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate canPayCardPool(int cost) {
         return (game, provider, subject) -> {
             if (subject == null) {
                 return false;
@@ -1602,7 +1602,7 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> canPayConviction(int cost) {
         return (game, subject) -> subject != null
-                && net.vekn.vtes.effects.StandardGameActions.convictionCount(subject) >= cost;
+                && net.vekn.vtes.effects.standard.StandardGameActions.convictionCount(subject) >= cost;
     }
 
     /**
@@ -3191,7 +3191,7 @@ public final class CardRequirements {
      *
      * @return in-play uncontested provider predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerInPlay() {
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerInPlay() {
         return (game, provider, subject) -> provider != null
                 && provider.isInPlay()
                 && !provider.isContested();
@@ -3202,7 +3202,7 @@ public final class CardRequirements {
      *
      * @return unlocked in-play provider predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerUnlocked() {
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerUnlocked() {
         return (game, provider, subject) -> provider != null
                 && provider.isInPlay()
                 && !provider.isContested()
@@ -3215,7 +3215,7 @@ public final class CardRequirements {
      *
      * @return controller-matched in-play provider predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerControlledBySubject() {
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerControlledBySubject() {
         return (game, provider, subject) -> {
             if (provider == null || subject == null || !provider.isInPlay() || provider.isContested()) {
                 return false;
@@ -3232,7 +3232,7 @@ public final class CardRequirements {
      *
      * @return unlocked controller-matched in-play provider predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerUnlockedControlledBySubject() {
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerUnlockedControlledBySubject() {
         return (game, provider, subject) -> providerUnlocked().test(game, provider, subject)
                 && providerControlledBySubject().test(game, provider, subject);
     }
@@ -3243,7 +3243,7 @@ public final class CardRequirements {
      *
      * @return attached-to-subject in-play provider predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerAttachedToSubject() {
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerAttachedToSubject() {
         return (game, provider, subject) -> provider != null
                 && subject != null
                 && provider.isInPlay()
@@ -3257,7 +3257,7 @@ public final class CardRequirements {
      *
      * @return unlocked attached-to-subject in-play provider predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerUnlockedAttachedToSubject() {
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerUnlockedAttachedToSubject() {
         return (game, provider, subject) -> providerUnlocked().test(game, provider, subject)
                 && providerAttachedToSubject().test(game, provider, subject);
     }
@@ -3267,7 +3267,7 @@ public final class CardRequirements {
      *
      * @return once-per-turn provider usage predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedThisTurn() {
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedThisTurn() {
         return (game, provider, subject) -> provider != null && !provider.isUsedThisTurn();
     }
 
@@ -3277,7 +3277,7 @@ public final class CardRequirements {
      * @param key non-blank usage key
      * @return keyed once-per-turn provider usage predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedThisTurn(
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedThisTurn(
             String key) {
         Objects.requireNonNull(key, "key is null");
         return (game, provider, subject) -> provider != null && !provider.isUsedThisTurn(key);
@@ -3289,7 +3289,7 @@ public final class CardRequirements {
      * @param key non-blank usage key
      * @return keyed once-per-round provider usage predicate
      */
-    public static net.vekn.vtes.effects.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedInRound(
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedInRound(
             String key) {
         Objects.requireNonNull(key, "key is null");
         return (game, provider, subject) -> provider != null && !provider.isUsedInRound(key);

@@ -5,10 +5,10 @@ import java.util.UUID;
 
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.ActionDefinition;
-import net.vekn.vtes.effects.ActionEffectDefinition;
-import net.vekn.vtes.effects.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameWindow;
@@ -120,7 +120,7 @@ class ArchetypeMastersTest {
                                     CombatView.createFromAction(g, a, tId, false);
                                 })
                                 .build())
-                        .argument(net.vekn.vtes.effects.EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .argument(net.vekn.vtes.effects.arguments.EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(net.vekn.vtes.enums.EntityType.MINION)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()

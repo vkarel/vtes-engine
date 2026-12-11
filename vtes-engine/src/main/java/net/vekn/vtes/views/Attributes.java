@@ -133,9 +133,9 @@ public interface Attributes {
     String POOL_COST = "poolCost";
 
     // Action & ActionEffect attributes
-    /** Attribute key for the {@link net.vekn.vtes.effects.ActionDefinition} identifier on an ongoing action. */
+    /** Attribute key for the {@link net.vekn.vtes.effects.definitions.ActionDefinition} identifier on an ongoing action. */
     String ACTION_DEFINITION_ID = "actionDefinitionId";
-    /** Attribute key for the {@link net.vekn.vtes.effects.ActionEffectDefinition} identifier on an attached effect. */
+    /** Attribute key for the {@link net.vekn.vtes.effects.definitions.ActionEffectDefinition} identifier on an attached effect. */
     String ACTION_EFFECT_DEFINITION_ID = "actionEffectDefinitionId";
     /** Attribute key for the physical source card entity UUID backing an action or effect. */
     String SOURCE_CARD = "sourceCard";
@@ -181,7 +181,7 @@ public interface Attributes {
     // Vote & Referendum attributes
     /** Attribute key for flat bonus votes granted to or possessed by a minion, player, or attached action effect. */
     String VOTES = "votes";
-    /** Attribute key for the {@link net.vekn.vtes.effects.ReferendumDefinition} identifier on a referendum. */
+    /** Attribute key for the {@link net.vekn.vtes.effects.definitions.ReferendumDefinition} identifier on a referendum. */
     String REFERENDUM_DEFINITION_ID = "referendumDefinitionId";
     /** Attribute key for the Methuselah player UUID who called the referendum. */
     String CALLING_PLAYER = "callingPlayer";

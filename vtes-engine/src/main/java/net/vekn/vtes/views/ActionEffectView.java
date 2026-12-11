@@ -13,9 +13,9 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.GameActionArgument;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Region;

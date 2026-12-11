@@ -1,6 +1,6 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -129,7 +129,7 @@ class ModifierCombatWave25Test {
 
         // Combat where killer burns preyVamp (e.g. aggravated damage at 0 blood)
         CombatView combat = t.startStandaloneCombat(killer, preyVamp);
-        combat.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+        combat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
                 preyVamp.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.AGGRAVATED_DAMAGE));
         t.playAction(t.alice(), "100584:sup_combat", killer, draught);
         assertThat(killer.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
@@ -232,7 +232,7 @@ class ModifierCombatWave25Test {
         // [ABO] in combat after burning prey's minion -> prey burns 2 pool
         int bobPoolBefore = t.bob().pool();
         CombatView combat = t.startStandaloneCombat(actor, preyVamp);
-        combat.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+        combat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
                 preyVamp.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.AGGRAVATED_DAMAGE));
         t.playAction(t.alice(), "101479:sup_combat", actor, ptBurn);
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 2);
@@ -310,7 +310,7 @@ class ModifierCombatWave25Test {
         CardView skin = t.spawnHandCard(t.alice(), "101928");
 
         CombatView combat = t.startStandaloneCombat(vamp, preyVamp);
-        combat.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+        combat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
                 preyVamp.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.AGGRAVATED_DAMAGE));
 
         // Soul Stealing [NEC]: floor(7 / 2) = 3 blood gained

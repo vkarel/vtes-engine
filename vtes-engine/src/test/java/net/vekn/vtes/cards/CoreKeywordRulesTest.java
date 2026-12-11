@@ -1,7 +1,7 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.GameActionDefinition;
-import net.vekn.vtes.effects.StandardGameActions;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -238,7 +238,7 @@ class CoreKeywordRulesTest {
                 t.game(), fighter.id(), wraithAlly.id());
         combat.setStep(net.vekn.vtes.enums.CombatStep.END_OF_ROUND);
         t.game().view().setWindow(net.vekn.vtes.enums.GameWindow.COMBAT_END_OF_ROUND);
-        combat.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+        combat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
                 wraithAlly.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.ZERO_LIFE));
 
         assertThat(t.usableActions(consumeCard, nagaraja).stream().map(GameActionDefinition::id))
@@ -251,7 +251,7 @@ class CoreKeywordRulesTest {
         assertThat(combat.pendingRegionChange(wraithAlly.id()))
                 .isPresent()
                 .get()
-                .extracting(net.vekn.vtes.effects.PendingRegionChange::targetRegion)
+                .extracting(net.vekn.vtes.effects.combat.PendingRegionChange::targetRegion)
                 .isEqualTo(Region.REMOVED);
 
         // 2. Ritual of the Bitter Rose [COMBAT]: ready vampires controlled by actor gain blood on burned opposing vampire
@@ -266,7 +266,7 @@ class CoreKeywordRulesTest {
         c2.setStep(net.vekn.vtes.enums.CombatStep.END_OF_ROUND);
         t2.game().view().setWindow(net.vekn.vtes.enums.GameWindow.COMBAT_END_OF_ROUND);
         c2.setImpulsePlayer(t2.alice().id());
-        c2.recordPendingRegionChange(new net.vekn.vtes.effects.PendingRegionChange(
+        c2.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
                 victim.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.AGGRAVATED_DAMAGE));
 
         assertThat(t2.usableActions(ritualCard, a1).stream().map(GameActionDefinition::id))

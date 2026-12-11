@@ -1,14 +1,19 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardHelpers;
+import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
+import net.vekn.vtes.cards.crypt.CryptCardsS;
+import net.vekn.vtes.cards.crypt.CryptCardsUtoV;
+import net.vekn.vtes.cards.crypt.CryptCardsWtoZ;
+
 import java.util.UUID;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.MinionActionResolvers;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.StrikeDefinition;
+import net.vekn.vtes.effects.standard.MinionActionResolvers;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.VampireWave12CFactories;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Region;
@@ -177,7 +182,7 @@ class VampireWave12CTest {
         // Ur-Shulgi (201413): unlock phase search library for Tajdid to hand
         t.enterUnlockPhase(alice);
         t.playAction(alice, "201413:search_tajdid", alice, urShulgi,
-                CardTestHarness.Arg.of(VampireWave12CFactories.SEARCH_LIBRARY_CARD, tajdid));
+                CardTestHarness.Arg.of(CryptCardHelpers.SEARCH_LIBRARY_CARD, tajdid));
         assertThat(tajdid.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         t.discardDownToHandSize(alice, tajdid);
 
@@ -195,8 +200,8 @@ class VampireWave12CTest {
 
         // Pochtli (201127): +1 stealth action moves up to 2 library cards from ash heap to library
         t.playAction(alice, "201127:ash_to_library", pochtli, pochtli,
-                CardTestHarness.Arg.of(VampireWave12CFactories.POCHTLI_CARD_1, ash1),
-                CardTestHarness.Arg.of(VampireWave12CFactories.POCHTLI_CARD_2, ash2));
+                CardTestHarness.Arg.of(CryptCardsPtoQ.POCHTLI_CARD_1, ash1),
+                CardTestHarness.Arg.of(CryptCardsPtoQ.POCHTLI_CARD_2, ash2));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(ash1.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.LIBRARY);
@@ -230,7 +235,7 @@ class VampireWave12CTest {
 
         // Thomas Steed (201367): +1 stealth action searches library for melee weapon to hand & discards down
         t.playAction(alice, "201367:search_melee_weapon", thomas, thomas,
-                CardTestHarness.Arg.of(VampireWave12CFactories.SEARCH_LIBRARY_CARD, sword));
+                CardTestHarness.Arg.of(CryptCardHelpers.SEARCH_LIBRARY_CARD, sword));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(sword.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
@@ -250,7 +255,7 @@ class VampireWave12CTest {
 
         // Zahir (201500): +1 stealth action searches library for contract card to hand & discards down
         t.playAction(alice, "201500:search_contract", zahir, zahir,
-                CardTestHarness.Arg.of(VampireWave12CFactories.SEARCH_LIBRARY_CARD, contract));
+                CardTestHarness.Arg.of(CryptCardHelpers.SEARCH_LIBRARY_CARD, contract));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(contract.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
@@ -301,7 +306,7 @@ class VampireWave12CTest {
         t.playAction(alice, equipActionId, yusuf, kalisFang);
         t.resolveCurrentActionUnblocked();
         assertThat(yusuf.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(yusuf.optionalBoolean(VampireWave12CFactories.YUSUF_UNLOCK_READY, false)).isTrue();
+        assertThat(yusuf.optionalBoolean(CryptCardsWtoZ.YUSUF_UNLOCK_READY, false)).isTrue();
         t.enterDiscardPhase(alice);
         t.playAction(alice, "201495:discard_unlock", alice, yusuf);
         assertThat(yusuf.optionalBoolean(Attributes.LOCKED, false)).isFalse();
@@ -315,7 +320,7 @@ class VampireWave12CTest {
         String lifeBoonActionId = t.game().cards().byId(CARD_OOT_MASTER)
                 .gameActions(t.game()).findFirst().orElseThrow().id();
         t.playAction(alice, lifeBoonActionId, alice, lifeBoon);
-        assertThat(synesios.optionalBoolean(VampireWave12CFactories.SYNESIOS_OOT_READY, false)).isTrue();
+        assertThat(synesios.optionalBoolean(CryptCardsS.SYNESIOS_OOT_READY, false)).isTrue();
         int alicePoolBeforeSyn = alice.pool();
         t.playAction(alice, "201331:oot_bonus_master_action", alice, synesios);
         assertThat(alice.pool()).isEqualTo(alicePoolBeforeSyn - 1);
@@ -368,7 +373,7 @@ class VampireWave12CTest {
         t.playAction(alice, serActionId, saqqaf, concordance);
         t.resolveCurrentActionUnblocked();
         assertThat(alice.pool()).isEqualTo(alicePoolBeforeSaq + 1);
-        assertThat(saqqaf.optionalBoolean(VampireWave12CFactories.SAQQAF_POOL_USED, false)).isTrue();
+        assertThat(saqqaf.optionalBoolean(CryptCardsS.SAQQAF_POOL_USED, false)).isTrue();
 
         // Sela (201259): after becoming an archbishop, each ready bishop controlled by prey burns 1 blood
         int b1Blood = bobBishop.blood();
@@ -377,7 +382,7 @@ class VampireWave12CTest {
         t.pushAndHandle(Events.checkGameState());
         assertThat(bobBishop.blood()).isEqualTo(b1Blood - 1);
         assertThat(bobBishop2.blood()).isEqualTo(b2Blood - 1);
-        assertThat(sela.optionalBoolean(VampireWave12CFactories.SELA_ARCHBISHOP_FIRED, false)).isTrue();
+        assertThat(sela.optionalBoolean(CryptCardsS.SELA_ARCHBISHOP_FIRED, false)).isTrue();
 
         // Spleen (201311): if blocked by an older vampire, burns 1 blood before block resolution
         int spleenBlood = spleen.blood();
@@ -396,7 +401,7 @@ class VampireWave12CTest {
         CombatView unreCombat = t.startStandaloneCombat(unre, doomedOpponent);
         doomedOpponent.burn();
         t.pushAndHandle(Events.checkGameState());
-        assertThat(unre.optionalInteger(VampireWave12CFactories.UNRE_TRAP_COUNTERS, 0)).isEqualTo(1);
+        assertThat(unre.optionalInteger(CryptCardsUtoV.UNRE_TRAP_COUNTERS, 0)).isEqualTo(1);
         unreCombat.enterEndOfCombat();
         t.finishCombat();
         ActionView dummyAct = t.declareBleed(alice, blackwood); // unused vampire for intercept delta check

@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;

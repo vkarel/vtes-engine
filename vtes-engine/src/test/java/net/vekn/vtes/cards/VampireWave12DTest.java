@@ -1,12 +1,17 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardHelpers;
+import net.vekn.vtes.cards.crypt.CryptCardsL;
+import net.vekn.vtes.cards.crypt.CryptCardsMaToMe;
+import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
+import net.vekn.vtes.cards.crypt.CryptCardsS;
+
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.MinionActionResolvers;
+import net.vekn.vtes.effects.standard.MinionActionResolvers;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave12DFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
@@ -94,7 +99,7 @@ class VampireWave12DTest {
 
         // Lambach (ADV) (200811): +1 stealth search library for Eye of Hazimel & equip free; MERGED unlock after Embrace
         t.playAction(alice, "200811:search_eye_of_hazimel", lambachAdv, lambachAdv,
-                CardTestHarness.Arg.of(VampireWave12DFactories.SEARCH_CARD, eyeLib));
+                CardTestHarness.Arg.of(CryptCardHelpers.SEARCH_CARD, eyeLib));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(eyeLib.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.IN_PLAY);
@@ -134,7 +139,7 @@ class VampireWave12DTest {
         t.playAction(alice, "200899:put_seduction", makarios, makarios,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobRealVentrue));
         t.resolveCurrentActionUnblocked();
-        assertThat(bobRealVentrue.optionalInteger(VampireWave12DFactories.MAKARIOS_SEDUCTION_COUNTERS, 0))
+        assertThat(bobRealVentrue.optionalInteger(CryptCardsMaToMe.MAKARIOS_SEDUCTION_COUNTERS, 0))
                 .isEqualTo(1);
         assertThat(ActionModifier.isBlockingForbidden(t.game(), null, makarios, bobRealVentrue)).isTrue();
 
@@ -147,7 +152,7 @@ class VampireWave12DTest {
 
         // Nefertiti (ADV) (201520): +1 stealth search crypt for Aabbt Kindred; MERGED unlock in minion phase
         t.playAction(alice, "201520:search_aabbt_kindred", nefertitiAdv, nefertitiAdv,
-                CardTestHarness.Arg.of(VampireWave12DFactories.SEARCH_CARD, aabbtCrypt));
+                CardTestHarness.Arg.of(CryptCardHelpers.SEARCH_CARD, aabbtCrypt));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(aabbtCrypt.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.UNCONTROLLED);
@@ -159,7 +164,7 @@ class VampireWave12DTest {
         // Qadir ul-Ghani (201137): +1 stealth 1-blood action changes clan to any other clan
         int qadirBlood = qadir.blood();
         t.playAction(alice, "201137:change_clan", qadir, qadir,
-                CardTestHarness.Arg.of(VampireWave12DFactories.QADIR_NEW_CLAN, "VENTRUE"));
+                CardTestHarness.Arg.of(CryptCardsPtoQ.QADIR_NEW_CLAN, "VENTRUE"));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(qadir.blood()).isEqualTo(qadirBlood - 1);
@@ -190,7 +195,7 @@ class VampireWave12DTest {
         assertThat(ActionModifier.blockerInterceptDelta(t.game(), burnSedAct, bobRealVentrue, aliceVentrue))
                 .isEqualTo(1);
         t.resolveCurrentActionUnblocked();
-        assertThat(bobRealVentrue.optionalInteger(VampireWave12DFactories.MAKARIOS_SEDUCTION_COUNTERS, 0))
+        assertThat(bobRealVentrue.optionalInteger(CryptCardsMaToMe.MAKARIOS_SEDUCTION_COUNTERS, 0))
                 .isZero();
     }
 
@@ -233,7 +238,7 @@ class VampireWave12DTest {
         int sutBlood = sutekh.blood();
         int minBlood = aliceMinistry.blood();
         t.playAction(alice, "201327:unlock_move_blood", alice, sutekh,
-                CardTestHarness.Arg.of(VampireWave12DFactories.SUTEKH_DIRECTION, "from_sutekh"),
+                CardTestHarness.Arg.of(CryptCardsS.SUTEKH_DIRECTION, "from_sutekh"),
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, aliceMinistry));
         assertThat(sutekh.blood()).isEqualTo(sutBlood - 1);
         assertThat(aliceMinistry.blood()).isEqualTo(minBlood + 1);
@@ -268,7 +273,7 @@ class VampireWave12DTest {
         qufur.burn();
         t.pushAndHandle(Events.checkGameState());
         assertThat(qufur.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
-        assertThat(qufur.optionalBoolean(VampireWave12DFactories.QUFUR_RETURN_ELIGIBLE, false)).isTrue();
+        assertThat(qufur.optionalBoolean(CryptCardsPtoQ.QUFUR_RETURN_ELIGIBLE, false)).isTrue();
         t.enterPhase(alice, Phase.INFLUENCE);
         t.playAction(alice, "201143:return_to_uncontrolled", alice, qufur);
         assertThat(qufur.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.UNCONTROLLED);
@@ -276,10 +281,10 @@ class VampireWave12DTest {
 
         // Leandro (200826): Bob's unlock phase prompts burn 1 pool or lose transfers next influence phase
         t.enterUnlockPhase(bob);
-        assertThat(bob.optionalBoolean(VampireWave12DFactories.LEANDRO_CHOICE_PENDING, false)).isTrue();
+        assertThat(bob.optionalBoolean(CryptCardsL.LEANDRO_CHOICE_PENDING, false)).isTrue();
         t.playAction(bob, "200826:unlock_choice", bob, leandro,
-                CardTestHarness.Arg.of(VampireWave12DFactories.LEANDRO_CHOICE, "lose_transfers"));
-        assertThat(bob.optionalBoolean(VampireWave12DFactories.LEANDRO_LOSE_TRANSFERS, false)).isTrue();
+                CardTestHarness.Arg.of(CryptCardsL.LEANDRO_CHOICE, "lose_transfers"));
+        assertThat(bob.optionalBoolean(CryptCardsL.LEANDRO_LOSE_TRANSFERS, false)).isTrue();
         t.enterPhase(bob, Phase.INFLUENCE);
         bob.set(Attributes.TRANSFERS, 4);
         t.pushAndHandle(Events.checkGameState());
@@ -293,7 +298,7 @@ class VampireWave12DTest {
         t.enterMasterPhase(bob, 1);
         CardView bobMaster = bob.hand().getFirst();
         t.playMaster(bob, bobMaster, CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobMinion));
-        assertThat(saschaAdv.optionalInteger(VampireWave12DFactories.SASCHA_ADV_DRAW_COUNT, 0)).isEqualTo(1);
+        assertThat(saschaAdv.optionalInteger(CryptCardsS.SASCHA_ADV_DRAW_COUNT, 0)).isEqualTo(1);
         t.playAction(alice, "201245:draw_after_master", alice, saschaAdv);
         assertThat(aliceLibDraw.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         t.discardDownToHandSize(alice, aliceLibDraw);
@@ -368,7 +373,7 @@ class VampireWave12DTest {
         bobVamp.set(Attributes.LOCKED, true);
         saschaCombat.enterEndOfCombat();
         t.finishCombat();
-        assertThat(sascha.optionalBoolean(VampireWave12DFactories.SASCHA_HAND_SIZE_READY, false)).isTrue();
+        assertThat(sascha.optionalBoolean(CryptCardsS.SASCHA_HAND_SIZE_READY, false)).isTrue();
         int baseHandSize = alice.handSize();
         t.playAction(alice, "201244:torpor_hand_size", alice, sascha);
         assertThat(alice.handSize()).isEqualTo(baseHandSize + 2);

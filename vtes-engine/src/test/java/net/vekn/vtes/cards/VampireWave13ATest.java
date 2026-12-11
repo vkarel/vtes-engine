@@ -1,12 +1,13 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
+
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.MinionActionResolvers;
+import net.vekn.vtes.effects.standard.MinionActionResolvers;
 import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.StandardGameActions;
-import net.vekn.vtes.effects.VampireWave13AFactories;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameActionType;
@@ -140,7 +141,7 @@ class VampireWave13ATest {
                 .gameActions(t.game()).findFirst().orElseThrow().id();
         t.playAction(alice, serActionId, amenophobis, concordance);
         t.resolveCurrentActionUnblocked();
-        assertThat(amenophobis.optionalInteger(VampireWave13AFactories.AMENOPHOBIS_SER_DRAW_COUNT, 0)).isEqualTo(1);
+        assertThat(amenophobis.optionalInteger(CryptCardsAmToAz.AMENOPHOBIS_SER_DRAW_COUNT, 0)).isEqualTo(1);
         t.playAction(alice, "200073:ser_draw", alice, amenophobis);
         assertThat(aliceLibDraw.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         while (t.game().view().currentGameAction().isPresent()) {

@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration and parameterized tests for all 18 Wave 7A Group 1–3 crypt vampires implemented via
- * {@link net.vekn.vtes.effects.VampireAbilityFactories}.
+ * {@code net.vekn.vtes.cards.crypt}.
  */
 class VampireWave7ATest {
 
