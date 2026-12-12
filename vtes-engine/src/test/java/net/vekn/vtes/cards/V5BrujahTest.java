@@ -9,6 +9,7 @@ import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
@@ -42,7 +43,15 @@ class V5BrujahTest {
 
                 CombatView combat = t.bleedAndBlock(t.alice(), brujah, t.bob(), opp);
 
-                // Superior [CEL]: +1 unlimited additional strike in BEFORE_RANGE
+                // Not usable before GAIN_ADDITIONAL_STRIKE
+                assertThatThrownBy(() -> t.chooseAction(t.alice(), "101532_2", brujah, q1))
+                                .isInstanceOf(EngineInvalidArgumentException.class)
+                                .hasMessageContaining("not usable");
+
+                // Superior [CEL]: +1 unlimited additional strike in GAIN_ADDITIONAL_STRIKE
+                combat.setStep(CombatStep.GAIN_ADDITIONAL_STRIKE);
+                combat.set(Attributes.IMPULSE_PLAYER, t.alice().id());
+                t.game().view().setWindow(GameWindow.COMBAT_ADDITIONAL_STRIKES);
                 t.playAction(t.alice(), "101532_2", brujah, q1);
                 assertThat(combat.additionalStrikes(brujah.id())).isEqualTo(1);
                 assertThat(combat.limitedAdditionalStrikeUsed(brujah.id())).isFalse();

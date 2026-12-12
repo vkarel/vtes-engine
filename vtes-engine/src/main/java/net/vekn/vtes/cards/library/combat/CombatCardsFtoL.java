@@ -825,10 +825,7 @@ public final class CombatCardsFtoL {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(
-                                                CombatStep.BEFORE_RANGE,
-                                                CombatStep.BEFORE_STRIKES,
-                                                CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                        .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                         .limitedAdditionalStrike(true))
                                 .assignable(vampireWithSuperior("cel"))
                                 .usable(allOf(
@@ -1347,8 +1344,11 @@ private static Optional<View> findAllyCombatant(Game game) {
 private static CombatEffectDefinition fracturaStrEffect(String defId, boolean superior) {
         CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.COMBAT)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES,
-                        CombatStep.GAIN_ADDITIONAL_STRIKE)
+                .usableSteps(superior
+                        ? new CombatStep[] { CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
+                                CombatStep.GAIN_ADDITIONAL_STRIKE }
+                        : new CombatStep[] { CombatStep.GAIN_ADDITIONAL_STRIKE })
+                .limitedAdditionalStrike(true)
                 .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
                     int x = Math.max(0, eff.optionalInteger(Attributes.AMOUNT, 1));
                     View vamp = game.getView(sid);
@@ -1356,7 +1356,9 @@ private static CombatEffectDefinition fracturaStrEffect(String defId, boolean su
                     if (paid > 0) {
                         StandardGameActions.payBlood(vamp, paid);
                         eff.set(Attributes.COUNTERS, paid);
-                        combat.addLimitedAdditionalStrikes(sid, paid);
+                        if (combat.canGainLimitedAdditionalStrike(sid)) {
+                            combat.addLimitedAdditionalStrikes(sid, paid);
+                        }
                     }
                 }))
                 .onRoundEnd((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
@@ -1865,12 +1867,12 @@ private static CombatEffectDefinition heavensGateObeEffect(String defId, int lif
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":cel")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                        CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                 .additionalStrikes(1)
+                                .limitedAdditionalStrike(false)
                                 .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(s -> {
                                     combat.markCombatUsedAction(s + ":" + id + ":cel");
-                                    if (!combat.isAdditionalStrikesForbidden(s)) {
+                                    if (combat.canGainAdditionalStrike(s)) {
                                         combat.addAdditionalStrikes(s, 1);
                                     }
                                 })))
@@ -2164,6 +2166,9 @@ private static CombatEffectDefinition imposingPhantasmEffect(String defId, Strin
                             ? opp.optionalInteger(Attributes.LIFE, 0)
                             : opp.optionalInteger(Attributes.BLOOD, 0);
                     eff.set(Attributes.AMOUNT, start);
+                    if (superior && combat.canGainLimitedAdditionalStrike(sid)) {
+                        combat.addLimitedAdditionalStrike(sid);
+                    }
                 }))
                 .onCombatEnd((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
                     View opp = game.getView(combat.opposingMinionId(sid));

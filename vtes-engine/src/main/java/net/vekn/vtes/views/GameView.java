@@ -498,6 +498,13 @@ public class GameView extends View {
             usabilityTarget = playerView;
         }
         View resolvedProvider = providerView != null ? providerView : usabilityTarget;
+        if (def.type() == GameActionType.ACTION) {
+            Optional<String> prohibition = net.vekn.vtes.effects.ActionModifier
+                    .actionDefinitionProhibitionReason(game(), usabilityTarget, actionId);
+            if (prohibition.isPresent()) {
+                throw context.invalidArgument(prohibition.get()).build();
+            }
+        }
         context.require(() -> def.isAssignable(game(), usabilityTarget)
                         && def.isUsable(game(), resolvedProvider, usabilityTarget),
                 "GameAction '${actionId}' is not usable");

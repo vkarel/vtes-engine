@@ -3200,7 +3200,7 @@ private static boolean isVampireOrDemon(Game game, View v) {
 private static CombatEffectDefinition.Builder limitedHandAddStrikeEffect(String defId, int bloodCost) {
         return CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES, CombatStep.GAIN_ADDITIONAL_STRIKE)
+                .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                 .limitedAdditionalStrike(true)
                 .onAttach((game, combat, eff) -> eff.subject().ifPresent(s -> {
                     if (bloodCost > 0) {

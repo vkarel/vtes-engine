@@ -3120,12 +3120,7 @@ private static ActionModifier matteusActionInterceptBonus() {
                 .name("Melisande: Gain 1 Optional Limited Additional Strike in Round 1")
                 .combat(CombatEffectDefinition.builder("200972:add_strike_effect")
                         .duration(CombatEffectDuration.ROUND)
-                        .usableSteps(
-                                CombatStep.BEFORE_RANGE,
-                                CombatStep.DETERMINE_RANGE,
-                                CombatStep.BEFORE_STRIKES,
-                                CombatStep.CHOOSE_STRIKES,
-                                CombatStep.GAIN_ADDITIONAL_STRIKE)
+                        .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                         .additionalStrikes(1)
                         .limitedAdditionalStrike(true)
                         .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(s -> {

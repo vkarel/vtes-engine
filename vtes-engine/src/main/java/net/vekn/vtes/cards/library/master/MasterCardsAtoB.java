@@ -384,6 +384,7 @@ public final class MasterCardsAtoB {
                                                         .usable((game, provider, subject) -> provider != null
                                                                         && provider.isInPlay()
                                                                         && !provider.isContested()
+                                                                        && !provider.optionalBoolean(Attributes.LOCKED, false)
                                                                         && subject != null
                                                                         && subject.id().equals(provider.controllerId())
                                                                         && game.view().phase() == Phase.UNLOCK
@@ -462,6 +463,7 @@ public final class MasterCardsAtoB {
                                                                                                                                                 true));
                                                                                         }
                                                                                 }
+                                                                                card.set(Attributes.LOCKED, true);
                                                                                 card.set(Attributes.CONTROLLER, prey.id());
                                                                                 card.revokeProvidedGameActions();
                                                                                 game.reconcile();
@@ -473,6 +475,7 @@ public final class MasterCardsAtoB {
                                                         .usable((game, provider, subject) -> provider != null
                                                                         && provider.isInPlay()
                                                                         && !provider.isContested()
+                                                                        && !provider.optionalBoolean(Attributes.LOCKED, false)
                                                                         && subject != null
                                                                         && subject.id().equals(provider.controllerId())
                                                                         && game.view().phase() == Phase.UNLOCK
@@ -536,6 +539,7 @@ public final class MasterCardsAtoB {
                                                                                                                 .findFirst())
                                                                                                 .ifPresent(eq -> eq.burn(
                                                                                                                 Region.ASH_HEAP));
+                                                                                card.set(Attributes.LOCKED, true);
                                                                                 card.set(Attributes.CONTROLLER, prey.id());
                                                                                 card.revokeProvidedGameActions();
                                                                                 game.reconcile();

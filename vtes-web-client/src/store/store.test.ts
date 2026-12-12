@@ -11,13 +11,19 @@ import {
   selectCardById,
   selectCardImageUrl,
 } from './cardsSlice';
-import { applyGameState, selectEntity } from './gameSlice';
+import {
+  applyGameState,
+  clearPromptSelectedEntityIds,
+  selectEntity,
+  togglePromptEntityTarget,
+} from './gameSlice';
 import { createAppStore } from './index';
 import {
   DEFAULT_AUTO_PASS_ONLY_OPTION,
   DEFAULT_CARD_SCALE,
   DEFAULT_LANGUAGE,
   DEFAULT_LOCKED_ANGLE_DEG,
+  DEFAULT_SHOW_CLIENT_EVENT_LOG,
   DEFAULT_TEXT_SCALE,
   loadPersistedSettings,
   resetSettings,
@@ -25,6 +31,7 @@ import {
   setCardScale,
   setLanguage,
   setLockedAngleDeg,
+  setShowClientEventLog,
   setTextScale,
   SETTINGS_STORAGE_KEY,
 } from './settingsSlice';
@@ -594,23 +601,27 @@ describe('gameSlice & wsMiddleware', () => {
       cardScale: DEFAULT_CARD_SCALE,
       textScale: DEFAULT_TEXT_SCALE,
       autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
+      showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
     });
     expect(DEFAULT_LANGUAGE).toBe('en');
     expect(DEFAULT_LOCKED_ANGLE_DEG).toBe(45);
     expect(DEFAULT_TEXT_SCALE).toBe(1);
     expect(DEFAULT_AUTO_PASS_ONLY_OPTION).toBe(false);
+    expect(DEFAULT_SHOW_CLIENT_EVENT_LOG).toBe(false);
 
     store.dispatch(setLanguage('cs'));
     store.dispatch(setLockedAngleDeg(120));
     store.dispatch(setCardScale(1.4));
     store.dispatch(setTextScale(2));
     store.dispatch(setAutoPassOnlyOption(true));
+    store.dispatch(setShowClientEventLog(true));
     expect(store.getState().settings).toEqual({
       language: 'cs',
       lockedAngleDeg: 90,
       cardScale: 1.4,
       textScale: 1.5,
       autoPassOnlyOption: true,
+      showClientEventLog: true,
     });
     expect(loadPersistedSettings()).toEqual({
       language: 'cs',
@@ -618,11 +629,13 @@ describe('gameSlice & wsMiddleware', () => {
       cardScale: 1.4,
       textScale: 1.5,
       autoPassOnlyOption: true,
+      showClientEventLog: true,
     });
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"language":"cs"');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"lockedAngleDeg":90');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"textScale":1.5');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"autoPassOnlyOption":true');
+    expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"showClientEventLog":true');
 
     store.dispatch(setTextScale(0.2));
     expect(store.getState().settings.textScale).toBe(0.8);
@@ -634,6 +647,7 @@ describe('gameSlice & wsMiddleware', () => {
       cardScale: 1,
       textScale: 1,
       autoPassOnlyOption: false,
+      showClientEventLog: false,
     });
   });
 
@@ -725,5 +739,96 @@ describe('gameSlice & wsMiddleware', () => {
     expect(store.getState().game.action).toBeNull();
     expect(store.getState().game.combat).toBeNull();
     expect(store.getState().game.prompts).toBeNull();
+  });
+
+  it('tracks multi-target prompt selections across picks and resets when the prompt changes or clears', () => {
+    const store = createAppStore();
+    const gameId = 'g-multi';
+    const aliceId = 'p-alice';
+    const v1 = 'vamp-1';
+    const v2 = 'vamp-2';
+    const v3 = 'vamp-3';
+
+    store.dispatch(
+      applyGameState({
+        type: 'GAME_STATE',
+        gameId,
+        playerId: aliceId,
+        sequence: 1,
+        state: {
+          mode: 'ALL',
+          game: { id: gameId, attributes: { round: '1', phase: 'UNLOCK' } },
+          players: [{ id: aliceId, attributes: { name: 'Alice' }, cryptCount: 0, libraryCount: 0, handCount: 0 }],
+          entities: [
+            { id: v1, type: 'MINION', region: 'READY', controllerId: 'p-bob', cardId: '200016' },
+            { id: v2, type: 'MINION', region: 'READY', controllerId: 'p-bob', cardId: '200017' },
+            { id: v3, type: 'MINION', region: 'READY', controllerId: 'p-bob', cardId: '200018' },
+          ],
+          prompts: {
+            argumentPrompt: {
+              gameActionId: 'ga-at',
+              gameActionDefinitionId: '100058:lock_vampires',
+              actionName: 'Anarch Troublemaker',
+              argumentName: 'targetMinion',
+              remainingArgumentNames: ['targetMinion'],
+              spec: {
+                kind: 'ENTITY_CHOICE',
+                entityTypes: ['MINION'],
+                candidateIds: [v1, v2, v3],
+                minSelections: 0,
+                maxSelections: 2,
+              },
+            },
+          },
+        },
+      }),
+    );
+
+    // Pick first target -> remains stored while choosing second target
+    store.dispatch(togglePromptEntityTarget({ entityId: v1, maxSelections: 2 }));
+    expect(store.getState().game.promptSelectedEntityIds).toEqual([v1]);
+
+    // Pick second target -> both stored; third ignored beyond maxSelections
+    store.dispatch(togglePromptEntityTarget({ entityId: v2, maxSelections: 2 }));
+    store.dispatch(togglePromptEntityTarget({ entityId: v3, maxSelections: 2 }));
+    expect(store.getState().game.promptSelectedEntityIds).toEqual([v1, v2]);
+
+    // Toggling first target removes it cleanly
+    store.dispatch(togglePromptEntityTarget({ entityId: v1, maxSelections: 2 }));
+    expect(store.getState().game.promptSelectedEntityIds).toEqual([v2]);
+
+    // Unrelated DIRTY update for the same prompt keeps selection intact
+    store.dispatch(
+      applyGameState({
+        type: 'GAME_STATE',
+        gameId,
+        playerId: aliceId,
+        sequence: 2,
+        state: {
+          mode: 'DIRTY',
+        },
+      }),
+    );
+    expect(store.getState().game.promptSelectedEntityIds).toEqual([v2]);
+
+    // Prompt clearing resets selection automatically
+    store.dispatch(
+      applyGameState({
+        type: 'GAME_STATE',
+        gameId,
+        playerId: aliceId,
+        sequence: 3,
+        state: {
+          mode: 'DIRTY',
+          contextUpdated: true,
+        },
+      }),
+    );
+    expect(store.getState().game.promptSelectedEntityIds).toEqual([]);
+
+    // Explicit clear action works as well
+    store.dispatch(togglePromptEntityTarget({ entityId: v1, maxSelections: 2 }));
+    store.dispatch(clearPromptSelectedEntityIds());
+    expect(store.getState().game.promptSelectedEntityIds).toEqual([]);
   });
 });

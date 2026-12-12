@@ -687,25 +687,25 @@ public final class CombatCardsAtoB {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                                CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                        .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                         .additionalStrikes(1)
+                                        .limitedAdditionalStrike(true)
                                         .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
-                                            combat.addAdditionalStrikes(subject.id(), 1);
+                                            combat.addLimitedAdditionalStrike(subject.id());
                                         })))
                                 .assignable(vampireWith("cel"))
-                                .usable(allOf(canPayBlood(1), canGainAdditionalStrike())))
+                                .usable(allOf(canPayBlood(1), canGainLimitedAdditionalStrike())))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                                CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                        .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                         .additionalStrikes(2)
+                                        .limitedAdditionalStrike(true)
                                         .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
-                                            combat.addAdditionalStrikes(subject.id(), 2);
+                                            combat.addLimitedAdditionalStrikes(subject.id(), 2);
                                         })))
                                 .assignable(vampireWithSuperior("cel"))
-                                .usable(allOf(canPayBlood(1), canGainAdditionalStrike()))));
+                                .usable(allOf(canPayBlood(1), canGainLimitedAdditionalStrike()))));
 
         add(cards, CardBuilder.create("100228")
                         .name("Body Arsenal")

@@ -74,10 +74,6 @@ class TwoPlayerCombatBatchC2Test {
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
 
-        // Alice plays [cel] Diversion -> 1 limited additional strike
-        t.playAction(t.alice(), "100563", aliceActor, aliceDivCel);
-        assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
-
         // Alice plays [tha] Diversion and maneuvers to LONG range
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
                 .passCombatImpulseTo(t.alice())
@@ -92,6 +88,11 @@ class TwoPlayerCombatBatchC2Test {
                 .chooseStrike(t.bob(), StrikeKind.NONE);
         assertThat(aliceActor.blood()).isEqualTo(5);
         assertThat(bobDefender.blood()).isEqualTo(4);
+
+        // In GAIN_ADDITIONAL_STRIKE, Alice plays [cel] Diversion -> 1 limited additional strike
+        assertThat(combat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "100563", aliceActor, aliceDivCel);
+        assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
 
         // Test [for] Diversion prevention (2 damage) in pass 1 at CLOSE range
         combat.setRange(CombatRange.CLOSE);
@@ -319,7 +320,6 @@ class TwoPlayerCombatBatchC2Test {
         CardView windDance = t.spawnHandCard(t.alice(), "102185");
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
-        t.passCombatImpulseTo(t.bob()).playAction(t.bob(), "100227", bobDefender, blur); // +1 additional strike
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
                 .playAction(t.alice(), "102185_2", aliceActor, windDance);
@@ -329,6 +329,10 @@ class TwoPlayerCombatBatchC2Test {
         // Pass 0: Wind Dance auto-declared Alice's dodge; Bob declares first hand strike
         assertThat(combat.actingDeclaredStrike()).isPresent();
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
+
+        // GAIN_ADDITIONAL_STRIKE: Bob plays Blur for 1 limited additional strike
+        assertThat(combat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.passCombatImpulseTo(t.bob()).playAction(t.bob(), "100227", bobDefender, blur);
 
         // Pass 1: Alice's additional strike must be DODGE, dodging Bob's second hand strike too
         t.passCombatStep();

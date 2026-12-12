@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { translateCombatRange, translateCombatStep } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
@@ -15,7 +16,6 @@ import type {
   KrcgCard,
 } from '../types/protocol';
 import { splitLabelDisciplineTokens } from './ActionLogTree';
-import { formatPlayModeBadge } from './cardInteractionUtils';
 import {
   buildCombatantActions,
   buildCombatantEffects,
@@ -24,6 +24,7 @@ import {
   type CombatantEffectEntry,
 } from './combatOverlayUtils';
 import { formatStrikeOptionLabel, resolveCombatSourceName } from './combatPromptUtils';
+import { PlayModeBadge } from './PlayModeBadge';
 
 export interface CombatOverlayProps {
   combat: ClientCombat;
@@ -242,7 +243,6 @@ export function CombatOverlay({
           {effects.length > 0 ? (
             <div className="combat-effect-list">
               {effects.map((eff) => {
-                const modeBadge = formatPlayModeBadge(eff.effectLevel);
                 const thumbUrl = eff.card?.url && !failedIconUrls[eff.card.url] ? eff.card.url : null;
                 const statusLabel =
                   eff.status === 'ongoing'
@@ -276,19 +276,12 @@ export function CombatOverlay({
                     <div className="combat-effect-body">
                       <div className="overlay-card-title-row">
                         <span className="combat-effect-name">{eff.label}</span>
-                        {modeBadge && (
-                          <span
-                            className={`entity-stat-pill${
-                              modeBadge.level === 'superior'
-                                ? ' is-mode-sup'
-                                : modeBadge.level === 'inferior'
-                                  ? ' is-mode-inf'
-                                  : ''
-                            }`}
-                          >
-                            {modeBadge.label}
-                          </span>
-                        )}
+                        <PlayModeBadge
+                          effectLevel={eff.effectLevel}
+                          fallbackCardDisciplines={eff.card?.disciplines}
+                          failedIconUrls={failedIconUrls}
+                          onIconError={markIconFailed}
+                        />
                       </div>
                       <div className="combat-effect-meta">
                         <span>{eff.duration}</span>
@@ -334,15 +327,19 @@ export function CombatOverlay({
     );
   };
 
-  const logEntries = combat.combatLog ?? [];
+  const logEntries = (combat.combatLog ?? []).filter(
+    (entry) => Boolean(entry && (entry.kind || entry.message)),
+  );
 
   return (
     <div className="context-overlay-section">
       <div className="context-overlay-header">
         <div className="context-overlay-title-group">
+          <span className="entity-stat-pill is-action-state">
+            {translateCombatStep(t, combat.step)}
+          </span>
           <strong>{t('contextOverlay.combat.title', { round: combat.round })}</strong>
-          <span className="entity-stat-pill">{combat.step}</span>
-          <span className="entity-stat-pill">{combat.range}</span>
+          <span className="entity-stat-pill">{translateCombatRange(t, combat.range)}</span>
           {impulsePlayerName && (
             <span className="overlay-impulse-pill">
               {t('contextOverlay.impulse', { name: impulsePlayerName })}
@@ -404,24 +401,26 @@ export function CombatOverlay({
                         : entry.actorMinionId
                           ? resolveEntityCard(entry.actorMinionId, entitiesById, cardsById).label
                           : null;
-                  const msgParts = splitLabelDisciplineTokens(entry.message);
+                  const entryKind = entry.kind ?? 'EVENT';
+                  const entryMessage = entry.message ?? '';
+                  const msgParts = splitLabelDisciplineTokens(entryMessage);
                   const usableDiscIcons = msgParts.disciplines.filter(
                     (d) => !failedIconUrls[d.url],
                   );
                   return (
                     <li
-                      key={`${entry.round}-${entry.kind}-${idx}`}
+                      key={`${entry.round ?? 0}-${entryKind}-${idx}`}
                       className={`combat-log-item is-${side}`}
                     >
                       <div className="combat-log-item-header">
-                        <span className={`combat-log-badge kind-${entry.kind.toLowerCase()}`}>
-                          R{entry.round} · {entry.kind}
+                        <span className={`combat-log-badge kind-${entryKind.toLowerCase()}`}>
+                          R{entry.round ?? combat.round} · {entryKind}
                         </span>
                         {actorLabel && <span className="combat-log-actor">{actorLabel}</span>}
                       </div>
                       <div className="combat-log-message-row">
                         <span className="combat-log-message">
-                          {usableDiscIcons.length > 0 ? msgParts.text : entry.message}
+                          {usableDiscIcons.length > 0 ? msgParts.text : entryMessage}
                         </span>
                         {usableDiscIcons.length > 0 && (
                           <span className="action-log-disc-group">

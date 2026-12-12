@@ -3,6 +3,7 @@ import type {
   ArgumentValue,
   ClientArgumentPrompt,
   ClientEntity,
+  ClientGameAction,
   ClientPlayer,
   KrcgCard,
   NumberRangeSpec,
@@ -181,6 +182,17 @@ export function buildProvideArgumentCommand(
 }
 
 /**
+ * Returns a stable key identifying the currently active argument prompt, or {@code null}
+ * when no prompt is active.
+ */
+export function computePromptKey(prompt: ClientArgumentPrompt | null | undefined): string | null {
+  if (!prompt) {
+    return null;
+  }
+  return `${prompt.gameActionId}:${prompt.argumentName}`;
+}
+
+/**
  * Returns whether an active argument prompt accepts a single entity target confirmation
  * for the given {@code entityId}.
  */
@@ -196,6 +208,72 @@ export function canConfirmSingleEntityTarget(
     prompt.spec.maxSelections === 1 &&
     prompt.spec.candidateIds.includes(entityId)
   );
+}
+
+/**
+ * Returns whether an active {@code ENTITY_CHOICE} argument prompt allows targeting {@code entityId}
+ * via the table confirmation menu (supports single-target, optional single-target, and multi-target
+ * prompts such as Anarch Troublemaker).
+ */
+export function canTargetEntityFromPrompt(
+  prompt: ClientArgumentPrompt | null | undefined,
+  entityId: string,
+): boolean {
+  if (!prompt?.spec || prompt.spec.kind !== 'ENTITY_CHOICE') {
+    return false;
+  }
+  return prompt.spec.maxSelections >= 1 && prompt.spec.candidateIds.includes(entityId);
+}
+
+/**
+ * Toggles {@code entityId} in an ordered multi-target selection list while enforcing
+ * {@code maxSelections}.
+ */
+export function togglePromptTargetSelection(
+  currentIds: readonly string[],
+  entityId: string,
+  maxSelections: number,
+): string[] {
+  if (currentIds.includes(entityId)) {
+    return currentIds.filter((id) => id !== entityId);
+  }
+  if (currentIds.length >= maxSelections) {
+    return [...currentIds];
+  }
+  return [...currentIds, entityId];
+}
+
+/**
+ * Extracts already-chosen target entity/player UUIDs from an in-progress {@link ClientGameAction}'s
+ * provided {@code arguments} (supporting both single-UUID and comma-separated multi-UUID values),
+ * so earlier targets remain highlighted while subsequent target arguments are being chosen.
+ */
+export function extractChosenGameActionTargetIds(
+  gameAction: ClientGameAction | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  playersById: Record<string, ClientPlayer>,
+): string[] {
+  if (!gameAction?.arguments) {
+    return [];
+  }
+  const chosen: string[] = [];
+  const seen = new Set<string>();
+  for (const rawValue of Object.values(gameAction.arguments)) {
+    if (typeof rawValue !== 'string' || !rawValue.trim()) {
+      continue;
+    }
+    for (const part of rawValue.split(',')) {
+      const id = part.trim();
+      if (!id || seen.has(id)) {
+        continue;
+      }
+      if (entitiesById[id] || playersById[id]) {
+        seen.add(id);
+        chosen.push(id);
+      }
+    }
+  }
+  return chosen;
 }
 
 /**

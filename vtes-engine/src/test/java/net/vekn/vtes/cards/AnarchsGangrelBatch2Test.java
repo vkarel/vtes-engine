@@ -408,9 +408,7 @@ class AnarchsGangrelBatch2Test {
         t2.passCombatImpulseTo(t2.bob()).playAction(t2.bob(), "100772_2", bob2, ghostPress);
         t2.pressFromEffect(t2.bob(), "100772:sup", "press", PressDirection.CONTINUE);
 
-        // Round 2: Alice plays Blur for 1 additional strike; both strike initially
-        t2.advanceCombatTo(CombatStep.BEFORE_STRIKES);
-        t2.passCombatImpulseTo(t2.alice()).playAction(t2.alice(), "100227", alice2, blur);
+        // Round 2: both strike initially, then Alice plays Blur in GAIN_ADDITIONAL_STRIKE for 1 additional strike
         t2.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t2.chooseStrike(t2.alice(), StrikeKind.HAND_STRIKE);
         t2.chooseStrike(t2.bob(), StrikeKind.HAND_STRIKE);
@@ -426,6 +424,10 @@ class AnarchsGangrelBatch2Test {
                 .findFirst().orElseThrow();
         t2.preventDamage(t2.bob(), r2InitPacketId, ongoingEff.id(), "prevent_initial", 3);
         assertThat(bob2.blood()).isEqualTo(4);
+
+        // Gain additional strike in GAIN_ADDITIONAL_STRIKE via Blur
+        t2.advanceCombatTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t2.passCombatImpulseTo(t2.alice()).playAction(t2.alice(), "100227", alice2, blur);
 
         // Round 2 additional strike (strikePass == 1): prevent_initial is NOT available
         t2.advanceCombatTo(CombatStep.CHOOSE_STRIKES);

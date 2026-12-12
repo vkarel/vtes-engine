@@ -1718,8 +1718,7 @@ public final class AllyCardsRtoZ {
                         .name("Renegade Garou: Gain Additional Strike (Limited)")
                         .combat(CombatEffectDefinition.builder(id + ":add_strike_eff")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                        CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                 .limitedAdditionalStrike(true)
                                 .onAttach((game, combat, eff) -> eff.subjectId()
                                         .filter(combat::canGainLimitedAdditionalStrike)

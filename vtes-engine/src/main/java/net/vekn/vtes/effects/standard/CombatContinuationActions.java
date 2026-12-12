@@ -661,6 +661,15 @@ public final class CombatContinuationActions {
     public static GameActionDefinitionBuilder carfaxAbbeyGainBlood() {
         return GameActionDefinitionBuilder.create()
                 .use()
+                .description((game, subject) -> {
+                    boolean hasBaron = subject != null
+                            && controlsMinionMatching(
+                                    allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON)))
+                                    .test(game, subject);
+                    return hasBaron
+                            ? "(Baron) Two Anarchs gain 1 blood each"
+                            : "Anarch gains 1 blood";
+                })
                 .assignable(isPlayer())
                 .usable(allOf(
                         isPlayer(),

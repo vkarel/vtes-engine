@@ -1712,6 +1712,15 @@ public static ActionModifier cannotBlockOlderVampires() {
 public static ActionModifier cannotPerformActionDefinition(String actionDefId, String message) {
         return new ActionModifier() {
             @Override
+            public Optional<String> actionDefinitionProhibitionReason(
+                    Game game, View source, View actingMinion, String requestedActionDefId) {
+                return source.id().equals(actingMinion.id())
+                        && actionDefId.equals(requestedActionDefId)
+                        ? Optional.of(message)
+                        : Optional.empty();
+            }
+
+            @Override
             public Optional<String> validateActionAnnouncement(
                     Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
                 return source.id().equals(actingMinion.id())

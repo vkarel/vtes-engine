@@ -743,8 +743,7 @@ public final class CombatCardsMtoR {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                                CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                        .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                         .limitedAdditionalStrike(true)
                                         .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                             StandardGameActions.recordQuicknessUsedThisRound(combat, subject);
@@ -752,20 +751,22 @@ public final class CombatCardsMtoR {
                                         })))
                                 .assignable(vampireWith("cel"))
                                 .usable(allOf(
-                                        canGainAdditionalStrike(),
+                                        canGainLimitedAdditionalStrike(),
                                         (g, s) -> !StandardGameActions.isQuicknessUsedThisRound(g, s))))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                                CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                        .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                                         .additionalStrikes(1)
+                                        .limitedAdditionalStrike(false)
                                         .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
                                             StandardGameActions.recordQuicknessUsedThisRound(combat, subject);
                                             combat.addAdditionalStrikes(subject.id(), 1);
                                         })))
                                 .assignable(vampireWithSuperior("cel"))
-                                .usable((g, s) -> !StandardGameActions.isQuicknessUsedThisRound(g, s))));
+                                .usable(allOf(
+                                        canGainAdditionalStrike(),
+                                        (g, s) -> !StandardGameActions.isQuicknessUsedThisRound(g, s)))));
 
         add(cards, CardBuilder.create("102336")
                         .name("Rage of Apedemak")

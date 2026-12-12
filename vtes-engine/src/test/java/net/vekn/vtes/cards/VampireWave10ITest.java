@@ -107,13 +107,12 @@ class VampireWave10ITest {
         CombatView jugglerCombat = t.startCombatAtStep(juggler, bobSabbat, CombatStep.DETERMINE_RANGE, t.alice());
         t.maneuver(t.alice(), t.findCombatEffect("200733:combat").id(), "200733:maneuver", CombatRange.LONG);
         assertThat(juggler.blood()).isEqualTo(jugglerBloodBefore - 1);
-        t.advanceCombatTo(CombatStep.BEFORE_STRIKES);
+        t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         assertThat(jugglerCombat.range()).isEqualTo(CombatRange.LONG);
         t.playAction(t.alice(), "200733:long_dodge_add_strike", juggler, juggler);
         assertThat(juggler.blood()).isEqualTo(jugglerBloodBefore - 2);
         assertThat(jugglerCombat.limitedAdditionalStrikeUsed(juggler.id())).isTrue();
-        t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
-        t.chooseStrikeDefinition(t.alice(), StrikeKind.DODGE, "200733:dodge");
+        assertThat(jugglerCombat.actingDeclaredStrike()).isPresent();
         t.chooseStrike(t.bob(), StrikeKind.NONE);
         jugglerCombat.enterEndOfCombat();
         t.finishCombat();

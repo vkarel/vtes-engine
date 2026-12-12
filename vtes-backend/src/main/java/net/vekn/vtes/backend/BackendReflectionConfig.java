@@ -12,6 +12,7 @@ import net.vekn.vtes.client.ClientCastVote;
 import net.vekn.vtes.client.ClientChooseAction;
 import net.vekn.vtes.client.ClientCombat;
 import net.vekn.vtes.client.ClientCombatEffect;
+import net.vekn.vtes.client.ClientCombatLogEntry;
 import net.vekn.vtes.client.ClientCombatPrompt;
 import net.vekn.vtes.client.ClientDamagePacket;
 import net.vekn.vtes.client.ClientDeclaredStrike;
@@ -19,7 +20,9 @@ import net.vekn.vtes.client.ClientEntity;
 import net.vekn.vtes.client.ClientGame;
 import net.vekn.vtes.client.ClientGameAction;
 import net.vekn.vtes.client.ClientGameUpdate;
+import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.client.ClientManeuverOption;
+import net.vekn.vtes.client.ClientPayCostPrompt;
 import net.vekn.vtes.client.ClientPendingRegionChange;
 import net.vekn.vtes.client.ClientPlayer;
 import net.vekn.vtes.client.ClientPressOption;
@@ -27,6 +30,7 @@ import net.vekn.vtes.client.ClientPreventionOption;
 import net.vekn.vtes.client.ClientPrompts;
 import net.vekn.vtes.client.ClientReferendum;
 import net.vekn.vtes.client.ClientReferendumPrompt;
+import net.vekn.vtes.client.ClientSecretChoicePrompt;
 import net.vekn.vtes.client.ClientStrikeOption;
 import net.vekn.vtes.client.ClientValue;
 import net.vekn.vtes.client.ClientVoteSource;
@@ -144,11 +148,16 @@ import net.vekn.vtes.protocol.SubscribeGameRequest;
         ClientVoteSource.class,
         ClientCombat.class,
         ClientCombatEffect.class,
+        ClientCombatLogEntry.class,
         ClientDeclaredStrike.class,
         ClientDamagePacket.class,
         ClientPendingRegionChange.class,
         ClientPrompts.class,
         ClientChooseAction.class,
+        ClientLocalizedText.class,
+        ClientPayCostPrompt.class,
+        ClientSecretChoicePrompt.class,
+        ClientSecretChoicePrompt.PlayerStatus.class,
         ClientArgumentPrompt.class,
         ArgumentPromptSpec.class,
         ArgumentPromptSpec.NumberRangeSpec.class,

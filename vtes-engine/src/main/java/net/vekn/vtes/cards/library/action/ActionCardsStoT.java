@@ -1063,6 +1063,7 @@ public final class ActionCardsStoT {
                                                                         .resolveAction((game, action) -> StandardGameActions
                                                                                         .resolveTierOfSoulsAction(game, action,
                                                                                                         false)))
+                                                        .description("(D) Prey's minion burns 1 blood or life; acting vampire gains 1 blood")
                                                         .argument(StandardGameActions.preyMinionWithBloodOrLifeTargetArgument())
                                                         .assignable(vampireWith("ani"))
                                                         .usable(allOf(
@@ -1074,6 +1075,7 @@ public final class ActionCardsStoT {
                                                                         .resolveAction((game, action) -> StandardGameActions
                                                                                         .resolveTierOfSoulsAction(game, action,
                                                                                                         true)))
+                                                        .description("(D) Prey's minion burns 1 blood or life; gain 1 blood; attach for +1 bleed")
                                                         .argument(StandardGameActions.preyMinionWithBloodOrLifeTargetArgument())
                                                         .assignable(vampireWithSuperior("ani"))
                                                         .usable(allOf(

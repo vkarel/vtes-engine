@@ -147,12 +147,12 @@ class GameActionMetadataAndLogTest {
 
         // Verify Blur and Arms of Ahriman static additional-strike descriptions
         List<GameActionDefinition> blurDefs = t.env().cards().byId("100227").gameActions(t.game()).toList();
-        assertThat(blurDefs.get(0).description()).isEqualTo("+1 additional strike");
+        assertThat(blurDefs.get(0).description()).isEqualTo("+1 limited additional strike");
         assertThat(blurDefs.get(0).localizedDescription(t.game(), null).key())
-                .isEqualTo("actionDesc.combat.additionalStrikeOne");
-        assertThat(blurDefs.get(1).description()).isEqualTo("+2 additional strikes");
+                .isEqualTo("actionDesc.combat.limitedAdditionalStrike");
+        assertThat(blurDefs.get(1).description()).isEqualTo("+2 limited additional strikes");
         assertThat(blurDefs.get(1).localizedDescription(t.game(), null).key())
-                .isEqualTo("actionDesc.combat.additionalStrikeMany");
+                .isEqualTo("actionDesc.combat.limitedAdditionalStrikeMany");
         assertThat(blurDefs.get(1).localizedDescription(t.game(), null).params())
                 .containsEntry("count", 2);
 
@@ -432,5 +432,60 @@ class GameActionMetadataAndLogTest {
                     .build());
             t.game().handleAllEvents();
         }).isInstanceOf(EngineInvalidArgumentException.class);
+    }
+
+    @Test
+    void actionReactionAndCarfaxAbbeyChoicesExposeExactDescriptions() {
+        Table t = createTable();
+        // Tier of Souls (101984): explicit descriptions for [ani] and [ANI]
+        Card tierOfSouls = t.env().cards().byId("101984");
+        List<GameActionDefinition> tierDefs = tierOfSouls.gameActions(t.game()).toList();
+        assertThat(tierDefs).hasSize(2);
+        assertThat(tierDefs.get(0).requiredDisciplines()).containsExactly("ani");
+        assertThat(tierDefs.get(0).description()).contains("burns 1 blood or life").contains("gains 1 blood");
+        assertThat(tierDefs.get(1).requiredDisciplines()).containsExactly("ANI");
+        assertThat(tierDefs.get(1).description()).contains("+1 bleed");
+
+        // Spirit's Touch (101850): explicit descriptions for [aus] and [AUS] (including maneuver carryover)
+        Card spiritsTouch = t.env().cards().byId("101850");
+        List<GameActionDefinition> spiritDefs = spiritsTouch.gameActions(t.game()).toList();
+        assertThat(spiritDefs).hasSize(2);
+        assertThat(spiritDefs.get(0).requiredDisciplines()).containsExactly("aus");
+        assertThat(spiritDefs.get(0).description()).isEqualTo("+1 intercept");
+        assertThat(spiritDefs.get(1).requiredDisciplines()).containsExactly("AUS");
+        assertThat(spiritDefs.get(1).description()).contains("+1 intercept").contains("maneuver");
+
+        // Carfax Abbey (100297): dynamic description changes when controller controls a ready Baron
+        CardView anarch = spawnMinion(t, t.alice(), "201610", 2); // Rayne (Anarch, untitled)
+        CardView carfax = spawnCardInRegion(t, t.alice(), "100297", Region.IN_PLAY);
+        t.game().view().setPhase(Phase.UNLOCK);
+        t.game().view().setWindow(GameWindow.UNLOCK_PHASE);
+        t.game().reconcile();
+
+        ClientGameUpdate withoutBaron = ClientStateSerializer.create().project(t.game(), t.alice().id());
+        ClientChooseAction carfaxNoBaron = withoutBaron.players().stream()
+                .filter(p -> p.id().equals(t.alice().id()))
+                .findFirst()
+                .orElseThrow()
+                .possibleGameActions().stream()
+                .filter(c -> carfax.id().equals(c.providerId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(carfaxNoBaron.description()).isEqualTo("Anarch gains 1 blood");
+        assertThat(anarch.region()).isEqualTo(Region.READY);
+
+        // Spawn Torque (201820: Anarch Baron) -> Carfax Abbey description reflects Baron mode
+        spawnMinion(t, t.alice(), "201820", 7);
+        t.game().reconcile();
+        ClientGameUpdate withBaron = ClientStateSerializer.create().project(t.game(), t.alice().id());
+        ClientChooseAction carfaxWithBaron = withBaron.players().stream()
+                .filter(p -> p.id().equals(t.alice().id()))
+                .findFirst()
+                .orElseThrow()
+                .possibleGameActions().stream()
+                .filter(c -> carfax.id().equals(c.providerId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(carfaxWithBaron.description()).isEqualTo("(Baron) Two Anarchs gain 1 blood each");
     }
 }

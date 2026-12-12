@@ -54,6 +54,7 @@ public class GameActionDefinitionBuilder {
     private String cardId;
     private String name;
     private String description;
+    private java.util.function.BiFunction<Game, View, String> descriptionFn;
     private List<String> requiredDisciplines;
     private GameActionType type = GameActionType.ACTION;
     private DrawActionRole drawRole = DrawActionRole.NONE;
@@ -1234,6 +1235,7 @@ public class GameActionDefinitionBuilder {
                 ? List.copyOf(this.requiredDisciplines)
                 : CardRequirements.extractDisciplines(actionAssignability);
         final boolean hasExplicitDescription = this.description != null && !this.description.isBlank();
+        final java.util.function.BiFunction<Game, View, String> dynamicDescriptionFn = this.descriptionFn;
         final ClientLocalizedText resolvedLocalizedDescription = hasExplicitDescription
                 ? ClientLocalizedText.of("actionDesc.byAction." + actionId, this.description)
                 : deriveDefaultLocalizedDescription(
@@ -1276,6 +1278,12 @@ public class GameActionDefinitionBuilder {
 
             @Override
             public ClientLocalizedText localizedDescription(Game game, View subject) {
+                if (dynamicDescriptionFn != null && game != null && subject != null) {
+                    String dynamic = dynamicDescriptionFn.apply(game, subject);
+                    if (dynamic != null && !dynamic.isBlank()) {
+                        return ClientLocalizedText.literal(dynamic);
+                    }
+                }
                 if (!hasExplicitDescription && resolvedCombatEffectDef != null && game != null && subject != null) {
                     Optional<CombatView> activeCombat = game.view().currentCombat();
                     if (activeCombat.isPresent() && activeCombat.get().isCombatant(subject.id())) {
@@ -1582,7 +1590,9 @@ public class GameActionDefinitionBuilder {
                         CardRequirements.not(CardRequirements.hasActiveAction()),
                         CardRequirements.not(CardRequirements.hasActiveCombat()),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty(),
-                        (game, subject) -> !isActionProhibitedThisTurn(subject, actionKey));
+                        (game, subject) -> !isActionProhibitedThisTurn(subject, actionKey),
+                        (game, subject) -> net.vekn.vtes.effects.ActionModifier
+                                .actionDefinitionProhibitionReason(game, subject, actionId).isEmpty());
                 if (actionDef != null && actionDef.putsVampireInPlay()) {
                     base = base.and(CardRequirements.isNonSterile());
                 }
@@ -1741,6 +1751,13 @@ public class GameActionDefinitionBuilder {
                     base = base.and(CardRequirements.inCombatStep(
                             combatEffectDef.usableSteps().toArray(CombatStep[]::new)));
                 }
+                if (!nonCombatant && combatEffectDef != null && combatEffectDef.strikeDefinition().isEmpty()) {
+                    if (combatEffectDef.limitedAdditionalStrike()) {
+                        base = base.and(CardRequirements.canGainLimitedAdditionalStrike());
+                    } else if (combatEffectDef.additionalStrikes() > 0) {
+                        base = base.and(CardRequirements.canGainAdditionalStrike());
+                    }
+                }
                 if (combatEffectDef != null && combatEffectDef.strikeDefinition().isPresent()) {
                     StrikeDefinition strikeDef = combatEffectDef.strikeDefinition().get();
                     String effectDefId = combatEffectDef.id();
@@ -1832,6 +1849,20 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Sets a dynamic context-aware summary supplier describing what this game action does
+     * given the current game state and acting/controlling subject (for example, Carfax Abbey
+     * displaying a Baron-enhanced summary when the controller controls a ready Baron).
+     *
+     * @param descriptionFn supplier returning a concise description string, may be {@code null}
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder description(
+            java.util.function.BiFunction<Game, View, String> descriptionFn) {
+        this.descriptionFn = descriptionFn;
+        return this;
+    }
+
+    /**
      * Explicitly sets the required discipline codes for this mode (e.g. {@code ["ani"]} or {@code ["DOM"]}).
      *
      * @param disciplines discipline codes, may be {@code null}
@@ -1915,7 +1946,16 @@ public class GameActionDefinitionBuilder {
         if (!combatEffectDef.preventionSpecs().isEmpty()) {
             parts.add(ClientLocalizedText.of("actionDesc.combat.preventDamage", "Prevent damage"));
         }
-        if (combatEffectDef.additionalStrikes() > 0) {
+        if (combatEffectDef.limitedAdditionalStrike()) {
+            int count = Math.max(1, combatEffectDef.additionalStrikes());
+            parts.add(count == 1
+                    ? ClientLocalizedText.of(
+                            "actionDesc.combat.limitedAdditionalStrike", "+1 limited additional strike")
+                    : ClientLocalizedText.of(
+                            "actionDesc.combat.limitedAdditionalStrikeMany",
+                            Map.of("count", count),
+                            "+" + count + " limited additional strikes"));
+        } else if (combatEffectDef.additionalStrikes() > 0) {
             int count = combatEffectDef.additionalStrikes();
             parts.add(count == 1
                     ? ClientLocalizedText.of("actionDesc.combat.additionalStrikeOne", "+1 additional strike")
@@ -1923,10 +1963,6 @@ public class GameActionDefinitionBuilder {
                             "actionDesc.combat.additionalStrikeMany",
                             Map.of("count", count),
                             "+" + count + " additional strikes"));
-        }
-        if (combatEffectDef.limitedAdditionalStrike()) {
-            parts.add(ClientLocalizedText.of(
-                    "actionDesc.combat.limitedAdditionalStrike", "+1 limited additional strike"));
         }
         if (parts.isEmpty() && combatEffectDef.usableSteps().contains(CombatStep.GAIN_ADDITIONAL_STRIKE)) {
             parts.add(ClientLocalizedText.of("actionDesc.combat.additionalStrike", "Additional strike"));

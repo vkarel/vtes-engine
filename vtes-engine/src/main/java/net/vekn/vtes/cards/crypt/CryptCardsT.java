@@ -826,6 +826,9 @@ public final class CryptCardsT {
                                         && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                         && subject != null
                                         && !subject.id().equals(provider.id())
+                                        && provider.optionalId(Attributes.CONTROLLER).isPresent()
+                                        && !provider.optionalId(Attributes.CONTROLLER)
+                                                .equals(subject.optionalId(Attributes.CONTROLLER))
                                         && isReadyAndUnlocked().test(game, subject)
                                         && inPhase(Phase.MINION).test(game, subject))));
 

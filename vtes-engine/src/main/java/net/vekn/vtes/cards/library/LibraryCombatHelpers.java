@@ -438,8 +438,7 @@ public final class LibraryCombatHelpers {
     public static CombatEffectDefinition.Builder limitedAdditionalStrikeEffect() {
         return CombatEffectDefinition.builder()
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                        CombatStep.GAIN_ADDITIONAL_STRIKE)
+                .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                 .limitedAdditionalStrike(true)
                 .onAttach((game, combat, effect) -> effect.subject()
                         .ifPresent(subject -> combat.addLimitedAdditionalStrike(subject.id())));

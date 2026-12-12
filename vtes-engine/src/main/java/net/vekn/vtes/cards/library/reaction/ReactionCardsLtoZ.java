@@ -709,6 +709,7 @@ public final class ReactionCardsLtoZ {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .reaction(ActionEffectDefinition.reaction()
                                         .delta(Attributes.INTERCEPT, 1, "+1 intercept from Spirit's Touch"))
+                                .description("+1 intercept")
                                 .assignable(vampireWith("aus"))
                                 .usable(allOf(isReadyToReact(), canGainIntercept())))
                         .gameAction(GameActionDefinitionBuilder.create()
@@ -716,6 +717,7 @@ public final class ReactionCardsLtoZ {
                                         .delta(Attributes.INTERCEPT, 1, "+1 intercept from Spirit's Touch")
                                         .combatCarryover(CombatCarryoverSpec.onBlocked(
                                                 CombatCarryoverSpec.Target.EFFECT_SUBJECT, "101850:maneuver")))
+                                .description("+1 intercept; optional maneuver in resulting combat if blocked")
                                 .assignable(vampireWithSuperior("aus"))
                                 .usable(allOf(isReadyToReact(), canGainIntercept()))));
 

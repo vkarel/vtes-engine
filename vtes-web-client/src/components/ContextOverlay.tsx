@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { translateRegion } from '../i18n';
+import { translateActionState, translateGameActionState, translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
@@ -17,17 +17,15 @@ import type {
   KrcgCard,
 } from '../types/protocol';
 import { formatActionChoiceLabel } from './ActionPanel';
-import {
-  formatPlayModeBadge,
-  partitionActionOverlayActions,
-  type PlayModeBadge,
-} from './cardInteractionUtils';
+import { partitionActionOverlayActions } from './cardInteractionUtils';
 import { CombatOverlay } from './CombatOverlay';
+import { PlayModeBadge } from './PlayModeBadge';
 import {
   buildReferendumTally,
   computeReferendumOutcomeStatus,
   type ReferendumVoterLine,
 } from './referendumOverlayUtils';
+import { resolveActionLogCardTypeIcons } from './vtesIcons';
 
 export interface ContextOverlayProps {
   asIsPlayed: ClientEntity[];
@@ -144,19 +142,6 @@ function renderCardThumb(
   );
 }
 
-function renderPlayModePill(badge: PlayModeBadge | null) {
-  if (!badge) {
-    return null;
-  }
-  const levelClass =
-    badge.level === 'superior'
-      ? ' is-mode-sup'
-      : badge.level === 'inferior'
-        ? ' is-mode-inf'
-        : '';
-  return <span className={`entity-stat-pill${levelClass}`}>{badge.label}</span>;
-}
-
 export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProps) {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
@@ -196,6 +181,10 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   };
 
   const [collapsed, setCollapsed] = useState(false);
+  const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
+  const markIconFailed = (url: string) => {
+    setFailedIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  };
 
   const activeContextKey = `${gameAction?.id ?? ''}|${action?.id ?? ''}|${referendum?.id ?? ''}|${combat?.id ?? ''}`;
   useEffect(() => {
@@ -347,12 +336,53 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
     ? (viewer?.possibleGameActions?.find((c) => c.actionId === 'standard_pass_cancel_priority') ??
       null)
     : null;
-  const topStackModeBadge =
-    topToBottomStack.length > 0
-      ? formatPlayModeBadge(topToBottomStack[0].effectLevel, topToBottomStack[0].disciplines)
-      : gameAction
-        ? formatPlayModeBadge(gameAction.effectLevel, gameAction.disciplines)
-        : null;
+  const topStackItem = topToBottomStack.length > 0 ? topToBottomStack[0] : gameAction;
+  const topStackResolved = topStackItem
+    ? resolveStackItemCard(topStackItem, entitiesById, cardsById)
+    : null;
+  const singleAsIsPlayedCard =
+    !topStackResolved && asIsPlayed.length === 1
+      ? resolveEntityCard(asIsPlayed[0].id, entitiesById, cardsById)
+      : null;
+
+  const renderCardTypeIcons = (
+    cardTypes?: readonly string[] | null,
+    actionType?: string | null,
+    showFallbackPill = false,
+  ) => {
+    const typeIcons = resolveActionLogCardTypeIcons(cardTypes, actionType).filter(
+      (icon) => !failedIconUrls[icon.url],
+    );
+    if (typeIcons.length > 0) {
+      const title =
+        cardTypes && cardTypes.length > 0
+          ? cardTypes.join(' / ')
+          : actionType
+            ? t(`actionLog.badges.${actionType}`, { defaultValue: actionType })
+            : '';
+      return (
+        <span className="overlay-card-type-badge" title={title}>
+          {typeIcons.map((icon) => (
+            <img
+              key={icon.url}
+              className="overlay-card-type-icon"
+              src={icon.url}
+              alt={icon.label}
+              onError={() => markIconFailed(icon.url)}
+            />
+          ))}
+        </span>
+      );
+    }
+    if (showFallbackPill && actionType) {
+      return (
+        <span className="entity-stat-pill">
+          {t(`actionLog.badges.${actionType}`, { defaultValue: actionType })}
+        </span>
+      );
+    }
+    return null;
+  };
 
   return (
     <div className="context-overlay" aria-label={t('contextOverlay.ariaLabel')}>
@@ -364,24 +394,51 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
         >
           <div className="context-overlay-header">
             <div className="context-overlay-title-group">
+              {isCancelWindow ? (
+                <span className="entity-stat-pill is-cancel-state">
+                  {t('contextOverlay.stack.cancelWindowBadge')}
+                </span>
+              ) : (
+                topStackItem && (
+                  <span className="entity-stat-pill is-action-state">
+                    {translateGameActionState(t, topStackItem.state)}
+                  </span>
+                )
+              )}
+              {topStackItem &&
+                renderCardTypeIcons(topStackResolved?.card?.types, topStackItem.actionType)}
               <strong>
-                {topToBottomStack.length > 1
-                  ? t('contextOverlay.stack.cancelStack', { count: topToBottomStack.length })
-                  : effectiveStack.length === 1
-                    ? t('contextOverlay.stack.cardBeingPlayed')
+                {topStackResolved
+                  ? t('contextOverlay.stack.playingCard', { card: topStackResolved.title })
+                  : singleAsIsPlayedCard?.label
+                    ? t('contextOverlay.stack.playingCard', { card: singleAsIsPlayedCard.label })
                     : t('contextOverlay.stack.cardsInResolution')}
               </strong>
-              {renderPlayModePill(topStackModeBadge)}
-              {gameAction && <span className="entity-stat-pill">{gameAction.state}</span>}
-              {isCancelWindow && cancelPriorityPlayerName ? (
+              {topStackItem && (
+                <PlayModeBadge
+                  effectLevel={topStackItem.effectLevel}
+                  disciplines={topStackItem.disciplines}
+                  fallbackCardDisciplines={topStackResolved?.card?.disciplines}
+                  failedIconUrls={failedIconUrls}
+                  onIconError={markIconFailed}
+                />
+              )}
+              {topToBottomStack.length > 1 && (
+                <span className="entity-stat-pill">
+                  {t('contextOverlay.stack.stackCount', { count: topToBottomStack.length })}
+                </span>
+              )}
+              {isCancelWindow ? (
                 <span
                   className={`overlay-priority-pill${viewerHasCancelPriority ? ' is-mine' : ''}`}
                 >
                   {viewerHasCancelPriority
-                    ? t('contextOverlay.stack.yourCancelPriority')
-                    : t('contextOverlay.stack.cancelPriority', {
-                        name: cancelPriorityPlayerName,
-                      })}
+                    ? t('contextOverlay.stack.yourCancelDecision')
+                    : cancelPriorityPlayerName
+                      ? t('contextOverlay.stack.waitingCancelDecision', {
+                          name: cancelPriorityPlayerName,
+                        })
+                      : t('contextOverlay.stack.cancelWindowOpen')}
                 </span>
               ) : (
                 impulsePlayerName && (
@@ -414,9 +471,14 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
               {topToBottomStack.length > 0
                 ? topToBottomStack.map((ga, idx) => {
                     const resolved = resolveStackItemCard(ga, entitiesById, cardsById);
+                    const subjectInfo =
+                      ga.subjectId && ga.subjectId !== resolved.entity?.id
+                        ? resolveEntityCard(ga.subjectId, entitiesById, cardsById)
+                        : null;
                     const controllerName = resolvePlayerName(ga.controllerId, playersById);
-                    const modeBadge = formatPlayModeBadge(ga.effectLevel, ga.disciplines);
                     const isTop = idx === 0;
+                    const isEntryCancelWindow =
+                      ga.state === 'CANCEL_WINDOW' || (isTop && isCancelWindow);
                     return (
                       <div key={ga.id} className="overlay-stack-entry">
                         <div className={`overlay-stack-item${isTop ? ' is-top' : ''}`}>
@@ -430,15 +492,34 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                           )}
                           <div className="overlay-card-info">
                             <div className="overlay-card-title-row">
+                              <span
+                                className={`entity-stat-pill${
+                                  isEntryCancelWindow ? ' is-cancel-state' : ' is-action-state'
+                                }`}
+                              >
+                                {isEntryCancelWindow
+                                  ? t('contextOverlay.stack.cancelWindowBadge')
+                                  : translateGameActionState(t, ga.state)}
+                              </span>
+                              {renderCardTypeIcons(resolved.card?.types, ga.actionType, true)}
                               <strong>{resolved.title}</strong>
-                              {renderPlayModePill(modeBadge)}
-                              <span className="entity-stat-pill">{ga.actionType}</span>
-                              <span className="entity-stat-pill">{ga.state}</span>
+                              <PlayModeBadge
+                                effectLevel={ga.effectLevel}
+                                disciplines={ga.disciplines}
+                                fallbackCardDisciplines={resolved.card?.disciplines}
+                                failedIconUrls={failedIconUrls}
+                                onIconError={markIconFailed}
+                              />
                             </div>
                             <div className="overlay-card-meta">
-                              {t('contextOverlay.stack.playedBy', {
-                                name: controllerName ?? ga.controllerId,
-                              })}
+                              {subjectInfo?.label
+                                ? t('contextOverlay.stack.playedByMinion', {
+                                    name: controllerName ?? ga.controllerId,
+                                    minion: subjectInfo.label,
+                                  })
+                                : t('contextOverlay.stack.playedBy', {
+                                    name: controllerName ?? ga.controllerId,
+                                  })}
                               {resolved.card?.types && resolved.card.types.length > 0
                                 ? ` · ${resolved.card.types.join(' / ')}`
                                 : ''}
@@ -570,7 +651,6 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
 
         const renderEffectBadge = (eff: ClientActionEffect) => {
           const info = resolveEffectLabel(eff, entitiesById, cardsById);
-          const effModeBadge = formatPlayModeBadge(eff.effectLevel, eff.disciplines);
           const argPairs = eff.arguments ? Object.entries(eff.arguments) : [];
           return (
             <div key={eff.id} className="overlay-effect-card">
@@ -585,7 +665,13 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
               <div className="overlay-effect-body">
                 <div className="overlay-card-title-row">
                   <span className="overlay-effect-name">{info.label}</span>
-                  {renderPlayModePill(effModeBadge)}
+                  <PlayModeBadge
+                    effectLevel={eff.effectLevel}
+                    disciplines={eff.disciplines}
+                    fallbackCardDisciplines={info.card?.disciplines}
+                    failedIconUrls={failedIconUrls}
+                    onIconError={markIconFailed}
+                  />
                 </div>
                 {eff.limitedBleed && (
                   <span className="entity-stat-pill">
@@ -602,14 +688,23 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           );
         };
 
-        const actionModeBadge = formatPlayModeBadge(action.effectLevel, action.disciplines);
+        const actionCardDisciplines = (actionCardEntity.card ?? actionCardStatic)?.disciplines;
 
         return (
           <div className="context-overlay-section">
             <div className="context-overlay-header">
               <div className="context-overlay-title-group">
+                <span className="entity-stat-pill is-action-state">
+                  {translateActionState(t, action.state)}
+                </span>
                 <strong>{t('contextOverlay.action.title', { title: actionTitle })}</strong>
-                {renderPlayModePill(actionModeBadge)}
+                <PlayModeBadge
+                  effectLevel={action.effectLevel}
+                  disciplines={action.disciplines}
+                  fallbackCardDisciplines={actionCardDisciplines}
+                  failedIconUrls={failedIconUrls}
+                  onIconError={markIconFailed}
+                />
                 <span className="entity-stat-pill">
                   {t(`actionTypes.${action.actionKind}`, { defaultValue: action.actionKind })}
                 </span>
@@ -618,13 +713,14 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                     ? t('contextOverlay.action.directed')
                     : t('contextOverlay.action.undirected')}
                 </span>
-                <span className="entity-stat-pill">{action.state}</span>
-                <span className="entity-stat-pill">
-                  {t('contextOverlay.action.stealthVsIntercept', {
-                    stealth: action.stealth,
-                    intercept: action.intercept,
-                  })}
-                </span>
+                {collapsed && (
+                  <span className="entity-stat-pill">
+                    {t('contextOverlay.action.stealthVsIntercept', {
+                      stealth: action.stealth,
+                      intercept: action.intercept,
+                    })}
+                  </span>
+                )}
                 {action.actionKind === 'BLEED' && (
                   <span className="entity-stat-pill">
                     {t('contextOverlay.action.bleed', { amount: action.bleedAmount })}
@@ -738,6 +834,16 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                       player: actingPlayerName ?? t('contextOverlay.unknown'),
                     })}
                   </div>
+                  <div
+                    className={`overlay-action-metric is-stealth${
+                      action.stealth > action.intercept ? ' is-leading' : ''
+                    }`}
+                  >
+                    <span className="overlay-action-metric-label">
+                      {t('contextOverlay.action.stealthLabel')}
+                    </span>
+                    <span className="overlay-action-metric-value">{action.stealth}</span>
+                  </div>
                   <div className="overlay-card-row">
                     {renderCardThumb(
                       actingMinion.entity,
@@ -767,7 +873,13 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                               card: actionCardEntity.label ?? actionCardStatic?.name,
                             })}
                           </span>
-                          {renderPlayModePill(actionModeBadge)}
+                          <PlayModeBadge
+                            effectLevel={action.effectLevel}
+                            disciplines={action.disciplines}
+                            fallbackCardDisciplines={actionCardDisciplines}
+                            failedIconUrls={failedIconUrls}
+                            onIconError={markIconFailed}
+                          />
                         </div>
                       )}
                     </div>
@@ -822,6 +934,18 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                           player: blockingPlayerName,
                         })
                       : t('contextOverlay.action.blockingSide')}
+                  </div>
+                  <div
+                    className={`overlay-action-metric is-intercept${
+                      blockingMinion.entity && action.intercept >= action.stealth
+                        ? ' is-leading'
+                        : ''
+                    }`}
+                  >
+                    <span className="overlay-action-metric-label">
+                      {t('contextOverlay.action.interceptLabel')}
+                    </span>
+                    <span className="overlay-action-metric-value">{action.intercept}</span>
                   </div>
                   {blockingMinion.entity ? (
                     <div className="overlay-card-row">

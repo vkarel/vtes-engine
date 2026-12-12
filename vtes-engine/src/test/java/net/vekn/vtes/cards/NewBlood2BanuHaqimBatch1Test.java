@@ -90,12 +90,11 @@ class NewBlood2BanuHaqimBatch1Test {
         CardView lr1 = t1.spawnHandCard(t1.alice(), "101107");
 
         t1.enterMinionPhase(t1.alice());
-        t1.startStandaloneCombat(k1, a1);
-        CombatView c1 = t1.currentCombat();
+        CombatView c1 = t1.startCombatAtStep(k1, a1, CombatStep.GAIN_ADDITIONAL_STRIKE, t1.alice());
         t1.playCardAction(t1.alice(), lr1, 0, k1);
         assertThat(k1.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
         assertThat(c1.additionalStrikes(k1.id())).isEqualTo(1);
-        assertThat(c1.canGainAdditionalStrike(k1.id())).isFalse();
+        assertThat(c1.canGainLimitedAdditionalStrike(k1.id())).isFalse();
 
         // Superior [CEL]: 1 blood cost + burn X=2 blood -> 2 limited additional strikes (6 -> 3 blood)
         CardTestHarness t2 = CardTestHarness.twoPlayer();
@@ -104,12 +103,11 @@ class NewBlood2BanuHaqimBatch1Test {
         CardView lr2 = t2.spawnHandCard(t2.alice(), "101107");
 
         t2.enterMinionPhase(t2.alice());
-        t2.startStandaloneCombat(k2, a2);
-        CombatView c2 = t2.currentCombat();
+        CombatView c2 = t2.startCombatAtStep(k2, a2, CombatStep.GAIN_ADDITIONAL_STRIKE, t2.alice());
         t2.playCardAction(t2.alice(), lr2, 1, k2, Arg.of(Attributes.BLOOD_TO_BURN, "2"));
         assertThat(k2.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(c2.additionalStrikes(k2.id())).isEqualTo(2);
-        assertThat(c2.canGainAdditionalStrike(k2.id())).isFalse();
+        assertThat(c2.canGainLimitedAdditionalStrike(k2.id())).isFalse();
     }
 
     @Test

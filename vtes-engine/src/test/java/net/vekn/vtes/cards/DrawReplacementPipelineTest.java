@@ -302,8 +302,10 @@ class DrawReplacementPipelineTest {
         t.provideArg(t.alice(), Attributes.TARGET_CARD, filler1);
         assertThat(t.alice().hand()).hasSize(7);
 
-        // Playing a second combat card (Blur) in the same combat also triggers replacement (lib3) + extra (lib4) + discard down
-        t.passCombatImpulseTo(t.alice());
+        // Playing a second combat card (Blur) in GAIN_ADDITIONAL_STRIKE also triggers replacement (lib3) + extra (lib4) + discard down
+        t.currentCombat().setStep(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.currentCombat().set(Attributes.IMPULSE_PLAYER, t.alice().id());
+        t.game().view().setWindow(net.vekn.vtes.enums.GameWindow.COMBAT_ADDITIONAL_STRIKES);
         t.playCardAction(t.alice(), blur, 0, cel);
         assertThat(lib3.region()).isEqualTo(Region.HAND);
         assertThat(lib4.region()).isEqualTo(Region.HAND);

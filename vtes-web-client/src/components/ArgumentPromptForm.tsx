@@ -12,6 +12,7 @@ import {
 } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { selectCardById } from '../store/cardsSlice';
+import { clearPromptSelectedEntityIds, togglePromptEntityTarget } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type {
   AllocationSpec,
@@ -45,10 +46,12 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
   const sourceCard = useAppSelector((state) => selectCardById(state, prompt.sourceCardId));
 
   const submitValue = (value: ArgumentValue) => {
+    dispatch(clearPromptSelectedEntityIds());
     dispatch(sendGameMessage(buildProvideArgumentCommand(gameId, playerId, prompt, value)));
   };
 
   const handleCancelAction = () => {
+    dispatch(clearPromptSelectedEntityIds());
     dispatch(
       sendGameMessage({
         type: 'CANCEL_GAME_ACTION',
@@ -106,7 +109,6 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
       {prompt.spec?.kind === 'ENTITY_CHOICE' && (
         <EntityChoiceInput
           spec={prompt.spec}
-          selectedEntityId={selectedEntityId}
           labelFor={(id) => resolveEntityLabel(id, playersById, entitiesById, cardsById)}
           onSubmit={submitValue}
         />
@@ -327,36 +329,21 @@ function NumberRangeInput({
 
 function EntityChoiceInput({
   spec,
-  selectedEntityId,
   labelFor,
   onSubmit,
 }: {
   spec: EntityChoiceSpec;
-  selectedEntityId: string | null;
   labelFor: (id: string) => string;
   onSubmit: (value: ArgumentValue) => void;
 }) {
   const { t } = useTranslation();
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-
-  useEffect(() => {
-    setSelectedIds([]);
-  }, [spec]);
+  const dispatch = useAppDispatch();
+  const selectedIds = useAppSelector((state) => state.game.promptSelectedEntityIds);
 
   const singleSelect = spec.minSelections === 1 && spec.maxSelections === 1;
-  const candidateSelected =
-    selectedEntityId && spec.candidateIds.includes(selectedEntityId) ? selectedEntityId : null;
 
   const toggleId = (id: string) => {
-    setSelectedIds((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
-      }
-      if (prev.length >= spec.maxSelections) {
-        return prev;
-      }
-      return [...prev, id];
-    });
+    dispatch(togglePromptEntityTarget({ entityId: id, maxSelections: spec.maxSelections }));
   };
 
   const countLabel =
@@ -384,20 +371,12 @@ function EntityChoiceInput({
         </div>
       ) : singleSelect ? (
         <div className="prompt-stack">
-          {candidateSelected && (
-            <button
-              type="button"
-              onClick={() => onSubmit({ kind: 'ENTITIES', entityIds: [candidateSelected] })}
-            >
-              {t('argumentPrompt.confirmTableSelection', { label: labelFor(candidateSelected) })}
-            </button>
-          )}
           <div className="button-list">
             {spec.candidateIds.map((id) => (
               <button
                 key={id}
                 type="button"
-                className={id === candidateSelected ? '' : 'secondary-btn'}
+                className="secondary-btn"
                 onClick={() => onSubmit({ kind: 'ENTITIES', entityIds: [id] })}
               >
                 {labelFor(id)}

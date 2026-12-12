@@ -262,8 +262,10 @@ class VampireWave10GTest {
         assertThat(alia2.region()).isEqualTo(Region.HAND);
 
         // Negative checks placed last since announce() throws:
-        // Kyoko cannot hunt normally
+        // Kyoko does not have the standard hunt action usable and cannot announce it
         kyoko.set(Attributes.LOCKED, false);
+        assertThat(t.game().gameActionDefinitions().byId(StandardGameActions.HUNT)
+                .isUsable(t.game(), kyoko, kyoko)).isFalse();
         assertThatThrownBy(() -> t.playAction(t.alice(), StandardGameActions.HUNT, kyoko, kyoko))
                 .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("Kyoko");

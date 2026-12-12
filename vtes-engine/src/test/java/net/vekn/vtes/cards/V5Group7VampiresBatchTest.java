@@ -377,12 +377,23 @@ class V5Group7VampiresBatchTest {
         // Cleanup combat and test titled vampire entering combat with Torque
         t.game().view().set(Attributes.CURRENT_COMBAT, (UUID) null);
         t.game().removeEntity(combat.id());
+
+        // Another titled vampire controlled by Torque's own controller cannot enter combat with Torque
+        CardView aliceTitled = t.spawnVampire(t.alice(), "201799", 7); // Hellene (Prince)
+        t.enterMinionPhase(t.alice());
+        boolean usableByOwnController = aliceTitled.gameActionEntries().stream()
+                .filter(e -> "201820:enter_combat".equals(e.definition().id()))
+                .anyMatch(e -> e.definition().isUsable(t.game(), t.game().getView(e.providerId()), aliceTitled));
+        assertThat(usableByOwnController).isFalse();
+
         t.enterMinionPhase(t.bob());
 
         var enterEntry = titledOpp.gameActionEntries().stream()
                 .filter(e -> "201820:enter_combat".equals(e.definition().id()))
                 .findFirst()
                 .orElseThrow();
+        assertThat(enterEntry.definition().isUsable(t.game(), t.game().getView(enterEntry.providerId()), titledOpp))
+                .isTrue();
         t.playAction(t.bob(), enterEntry.definition().id(), titledOpp, t.game().getView(enterEntry.providerId()));
         assertThat(t.game().view().currentAction()).isPresent();
     }

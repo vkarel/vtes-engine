@@ -2135,8 +2135,8 @@ public final class StandardMinionLifecycleActions {
 
     /**
      * Creates the ongoing {@link ActionDefinition} for the standard Go Anarch action
-     * (+1 stealth, undirected, base cost 2 blood; changes the acting vampire's sect
-     * to {@link Sect#ANARCH}).
+     * (+1 stealth, undirected, base cost 2 blood or 1 blood if the controller controls
+     * a ready Anarch vampire; changes the acting vampire's sect to {@link Sect#ANARCH}).
      *
      * @return the {@link ActionDefinition} for Go Anarch
      */
@@ -2144,7 +2144,9 @@ public final class StandardMinionLifecycleActions {
         return ActionDefinition.builder(GO_ANARCH)
                 .baseStealth(1)
                 .directed(false)
-                .variableBloodCost((game, action) -> 2)
+                .variableBloodCost((game, action) -> action.actingMinion()
+                        .map(actor -> StandardGameActions.goAnarchBaseBloodCost(game, actor))
+                        .orElse(2))
                 .resolveAction(StandardMinionLifecycleActions::resolveGoAnarchAction)
                 .build();
     }

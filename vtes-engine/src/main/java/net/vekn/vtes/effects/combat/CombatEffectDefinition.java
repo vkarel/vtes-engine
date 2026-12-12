@@ -394,6 +394,7 @@ public interface CombatEffectDefinition {
         private StrikeDefinition strikeDefinition;
         private int additionalStrikes;
         private boolean limitedAdditionalStrike;
+        private boolean limitedAdditionalStrikeExplicit;
         private boolean treatAggravatedAsNormal;
         private boolean aggravatedHandDamage;
         private boolean undodgeableStrikes;
@@ -583,14 +584,20 @@ public interface CombatEffectDefinition {
         }
 
         /**
-         * Declares whether this combat effect grants a limited additional strike
-         * for UI description derivation.
+         * Declares whether this combat effect's additional strikes count against the
+         * per-round additional-strike limit.
          *
-         * @param limitedAdditionalStrike {@code true} when a limited additional strike is granted
+         * <p>By VTES rules, every additional-strike source is limited by default when
+         * {@link #additionalStrikes(int)} is positive unless explicitly marked as not
+         * counting against the limit via {@code limitedAdditionalStrike(false)}.
+         *
+         * @param limitedAdditionalStrike {@code true} when limited (counts against the limit),
+         *                                {@code false} when explicitly unrestricted
          * @return this builder
          */
         public Builder limitedAdditionalStrike(boolean limitedAdditionalStrike) {
             this.limitedAdditionalStrike = limitedAdditionalStrike;
+            this.limitedAdditionalStrikeExplicit = true;
             return this;
         }
 
@@ -830,7 +837,9 @@ public interface CombatEffectDefinition {
             List<StrikeRestrictionPredicate> builtStrikeRestrictions = List.copyOf(strikeRestrictions);
             StrikeDefinition builtStrikeDef = strikeDefinition;
             int builtAdditionalStrikes = additionalStrikes;
-            boolean builtLimitedAdditionalStrike = limitedAdditionalStrike;
+            boolean builtLimitedAdditionalStrike = limitedAdditionalStrikeExplicit
+                    ? limitedAdditionalStrike
+                    : additionalStrikes > 0;
             boolean builtTreatAggAsNormal = treatAggravatedAsNormal;
             boolean builtAggHandDamage = aggravatedHandDamage;
             boolean builtUndodgeableStrikes = undodgeableStrikes;

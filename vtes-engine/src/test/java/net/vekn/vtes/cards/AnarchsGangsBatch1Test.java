@@ -305,11 +305,11 @@ class AnarchsGangsBatch1Test {
         CardView hook2 = t.attachInPlayCard(t.alice(), alice, "101191");
         CardView blur = t.spawnHandCard(t.alice(), "100227");
 
-        CombatView combat = t.startCombatAtStep(alice, bob, CombatStep.BEFORE_STRIKES, t.alice());
-        t.playAction(t.alice(), "100227", alice, blur); // 1 additional strike
-        t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
+        CombatView combat = t.startCombatAtStep(alice, bob, CombatStep.CHOOSE_STRIKES, t.alice());
         t.chooseWeaponStrike(t.alice(), hook1, "101191:strike");
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
+        t.advanceCombatTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "100227", alice, blur); // 1 additional strike
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES); // Additional strike pass 1
         assertThat(combat.strikePass()).isEqualTo(1);
         // Same hook1 cannot be used twice in the same round, but second copy hook2 CAN

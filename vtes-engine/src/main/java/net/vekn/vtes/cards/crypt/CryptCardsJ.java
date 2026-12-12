@@ -1526,11 +1526,7 @@ private static TriggerDefinitionBuilder jackDawsonInfluenceOutEquipTrigger() {
                 .name("Jacko: Gain 1 Optional Additional Strike (Not Counting Against Limit) in Round 1")
                 .combat(CombatEffectDefinition.builder("200659:add_strike_effect")
                         .duration(CombatEffectDuration.ROUND)
-                        .usableSteps(
-                                CombatStep.BEFORE_RANGE,
-                                CombatStep.DETERMINE_RANGE,
-                                CombatStep.BEFORE_STRIKES,
-                                CombatStep.CHOOSE_STRIKES)
+                        .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                         .additionalStrikes(1)
                         .limitedAdditionalStrike(false)
                         .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(s -> {
@@ -2256,13 +2252,12 @@ private static TriggerDefinitionBuilder jimmyDunnBurnOlderCopyTrigger() {
                 .name("Joaquin Murietta: Gain 1 Optional Additional Strike (Limited) in Round 1")
                 .combat(CombatEffectDefinition.builder("200708:add_strike_effect")
                         .duration(CombatEffectDuration.ROUND)
-                        .usableSteps(
-                                CombatStep.BEFORE_RANGE,
-                                CombatStep.DETERMINE_RANGE,
-                                CombatStep.BEFORE_STRIKES,
-                                CombatStep.CHOOSE_STRIKES)
+                        .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                         .additionalStrikes(1)
-                        .limitedAdditionalStrike(true))
+                        .limitedAdditionalStrike(true)
+                        .onAttach((game, combat, eff) -> eff.subjectId()
+                                .filter(combat::canGainLimitedAdditionalStrike)
+                                .ifPresent(combat::addLimitedAdditionalStrike)))
                 .assignable(isVampire())
                 .usable(allOf(
                         isReady(),
@@ -2490,10 +2485,11 @@ private static TriggerDefinitionBuilder josephDiGiaccomoLocationUnlockTrigger() 
                 .name("Juggler: Burn 1 Blood at Long Range to Strike: Dodge + Limited Additional Strike")
                 .combat(CombatEffectDefinition.builder("200733:dodge_effect")
                         .duration(CombatEffectDuration.ROUND)
-                        .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
+                        .usableSteps(CombatStep.CHOOSE_STRIKES)
                         .strikeDefinition(StrikeDefinition.builder("200733:dodge", StrikeKind.DODGE)
                                 .allowedRanges(CombatRange.LONG)
                                 .build())
+                        .limitedAdditionalStrike(true)
                         .onAttach((game, combat, eff) -> eff.subjectId()
                                 .filter(game::hasView)
                                 .map(game::getView)
@@ -2501,7 +2497,9 @@ private static TriggerDefinitionBuilder josephDiGiaccomoLocationUnlockTrigger() 
                                     if (juggler.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                         StandardGameActions.payBlood(juggler, 1);
                                         juggler.set(JUGGLER_DODGE_USED_COMBAT, combat.id().toString());
-                                        combat.addLimitedAdditionalStrike(juggler.id());
+                                        if (combat.canGainLimitedAdditionalStrike(juggler.id())) {
+                                            combat.addLimitedAdditionalStrike(juggler.id());
+                                        }
                                     }
                                 })))
                 .assignable(isVampire())
@@ -2516,8 +2514,7 @@ private static TriggerDefinitionBuilder josephDiGiaccomoLocationUnlockTrigger() 
                     return combat != null
                             && combat.isCombatant(subject.id())
                             && combat.range() == CombatRange.LONG
-                            && (combat.step() == CombatStep.BEFORE_STRIKES
-                                    || combat.step() == CombatStep.CHOOSE_STRIKES)
+                            && combat.step() == CombatStep.CHOOSE_STRIKES
                             && !combat.id().toString().equals(
                                     subject.optionalString(JUGGLER_DODGE_USED_COMBAT).orElse(null));
                 });

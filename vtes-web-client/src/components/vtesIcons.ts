@@ -261,3 +261,102 @@ export function resolveActionLogCardTypeIcons(
 
   return icons;
 }
+
+/**
+ * Resolves the KRCG discipline SVG icon(s) highlighting the chosen play mode of a card,
+ * action, or effect.
+ *
+ * Uses explicit chosen {@code disciplines} when present: mixed-case 3-letter codes preserve
+ * each discipline's individual inferior/superior level (e.g. {@code ["dom", "FOR"]}), while
+ * all-lowercase codes or full discipline names apply {@code effectLevel} when it indicates
+ * superior play. When {@code disciplines} is absent/empty and an explicit {@code effectLevel}
+ * is set, falls back to {@code fallbackCardDisciplines} only for single-discipline cards so
+ * multi-discipline cards are never misattributed.
+ */
+export function resolvePlayModeDisciplineIcons(
+  effectLevel?: string | null,
+  disciplines?: readonly string[] | null,
+  fallbackCardDisciplines?: readonly string[] | null,
+): EntityDisciplineIcon[] {
+  const normalizedRaw = effectLevel?.trim().toLowerCase();
+  const normalizedLevel: 'INFERIOR' | 'SUPERIOR' | null =
+    normalizedRaw === 'superior' || normalizedRaw === 'sup'
+      ? 'SUPERIOR'
+      : normalizedRaw === 'inferior' || normalizedRaw === 'inf'
+        ? 'INFERIOR'
+        : null;
+
+  const cleanedDisciplines = (disciplines ?? []).map((d) => d.trim()).filter(Boolean);
+  const cleanedFallback = (fallbackCardDisciplines ?? []).map((d) => d.trim()).filter(Boolean);
+
+  const isFallback = cleanedDisciplines.length === 0;
+  const rawTokens = !isFallback
+    ? cleanedDisciplines
+    : normalizedLevel !== null && cleanedFallback.length === 1
+      ? cleanedFallback
+      : [];
+
+  if (rawTokens.length === 0) {
+    return [];
+  }
+
+  const hasExplicitUppercaseCode =
+    !isFallback &&
+    rawTokens.some(
+      (tok) =>
+        tok.length === 3 &&
+        DISCIPLINE_NAME_BY_CODE[tok.toLowerCase()] !== undefined &&
+        tok === tok.toUpperCase() &&
+        tok !== tok.toLowerCase(),
+    );
+
+  const icons: EntityDisciplineIcon[] = [];
+  const seen = new Set<string>();
+
+  for (const token of rawTokens) {
+    let code: string | undefined;
+    let level: 'INFERIOR' | 'SUPERIOR';
+
+    const lower = token.toLowerCase();
+    if (token.length === 3 && DISCIPLINE_NAME_BY_CODE[lower]) {
+      code = lower;
+      if (isFallback) {
+        level = normalizedLevel === 'SUPERIOR' ? 'SUPERIOR' : 'INFERIOR';
+      } else if (hasExplicitUppercaseCode) {
+        const isUpper = token === token.toUpperCase() && token !== lower;
+        level = isUpper ? 'SUPERIOR' : 'INFERIOR';
+      } else {
+        level = normalizedLevel === 'SUPERIOR' ? 'SUPERIOR' : 'INFERIOR';
+      }
+    } else {
+      code = DISCIPLINE_CODE_BY_NAME[token] ?? DISCIPLINE_CODE_LOWER[lower];
+      level = normalizedLevel === 'SUPERIOR' ? 'SUPERIOR' : 'INFERIOR';
+    }
+
+    if (!code) {
+      continue;
+    }
+    const name = DISCIPLINE_NAME_BY_CODE[code];
+    if (!name) {
+      continue;
+    }
+
+    const effectiveLevel: 'INFERIOR' | 'SUPERIOR' =
+      level === 'SUPERIOR' && !SINGLE_LEVEL_CODES.has(code) ? 'SUPERIOR' : 'INFERIOR';
+    const dedupeKey = `${code}:${effectiveLevel}`;
+    if (seen.has(dedupeKey)) {
+      continue;
+    }
+    seen.add(dedupeKey);
+
+    const folder = effectiveLevel === 'SUPERIOR' ? 'sup' : 'inf';
+    icons.push({
+      name,
+      code,
+      level: effectiveLevel,
+      url: `${KRCG_DISC_SVG_BASE}/${folder}/${code}.svg`,
+    });
+  }
+
+  return icons;
+}

@@ -42,6 +42,7 @@
     "lockedAngle": "Úhel otočení (lock): {{angle}}°",
     "cardSize": "Velikost karet: {{percent}}%",
     "autoPassOnlyOption": "Automaticky pasovat, když je Pas jedinou možností",
+    "showClientEventLog": "Zobrazit klientský protokol událostí",
     "reset": "Obnovit",
     "close": "Zavřít",
     "closeAria": "Zavřít okno nastavení"
@@ -172,7 +173,7 @@
     "availableActionsTitle": "Dostupné akce a dotazy",
     "currentActionTitle": "Aktuální akce",
     "pendingGameActionTitle": "Rozpracovaná herní akce",
-    "gameActionLogTitle": "Záznam herních akcí",
+    "gameActionLogTitle": "Herní záznam",
     "clientEventLogTitle": "Klientský protokol událostí",
     "stats": {
       "sect": "Sekta: {{value}}",
@@ -262,19 +263,28 @@
     "impulse": "Impulz: {{name}}",
     "unknown": "Neznámý",
     "stack": {
+      "cancelWindowBadge": "Okno zrušení",
+      "playingCard": "Hraje se: {{card}}",
+      "stackCount": "{{count}} na zásobníku",
       "cancelStack": "Zásobník zrušení / vyhodnocení ({{count}})",
       "cardBeingPlayed": "Právě hraná karta / akce",
       "cardsInResolution": "Karty ve vyhodnocení",
       "playedBy": "Hraje {{name}}",
+      "playedByMinion": "Hraje {{name}} ({{minion}})",
       "evaluatesBefore": "↓ vyhodnotí se dříve / ruší",
       "controller": "Ovládá: {{name}}",
       "cancelPriority": "Priorita zrušení: {{name}}",
-      "yourCancelPriority": "Vaše priorita zrušení"
+      "yourCancelPriority": "Vaše priorita zrušení",
+      "waitingCancelDecision": "Čeká se na rozhodnutí: {{name}}",
+      "yourCancelDecision": "Vaše rozhodnutí — zrušit nebo pasovat",
+      "cancelWindowOpen": "Čeká se na rozhodnutí o zrušení"
     },
     "action": {
       "title": "Akce: {{title}}",
       "directed": "Směrovaná",
       "undirected": "Nesmérovaná",
+      "stealthLabel": "Stealth",
+      "interceptLabel": "Intercept",
       "stealthVsIntercept": "Stealth {{stealth}} vs Intercept {{intercept}}",
       "bleed": "Bleed {{amount}}",
       "hunt": "Lov {{amount}}",
@@ -360,6 +370,8 @@
     "activeBadge": "[AKTIVNÍ]",
     "impulseBadge": "[IMPULZ]",
     "targetBadge": "[CÍL]",
+    "chosenTargetBadge": "✓ CÍL",
+    "chosenTargetNumberedBadge": "✓ CÍL #{{index}}",
     "entityRoles": {
       "ACTING": "JEDNÁ",
       "BLOCKING": "BLOKUJE",
@@ -387,7 +399,13 @@
     "connectPrompt": "Zadejte WebSocket URL, UUID hráče a UUID hry výše pro připojení.",
     "contextMenu": {
       "chooseAction": "Zvolit akci",
+      "playCard": "Zahrát kartu",
       "target": "Zacílit",
+      "selectTarget": "Vybrat cíl ({{count}}/{{max}})",
+      "targetAndConfirm": "Zacílit a potvrdit ({{count}}/{{max}})",
+      "targetAndConfirmCount": "Zacílit a potvrdit ({{count}})",
+      "removeTarget": "Odebrat cíl",
+      "confirmTargets": "Potvrdit cíle ({{count}})",
       "forget": "Zapomenout",
       "declareBlock": "Blokovat",
       "transferToRange": "Převést +Krev ({{min}}–{{max}})",
@@ -571,6 +589,45 @@
     "ENTER_COMBAT": "Vstup do boje",
     "SPECIAL": "Speciální"
   },
+  "actionStates": {
+    "DECLARED": "Vyhlášeno",
+    "AS_THE_ACTION_IS_ANNOUNCED": "Akce oznámena",
+    "MODIFY_ACTION": "Modifikace akce",
+    "SELECT_BLOCKERS": "Výběr blokerů",
+    "BLOCK_ATTEMPT": "Pokus o blok",
+    "ACTION_BLOCKED": "Akce zablokována",
+    "BLOCKS_DECLINED": "Bloky odmítnuty",
+    "REFERENDUM": "Referendum",
+    "IN_COMBAT": "V boji",
+    "POST_BLOCK": "Po bloku",
+    "POST_ACTION": "Po akci",
+    "RESOLVING": "Vyhodnocování",
+    "RESOLVED": "Vyhodnoceno"
+  },
+  "gameActionStates": {
+    "INITIALIZING": "Inicializace",
+    "GATHERING_ARGUMENTS": "Výběr možností",
+    "READY": "Připraveno",
+    "CANCEL_WINDOW": "Okno zrušení",
+    "RESOLVED": "Vyhodnoceno",
+    "CANCELLED": "Zrušeno"
+  },
+  "combatSteps": {
+    "BEFORE_RANGE": "Před určením dosahu",
+    "DETERMINE_RANGE": "Určení dosahu",
+    "BEFORE_STRIKES": "Před údery",
+    "CHOOSE_STRIKES": "Volba úderů",
+    "RESOLVE_STRIKES": "Vyhodnocení úderů",
+    "DAMAGE_RESOLUTION": "Vyhodnocení poškození",
+    "GAIN_ADDITIONAL_STRIKE": "Dodatečné údery",
+    "PRESS": "Press",
+    "END_OF_ROUND": "Konec kola",
+    "END_OF_COMBAT": "Konec boje"
+  },
+  "combatRanges": {
+    "CLOSE": "Na blízko",
+    "LONG": "Na dálku"
+  },
   "cardInteraction": {
     "inferior": "Nižší (Inferior)",
     "inferiorWithDiscs": "Nižší [{{discs}}]",
@@ -621,6 +678,7 @@
       "additionalStrikeOne": "+1 další úder",
       "additionalStrikeMany": "+{{count}} další údery",
       "limitedAdditionalStrike": "+1 omezený další úder",
+      "limitedAdditionalStrikeMany": "+{{count}} omezené další údery",
       "additionalStrike": "Další úder",
       "effect": "Bojový efekt"
     },

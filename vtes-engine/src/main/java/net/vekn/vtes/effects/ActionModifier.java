@@ -32,6 +32,22 @@ import net.vekn.vtes.views.View;
 public interface ActionModifier {
 
     /**
+     * Checks whether {@code source} statically forbids {@code actingMinion} from performing
+     * the action definition identified by {@code actionDefId} (used during usability checks
+     * so prohibited actions such as Kyoko Shinsegawa's normal hunt are not offered).
+     *
+     * @param game         current game instance
+     * @param source       uncontested in-play entity providing this modifier
+     * @param actingMinion candidate acting minion view
+     * @param actionDefId  game action / action definition identifier
+     * @return optional human-readable prohibition reason if the action cannot be performed
+     */
+    default Optional<String> actionDefinitionProhibitionReason(
+            Game game, View source, View actingMinion, String actionDefId) {
+        return Optional.empty();
+    }
+
+    /**
      * Validates whether {@code source} forbids {@code actingMinion} from announcing {@code action}.
      *
      * @param game           current game instance
@@ -252,6 +268,36 @@ public interface ActionModifier {
         combined.addAll(primary);
         combined.addAll(merged.actionModifiers());
         return combined;
+    }
+
+    /**
+     * Checks whether any active uncontested in-play {@link ActionModifier} prohibits
+     * {@code actingMinion} from performing the action definition {@code actionDefId}.
+     *
+     * @param game         current game instance
+     * @param actingMinion candidate acting minion view
+     * @param actionDefId  game action / action definition identifier
+     * @return optional human-readable prohibition reason
+     */
+    static Optional<String> actionDefinitionProhibitionReason(
+            Game game, View actingMinion, String actionDefId) {
+        if (game == null || actingMinion == null || actingMinion.isContested()
+                || actionDefId == null || actionDefId.isBlank()) {
+            return Optional.empty();
+        }
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                Optional<String> rejection = mod.actionDefinitionProhibitionReason(
+                        game, source, actingMinion, actionDefId);
+                if (rejection.isPresent()) {
+                    return rejection;
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /**

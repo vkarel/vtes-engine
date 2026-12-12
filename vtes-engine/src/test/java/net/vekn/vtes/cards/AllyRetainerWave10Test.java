@@ -495,7 +495,7 @@ class AllyRetainerWave10Test {
             CardView b = t.spawnVampire(t.bob(), VAMP_THA, 5);
             t.game().reconcile();
 
-            CombatView c = t.startCombatAtStep(ally, b, CombatStep.BEFORE_RANGE, t.alice());
+            CombatView c = t.startCombatAtStep(ally, b, CombatStep.GAIN_ADDITIONAL_STRIKE, t.alice());
             assertThat(c.handStrikeDamageType(ally.id())).isEqualTo(DamageType.AGGRAVATED);
             t.playAction(t.alice(), "100170:add_strike", ally, ally);
             assertThat(c.additionalStrikes(ally.id())).isEqualTo(1);
@@ -640,7 +640,7 @@ class AllyRetainerWave10Test {
             CardView b = t.spawnVampire(t.bob(), VAMP_THA, 4);
             t.game().reconcile();
 
-            CombatView c = t.startCombatAtStep(ally, b, CombatStep.BEFORE_RANGE, t.alice());
+            CombatView c = t.startCombatAtStep(ally, b, CombatStep.GAIN_ADDITIONAL_STRIKE, t.alice());
             t.playAction(t.alice(), "101602:add_strike", ally, ally);
             assertThat(c.additionalStrikes(ally.id())).isEqualTo(1);
             assertThat(t.findCombatEffect("101602:maneuver").definition().maneuverGrants()).hasSize(1);

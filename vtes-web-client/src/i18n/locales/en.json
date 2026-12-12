@@ -42,6 +42,7 @@
     "lockedAngle": "Locked Angle: {{angle}}°",
     "cardSize": "Card Size: {{percent}}%",
     "autoPassOnlyOption": "Auto-pass when only Pass is possible",
+    "showClientEventLog": "Show Client Event Log",
     "reset": "Reset",
     "close": "Close",
     "closeAria": "Close settings modal"
@@ -172,7 +173,7 @@
     "availableActionsTitle": "Available Actions & Prompts",
     "currentActionTitle": "Current Action",
     "pendingGameActionTitle": "Pending Game Action",
-    "gameActionLogTitle": "Game Action Log",
+    "gameActionLogTitle": "Game Log",
     "clientEventLogTitle": "Client Event Log",
     "stats": {
       "sect": "Sect: {{value}}",
@@ -262,19 +263,28 @@
     "impulse": "Impulse: {{name}}",
     "unknown": "Unknown",
     "stack": {
+      "cancelWindowBadge": "Cancel Window",
+      "playingCard": "Playing: {{card}}",
+      "stackCount": "{{count}} on stack",
       "cancelStack": "Cancel / Evaluation Stack ({{count}})",
       "cardBeingPlayed": "Card / Action Being Played",
       "cardsInResolution": "Cards in Play Resolution",
       "playedBy": "Played by {{name}}",
+      "playedByMinion": "Played by {{name}} ({{minion}})",
       "evaluatesBefore": "↓ evaluates before / cancels",
       "controller": "Controller: {{name}}",
       "cancelPriority": "Cancel Priority: {{name}}",
-      "yourCancelPriority": "Your Cancel Priority"
+      "yourCancelPriority": "Your Cancel Priority",
+      "waitingCancelDecision": "Waiting for {{name}} to decide",
+      "yourCancelDecision": "Your decision — cancel or pass",
+      "cancelWindowOpen": "Awaiting cancel decision"
     },
     "action": {
       "title": "Action: {{title}}",
       "directed": "Directed",
       "undirected": "Undirected",
+      "stealthLabel": "Stealth",
+      "interceptLabel": "Intercept",
       "stealthVsIntercept": "Stealth {{stealth}} vs Intercept {{intercept}}",
       "bleed": "Bleed {{amount}}",
       "hunt": "Hunt {{amount}}",
@@ -360,6 +370,8 @@
     "activeBadge": "[ACTIVE]",
     "impulseBadge": "[IMPULSE]",
     "targetBadge": "[TARGET]",
+    "chosenTargetBadge": "✓ TARGET",
+    "chosenTargetNumberedBadge": "✓ TARGET #{{index}}",
     "entityRoles": {
       "ACTING": "ACTING",
       "BLOCKING": "BLOCKING",
@@ -387,7 +399,13 @@
     "connectPrompt": "Enter WebSocket URL, Player UUID, and Game UUID above to connect.",
     "contextMenu": {
       "chooseAction": "Choose Action",
+      "playCard": "Play Card",
       "target": "Target",
+      "selectTarget": "Select Target ({{count}}/{{max}})",
+      "targetAndConfirm": "Target & Confirm ({{count}}/{{max}})",
+      "targetAndConfirmCount": "Target & Confirm ({{count}})",
+      "removeTarget": "Remove Target",
+      "confirmTargets": "Confirm Targets ({{count}})",
       "forget": "Forget",
       "declareBlock": "Declare Block",
       "transferToRange": "Transfer +Blood ({{min}}–{{max}})",
@@ -571,6 +589,45 @@
     "ENTER_COMBAT": "Enter Combat",
     "SPECIAL": "Special"
   },
+  "actionStates": {
+    "DECLARED": "Declared",
+    "AS_THE_ACTION_IS_ANNOUNCED": "Action Announced",
+    "MODIFY_ACTION": "Modify Action",
+    "SELECT_BLOCKERS": "Select Blockers",
+    "BLOCK_ATTEMPT": "Block Attempt",
+    "ACTION_BLOCKED": "Action Blocked",
+    "BLOCKS_DECLINED": "Blocks Declined",
+    "REFERENDUM": "Referendum",
+    "IN_COMBAT": "In Combat",
+    "POST_BLOCK": "Post-Block",
+    "POST_ACTION": "Post-Action",
+    "RESOLVING": "Resolving",
+    "RESOLVED": "Resolved"
+  },
+  "gameActionStates": {
+    "INITIALIZING": "Initializing",
+    "GATHERING_ARGUMENTS": "Choosing Options",
+    "READY": "Ready",
+    "CANCEL_WINDOW": "Cancel Window",
+    "RESOLVED": "Resolved",
+    "CANCELLED": "Cancelled"
+  },
+  "combatSteps": {
+    "BEFORE_RANGE": "Before Range",
+    "DETERMINE_RANGE": "Determine Range",
+    "BEFORE_STRIKES": "Before Strikes",
+    "CHOOSE_STRIKES": "Choose Strikes",
+    "RESOLVE_STRIKES": "Resolve Strikes",
+    "DAMAGE_RESOLUTION": "Damage Resolution",
+    "GAIN_ADDITIONAL_STRIKE": "Additional Strikes",
+    "PRESS": "Press",
+    "END_OF_ROUND": "End of Round",
+    "END_OF_COMBAT": "End of Combat"
+  },
+  "combatRanges": {
+    "CLOSE": "Close Range",
+    "LONG": "Long Range"
+  },
   "cardInteraction": {
     "inferior": "Inferior",
     "inferiorWithDiscs": "Inferior [{{discs}}]",
@@ -621,6 +678,7 @@
       "additionalStrikeOne": "+1 additional strike",
       "additionalStrikeMany": "+{{count}} additional strikes",
       "limitedAdditionalStrike": "+1 limited additional strike",
+      "limitedAdditionalStrikeMany": "+{{count}} limited additional strikes",
       "additionalStrike": "Additional strike",
       "effect": "Combat effect"
     },

@@ -59,13 +59,34 @@ class GoAnarchActionTest {
     void usabilityRestrictionsRejectTitledAnarchAndInsufficientBloodVampires() {
         CardTestHarness t = CardTestHarness.twoPlayer();
         CardView alexa = t.spawnVampire(t.alice(), ALEXA_TITLED_CAMARILLA, 8);
-        CardView rayne = t.spawnVampire(t.alice(), RAYNE_ANARCH, 2);
         CardView sarahLow = t.spawnVampire(t.alice(), SARAH_UNTITLED_CAMARILLA, 1);
 
         t.enterMinionPhase(t.alice());
         assertThat(isGoAnarchUsable(t, alexa)).isFalse();
-        assertThat(isGoAnarchUsable(t, rayne)).isFalse();
         assertThat(isGoAnarchUsable(t, sarahLow)).isFalse();
+
+        // Spawning an Anarch vampire lowers Go Anarch cost to 1 blood for Alice's vampires
+        CardView rayne = t.spawnVampire(t.alice(), RAYNE_ANARCH, 2);
+        CardView sarahEmpty = t.spawnVampire(t.alice(), SARAH_UNTITLED_CAMARILLA, 0);
+        assertThat(isGoAnarchUsable(t, rayne)).isFalse();
+        assertThat(isGoAnarchUsable(t, sarahLow)).isTrue();
+        assertThat(isGoAnarchUsable(t, sarahEmpty)).isFalse();
+    }
+
+    @Test
+    void goAnarchCostsOnlyOneBloodWhenControllerControlsReadyAnarchVampire() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        t.spawnVampire(t.alice(), RAYNE_ANARCH, 2);
+        CardView sarah = t.spawnVampire(t.alice(), SARAH_UNTITLED_CAMARILLA, 1);
+
+        t.enterMinionPhase(t.alice());
+        assertThat(isGoAnarchUsable(t, sarah)).isTrue();
+
+        t.playAction(t.alice(), StandardGameActions.GO_ANARCH, sarah, null);
+        t.resolveCurrentActionUnblocked();
+
+        assertThat(sarah.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(0);
+        assertThat(CardRequirements.hasSect(Sect.ANARCH).test(t.game(), sarah)).isTrue();
     }
 
     @Test

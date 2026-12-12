@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import i18n, { translateActionDescription } from '../i18n';
+import i18n, { translateActionDescription, translateGameAction } from '../i18n';
 import type {
   ClientAction,
   ClientActionPrompt,
@@ -13,6 +13,10 @@ import type {
   KrcgCard,
   NumberRangeSpec,
 } from '../types/protocol';
+import {
+  extractDisciplineCodeIcons,
+  resolvePlayModeDisciplineIcons,
+} from './vtesIcons';
 
 export const INFLUENCE_TO_ACTION_ID = 'standard_influence_to';
 export const INFLUENCE_FROM_ACTION_ID = 'standard_influence_from';
@@ -59,6 +63,13 @@ export function computeActionableHighlights(
       }
       if (choice.subjectId && entitiesById[choice.subjectId]) {
         actionableIds.add(choice.subjectId);
+      }
+      if (choice.actionId === DISCARD_CARD_ACTION_ID && viewer) {
+        for (const entity of Object.values(entitiesById)) {
+          if (entity.region === 'HAND' && entity.controllerId === viewer.id) {
+            actionableIds.add(entity.id);
+          }
+        }
       }
     }
     for (const blockerId of eligibleBlockerIds ?? []) {
@@ -145,6 +156,56 @@ export function collectEntityInspectorActions(
 }
 
 /**
+ * Regions representing permanents currently in play on the table (locations, equipment, retainers,
+ * ready/torpor/incapacitated minions, and contested cards).
+ */
+export const IN_PLAY_PERMANENT_REGIONS: ReadonlySet<string> = new Set([
+  'IN_PLAY',
+  'READY',
+  'TORPOR',
+  'INCAPACITATED',
+  'CONTESTED',
+]);
+
+export interface PermanentInPlayActionGroups {
+  permanentActions: ClientChooseAction[];
+  handActions: ClientChooseAction[];
+}
+
+/**
+ * Returns whether {@code entity} is a permanent currently in play on the table.
+ */
+export function isPermanentInPlay(entity: ClientEntity | null | undefined): boolean {
+  return Boolean(entity && IN_PLAY_PERMANENT_REGIONS.has(entity.region));
+}
+
+/**
+ * Collects usable actions for a permanent currently in play, partitioned into innate / in-play
+ * actions first and hand-card actions second so single-click context menus remain scannable.
+ */
+export function getPermanentInPlayActions(
+  entity: ClientEntity | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  viewer: ClientPlayer | null | undefined,
+): PermanentInPlayActionGroups {
+  if (!isPermanentInPlay(entity)) {
+    return { permanentActions: [], handActions: [] };
+  }
+  const all = collectEntityInspectorActions(entity, entitiesById, viewer);
+  const permanentActions: ClientChooseAction[] = [];
+  const handActions: ClientChooseAction[] = [];
+  for (const choice of all) {
+    const provider = choice.providerId ? entitiesById[choice.providerId] : undefined;
+    if (provider?.region === 'HAND') {
+      handActions.push(choice);
+    } else {
+      permanentActions.push(choice);
+    }
+  }
+  return { permanentActions, handActions };
+}
+
+/**
  * Returns usable actions eligible for direct double-click activation on an {@code IN_PLAY}
  * permanent/location (e.g. Warsaw Station, The Labyrinth, Hunting Grounds) or a {@code HAND} card.
  * Excludes minions ({@code READY}, {@code TORPOR}, {@code UNCONTROLLED}) so inspecting or toggling
@@ -159,6 +220,68 @@ export function getDirectActivateActions(
     return [];
   }
   return collectEntityInspectorActions(entity, entitiesById, viewer);
+}
+
+/** Standard game action ID for discarding a card during Discard phase. */
+export const DISCARD_CARD_ACTION_ID = 'standard_discard_card';
+
+export interface DiscardPhaseHandActions {
+  /** Standard {@code standard_discard_card} choice if available to the viewer. */
+  discardAction: ClientChooseAction | null;
+  /** Any playable direct card actions for this hand card during discard phase (e.g., Event cards). */
+  playActions: ClientChooseAction[];
+}
+
+/**
+ * Collects local context-menu actions for a card in the viewer's hand during {@code DISCARD}
+ * phase: the standard {@code standard_discard_card} game action (when available) and any
+ * playable direct card actions (such as Event cards).
+ */
+export function getDiscardPhaseHandActions(
+  entity: ClientEntity | null | undefined,
+  phase: string | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  viewer: ClientPlayer | null | undefined,
+): DiscardPhaseHandActions {
+  if (
+    !entity ||
+    entity.region !== 'HAND' ||
+    !viewer ||
+    entity.controllerId !== viewer.id ||
+    phase?.toUpperCase() !== 'DISCARD'
+  ) {
+    return { discardAction: null, playActions: [] };
+  }
+  const discardAction =
+    viewer.possibleGameActions?.find((c) => c.actionId === DISCARD_CARD_ACTION_ID) ?? null;
+  const playActions = getDirectActivateActions(entity, entitiesById, viewer).filter(
+    (c) => c.actionId !== DISCARD_CARD_ACTION_ID,
+  );
+  return { discardAction, playActions };
+}
+
+/**
+ * Returns whether an incoming {@link ClientArgumentPrompt} is the {@code targetCard} prompt for
+ * {@code standard_discard_card} matching a hand card the user already selected from the discard
+ * phase local context menu.
+ */
+export function shouldAutoSubmitDiscardCardTarget(
+  argumentPrompt: ClientArgumentPrompt | null | undefined,
+  pendingDiscardCardId: string | null | undefined,
+): boolean {
+  if (!argumentPrompt || !pendingDiscardCardId) {
+    return false;
+  }
+  if (
+    argumentPrompt.gameActionDefinitionId !== DISCARD_CARD_ACTION_ID ||
+    argumentPrompt.argumentName !== 'targetCard'
+  ) {
+    return false;
+  }
+  if (argumentPrompt.spec?.kind === 'ENTITY_CHOICE') {
+    return argumentPrompt.spec.candidateIds.includes(pendingDiscardCardId);
+  }
+  return true;
 }
 
 /**
@@ -329,6 +452,289 @@ export function formatPairedActionOptionLabel(
     return choice.actionId.slice(colonIdx + 1);
   }
   return t('cardInteraction.optionFallback', { index: index + 1, actionId: choice.actionId });
+}
+
+const GENERIC_ACTION_DESC_KEYS = [
+  'actionDesc.action.directed',
+  'actionDesc.action.undirected',
+  'actionDesc.action.bleed',
+  'actionDesc.action.hunt',
+  'actionDesc.action.political',
+  'actionDesc.action.enterCombat',
+  'actionDesc.action.rescue',
+  'actionDesc.action.equip',
+  'actionDesc.action.employ',
+  'actionDesc.action.recruit',
+  'actionDesc.modifier.reaction',
+  'actionDesc.modifier.actionModifier',
+  'actionDesc.combat.effect',
+] as const;
+
+const HEADER_ONLY_LINE_RE =
+  /^(?:(?:master|unique|location|hunting ground|trifle|out-of-turn|anarch|black hand|camarilla|sabbat|laibon|independent|requires\b|only usable\b)[^.]*\.\s*)+$/i;
+
+const BRACKET_DISC_STRIP_RE = /\s*\[[a-zA-Z]{3}\]\s*/g;
+
+function truncateSummary(text: string, maxLen = 160): string {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxLen) {
+    return normalized;
+  }
+  return `${normalized.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+/**
+ * Extracts a concise effect summary from printed KRCG {@code cardText} matching the chosen
+ * discipline code(s) and play-mode {@code effectLevel} (stripping the leading bracketed
+ * discipline tokens when discipline SVG icons are rendered). For disciplineless cards/locations,
+ * returns the first substantive effect line.
+ */
+export function extractCardModeSummary(
+  cardText: string | null | undefined,
+  disciplines?: readonly string[] | null,
+  effectLevel?: string | null,
+): string | null {
+  if (!cardText || !cardText.trim()) {
+    return null;
+  }
+  const lines = cardText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) {
+    return null;
+  }
+
+  const modeIcons = resolvePlayModeDisciplineIcons(effectLevel, disciplines);
+  if (modeIcons.length > 0) {
+    const tokens = modeIcons.map((d) => (d.level === 'SUPERIOR' ? d.code.toUpperCase() : d.code));
+    const exactPrefix = new RegExp(
+      `^${tokens.map((tok) => `\\[${tok}\\]`).join('\\s*')}\\s*(.+)$`,
+    );
+    for (const line of lines) {
+      const match = exactPrefix.exec(line);
+      if (match && match[1]?.trim()) {
+        return truncateSummary(match[1]);
+      }
+    }
+    if (tokens.length > 1) {
+      const matchedParts: string[] = [];
+      for (const tok of tokens) {
+        const singlePrefix = new RegExp(`^\\[${tok}\\]\\s*(.+)$`);
+        for (const line of lines) {
+          const match = singlePrefix.exec(line);
+          if (match && match[1]?.trim()) {
+            matchedParts.push(match[1].trim());
+            break;
+          }
+        }
+      }
+      if (matchedParts.length > 0) {
+        return truncateSummary(matchedParts.join(' · '));
+      }
+    }
+    return null;
+  }
+
+  const substantive = lines.find((line) => !HEADER_ONLY_LINE_RE.test(line));
+  return truncateSummary(substantive ?? lines[0]);
+}
+
+function isGenericActionDescription(text: string | null | undefined, t: TFunction): boolean {
+  if (!text) {
+    return true;
+  }
+  const normalized = text.trim().toLowerCase();
+  if (!normalized) {
+    return true;
+  }
+  for (const key of GENERIC_ACTION_DESC_KEYS) {
+    const localized = t(key, { defaultValue: '' }).trim().toLowerCase();
+    if (localized && normalized === localized) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export interface ActionMenuChoiceDisplay {
+  /** Optional acting minion prefix when the action belongs to a different minion than the menu target. */
+  subjectPrefix: string | null;
+  /** Primary action title (with redundant bracketed discipline tokens stripped when icons render). */
+  title: string;
+  /** Concise effect summary describing what choosing this action does, or {@code null}. */
+  summary: string | null;
+  /** Chosen discipline code(s) for rendering official VTES discipline SVG icon(s). */
+  disciplines: string[] | null;
+  /** Chosen play-mode level ({@code "inferior"} / {@code "superior"}) for icon resolution. */
+  effectLevel: string | null;
+  /** Fallback printed card disciplines for single-discipline cards when {@code disciplines} is absent. */
+  fallbackCardDisciplines: readonly string[] | null;
+}
+
+export interface ActionMenuChoiceDisplayOptions {
+  entitiesById: Record<string, ClientEntity>;
+  cardsById: Record<string, KrcgCard>;
+  t?: TFunction;
+  /** Optional explicit card associated with this menu (e.g. paired hand card). */
+  card?: KrcgCard;
+  /** Entity ID whose name should not be repeated as a subject prefix. */
+  hideSubjectId?: string | null;
+  /** Viewer player ID (never shown as a subject prefix). */
+  viewerPlayerId?: string | null;
+  /** Optional sibling choices (used for paired inferior/superior fallback labeling). */
+  allChoices?: ClientChooseAction[];
+  /** Index of {@code choice} within {@code allChoices}. */
+  choiceIndex?: number;
+}
+
+const KNOWN_STANDARD_ACTION_IDS = new Set([
+  'standard_bleed',
+  'standard_hunt',
+  'standard_rescue',
+  'standard_rescue_from_torpor',
+  'standard_diablerie',
+  'standard_influence_to',
+  'standard_influence_from',
+  'standard_influence_out',
+  'standard_influence_choose_path',
+  'standard_influence_draw_crypt',
+  'standard_draw_card',
+  'standard_discard',
+  'standard_discard_card',
+  'standard_unlock_edge',
+  'standard_leave_torpor',
+  'standard_pass_cancel_priority',
+  'standard_cast_votes',
+  'standard_cast_ballot',
+  'standard_pay_title_contest',
+  'standard_yield_title_contest',
+  'standard_pass_phase',
+  'standard_go_anarch',
+  'payRemainingCost',
+]);
+
+/**
+ * Builds structured display metadata (title, discipline icon inputs, optional subject prefix,
+ * and concise exact-effect summary) for a game action item inside an entity context menu.
+ */
+export function buildActionMenuChoiceDisplay(
+  choice: ClientChooseAction,
+  options: ActionMenuChoiceDisplayOptions,
+): ActionMenuChoiceDisplay {
+  const t = options.t ?? i18n.t;
+  const { entitiesById, cardsById } = options;
+
+  const providerEntity = choice.providerId ? entitiesById[choice.providerId] : undefined;
+  const colonIdx = choice.actionId.indexOf(':');
+  const resolvedCard =
+    options.card ??
+    (providerEntity?.cardId ? cardsById[providerEntity.cardId] : undefined) ??
+    cardsById[choice.actionId] ??
+    (colonIdx > 0 ? cardsById[choice.actionId.slice(0, colonIdx)] : undefined) ??
+    undefined;
+
+  // Derive discipline codes from explicit choice fields or bracketed tokens in choice.label
+  let effectiveDisciplines: string[] | null =
+    choice.disciplines && choice.disciplines.length > 0 ? [...choice.disciplines] : null;
+  let effectiveLevel: string | null = choice.effectLevel ?? null;
+
+  if (!effectiveDisciplines && choice.label) {
+    const labelIcons = extractDisciplineCodeIcons(choice.label);
+    if (labelIcons.length > 0) {
+      effectiveDisciplines = labelIcons.map((d) =>
+        d.level === 'SUPERIOR' ? d.code.toUpperCase() : d.code,
+      );
+      if (!effectiveLevel) {
+        effectiveLevel = labelIcons.some((d) => d.level === 'SUPERIOR') ? 'superior' : 'inferior';
+      }
+    }
+  }
+
+  // Also infer inferior/superior for paired cardId / cardId_2 choices when backend omitted them
+  if (!effectiveDisciplines && !effectiveLevel && resolvedCard?.id) {
+    const printedDiscs = resolvedCard.disciplines ?? [];
+    if (choice.actionId === resolvedCard.id && printedDiscs.length === 1) {
+      effectiveDisciplines = [printedDiscs[0].toLowerCase()];
+      effectiveLevel = 'inferior';
+    } else if (choice.actionId === `${resolvedCard.id}_2` && printedDiscs.length === 1) {
+      effectiveDisciplines = [printedDiscs[0].toUpperCase()];
+      effectiveLevel = 'superior';
+    }
+  }
+
+  const resolvedIcons = resolvePlayModeDisciplineIcons(
+    effectiveLevel,
+    effectiveDisciplines,
+    resolvedCard?.disciplines,
+  );
+
+  let rawTitle: string;
+  if (KNOWN_STANDARD_ACTION_IDS.has(choice.actionId)) {
+    rawTitle = translateGameAction(t, choice.actionId, choice.label);
+  } else if (choice.label && choice.label.trim().length > 0) {
+    rawTitle = choice.label.trim();
+  } else if (resolvedCard) {
+    rawTitle = resolvedCard.name;
+  } else if (colonIdx > 0 && colonIdx < choice.actionId.length - 1) {
+    rawTitle = choice.actionId.slice(colonIdx + 1);
+  } else if (options.allChoices && options.choiceIndex !== undefined) {
+    rawTitle = formatPairedActionOptionLabel(
+      choice,
+      options.choiceIndex,
+      options.allChoices,
+      resolvedCard,
+      t,
+    );
+  } else {
+    rawTitle = choice.actionId;
+  }
+
+  const title =
+    resolvedIcons.length > 0
+      ? rawTitle.replace(BRACKET_DISC_STRIP_RE, ' ').replace(/\s+/g, ' ').trim() || rawTitle
+      : rawTitle;
+
+  let subjectPrefix: string | null = null;
+  if (
+    choice.subjectId &&
+    choice.subjectId !== options.hideSubjectId &&
+    choice.subjectId !== options.viewerPlayerId
+  ) {
+    const subj = entitiesById[choice.subjectId];
+    const subjCard = subj?.cardId ? cardsById[subj.cardId] : undefined;
+    subjectPrefix = subjCard?.name ?? subj?.cardId ?? null;
+  }
+
+  const engineDesc =
+    translateActionDescription(t, choice.descriptionI18n, choice.description)?.trim() || null;
+  const engineIsGeneric = isGenericActionDescription(engineDesc, t);
+  const cardSummary =
+    resolvedCard?.cardText && !KNOWN_STANDARD_ACTION_IDS.has(choice.actionId)
+      ? extractCardModeSummary(resolvedCard.cardText, effectiveDisciplines, effectiveLevel)
+      : null;
+
+  let summary: string | null = null;
+  if (engineDesc && !engineIsGeneric) {
+    summary = engineDesc;
+  } else if (cardSummary) {
+    summary = cardSummary;
+  } else if (engineDesc) {
+    summary = engineDesc;
+  }
+
+  if (summary && summary.trim().toLowerCase() === title.trim().toLowerCase()) {
+    summary = null;
+  }
+
+  return {
+    subjectPrefix,
+    title,
+    summary,
+    disciplines: effectiveDisciplines,
+    effectLevel: effectiveLevel,
+    fallbackCardDisciplines: resolvedCard?.disciplines ?? null,
+  };
 }
 
 export interface PendingUncontrolledMenu {

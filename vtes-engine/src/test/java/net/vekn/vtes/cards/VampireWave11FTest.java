@@ -231,7 +231,7 @@ class VampireWave11FTest {
         assertThat(locCost.poolCost()).isEqualTo(1);
 
         // Jacko (200659): round 1 optional additional strike not counting against the limit
-        CombatView jackoCombat = t.startCombatAtStep(jacko, bobSmall, CombatStep.BEFORE_STRIKES, t.alice());
+        CombatView jackoCombat = t.startCombatAtStep(jacko, bobSmall, CombatStep.GAIN_ADDITIONAL_STRIKE, t.alice());
         t.playAction(t.alice(), "200659:round1_additional_strike", jacko, jacko);
         assertThat(jackoCombat.additionalStrikes(jacko.id())).isEqualTo(1);
         assertThat(jackoCombat.limitedAdditionalStrikeUsed(jacko.id())).isFalse();

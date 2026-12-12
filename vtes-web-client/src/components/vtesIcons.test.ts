@@ -12,6 +12,7 @@ import {
   resolveClanIconUrl,
   resolveDisciplineCodeIcon,
   resolveDisciplineIconUrl,
+  resolvePlayModeDisciplineIcons,
 } from './vtesIcons';
 
 describe('vtesIcons', () => {
@@ -109,5 +110,87 @@ describe('vtesIcons', () => {
       { label: 'COMBAT', url: `${KRCG_ICON_SVG_BASE}/combat.svg` },
     ]);
     expect(resolveActionLogCardTypeIcons(undefined, 'USE')).toEqual([]);
+  });
+
+  it('resolves play-mode discipline icons for inferior, superior, multi-discipline, and single-discipline fallback', () => {
+    expect(resolvePlayModeDisciplineIcons('inferior', ['dom'])).toEqual([
+      {
+        name: 'Dominate',
+        code: 'dom',
+        level: 'INFERIOR',
+        url: `${KRCG_DISC_SVG_BASE}/inf/dom.svg`,
+      },
+    ]);
+
+    expect(resolvePlayModeDisciplineIcons('superior', ['DOM'])).toEqual([
+      {
+        name: 'Dominate',
+        code: 'dom',
+        level: 'SUPERIOR',
+        url: `${KRCG_DISC_SVG_BASE}/sup/dom.svg`,
+      },
+    ]);
+
+    // Mixed-case multi-discipline preserves per-discipline inferior vs superior icons
+    expect(
+      resolvePlayModeDisciplineIcons('superior', ['dom', 'FOR']).map((d) => `${d.code}:${d.level}`),
+    ).toEqual(['dom:INFERIOR', 'for:SUPERIOR']);
+
+    // Multi-discipline inferior selection (e.g. Anarch multi-discipline opt-out cards)
+    expect(
+      resolvePlayModeDisciplineIcons('inferior', ['ani', 'obf', 'pre']).map(
+        (d) => `${d.code}:${d.level}`,
+      ),
+    ).toEqual(['ani:INFERIOR', 'obf:INFERIOR', 'pre:INFERIOR']);
+
+    // Lowercase explicit code upgraded when effectLevel is superior
+    expect(resolvePlayModeDisciplineIcons('superior', ['dom'])).toEqual([
+      {
+        name: 'Dominate',
+        code: 'dom',
+        level: 'SUPERIOR',
+        url: `${KRCG_DISC_SVG_BASE}/sup/dom.svg`,
+      },
+    ]);
+
+    // Explicit disciplines without effectLevel infer level from token casing
+    expect(resolvePlayModeDisciplineIcons(null, ['obf']).map((d) => `${d.code}:${d.level}`)).toEqual(
+      ['obf:INFERIOR'],
+    );
+    expect(resolvePlayModeDisciplineIcons(null, ['OBF']).map((d) => `${d.code}:${d.level}`)).toEqual(
+      ['obf:SUPERIOR'],
+    );
+
+    // Single-discipline card fallback when protocol omits explicit disciplines
+    expect(resolvePlayModeDisciplineIcons('superior', null, ['dom'])).toEqual([
+      {
+        name: 'Dominate',
+        code: 'dom',
+        level: 'SUPERIOR',
+        url: `${KRCG_DISC_SVG_BASE}/sup/dom.svg`,
+      },
+    ]);
+    expect(resolvePlayModeDisciplineIcons('inferior', [], ['aus'])).toEqual([
+      {
+        name: 'Auspex',
+        code: 'aus',
+        level: 'INFERIOR',
+        url: `${KRCG_DISC_SVG_BASE}/inf/aus.svg`,
+      },
+    ]);
+
+    // Multi-discipline card fallback is never guessed when explicit disciplines are absent
+    expect(resolvePlayModeDisciplineIcons('superior', null, ['dom', 'for'])).toEqual([]);
+
+    // No chosen mode yields empty list even if card has a printed discipline
+    expect(resolvePlayModeDisciplineIcons(null, null, ['dom'])).toEqual([]);
+
+    // Full discipline names and single-level codes (e.g. Flight) resolve cleanly
+    expect(resolvePlayModeDisciplineIcons('superior', ['Blood Sorcery'])[0]?.url).toBe(
+      `${KRCG_DISC_SVG_BASE}/sup/tha.svg`,
+    );
+    expect(resolvePlayModeDisciplineIcons('superior', ['FLI'])[0]?.url).toBe(
+      `${KRCG_DISC_SVG_BASE}/inf/fli.svg`,
+    );
   });
 });

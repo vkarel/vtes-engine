@@ -5,9 +5,13 @@ import { formatStrikeOptionLabel } from '../components/combatPromptUtils';
 import { buildReferendumTally } from '../components/referendumOverlayUtils';
 import i18n, {
   translateActionDescription,
+  translateActionState,
   translateArgumentLabel,
+  translateCombatRange,
+  translateCombatStep,
   translateEntityType,
   translateGameAction,
+  translateGameActionState,
   translateLocalizedText,
   translateOptionDomain,
   translateOptionLabel,
@@ -70,6 +74,119 @@ describe('i18n', () => {
     await i18n.changeLanguage('en');
     expect(translateEntityType(i18n.t, 'PLAYER')).toBe('Player');
     expect(translateOptionDomain(i18n.t, 'DISCIPLINE')).toBe('Discipline');
+  });
+
+  it('translates all action states in English and Czech with raw-code fallback', async () => {
+    const allStates = [
+      'DECLARED',
+      'AS_THE_ACTION_IS_ANNOUNCED',
+      'MODIFY_ACTION',
+      'SELECT_BLOCKERS',
+      'BLOCK_ATTEMPT',
+      'ACTION_BLOCKED',
+      'BLOCKS_DECLINED',
+      'REFERENDUM',
+      'IN_COMBAT',
+      'POST_BLOCK',
+      'POST_ACTION',
+      'RESOLVING',
+      'RESOLVED',
+    ] as const;
+
+    await i18n.changeLanguage('en');
+    for (const state of allStates) {
+      const label = translateActionState(i18n.t, state);
+      expect(label).not.toBe(state);
+      expect(label.length).toBeGreaterThan(0);
+    }
+    expect(translateActionState(i18n.t, 'AS_THE_ACTION_IS_ANNOUNCED')).toBe('Action Announced');
+    expect(translateActionState(i18n.t, 'SELECT_BLOCKERS')).toBe('Select Blockers');
+    expect(translateActionState(i18n.t, 'UNKNOWN_STATE')).toBe('UNKNOWN_STATE');
+    expect(translateActionState(i18n.t, null)).toBe('-');
+
+    await i18n.changeLanguage('cs');
+    for (const state of allStates) {
+      const label = translateActionState(i18n.t, state);
+      expect(label).not.toBe(state);
+      expect(label.length).toBeGreaterThan(0);
+    }
+    expect(translateActionState(i18n.t, 'AS_THE_ACTION_IS_ANNOUNCED')).toBe('Akce oznámena');
+    expect(translateActionState(i18n.t, 'SELECT_BLOCKERS')).toBe('Výběr blokerů');
+    expect(translateActionState(i18n.t, 'ACTION_BLOCKED')).toBe('Akce zablokována');
+
+    await i18n.changeLanguage('en');
+  });
+
+  it('translates all game action states in English and Czech with raw-code fallback', async () => {
+    const allStates = [
+      'INITIALIZING',
+      'GATHERING_ARGUMENTS',
+      'READY',
+      'CANCEL_WINDOW',
+      'RESOLVED',
+      'CANCELLED',
+    ] as const;
+
+    await i18n.changeLanguage('en');
+    for (const state of allStates) {
+      const label = translateGameActionState(i18n.t, state);
+      expect(label).not.toBe(state);
+      expect(label.length).toBeGreaterThan(0);
+    }
+    expect(translateGameActionState(i18n.t, 'CANCEL_WINDOW')).toBe('Cancel Window');
+    expect(translateGameActionState(i18n.t, 'CUSTOM_STATE')).toBe('CUSTOM_STATE');
+    expect(translateGameActionState(i18n.t, null)).toBe('-');
+
+    await i18n.changeLanguage('cs');
+    for (const state of allStates) {
+      const label = translateGameActionState(i18n.t, state);
+      expect(label).not.toBe(state);
+      expect(label.length).toBeGreaterThan(0);
+    }
+    expect(translateGameActionState(i18n.t, 'CANCEL_WINDOW')).toBe('Okno zrušení');
+
+    await i18n.changeLanguage('en');
+  });
+
+  it('translates all combat steps and ranges in English and Czech with raw-code fallback', async () => {
+    const allSteps = [
+      'BEFORE_RANGE',
+      'DETERMINE_RANGE',
+      'BEFORE_STRIKES',
+      'CHOOSE_STRIKES',
+      'RESOLVE_STRIKES',
+      'DAMAGE_RESOLUTION',
+      'GAIN_ADDITIONAL_STRIKE',
+      'PRESS',
+      'END_OF_ROUND',
+      'END_OF_COMBAT',
+    ] as const;
+
+    await i18n.changeLanguage('en');
+    for (const step of allSteps) {
+      const label = translateCombatStep(i18n.t, step);
+      expect(label).not.toBe(step);
+      expect(label.length).toBeGreaterThan(0);
+    }
+    expect(translateCombatStep(i18n.t, 'DETERMINE_RANGE')).toBe('Determine Range');
+    expect(translateCombatStep(i18n.t, 'CHOOSE_STRIKES')).toBe('Choose Strikes');
+    expect(translateCombatStep(i18n.t, 'UNKNOWN_STEP')).toBe('UNKNOWN_STEP');
+    expect(translateCombatStep(i18n.t, null)).toBe('-');
+    expect(translateCombatRange(i18n.t, 'CLOSE')).toBe('Close Range');
+    expect(translateCombatRange(i18n.t, 'LONG')).toBe('Long Range');
+    expect(translateCombatRange(i18n.t, null)).toBe('-');
+
+    await i18n.changeLanguage('cs');
+    for (const step of allSteps) {
+      const label = translateCombatStep(i18n.t, step);
+      expect(label).not.toBe(step);
+      expect(label.length).toBeGreaterThan(0);
+    }
+    expect(translateCombatStep(i18n.t, 'DETERMINE_RANGE')).toBe('Určení dosahu');
+    expect(translateCombatRange(i18n.t, 'CLOSE')).toBe('Na blízko');
+    expect(translateCombatRange(i18n.t, 'LONG')).toBe('Na dálku');
+
+    await i18n.changeLanguage('en');
   });
 
   it('localizes paired action labels, combat strikes, and referendum tally entries in Czech', async () => {

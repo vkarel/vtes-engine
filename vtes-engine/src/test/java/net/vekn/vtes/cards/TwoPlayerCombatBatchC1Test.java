@@ -132,14 +132,8 @@ class TwoPlayerCombatBatchC1Test {
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
 
-        // Alice plays [CEL] Pursuit -> 1 limited additional strike
-        t.playAction(t.alice(), "101523_2", aliceActor, alicePursuit1);
-        assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
-        assertThat(combat.canGainLimitedAdditionalStrike(aliceActor.id())).isFalse();
-
-        // A second limited additional strike in the same round is rejected
-        t.passCombatImpulseTo(t.alice());
-        assertThatThrownBy(() -> t.playAction(t.alice(), "101523_2", aliceActor, alicePursuit2))
+        // [CEL] Pursuit is NOT usable before GAIN_ADDITIONAL_STRIKE
+        assertThatThrownBy(() -> t.playAction(t.alice(), "101523_2", aliceActor, alicePursuit1))
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
@@ -147,6 +141,20 @@ class TwoPlayerCombatBatchC1Test {
                 .playAction(t.bob(), "101523", bobDefender, bobPursuit);
         t.maneuver(t.bob(), t.findCombatEffect("101523").id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
+
+        // Advance to GAIN_ADDITIONAL_STRIKE -> Alice plays [CEL] Pursuit -> 1 limited additional strike
+        t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
+                .chooseStrike(t.alice(), StrikeKind.NONE)
+                .chooseStrike(t.bob(), StrikeKind.NONE);
+        assertThat(combat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "101523_2", aliceActor, alicePursuit1);
+        assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
+        assertThat(combat.canGainLimitedAdditionalStrike(aliceActor.id())).isFalse();
+
+        // A second limited additional strike in the same round is rejected
+        t.passCombatImpulseTo(t.alice());
+        assertThatThrownBy(() -> t.playAction(t.alice(), "101523_2", aliceActor, alicePursuit2))
+                .isInstanceOf(EngineInvalidArgumentException.class);
     }
 
     @Test
@@ -192,16 +200,17 @@ class TwoPlayerCombatBatchC1Test {
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
 
-        // Alice plays [CEL] Side Strike in BEFORE_RANGE -> 1 limited additional strike
-        t.playAction(t.alice(), "101778_2", aliceActor, aliceSideStrike);
-        assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
-
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
                 .chooseStrike(t.alice(), StrikeKind.HAND_STRIKE)
                 .playAction(t.bob(), "101778", bobDefender, bobSideStrike);
 
         assertThat(bobDefender.blood()).isEqualTo(5);
         assertThat(combat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+
+        // Alice plays [CEL] Side Strike in GAIN_ADDITIONAL_STRIKE -> 1 limited additional strike
+        t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "101778_2", aliceActor, aliceSideStrike);
+        assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
+
         t.passCombatStep();
         assertThat(combat.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
         assertThat(combat.strikePass()).isEqualTo(1);
@@ -278,10 +287,6 @@ class TwoPlayerCombatBatchC1Test {
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
 
-        // Bob plays [obl] Arms of Ahriman in BEFORE_RANGE -> 1 limited additional strike
-        t.passCombatImpulseTo(t.bob()).playAction(t.bob(), "102275", bobDefender, bobArms);
-        assertThat(combat.additionalStrikes(bobDefender.id())).isEqualTo(1);
-
         // Alice plays [OBL] Arms of Ahriman in CHOOSE_STRIKES -> Dodge + 1 limited additional strike
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
                 .passCombatImpulseTo(t.alice())
@@ -292,6 +297,11 @@ class TwoPlayerCombatBatchC1Test {
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         assertThat(aliceActor.blood()).isEqualTo(5);
         assertThat(combat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+
+        // Bob plays [obl] Arms of Ahriman in GAIN_ADDITIONAL_STRIKE -> 1 limited additional strike
+        t.passCombatImpulseTo(t.bob()).playAction(t.bob(), "102275", bobDefender, bobArms);
+        assertThat(combat.additionalStrikes(bobDefender.id())).isEqualTo(1);
+
         t.passCombatStep();
         assertThat(combat.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
         assertThat(combat.strikePass()).isEqualTo(1);
@@ -308,15 +318,19 @@ class TwoPlayerCombatBatchC1Test {
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
 
-        // Alice plays [obl] Shadow Shift -> 1 limited additional strike
-        t.playAction(t.alice(), "102305", aliceActor, aliceShift);
-        assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
-        assertThat(combat.canGainLimitedAdditionalStrike(aliceActor.id())).isFalse();
-
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
                 .passCombatImpulseTo(t.bob())
                 .playAction(t.bob(), "102305_2", bobDefender, bobShift);
         t.maneuver(t.bob(), t.findCombatEffect("102305_2").id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
+
+        // Advance to GAIN_ADDITIONAL_STRIKE -> Alice plays [obl] Shadow Shift -> 1 limited additional strike
+        t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
+                .chooseStrike(t.alice(), StrikeKind.NONE)
+                .chooseStrike(t.bob(), StrikeKind.NONE);
+        assertThat(combat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "102305", aliceActor, aliceShift);
+        assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
+        assertThat(combat.canGainLimitedAdditionalStrike(aliceActor.id())).isFalse();
     }
 }

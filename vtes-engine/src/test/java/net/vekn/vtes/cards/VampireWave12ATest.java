@@ -157,8 +157,7 @@ class VampireWave12ATest {
         t.finishCombat();
 
         // Melisande (200972): round 1 optional limited additional strike
-        CombatView melCombat = t.startStandaloneCombat(melisande, bobGiovanni);
-        melCombat.set(Attributes.IMPULSE_PLAYER, t.alice().id());
+        CombatView melCombat = t.startCombatAtStep(melisande, bobGiovanni, CombatStep.GAIN_ADDITIONAL_STRIKE, t.alice());
         t.playAction(t.alice(), "200972:round1_additional_strike", melisande, melisande);
         assertThat(melCombat.additionalStrikes(melisande.id())).isEqualTo(1);
         assertThat(melCombat.limitedAdditionalStrikeUsed(melisande.id())).isTrue();

@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   buildProvideArgumentCommand,
   canConfirmSingleEntityTarget,
+  canTargetEntityFromPrompt,
   computeNumberRangeSplit,
+  computePromptKey,
+  extractChosenGameActionTargetIds,
   extractPromptCandidateIds,
   resolveEntityLabel,
+  togglePromptTargetSelection,
   validateAllocationDraft,
 } from './argumentPromptUtils';
 import type { ClientArgumentPrompt } from '../types/protocol';
@@ -209,6 +213,44 @@ describe('argumentPromptUtils', () => {
     expect(canConfirmSingleEntityTarget(numberPrompt, m1)).toBe(false);
     expect(canConfirmSingleEntityTarget(null, m1)).toBe(false);
     expect(canConfirmSingleEntityTarget(undefined, m1)).toBe(false);
+
+    // Table targeting menu supports single-select, optional single-select, and multi-select prompts
+    expect(canTargetEntityFromPrompt(singlePrompt, m1)).toBe(true);
+    expect(canTargetEntityFromPrompt(multiPrompt, m1)).toBe(true);
+    expect(canTargetEntityFromPrompt(multiPrompt, m2)).toBe(true);
+    expect(canTargetEntityFromPrompt(allocPrompt, m1)).toBe(false);
+    expect(canTargetEntityFromPrompt(numberPrompt, m1)).toBe(false);
+    expect(canTargetEntityFromPrompt(null, m1)).toBe(false);
+
+    // Multi-target selection toggling enforces maxSelections and preserves order
+    expect(togglePromptTargetSelection([], m1, 2)).toEqual([m1]);
+    expect(togglePromptTargetSelection([m1], m2, 2)).toEqual([m1, m2]);
+    expect(togglePromptTargetSelection([m1, m2], 'other', 2)).toEqual([m1, m2]);
+    expect(togglePromptTargetSelection([m1, m2], m1, 2)).toEqual([m2]);
+
+    // Prompt key & already-committed target extraction from sequential GameAction arguments
+    expect(computePromptKey(multiPrompt)).toBe('ga-1:target');
+    expect(computePromptKey(null)).toBeNull();
+
+    const extracted = extractChosenGameActionTargetIds(
+      {
+        id: 'ga-1',
+        gameActionId: '100058:lock_vampires',
+        actionType: 'USE',
+        state: 'GATHERING_ARGUMENTS',
+        controllerId: 'p1',
+        arguments: {
+          targetMinion: `${m1},${m2}`,
+          amount: '2',
+        },
+      },
+      {
+        [m1]: { id: m1, type: 'MINION', region: 'READY', controllerId: 'p2', cardId: '200016' },
+        [m2]: { id: m2, type: 'MINION', region: 'READY', controllerId: 'p2', cardId: '200017' },
+      },
+      {},
+    );
+    expect(extracted).toEqual([m1, m2]);
   });
 
   it('computes pool-to-cards split counts for split-slider NumberRangeSpec prompts', () => {

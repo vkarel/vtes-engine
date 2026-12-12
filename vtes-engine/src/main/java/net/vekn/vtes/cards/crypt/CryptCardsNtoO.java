@@ -1756,6 +1756,8 @@ private static TriggerDefinitionBuilder newBloodEnterPlayCircleTrigger() {
                         && subject.id().equals(provider.controllerId())
                         && game.view().currentCombat()
                                 .filter(c -> c.round() == 1)
+                                .filter(c -> c.step() == CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .filter(c -> subject.id().equals(c.impulsePlayerId().orElse(null)))
                                 .filter(c -> c.isCombatant(provider.id()))
                                 .filter(c -> c.canGainLimitedAdditionalStrike(provider.id()))
                                 .filter(c -> !c.id().toString().equals(

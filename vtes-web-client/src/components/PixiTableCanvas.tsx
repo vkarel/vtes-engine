@@ -11,7 +11,11 @@ import {
   LIBRARY_CARD_BACK_URL,
   resolveEntityCardImageUrl,
 } from '../store/cardsSlice';
-import { selectEntity } from '../store/gameSlice';
+import {
+  clearPromptSelectedEntityIds,
+  selectEntity,
+  togglePromptEntityTarget,
+} from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type {
   ClientArgumentPrompt,
@@ -23,24 +27,31 @@ import { formatActionChoiceLabel } from './ActionPanel';
 import {
   buildProvideArgumentCommand,
   canConfirmSingleEntityTarget,
+  canTargetEntityFromPrompt,
+  extractChosenGameActionTargetIds,
   extractPromptCandidateIds,
+  togglePromptTargetSelection,
 } from './argumentPromptUtils';
 import { AshHeapModal } from './AshHeapModal';
 import { getTopAshHeapCard } from './ashHeapUtils';
 import {
   BLOCKER_MENU_DELAY_MS,
+  buildActionMenuChoiceDisplay,
   buildNumberRangeValues,
   computeActionableHighlights,
   computeTableEntityRoles,
   findPairedActions,
-  formatPairedActionOptionLabel,
   getDirectActivateActions,
+  getDiscardPhaseHandActions,
+  getPermanentInPlayActions,
   getUncontrolledEntityActions,
   INFLUENCE_FROM_ACTION_ID,
   INFLUENCE_TO_ACTION_ID,
   isDoubleTap,
   isEligibleBlocker,
+  isPermanentInPlay,
   isUncontrolledTransferPrompt,
+  shouldAutoSubmitDiscardCardTarget,
   shouldReopenUncontrolledMenu,
   splitUncontrolledEntityActions,
   type PendingUncontrolledMenu,
@@ -49,6 +60,7 @@ import {
 } from './cardInteractionUtils';
 import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
 import { ContextOverlay } from './ContextOverlay';
+import { PlayModeBadge } from './PlayModeBadge';
 import {
   computeCardRowPositions,
   computeSplitRowPositions,
@@ -318,6 +330,20 @@ type TableContextMenu =
       y: number;
       title: string;
       entityId: string;
+    }
+  | {
+      kind: 'PERMANENT';
+      x: number;
+      y: number;
+      title: string;
+      entityId: string;
+    }
+  | {
+      kind: 'DISCARD_HAND';
+      x: number;
+      y: number;
+      title: string;
+      entityId: string;
     };
 
 interface PendingAfterCancel {
@@ -350,6 +376,11 @@ export function PixiTableCanvas() {
   const [pendingUncontrolledMenu, setPendingUncontrolledMenu] =
     useState<PendingUncontrolledMenu | null>(null);
   const [pendingAfterCancel, setPendingAfterCancel] = useState<PendingAfterCancel | null>(null);
+  const [pendingDiscardCardId, setPendingDiscardCardId] = useState<string | null>(null);
+  const [failedMenuIconUrls, setFailedMenuIconUrls] = useState<Record<string, boolean>>({});
+  const markMenuIconFailed = useCallback((url: string) => {
+    setFailedMenuIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  }, []);
   const hoveredRegionRef = useRef<{ id: string; region: string } | null>(null);
   const hadTransferPromptRef = useRef(false);
   const cancelPendingTransferRef = useRef(false);
@@ -363,6 +394,7 @@ export function PixiTableCanvas() {
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
+  const promptSelectedEntityIds = useAppSelector((state) => state.game.promptSelectedEntityIds);
   const currentAction = useAppSelector((state) => state.game.action);
   const currentCombat = useAppSelector((state) => state.game.combat);
   const currentGameAction = useAppSelector((state) => state.game.gameAction);
@@ -417,6 +449,24 @@ export function PixiTableCanvas() {
     () => extractPromptCandidateIds(argumentPrompt),
     [argumentPrompt],
   );
+  const chosenTargetOrder = useMemo(() => {
+    const order = new Map<string, number>();
+    const committedIds =
+      argumentPrompt && currentGameAction && currentGameAction.id === argumentPrompt.gameActionId
+        ? extractChosenGameActionTargetIds(currentGameAction, entitiesById, playersById)
+        : [];
+    for (const id of committedIds) {
+      if (!order.has(id)) {
+        order.set(id, order.size + 1);
+      }
+    }
+    for (const id of promptSelectedEntityIds) {
+      if (!order.has(id)) {
+        order.set(id, order.size + 1);
+      }
+    }
+    return order;
+  }, [argumentPrompt, currentGameAction, entitiesById, playersById, promptSelectedEntityIds]);
 
   const tableProjection = useMemo(
     () => groupTableByPlayer(playerOrder, playersById, entitiesById, viewerPlayerId),
@@ -514,6 +564,14 @@ export function PixiTableCanvas() {
           hadTransferPromptRef.current = true;
           return prev;
         }
+        if (
+          prev?.kind === 'TARGET' &&
+          prev.prompt.gameActionId === argumentPrompt.gameActionId &&
+          prev.prompt.argumentName === argumentPrompt.argumentName &&
+          canTargetEntityFromPrompt(argumentPrompt, prev.entityId)
+        ) {
+          return prev;
+        }
         return null;
       });
       return;
@@ -531,9 +589,36 @@ export function PixiTableCanvas() {
           ? prev
           : null;
       }
+      if (prev?.kind === 'PERMANENT' || prev?.kind === 'DISCARD_HAND') {
+        return prev.entityId === selectedEntityId ? prev : null;
+      }
       return null;
     });
   }, [selectedEntityId, argumentPrompt, actionPrompt]);
+
+  useEffect(() => {
+    if (!pendingDiscardCardId || !game || !viewerPlayerId) {
+      return;
+    }
+    if (game.attributes?.phase?.toUpperCase() !== 'DISCARD') {
+      setPendingDiscardCardId(null);
+      return;
+    }
+    if (shouldAutoSubmitDiscardCardTarget(argumentPrompt, pendingDiscardCardId) && argumentPrompt) {
+      const targetId = pendingDiscardCardId;
+      setPendingDiscardCardId(null);
+      dispatch(clearPromptSelectedEntityIds());
+      dispatch(
+        sendGameMessage(
+          buildProvideArgumentCommand(game.id, viewerPlayerId, argumentPrompt, {
+            kind: 'ENTITIES',
+            entityIds: [targetId],
+          }),
+        ),
+      );
+      dispatch(selectEntity(null));
+    }
+  }, [pendingDiscardCardId, argumentPrompt, game, viewerPlayerId, dispatch]);
 
   useEffect(() => {
     clearBlockerMenuTimer();
@@ -543,6 +628,7 @@ export function PixiTableCanvas() {
     setActionMenu(null);
     setPendingUncontrolledMenu(null);
     setPendingAfterCancel(null);
+    setPendingDiscardCardId(null);
   }, [game?.id, clearBlockerMenuTimer]);
 
   useEffect(() => {
@@ -757,14 +843,15 @@ export function PixiTableCanvas() {
 
         const now = Date.now();
         if (candidateIds.has(entity.id)) {
-          const canConfirm = Boolean(
+          const canConfirmSingle = Boolean(
             game &&
               viewerPlayerId &&
               argumentPrompt &&
               canConfirmSingleEntityTarget(argumentPrompt, entity.id),
           );
-          if (canConfirm && isDoubleTap(lastTapRef.current, entity.id, now)) {
+          if (canConfirmSingle && isDoubleTap(lastTapRef.current, entity.id, now)) {
             lastTapRef.current = null;
+            dispatch(clearPromptSelectedEntityIds());
             dispatch(
               sendGameMessage(
                 buildProvideArgumentCommand(game!.id, viewerPlayerId!, argumentPrompt!, {
@@ -777,9 +864,14 @@ export function PixiTableCanvas() {
             return;
           }
           lastTapRef.current = { targetId: entity.id, timestamp: now };
-          if (selectedEntityId === entity.id && canConfirm && argumentPrompt) {
-            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
-            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+          if (
+            game &&
+            viewerPlayerId &&
+            argumentPrompt &&
+            canTargetEntityFromPrompt(argumentPrompt, entity.id)
+          ) {
+            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 250));
+            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 190));
             setActionMenu({
               kind: 'TARGET',
               x: menuX,
@@ -814,8 +906,8 @@ export function PixiTableCanvas() {
               lastTapRef.current = null;
               const cardEntity = selectedEntity.region === 'HAND' ? selectedEntity : entity;
               const menuCard = cardEntity.cardId ? cardsById[cardEntity.cardId] : undefined;
-              const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
-              const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+              const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 350));
+              const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 200));
               setActionMenu({
                 kind: 'ACTION',
                 x: menuX,
@@ -844,8 +936,8 @@ export function PixiTableCanvas() {
               return;
             }
             lastTapRef.current = { targetId: entity.id, timestamp: now };
-            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
-            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 200));
+            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 350));
+            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 220));
             const menuTitle = krcgCard?.name ?? entity.cardId ?? entity.type;
             dispatch(selectEntity(entity.id));
             clearBlockerMenuTimer();
@@ -866,6 +958,36 @@ export function PixiTableCanvas() {
             game &&
             viewerPlayerId &&
             !argumentPrompt &&
+            entity.region === 'HAND' &&
+            game.attributes?.phase?.toUpperCase() === 'DISCARD'
+          ) {
+            const { discardAction, playActions } = getDiscardPhaseHandActions(
+              entity,
+              game.attributes?.phase,
+              entitiesById,
+              viewerPlayer,
+            );
+            if (discardAction || playActions.length > 0) {
+              lastTapRef.current = null;
+              const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 250));
+              const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+              dispatch(selectEntity(entity.id));
+              setActionMenu({
+                kind: 'DISCARD_HAND',
+                x: menuX,
+                y: menuY,
+                title: krcgCard?.name ?? entity.cardId ?? entity.type,
+                entityId: entity.id,
+              });
+              return;
+            }
+          }
+
+          if (
+            game &&
+            viewerPlayerId &&
+            !argumentPrompt &&
+            entity.region === 'HAND' &&
             isDoubleTap(lastTapRef.current, entity.id, now)
           ) {
             const directActions = getDirectActivateActions(entity, entitiesById, viewerPlayer);
@@ -887,8 +1009,8 @@ export function PixiTableCanvas() {
             }
             if (directActions.length > 1) {
               lastTapRef.current = null;
-              const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
-              const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+              const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 350));
+              const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 200));
               setActionMenu({
                 kind: 'ACTION',
                 x: menuX,
@@ -897,6 +1019,30 @@ export function PixiTableCanvas() {
                 card: krcgCard,
                 sourceEntityId: entity.id,
                 choices: directActions,
+              });
+              return;
+            }
+          }
+
+          if (game && viewerPlayerId && !argumentPrompt && isPermanentInPlay(entity)) {
+            const { permanentActions, handActions } = getPermanentInPlayActions(
+              entity,
+              entitiesById,
+              viewerPlayer,
+            );
+            const totalActions = permanentActions.length + handActions.length;
+            if (totalActions > 0) {
+              lastTapRef.current = null;
+              const estimatedHeight = Math.min(380, 56 + totalActions * 52);
+              const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 350));
+              const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - estimatedHeight));
+              dispatch(selectEntity(entity.id));
+              setActionMenu({
+                kind: 'PERMANENT',
+                x: menuX,
+                y: menuY,
+                title: krcgCard?.name ?? entity.cardId ?? entity.type,
+                entityId: entity.id,
               });
               return;
             }
@@ -970,6 +1116,8 @@ export function PixiTableCanvas() {
       const locked = isEntityLocked(entity);
       const selected = selectedEntityId === entity.id;
       const isCandidate = candidateIds.has(entity.id);
+      const chosenTargetIdx = chosenTargetOrder.get(entity.id) ?? null;
+      const isChosenTarget = chosenTargetIdx !== null;
       const isPaired = highlights.pairedIds.has(entity.id);
       const isActionable = highlights.actionableIds.has(entity.id);
       const entityRole: TableEntityRole | undefined = entityRoles[entity.id];
@@ -996,7 +1144,17 @@ export function PixiTableCanvas() {
               ? 0x38bdf8
               : null;
 
-      if (!selected && !isCandidate && (roleHighlightColor !== null || isPaired || isActionable)) {
+      if (isChosenTarget) {
+        const chosenGlow = new Graphics();
+        chosenGlow
+          .roundRect(-3, -3, cardW + 6, cardH + 6, 9)
+          .stroke({
+            width: 4,
+            color: 0x38bdf8,
+            alpha: 0.9,
+          });
+        tile.addChild(chosenGlow);
+      } else if (!selected && !isCandidate && (roleHighlightColor !== null || isPaired || isActionable)) {
         const glow = new Graphics();
         glow
           .roundRect(-2, -2, cardW + 4, cardH + 4, 8)
@@ -1012,23 +1170,26 @@ export function PixiTableCanvas() {
       bg.roundRect(0, 0, cardW, cardH, 6)
         .fill(faceDown ? 0x261d2e : inTorpor ? 0x351822 : 0x211a2c)
         .stroke({
-          width:
-            selected || isCandidate || roleHighlightColor !== null || isPaired || isActionable
+          width: isChosenTarget
+            ? 3
+            : selected || isCandidate || roleHighlightColor !== null || isPaired || isActionable
               ? 2.5
               : 1.5,
-          color: selected
-            ? 0xd4a84f
-            : isCandidate
-              ? 0x38d9a9
-              : roleHighlightColor !== null
-                ? roleHighlightColor
-                : isPaired
-                  ? 0x38bdf8
-                  : isActionable
-                    ? 0xf59e0b
-                    : inTorpor
-                      ? 0xb83244
-                      : 0x514366,
+          color: isChosenTarget
+            ? 0x38bdf8
+            : selected
+              ? 0xd4a84f
+              : isCandidate
+                ? 0x38d9a9
+                : roleHighlightColor !== null
+                  ? roleHighlightColor
+                  : isPaired
+                    ? 0x38bdf8
+                    : isActionable
+                      ? 0xf59e0b
+                      : inTorpor
+                        ? 0xb83244
+                        : 0x514366,
         });
       tile.addChild(bg);
 
@@ -1100,7 +1261,12 @@ export function PixiTableCanvas() {
 
       const pillFont = scaledFont(isOppScale ? 10 : 11);
       let nextBadgeY = cardH - Math.ceil(pillFont) - 10;
-      if (locked) {
+      const isVampireInPlay =
+        (entity.region === 'READY' || entity.region === 'TORPOR') &&
+        (Boolean(krcgCard?.types?.includes('Vampire')) ||
+          readEntityAttr(entity, 'type') === 'Vampire' ||
+          readEntityAttr(entity, 'capacity') !== null);
+      if (locked && !isVampireInPlay) {
         drawBadgePill(tile, 'LOCKED', 4, nextBadgeY, 0x16101d, '#ffd982', 0xd4a84f, cardW - 8, pillFont);
         nextBadgeY -= 17;
       }
@@ -1236,7 +1402,25 @@ export function PixiTableCanvas() {
         tile.addChild(countersText);
       }
 
-      if (entityRole) {
+      if (isChosenTarget) {
+        const showNumber =
+          chosenTargetOrder.size > 1 ||
+          (argumentPrompt?.spec?.kind === 'ENTITY_CHOICE' && argumentPrompt.spec.maxSelections > 1);
+        const chosenLabel = showNumber
+          ? t('table.chosenTargetNumberedBadge', { index: chosenTargetIdx })
+          : t('table.chosenTargetBadge');
+        drawBadgePill(
+          tile,
+          chosenLabel,
+          4,
+          4,
+          0x0b3a53,
+          '#e0f2fe',
+          0x38bdf8,
+          Math.max(54, cardW - 34),
+          scaledFont(isOppScale ? 9.5 : 10.5),
+        );
+      } else if (entityRole) {
         const roleBg =
           entityRole === 'ACTING'
             ? 0x4a310d
@@ -1301,6 +1485,8 @@ export function PixiTableCanvas() {
       const isActive = game?.activePlayerId === seat.player.id;
       const hasImpulse = game?.impulsePlayerId === seat.player.id;
       const isCandidatePlayer = candidateIds.has(seat.player.id);
+      const chosenPlayerIdx = chosenTargetOrder.get(seat.player.id) ?? null;
+      const isChosenPlayer = chosenPlayerIdx !== null;
       const isSelectedPlayer = selectedEntityId === seat.player.id;
       const hasEdge = game?.attributes.edgeHolder === seat.player.id;
 
@@ -1313,20 +1499,26 @@ export function PixiTableCanvas() {
         .roundRect(0, 0, seatW, panelH, 8)
         .fill(seat.role === 'MINE' ? 0x1c1526 : 0x171120)
         .stroke({
-          width: isSelectedPlayer || isCandidatePlayer || isActive || hasImpulse ? 2 : 1,
-          color: isSelectedPlayer
-            ? 0xd4a84f
-            : isCandidatePlayer
-              ? 0x38d9a9
-              : hasImpulse
-                ? 0xc73e52
-                : isActive
-                  ? 0xd4a84f
-                  : seat.role === 'PREY'
-                    ? 0x6b2f3f
-                    : seat.role === 'MINE'
-                      ? 0x4f3e69
-                      : 0x312640,
+          width: isChosenPlayer
+            ? 3
+            : isSelectedPlayer || isCandidatePlayer || isActive || hasImpulse
+              ? 2
+              : 1,
+          color: isChosenPlayer
+            ? 0x38bdf8
+            : isSelectedPlayer
+              ? 0xd4a84f
+              : isCandidatePlayer
+                ? 0x38d9a9
+                : hasImpulse
+                  ? 0xc73e52
+                  : isActive
+                    ? 0xd4a84f
+                    : seat.role === 'PREY'
+                      ? 0x6b2f3f
+                      : seat.role === 'MINE'
+                        ? 0x4f3e69
+                        : 0x312640,
         });
       if (isCandidatePlayer) {
         seatBox.eventMode = 'static';
@@ -1338,14 +1530,15 @@ export function PixiTableCanvas() {
           event.stopPropagation();
           dismissActionMenu(true);
           const now = Date.now();
-          const canConfirm = Boolean(
+          const canConfirmSingle = Boolean(
             game &&
               viewerPlayerId &&
               argumentPrompt &&
               canConfirmSingleEntityTarget(argumentPrompt, seat.player.id),
           );
-          if (canConfirm && isDoubleTap(lastTapRef.current, seat.player.id, now)) {
+          if (canConfirmSingle && isDoubleTap(lastTapRef.current, seat.player.id, now)) {
             lastTapRef.current = null;
+            dispatch(clearPromptSelectedEntityIds());
             dispatch(
               sendGameMessage(
                 buildProvideArgumentCommand(game!.id, viewerPlayerId!, argumentPrompt!, {
@@ -1358,9 +1551,14 @@ export function PixiTableCanvas() {
             return;
           }
           lastTapRef.current = { targetId: seat.player.id, timestamp: now };
-          if (selectedEntityId === seat.player.id && canConfirm && argumentPrompt) {
-            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 230));
-            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 160));
+          if (
+            game &&
+            viewerPlayerId &&
+            argumentPrompt &&
+            canTargetEntityFromPrompt(argumentPrompt, seat.player.id)
+          ) {
+            const menuX = Math.max(8, Math.min(event.clientX, window.innerWidth - 250));
+            const menuY = Math.max(8, Math.min(event.clientY, window.innerHeight - 190));
             setActionMenu({
               kind: 'TARGET',
               x: menuX,
@@ -1396,7 +1594,11 @@ export function PixiTableCanvas() {
       const statusBadges = [
         isActive ? t('table.activeBadge') : '',
         hasImpulse ? t('table.impulseBadge') : '',
-        isCandidatePlayer ? t('table.targetBadge') : '',
+        isChosenPlayer
+          ? t('table.chosenTargetBadge')
+          : isCandidatePlayer
+            ? t('table.targetBadge')
+            : '',
       ]
         .filter(Boolean)
         .join(' ');
@@ -1976,6 +2178,7 @@ export function PixiTableCanvas() {
     candidateIds,
     cardScale,
     cardsById,
+    chosenTargetOrder,
     clearBlockerMenuTimer,
     connectionStatus,
     dismissActionMenu,
@@ -1999,6 +2202,46 @@ export function PixiTableCanvas() {
   const ashHeapModalSeat = ashHeapModalPlayerId
     ? (tableProjection.seats.find((seat) => seat.player.id === ashHeapModalPlayerId) ?? null)
     : null;
+
+  const renderActionMenuChoice = (
+    choice: ClientChooseAction,
+    opts?: {
+      card?: KrcgCard;
+      hideSubjectId?: string | null;
+      allChoices?: ClientChooseAction[];
+      choiceIndex?: number;
+    },
+  ) => {
+    const display = buildActionMenuChoiceDisplay(choice, {
+      entitiesById,
+      cardsById,
+      t,
+      card: opts?.card,
+      hideSubjectId: opts?.hideSubjectId,
+      viewerPlayerId,
+      allChoices: opts?.allChoices,
+      choiceIndex: opts?.choiceIndex,
+    });
+    return (
+      <span className="card-action-menu-item-body">
+        <span className="card-action-menu-item-header">
+          <PlayModeBadge
+            effectLevel={display.effectLevel}
+            disciplines={display.disciplines}
+            fallbackCardDisciplines={display.fallbackCardDisciplines}
+            failedIconUrls={failedMenuIconUrls}
+            onIconError={markMenuIconFailed}
+          />
+          <span className="card-action-menu-item-title">
+            {display.subjectPrefix ? `${display.subjectPrefix}: ${display.title}` : display.title}
+          </span>
+        </span>
+        {display.summary && (
+          <span className="card-action-menu-item-summary">{display.summary}</span>
+        )}
+      </span>
+    );
+  };
 
   return (
     <div
@@ -2035,7 +2278,26 @@ export function PixiTableCanvas() {
         (actionMenu.kind !== 'UNCONTROLLED' ||
           actionMenu.activeTransferActionId !== null ||
           getUncontrolledEntityActions(entitiesById[actionMenu.entityId]).length > 0) &&
-        (actionMenu.kind !== 'BLOCKER' || isEligibleBlocker(actionPrompt, actionMenu.entityId)) && (
+        (actionMenu.kind !== 'BLOCKER' || isEligibleBlocker(actionPrompt, actionMenu.entityId)) &&
+        (actionMenu.kind !== 'PERMANENT' ||
+          (() => {
+            const grouped = getPermanentInPlayActions(
+              entitiesById[actionMenu.entityId],
+              entitiesById,
+              viewerPlayer,
+            );
+            return grouped.permanentActions.length + grouped.handActions.length > 0;
+          })()) &&
+        (actionMenu.kind !== 'DISCARD_HAND' ||
+          (() => {
+            const discardMenu = getDiscardPhaseHandActions(
+              entitiesById[actionMenu.entityId],
+              game.attributes?.phase,
+              entitiesById,
+              viewerPlayer,
+            );
+            return Boolean(discardMenu.discardAction || discardMenu.playActions.length > 0);
+          })()) && (
         <div
           className="card-action-menu-backdrop"
           onPointerDown={() => {
@@ -2074,29 +2336,12 @@ export function PixiTableCanvas() {
                       dispatch(selectEntity(null));
                     }}
                   >
-                    {(() => {
-                      const baseLabel = formatPairedActionOptionLabel(
-                        choice,
-                        idx,
-                        actionMenu.choices,
-                        actionMenu.card,
-                        t,
-                      );
-                      if (
-                        actionMenu.sourceEntityId &&
-                        choice.subjectId &&
-                        choice.subjectId !== actionMenu.sourceEntityId &&
-                        choice.subjectId !== viewerPlayerId
-                      ) {
-                        const subj = entitiesById[choice.subjectId];
-                        const subjCard = subj?.cardId ? cardsById[subj.cardId] : undefined;
-                        const subjName = subjCard?.name ?? subj?.cardId ?? null;
-                        if (subjName) {
-                          return `${subjName}: ${baseLabel}`;
-                        }
-                      }
-                      return baseLabel;
-                    })()}
+                    {renderActionMenuChoice(choice, {
+                      card: actionMenu.card,
+                      hideSubjectId: actionMenu.sourceEntityId ?? null,
+                      allChoices: actionMenu.choices,
+                      choiceIndex: idx,
+                    })}
                   </button>
                 ))
               ) : actionMenu.kind === 'UNCONTROLLED' ? (
@@ -2312,13 +2557,9 @@ export function PixiTableCanvas() {
                         dispatch(selectEntity(null));
                       }}
                     >
-                      {formatActionChoiceLabel(
-                        choice,
-                        game.attributes?.phase,
-                        entitiesById,
-                        cardsById,
-                        t,
-                      )}
+                      {renderActionMenuChoice(choice, {
+                        hideSubjectId: actionMenu.entityId,
+                      })}
                     </button>
                   ))}
                   {actionPrompt?.canDeclineBlocks && (
@@ -2345,39 +2586,304 @@ export function PixiTableCanvas() {
                     </>
                   )}
                 </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="card-action-menu-item"
-                    onClick={() => {
-                      dispatch(
-                        sendGameMessage(
-                          buildProvideArgumentCommand(game.id, viewerPlayerId, actionMenu.prompt, {
-                            kind: 'ENTITIES',
-                            entityIds: [actionMenu.entityId],
+              ) : actionMenu.kind === 'DISCARD_HAND' ? (
+                (() => {
+                  const { discardAction, playActions } = getDiscardPhaseHandActions(
+                    entitiesById[actionMenu.entityId],
+                    game.attributes?.phase,
+                    entitiesById,
+                    viewerPlayer,
+                  );
+                  return (
+                    <>
+                      {discardAction && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => {
+                            setPendingDiscardCardId(actionMenu.entityId);
+                            dispatch(
+                              sendGameMessage({
+                                type: 'CHOOSE_GAME_ACTION',
+                                gameId: game.id,
+                                playerId: viewerPlayerId,
+                                actionId: discardAction.actionId,
+                                ...(discardAction.subjectId
+                                  ? { subjectId: discardAction.subjectId }
+                                  : {}),
+                                ...(discardAction.providerId
+                                  ? { providerId: discardAction.providerId }
+                                  : {}),
+                              }),
+                            );
+                            setActionMenu(null);
+                            dispatch(selectEntity(null));
+                          }}
+                        >
+                          {t('standardActions.standard_discard_card')}
+                        </button>
+                      )}
+                      {playActions.map((choice, idx) => (
+                        <button
+                          key={`discard-play-${choice.actionId}-${choice.providerId ?? ''}-${idx}`}
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => {
+                            dispatch(
+                              sendGameMessage({
+                                type: 'CHOOSE_GAME_ACTION',
+                                gameId: game.id,
+                                playerId: viewerPlayerId,
+                                actionId: choice.actionId,
+                                ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+                                ...(choice.providerId ? { providerId: choice.providerId } : {}),
+                              }),
+                            );
+                            setActionMenu(null);
+                            dispatch(selectEntity(null));
+                          }}
+                        >
+                          {playActions.length === 1
+                            ? t('table.contextMenu.playCard')
+                            : formatActionChoiceLabel(
+                                choice,
+                                game.attributes?.phase,
+                                entitiesById,
+                                cardsById,
+                                t,
+                              )}
+                        </button>
+                      ))}
+                    </>
+                  );
+                })()
+              ) : actionMenu.kind === 'PERMANENT' ? (
+                (() => {
+                  const { permanentActions, handActions } = getPermanentInPlayActions(
+                    entitiesById[actionMenu.entityId],
+                    entitiesById,
+                    viewerPlayer,
+                  );
+                  const renderChoiceButton = (choice: ClientChooseAction, idx: number, prefix: string) => (
+                    <button
+                      key={`${prefix}-${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
+                      type="button"
+                      role="menuitem"
+                      className="card-action-menu-item"
+                      onClick={() => {
+                        dispatch(
+                          sendGameMessage({
+                            type: 'CHOOSE_GAME_ACTION',
+                            gameId: game.id,
+                            playerId: viewerPlayerId,
+                            actionId: choice.actionId,
+                            ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
+                            ...(choice.providerId ? { providerId: choice.providerId } : {}),
                           }),
-                        ),
+                        );
+                        setActionMenu(null);
+                        dispatch(selectEntity(null));
+                      }}
+                    >
+                      {renderActionMenuChoice(choice, {
+                        hideSubjectId: actionMenu.entityId,
+                      })}
+                    </button>
+                  );
+                  return (
+                    <>
+                      {permanentActions.map((choice, idx) =>
+                        renderChoiceButton(choice, idx, 'perm'),
+                      )}
+                      {permanentActions.length > 0 && handActions.length > 0 && (
+                        <div className="card-action-menu-divider" />
+                      )}
+                      {handActions.map((choice, idx) =>
+                        renderChoiceButton(choice, idx, 'hand'),
+                      )}
+                    </>
+                  );
+                })()
+              ) : (
+                (() => {
+                  const targetSpec =
+                    actionMenu.prompt.spec?.kind === 'ENTITY_CHOICE'
+                      ? actionMenu.prompt.spec
+                      : null;
+                  const isMultiTarget = Boolean(targetSpec && targetSpec.maxSelections > 1);
+                  if (!isMultiTarget || !targetSpec) {
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => {
+                            dispatch(clearPromptSelectedEntityIds());
+                            dispatch(
+                              sendGameMessage(
+                                buildProvideArgumentCommand(
+                                  game.id,
+                                  viewerPlayerId,
+                                  actionMenu.prompt,
+                                  {
+                                    kind: 'ENTITIES',
+                                    entityIds: [actionMenu.entityId],
+                                  },
+                                ),
+                              ),
+                            );
+                            setActionMenu(null);
+                            dispatch(selectEntity(null));
+                          }}
+                        >
+                          {t('table.contextMenu.target')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => {
+                            setActionMenu(null);
+                            dispatch(selectEntity(null));
+                          }}
+                        >
+                          {t('table.contextMenu.forget')}
+                        </button>
+                      </>
+                    );
+                  }
+
+                  const alreadyChosen = promptSelectedEntityIds.includes(actionMenu.entityId);
+                  const nextIfAdded = alreadyChosen
+                    ? promptSelectedEntityIds
+                    : togglePromptTargetSelection(
+                        promptSelectedEntityIds,
+                        actionMenu.entityId,
+                        targetSpec.maxSelections,
                       );
-                      setActionMenu(null);
-                      dispatch(selectEntity(null));
-                    }}
-                  >
-                    {t('table.contextMenu.target')}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="card-action-menu-item"
-                    onClick={() => {
-                      setActionMenu(null);
-                      dispatch(selectEntity(null));
-                    }}
-                  >
-                    {t('table.contextMenu.forget')}
-                  </button>
-                </>
+                  const canAddMore =
+                    !alreadyChosen && promptSelectedEntityIds.length < targetSpec.maxSelections;
+                  const reachesMax = canAddMore && nextIfAdded.length === targetSpec.maxSelections;
+                  const canConfirmAfterAdd =
+                    canAddMore &&
+                    nextIfAdded.length >= targetSpec.minSelections &&
+                    nextIfAdded.length <= targetSpec.maxSelections;
+                  const canConfirmCurrent =
+                    promptSelectedEntityIds.length >= targetSpec.minSelections &&
+                    promptSelectedEntityIds.length <= targetSpec.maxSelections &&
+                    promptSelectedEntityIds.length > 0;
+
+                  const submitTargets = (ids: string[]) => {
+                    dispatch(clearPromptSelectedEntityIds());
+                    dispatch(
+                      sendGameMessage(
+                        buildProvideArgumentCommand(game.id, viewerPlayerId, actionMenu.prompt, {
+                          kind: 'ENTITIES',
+                          entityIds: ids,
+                        }),
+                      ),
+                    );
+                    setActionMenu(null);
+                    dispatch(selectEntity(null));
+                  };
+
+                  return (
+                    <>
+                      {reachesMax && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => submitTargets(nextIfAdded)}
+                        >
+                          {t('table.contextMenu.targetAndConfirm', {
+                            count: nextIfAdded.length,
+                            max: targetSpec.maxSelections,
+                          })}
+                        </button>
+                      )}
+                      {canAddMore && !reachesMax && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => {
+                            dispatch(
+                              togglePromptEntityTarget({
+                                entityId: actionMenu.entityId,
+                                maxSelections: targetSpec.maxSelections,
+                              }),
+                            );
+                            setActionMenu(null);
+                            dispatch(selectEntity(null));
+                          }}
+                        >
+                          {t('table.contextMenu.selectTarget', {
+                            count: nextIfAdded.length,
+                            max: targetSpec.maxSelections,
+                          })}
+                        </button>
+                      )}
+                      {!reachesMax && canConfirmAfterAdd && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => submitTargets(nextIfAdded)}
+                        >
+                          {t('table.contextMenu.targetAndConfirmCount', {
+                            count: nextIfAdded.length,
+                          })}
+                        </button>
+                      )}
+                      {alreadyChosen && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => {
+                            dispatch(
+                              togglePromptEntityTarget({
+                                entityId: actionMenu.entityId,
+                                maxSelections: targetSpec.maxSelections,
+                              }),
+                            );
+                            setActionMenu(null);
+                            dispatch(selectEntity(null));
+                          }}
+                        >
+                          {t('table.contextMenu.removeTarget')}
+                        </button>
+                      )}
+                      {!canAddMore && canConfirmCurrent && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="card-action-menu-item"
+                          onClick={() => submitTargets(promptSelectedEntityIds)}
+                        >
+                          {t('table.contextMenu.confirmTargets', {
+                            count: promptSelectedEntityIds.length,
+                          })}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="card-action-menu-item"
+                        onClick={() => {
+                          setActionMenu(null);
+                          dispatch(selectEntity(null));
+                        }}
+                      >
+                        {t('table.contextMenu.forget')}
+                      </button>
+                    </>
+                  );
+                })()
               )}
             </div>
           </div>

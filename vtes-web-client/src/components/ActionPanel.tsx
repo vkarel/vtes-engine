@@ -4,8 +4,12 @@ import { useTranslation } from 'react-i18next';
 
 import i18n, {
   translateActionDescription,
+  translateActionState,
   translateArgumentLabel,
+  translateCombatRange,
+  translateCombatStep,
   translateGameAction,
+  translateGameActionState,
   translateRegion,
 } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
@@ -261,6 +265,8 @@ export function ActionPanel() {
   const eventLog = useAppSelector((state) => state.game.eventLog);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const autoPassOnlyOption = useAppSelector((state) => state.settings.autoPassOnlyOption);
+  const showClientEventLog = useAppSelector((state) => state.settings.showClientEventLog);
+  const [clientEventLogCollapsed, setClientEventLogCollapsed] = useState(false);
 
   const lastAutoPassKeyRef = useRef<string | null>(null);
 
@@ -624,7 +630,9 @@ export function ActionPanel() {
         {prompts?.actionPrompt && gameId && viewerPlayerId && (
           <div className="prompt-card">
             <div className="prompt-title">
-              {t('actionPanel.actionWindow.title', { state: prompts.actionPrompt.state })}
+              {t('actionPanel.actionWindow.title', {
+                state: translateActionState(t, prompts.actionPrompt.state),
+              })}
             </div>
             <div className="button-list">
               {prompts.actionPrompt.canPassImpulse && (
@@ -918,10 +926,17 @@ export function ActionPanel() {
                 {combat
                   ? t('actionPanel.combat.titleWithRound', {
                       round: combat.round,
-                      step: combatPrompt.step,
+                      step: translateCombatStep(t, combatPrompt.step),
                     })
-                  : t('actionPanel.combat.title', { step: combatPrompt.step })}
-                {combat && <span className="entity-stat-pill"> {combat.range}</span>}
+                  : t('actionPanel.combat.title', {
+                      step: translateCombatStep(t, combatPrompt.step),
+                    })}
+                {combat && (
+                  <span className="entity-stat-pill">
+                    {' '}
+                    {translateCombatRange(t, combat.range)}
+                  </span>
+                )}
               </div>
               {combatantName && (
                 <div className="muted">
@@ -1098,6 +1113,9 @@ export function ActionPanel() {
           <h3>{t('actionPanel.currentActionTitle')}</h3>
           <div className="current-action-card">
             <div className="current-action-header">
+              <span className="entity-stat-pill is-action-state">
+                {translateActionState(t, currentAction.state)}
+              </span>
               <strong>{formatActionTitle(currentAction, cardsById, t)}</strong>
               {currentActionModeBadge && (
                 <span
@@ -1122,7 +1140,6 @@ export function ActionPanel() {
                   ? t('contextOverlay.action.directed')
                   : t('contextOverlay.action.undirected')}
               </span>
-              <span className="entity-stat-pill">{currentAction.state}</span>
             </div>
             <div className="current-action-grid">
               <div>
@@ -1205,6 +1222,15 @@ export function ActionPanel() {
             <h3>{t('actionPanel.pendingGameActionTitle')}</h3>
             <div className="current-action-card">
               <div className="current-action-header">
+                <span
+                  className={`entity-stat-pill${
+                    currentGameAction.state === 'CANCEL_WINDOW'
+                      ? ' is-cancel-state'
+                      : ' is-action-state'
+                  }`}
+                >
+                  {translateGameActionState(t, currentGameAction.state)}
+                </span>
                 <strong>{formatGameActionTitle(currentGameAction, entitiesById, cardsById, t)}</strong>
                 {pendingModeBadge && (
                   <span
@@ -1219,7 +1245,6 @@ export function ActionPanel() {
                     {pendingModeBadge.label}
                   </span>
                 )}
-                <span className="entity-stat-pill">{currentGameAction.state}</span>
               </div>
               {gameActionArgs.length > 0 && (
                 <div className="current-action-args">
@@ -1241,19 +1266,37 @@ export function ActionPanel() {
 
       <PlayersSummaryPanel />
 
-      <section className="panel-section">
+      <section className="panel-section game-log-section">
         <h3>{t('actionPanel.gameActionLogTitle')}</h3>
         <ActionLogTree entries={actionLog} cardsById={cardsById} />
       </section>
 
-      <section className="panel-section log-section">
-        <h3>{t('actionPanel.clientEventLogTitle')}</h3>
-        <ul className="event-log">
-          {eventLog.map((entry, idx) => (
-            <li key={idx}>{entry}</li>
-          ))}
-        </ul>
-      </section>
+      {showClientEventLog && (
+        <section
+          className={`panel-section log-section${clientEventLogCollapsed ? ' collapsed' : ''}`}
+        >
+          <h3>
+            <button
+              type="button"
+              className="panel-section-toggle"
+              aria-expanded={!clientEventLogCollapsed}
+              onClick={() => setClientEventLogCollapsed((prev) => !prev)}
+            >
+              <span>{t('actionPanel.clientEventLogTitle')}</span>
+              <span className="panel-section-chevron" aria-hidden="true">
+                {clientEventLogCollapsed ? '▸' : '▾'}
+              </span>
+            </button>
+          </h3>
+          {!clientEventLogCollapsed && (
+            <ul className="event-log">
+              {eventLog.map((entry, idx) => (
+                <li key={idx}>{entry}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </aside>
   );
 }

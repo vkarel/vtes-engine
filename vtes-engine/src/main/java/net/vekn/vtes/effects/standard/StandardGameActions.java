@@ -1803,8 +1803,9 @@ public final class StandardGameActions {
 
     /**
      * Creates the definition for the standard Go Anarch action performed by an
-     * untitled non-Anarch vampire (+1 stealth, undirected, base cost 2 blood;
-     * changes the acting vampire's sect to {@link Sect#ANARCH}).
+     * untitled non-Anarch vampire (+1 stealth, undirected, base cost 2 blood or 1 blood
+     * if the controller controls a ready Anarch vampire; changes the acting vampire's
+     * sect to {@link Sect#ANARCH}).
      *
      * @return the {@link GameActionDefinition} for Go Anarch
      */
@@ -1816,8 +1817,33 @@ public final class StandardGameActions {
                 .usable(READY_MINION_ACTION.and(allOf(
                         CardRequirements.isNonTitled(),
                         CardRequirements.hasNotSect(Sect.ANARCH),
-                        canPayBlood(2).or(StandardGameActions::hasFreeGoAnarch))))
+                        (game, actor) -> hasFreeGoAnarch(game, actor)
+                                || canPayBlood(goAnarchBaseBloodCost(game, actor)).test(game, actor))))
                 .build();
+    }
+
+    /**
+     * Returns the base blood cost for {@code actor} to perform the standard Go Anarch
+     * action: {@code 1} blood if {@code actor}'s controller controls a ready Anarch
+     * vampire, or {@code 2} blood otherwise.
+     *
+     * @param game  current game instance
+     * @param actor acting vampire view
+     * @return {@code 1} when the controller controls a ready Anarch vampire, otherwise {@code 2}
+     */
+    public static int goAnarchBaseBloodCost(Game game, View actor) {
+        if (game == null || actor == null) {
+            return 2;
+        }
+        UUID ctrlId = actor.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null) {
+            return 2;
+        }
+        PlayerView controller = game.view().player(ctrlId);
+        if (controller != null && CardRequirements.controlsReadyVampireOfSect(Sect.ANARCH).test(game, controller)) {
+            return 1;
+        }
+        return 2;
     }
 
     private static boolean hasFreeGoAnarch(Game game, View actor) {

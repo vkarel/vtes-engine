@@ -14,6 +14,7 @@ import {
   setCardScale,
   setLanguage,
   setLockedAngleDeg,
+  setShowClientEventLog,
   setTextScale,
   SUPPORTED_LANGUAGES,
   type SupportedLanguage,
@@ -36,6 +37,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const cardScale = useAppSelector((state) => state.settings.cardScale);
   const lockedAngleDeg = useAppSelector((state) => state.settings.lockedAngleDeg);
   const autoPassOnlyOption = useAppSelector((state) => state.settings.autoPassOnlyOption);
+  const showClientEventLog = useAppSelector((state) => state.settings.showClientEventLog);
 
   useEffect(() => {
     if (!open) {
@@ -142,6 +144,15 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               onChange={(e) => dispatch(setAutoPassOnlyOption(e.target.checked))}
             />
             <span>{t('settings.autoPassOnlyOption')}</span>
+          </label>
+
+          <label className="settings-row settings-row-checkbox">
+            <input
+              type="checkbox"
+              checked={showClientEventLog}
+              onChange={(e) => dispatch(setShowClientEventLog(e.target.checked))}
+            />
+            <span>{t('settings.showClientEventLog')}</span>
           </label>
         </div>
 

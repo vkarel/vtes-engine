@@ -188,13 +188,16 @@ class VampireWave10CTest {
 
         // Joaquin Murietta (200708): round 1 limited additional strike + long-range gun (+1 damage: 2R -> 3)
         CombatView joaqCombat = t.startStandaloneCombat(joaquin, bobSabbat);
-        t.playAction(t.alice(), "200708:round1_additional_strike", joaquin, joaquin);
-        assertThat(t.findCombatEffect("200708:add_strike_effect")).isNotNull();
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         joaqCombat.set(Attributes.COMBAT_RANGE, CombatRange.LONG);
         int sabbatBefore = bobSabbat.blood();
         t.chooseWeaponStrike(t.alice(), magnum);
         t.chooseStrike(t.bob(), StrikeKind.NONE);
+        t.advanceCombatTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "200708:round1_additional_strike", joaquin, joaquin);
+        assertThat(t.findCombatEffect("200708:add_strike_effect")).isNotNull();
+        assertThat(joaqCombat.additionalStrikes(joaquin.id())).isEqualTo(1);
+        joaqCombat.enterEndOfCombat();
         t.finishCombat();
         assertThat(bobSabbat.blood()).isEqualTo(sabbatBefore - 3);
 

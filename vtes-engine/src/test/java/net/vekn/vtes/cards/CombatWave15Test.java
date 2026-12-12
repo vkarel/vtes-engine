@@ -144,10 +144,6 @@ class CombatWave15Test {
         t.playCardAction(t.alice(), dcHands, 2, amavi); // [ABO] agg hand + press
         assertThat(c2.handStrikeDamageType(amavi.id())).isEqualTo(DamageType.AGGRAVATED);
         t.passCombatImpulse(t.bob());
-        CardView dcBack = t.spawnHandCard(t.alice(), DEVIL_BACK);
-        t.playCardAction(t.alice(), dcBack, 2, amavi); // [ABO] limited add strike
-        assertThat(c2.additionalStrikes(amavi.id())).isEqualTo(1);
-        t.passCombatImpulse(t.bob());
         CardView invoking = t.spawnHandCard(t.alice(), INVOKING_BEAST);
         int strBefore = c2.effectiveStrength(amavi.id());
         t.playCardAction(t.alice(), invoking, 2, amavi);
@@ -157,6 +153,12 @@ class CombatWave15Test {
         t.playCardAction(t.alice(), whistling, 2, amavi);
         assertThat(c2.isManeuverToCloseForbidden(bobPot.id())).isTrue();
         assertThat(c2.isPressToContinueForbidden(bobPot.id())).isTrue();
+        c2.setStep(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        c2.set(Attributes.IMPULSE_PLAYER, t.alice().id());
+        t.game().view().setWindow(GameWindow.COMBAT_ADDITIONAL_STRIKES);
+        CardView dcBack = t.spawnHandCard(t.alice(), DEVIL_BACK);
+        t.playCardAction(t.alice(), dcBack, 2, amavi); // [ABO] limited add strike
+        assertThat(c2.additionalStrikes(amavi.id())).isEqualTo(1);
         c2.enterEndOfCombat();
         t.finishCombat();
 

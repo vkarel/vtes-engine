@@ -1,5 +1,9 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
+import {
+  computePromptKey,
+  togglePromptTargetSelection,
+} from '../components/argumentPromptUtils';
 import type {
   ClientAction,
   ClientActionLogEntry,
@@ -38,6 +42,8 @@ export interface GameUiState {
   prompts: ClientPrompts | null;
   actionLog: ClientActionLogEntry[];
   selectedEntityId: string | null;
+  activePromptKey: string | null;
+  promptSelectedEntityIds: string[];
   lastError: ErrorFrame | null;
   eventLog: string[];
 }
@@ -64,6 +70,8 @@ const initialState: GameUiState = {
   prompts: null,
   actionLog: [],
   selectedEntityId: null,
+  activePromptKey: null,
+  promptSelectedEntityIds: [],
   lastError: null,
   eventLog: [],
 };
@@ -74,6 +82,22 @@ function appendLog(state: GameUiState, line: string): void {
   state.eventLog.push(line);
   if (state.eventLog.length > MAX_LOG_ENTRIES) {
     state.eventLog.splice(0, state.eventLog.length - MAX_LOG_ENTRIES);
+  }
+}
+
+function syncPromptSelections(state: GameUiState): void {
+  const prompt = state.prompts?.argumentPrompt ?? null;
+  const nextKey = computePromptKey(prompt);
+  if (nextKey !== state.activePromptKey) {
+    state.activePromptKey = nextKey;
+    state.promptSelectedEntityIds = [];
+    return;
+  }
+  if (prompt?.spec?.kind === 'ENTITY_CHOICE') {
+    const allowed = new Set(prompt.spec.candidateIds);
+    state.promptSelectedEntityIds = state.promptSelectedEntityIds.filter((id) => allowed.has(id));
+  } else if (state.promptSelectedEntityIds.length > 0) {
+    state.promptSelectedEntityIds = [];
   }
 }
 
@@ -159,6 +183,7 @@ const gameSlice = createSlice({
         state.referendum = update.referendum ?? null;
         state.combat = update.combat ?? null;
         state.prompts = update.prompts ?? null;
+        syncPromptSelections(state);
         state.actionLog = [...(update.actionLog ?? [])].sort((a, b) => a.sequence - b.sequence);
 
         appendLog(state, `Applied FULL snapshot seq=${msg.sequence} (${Object.keys(entitiesById).length} entities)`);
@@ -236,6 +261,7 @@ const gameSlice = createSlice({
           state.prompts = update.prompts;
         }
       }
+      syncPromptSelections(state);
       const removedIds =
         update.removedEntityIds && update.removedEntityIds.length > 0
           ? new Set(update.removedEntityIds)
@@ -263,6 +289,22 @@ const gameSlice = createSlice({
     selectEntity: (state, action: PayloadAction<string | null>) => {
       state.selectedEntityId = action.payload;
     },
+    togglePromptEntityTarget: (
+      state,
+      action: PayloadAction<{ entityId: string; maxSelections: number }>,
+    ) => {
+      state.promptSelectedEntityIds = togglePromptTargetSelection(
+        state.promptSelectedEntityIds,
+        action.payload.entityId,
+        action.payload.maxSelections,
+      );
+    },
+    setPromptSelectedEntityIds: (state, action: PayloadAction<string[]>) => {
+      state.promptSelectedEntityIds = [...action.payload];
+    },
+    clearPromptSelectedEntityIds: (state) => {
+      state.promptSelectedEntityIds = [];
+    },
     clearError: (state) => {
       state.lastError = null;
     },
@@ -278,6 +320,9 @@ export const {
   wsErrorReceived,
   applyGameState,
   selectEntity,
+  togglePromptEntityTarget,
+  setPromptSelectedEntityIds,
+  clearPromptSelectedEntityIds,
   clearError,
   resetGameState,
 } = gameSlice.actions;

@@ -204,7 +204,14 @@ class V5CorePreconsBatch2Test {
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_MINION, bobV1.id() + "," + bobV2.id());
         assertThat(bobV1.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(bobV2.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(troublemaker.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(troublemaker.controllerId()).isEqualTo(t.bob().id());
+
+        // Locked Anarch Troublemaker cannot be used by its new controller until unlocked
+        t.game().view().setActivePlayer(t.bob().id());
+        var tmLockDef = t.game().gameActionDefinitions().byId("100058:lock_vampires");
+        assertThat(tmLockDef.isUsable(t.game(), troublemaker, t.bob())).isFalse();
+        t.game().view().setActivePlayer(t.alice().id());
 
         t.game().view().setPhase(Phase.MASTER);
         t.game().view().setWindow(GameWindow.MASTER_PHASE);

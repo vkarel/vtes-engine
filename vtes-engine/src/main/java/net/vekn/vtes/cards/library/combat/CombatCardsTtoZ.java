@@ -753,20 +753,22 @@ public final class CombatCardsTtoZ {
                                         .strikeDefinition(StrikeDefinition.builder("102266:dodge_sup", StrikeKind.DODGE)
                                                 .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                                 .build())
-                                        .additionalStrikes(1)
+                                        .limitedAdditionalStrike(true)
                                         .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
-                                            combat.addAdditionalStrikes(subject.id(), 1);
-                                            CombatEffectView.builder(game)
-                                                    .combatId(combat.id())
-                                                    .definitionId("102266:burn_weapon")
-                                                    .duration(CombatEffectDuration.ROUND)
-                                                    .usesRemaining(1)
-                                                    .index(combat.nextEffectSequence())
-                                                    .subjectId(subject.id())
-                                                    .sourceCardId(effect.sourceCardId().orElse(null))
-                                                    .cardId("102266")
-                                                    .build();
-                                            combat.reconcile();
+                                            if (combat.canGainLimitedAdditionalStrike(subject.id())) {
+                                                combat.addLimitedAdditionalStrike(subject.id());
+                                                CombatEffectView.builder(game)
+                                                        .combatId(combat.id())
+                                                        .definitionId("102266:burn_weapon")
+                                                        .duration(CombatEffectDuration.ROUND)
+                                                        .usesRemaining(1)
+                                                        .index(combat.nextEffectSequence())
+                                                        .subjectId(subject.id())
+                                                        .sourceCardId(effect.sourceCardId().orElse(null))
+                                                        .cardId("102266")
+                                                        .build();
+                                                combat.reconcile();
+                                            }
                                         })))
                                 .assignable(vampireWithSuperior("ani"))));
 
@@ -1140,7 +1142,7 @@ private static boolean isMasterDisciplineCard(View v) {
 private static CombatEffectDefinition.Builder limitedAddStrikeEffect(String id) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES, CombatStep.GAIN_ADDITIONAL_STRIKE)
+                .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
                 .limitedAdditionalStrike(true)
                 .onAttach((game, combat, effect) -> effect.subject().ifPresent(s -> {
                     if (combat.canGainLimitedAdditionalStrike(s.id())) {

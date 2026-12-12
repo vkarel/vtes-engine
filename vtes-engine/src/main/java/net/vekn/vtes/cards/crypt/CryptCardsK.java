@@ -2334,7 +2334,8 @@ private static ReferendumModifier khaytallForbidCorruptedAgainst() {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, actor) -> actor != null && !findOtherReadyVampires(game, actor).isEmpty()));
+                        (game, actor) -> actor != null && !findOtherReadyVampires(game, actor).isEmpty()))
+                .mandatory((game, actor) -> actor != null && actor.optionalInteger(Attributes.BLOOD, 0) <= 0);
     }
 
 private static ActionModifier mergedFlatIntercept(int delta) {

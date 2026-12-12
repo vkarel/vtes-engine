@@ -32,6 +32,52 @@ export function translatePhase(t: TFunction, phase: string | null | undefined): 
 }
 
 /**
+ * Translates an {@link ActionState} enum code (e.g., {@code SELECT_BLOCKERS}) with raw-code fallback.
+ */
+export function translateActionState(t: TFunction, state: string | null | undefined): string {
+  if (!state) {
+    return '-';
+  }
+  const normalized = state.toUpperCase();
+  return t(`actionStates.${normalized}`, { defaultValue: state });
+}
+
+/**
+ * Translates a {@link GameActionState} enum code (e.g., {@code CANCEL_WINDOW}, {@code GATHERING_ARGUMENTS})
+ * with raw-code fallback.
+ */
+export function translateGameActionState(t: TFunction, state: string | null | undefined): string {
+  if (!state) {
+    return '-';
+  }
+  const normalized = state.toUpperCase();
+  return t(`gameActionStates.${normalized}`, { defaultValue: state });
+}
+
+/**
+ * Translates a {@link CombatStep} enum code (e.g., {@code DETERMINE_RANGE}, {@code CHOOSE_STRIKES})
+ * with raw-code fallback.
+ */
+export function translateCombatStep(t: TFunction, step: string | null | undefined): string {
+  if (!step) {
+    return '-';
+  }
+  const normalized = step.toUpperCase();
+  return t(`combatSteps.${normalized}`, { defaultValue: step });
+}
+
+/**
+ * Translates a {@link CombatRange} enum code ({@code CLOSE} / {@code LONG}) with raw-code fallback.
+ */
+export function translateCombatRange(t: TFunction, range: string | null | undefined): string {
+  if (!range) {
+    return '-';
+  }
+  const normalized = range.toUpperCase();
+  return t(`combatRanges.${normalized}`, { defaultValue: range });
+}
+
+/**
  * Translates a table region enum code (e.g., {@code TORPOR}) with raw-code fallback.
  */
 export function translateRegion(t: TFunction, region: string): string {

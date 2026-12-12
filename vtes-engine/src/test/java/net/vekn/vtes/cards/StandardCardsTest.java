@@ -299,6 +299,9 @@ class StandardCardsTest {
                 .build();
         gameView.setCurrentCombat(tempCombat.id());
         gameView.setWindow(GameWindow.COMBAT_BEFORE_RANGE);
+        assertThat(acrobatics.isUsable(game, fx.caineMinion)).isFalse();
+        tempCombat.setStep(net.vekn.vtes.enums.CombatStep.GAIN_ADDITIONAL_STRIKE);
+        gameView.setWindow(GameWindow.COMBAT_ADDITIONAL_STRIKES);
         assertThat(acrobatics.isUsable(game, fx.caineMinion)).isTrue();
         assertThat(acrobatics.isUsable(game, fx.princeMinion)).isFalse();
         gameView.clearCurrentCombat();

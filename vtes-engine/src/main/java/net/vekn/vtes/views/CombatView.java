@@ -1585,8 +1585,9 @@ public class CombatView extends View {
 
     /**
      * Returns {@code true} if {@code minionId} can gain a limited additional strike
-     * this round
-     * (no additional strikes have been gained yet this round).
+     * this round (additional strikes are not forbidden and no limited additional
+     * strike has been used yet this round; unrestricted additional strikes that do
+     * not count against the limit do not prevent gaining a limited one).
      *
      * @param minionId acting or defending minion UUID, must not be null
      * @return {@code true} when a limited additional strike is allowed
@@ -1594,22 +1595,20 @@ public class CombatView extends View {
     public boolean canGainLimitedAdditionalStrike(UUID minionId) {
         Objects.requireNonNull(minionId, "minionId is null");
         return !isAdditionalStrikesForbidden(minionId)
-                && additionalStrikesGainedRound(minionId) == 0
                 && !limitedAdditionalStrikeUsed(minionId);
     }
 
     /**
      * Returns {@code true} if {@code minionId} can gain an unrestricted additional
-     * strike this round
-     * (no limited additional strike has already locked out further additional
-     * strikes this round).
+     * strike this round (one explicitly marked as not counting against the
+     * additional-strike limit — blocked only when additional strikes are forbidden).
      *
      * @param minionId acting or defending minion UUID, must not be null
-     * @return {@code true} when an additional strike is allowed
+     * @return {@code true} when an unrestricted additional strike is allowed
      */
     public boolean canGainAdditionalStrike(UUID minionId) {
         Objects.requireNonNull(minionId, "minionId is null");
-        return !isAdditionalStrikesForbidden(minionId) && !limitedAdditionalStrikeUsed(minionId);
+        return !isAdditionalStrikesForbidden(minionId);
     }
 
     /**
@@ -2863,14 +2862,13 @@ public class CombatView extends View {
             if (usedWeapon.oncePerCombat()) {
                 markWeaponUsedThisCombat(weaponCardId);
             }
-            if (strikePass() == 0 && usedWeapon.additionalStrikes() > 0) {
+            if (strikePass() == 0 && usedWeapon.additionalStrikes() > 0
+                    && canGainAdditionalStrike(minionId)) {
                 addAdditionalStrikes(minionId, usedWeapon.additionalStrikes());
             }
             if (strikePass() == 0 && usedWeapon.limitedAdditionalStrikes() > 0
                     && canGainLimitedAdditionalStrike(minionId)) {
-                for (int i = 0; i < usedWeapon.limitedAdditionalStrikes(); i++) {
-                    addLimitedAdditionalStrike(minionId);
-                }
+                addLimitedAdditionalStrikes(minionId, usedWeapon.limitedAdditionalStrikes());
             }
             if (strikePass() == 0 && weaponCardId != null && game().hasView(weaponCardId)) {
                 String weaponCardDefId = game().getView(weaponCardId)
@@ -4245,9 +4243,11 @@ public class CombatView extends View {
                 continue;
             }
             effect.subjectId().ifPresent(subjectId -> {
-                if (def.limitedAdditionalStrike() && canGainLimitedAdditionalStrike(subjectId)) {
-                    addLimitedAdditionalStrike(subjectId);
-                } else if (def.additionalStrikes() > 0 && !isAdditionalStrikesForbidden(subjectId)) {
+                if (def.limitedAdditionalStrike()) {
+                    if (canGainLimitedAdditionalStrike(subjectId)) {
+                        addLimitedAdditionalStrikes(subjectId, Math.max(1, def.additionalStrikes()));
+                    }
+                } else if (def.additionalStrikes() > 0 && canGainAdditionalStrike(subjectId)) {
                     addAdditionalStrikes(subjectId, def.additionalStrikes());
                 }
             });

@@ -3,20 +3,27 @@ import { describe, expect, it } from 'vitest';
 import type { ClientEntity, ClientPlayer, KrcgCard } from '../types/protocol';
 import { formatActionChoiceLabel } from './ActionPanel';
 import {
+  buildActionMenuChoiceDisplay,
   buildNumberRangeValues,
   collectActionWindowMinionActions,
   collectEntityInspectorActions,
   computeActionableHighlights,
   computeTableEntityRoles,
+  DISCARD_CARD_ACTION_ID,
+  extractCardModeSummary,
   findPairedActions,
   formatPairedActionOptionLabel,
   formatPlayModeBadge,
   getDirectActivateActions,
+  getDiscardPhaseHandActions,
+  getPermanentInPlayActions,
   getUncontrolledEntityActions,
   isDoubleTap,
   isEligibleBlocker,
+  isPermanentInPlay,
   isUncontrolledTransferPrompt,
   partitionActionOverlayActions,
+  shouldAutoSubmitDiscardCardTarget,
   shouldReopenUncontrolledMenu,
   splitUncontrolledEntityActions,
   type PendingUncontrolledMenu,
@@ -842,5 +849,342 @@ describe('cardInteractionUtils', () => {
       m1: 'ACTING',
       u1: 'TARGET',
     });
+  });
+
+  it('identifies permanents in play and groups their menu actions (permanent/innate before hand)', () => {
+    const vamp: ClientEntity = {
+      id: 'vamp1',
+      type: 'MINION',
+      cardId: '200017',
+      region: 'READY',
+      controllerId: 'p1',
+      usableGameActions: [
+        { actionId: 'standard_bleed', subjectId: 'vamp1', providerId: null },
+        { actionId: '100845', subjectId: 'vamp1', providerId: 'handGovern' },
+        { actionId: '100001:use', subjectId: 'vamp1', providerId: 'equip1' },
+      ],
+    };
+    const equip: ClientEntity = {
+      id: 'equip1',
+      type: 'CARD',
+      cardId: '100001',
+      region: 'IN_PLAY',
+      controllerId: 'p1',
+      attributes: { attachedTo: 'vamp1' },
+    };
+    const loc: ClientEntity = {
+      id: 'loc1',
+      type: 'CARD',
+      cardId: '100588',
+      region: 'IN_PLAY',
+      controllerId: 'p1',
+    };
+    const handGovern: ClientEntity = {
+      id: 'handGovern',
+      type: 'CARD',
+      cardId: '100845',
+      region: 'HAND',
+      controllerId: 'p1',
+    };
+    const uncontrolled: ClientEntity = {
+      id: 'unc1',
+      type: 'MINION',
+      cardId: '200040',
+      region: 'UNCONTROLLED',
+      controllerId: 'p1',
+      usableGameActions: [{ actionId: 'standard_influence_to', subjectId: 'unc1', providerId: null }],
+    };
+    const tableEntities: Record<string, ClientEntity> = {
+      vamp1: vamp,
+      equip1: equip,
+      loc1: loc,
+      handGovern,
+      unc1: uncontrolled,
+    };
+    const viewer: ClientPlayer = {
+      id: 'p1',
+      attributes: { name: 'Alice' },
+      cryptCount: 4,
+      libraryCount: 30,
+      handCount: 7,
+      possibleGameActions: [
+        { actionId: '100588:use', subjectId: 'p1', providerId: 'loc1', label: 'Dreams of the Sphinx' },
+      ],
+    };
+
+    expect(isPermanentInPlay(vamp)).toBe(true);
+    expect(isPermanentInPlay(equip)).toBe(true);
+    expect(isPermanentInPlay(loc)).toBe(true);
+    expect(isPermanentInPlay(handGovern)).toBe(false);
+    expect(isPermanentInPlay(uncontrolled)).toBe(false);
+
+    const vampMenu = getPermanentInPlayActions(vamp, tableEntities, viewer);
+    expect(vampMenu.permanentActions.map((c) => c.actionId)).toEqual([
+      'standard_bleed',
+      '100001:use',
+    ]);
+    expect(vampMenu.handActions.map((c) => c.actionId)).toEqual(['100845']);
+
+    const locMenu = getPermanentInPlayActions(loc, tableEntities, viewer);
+    expect(locMenu.permanentActions.map((c) => c.actionId)).toEqual(['100588:use']);
+    expect(locMenu.handActions).toEqual([]);
+
+    const equipMenu = getPermanentInPlayActions(equip, tableEntities, viewer);
+    expect(equipMenu.permanentActions.map((c) => c.actionId)).toEqual(['100001:use']);
+    expect(equipMenu.handActions).toEqual([]);
+
+    expect(getPermanentInPlayActions(handGovern, tableEntities, viewer)).toEqual({
+      permanentActions: [],
+      handActions: [],
+    });
+    expect(getPermanentInPlayActions(uncontrolled, tableEntities, viewer)).toEqual({
+      permanentActions: [],
+      handActions: [],
+    });
+  });
+
+  it('builds discard-phase local hand context menu actions and auto-submit matching', () => {
+    const normalCard: ClientEntity = {
+      id: 'hand-1',
+      type: 'CARD',
+      cardId: '100845',
+      region: 'HAND',
+      controllerId: 'p1',
+    };
+    const eventCard: ClientEntity = {
+      id: 'hand-event',
+      type: 'CARD',
+      cardId: '100011',
+      region: 'HAND',
+      controllerId: 'p1',
+    };
+    const inPlayCard: ClientEntity = {
+      id: 'loc-1',
+      type: 'CARD',
+      cardId: '100588',
+      region: 'IN_PLAY',
+      controllerId: 'p1',
+    };
+    const tableEntities: Record<string, ClientEntity> = {
+      'hand-1': normalCard,
+      'hand-event': eventCard,
+      'loc-1': inPlayCard,
+    };
+    const viewer: ClientPlayer = {
+      id: 'p1',
+      attributes: { name: 'Alice' },
+      cryptCount: 4,
+      libraryCount: 30,
+      handCount: 2,
+      possibleGameActions: [
+        { actionId: DISCARD_CARD_ACTION_ID, subjectId: 'p1', providerId: null },
+        {
+          actionId: '100011',
+          subjectId: 'p1',
+          providerId: 'hand-event',
+          label: "Absimiliard's Army",
+        },
+      ],
+    };
+
+    // Normal card in DISCARD phase offers only standard_discard_card
+    const normalMenu = getDiscardPhaseHandActions(normalCard, 'DISCARD', tableEntities, viewer);
+    expect(normalMenu.discardAction?.actionId).toBe(DISCARD_CARD_ACTION_ID);
+    expect(normalMenu.playActions).toEqual([]);
+
+    // Event card in DISCARD phase offers both standard_discard_card and play action
+    const eventMenu = getDiscardPhaseHandActions(eventCard, 'DISCARD', tableEntities, viewer);
+    expect(eventMenu.discardAction?.actionId).toBe(DISCARD_CARD_ACTION_ID);
+    expect(eventMenu.playActions.map((c) => c.actionId)).toEqual(['100011']);
+
+    // Outside DISCARD phase or for non-hand cards, returns empty
+    expect(getDiscardPhaseHandActions(normalCard, 'MINION', tableEntities, viewer)).toEqual({
+      discardAction: null,
+      playActions: [],
+    });
+    expect(getDiscardPhaseHandActions(inPlayCard, 'DISCARD', tableEntities, viewer)).toEqual({
+      discardAction: null,
+      playActions: [],
+    });
+
+    // Highlights viewer's hand cards as actionable when standard_discard_card is available
+    const highlights = computeActionableHighlights(null, tableEntities, viewer);
+    expect(highlights.actionableIds.has('hand-1')).toBe(true);
+    expect(highlights.actionableIds.has('hand-event')).toBe(true);
+
+    // Auto-submit matcher fires only for standard_discard_card targetCard prompt containing the card
+    const discardPrompt = {
+      gameActionId: 'ga-discard',
+      gameActionDefinitionId: DISCARD_CARD_ACTION_ID,
+      argumentName: 'targetCard',
+      remainingArgumentNames: ['targetCard'],
+      spec: {
+        kind: 'ENTITY_CHOICE' as const,
+        entityTypes: ['CARD' as const],
+        candidateIds: ['hand-1', 'hand-event'],
+        minSelections: 1,
+        maxSelections: 1,
+      },
+    };
+    expect(shouldAutoSubmitDiscardCardTarget(discardPrompt, 'hand-1')).toBe(true);
+    expect(shouldAutoSubmitDiscardCardTarget(discardPrompt, 'other-card')).toBe(false);
+    expect(shouldAutoSubmitDiscardCardTarget(discardPrompt, null)).toBe(false);
+    expect(
+      shouldAutoSubmitDiscardCardTarget(
+        { ...discardPrompt, gameActionDefinitionId: '100011' },
+        'hand-1',
+      ),
+    ).toBe(false);
+  });
+
+  it('builds structured context-menu displays with discipline icons and exact effect summaries', () => {
+    const tierCard: KrcgCard = {
+      id: '101984',
+      name: 'Tier of Souls',
+      types: ['Action'],
+      disciplines: ['ani'],
+      url: 'https://static.krcg.org/card/tierofsouls.jpg',
+      cardText:
+        '[ani] (D) Choose a minion controlled by your prey. That minion burns 1 blood or life.\n[ANI] As above, and put this card on the acting vampire for +1 bleed.',
+    };
+    const spiritCard: KrcgCard = {
+      id: '101850',
+      name: "Spirit's Touch",
+      types: ['Reaction'],
+      disciplines: ['aus'],
+      url: 'https://static.krcg.org/card/spiritstouch.jpg',
+      cardText:
+        '[aus] +1 intercept.\n[AUS] +1 intercept, and this reacting vampire gets an optional maneuver in the resulting combat if they block.',
+    };
+    const conditioningCard: KrcgCard = {
+      id: '100405',
+      name: 'Conditioning',
+      types: ['Action Modifier'],
+      disciplines: ['dom'],
+      url: 'https://static.krcg.org/card/conditioning.jpg',
+      cardText: '[dom] +2 bleed.\n[DOM] +3 bleed.',
+    };
+    const carfaxCard: KrcgCard = {
+      id: '100297',
+      name: 'Carfax Abbey',
+      types: ['Master'],
+      url: 'https://static.krcg.org/card/carfaxabbey.jpg',
+      cardText:
+        'Unique location. Hunting ground.\nDuring your unlock phase, one of your ready Anarchs gains 1 blood from the blood bank.',
+    };
+
+    const cardsById: Record<string, KrcgCard> = {
+      '101984': tierCard,
+      '101850': spiritCard,
+      '100405': conditioningCard,
+      '100297': carfaxCard,
+    };
+    const entitiesById: Record<string, ClientEntity> = {
+      tierHand: { id: 'tierHand', type: 'CARD', cardId: '101984', region: 'HAND', controllerId: 'p1' },
+      spiritHand: { id: 'spiritHand', type: 'CARD', cardId: '101850', region: 'HAND', controllerId: 'p1' },
+      condHand: { id: 'condHand', type: 'CARD', cardId: '100405', region: 'HAND', controllerId: 'p1' },
+      carfaxLoc: { id: 'carfaxLoc', type: 'CARD', cardId: '100297', region: 'IN_PLAY', controllerId: 'p1' },
+    };
+
+    // Action card with generic engine description falls back to exact KRCG mode paragraph & strips [ani]
+    const tierInf = buildActionMenuChoiceDisplay(
+      {
+        actionId: '101984',
+        subjectId: 'v1',
+        providerId: 'tierHand',
+        label: 'Tier of Souls [ani]',
+        description: 'Directed action',
+        disciplines: ['ani'],
+        effectLevel: 'inferior',
+      },
+      { entitiesById, cardsById, hideSubjectId: 'v1', viewerPlayerId: 'p1' },
+    );
+    expect(tierInf.title).toBe('Tier of Souls');
+    expect(tierInf.disciplines).toEqual(['ani']);
+    expect(tierInf.effectLevel).toBe('inferior');
+    expect(tierInf.summary).toContain('Choose a minion controlled by your prey');
+
+    const tierSup = buildActionMenuChoiceDisplay(
+      {
+        actionId: '101984_2',
+        subjectId: 'v1',
+        providerId: 'tierHand',
+        label: 'Tier of Souls [ANI]',
+        description: "(D) Prey's minion burns 1 blood or life; gain 1 blood; attach for +1 bleed",
+        disciplines: ['ANI'],
+        effectLevel: 'superior',
+      },
+      { entitiesById, cardsById, hideSubjectId: 'v1', viewerPlayerId: 'p1' },
+    );
+    expect(tierSup.title).toBe('Tier of Souls');
+    expect(tierSup.disciplines).toEqual(['ANI']);
+    expect(tierSup.summary).toBe(
+      "(D) Prey's minion burns 1 blood or life; gain 1 blood; attach for +1 bleed",
+    );
+
+    // Reaction card (Spirit's Touch): keeps discipline icons and exact effect summary
+    const spiritSup = buildActionMenuChoiceDisplay(
+      {
+        actionId: '101850_2',
+        subjectId: 'v1',
+        providerId: 'spiritHand',
+        label: "Spirit's Touch [AUS]",
+        description: '+1 intercept; optional maneuver in resulting combat if blocked',
+        disciplines: ['AUS'],
+        effectLevel: 'superior',
+      },
+      { entitiesById, cardsById, hideSubjectId: 'v1', viewerPlayerId: 'p1' },
+    );
+    expect(spiritSup.title).toBe("Spirit's Touch");
+    expect(spiritSup.disciplines).toEqual(['AUS']);
+    expect(spiritSup.summary).toBe('+1 intercept; optional maneuver in resulting combat if blocked');
+
+    // Action Modifier card (Conditioning): extracts [DOM] summary when engine description is generic
+    const condSup = buildActionMenuChoiceDisplay(
+      {
+        actionId: '100405_2',
+        subjectId: 'v1',
+        providerId: 'condHand',
+        label: 'Conditioning [DOM]',
+        description: 'Action modifier',
+        disciplines: ['DOM'],
+        effectLevel: 'superior',
+      },
+      { entitiesById, cardsById, hideSubjectId: 'v1', viewerPlayerId: 'p1' },
+    );
+    expect(condSup.title).toBe('Conditioning');
+    expect(condSup.disciplines).toEqual(['DOM']);
+    expect(condSup.summary).toBe('+3 bleed.');
+
+    // Card in play (Carfax Abbey): displays dynamic Baron vs non-Baron summary from engine
+    const carfaxNoBaron = buildActionMenuChoiceDisplay(
+      {
+        actionId: '100297',
+        subjectId: 'p1',
+        providerId: 'carfaxLoc',
+        label: 'Carfax Abbey',
+        description: 'Anarch gains 1 blood',
+      },
+      { entitiesById, cardsById, hideSubjectId: 'carfaxLoc', viewerPlayerId: 'p1' },
+    );
+    expect(carfaxNoBaron.title).toBe('Carfax Abbey');
+    expect(carfaxNoBaron.summary).toBe('Anarch gains 1 blood');
+
+    const carfaxBaron = buildActionMenuChoiceDisplay(
+      {
+        actionId: '100297',
+        subjectId: 'p1',
+        providerId: 'carfaxLoc',
+        label: 'Carfax Abbey',
+        description: '(Baron) Two Anarchs gain 1 blood each',
+      },
+      { entitiesById, cardsById, hideSubjectId: 'carfaxLoc', viewerPlayerId: 'p1' },
+    );
+    expect(carfaxBaron.summary).toBe('(Baron) Two Anarchs gain 1 blood each');
+
+    // Direct KRCG mode summary extraction for disciplineless location skips trait-only header line
+    expect(extractCardModeSummary(carfaxCard.cardText, null, null)).toBe(
+      'During your unlock phase, one of your ready Anarchs gains 1 blood from the blood bank.',
+    );
   });
 });

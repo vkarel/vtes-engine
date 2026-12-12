@@ -582,12 +582,12 @@ static CombatEffectDefinition.Builder dodgeEffect(
             if (withManeuver) {
                 steps.add(CombatStep.BEFORE_RANGE);
                 steps.add(CombatStep.DETERMINE_RANGE);
+                steps.add(CombatStep.BEFORE_STRIKES);
                 b.maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(CombatRangeDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)
                         .build());
             }
-            steps.add(CombatStep.BEFORE_STRIKES);
             steps.add(CombatStep.CHOOSE_STRIKES);
             if (pressDir != null) {
                 steps.add(CombatStep.PRESS);
@@ -1490,12 +1490,12 @@ static CombatEffectDefinition.Builder wrapStrikeWithOptionalGrants(
             if (withManeuver) {
                 steps.add(CombatStep.BEFORE_RANGE);
                 steps.add(CombatStep.DETERMINE_RANGE);
+                steps.add(CombatStep.BEFORE_STRIKES);
                 b.maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(CombatRangeDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)
                         .build());
             }
-            steps.add(CombatStep.BEFORE_STRIKES);
             steps.add(CombatStep.CHOOSE_STRIKES);
             if (pressDir != null) {
                 steps.add(CombatStep.PRESS);

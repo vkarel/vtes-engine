@@ -807,6 +807,7 @@ public final class MasterLocationActions {
             int bloodAmount) {
         return GameActionDefinitionBuilder.create()
                 .use()
+                .description("Ready vampire gains " + bloodAmount + " blood")
                 .assignable(isPlayer())
                 .usable(allOf(
                         isPlayer(),

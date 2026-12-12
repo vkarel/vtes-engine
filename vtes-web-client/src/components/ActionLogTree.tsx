@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
@@ -153,10 +153,12 @@ function ActionLogBranch({
   const statusClass = isBlockStatus ? ` action-log-status-${entry.gameActionId.replace('_', '-')}` : '';
   const detailSegments = parseActionLogDetailSegments(entry.detail);
   const card = entry.cardId ? (cardsById[entry.cardId] ?? null) : null;
-  const typeIcons = resolveActionLogCardTypeIcons(card?.types, entry.actionType);
+  const actionTypeKey = entry.actionType ?? 'USE';
+  const actionTypeClass = actionTypeKey.toLowerCase();
+  const typeIcons = resolveActionLogCardTypeIcons(card?.types, actionTypeKey);
   const usableTypeIcons = typeIcons.filter((icon) => !failedIconUrls[icon.url]);
-  const badgeFallbackLabel = t(`actionLog.badges.${entry.actionType}`, {
-    defaultValue: entry.actionType,
+  const badgeFallbackLabel = t(`actionLog.badges.${actionTypeKey}`, {
+    defaultValue: actionTypeKey,
   });
   const rawLabel = isBlockStatus
     ? t(`actionLog.blockStatuses.${entry.gameActionId}`, { defaultValue: entry.label })
@@ -196,7 +198,7 @@ function ActionLogBranch({
         )}
         {usableTypeIcons.length > 0 ? (
           <span
-            className={`action-log-type-badge badge-${entry.actionType.toLowerCase()}`}
+            className={`action-log-type-badge badge-${actionTypeClass}`}
             title={
               card?.types && card.types.length > 0
                 ? card.types.join(' / ')
@@ -214,7 +216,7 @@ function ActionLogBranch({
             ))}
           </span>
         ) : (
-          <span className={`action-log-badge badge-${entry.actionType.toLowerCase()}`}>
+          <span className={`action-log-badge badge-${actionTypeClass}`}>
             {badgeFallbackLabel}
           </span>
         )}
@@ -311,6 +313,14 @@ export function ActionLogTree({
   const { t } = useTranslation();
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
+  const listRef = useRef<HTMLUListElement | null>(null);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [entries]);
 
   const handleToggleCollapse = (id: string) => {
     setCollapsedIds((prev) => {
@@ -333,7 +343,7 @@ export function ActionLogTree({
   }
   const roots = buildActionLogTree(entries);
   return (
-    <ul className="action-log-tree">
+    <ul ref={listRef} className="action-log-tree">
       {roots.map((root) => (
         <ActionLogBranch
           key={root.entry.id}

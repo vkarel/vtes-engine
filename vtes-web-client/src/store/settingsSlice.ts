@@ -8,6 +8,7 @@ export const DEFAULT_LOCKED_ANGLE_DEG = 45;
 export const DEFAULT_CARD_SCALE = 1;
 export const DEFAULT_TEXT_SCALE = 1;
 export const DEFAULT_AUTO_PASS_ONLY_OPTION = false;
+export const DEFAULT_SHOW_CLIENT_EVENT_LOG = false;
 export const MIN_LOCKED_ANGLE_DEG = 0;
 export const MAX_LOCKED_ANGLE_DEG = 90;
 export const MIN_CARD_SCALE = 0.6;
@@ -21,6 +22,7 @@ export interface UserSettingsState {
   cardScale: number;
   textScale: number;
   autoPassOnlyOption: boolean;
+  showClientEventLog: boolean;
 }
 
 export function normalizeLanguage(value: unknown): SupportedLanguage {
@@ -63,6 +65,7 @@ export function loadPersistedSettings(): UserSettingsState {
         cardScale: DEFAULT_CARD_SCALE,
         textScale: DEFAULT_TEXT_SCALE,
         autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
+        showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
       };
     }
     const parsed = JSON.parse(raw) as Partial<UserSettingsState>;
@@ -84,6 +87,10 @@ export function loadPersistedSettings(): UserSettingsState {
         typeof parsed.autoPassOnlyOption === 'boolean'
           ? parsed.autoPassOnlyOption
           : DEFAULT_AUTO_PASS_ONLY_OPTION,
+      showClientEventLog:
+        typeof parsed.showClientEventLog === 'boolean'
+          ? parsed.showClientEventLog
+          : DEFAULT_SHOW_CLIENT_EVENT_LOG,
     };
   } catch {
     return {
@@ -92,6 +99,7 @@ export function loadPersistedSettings(): UserSettingsState {
       cardScale: DEFAULT_CARD_SCALE,
       textScale: DEFAULT_TEXT_SCALE,
       autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
+      showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
     };
   }
 }
@@ -130,12 +138,17 @@ const settingsSlice = createSlice({
       state.autoPassOnlyOption = Boolean(action.payload);
       persistSettings(state);
     },
+    setShowClientEventLog: (state, action: PayloadAction<boolean>) => {
+      state.showClientEventLog = Boolean(action.payload);
+      persistSettings(state);
+    },
     resetSettings: (state) => {
       state.language = DEFAULT_LANGUAGE;
       state.lockedAngleDeg = DEFAULT_LOCKED_ANGLE_DEG;
       state.cardScale = DEFAULT_CARD_SCALE;
       state.textScale = DEFAULT_TEXT_SCALE;
       state.autoPassOnlyOption = DEFAULT_AUTO_PASS_ONLY_OPTION;
+      state.showClientEventLog = DEFAULT_SHOW_CLIENT_EVENT_LOG;
       persistSettings(state);
     },
   },
@@ -147,6 +160,7 @@ export const {
   setCardScale,
   setTextScale,
   setAutoPassOnlyOption,
+  setShowClientEventLog,
   resetSettings,
 } = settingsSlice.actions;
 export default settingsSlice.reducer;

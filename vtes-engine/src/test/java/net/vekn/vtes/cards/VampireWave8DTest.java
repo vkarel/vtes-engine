@@ -184,11 +184,15 @@ class VampireWave8DTest {
 
         // Nuriel: round-1 limited additional strike + +1 damage with melee weapon (1 str + 1 weapon + 1 Nuriel = 3)
         CombatView c1 = t.startCombatAtStep(nuriel, bobYoung, CombatStep.CHOOSE_STRIKES, t.alice());
-        t.playAction(t.alice(), "201069:add_strike", t.alice(), nuriel);
-        assertThat(c1.additionalStrikes(nuriel.id())).isEqualTo(1);
         t.chooseWeaponStrike(t.alice(), melee);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         assertThat(t.damagePacketFor(bobYoung).initialAmount()).isEqualTo(3);
+        t.finishCombat();
+
+        CombatView c1Add = t.startCombatAtStep(nuriel, serenna, CombatStep.GAIN_ADDITIONAL_STRIKE, t.alice());
+        t.playAction(t.alice(), "201069:add_strike", t.alice(), nuriel);
+        assertThat(c1Add.additionalStrikes(nuriel.id())).isEqualTo(1);
+        c1Add.enterEndOfCombat();
         t.finishCombat();
 
         // Wise Frog: first strike vs younger vampire (cap 3 < cap 5) -> Bob's 1-blood young vamp goes to torpor before striking back!

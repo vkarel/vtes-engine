@@ -10,6 +10,10 @@
 - [x] Implement Burn Option unlock-phase mechanics (51 cards, including trait-gated Masters) and *"usable by a vampire being burned"* reactions (`Ashes to Ashes`, `Orgy of Blood`, `Consume the Dead`, `Ritual of the Bitter Rose`)
 - [x] Implement Imbued Conviction play-time cost deduction (unlocks `Power` and `Conviction` library cards)
 - [x] Refactor & cleanup per [cleanup-and-refactoring-plan.md](cleanup-and-refactoring-plan.md): decompose `View.java` (`AttributeEffectPipeline`, `GameActionAssigner`), clean up `PlayerView` & enum/attribute naming (`Title`, `Clan`, `Attributes.ROUND`), and trim dead stubs (`CardBuilder.with*`, `.window(...)`)
+- [x] `Go Anarch` action costs only 1 blood if controller controls anarch vampire
+- [x] Torque special text, that allows titled vampire to enter combat with him should not work for other vampires of Torque's controller
+- [x] Kyoko Shinsegawa doesn't have standard hunt action
+- [x] Anarch troublemaker should be locked when the controller changes (it should be locked at the moment of using it)
 
 ## Card Pool
 - [x] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)
