@@ -14,6 +14,7 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.ReferendumView;
 import org.junit.jupiter.api.Test;
 
@@ -451,13 +452,15 @@ class MasterWave12Test {
         t7.enterMasterPhase(t7.alice(), 1);
         t7.playAction(t7.alice(), "101410", t7.alice(), pd);
         t7.enterMinionPhase(t7.alice());
-        t7.startStandaloneCombat(alice7, bob7);
+        CombatView c7 = t7.startStandaloneCombat(alice7, bob7);
         t7.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t7.chooseStrike(t7.alice(), StrikeKind.DODGE);
         t7.chooseStrike(t7.bob(), StrikeKind.DODGE);
         t7.advanceCombatTo(CombatStep.PRESS);
+        c7.setPressContinues(true);
         t7.playAction(t7.alice(), "101410:press_end", alice7, pd);
         assertThat(pd.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(c7.pressContinues()).isFalse();
 
         // 8. Powerbase: Cape Verde (101433): lock in master phase to move 1 blood from Giovanni to pool
         CardTestHarness t8 = CardTestHarness.twoPlayer();

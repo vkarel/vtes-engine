@@ -204,9 +204,11 @@ class NewBlood3LasombraTest {
         assertThat(isUsable(t, "101229:press", lisette, mob)).isTrue();
         t.playAction(t.alice(), "101229:press", lisette, mob);
         assertThat(mob.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(combat.pressContinues()).isTrue();
         assertThat(combat.attachedEffects())
                 .anyMatch(e -> "101229:press_eff".equals(e.definition().id()));
         // End combat cleanly
+        combat.enterEndOfCombat();
         t.finishCombat();
 
         // Bob's minion burns Mob Connections as a directed action targeting Alice

@@ -681,7 +681,7 @@ class ClientContextAndPromptsProjectionTest {
                 .build());
         drain(t.game());
 
-        // In PRESS step, Alice plays Boxed In, Bob passes impulse back, and Alice holds press option (EITHER -> CONTINUE)
+        // In PRESS step, Alice plays Boxed In -> immediately presses to CONTINUE and passes impulse to Bob
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
@@ -690,28 +690,11 @@ class ClientContextAndPromptsProjectionTest {
                 .providerId(boxedIn.id())
                 .build());
         passAllCancelPriority(t.game());
-        t.game().input().receive(t.bobExt(), PassCombatImpulse.builder()
-                .gameId(t.game().id())
-                .playerId(t.bob().id())
-                .build());
-        drain(t.game());
-        ClientGameUpdate alicePress = serializer.project(t.game(), t.alice(), ClientSerializationMode.ALL);
-        assertThat(alicePress.combat().step()).isEqualTo(CombatStep.PRESS);
-        assertThat(alicePress.prompts().combatPrompt().pressOptions())
-                .anySatisfy(opt -> assertThat(opt.direction()).isEqualTo(PressDirection.CONTINUE));
-
-        // Declare and clear DIRTY verification via Press pass -> End of Round -> End of Combat
-        t.game().input().receive(t.aliceExt(), DeclarePress.builder()
-                .gameId(t.game().id())
-                .playerId(t.alice().id())
-                .sourceId(alicePress.prompts().combatPrompt().pressOptions().getFirst().sourceId())
-                .grantId(alicePress.prompts().combatPrompt().pressOptions().getFirst().grantId())
-                .direction(PressDirection.CONTINUE)
-                .build());
-        drain(t.game());
 
         ClientGameUpdate pressAfter = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        assertThat(pressAfter.combat().step()).isEqualTo(CombatStep.PRESS);
         assertThat(pressAfter.combat().pressContinues()).isTrue();
+        assertThat(pressAfter.combat().impulsePlayerId()).isEqualTo(t.bob().id());
     }
 
     @Test

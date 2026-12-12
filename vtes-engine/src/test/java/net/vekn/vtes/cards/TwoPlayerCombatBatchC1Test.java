@@ -14,6 +14,7 @@ import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -141,7 +142,6 @@ class TwoPlayerCombatBatchC1Test {
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
                 .passCombatImpulseTo(t.bob())
                 .playAction(t.bob(), "101523", bobDefender, bobPursuit);
-        t.maneuver(t.bob(), t.findCombatEffect("101523").id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         // Advance to GAIN_ADDITIONAL_STRIKE -> Alice plays [CEL] Pursuit -> 1 limited additional strike
@@ -229,11 +229,10 @@ class TwoPlayerCombatBatchC1Test {
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
         combat.setRange(CombatRange.LONG);
 
-        // Alice plays [POT] Slam (1 blood) and maneuvers LONG -> CLOSE
+        // Alice plays [POT] Slam (1 blood) in DETERMINE_RANGE -> immediately maneuvers LONG -> CLOSE and commits strike
         t.playAction(t.alice(), "101798_2", aliceActor, aliceSlam);
         assertThat(aliceActor.blood()).isEqualTo(4);
         CombatEffectView slamEffect = t.findCombatEffect("101798_2");
-        t.maneuver(t.alice(), slamEffect.id(), "maneuver", CombatRange.CLOSE);
         assertThat(combat.range()).isEqualTo(CombatRange.CLOSE);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
@@ -373,7 +372,6 @@ class TwoPlayerCombatBatchC1Test {
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
                 .passCombatImpulseTo(t.bob())
                 .playAction(t.bob(), "102305_2", bobDefender, bobShift);
-        t.maneuver(t.bob(), t.findCombatEffect("102305_2").id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         // Advance to GAIN_ADDITIONAL_STRIKE -> Alice plays [obl] Shadow Shift -> 1 limited additional strike
@@ -384,5 +382,62 @@ class TwoPlayerCombatBatchC1Test {
         t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "102305", aliceActor, aliceShift);
         assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
         assertThat(combat.canGainLimitedAdditionalStrike(aliceActor.id())).isFalse();
+    }
+
+    @Test
+    void maneuverAndPressCardsApplyImmediatelyWhileStoredGrantsWaitAndOpponentPassEndsStep() {
+        CardTestHarness t = createFixture();
+        CardView aliceActor = addVampire(t, t.alice(), 7, 6, Map.of(
+                Disciplines.CELERITY, DisciplineLevel.SUPERIOR));
+        CardView bobDefender = addVampire(t, t.bob(), 7, 6, Map.of(
+                Disciplines.CELERITY, DisciplineLevel.SUPERIOR));
+        CardView aliceFlashSup = t.spawnHandCard(t.alice(), "100744");
+        CardView alicePursuit2 = t.spawnHandCard(t.alice(), "101523");
+        CardView bobPursuit = t.spawnHandCard(t.bob(), "101523");
+        CardView bobFlashPress = t.spawnHandCard(t.bob(), "100744");
+
+        CombatView combat = startRushCombat(t, aliceActor, bobDefender);
+        t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
+
+        // 1. Playing Flash [CEL] in DETERMINE_RANGE immediately maneuvers CLOSE -> LONG and passes impulse to Bob,
+        // while keeping its optional press stored for the PRESS step.
+        t.playAction(t.alice(), "100744_3", aliceActor, aliceFlashSup);
+        assertThat(combat.range()).isEqualTo(CombatRange.LONG);
+        assertThat(combat.impulsePlayerId()).contains(t.bob().id());
+        assertThat(combat.lastManeuverMinionId()).contains(aliceActor.id());
+
+        // 2. Bob counter-maneuvers LONG -> CLOSE immediately by playing Pursuit [cel]; impulse returns to Alice.
+        t.playAction(t.bob(), "101523", bobDefender, bobPursuit);
+        assertThat(combat.range()).isEqualTo(CombatRange.CLOSE);
+        assertThat(combat.impulsePlayerId()).contains(t.alice().id());
+        assertThat(combat.lastManeuverMinionId()).contains(bobDefender.id());
+
+        // 3. Alice can now maneuver again (since Bob maneuvered) with Pursuit [cel] -> immediately LONG;
+        // Bob declines by passing once -> DETERMINE_RANGE ends immediately (no further maneuvers allowed).
+        t.playAction(t.alice(), "101523", aliceActor, alicePursuit2);
+        assertThat(combat.range()).isEqualTo(CombatRange.LONG);
+        t.passCombatImpulse(t.bob());
+        assertThat(combat.step()).isEqualTo(CombatStep.BEFORE_STRIKES);
+
+        // Advance to PRESS step
+        t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
+                .chooseStrike(t.alice(), StrikeKind.NONE)
+                .chooseStrike(t.bob(), StrikeKind.NONE)
+                .advanceCombatTo(CombatStep.PRESS);
+
+        // 4. Flash [CEL]'s stored press (gained outside PRESS) waits for explicit DeclarePress
+        assertThat(combat.pressContinues()).isFalse();
+        assertThat(combat.availablePressGrants(aliceActor.id())).hasSize(1);
+        t.pressFromCard(t.alice(), aliceActor, "100744", "press", PressDirection.CONTINUE);
+        assertThat(combat.pressContinues()).isTrue();
+        assertThat(combat.impulsePlayerId()).contains(t.bob().id());
+
+        // 5. Bob plays Flash [cel] (Press) in PRESS -> immediately presses to END and passes impulse to Alice;
+        // Alice passes once -> PRESS ends immediately into END_OF_ROUND with combat ending.
+        t.playAction(t.bob(), "100744_2", bobDefender, bobFlashPress);
+        assertThat(combat.pressContinues()).isFalse();
+        assertThat(combat.impulsePlayerId()).contains(t.alice().id());
+        t.passCombatImpulse(t.alice());
+        assertThat(combat.step()).isEqualTo(CombatStep.END_OF_ROUND);
     }
 }

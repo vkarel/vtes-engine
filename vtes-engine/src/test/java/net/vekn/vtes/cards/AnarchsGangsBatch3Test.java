@@ -138,10 +138,7 @@ class AnarchsGangsBatch3Test {
         t.playAction(t.alice(), "100244", alice, boxedIn);
         assertThat(t.alice().delayedReplacementCount()).isEqualTo(1);
         assertThat(t.alice().hand()).hasSize(6);
-
-        t.pressFromEffect(t.alice(), "100244:press", "press", PressDirection.CONTINUE);
         assertThat(combat.pressContinues()).isTrue();
-        assertThat(t.alice().hand()).hasSize(6);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         assertThat(combat.round()).isEqualTo(2);
@@ -162,11 +159,6 @@ class AnarchsGangsBatch3Test {
 
         CombatView combat = t.startCombatAtStep(alice, bob, CombatStep.PRESS, t.alice());
         t.playAction(t.alice(), "100504", alice, alley);
-        assertThat(combat.availablePressGrants(alice.id()))
-                .anyMatch(p -> "press".equals(p.grant().grantId())
-                        && p.direction() == PressDirection.CONTINUE);
-
-        t.pressFromEffect(t.alice(), "100504:press", "press", PressDirection.CONTINUE);
         assertThat(combat.pressContinues()).isTrue();
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         assertThat(combat.round()).isEqualTo(2);
@@ -319,10 +311,8 @@ class AnarchsGangsBatch3Test {
         assertThat(combat.pressContinues()).isTrue();
         // Neutral press: LAST_PRESS_MINION is null so either player can press to end, and continue-only press cannot apply
         assertThat(combat.optionalId(Attributes.LAST_PRESS_MINION)).isEmpty();
-        t.playAction(t.alice(), "100504", alice, alley);
-        // Playing a card during combat resets Trap counters back to 3!
-        assertThat(trap.integerValue(Attributes.COUNTERS, 0).value()).isEqualTo(3);
-        // Dead-End Alley (CONTINUE only) cannot be used because Trap already made pressContinues = true [ANK 20200525-1]
+        // Dead-End Alley (CONTINUE only) is NOT usable because Trap already made pressContinues = true [ANK 20200525-1]
+        assertThat(t.usableActions(alley, alice)).isEmpty();
         assertThat(combat.availablePressGrants(alice.id())).isEmpty();
 
         // Advance to Round 2 automatically (Trap's continue press holds)
@@ -331,13 +321,14 @@ class AnarchsGangsBatch3Test {
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.advanceCombatTo(CombatStep.PRESS);
-        assertThat(trap.integerValue(Attributes.COUNTERS, 0).value()).isEqualTo(2);
+        assertThat(trap.integerValue(Attributes.COUNTERS, 0).value()).isEqualTo(1);
         assertThat(combat.pressContinues()).isTrue();
 
-        // Bob can press to END combat using Boxed In [LSJ 19981130]
+        // Bob can press to END combat using Boxed In [LSJ 19981130] (playing a card during combat also resets Trap counters to 3)
         t.passCombatImpulse(t.alice());
         t.playAction(t.bob(), "100244", bob, boxedIn);
-        t.pressFromEffect(t.bob(), "100244:press", "press", PressDirection.END);
+        assertThat(trap.integerValue(Attributes.COUNTERS, 0).value()).isEqualTo(3);
+        assertThat(combat.pressContinues()).isFalse();
         assertThat(combat.pressContinues()).isFalse();
 
         // Combat ends -> Trap is burned to Ash Heap

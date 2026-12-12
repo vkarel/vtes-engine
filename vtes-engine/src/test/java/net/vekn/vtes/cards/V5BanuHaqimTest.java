@@ -85,9 +85,8 @@ class V5BanuHaqimTest {
         CombatView combat = t.startStandaloneCombat(farah, opp);
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
 
-        // Flash [CEL] (100744_3): maneuver to LONG + optional press this round
+        // Flash [CEL] (100744_3): immediately maneuvers to LONG + retains optional press this round
         t.playAction(t.alice(), "100744_3", farah, flashSup);
-        t.maneuverFromCard(t.alice(), farah, "100744", "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         // Advance through strikes to PRESS
@@ -96,10 +95,10 @@ class V5BanuHaqimTest {
         t.chooseStrike(t.bob(), StrikeKind.NONE);
         t.advanceCombatTo(CombatStep.PRESS);
 
-        // Alice uses Flash [CEL]'s optional press to CONTINUE; Bob plays Flash [cel] (Press) to END
+        // Alice uses Flash [CEL]'s stored optional press to CONTINUE; Bob plays Flash [cel] (Press) to immediately END
         t.pressFromCard(t.alice(), farah, "100744", "press", PressDirection.CONTINUE);
         t.playAction(t.bob(), "100744_2", opp, flashInfPress);
-        t.pressFromCard(t.bob(), opp, "100744", "press", PressDirection.END);
+        assertThat(combat.pressContinues()).isFalse();
         t.finishCombat();
 
         assertThat(t.game().view().currentCombat()).isEmpty();

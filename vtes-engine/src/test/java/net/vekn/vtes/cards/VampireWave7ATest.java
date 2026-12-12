@@ -133,12 +133,12 @@ class VampireWave7ATest {
         assertThat(grants).hasSize(1);
         assertThat(grants.getFirst().grant().bloodCost()).isEqualTo(1);
 
-        // Marty Lechtansi: burns 1 blood in PRESS step for a press grant
+        // Marty Lechtansi: burns 1 blood in PRESS step -> immediately presses to CONTINUE
         combat.setStep(CombatStep.PRESS);
         combat.setImpulsePlayer(t.bob().id());
         t.playAction(t.bob(), "200945:press_ability", marty, null);
         assertThat(marty.blood()).isEqualTo(5);
-        assertThat(combat.availablePressGrants(marty.id())).hasSize(1);
+        assertThat(combat.pressContinues()).isTrue();
         assertThat(t.game().gameActionDefinitions().byId("200945:press_ability")
                 .isUsable(t.game(), marty)).isFalse();
 

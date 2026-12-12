@@ -463,8 +463,8 @@ class CombatManeuverAndPressMessagesTest {
         assertThat(f.game().views().anyMatch(v -> v.id().equals(f.bumsRushEffect().id()))).isFalse();
         assertThat(f.combat().impulsePlayerId()).contains(f.p2().id());
 
-        // Both pass PRESS -> END_OF_ROUND -> both pass -> Round 2 BEFORE_RANGE (range reset to CLOSE)
-        passBothPlayers(f);
+        // After p1 pressed, p2 passing immediately ends PRESS -> END_OF_ROUND -> both pass -> Round 2 BEFORE_RANGE (range reset to CLOSE)
+        passImpulse(f, f.p2(), f.p2ExtId());
         assertThat(f.combat().step()).isEqualTo(CombatStep.END_OF_ROUND);
         passBothPlayers(f);
         assertThat(f.combat().round()).isEqualTo(2);
@@ -509,9 +509,9 @@ class CombatManeuverAndPressMessagesTest {
         assertThat(f.combat().pressContinues()).isTrue();
         assertThat(f.combat().impulsePlayerId()).contains(f.p1().id());
 
-        // Clear PRESS_CONTINUES for clean termination and close out combat via END_OF_ROUND -> END_OF_COMBAT
+        // Clear PRESS_CONTINUES for clean termination; p1 passing after p2's press immediately ends PRESS -> END_OF_ROUND
         f.combat().setPressContinues(false);
-        passBothPlayers(f);
+        passImpulse(f, f.p1(), f.p1ExtId());
         assertThat(f.combat().step()).isEqualTo(CombatStep.END_OF_ROUND);
         passBothPlayers(f);
         assertThat(f.combat().step()).isEqualTo(CombatStep.END_OF_COMBAT);

@@ -186,7 +186,6 @@ class NewBlood2GangrelMinistryTest {
         t.chooseStrike(t.bob(), StrikeKind.DODGE);
         t.advanceCombatTo(CombatStep.PRESS);
         t.playAction(t.alice(), "102190_2", casey, wcSup);
-        t.pressFromEffect(t.alice(), "102190:sup", "press", PressDirection.CONTINUE);
         assertThat(combat2.pressContinues()).isTrue();
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t.chooseStrike(t.alice(), StrikeKind.DODGE);

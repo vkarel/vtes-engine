@@ -63,8 +63,7 @@ class TwoPlayerActionModifiersHybridTest {
         assertThat(combatDefs).hasSize(1);
         t.playAction(t.alice(), combatDefs.getFirst().id(), s.aliceVamp(), sbtn2);
 
-        // Use the maneuver granted by Swallowed by the Night to set range LONG
-        t.maneuver(t.alice(), t.findCombatEffect("101913:maneuver").id(), "maneuver", CombatRange.LONG);
+        // Playing Swallowed by the Night in DETERMINE_RANGE immediately sets range LONG
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
     }
 

@@ -938,12 +938,20 @@ public final class CombatCardsTtoZ {
                                         .allowedRanges(CombatRange.CLOSE)
                                         .resolver((game, combat, striker, source, declared, opposing) -> {
                                             if (opposing.kind() == StrikeKind.DODGE
-                                                    || opposing.kind() == StrikeKind.COMBAT_ENDS) {
+                                                    || opposing.kind() == StrikeKind.COMBAT_ENDS
+                                                    || combat.isWeaponDamageSuppressedThisRound(striker.id())) {
                                                 return;
                                             }
-                                            int amount = Math.max(0,
-                                                    striker.integerValue(Attributes.STRENGTH, 0).value() + 1);
-                                            if (amount > 0) {
+                                            int baseAmount = Math.max(0, combat.effectiveStrength(striker.id()) + 1);
+                                            int weaponBonus = source != null
+                                                    ? source.optionalCard()
+                                                            .flatMap(Card::weaponDefinition)
+                                                            .map(w -> net.vekn.vtes.effects.CombatModifier
+                                                                    .weaponStrikeDamageBonus(game, combat, striker, w))
+                                                            .orElse(0)
+                                                    : 0;
+                                            int totalInflicted = Math.max(0, baseAmount + weaponBonus);
+                                            if (baseAmount > 0) {
                                                 combat.addPendingDamagePacket(DamagePacket.builder()
                                                         .packetId(combat.nextDamageSequence())
                                                         .targetMinionId(combat.opposingMinionId(striker.id()))
@@ -951,15 +959,15 @@ public final class CombatCardsTtoZ {
                                                         .sourceEntityId(striker.id())
                                                         .sourceCardId("102169")
                                                         .damageType(DamageType.NORMAL)
-                                                        .initialAmount(amount)
+                                                        .initialAmount(baseAmount)
                                                         .build());
-                                                if (source != null) {
-                                                    int remaining = Math.max(0,
-                                                            source.optionalInteger(Attributes.COUNTERS, 0) - amount);
-                                                    source.set(Attributes.COUNTERS, remaining);
-                                                    if (remaining <= 0) {
-                                                        GameEventHandler.burnInPlayCard(game, source);
-                                                    }
+                                            }
+                                            if (totalInflicted > 0 && source != null) {
+                                                int remaining = Math.max(0,
+                                                        source.optionalInteger(Attributes.COUNTERS, 0) - totalInflicted);
+                                                source.set(Attributes.COUNTERS, remaining);
+                                                if (remaining <= 0) {
+                                                    GameEventHandler.burnInPlayCard(game, source);
                                                 }
                                             }
                                         })

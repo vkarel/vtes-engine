@@ -2186,9 +2186,21 @@ public class CombatView extends View {
         if (current == CombatStep.DETERMINE_RANGE) {
             context.require(() -> !hasUnfulfilledMandatoryManeuver(minionId),
                     "Cannot pass combat impulse while an unfulfilled mandatory maneuver exists");
+            Optional<UUID> lastManeuver = lastManeuverMinionId();
+            if (lastManeuver.isPresent() && !minionId.equals(lastManeuver.get())) {
+                advanceAfterConsecutivePasses();
+                context.leave();
+                return;
+            }
         } else if (current == CombatStep.PRESS) {
             context.require(() -> !hasUnfulfilledMandatoryPress(minionId),
                     "Cannot pass combat impulse while an unfulfilled mandatory press exists");
+            Optional<UUID> lastPress = lastPressMinionId();
+            if (lastPress.isPresent() && !minionId.equals(lastPress.get())) {
+                advanceAfterConsecutivePasses();
+                context.leave();
+                return;
+            }
         }
 
         int passes = consecutivePasses() + 1;

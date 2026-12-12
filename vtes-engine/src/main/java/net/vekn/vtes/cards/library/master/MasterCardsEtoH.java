@@ -305,9 +305,9 @@ public final class MasterCardsEtoH {
                                                         .name("Fame: Burn 1 Pool (In Torpor)")
                                                         .use()
                                                         .mandatory()
-                                                        .assignable(isVampire())
+                                                        .assignable(isPlayer())
                                                         .usable(allOf(
-                                                                        isVampire(),
+                                                                        isPlayer(),
                                                                         inPhase(Phase.UNLOCK),
                                                                         inWindow(GameWindow.UNLOCK_PHASE),
                                                                         isActivePlayer(),
@@ -317,18 +317,25 @@ public final class MasterCardsEtoH {
                                                                         && provider.isInPlay()
                                                                         && !provider.isContested()
                                                                         && !provider.isUsedThisTurn()
-                                                                        && subject != null
-                                                                        && provider.optionalId(Attributes.ATTACHED_TO)
-                                                                                        .map(subject.id()::equals)
-                                                                                        .orElse(false)
-                                                                        && subject.optionalEnum(Attributes.REGION, Region.class,
-                                                                                        null) == Region.TORPOR)
+                                                                        && subject instanceof PlayerView activePlayer
+                                                                        && !activePlayer.isOusted()
+                                                                        && provider.attachedTo()
+                                                                                        .map(host -> host.optionalEnum(
+                                                                                                        Attributes.REGION,
+                                                                                                        Region.class,
+                                                                                                        null) == Region.TORPOR)
+                                                                                        .orElse(false))
                                                         .evaluate((game, actionView) -> actionView.provider()
                                                                         .ifPresent(fame -> {
                                                                                 fame.markUsedThisTurn();
-                                                                                StandardGameActions.payPool(game, actionView
-                                                                                                .controller()
-                                                                                                .as(PlayerView.class), 1);
+                                                                                PlayerView affectedPlayer = actionView.subject()
+                                                                                                .filter(PlayerView.class::isInstance)
+                                                                                                .map(PlayerView.class::cast)
+                                                                                                .orElseGet(() -> actionView
+                                                                                                                .controller()
+                                                                                                                .as(PlayerView.class));
+                                                                                StandardGameActions.payPool(game,
+                                                                                                affectedPlayer, 1);
                                                                                 game.reconcile();
                                                                         }))));
 

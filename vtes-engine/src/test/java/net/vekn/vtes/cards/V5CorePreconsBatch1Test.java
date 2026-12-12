@@ -285,20 +285,9 @@ class V5CorePreconsBatch1Test {
         String infResistId = t.env().cards().byId("101610").gameActions(t.game()).toList().get(0).id();
         chooseAction(t, t.aliceExt(), t.alice(), infResistId, maila.id(), resist2.id());
         passCancelWindow(t);
-        if (t.bob().id().equals(combat.impulsePlayerId().orElse(null))) {
-            t.game().input().receive(t.bobExt(), PassCombatImpulse.builder()
-                    .gameId(t.game().id()).playerId(t.bob().id()).build());
-            t.game().handleAllEvents();
-        }
-        var mOpts = combat.availableManeuverGrants(maila.id());
-        assertThat(mOpts).isNotEmpty();
-        t.game().input().receive(t.aliceExt(), DeclareManeuver.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .sourceId(mOpts.getFirst().sourceId())
-                .grantId(mOpts.getFirst().grant().grantId())
-                .targetRange(CombatRange.LONG).build());
-        t.game().handleAllEvents();
+        // Playing Resist Earth's Grasp in DETERMINE_RANGE immediately maneuvers to LONG
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
+        assertThat(combat.lastManeuverMinionId()).contains(maila.id());
     }
 
     @Test

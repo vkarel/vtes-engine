@@ -74,12 +74,11 @@ class TwoPlayerCombatBatchC2Test {
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
 
-        // Alice plays [tha] Diversion and maneuvers to LONG range
+        // Alice plays [tha] Diversion in DETERMINE_RANGE -> immediately maneuvers to LONG range
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
                 .passCombatImpulseTo(t.alice())
                 .playAction(t.alice(), "100563_3", aliceActor, aliceDivTha);
         CombatEffectView thaEffect = t.findCombatEffect("100563:tha");
-        t.maneuver(t.alice(), thaEffect.id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         // Pass 0: Alice steals 1 blood at LONG range (4 -> 5, Bob 5 -> 4)
@@ -229,18 +228,23 @@ class TwoPlayerCombatBatchC2Test {
         CardView bobDefender = addVampire(t, t.bob(), 7, 5, null, null, Map.of(
                 Disciplines.CELERITY, DisciplineLevel.INFERIOR));
         CardView bobPursuit = t.spawnHandCard(t.bob(), "101523");
+        CardView bobPursuit2 = t.spawnHandCard(t.bob(), "101523");
         CardView aliceDance = t.spawnHandCard(t.alice(), "102315");
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
                 .passCombatImpulse(t.alice())
                 .playAction(t.bob(), "101523", bobDefender, bobPursuit);
-
-        t.maneuver(t.bob(), t.findCombatEffect("101523").id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
-        // Now that range is LONG, Alice plays [OBF] Dance with the Devil and uses paid extra_maneuver (burns 1 blood -> 4 left) to return to CLOSE
+        // Now that range is LONG, Alice plays [OBF] Dance with the Devil -> immediately uses free maneuver to return to CLOSE
         t.playAction(t.alice(), "102315_2", aliceActor, aliceDance);
+        assertThat(combat.range()).isEqualTo(CombatRange.CLOSE);
+        assertThat(aliceActor.blood()).isEqualTo(5);
+
+        // Bob maneuvers back to LONG with a second Pursuit; Alice then uses stored paid extra_maneuver (burns 1 blood -> 4 left)
+        t.playAction(t.bob(), "101523", bobDefender, bobPursuit2);
+        assertThat(combat.range()).isEqualTo(CombatRange.LONG);
         t.maneuver(t.alice(), t.findCombatEffect("102315_2").id(), "extra_maneuver", CombatRange.CLOSE);
         assertThat(combat.range()).isEqualTo(CombatRange.CLOSE);
         assertThat(aliceActor.blood()).isEqualTo(4);

@@ -271,15 +271,7 @@ class P2CardsBatch2ATest {
             passCombat(t, combat);
         }
         playCardAction(t, t.alice(), apportation, 0, actor);
-        while (!t.alice().id().equals(combat.impulsePlayerId().orElse(null))) {
-            passCombat(t, combat);
-        }
-        send(t, t.alice(), DeclarePress.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .sourceId(combat.availablePressGrants(actor.id()).getFirst().sourceId())
-                .grantId("press")
-                .direction(PressDirection.CONTINUE)
-                .build());
+        assertThat(combat.pressContinues()).isTrue();
         while (combat.round() < 2 || combat.step() != CombatStep.CHOOSE_STRIKES) {
             passCombat(t, combat);
         }
@@ -321,13 +313,7 @@ class P2CardsBatch2ATest {
             passCombat(t, combat);
         }
         playCardAction(t, t.alice(), apportation, 0, actor);
-        while (!t.alice().id().equals(combat.impulsePlayerId().orElse(null))) {
-            passCombat(t, combat);
-        }
-        send(t, t.alice(), DeclarePress.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .sourceId(combat.availablePressGrants(actor.id()).getFirst().sourceId())
-                .grantId("press").direction(PressDirection.CONTINUE).build());
+        assertThat(combat.pressContinues()).isTrue();
         while (combat.round() < 2 || combat.step() != CombatStep.CHOOSE_STRIKES) {
             passCombat(t, combat);
         }
@@ -361,16 +347,8 @@ class P2CardsBatch2ATest {
             passCombat(t, combat);
         }
 
-        // Play superior Unflinching Persistence in DETERMINE_RANGE -> maneuver + 1 prevention
+        // Play superior Unflinching Persistence in DETERMINE_RANGE -> immediately maneuvers to LONG + keeps 1 prevention
         playCardAction(t, t.alice(), up, 1, actor);
-        while (!t.alice().id().equals(combat.impulsePlayerId().orElse(null))) {
-            passCombat(t, combat);
-        }
-        send(t, t.alice(), DeclareManeuver.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .sourceId(combat.availableManeuverGrants(actor.id()).getFirst().sourceId())
-                .grantId("maneuver")
-                .targetRange(CombatRange.LONG).build());
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         // Maneuver back to CLOSE (via Bob passing, or test inferior in close combat)

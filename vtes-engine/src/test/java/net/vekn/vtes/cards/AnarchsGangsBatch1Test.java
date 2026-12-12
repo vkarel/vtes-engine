@@ -60,10 +60,7 @@ class AnarchsGangsBatch1Test {
         t.playAction(t.alice(), "100693", alice, fakeOut);
         assertThat(t.alice().delayedReplacementCount()).isEqualTo(1);
         assertThat(t.alice().hand()).hasSize(6);
-
-        t.maneuverFromCard(t.alice(), alice, "100693", "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
-        assertThat(t.alice().hand()).hasSize(6);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t.chooseStrike(t.alice(), StrikeKind.NONE);

@@ -4,6 +4,7 @@ import java.util.List;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
@@ -162,12 +163,13 @@ class SV5CathariAndSharedTest {
         assertThat(isUsable(t, "102314:maneuver", zombie, dance)).isTrue();
         t.playAction(t.alice(), "102314:maneuver", zombie, dance);
         assertThat(dance.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(3);
+        assertThat(combat.range()).isEqualTo(CombatRange.LONG);
         assertThat(combat.attachedEffects())
                 .anyMatch(e -> "102314:maneuver_eff".equals(e.definition().id()));
         // Once each combat -> press cannot also be used in this same combat
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
-        t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
-        t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
+        t.chooseStrike(t.alice(), StrikeKind.NONE);
+        t.chooseStrike(t.bob(), StrikeKind.NONE);
         t.advanceCombatTo(CombatStep.PRESS);
         assertThat(isUsable(t, "102314:press", zombie, dance)).isFalse();
         t.finishCombat();

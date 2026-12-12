@@ -237,12 +237,21 @@ class CombatNonStrikesWave4Test {
         CardView card = t.spawnHandCard(t.alice(), cardId);
         t.game().reconcile();
 
-        t.startCombatAtStep(a, b, step, t.alice());
+        CombatView combat = t.startCombatAtStep(a, b, step, t.alice());
+        if (step == CombatStep.PRESS && ("101323".equals(cardId) || "101246".equals(cardId))) {
+            combat.setPressContinues(true);
+        }
         t.playAction(t.alice(), actionId, a, card);
         CombatEffectView eff = t.findCombatEffectByCard(a, cardId);
         assertThat(eff).isNotNull();
         assertThat(eff.definition().maneuverGrants().isEmpty()).isEqualTo(!hasManeuver);
         assertThat(eff.definition().pressGrants().isEmpty()).isEqualTo(!hasPress);
+        if (step == CombatStep.DETERMINE_RANGE && hasManeuver) {
+            assertThat(combat.range()).isEqualTo(CombatRange.LONG);
+        }
+        if (step == CombatStep.PRESS && hasPress) {
+            assertThat(combat.lastPressMinionId()).contains(a.id());
+        }
     }
 
     @Test

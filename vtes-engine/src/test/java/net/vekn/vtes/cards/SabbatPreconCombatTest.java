@@ -171,7 +171,7 @@ class SabbatPreconCombatTest {
 
         // Press to Round 2 -> Molotov IS usable and deals 2R aggravated damage, then burns to Ash Heap
         t.playAction(t.alice(), "100504", alice, alley);
-        t.pressFromEffect(t.alice(), "100504:press", "press", PressDirection.CONTINUE);
+        assertThat(combat.pressContinues()).isTrue();
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         assertThat(combat.round()).isEqualTo(2);
         assertThat(combat.legalStrikeCandidates(alice.id()))

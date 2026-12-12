@@ -605,7 +605,7 @@ class CombatWave9Test {
 
             CombatView c = t.startCombatAtStep(a, b, CombatStep.PRESS, t.alice());
             t.playAction(t.alice(), "100349", a, cir);
-            t.pressFromCard(t.alice(), a, "100349", "press", PressDirection.CONTINUE);
+            assertThat(c.pressContinues()).isTrue();
             t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
             assertThat(c.round()).isEqualTo(2);
             CombatEffectView nextMan = t.findCombatEffect("100349:next_man");

@@ -466,13 +466,9 @@ class CombatRoundLoopTest {
 
         // Range is CLOSE again, so p1's ONCE_PER_ROUND mandatory maneuver was already spent this round -> p1 can pass
         assertThat(f.combat().hasUnfulfilledMandatoryManeuver(f.actor().id())).isFalse();
-        f.game().input().receive(f.p1ExtId(), PassCombatImpulse.builder()
-                .gameId(f.game().id())
-                .playerId(f.p1().id())
-                .build());
-        drainEvents(f.game());
 
-        // p2 cannot maneuver twice in a row with Spirit's Touch carryover yet
+        // p2 cannot maneuver twice in a row with Spirit's Touch carryover before p1 maneuvers
+        f.combat().setImpulsePlayer(f.p2().id());
         assertThatThrownBy(() -> f.combat().declareManeuver(
                 f.p2().id(), spiritsEffect.id(), "maneuver", CombatRange.LONG))
                 .isInstanceOf(EngineInvalidArgumentException.class)
@@ -501,6 +497,17 @@ class CombatRoundLoopTest {
                 f.p2().id(), magnumEntity.id(), "magnum-maneuver", CombatRange.CLOSE))
                 .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("usage exhausted");
+
+        // Once p2 maneuvered (LAST_MANEUVER_MINION = defender), p1 passing immediately ends DETERMINE_RANGE
+        f.combat().getEntity().set(Attributes.LAST_MANEUVER_MINION, f.defender().id().toString());
+        f.combat().markDirty();
+        f.combat().setImpulsePlayer(f.p1().id());
+        f.game().input().receive(f.p1ExtId(), PassCombatImpulse.builder()
+                .gameId(f.game().id())
+                .playerId(f.p1().id())
+                .build());
+        drainEvents(f.game());
+        assertThat(f.combat().step()).isEqualTo(CombatStep.BEFORE_STRIKES);
     }
 
     @Test
@@ -620,7 +627,12 @@ class CombatRoundLoopTest {
         f.combat().setPressContinues(true);
         f.combat().recordPendingRegionChange(
                 new PendingRegionChange(f.defender().id(), Region.TORPOR, RegionChangeCause.AGGRAVATED_DAMAGE));
-        passBothPlayers(f);
+        // After p2 pressed, p1 passing immediately ends PRESS -> END_OF_ROUND
+        f.game().input().receive(f.p1ExtId(), PassCombatImpulse.builder()
+                .gameId(f.game().id())
+                .playerId(f.p1().id())
+                .build());
+        drainEvents(f.game());
         assertThat(f.combat().step()).isEqualTo(CombatStep.END_OF_ROUND);
 
         passBothPlayers(f);

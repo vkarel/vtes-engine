@@ -77,7 +77,6 @@ class CombatStaplesBatchTest {
 
         CombatView combat = t.startCombatAtStep(alice, bob, CombatStep.DETERMINE_RANGE, t.alice());
         t.playAction(t.alice(), "100149", alice, by1);
-        t.maneuver(t.alice(), t.findCombatEffect("100149:inf").id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         // Round 2: Behind You! is NOT usable
@@ -167,11 +166,9 @@ class CombatStaplesBatchTest {
 
         CombatView c1 = t1.startCombatAtStep(alice1, bob1, CombatStep.PRESS, t1.alice());
         t1.playAction(t1.alice(), "101288", alice1, nimble);
-        t1.pressFromEffect(t1.alice(), "101288:inf", "press", PressDirection.CONTINUE);
         assertThat(c1.pressContinues()).isTrue();
 
         t1.playAction(t1.bob(), "101558", bob1, readInt);
-        t1.pressFromEffect(t1.bob(), "101558:inf", "press", PressDirection.END);
         assertThat(c1.pressContinues()).isFalse();
         t1.finishCombat();
 
@@ -263,7 +260,6 @@ class CombatStaplesBatchTest {
 
         CombatView combat = t.startCombatAtStep(alice, bob, CombatStep.DETERMINE_RANGE, t.alice());
         t.playAction(t.alice(), "101982_2", alice, gate);
-        t.maneuver(t.alice(), t.findCombatEffect("101982:sup").id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);

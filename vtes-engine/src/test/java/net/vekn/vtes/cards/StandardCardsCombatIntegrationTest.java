@@ -189,10 +189,8 @@ class StandardCardsCombatIntegrationTest {
         t.passCombatStep();
         assertThat(combat.step()).isEqualTo(CombatStep.PRESS);
 
-        // Alice plays Boxed In and uses its press to CONTINUE
+        // Alice plays Boxed In in PRESS -> immediately presses to CONTINUE
         t.playAction(t.alice(), "100244", aliceActor, boxedIn);
-        CombatEffectView boxedInPress = t.findCombatEffect("100244:press");
-        t.press(t.alice(), boxedInPress.id(), "press", PressDirection.CONTINUE);
         assertThat(combat.pressContinues()).isTrue();
 
         // Finish PRESS -> END_OF_ROUND
@@ -498,10 +496,10 @@ class StandardCardsCombatIntegrationTest {
         CombatView combat = t.startStandaloneCombat(aliceActor, bobDefender);
         t.passCombatStep(); // BEFORE_RANGE -> DETERMINE_RANGE
 
-        // Alice plays Aid from Bats [ani] and uses its maneuver to go to LONG
+        // Alice plays Aid from Bats [ani] in DETERMINE_RANGE -> immediately maneuvers to LONG and commits strike
         t.playAction(t.alice(), "100029", aliceActor, aidFromBats);
         CombatEffectView aidEffect = t.findCombatEffectByCard(aliceActor, "100029");
-        t.maneuver(t.alice(), aidEffect.id(), "maneuver", CombatRange.LONG);
+        assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         // Bob uses .44 Magnum's maneuver to go back to CLOSE
         t.maneuver(t.bob(), magnum.id(), "100001:maneuver", CombatRange.CLOSE)

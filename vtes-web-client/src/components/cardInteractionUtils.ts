@@ -391,7 +391,11 @@ export function partitionActionOverlayActions(
   };
 
   for (const choice of allMinionActions) {
-    if (choice.subjectId === action.actingMinionId) {
+    const subjectEntity = choice.subjectId ? entitiesById[choice.subjectId] : undefined;
+    const isActingSide =
+      choice.subjectId === action.actingMinionId ||
+      (subjectEntity?.controllerId != null && subjectEntity.controllerId === action.actingPlayerId);
+    if (isActingSide) {
       pushUnique(actingActions, seenActing, choice);
     } else {
       pushUnique(blockingActions, seenBlocking, choice);

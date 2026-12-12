@@ -175,7 +175,6 @@ class ActionModifiersStaplesBatchTest {
         CardView deny2 = t2.spawnHandCard(t2.alice(), "100524");
         CombatView combat = t2.startCombatAtStep(alice2, bob2, CombatStep.PRESS, t2.alice());
         t2.playAction(t2.alice(), "100524", alice2, deny2);
-        t2.pressFromEffect(t2.alice(), "100524:inf", "press", PressDirection.CONTINUE);
         assertThat(combat.pressContinues()).isTrue();
         t2.advanceCombatTo(CombatStep.BEFORE_RANGE);
         assertThat(combat.round()).isEqualTo(2);
@@ -282,7 +281,6 @@ class ActionModifiersStaplesBatchTest {
 
         CombatView combat1 = t1.startCombatAtStep(alice1, bob1, CombatStep.DETERMINE_RANGE, t1.alice());
         t1.playAction(t1.alice(), "100773_2", alice1, fots2);
-        t1.maneuver(t1.alice(), t1.findCombatEffect("100773:sup").id(), "maneuver", CombatRange.LONG);
         assertThat(combat1.range()).isEqualTo(CombatRange.LONG);
         assertThat(alice1.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(4);
 

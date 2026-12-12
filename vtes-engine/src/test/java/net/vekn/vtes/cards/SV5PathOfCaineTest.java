@@ -112,10 +112,9 @@ class SV5PathOfCaineTest {
         // Dread Mastiff dealt 1 damage despite Dodge
         assertThat(anson.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(ansonBloodBefore - 1);
 
-        // Superior Dread Mastiff provides 1 optional press in PRESS step
+        // Superior Dread Mastiff provides 1 optional press in PRESS step -> immediately presses to CONTINUE
         assertThat(isUsable(t, "102317:press", algirdas, mastiff)).isTrue();
         t.playAction(t.alice(), "102317:press", algirdas, mastiff);
-        t.pressFromEffect(t.alice(), "102317:press_eff", "press", PressDirection.CONTINUE);
         assertThat(combat.pressContinues()).isTrue();
         // Cannot use Dread Mastiff's press a second time in the same combat
         assertThat(isUsable(t, "102317:press", algirdas, mastiff)).isFalse();

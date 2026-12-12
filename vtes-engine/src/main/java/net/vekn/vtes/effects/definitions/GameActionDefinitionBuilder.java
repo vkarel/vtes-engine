@@ -3,6 +3,7 @@ package net.vekn.vtes.effects.definitions;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.combat.ManeuverGrant;
+import net.vekn.vtes.effects.combat.PressGrant;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.combat.StrikeCandidate;
@@ -37,6 +38,7 @@ import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.MinionRestriction;
 import net.vekn.vtes.enums.Phase;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
@@ -1514,6 +1516,53 @@ public class GameActionDefinitionBuilder {
                                     strikeDef.continueActionAfterCombat());
                             return;
                         }
+                        if (effectView != null
+                                && combat.step() == CombatStep.DETERMINE_RANGE
+                                && !resolvedCombatEffectDef.maneuverGrants().isEmpty()
+                                && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())
+                                && actionView.subjectId()
+                                        .map(id -> combat.isCombatant(id)
+                                                && !id.equals(combat.lastManeuverMinionId().orElse(null)))
+                                        .orElse(false)) {
+                            UUID subjectId = actionView.subjectId().orElseThrow();
+                            CombatRange currentRange = combat.range();
+                            Optional<ManeuverGrant> autoGrant = selectAutoManeuverGrant(
+                                    game, combat, game.getView(subjectId), effectView,
+                                    resolvedCombatEffectDef.maneuverGrants(), currentRange);
+                            if (autoGrant.isPresent()) {
+                                ManeuverGrant grant = autoGrant.get();
+                                combat.declareManeuver(
+                                        actionView.controllerId(),
+                                        effectView.id(),
+                                        grant.grantId(),
+                                        grant.direction().targetRange(currentRange));
+                                return;
+                            }
+                        }
+                        if (effectView != null
+                                && combat.step() == CombatStep.PRESS
+                                && !resolvedCombatEffectDef.pressGrants().isEmpty()
+                                && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())
+                                && actionView.subjectId()
+                                        .map(id -> combat.isCombatant(id)
+                                                && !id.equals(combat.lastPressMinionId().orElse(null))
+                                                && !combat.isCannotPressThisRound(id))
+                                        .orElse(false)) {
+                            UUID subjectId = actionView.subjectId().orElseThrow();
+                            boolean continuing = combat.pressContinues();
+                            PressDirection concreteDir = continuing ? PressDirection.END : PressDirection.CONTINUE;
+                            Optional<PressGrant> autoGrant = selectAutoPressGrant(
+                                    game, combat, game.getView(subjectId), effectView,
+                                    resolvedCombatEffectDef.pressGrants(), continuing, concreteDir);
+                            if (autoGrant.isPresent()) {
+                                combat.declarePress(
+                                        actionView.controllerId(),
+                                        effectView.id(),
+                                        autoGrant.get().grantId(),
+                                        concreteDir);
+                                return;
+                            }
+                        }
                         if (combat.step() == stepBeforeAttach
                                 && combat.isInteractiveImpulseStep(combat.step())
                                 && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())) {
@@ -1527,6 +1576,68 @@ public class GameActionDefinitionBuilder {
                 }
             }
         };
+    }
+
+    private static Optional<ManeuverGrant> selectAutoManeuverGrant(
+            Game game,
+            CombatView combat,
+            View subject,
+            CombatEffectView effectView,
+            List<ManeuverGrant> grants,
+            CombatRange currentRange) {
+        UUID subjectId = subject.id();
+        ManeuverGrant paidFallback = null;
+        for (ManeuverGrant grant : grants) {
+            if (!grant.appliesTo(currentRange)) {
+                continue;
+            }
+            CombatRange targetRange = grant.direction().targetRange(currentRange);
+            if ((targetRange == CombatRange.CLOSE && combat.isManeuverToCloseForbidden(subjectId))
+                    || (targetRange == CombatRange.LONG && combat.isManeuverToLongForbidden(subjectId))) {
+                continue;
+            }
+            if (!grant.isUsable(game, combat, subject, effectView)) {
+                continue;
+            }
+            if (grant.bloodCost() == 0) {
+                return Optional.of(grant);
+            }
+            if (paidFallback == null) {
+                paidFallback = grant;
+            }
+        }
+        return Optional.ofNullable(paidFallback);
+    }
+
+    private static Optional<PressGrant> selectAutoPressGrant(
+            Game game,
+            CombatView combat,
+            View subject,
+            CombatEffectView effectView,
+            List<PressGrant> grants,
+            boolean continuing,
+            PressDirection concreteDir) {
+        UUID subjectId = subject.id();
+        PressGrant paidFallback = null;
+        for (PressGrant grant : grants) {
+            if (!grant.appliesTo(continuing)) {
+                continue;
+            }
+            if ((concreteDir == PressDirection.CONTINUE && combat.isPressToContinueForbidden(subjectId))
+                    || (concreteDir == PressDirection.END && combat.isPressToEndForbidden(subjectId))) {
+                continue;
+            }
+            if (!grant.isUsable(game, combat, subject, effectView)) {
+                continue;
+            }
+            if (grant.bloodCost() == 0) {
+                return Optional.of(grant);
+            }
+            if (paidFallback == null) {
+                paidFallback = grant;
+            }
+        }
+        return Optional.ofNullable(paidFallback);
     }
 
     private static BiPredicate<Game, View> buildBaselineUsability(
@@ -1790,6 +1901,46 @@ public class GameActionDefinitionBuilder {
                             CombatRange targetRange = grant.direction().targetRange(currentRange);
                             if ((targetRange == CombatRange.CLOSE && combat.isManeuverToCloseForbidden(subjectId))
                                     || (targetRange == CombatRange.LONG && combat.isManeuverToLongForbidden(subjectId))) {
+                                continue;
+                            }
+                            if (grant.bloodCost() > 0
+                                    && subject.optionalInteger(Attributes.BLOOD, 0) < grant.bloodCost()) {
+                                continue;
+                            }
+                            return true;
+                        }
+                        return false;
+                    });
+                }
+                if (!nonCombatant && combatEffectDef != null
+                        && !combatEffectDef.pressGrants().isEmpty()
+                        && combatEffectDef.usableSteps().contains(CombatStep.PRESS)) {
+                    List<PressGrant> grants = combatEffectDef.pressGrants();
+                    base = base.and((game, subject) -> {
+                        if (game == null || subject == null) {
+                            return false;
+                        }
+                        CombatView combat = game.view().currentCombat().orElse(null);
+                        if (combat == null) {
+                            return false;
+                        }
+                        if (combat.step() != CombatStep.PRESS) {
+                            return true;
+                        }
+                        UUID subjectId = subject.id();
+                        if (!combat.isCombatant(subjectId)
+                                || subjectId.equals(combat.lastPressMinionId().orElse(null))
+                                || combat.isCannotPressThisRound(subjectId)) {
+                            return false;
+                        }
+                        boolean continuing = combat.pressContinues();
+                        PressDirection concreteDir = continuing ? PressDirection.END : PressDirection.CONTINUE;
+                        for (PressGrant grant : grants) {
+                            if (!grant.appliesTo(continuing)) {
+                                continue;
+                            }
+                            if ((concreteDir == PressDirection.CONTINUE && combat.isPressToContinueForbidden(subjectId))
+                                    || (concreteDir == PressDirection.END && combat.isPressToEndForbidden(subjectId))) {
                                 continue;
                             }
                             if (grant.bloodCost() > 0

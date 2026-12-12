@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
+import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.ReferendumState;
@@ -99,11 +100,11 @@ class V5LasombraGangrelTest {
 
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
                 .playAction(t.alice(), "100356_2", actor, clawsSup);
-        assertThat(combat.attachedEffects()).anyMatch(e -> !e.definition().maneuverGrants().isEmpty());
+        assertThat(combat.range()).isEqualTo(CombatRange.LONG);
         assertThat(actor.blood()).isEqualTo(4);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
-                .chooseStrike(t.alice(), StrikeKind.HAND_STRIKE)
+                .chooseStrike(t.alice(), StrikeKind.NONE)
                 .chooseStrike(t.bob(), StrikeKind.DODGE);
         assertThat(combat.handStrikeDamageType(actor.id())).isEqualTo(DamageType.AGGRAVATED);
 

@@ -198,11 +198,11 @@ class DrawReplacementPipelineTest {
         assertThat(libCard.region()).isEqualTo(Region.LIBRARY);
         assertThat(t.alice().delayedReplacementCount()).isEqualTo(1);
 
-        // Resolve strikes and end combat while flier is still ready -> CHOOSE_DRAW_REPLACEMENT offers Roll return
+        // Resolve strikes (at LONG range after Roll's immediate maneuver) and end combat while flier is still ready
         t.passCombatStep(); // DETERMINE_RANGE -> BEFORE_STRIKES
         t.passCombatStep(); // BEFORE_STRIKES -> CHOOSE_STRIKES
-        t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
-        t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
+        t.chooseStrike(t.alice(), StrikeKind.NONE);
+        t.chooseStrike(t.bob(), StrikeKind.NONE);
         t.finishCombat();
         t.game().handleAllEvents();
         assertThat(t.game().view().currentGameAction()).isPresent();

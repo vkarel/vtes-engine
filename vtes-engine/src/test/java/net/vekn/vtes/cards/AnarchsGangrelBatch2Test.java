@@ -81,7 +81,7 @@ class AnarchsGangrelBatch2Test {
         t2.chooseStrike(t2.bob(), StrikeKind.DODGE);
         t2.advanceCombatTo(CombatStep.PRESS);
         t2.passCombatImpulseTo(t2.alice()).playAction(t2.alice(), "100772_2", alice2, ghostPress);
-        t2.pressFromEffect(t2.alice(), "100772:sup", "press", PressDirection.CONTINUE);
+        assertThat(c2.pressContinues()).isTrue();
         t2.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
 
         // Round 2: Bone Spur [PRO] still makes hand damage aggravated
@@ -246,7 +246,6 @@ class AnarchsGangrelBatch2Test {
 
         CombatView combat = t.startCombatAtStep(alice, bob, CombatStep.DETERMINE_RANGE, t.alice());
         t.playAction(t.alice(), "100772", alice, ghostInf);
-        t.maneuverFromCard(t.alice(), alice, "100772", "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
@@ -255,7 +254,7 @@ class AnarchsGangrelBatch2Test {
         t.advanceCombatTo(CombatStep.PRESS);
 
         t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "100772_2", alice, ghostSup);
-        t.pressFromEffect(t.alice(), "100772:sup", "press", PressDirection.CONTINUE);
+        assertThat(combat.pressContinues()).isTrue();
         t.advanceCombatTo(CombatStep.BEFORE_RANGE);
         assertThat(combat.round()).isEqualTo(2);
         t.currentCombat().enterEndOfCombat();
@@ -406,7 +405,7 @@ class AnarchsGangrelBatch2Test {
         // Press to continue into Round 2
         t2.advanceCombatTo(CombatStep.PRESS);
         t2.passCombatImpulseTo(t2.bob()).playAction(t2.bob(), "100772_2", bob2, ghostPress);
-        t2.pressFromEffect(t2.bob(), "100772:sup", "press", PressDirection.CONTINUE);
+        assertThat(c2.pressContinues()).isTrue();
 
         // Round 2: both strike initially, then Alice plays Blur in GAIN_ADDITIONAL_STRIKE for 1 additional strike
         t2.advanceCombatTo(CombatStep.CHOOSE_STRIKES);

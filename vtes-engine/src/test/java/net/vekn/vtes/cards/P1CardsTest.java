@@ -364,8 +364,17 @@ class P1CardsTest {
 
         t.enterUnlockPhase(t.alice());
         assertThat(t.game().view().canEndCurrentPhase()).isFalse();
-        t.playAction(t.alice(), "100698:unlock_burn", tremere, fame);
+        t.playAction(t.alice(), "100698:unlock_burn", t.alice(), fame);
         assertThat(t.alice().pool()).isEqualTo(15);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
+
+        // While the vampire with Fame remains in torpor, OTHER Methuselahs must also burn 1 pool during their unlock phase
+        int bobPoolBefore = t.bob().pool();
+        t.enterUnlockPhase(t.bob());
+        fame.clearUsedThisTurn();
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.bob(), "100698:unlock_burn", t.bob(), fame);
+        assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
         assertThat(t.game().view().canEndCurrentPhase()).isTrue();
     }
 
@@ -512,5 +521,30 @@ class P1CardsTest {
         t2.pushAndHandle(Events.checkGameState());
         assertThat(stick3.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(a2.attachedViews()).doesNotContain(stick3);
+
+        // 5. Standard vampire without explicit entity STRENGTH attribute + combat strength bonus (Torn Signpost +2):
+        // effectiveStrength (1 base + 2 Torn Signpost) + 1 stick = 4 damage -> 4 counters removed (5 -> 1) even if prevented
+        CardTestHarness t3 = createTable();
+        CardView defaultStrVamp = t3.spawnVampire(t3.alice(), "200001", 6);
+        defaultStrVamp.set(Disciplines.POTENCE, DisciplineLevel.SUPERIOR);
+        CardView defender3 = addVampire(t3, t3.bob(), 5, 6,
+                Map.of(Disciplines.FORTITUDE, DisciplineLevel.SUPERIOR), "Ventrue", Region.READY);
+        CardView stick4 = t3.attachInPlayCard(t3.alice(), defaultStrVamp, "102169");
+        stick4.set(Attributes.COUNTERS, 5);
+        CardView tornSignpost = t3.spawnHandCard(t3.alice(), "101993");
+        CardView skinOfSteel = t3.spawnHandCard(t3.bob(), "101792");
+
+        CombatView combat5 = t3.startCombatAtStep(defaultStrVamp, defender3, CombatStep.BEFORE_STRIKES, t3.alice());
+        t3.playAction(t3.alice(), "101993_2", defaultStrVamp, tornSignpost)
+                .advanceCombatTo(CombatStep.CHOOSE_STRIKES)
+                .chooseWeaponStrike(t3.alice(), stick4, "102169:strike")
+                .chooseStrike(t3.bob(), StrikeKind.HAND_STRIKE);
+
+        assertThat(combat5.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
+        assertThat(combat5.pendingDamagePackets().getFirst().initialAmount()).isEqualTo(4);
+        // Prevent 2 damage with Skin of Steel -> stick still burned all 4 counters (5 -> 1)
+        t3.passCombatImpulseTo(t3.bob()).playAction(t3.bob(), "101792", defender3, skinOfSteel);
+        assertThat(stick4.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
+        assertThat(stick4.isInPlay()).isTrue();
     }
 }

@@ -700,6 +700,16 @@ describe('cardInteractionUtils', () => {
           { actionId: '102124', subjectId: 'otherDefender', providerId: 'handWake', label: "Wake with Evening's Freshness" },
         ],
       },
+      actingAllyVamp: {
+        id: 'actingAllyVamp',
+        type: 'CARD',
+        cardId: '200017',
+        region: 'READY',
+        controllerId: 'p1',
+        usableGameActions: [
+          { actionId: '100362_2', subjectId: 'actingAllyVamp', providerId: 'handCloak', label: 'Cloak the Gathering [OBF]' },
+        ],
+      },
     };
     const actingViewer: ClientPlayer = {
       id: 'p1',
@@ -724,7 +734,7 @@ describe('cardInteractionUtils', () => {
     };
 
     const actingPartition = partitionActionOverlayActions(activeAction, prompt, actingViewer, tableEntities);
-    expect(actingPartition.actingActions.map((c) => c.actionId)).toEqual(['101119', '102201:fail_action']);
+    expect(actingPartition.actingActions.map((c) => c.actionId)).toEqual(['101119', '100362_2', '102201:fail_action']);
     expect(actingPartition.blockingActions).toEqual([]);
 
     const blockingPartition = partitionActionOverlayActions(activeAction, prompt, blockingViewer, tableEntities);

@@ -748,7 +748,6 @@ class AllyRetainerWave10Test {
             CombatView c = t.startCombatAtStep(a, b, CombatStep.DETERMINE_RANGE, t.alice());
             t.playAction(t.alice(), "101910:grant_maneuver", a, ally);
             assertThat(ally.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-            t.maneuverFromCard(t.alice(), a, "101910", "maneuver", CombatRange.LONG);
             assertThat(c.range()).isEqualTo(CombatRange.LONG);
         }
 

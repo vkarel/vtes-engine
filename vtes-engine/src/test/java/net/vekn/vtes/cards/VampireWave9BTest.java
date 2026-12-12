@@ -94,12 +94,12 @@ class VampireWave9BTest {
         t.resolveReferendumFor(t.alice(), dmitra);
         assertThat(dmitra.blood()).isEqualTo(dmitraBloodBefore + 4);
 
-        // Don Caravelli: burn 1 blood during PRESS step to give another controlled vampire 1 press
+        // Don Caravelli: burn 1 blood during PRESS step -> immediately presses to CONTINUE
         int donBloodBefore = don.blood();
         CombatView combat = t.startCombatAtStep(darius, bobVamp, CombatStep.PRESS, t.alice());
         t.playAction(t.alice(), "200360:give_press", darius, don);
         assertThat(don.blood()).isEqualTo(donBloodBefore - 1);
-        t.pressFromEffect(t.alice(), "200360:press_effect", "200360:press", PressDirection.CONTINUE);
+        assertThat(combat.pressContinues()).isTrue();
         t.advanceCombatTo(CombatStep.BEFORE_RANGE);
         assertThat(combat.round()).isEqualTo(2);
         t.resolveHandStrikeCombat();

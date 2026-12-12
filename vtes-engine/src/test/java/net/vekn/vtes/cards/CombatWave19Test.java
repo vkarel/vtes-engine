@@ -230,7 +230,7 @@ class CombatWave19Test {
         CombatView c14 = t14.startCombatAtStep(obt14, opp14, CombatStep.PRESS, t14.alice());
         c14.setPressContinues(true);
         t14.playCardAction(t14.alice(), dt, 0, obt14);
-        assertThat(c14.availablePressGrants(obt14.id())).isNotEmpty();
+        assertThat(c14.pressContinues()).isFalse();
 
         // 15. Darkness Within (100497) [OBT]: grants maneuver and drains on strike resolve
         CardTestHarness t15 = CardTestHarness.twoPlayer();
@@ -533,7 +533,7 @@ class CombatWave19Test {
         CardView roll = t42.spawnHandCard(t42.alice(), "101648");
         CombatView c42 = t42.startCombatAtStep(fli42, o42, CombatStep.DETERMINE_RANGE, t42.alice());
         t42.playCardAction(t42.alice(), roll, 0, fli42);
-        assertThat(c42.availableManeuverGrants(fli42.id())).isNotEmpty();
+        assertThat(c42.range()).isEqualTo(CombatRange.LONG);
 
         // 43. Save Face (101684): non-combatant Blood Brother gives younger same-clan mandatory press
         CardTestHarness t43 = CardTestHarness.twoPlayer();
