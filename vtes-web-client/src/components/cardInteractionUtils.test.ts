@@ -16,6 +16,7 @@ import {
   formatPlayModeBadge,
   getDirectActivateActions,
   getDiscardPhaseHandActions,
+  getHandCardContextActions,
   getPermanentInPlayActions,
   getUncontrolledEntityActions,
   isDoubleTap,
@@ -1186,5 +1187,222 @@ describe('cardInteractionUtils', () => {
     expect(extractCardModeSummary(carfaxCard.cardText, null, null)).toBe(
       'During your unlock phase, one of your ready Anarchs gains 1 blood from the blood bank.',
     );
+  });
+
+  it('collects hand-card Play options across Master, Minion, Combat, Cancel, and Discard states', () => {
+    const masterHand: ClientEntity = {
+      id: 'hMaster',
+      type: 'CARD',
+      cardId: '100215',
+      region: 'HAND',
+      controllerId: 'p1',
+    };
+    const combatHand: ClientEntity = {
+      id: 'hCombat',
+      type: 'CARD',
+      cardId: '100597',
+      region: 'HAND',
+      controllerId: 'p1',
+    };
+    const unplayableHand: ClientEntity = {
+      id: 'hUnplayable',
+      type: 'CARD',
+      cardId: '100001',
+      region: 'HAND',
+      controllerId: 'p1',
+    };
+    const opponentHand: ClientEntity = {
+      id: 'hOpp',
+      type: 'CARD',
+      cardId: '100215',
+      region: 'HAND',
+      controllerId: 'p2',
+    };
+    const torque: ClientEntity = {
+      id: 'torque',
+      type: 'CARD',
+      cardId: '201820',
+      region: 'READY',
+      controllerId: 'p1',
+      usableGameActions: [
+        {
+          actionId: '100597_2',
+          subjectId: 'torque',
+          providerId: 'hCombat',
+          label: 'Dust Up [cel]',
+          description: 'Dodge, +1 limited additional strike',
+          disciplines: ['cel'],
+          effectLevel: 'inferior',
+        },
+        {
+          actionId: '100597_3',
+          subjectId: 'torque',
+          providerId: 'hCombat',
+          label: 'Dust Up [pot]',
+          description: 'Hand strike (+2)',
+          disciplines: ['pot'],
+          effectLevel: 'inferior',
+        },
+      ],
+    };
+
+    const allEntities: Record<string, ClientEntity> = {
+      hMaster: masterHand,
+      hCombat: combatHand,
+      hUnplayable: unplayableHand,
+      hOpp: opponentHand,
+      torque,
+    };
+    const masterViewer: ClientPlayer = {
+      id: 'p1',
+      attributes: {},
+      cryptCount: 0,
+      libraryCount: 0,
+      handCount: 3,
+      possibleGameActions: [
+        {
+          actionId: '100215',
+          subjectId: 'hMaster',
+          providerId: 'hMaster',
+          label: 'Blood Doll',
+        },
+      ],
+    };
+
+    // Master phase: playable Master card has 1 Play option and no discard option
+    const masterCtx = getHandCardContextActions(masterHand, 'MASTER', allEntities, masterViewer);
+    expect(masterCtx.discardAction).toBeNull();
+    expect(masterCtx.playActions.map((c) => c.actionId)).toEqual(['100215']);
+
+    // Combat / Minion state: playable Dust Up has both [cel] and [pot] Play options for Torque
+    const combatCtx = getHandCardContextActions(combatHand, 'MINION', allEntities, masterViewer);
+    expect(combatCtx.discardAction).toBeNull();
+    expect(combatCtx.playActions.map((c) => c.actionId)).toEqual(['100597_2', '100597_3']);
+
+    // Unplayable card in non-Discard phase returns empty menu
+    expect(getHandCardContextActions(unplayableHand, 'MINION', allEntities, masterViewer)).toEqual({
+      discardAction: null,
+      playActions: [],
+    });
+
+    // Opponent's hand card never exposes Play/Discard options
+    expect(getHandCardContextActions(opponentHand, 'MASTER', allEntities, masterViewer)).toEqual({
+      discardAction: null,
+      playActions: [],
+    });
+
+    // Discard phase: returns both playable action(s) and discard action when available
+    const discardViewer: ClientPlayer = {
+      id: 'p1',
+      attributes: {},
+      cryptCount: 0,
+      libraryCount: 0,
+      handCount: 3,
+      possibleGameActions: [
+        { actionId: DISCARD_CARD_ACTION_ID, subjectId: 'p1', providerId: null },
+        { actionId: '100215', subjectId: 'hMaster', providerId: 'hMaster', label: 'Blood Doll' },
+      ],
+    };
+    const discardCtx = getHandCardContextActions(masterHand, 'DISCARD', allEntities, discardViewer);
+    expect(discardCtx.discardAction?.actionId).toBe(DISCARD_CARD_ACTION_ID);
+    expect(discardCtx.playActions.map((c) => c.actionId)).toEqual(['100215']);
+  });
+
+  it('frames playFromHand action menu items with Play verb, discipline icons, minion prefix, and summary', () => {
+    const cardsById: Record<string, KrcgCard> = {
+      '100215': {
+        id: '100215',
+        name: 'Blood Doll',
+        types: ['Master'],
+        cardText: 'Master.\nPut this card on a vampire you control.',
+        url: 'https://static.krcg.org/card/blooddoll.jpg',
+      },
+      '100597': {
+        id: '100597',
+        name: 'Dust Up',
+        types: ['Combat'],
+        disciplines: ['ani', 'cel', 'pot'],
+        url: 'https://static.krcg.org/card/dustup.jpg',
+      },
+      '201820': {
+        id: '201820',
+        name: 'Torque',
+        types: ['Vampire'],
+        url: 'https://static.krcg.org/card/torque.jpg',
+      },
+      '100588': {
+        id: '100588',
+        name: 'Dreams of the Sphinx',
+        types: ['Master'],
+        cardText: 'Master: unique.\nPut this card in play.',
+        url: 'https://static.krcg.org/card/dreamsofthesphinx.jpg',
+      },
+    };
+    const entitiesById: Record<string, ClientEntity> = {
+      hMaster: { id: 'hMaster', type: 'CARD', cardId: '100215', region: 'HAND', controllerId: 'p1' },
+      hCombat: { id: 'hCombat', type: 'CARD', cardId: '100597', region: 'HAND', controllerId: 'p1' },
+      hDreams: { id: 'hDreams', type: 'CARD', cardId: '100588', region: 'HAND', controllerId: 'p1' },
+      torque: { id: 'torque', type: 'CARD', cardId: '201820', region: 'READY', controllerId: 'p1' },
+    };
+
+    // Player-level Master card: "Play" (no redundant card name or subject prefix) + card summary
+    const masterDisplay = buildActionMenuChoiceDisplay(
+      { actionId: '100215', subjectId: 'hMaster', providerId: 'hMaster', label: 'Blood Doll' },
+      {
+        entitiesById,
+        cardsById,
+        card: cardsById['100215'],
+        hideSubjectId: 'hMaster',
+        viewerPlayerId: 'p1',
+        playFromHand: true,
+      },
+    );
+    expect(masterDisplay.title).toBe('Play');
+    expect(masterDisplay.subjectPrefix).toBeNull();
+    expect(masterDisplay.summary).toBe('Put this card on a vampire you control.');
+
+    // Minion combat card mode: Torque prefix + "Play" + discipline icon + exact summary
+    const dustUpCel = buildActionMenuChoiceDisplay(
+      {
+        actionId: '100597_2',
+        subjectId: 'torque',
+        providerId: 'hCombat',
+        label: 'Dust Up [cel]',
+        description: 'Dodge, +1 limited additional strike',
+        disciplines: ['cel'],
+        effectLevel: 'inferior',
+      },
+      {
+        entitiesById,
+        cardsById,
+        card: cardsById['100597'],
+        hideSubjectId: 'hCombat',
+        viewerPlayerId: 'p1',
+        playFromHand: true,
+      },
+    );
+    expect(dustUpCel.title).toBe('Play');
+    expect(dustUpCel.subjectPrefix).toBe('Torque');
+    expect(dustUpCel.disciplines).toEqual(['cel']);
+    expect(dustUpCel.summary).toBe('Dodge, +1 limited additional strike');
+
+    // Multi-mode card with sub-label strips repeated card name into "Play: <mode>"
+    const dreamsMode = buildActionMenuChoiceDisplay(
+      {
+        actionId: '100588:mode1',
+        subjectId: 'hDreams',
+        providerId: 'hDreams',
+        label: 'Dreams of the Sphinx: Draw 2 cards',
+      },
+      {
+        entitiesById,
+        cardsById,
+        card: cardsById['100588'],
+        hideSubjectId: 'hDreams',
+        viewerPlayerId: 'p1',
+        playFromHand: true,
+      },
+    );
+    expect(dreamsMode.title).toBe('Play: Draw 2 cards');
   });
 });

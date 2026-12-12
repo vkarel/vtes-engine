@@ -399,6 +399,7 @@
     "connectPrompt": "Zadejte WebSocket URL, UUID hráče a UUID hry výše pro připojení.",
     "contextMenu": {
       "chooseAction": "Zvolit akci",
+      "play": "Zahrát",
       "playCard": "Zahrát kartu",
       "target": "Zacílit",
       "selectTarget": "Vybrat cíl ({{count}}/{{max}})",

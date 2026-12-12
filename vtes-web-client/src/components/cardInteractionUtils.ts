@@ -232,6 +232,33 @@ export interface DiscardPhaseHandActions {
   playActions: ClientChooseAction[];
 }
 
+export type HandCardContextActions = DiscardPhaseHandActions;
+
+/**
+ * Collects local context-menu actions for a card in the viewer's hand across any game phase/window:
+ * all usable play options for that card (player-level Masters/Events/Cancels and minion-level
+ * Actions/Modifiers/Reactions/Combat cards) plus {@code standard_discard_card} during
+ * {@code DISCARD} phase.
+ */
+export function getHandCardContextActions(
+  entity: ClientEntity | null | undefined,
+  phase: string | null | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  viewer: ClientPlayer | null | undefined,
+): HandCardContextActions {
+  if (!entity || entity.region !== 'HAND' || !viewer || entity.controllerId !== viewer.id) {
+    return { discardAction: null, playActions: [] };
+  }
+  const playActions = getDirectActivateActions(entity, entitiesById, viewer).filter(
+    (c) => c.actionId !== DISCARD_CARD_ACTION_ID,
+  );
+  const discardAction =
+    phase?.toUpperCase() === 'DISCARD'
+      ? (viewer.possibleGameActions?.find((c) => c.actionId === DISCARD_CARD_ACTION_ID) ?? null)
+      : null;
+  return { discardAction, playActions };
+}
+
 /**
  * Collects local context-menu actions for a card in the viewer's hand during {@code DISCARD}
  * phase: the standard {@code standard_discard_card} game action (when available) and any
@@ -243,21 +270,10 @@ export function getDiscardPhaseHandActions(
   entitiesById: Record<string, ClientEntity>,
   viewer: ClientPlayer | null | undefined,
 ): DiscardPhaseHandActions {
-  if (
-    !entity ||
-    entity.region !== 'HAND' ||
-    !viewer ||
-    entity.controllerId !== viewer.id ||
-    phase?.toUpperCase() !== 'DISCARD'
-  ) {
+  if (phase?.toUpperCase() !== 'DISCARD') {
     return { discardAction: null, playActions: [] };
   }
-  const discardAction =
-    viewer.possibleGameActions?.find((c) => c.actionId === DISCARD_CARD_ACTION_ID) ?? null;
-  const playActions = getDirectActivateActions(entity, entitiesById, viewer).filter(
-    (c) => c.actionId !== DISCARD_CARD_ACTION_ID,
-  );
-  return { discardAction, playActions };
+  return getHandCardContextActions(entity, phase, entitiesById, viewer);
 }
 
 /**
@@ -586,6 +602,8 @@ export interface ActionMenuChoiceDisplayOptions {
   allChoices?: ClientChooseAction[];
   /** Index of {@code choice} within {@code allChoices}. */
   choiceIndex?: number;
+  /** When true, frames the option title as a "Play" action inside a hand-card context menu. */
+  playFromHand?: boolean;
 }
 
 const KNOWN_STANDARD_ACTION_IDS = new Set([
@@ -690,10 +708,28 @@ export function buildActionMenuChoiceDisplay(
     rawTitle = choice.actionId;
   }
 
-  const title =
+  let title =
     resolvedIcons.length > 0
       ? rawTitle.replace(BRACKET_DISC_STRIP_RE, ' ').replace(/\s+/g, ' ').trim() || rawTitle
       : rawTitle;
+
+  if (options.playFromHand && !KNOWN_STANDARD_ACTION_IDS.has(choice.actionId)) {
+    const playVerb = t('table.contextMenu.play');
+    const cardName = resolvedCard?.name?.trim();
+    const normalizedTitle = title.trim();
+    if (!normalizedTitle || (cardName && normalizedTitle.toLowerCase() === cardName.toLowerCase())) {
+      title = playVerb;
+    } else if (
+      cardName &&
+      normalizedTitle.toLowerCase().startsWith(cardName.toLowerCase()) &&
+      /^[\s:—–-]+/.test(normalizedTitle.slice(cardName.length))
+    ) {
+      const remainder = normalizedTitle.slice(cardName.length).replace(/^[\s:—–-]+/, '').trim();
+      title = remainder ? `${playVerb}: ${remainder}` : playVerb;
+    } else if (!normalizedTitle.toLowerCase().startsWith(playVerb.toLowerCase())) {
+      title = `${playVerb}: ${normalizedTitle}`;
+    }
+  }
 
   let subjectPrefix: string | null = null;
   if (

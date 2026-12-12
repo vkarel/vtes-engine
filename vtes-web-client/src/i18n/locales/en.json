@@ -399,6 +399,7 @@
     "connectPrompt": "Enter WebSocket URL, Player UUID, and Game UUID above to connect.",
     "contextMenu": {
       "chooseAction": "Choose Action",
+      "play": "Play",
       "playCard": "Play Card",
       "target": "Target",
       "selectTarget": "Select Target ({{count}}/{{max}})",
