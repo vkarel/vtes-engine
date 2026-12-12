@@ -10,6 +10,7 @@ import i18n, {
   translateCombatStep,
   translateGameAction,
   translateGameActionState,
+  translateReferendumState,
   translateRegion,
 } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
@@ -864,7 +865,9 @@ export function ActionPanel() {
           return (
             <div className="prompt-card">
               <div className="prompt-title">
-                {t('actionPanel.referendum.title', { state: refPrompt.state })}
+                {t('actionPanel.referendum.title', {
+                  state: translateReferendumState(t, refPrompt.state),
+                })}
                 {votesFor !== null && votesAgainst !== null && (
                   <span className="entity-stat-pill">
                     {' '}

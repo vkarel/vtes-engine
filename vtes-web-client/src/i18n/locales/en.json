@@ -617,6 +617,14 @@
     "RESOLVED": "Resolved",
     "CANCELLED": "Cancelled"
   },
+  "referendumStates": {
+    "PRE_POLLING": "Before votes are cast",
+    "POLLING": "Casting votes",
+    "POST_POLLING": "After votes are tallied",
+    "POST_REFERENDUM": "After votes are tallied",
+    "RESOLVING": "Resolving referendum",
+    "RESOLVED": "Resolved"
+  },
   "combatSteps": {
     "BEFORE_RANGE": "Before Range",
     "DETERMINE_RANGE": "Determine Range",

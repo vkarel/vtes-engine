@@ -16,6 +16,7 @@ import i18n, {
   translateOptionDomain,
   translateOptionLabel,
   translatePhase,
+  translateReferendumState,
   translateRegion,
   translateUnit,
 } from './index';
@@ -353,5 +354,25 @@ describe('i18n', () => {
     expect(i18n.t('actionPanel.referendum.burnEdgeAgainst')).toBe('Burn Edge: Vote against');
     expect(i18n.t('contextOverlay.referendum.inFavor')).toBe('In favor');
     expect(i18n.t('contextOverlay.referendum.opposed')).toBe('Against');
+  });
+
+  it('translates referendum states in English and Czech with raw-code fallback', async () => {
+    await i18n.changeLanguage('en');
+    expect(translateReferendumState(i18n.t, 'PRE_POLLING')).toBe('Before votes are cast');
+    expect(translateReferendumState(i18n.t, 'POLLING')).toBe('Casting votes');
+    expect(translateReferendumState(i18n.t, 'POST_POLLING')).toBe('After votes are tallied');
+    expect(translateReferendumState(i18n.t, 'POST_REFERENDUM')).toBe('After votes are tallied');
+    expect(translateReferendumState(i18n.t, 'RESOLVING')).toBe('Resolving referendum');
+    expect(translateReferendumState(i18n.t, 'RESOLVED')).toBe('Resolved');
+    expect(translateReferendumState(i18n.t, 'UNKNOWN_STATE')).toBe('UNKNOWN_STATE');
+    expect(translateReferendumState(i18n.t, null)).toBe('-');
+
+    await i18n.changeLanguage('cs');
+    expect(translateReferendumState(i18n.t, 'PRE_POLLING')).toBe('Před odevzdáním hlasů');
+    expect(translateReferendumState(i18n.t, 'POLLING')).toBe('Hlasování');
+    expect(translateReferendumState(i18n.t, 'POST_POLLING')).toBe('Po sečtení hlasů');
+    expect(translateReferendumState(i18n.t, 'POST_REFERENDUM')).toBe('Po sečtení hlasů');
+
+    await i18n.changeLanguage('en');
   });
 });

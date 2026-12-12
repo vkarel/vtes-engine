@@ -55,6 +55,18 @@ export function translateGameActionState(t: TFunction, state: string | null | un
 }
 
 /**
+ * Translates a {@link ReferendumState} enum code (e.g., {@code PRE_POLLING}, {@code POLLING},
+ * {@code POST_POLLING} / {@code POST_REFERENDUM}) with raw-code fallback.
+ */
+export function translateReferendumState(t: TFunction, state: string | null | undefined): string {
+  if (!state) {
+    return '-';
+  }
+  const normalized = state.toUpperCase();
+  return t(`referendumStates.${normalized}`, { defaultValue: state });
+}
+
+/**
  * Translates a {@link CombatStep} enum code (e.g., {@code DETERMINE_RANGE}, {@code CHOOSE_STRIKES})
  * with raw-code fallback.
  */

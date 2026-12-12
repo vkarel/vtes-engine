@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { translateActionState, translateGameActionState, translateRegion } from '../i18n';
+import {
+  translateActionState,
+  translateGameActionState,
+  translateReferendumState,
+  translateRegion,
+} from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
 import { selectEntity } from '../store/gameSlice';
@@ -734,7 +739,9 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                 )}
                 {referendum && (
                   <span className="entity-stat-pill">
-                    {t('contextOverlay.action.referendumState', { state: referendum.state })}
+                    {t('contextOverlay.action.referendumState', {
+                      state: translateReferendumState(t, referendum.state),
+                    })}
                   </span>
                 )}
                 {impulsePlayerName && (
@@ -1067,6 +1074,9 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           <div className="context-overlay-section">
             <div className="context-overlay-header">
               <div className="context-overlay-title-group">
+                <span className="entity-stat-pill is-action-state">
+                  {translateReferendumState(t, referendum.state)}
+                </span>
                 <strong>{t('contextOverlay.referendum.title', { title: refTitle })}</strong>
                 {callingPlayerName && (
                   <span className="entity-stat-pill">

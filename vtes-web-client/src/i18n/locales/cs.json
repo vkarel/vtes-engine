@@ -617,6 +617,14 @@
     "RESOLVED": "Vyhodnoceno",
     "CANCELLED": "Zrušeno"
   },
+  "referendumStates": {
+    "PRE_POLLING": "Před odevzdáním hlasů",
+    "POLLING": "Hlasování",
+    "POST_POLLING": "Po sečtení hlasů",
+    "POST_REFERENDUM": "Po sečtení hlasů",
+    "RESOLVING": "Vyhodnocení referenda",
+    "RESOLVED": "Vyhodnoceno"
+  },
   "combatSteps": {
     "BEFORE_RANGE": "Před určením dosahu",
     "DETERMINE_RANGE": "Určení dosahu",
