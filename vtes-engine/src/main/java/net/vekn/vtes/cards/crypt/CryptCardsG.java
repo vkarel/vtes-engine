@@ -2610,9 +2610,8 @@ private static boolean isGustavTitleTarget(Game game, View gustav, View v) {
     }
 
 private static void lockGracisFailedBlockers(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        java.util.Objects.requireNonNull(game, "game is null");
+        java.util.Objects.requireNonNull(action, "action is null");
         String raw = action.optionalString(GRACIS_FAILED_BLOCKERS).orElse("");
         if (raw.isBlank()) {
             return;

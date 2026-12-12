@@ -12,6 +12,7 @@ import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -347,7 +348,9 @@ public final class CombatContinuationActions {
      * @param effect the attached action effect view, may be {@code null}
      */
     public static void triggerRevelationOfTheSerpentUnlock(Game game, ActionView action, ActionEffectView effect) {
-        if (game == null || action == null || action.actionKind() != ActionKind.BLEED) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.actionKind() != ActionKind.BLEED) {
             return;
         }
         Optional<View> actorOpt = action.actingMinion()
@@ -405,7 +408,6 @@ public final class CombatContinuationActions {
                             actionView.subject().ifPresent(s -> s.set(Attributes.LOCKED, false));
                         }
                     }
-                    finishParentFollowUp(game, actionView);
                 })
                 .build();
     }
@@ -481,7 +483,9 @@ public final class CombatContinuationActions {
      * @return {@code true} if a new combat was launched for {@code action}
      */
     public static boolean launchQueuedCombatForActionIfPresent(Game game, ActionView action) {
-        if (game == null || action == null || game.view().currentCombatId().isPresent()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (game.view().currentCombatId().isPresent()) {
             return false;
         }
         UUID parentId = game.view().optionalId(Attributes.QUEUED_COMBAT_PARENT_ACTION).orElse(null);
@@ -757,9 +761,8 @@ public final class CombatContinuationActions {
      * @param superior {@code true} if played at superior Potence
      */
     public static void resolveAttachHeroicMight(Game game, ActionView action, boolean superior) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         View actor = action.actingMinion().orElse(null);
         View card = action.sourceCard().orElse(null);
         if (actor == null || card == null) {
@@ -849,12 +852,11 @@ public final class CombatContinuationActions {
      * requirements and paying its printed blood/pool cost as normal.
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolveBiothaumaturgicExperimentInferior(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         View actor = action.actingMinion().orElse(null);
         UUID targetCardId = action.optionalId(Attributes.TARGET_CARD).orElse(null);
         if (actor == null || targetCardId == null
@@ -898,12 +900,11 @@ public final class CombatContinuationActions {
      * and 1 optional maneuver each combat).
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolveBiothaumaturgicExperimentSuperior(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         View card = action.sourceCard().orElse(null);
         UUID targetMinionId = action.optionalId(Attributes.TARGET_MINION).orElse(null);
         if (card == null || targetMinionId == null) {
@@ -932,9 +933,8 @@ public final class CombatContinuationActions {
      * @param superior {@code true} if played at superior Blood Sorcery/Thaumaturgy
      */
     public static void resolveRutorsHand(Game game, ActionView action, boolean superior) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         View actor = action.actingMinion().orElse(null);
         View card = action.sourceCard().orElse(null);
         if (actor == null || card == null) {

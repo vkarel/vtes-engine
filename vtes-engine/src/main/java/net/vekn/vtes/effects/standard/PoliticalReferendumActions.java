@@ -1101,9 +1101,9 @@ public final class PoliticalReferendumActions {
             ActionView action,
             ActionEffectView effect,
             boolean superior) {
-        if (game == null || action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         UUID ctrlId = action.actingPlayerId();
         if (!superior) {
             effect.optionalId(Attributes.TARGET_MINION)

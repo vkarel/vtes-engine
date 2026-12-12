@@ -91,12 +91,11 @@ public final class MinionActionResolvers {
      * Rats).
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing minion action view, may be {@code null}
+     * @param action the ongoing minion action view, must not be {@code null}
      */
     public static void putPlayedActionCardInPlay(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         action.sourceCard().ifPresent(card -> action.actingPlayer().ifPresent(player -> {
             card.set(Attributes.LOCKED, false);
             card.moveTo(Region.IN_PLAY);
@@ -690,12 +689,11 @@ public final class MinionActionResolvers {
      * owner's ash heap and burns 2 pool from its controller.
      *
      * @param game   the game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolveRewildingAction(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         action.optionalId(Attributes.TARGET_CARD)
                 .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
                 .ifPresent(loc -> {
@@ -732,7 +730,9 @@ public final class MinionActionResolvers {
      * @param amount number of pool to steal
      */
     public static void resolveStealPoolAction(Game game, ActionView action, int amount) {
-        if (game == null || action == null || amount <= 0) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (amount <= 0) {
             return;
         }
         Optional<PlayerView> targetOpt = action.targetPlayer().filter(p -> !p.isOusted());
@@ -754,12 +754,11 @@ public final class MinionActionResolvers {
      * minion, and shuffles the remaining library.
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing Vast Wealth equip action, may be {@code null}
+     * @param action the ongoing Vast Wealth equip action, must not be {@code null}
      */
     public static void resolveVastWealthEquip(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         Optional<PlayerView> playerOpt = action.actingPlayer();
         Optional<View> actorOpt = action.actingMinion();
         if (playerOpt.isEmpty() || actorOpt.isEmpty()) {
@@ -848,9 +847,8 @@ public final class MinionActionResolvers {
      * @param actionView the played Master {@code Game of Malkav} action view
      */
     public static void resolveGameOfMalkav(Game game, GameActionView actionView) {
-        if (game == null || actionView == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actionView, "actionView is null");
         UUID casterId = actionView.controllerId();
         List<PlayerView> participants = game.view().players().stream()
                 .filter(p -> !p.isOusted())
@@ -1104,12 +1102,11 @@ public final class MinionActionResolvers {
      * target Methuselah to choose which one to lock.
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolvePropagandaSuperiorAction(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         if (action.optionalBoolean(Attributes.PROPAGANDA_LOCK_DONE, false)) {
             return;
         }
@@ -1140,9 +1137,8 @@ public final class MinionActionResolvers {
      *                 {@code [ani]}
      */
     public static void resolveTierOfSoulsAction(Game game, ActionView action, boolean superior) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         Optional<View> actorOpt = action.actingMinion();
         Optional<View> targetOpt = action.optionalId(Attributes.TARGET_MINION)
                 .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst());
@@ -1379,9 +1375,8 @@ public final class MinionActionResolvers {
      *                 {@code [pre]}
      */
     public static void resolvePhantasmagoriaAction(Game game, ActionView action, boolean superior) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         Optional<View> cardOpt = action.sourceCard();
         Optional<View> targetOpt = action.optionalId(Attributes.TARGET_MINION)
                 .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst());
@@ -1458,12 +1453,11 @@ public final class MinionActionResolvers {
      * per-city title contesting.
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolveAttachFeeStakeAction(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         Optional<View> cardOpt = action.sourceCard();
         Optional<View> actorOpt = action.actingMinion();
         if (cardOpt.isEmpty() || actorOpt.isEmpty()) {
@@ -1654,7 +1648,9 @@ public final class MinionActionResolvers {
      * @param withPro {@code true} if {@code [pro]} was used
      */
     public static void resolvePlatinumProtocolAction(Game game, ActionView action, boolean withPro) {
-        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
         int dealt = resolveBleedAction(game, action);
@@ -1710,10 +1706,9 @@ public final class MinionActionResolvers {
                 .evaluate((game, actionView) -> {
                     View minion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                     minion.set(Attributes.LOCKED, true);
-                    Optional<ActionView> parentOpt = resolveParentAction(game, actionView);
-                    if (parentOpt.isPresent()
-                            && parentOpt.get().optionalBoolean(Attributes.PENDING_BREAK_BONDS_BLOOD, false)) {
-                        parentOpt.get().set(Attributes.PENDING_BREAK_BONDS_BLOOD, (String) null);
+                    ActionView parent = resolveParentAction(game, actionView);
+                    if (parent.optionalBoolean(Attributes.PENDING_BREAK_BONDS_BLOOD, false)) {
+                        parent.set(Attributes.PENDING_BREAK_BONDS_BLOOD, (String) null);
                         UUID actorPlayerId = actionView.controllerId();
                         boolean hasUncontrolled = game.views()
                                 .anyMatch(v -> actorPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
@@ -1721,7 +1716,7 @@ public final class MinionActionResolvers {
                                         && isVampire().test(game, v));
                         if (hasUncontrolled) {
                             openFollowUpPrompt(game, BREAK_THE_BONDS_BLOOD,
-                                    actorPlayerId, actorPlayerId, parentOpt.get().id());
+                                    actorPlayerId, actorPlayerId, parent.id());
                             return;
                         }
                     }
@@ -1768,7 +1763,9 @@ public final class MinionActionResolvers {
             ActionView action,
             boolean withObf,
             boolean withPre) {
-        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
         int dealt = resolveBleedAction(game, action);
@@ -1861,7 +1858,9 @@ public final class MinionActionResolvers {
             ActionView action,
             boolean withCel,
             boolean withObf) {
-        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
         int dealt = resolveBleedAction(game, action);
@@ -1910,12 +1909,11 @@ public final class MinionActionResolvers {
      * {@code TARGET_MINION}, capped at capacity (vampire) or starting life (ally).
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolveTouchOfValerenAction(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         action.optionalId(Attributes.TARGET_MINION)
                 .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
                 .ifPresent(target -> {
@@ -1970,10 +1968,10 @@ public final class MinionActionResolvers {
                         player.reconcile();
                     }
                     int remaining = actionView.optionalInteger(Attributes.SHROUD_DISCARD_REMAINING, 1) - 1;
-                    Optional<ActionView> parentOpt = resolveParentAction(game, actionView);
-                    if (remaining > 0 && player != null && !player.hand().isEmpty() && parentOpt.isPresent()) {
+                    ActionView parent = resolveParentAction(game, actionView);
+                    if (remaining > 0 && player != null && !player.hand().isEmpty()) {
                         openFollowUpPrompt(game, SHROUD_OF_DECAY_DISCARD, player.id(), player.id(),
-                                parentOpt.get().id(),
+                                parent.id(),
                                 Map.of(Attributes.SHROUD_DISCARD_REMAINING, Integer.toString(remaining)));
                     } else {
                         finishParentFollowUp(game, actionView);
@@ -1987,10 +1985,12 @@ public final class MinionActionResolvers {
      * hand.
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolveShroudOfDecayInferior(Game game, ActionView action) {
-        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
         int dealt = resolveBleedAction(game, action);
@@ -2030,12 +2030,11 @@ public final class MinionActionResolvers {
      * player's prey's ash heap from the game and burns 3 of the prey's pool.
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolveShroudOfDecaySuperior(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         Optional<PlayerView> preyOpt = action.actingPlayer()
                 .map(PlayerView::prey)
                 .filter(p -> !p.isOusted());
@@ -2077,18 +2076,17 @@ public final class MinionActionResolvers {
                 .evaluate((game, actionView) -> {
                     String choice = actionView.mandatoryString(Attributes.ENTHRALL_CHOICE);
                     if ("YES".equalsIgnoreCase(choice)) {
-                        resolveParentAction(game, actionView)
-                                .flatMap(ActionView::actingMinion)
-                                .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
-                                .ifPresent(v -> {
-                                    PlayerView player = resolvePlayerView(game, actionView.controllerId());
-                                    if (player != null && !player.crypt().isEmpty()) {
-                                        payBlood(v, 1);
-                                        CardView topCrypt = player.crypt().getFirst();
-                                        topCrypt.moveTo(Region.UNCONTROLLED);
-                                        player.reconcile();
-                                    }
-                                });
+                        ActionView parent = resolveParentAction(game, actionView);
+                        View actor = game.getView(parent.actingMinionId());
+                        if (actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                            PlayerView player = game.view().player(actionView.controllerId());
+                            if (!player.crypt().isEmpty()) {
+                                payBlood(actor, 1);
+                                CardView topCrypt = player.crypt().getFirst();
+                                topCrypt.moveTo(Region.UNCONTROLLED);
+                                player.reconcile();
+                            }
+                        }
                     }
                     finishParentFollowUp(game, actionView);
                 })
@@ -2101,10 +2099,12 @@ public final class MinionActionResolvers {
      * 1 card from their crypt.
      *
      * @param game   the current game instance, may be {@code null}
-     * @param action the ongoing action view, may be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
      */
     public static void resolveEnthrallSuperior(Game game, ActionView action) {
-        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
         int dealt = resolveBleedAction(game, action);
@@ -2210,7 +2210,9 @@ public final class MinionActionResolvers {
      * @param amount blood or life to grant
      */
     public static void resolvePutrescentSustenanceAction(Game game, ActionView action, int amount) {
-        if (game == null || action == null || amount <= 0) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (amount <= 0) {
             return;
         }
         Optional<View> ashAllyOpt = action.optionalId(Attributes.TARGET_CARD)
@@ -2384,10 +2386,9 @@ public final class MinionActionResolvers {
                             }
                         }
                     }
-                    ActionModifierReactionHelpers.resolveParentAction(game, actionView).ifPresent(parent -> {
-                        parent.set(Attributes.POST_ACTION_DONE, true);
-                        game.queue().push(Events.resolveAction(parent.id()));
-                    });
+                    ActionView parent = ActionModifierReactionHelpers.resolveParentAction(game, actionView);
+                    parent.set(Attributes.POST_ACTION_DONE, true);
+                    game.queue().push(Events.resolveAction(parent.id()));
                 })
                 .build();
     }

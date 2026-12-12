@@ -8,6 +8,7 @@ import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -626,9 +627,8 @@ public final class ArchetypeMasterActions {
      */
     public static void applySuccessfulActionArchetypes(
             Game game, ActionView action, List<ActionEffectView> effects) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         Optional<View> actorOpt = action.actingMinion();
         if (actorOpt.isEmpty()) {
             return;
@@ -707,9 +707,8 @@ public final class ArchetypeMasterActions {
      * @param blocker the blocking minion view, may be {@code null}
      */
     public static void applyBlockedActionArchetypes(Game game, ActionView action, View blocker) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         UUID actingMinionId = action.actingMinionId();
         game.views()
                 .filter(v -> v.isInPlay() && !v.isContested())
@@ -968,9 +967,8 @@ public final class ArchetypeMasterActions {
      * @param action the resolved action
      */
     public static void applyPostActionArchetypes(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         applyVenceslavaPostAction(game, action);
         String raw = action.optionalString(Attributes.ACTION_DISCIPLINES_USED).orElse("");
         if (raw.isBlank()) {

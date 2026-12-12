@@ -138,23 +138,18 @@ public final class StandardCardFollowUpActions {
                                 new ArgumentPromptSpec.OptionItem(CHOICE_DIABLERIE, "Commit Diablerie"),
                                 new ArgumentPromptSpec.OptionItem(CHOICE_DECLINE, "Decline")))
                         .build())
-                .evaluate((game, promptView) -> promptView.optionalId(Attributes.ACTION)
-                        .map(id -> game.getView(id, ActionView.class))
-                        .ifPresent(action -> {
-                            action.set(Attributes.POST_BLOCK_DONE, true);
-                            String choice = promptView.optionalString(Attributes.DIABLERIE_CHOICE)
-                                    .orElse(CHOICE_DECLINE);
-                            if (CHOICE_DIABLERIE.equals(choice)) {
-                                Optional<View> blockerOpt = promptView.optionalId(Attributes.ACTING_MINION)
-                                        .map(game::getView);
-                                Optional<View> victimOpt = promptView.optionalId(Attributes.TARGET_MINION)
-                                        .map(game::getView);
-                                if (blockerOpt.isPresent() && victimOpt.isPresent()) {
-                                    completeDiablerie(game, blockerOpt.get(), victimOpt.get());
-                                }
-                            }
-                            game.queue().pushFirst(Events.resolveAction(action.id()));
-                        }))
+                .evaluate((game, promptView) -> {
+                    ActionView action = game.getView(promptView.mandatoryId(Attributes.ACTION), ActionView.class);
+                    action.set(Attributes.POST_BLOCK_DONE, true);
+                    String choice = promptView.optionalString(Attributes.DIABLERIE_CHOICE)
+                            .orElse(CHOICE_DECLINE);
+                    if (CHOICE_DIABLERIE.equals(choice)) {
+                        View blocker = game.getView(promptView.mandatoryId(Attributes.ACTING_MINION));
+                        View victim = game.getView(promptView.mandatoryId(Attributes.TARGET_MINION));
+                        completeDiablerie(game, action, blocker, victim);
+                    }
+                    game.queue().pushFirst(Events.resolveAction(action.id()));
+                })
                 .build();
     }
 
@@ -333,7 +328,9 @@ public final class StandardCardFollowUpActions {
      * @param action the resolving action view
      */
     public static void resolveChildeOfTheRevolutionAction(Game game, ActionView action) {
-        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
         Optional<View> sourceOpt = action.sourceCard();
@@ -442,9 +439,8 @@ public final class StandardCardFollowUpActions {
      * @param actionView the committed {@code Piper} master game action view
      */
     public static void resolvePiperMaster(Game game, GameActionView actionView) {
-        if (game == null || actionView == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actionView, "actionView is null");
         PlayerView player = actionView.controller().as(PlayerView.class);
         View anarch = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
         View card = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
@@ -715,7 +711,9 @@ public final class StandardCardFollowUpActions {
      * @param outcome the action outcome
      */
     public static void applyPostActionCappadocianCrypt(Game game, ActionView action, ActionOutcome outcome) {
-        if (game == null || action == null || outcome != ActionOutcome.SUCCESSFUL) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (outcome != ActionOutcome.SUCCESSFUL) {
             return;
         }
         boolean requiresHecataOrObl = false;
@@ -817,9 +815,8 @@ public final class StandardCardFollowUpActions {
      * @return {@code true} if a Yawp Court prompt was opened
      */
     public static boolean openYawpCourtIfApplicable(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         UUID actingMinionId = action.actingMinionId();
         View yawp = game.views()
                 .filter(v -> v.isInPlay()
@@ -997,7 +994,9 @@ public final class StandardCardFollowUpActions {
      * @param action the resolving action view
      */
     public static void resolveWatersOfDuat(Game game, ActionView action) {
-        if (game == null || action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
         View card = action.sourceCard().orElse(null);
@@ -1095,9 +1094,8 @@ public final class StandardCardFollowUpActions {
      * @param action the resolving action view
      */
     public static void resolveCaveOfApplesAction(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         View target = action.targetMinion().orElse(null);
         PlayerView actingPlayer = action.actingPlayer().orElse(null);
         if (target == null || actingPlayer == null) {
@@ -1411,27 +1409,23 @@ public final class StandardCardFollowUpActions {
                                     .toList();
                         })
                         .build())
-                .evaluate((game, promptView) -> promptView.optionalId(Attributes.ACTION)
-                        .map(id -> game.getView(id, ActionView.class))
-                        .ifPresent(action -> {
-                            Optional<View> actorOpt = promptView.optionalId(Attributes.ACTING_MINION)
-                                    .map(game::getView);
-                            promptView.optionalId(Attributes.TARGET_CARD)
-                                    .map(game::getView)
-                                    .filter(StandardGameActions::isDisciplineCard)
-                                    .filter(card -> card.optionalEnum(Attributes.REGION, Region.class,
-                                            null) == Region.LIBRARY)
-                                    .ifPresent(card -> actorOpt.ifPresent(actor -> {
-                                        card.moveTo(Region.IN_PLAY);
-                                        actor.attachView(card);
-                                        game.checkContest(card);
-                                    }));
-                            if (promptView.controller() instanceof PlayerView player) {
-                                shuffleLibrary(player);
-                            }
-                            action.set(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, true);
-                            game.queue().pushFirst(Events.resolveAction(action.id()));
-                        }))
+                .evaluate((game, promptView) -> {
+                    ActionView action = game.getView(promptView.mandatoryId(Attributes.ACTION), ActionView.class);
+                    View actor = game.getView(promptView.mandatoryId(Attributes.ACTING_MINION));
+                    promptView.optionalId(Attributes.TARGET_CARD)
+                            .map(game::getView)
+                            .filter(StandardGameActions::isDisciplineCard)
+                            .filter(card -> card.optionalEnum(Attributes.REGION, Region.class,
+                                    null) == Region.LIBRARY)
+                            .ifPresent(card -> {
+                                card.moveTo(Region.IN_PLAY);
+                                actor.attachView(card);
+                                game.checkContest(card);
+                            });
+                    shuffleLibrary(promptView.controller().as(PlayerView.class));
+                    action.set(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, true);
+                    game.queue().pushFirst(Events.resolveAction(action.id()));
+                })
                 .build();
     }
 
@@ -1443,12 +1437,11 @@ public final class StandardCardFollowUpActions {
      * reconciles owner/controller.
      *
      * @param game       the game instance, may be {@code null}
-     * @param actionView the resolved Master game action view, may be {@code null}
+     * @param actionView the resolved Master game action view, must not be {@code null}
      */
     public static void discardPlayedMasterCard(Game game, GameActionView actionView) {
-        if (game == null || actionView == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actionView, "actionView is null");
         resolvePlayedCard(actionView).ifPresent(card -> {
             UUID ownerId = card.optionalId(Attributes.OWNER).orElse(null);
             UUID controllerId = card.optionalId(Attributes.CONTROLLER).orElse(null);
@@ -1480,7 +1473,9 @@ public final class StandardCardFollowUpActions {
      *                   may be {@code null}
      */
     public static void putPlayedMasterInPlay(Game game, GameActionView actionView, View host) {
-        if (game == null || actionView == null || host == null) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actionView, "actionView is null");
+        if (host == null) {
             return;
         }
         resolvePlayedCard(actionView).ifPresent(card -> {
@@ -1518,9 +1513,8 @@ public final class StandardCardFollowUpActions {
             int poolCost,
             int life,
             String effectLevel) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         Optional<View> sourceOpt = action.sourceCard();
         Optional<View> actorOpt = action.actingMinion();
         if (sourceOpt.isEmpty() || actorOpt.isEmpty()) {
@@ -1759,9 +1753,8 @@ public final class StandardCardFollowUpActions {
             Integer strengthOverride,
             Integer bleedOverride,
             String effectLevel) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         Optional<View> sourceOpt = action.sourceCard();
         if (sourceOpt.isEmpty()) {
             return;

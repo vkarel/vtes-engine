@@ -1357,9 +1357,8 @@ private static EntityChoiceArgument anyReadyMinionChoice() {
     }
 
 private static void applyHallMultiplier(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         action.set(Attributes.MULTIPLIER_PLAYED, true);
         game.view().currentReferendum().ifPresent(ref -> ref.set(Attributes.DOUBLE_ACTING_VOTES, true));
     }

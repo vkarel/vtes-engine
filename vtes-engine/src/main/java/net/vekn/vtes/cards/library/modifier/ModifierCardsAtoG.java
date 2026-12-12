@@ -2896,7 +2896,9 @@ private static void putBladeClotInPlay(Game game, View card, UUID controllerId) 
     }
 
 private static void resolveGiftOfSleep(Game game, ActionView action, View subject) {
-        if (game == null || action == null || subject == null) {
+        java.util.Objects.requireNonNull(game, "game is null");
+        java.util.Objects.requireNonNull(action, "action is null");
+        if (subject == null) {
             return;
         }
         View opp = ModifierCardHelpers.opposingCombatCandidate(action, subject);

@@ -625,4 +625,11 @@ class GameViewTest {
         gameView.set(Attributes.NEXT_INFLUENCE_TRANSFERS, 9);
         assertThat(gameView.nextInfluenceTransfers()).isEqualTo(4);
     }
+
+    @Test
+    void shouldFailFastOnMandatoryCurrentActionWhenAbsent() {
+        assertThatThrownBy(() -> gameView.mandatoryCurrentAction())
+                .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class)
+                .hasMessageContaining("No active action");
+    }
 }

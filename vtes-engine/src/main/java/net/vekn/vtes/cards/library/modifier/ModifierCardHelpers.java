@@ -138,9 +138,8 @@ static AttributeEffect deltaEffect(String attribute, int delta, String descripti
     }
 
 static void endActionImmediately(Game game, ActionView action, View subject) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         if (subject != null && Optional.of(subject.id()).equals(action.blockingMinionId())) {
             subject.set(Attributes.LOCKED, false);
         }

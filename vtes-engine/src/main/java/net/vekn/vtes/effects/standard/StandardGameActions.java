@@ -1300,8 +1300,8 @@ public final class StandardGameActions {
         StandardMinionLifecycleActions.performCombatDiablerie(game, combat, diablerist, victim);
     }
 
-    static void completeDiablerie(Game game, View diablerist, View victim) {
-        StandardMinionLifecycleActions.completeDiablerie(game, diablerist, victim);
+    static void completeDiablerie(Game game, ActionView action, View diablerist, View victim) {
+        StandardMinionLifecycleActions.completeDiablerie(game, action, diablerist, victim);
     }
 
     /** Delegates to {@link StandardMinionLifecycleActions#bleedActionDefinition}. */

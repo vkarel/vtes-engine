@@ -800,6 +800,8 @@ public class GameEventHandler {
      * @param event the game action finalize event
      */
     public void handleGameActionFinalize(Game game, GameActionFinalizeEvent event) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(event, "event is null");
         GameActionView actionView = game.getView(event.gameActionId(), GameActionView.class);
         checkInfernalFamiliarInvestment(game, actionView);
         boolean wasReady = actionView.state() == GameActionState.READY;
@@ -1808,20 +1810,14 @@ public class GameEventHandler {
                 context.leave();
                 return;
             }
-            View blocker = game.views()
-                    .filter(v -> blockingMinionId.equals(v.id()))
-                    .findFirst()
-                    .orElse(null);
-            boolean effectSkipsBlockerLock = blocker != null && action.attachedEffects().stream()
+            View blocker = game.getView(blockingMinionId);
+            boolean effectSkipsBlockerLock = action.attachedEffects().stream()
                     .anyMatch(eff -> eff.definition().skipsBlockerLock(game, action, eff));
-            if (blocker != null
-                    && !effectSkipsBlockerLock
+            if (!effectSkipsBlockerLock
                     && !net.vekn.vtes.effects.ActionModifier.shouldSkipBlockerLock(game, action, blocker)) {
                 blocker.set(Attributes.LOCKED, true);
             }
-            if (blocker != null) {
-                dispatchTriggersNow(game, TriggerContext.blockSucceeded(action.id(), blocker.id()));
-            }
+            dispatchTriggersNow(game, TriggerContext.blockSucceeded(action.id(), blocker.id()));
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
             action.definition().onBlocked(game, action, blocker);
             UUID combatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
@@ -2470,7 +2466,8 @@ public class GameEventHandler {
     }
 
     private static void startDeferredAmaranthBloodHuntIfNeeded(Game game, UUID diableristId, UUID victimId) {
-        if (game == null || diableristId == null || !game.hasView(diableristId)) {
+        Objects.requireNonNull(game, "game is null");
+        if (diableristId == null) {
             return;
         }
         GameView gameView = game.view();
@@ -2478,10 +2475,9 @@ public class GameEventHandler {
             return;
         }
         View diablerist = game.getView(diableristId);
-        View victim = victimId != null && game.hasView(victimId) ? game.getView(victimId) : null;
-        UUID controllerId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (controllerId != null && diablerist.isInPlay() && !diablerist.isContested()) {
-            StandardGameActions.startBloodHuntReferendum(game, diablerist, controllerId, victim);
+        View victim = victimId != null ? game.getView(victimId) : null;
+        if (diablerist.isInPlay() && !diablerist.isContested()) {
+            StandardGameActions.startBloodHuntReferendum(game, diablerist, diablerist.controllerId(), victim);
         }
     }
 
@@ -2687,9 +2683,8 @@ public class GameEventHandler {
     }
 
     private static void checkInfernalFamiliarInvestment(Game game, GameActionView actionView) {
-        if (game == null || actionView == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actionView, "actionView is null");
         View subject = actionView.subject().orElse(null);
         View provider = actionView.provider().orElse(null);
         if (subject == null || provider == null || !subject.isInPlay()) {

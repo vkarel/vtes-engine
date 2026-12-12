@@ -1393,6 +1393,8 @@ public class GameActionDefinitionBuilder {
 
             @Override
             public void evaluate(Game game, GameActionView actionView) {
+                Objects.requireNonNull(game, "game is null");
+                Objects.requireNonNull(actionView, "actionView is null");
                 if (actionType == GameActionType.ACTION
                         && actionView.parent() == null
                         && actionView.optionalId(Attributes.ACTING_MINION).or(actionView::subjectId).isPresent()) {

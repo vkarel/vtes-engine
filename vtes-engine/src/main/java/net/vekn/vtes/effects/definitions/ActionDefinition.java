@@ -833,6 +833,8 @@ public interface ActionDefinition {
 
                 @Override
                 public void resolve(Game game, ActionView action) {
+                    Objects.requireNonNull(game, "game is null");
+                    Objects.requireNonNull(action, "action is null");
                     if (actionResolver != null) {
                         actionResolver.accept(game, action);
                     }
@@ -860,6 +862,8 @@ public interface ActionDefinition {
 
                 @Override
                 public void onBlocked(Game game, ActionView action, View blocker) {
+                    Objects.requireNonNull(game, "game is null");
+                    Objects.requireNonNull(action, "action is null");
                     if (onBlockedHandler != null) {
                         onBlockedHandler.onBlocked(game, action, blocker);
                     }
@@ -867,6 +871,8 @@ public interface ActionDefinition {
 
                 @Override
                 public void onPostCombat(Game game, CombatView combat, ActionView parentAction) {
+                    Objects.requireNonNull(game, "game is null");
+                    Objects.requireNonNull(combat, "combat is null");
                     if (onPostCombatHandler != null) {
                         onPostCombatHandler.onPostCombat(game, combat, parentAction);
                     }

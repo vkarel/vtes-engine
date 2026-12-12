@@ -1121,6 +1121,19 @@ public class GameView extends View {
     }
 
     /**
+     * Resolves and returns the currently ongoing minion {@link ActionView}, failing fast when
+     * no active action exists in the game state.
+     *
+     * @return the active {@link ActionView}
+     * @throws net.vekn.vtes.exceptions.EngineNoSuchElementException if no active action exists
+     */
+    public ActionView mandatoryCurrentAction() {
+        return currentAction().orElseThrow(() -> TraceContext.of(this, "mandatoryCurrentAction")
+                .noSuchElement("No active action")
+                .build());
+    }
+
+    /**
      * Clears the current ongoing minion action reference on this game view.
      */
     public void clearCurrentAction() {

@@ -2694,9 +2694,8 @@ public final class MasterLocationActions {
      * @param outcome final outcome of the action
      */
     public static void applyPostActionForwardMomentum(Game game, ActionView action, ActionOutcome outcome) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         game.views()
                 .filter(v -> v.optionalId(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET).isPresent())
                 .toList()
@@ -3135,8 +3134,7 @@ public final class MasterLocationActions {
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
                     provider.set(Attributes.LOCKED, true);
-                    game.view().currentAction()
-                            .ifPresent(action -> action.set(Attributes.RUMOR_MILL_VAMPIRE, targetId));
+                    game.view().mandatoryCurrentAction().set(Attributes.RUMOR_MILL_VAMPIRE, targetId);
                 }));
     }
 
@@ -3170,7 +3168,7 @@ public final class MasterLocationActions {
                 .evaluate((game, actionView) -> {
                     actionView.subject().ifPresent(
                             v -> v.set(Attributes.BLOOD, Math.max(0, v.optionalInteger(Attributes.BLOOD, 0) - 1)));
-                    game.view().currentAction().ifPresent(a -> a.set(Attributes.RUMOR_MILL_VAMPIRE, (UUID) null));
+                    game.view().mandatoryCurrentAction().set(Attributes.RUMOR_MILL_VAMPIRE, (UUID) null);
                 });
     }
 

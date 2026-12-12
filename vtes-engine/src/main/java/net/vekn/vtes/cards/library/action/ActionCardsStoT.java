@@ -1247,9 +1247,9 @@ private static List<UUID> ashHeapLibraryCardIds(Game game, UUID playerId) {
     }
 
 private static void attachActionModifierOnce(Game game, ActionView action, String effDefId) {
-        if (game == null || action == null || effDefId == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effDefId, "effDefId is null");
         boolean exists = action.attachedEffects().stream()
                 .anyMatch(e -> effDefId.equals(e.definition().id()));
         if (!exists) {

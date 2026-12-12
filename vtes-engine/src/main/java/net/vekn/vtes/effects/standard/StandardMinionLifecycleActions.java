@@ -123,11 +123,13 @@ public final class StandardMinionLifecycleActions {
      * targeting
      * {@code targetId} during the current turn.
      *
-     * @param actor    the acting vampire view, may be {@code null}
-     * @param targetId the target torpor vampire UUID, may be {@code null}
+     * @param actor    the acting vampire view, must not be {@code null}
+     * @param targetId the target torpor vampire UUID, must not be {@code null}
      */
     public static void recordDiablerieTargetThisTurn(View actor, UUID targetId) {
-        if (actor == null || targetId == null || hasAttemptedDiablerieOnTargetThisTurn(actor, targetId)) {
+        Objects.requireNonNull(actor, "actor is null");
+        Objects.requireNonNull(targetId, "targetId is null");
+        if (hasAttemptedDiablerieOnTargetThisTurn(actor, targetId)) {
             return;
         }
         String existing = actor.optionalString(Attributes.DIABLERIE_TARGETS_THIS_TURN).orElse("");
@@ -933,11 +935,9 @@ public final class StandardMinionLifecycleActions {
                     View slave = actionView.subject()
                             .orElseThrow(() -> TraceContext.of(actionView, "slaveInterceptCombat")
                                     .noSuchElement("Slave subject is missing").build());
-                    ActionView action = game.view().currentAction()
-                            .orElseThrow(() -> TraceContext.of(actionView, "slaveInterceptCombat")
-                                    .noSuchElement("No active action").build());
+                    ActionView action = game.view().mandatoryCurrentAction();
                     slave.set(Attributes.LOCKED, true);
-                    action.actingMinion().ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+                    game.getView(action.actingMinionId()).set(Attributes.LOCKED, false);
                     action.set(Attributes.SLAVE_INTERCEPTOR, slave.id());
                     String slaveName = slave.optionalCard().map(Card::name).orElse("Slave");
                     game.view().appendActionLogDetail(
@@ -1041,23 +1041,22 @@ public final class StandardMinionLifecycleActions {
      * {@code victim} and {@code killer}'s controller has at least one Master
      * {@code Trophy} card in their library, ash heap, or hand.
      *
-     * @param game   the current game instance, may be null
-     * @param killer the vampire that burned the Red List minion, may be null
-     * @param victim the burned Red List minion, may be null
+     * @param game   the current game instance, must not be {@code null}
+     * @param killer the vampire that burned the Red List minion, must not be {@code null}
+     * @param victim the burned Red List minion, must not be {@code null}
      * @return {@code true} if the Trophy search prompt was opened
      */
     public static boolean openRedListTrophySearchIfApplicable(Game game, View killer, View victim) {
-        if (game == null || killer == null || victim == null
-                || game.view().currentGameAction().isPresent()
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(killer, "killer is null");
+        Objects.requireNonNull(victim, "victim is null");
+        if (game.view().currentGameAction().isPresent()
                 || !isVampire().test(game, killer)
                 || !killer.isInPlay()
                 || !CardRequirements.isRedList().test(game, victim)) {
             return false;
         }
-        UUID ctrlId = killer.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (ctrlId == null) {
-            return false;
-        }
+        UUID ctrlId = killer.controllerId();
         PlayerView controller = game.view().player(ctrlId);
         if (controller.isOusted()) {
             return false;
@@ -1295,9 +1294,8 @@ public final class StandardMinionLifecycleActions {
     }
 
     private static void resolveSearchAndMergeAction(Game game, ActionView action, Set<Region> searchRegions) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         View actor = action.actingMinion().orElse(null);
         PlayerView player = action.actingPlayer().orElse(null);
         if (actor == null || player == null) {
@@ -1353,9 +1351,8 @@ public final class StandardMinionLifecycleActions {
      * @param actionView the resolving master game action view
      */
     public static void resolveGiftOfExperience(Game game, GameActionView actionView) {
-        if (game == null || actionView == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actionView, "actionView is null");
         PlayerView player = actionView.controller().as(PlayerView.class);
         UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
         View target = game.views().filter(v -> targetId.equals(v.id())).findFirst().orElse(null);
@@ -1751,24 +1748,19 @@ public final class StandardMinionLifecycleActions {
      *         the blocker's controller
      */
     public static boolean handleBlockedSelfRescue(Game game, ActionView action, View blocker) {
-        if (game == null || action == null || blocker == null
-                || !isVampire().test(game, blocker)
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(blocker, "blocker is null");
+        if (!isVampire().test(game, blocker)
                 || CardRequirements.isBloodCursed().test(game, blocker)) {
             return false;
         }
-        Optional<View> actorOpt = action.actingMinion();
-        if (actorOpt.isEmpty()) {
-            return false;
-        }
-        View victim = actorOpt.get();
+        View victim = game.getView(action.actingMinionId());
         if (!isVampire().test(game, victim)
                 || victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
             return false;
         }
-        UUID blockerControllerId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (blockerControllerId == null) {
-            return false;
-        }
+        UUID blockerControllerId = blocker.controllerId();
         UUID promptId = UUID.randomUUID();
         Entity.Builder builder = Entity.builder()
                 .id(promptId)
@@ -1867,27 +1859,29 @@ public final class StandardMinionLifecycleActions {
      */
     public static ReferendumDefinition bloodHuntReferendumDefinition() {
         return ReferendumDefinition.builder(BLOOD_HUNT_REFERENDUM)
-                .resolvePassed((game, referendum) -> referendum.targetMinion()
-                        .filter(View::isInPlay)
-                        .ifPresent(diablerist -> {
-                            boolean deferForLayLow = hasSect(Sect.ANARCH).test(game, diablerist)
-                                    && diablerist.optionalInteger(Attributes.BLOOD, 0) >= 1
-                                    && diablerist.optionalId(Attributes.CONTROLLER)
-                                            .map(ctrlId -> resolvePlayerView(game, ctrlId))
-                                            .filter(p -> p != null && !p.isOusted())
-                                            .map(p -> p.hand().stream().anyMatch(
-                                                    c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null))))
-                                            .orElse(false);
-                            if (diablerist.booleanValue(Attributes.BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN, false).value()) {
-                                game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
-                                        diablerist.id(), Region.TORPOR,
-                                        net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
-                            } else if (deferForLayLow) {
-                                referendum.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
-                            } else {
-                                diablerist.burn(Region.ASH_HEAP);
-                            }
-                        }))
+                .resolvePassed((game, referendum) -> {
+                    Objects.requireNonNull(game, "game is null");
+                    Objects.requireNonNull(referendum, "referendum is null");
+                    View diablerist = game.getView(referendum.mandatoryId(Attributes.TARGET_MINION));
+                    if (!diablerist.isInPlay()) {
+                        return;
+                    }
+                    PlayerView ctrl = game.view().player(diablerist.controllerId());
+                    boolean deferForLayLow = hasSect(Sect.ANARCH).test(game, diablerist)
+                            && diablerist.optionalInteger(Attributes.BLOOD, 0) >= 1
+                            && !ctrl.isOusted()
+                            && ctrl.hand().stream().anyMatch(
+                                    c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null)));
+                    if (diablerist.booleanValue(Attributes.BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN, false).value()) {
+                        game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
+                                diablerist.id(), Region.TORPOR,
+                                net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+                    } else if (deferForLayLow) {
+                        referendum.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
+                    } else {
+                        diablerist.burn(Region.ASH_HEAP);
+                    }
+                })
                 .build();
     }
 
@@ -1905,9 +1899,7 @@ public final class StandardMinionLifecycleActions {
     }
 
     static void shuffleLibrary(PlayerView player) {
-        if (player == null) {
-            return;
-        }
+        Objects.requireNonNull(player, "player is null");
         List<CardView> remaining = new ArrayList<>(player.library());
         java.util.Collections.shuffle(remaining);
         for (int i = 0; i < remaining.size(); i++) {
@@ -1922,15 +1914,16 @@ public final class StandardMinionLifecycleActions {
      * equipment to {@code diablerist}, burning {@code victim} to the Ash Heap, and
      * scheduling a Blood Hunt referendum on {@code diablerist} after combat ends.
      *
-     * @param game       the current game instance, may be {@code null}
-     * @param combat     the active combat view, may be {@code null}
-     * @param diablerist the vampire committing diablerie, may be {@code null}
-     * @param victim     the opposing vampire going to torpor, may be {@code null}
+     * @param game       the current game instance, must not be {@code null}
+     * @param combat     the active combat view, must not be {@code null}
+     * @param diablerist the vampire committing diablerie, must not be {@code null}
+     * @param victim     the opposing vampire going to torpor, must not be {@code null}
      */
     public static void performCombatDiablerie(Game game, CombatView combat, View diablerist, View victim) {
-        if (game == null || combat == null || diablerist == null || victim == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(diablerist, "diablerist is null");
+        Objects.requireNonNull(victim, "victim is null");
         if (!combat.isGoingToTorpor(victim.id())
                 || hasHostageCounters(victim)
                 || CardRequirements.isBloodCursed().test(game, diablerist)) {
@@ -1938,39 +1931,49 @@ public final class StandardMinionLifecycleActions {
         }
         combat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
                 victim.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
-        executeDiablerieCore(game, diablerist, victim, false);
-        UUID diableristCtrlId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (diablerist.isInPlay() && diableristCtrlId != null) {
+        executeDiablerieCore(game, combat.parentAction().orElse(null), combat, diablerist, victim, false);
+        if (diablerist.isInPlay()) {
             combat.set(Attributes.AMARANTH_BLOOD_HUNT_DIABLERIST, diablerist.id());
             combat.set(Attributes.AMARANTH_BLOOD_HUNT_VICTIM, victim.id());
         }
     }
 
-    static void completeDiablerie(Game game, View diablerist, View victim) {
-        if (game == null || diablerist == null || victim == null) {
-            return;
-        }
-        ActionView activeAction = game.view().currentAction().orElse(null);
-        if (activeAction != null && activeAction.optionalBoolean(Attributes.DIABLERIE_CANCELED, false)) {
+    static void completeDiablerie(Game game, ActionView action, View diablerist, View victim) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(diablerist, "diablerist is null");
+        Objects.requireNonNull(victim, "victim is null");
+        if (action.optionalBoolean(Attributes.DIABLERIE_CANCELED, false)) {
             return;
         }
         if (victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
                 || hasHostageCounters(victim)) {
             return;
         }
-        executeDiablerieCore(game, diablerist, victim, true);
-        if (activeAction != null
-                && activeAction.optionalBoolean(Attributes.BURN_DIABLERIST_ON_SUCCESS, false)
+        executeDiablerieCore(game, action, null, diablerist, victim, true);
+        if (action.optionalBoolean(Attributes.BURN_DIABLERIST_ON_SUCCESS, false)
                 && diablerist.isInPlay()) {
             burnPermanentToAshHeap(game, diablerist);
             game.reconcile();
         }
     }
 
-    private static void executeDiablerieCore(Game game, View diablerist, View victim, boolean startBloodHuntNow) {
+    private static void executeDiablerieCore(
+            Game game,
+            ActionView activeAction,
+            CombatView activeCombat,
+            View diablerist,
+            View victim,
+            boolean startBloodHuntNow) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(diablerist, "diablerist is null");
+        Objects.requireNonNull(victim, "victim is null");
+        if (activeAction == null && activeCombat == null) {
+            throw new IllegalStateException("Diablerie must execute within an action or combat");
+        }
         int victimBlood = victim.optionalInteger(Attributes.BLOOD, 0);
         if (victimBlood > 0) {
-            game.view().currentAction().ifPresent(activeAction -> {
+            if (activeAction != null) {
                 for (ActionEffectView eff : activeAction.attachedEffects()) {
                     boolean distributes = eff.optionalCard()
                             .map(c -> Boolean.parseBoolean(c.get(Attributes.DISTRIBUTE_DIABLERIE_BLOOD)))
@@ -1986,11 +1989,11 @@ public final class StandardMinionLifecycleActions {
                                         v.optionalInteger(Attributes.BLOOD, 0) + victimBlood));
                     }
                 }
-            });
+            }
             diablerist.set(Attributes.BLOOD, diablerist.optionalInteger(Attributes.BLOOD, 0) + victimBlood);
             victim.set(Attributes.BLOOD, 0);
         }
-        UUID diableristCtrlId = diablerist.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID diableristCtrlId = diablerist.controllerId();
         for (View attached : List.copyOf(victim.attachedViews())) {
             boolean isEquipment = attached.optionalCard()
                     .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
@@ -2003,50 +2006,39 @@ public final class StandardMinionLifecycleActions {
                     .orElse(false);
             if (isEquipment || transfersToSect) {
                 victim.detachView(attached);
-                if (diableristCtrlId != null) {
-                    attached.set(Attributes.CONTROLLER, diableristCtrlId);
-                }
+                attached.set(Attributes.CONTROLLER, diableristCtrlId);
                 diablerist.attachView(attached);
                 game.checkContest(attached);
             }
         }
-        UUID victimPrevCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID victimPrevCtrlId = victim.controllerId();
         int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
         dispatchImmediateTriggers(
                 game, TriggerContext.diablerieCompleted(diablerist.id(), victim.id(), victimCapacity));
-        game.view().currentAction().ifPresent(activeAction -> {
+        if (activeAction != null) {
             activeAction.set(Attributes.BURNED_MINION_ID, victim.id());
-            if (victimPrevCtrlId != null) {
-                activeAction.set(Attributes.BURNED_MINION_CONTROLLER, victimPrevCtrlId);
-            }
+            activeAction.set(Attributes.BURNED_MINION_CONTROLLER, victimPrevCtrlId);
             activeAction.set(Attributes.BURNED_MINION_CAPACITY, victimCapacity);
             activeAction.set(Attributes.BURNED_MINION_IS_VAMPIRE, true);
             activeAction.set(Attributes.BURNED_BY_MINION, diablerist.id());
             activeAction.set(Attributes.DIABLERIZED_CAPACITY, victimCapacity);
-        });
-        game.view().currentCombat().ifPresent(activeCombat -> {
+        }
+        if (activeCombat != null) {
             activeCombat.set(Attributes.BURNED_MINION_ID, victim.id());
-            if (victimPrevCtrlId != null) {
-                activeCombat.set(Attributes.BURNED_MINION_CONTROLLER, victimPrevCtrlId);
-            }
+            activeCombat.set(Attributes.BURNED_MINION_CONTROLLER, victimPrevCtrlId);
             activeCombat.set(Attributes.BURNED_MINION_CAPACITY, victimCapacity);
             activeCombat.set(Attributes.BURNED_MINION_IS_VAMPIRE, true);
             activeCombat.set(Attributes.BURNED_BY_MINION, diablerist.id());
             activeCombat.set(Attributes.DIABLERIZED_CAPACITY, victimCapacity);
-        });
+        }
         victim.burn(Region.ASH_HEAP);
         String diableristName = diablerist.optionalCard().map(Card::name).orElse("Vampire");
         String victimName = victim.optionalCard().map(Card::name).orElse("Vampire");
         String bloodSuffix = victimBlood > 0 ? " (+" + victimBlood + " blood)" : "";
         game.view().appendCurrentActionLogDetail(diableristName + " diablerized " + victimName + bloodSuffix);
         diablerist.reconcile();
-        if (diableristCtrlId != null) {
-            PlayerView ctrlPlayer = resolvePlayerView(game, diableristCtrlId);
-            if (ctrlPlayer != null) {
-                ctrlPlayer.reconcile();
-            }
-        }
-        if (startBloodHuntNow && diablerist.isInPlay() && diableristCtrlId != null) {
+        game.view().player(diableristCtrlId).reconcile();
+        if (startBloodHuntNow && diablerist.isInPlay()) {
             startBloodHuntReferendum(game, diablerist, diableristCtrlId, victim);
         }
         openRedListTrophySearchIfApplicable(game, diablerist, victim);
@@ -2061,13 +2053,10 @@ public final class StandardMinionLifecycleActions {
     }
 
     private static void resolveDiablerieAction(Game game, ActionView action) {
-        Optional<View> targetOpt = action.targetMinion();
-        Optional<View> actorOpt = action.actingMinion();
-        if (targetOpt.isEmpty() || actorOpt.isEmpty()) {
-            return;
-        }
-        View target = targetOpt.get();
-        View actor = actorOpt.get();
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        View actor = game.getView(action.actingMinionId());
+        View target = game.getView(action.mandatoryId(Attributes.TARGET_MINION));
         if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
             return;
         }
@@ -2075,9 +2064,9 @@ public final class StandardMinionLifecycleActions {
         int actorCapacity = actor.integerValue(Attributes.CAPACITY, 0).value();
         if (victimCapacity > actorCapacity
                 && !action.optionalBoolean(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, false)) {
-            boolean hasDisciplineInLibrary = action.actingPlayer()
-                    .map(player -> player.library().stream().anyMatch(StandardGameActions::isDisciplineCard))
-                    .orElse(false);
+            PlayerView actingPlayer = game.view().player(action.actingPlayerId());
+            boolean hasDisciplineInLibrary = actingPlayer.library().stream()
+                    .anyMatch(StandardGameActions::isDisciplineCard);
             if (hasDisciplineInLibrary) {
                 UUID promptId = UUID.randomUUID();
                 UUID actingPlayerId = action.actingPlayerId();
@@ -2104,7 +2093,7 @@ public final class StandardMinionLifecycleActions {
                 return;
             }
         }
-        completeDiablerie(game, actor, target);
+        completeDiablerie(game, action, actor, target);
     }
 
     /**
@@ -2152,9 +2141,8 @@ public final class StandardMinionLifecycleActions {
     }
 
     private static void resolveGoAnarchAction(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         action.actingMinion()
                 .filter(View::isInPlay)
                 .ifPresent(actor -> {
@@ -2218,15 +2206,14 @@ public final class StandardMinionLifecycleActions {
      * asynchronously by
      * {@link net.vekn.vtes.events.CheckGameStateEvent}.
      *
-     * @param game   the game instance, may be {@code null}
-     * @param action the ongoing bleed action view, may be {@code null}
+     * @param game   the game instance, must not be {@code null}
+     * @param action the ongoing bleed action view, must not be {@code null}
      * @return the positive bleed amount resolved against the target, or {@code 0}
      *         if none
      */
     public static int resolveBleedAction(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         if (action.optionalBoolean(Attributes.SPYING_MISSION_DIVERTED, false)) {
             return 0;
         }

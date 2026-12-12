@@ -56,7 +56,9 @@ class ActionDefinitionTest {
         assertThat(govern.locksActingMinion()).isFalse();
         assertThat(govern.isDirected(null, null)).isTrue();
         assertThat(govern.hasResolver()).isTrue();
-        govern.resolve(null, null);
+        Game mockGame = org.mockito.Mockito.mock(Game.class);
+        ActionView mockAction = org.mockito.Mockito.mock(ActionView.class);
+        govern.resolve(mockGame, mockAction);
         assertThat(consumerResolved.get()).isTrue();
 
         ActionDefinition huntDef = ActionDefinition.builder("hunt").hunt().build();
@@ -71,7 +73,7 @@ class ActionDefinitionTest {
                 .build();
         assertThat(rescueDef.actionKind()).isEqualTo(ActionKind.RESCUE);
         assertThat(rescueDef.hasResolver()).isTrue();
-        rescueDef.resolve(null, null);
+        rescueDef.resolve(mockGame, mockAction);
         assertThat(biResolved.get()).isTrue();
 
         ActionDefinition diablerieDef = ActionDefinition.builder("diablerie")
@@ -218,5 +220,79 @@ class ActionDefinitionTest {
         assertThat(defaultFindFallback.findById(null)).isEmpty();
         assertThat(defaultFindFallback.findById("known")).contains(d1);
         assertThat(defaultFindFallback.findById("other")).isEmpty();
+    }
+
+    @Test
+    void shouldFailFastWhenResolvingWithNullGameOrAction() {
+        ActionDefinition def = ActionDefinition.builder("test_resolve")
+                .bleed()
+                .resolveAction((g, a) -> {
+                })
+                .onBlocked((g, a, b) -> {
+                })
+                .build();
+        GameActionDefinition gameActionDef = GameActionDefinitionBuilder.create("test_ga")
+                .use()
+                .build();
+        Game emptyGame = org.mockito.Mockito.mock(Game.class);
+
+        assertThatThrownBy(() -> def.resolve(null, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("game is null");
+        assertThatThrownBy(() -> def.resolve(emptyGame, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("action is null");
+        assertThatThrownBy(() -> def.onBlocked(null, null, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("game is null");
+        assertThatThrownBy(() -> def.onBlocked(emptyGame, null, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("action is null");
+        assertThatThrownBy(() -> gameActionDef.evaluate(null, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("game is null");
+        assertThatThrownBy(() -> gameActionDef.evaluate(emptyGame, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("actionView is null");
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .resolveBleedAction(null, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("game is null");
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .resolveBleedAction(emptyGame, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("action is null");
+
+        net.vekn.vtes.views.CombatView mockCombat = org.mockito.Mockito.mock(net.vekn.vtes.views.CombatView.class);
+        net.vekn.vtes.views.View mockView = org.mockito.Mockito.mock(net.vekn.vtes.views.View.class);
+        ActionView mockAction = org.mockito.Mockito.mock(ActionView.class);
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .performCombatDiablerie(null, mockCombat, mockView, mockView))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("game is null");
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .performCombatDiablerie(emptyGame, null, mockView, mockView))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("combat is null");
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .performCombatDiablerie(emptyGame, mockCombat, null, mockView))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("diablerist is null");
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .performCombatDiablerie(emptyGame, mockCombat, mockView, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("victim is null");
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .openRedListTrophySearchIfApplicable(emptyGame, null, mockView))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("killer is null");
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .handleBlockedSelfRescue(emptyGame, mockAction, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("blocker is null");
+        assertThatThrownBy(() -> net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                .recordDiablerieTargetThisTurn(null, UUID.randomUUID()))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("actor is null");
     }
 }

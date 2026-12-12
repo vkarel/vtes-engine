@@ -844,6 +844,16 @@ class ArchetypeMastersTest {
         f.game().view().set(Attributes.ACTIVE_PLAYER, f.alice().id());
 
         // Create a referendum called by Alice's vampire that PASSES -> Guru triggers (+1 blood)
+        UUID bhTargetId = UUID.randomUUID();
+        f.game().registerEntity(Entity.builder()
+                .id(bhTargetId)
+                .type(net.vekn.vtes.enums.EntityType.MINION)
+                .attribute(Attributes.OWNER, f.bob().id())
+                .attribute(Attributes.CONTROLLER, f.bob().id())
+                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 2)
+                .build());
         ActionView action1 = ActionView.builder(f.game())
                 .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(f.aliceVamp().id())
@@ -854,6 +864,7 @@ class ArchetypeMastersTest {
                 .actionId(action1.id())
                 .callingPlayerId(f.alice().id())
                 .callingMinionId(f.aliceVamp().id())
+                .argument(Attributes.TARGET_MINION, bhTargetId.toString())
                 .build();
         refPass.set(Attributes.CAST_VOTES,
                 "MINION:" + f.aliceVamp().id() + ":" + f.alice().id() + ":FOR:2");

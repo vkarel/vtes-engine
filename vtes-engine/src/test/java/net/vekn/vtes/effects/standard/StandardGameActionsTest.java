@@ -2856,4 +2856,38 @@ class StandardGameActionsTest {
                 assertThat(alice.crypt()).isEmpty();
                 assertThat(def.isUsable(game, alice)).isFalse();
         }
+
+        @Test
+        void shouldFailFastWhenResolveParentActionHasInvalidState() {
+                Game game = new Game.Builder()
+                                .environment(environment)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .entity(playerEntity)
+                                .build();
+
+                GameActionView followUpMissingAction = GameActionView.builder(game)
+                                .gameActionId(StandardGameActions.DAWN_OPERATION_DECISION)
+                                .ownerId(playerEntity.id())
+                                .controllerId(playerEntity.id())
+                                .build();
+
+                assertThatThrownBy(() -> ActionModifierReactionHelpers.resolveParentAction(null, followUpMissingAction))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("game is null");
+                assertThatThrownBy(() -> ActionModifierReactionHelpers.resolveParentAction(game, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("followUp is null");
+                assertThatThrownBy(() -> ActionModifierReactionHelpers.resolveParentAction(game, followUpMissingAction))
+                                .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class);
+
+                GameActionView followUpDanglingAction = GameActionView.builder(game)
+                                .gameActionId(StandardGameActions.DAWN_OPERATION_DECISION)
+                                .ownerId(playerEntity.id())
+                                .controllerId(playerEntity.id())
+                                .build();
+                followUpDanglingAction.set(Attributes.ACTION, UUID.randomUUID());
+                assertThatThrownBy(() -> ActionModifierReactionHelpers.resolveParentAction(game, followUpDanglingAction))
+                                .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class);
+        }
 }

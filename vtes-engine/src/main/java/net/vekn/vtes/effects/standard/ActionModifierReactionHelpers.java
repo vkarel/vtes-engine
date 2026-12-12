@@ -10,6 +10,7 @@ import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -63,28 +64,24 @@ public final class ActionModifierReactionHelpers {
     private ActionModifierReactionHelpers() {
     }
 
-    static Optional<ActionView> resolveParentAction(Game game, GameActionView followUp) {
-        return followUp.optionalId(Attributes.ACTION)
-                .flatMap(parentId -> game.views()
-                        .filter(v -> parentId.equals(v.id()))
-                        .filter(ActionView.class::isInstance)
-                        .map(ActionView.class::cast)
-                        .findFirst());
+    static ActionView resolveParentAction(Game game, GameActionView followUp) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(followUp, "followUp is null");
+        UUID parentId = followUp.mandatoryId(Attributes.ACTION);
+        return game.getView(parentId, ActionView.class);
     }
 
     static UUID parentActionTargetPlayerId(GameActionView followUp) {
         return resolveParentAction(followUp.game(), followUp)
-                .flatMap(ActionView::targetPlayer)
+                .targetPlayer()
                 .map(View::id)
                 .orElse(null);
     }
 
     static void finishParentFollowUp(Game game, GameActionView followUp) {
-        followUp.optionalId(Attributes.ACTION).ifPresent(parentId -> {
-            resolveParentAction(game, followUp)
-                    .ifPresent(parent -> parent.set(Attributes.FOLLOWUP_DONE, true));
-            game.queue().push(Events.resolveAction(parentId));
-        });
+        ActionView parent = resolveParentAction(game, followUp);
+        parent.set(Attributes.FOLLOWUP_DONE, true);
+        game.queue().push(Events.resolveAction(parent.id()));
     }
 
     /**
@@ -104,14 +101,11 @@ public final class ActionModifierReactionHelpers {
                 .argument(OptionChoiceArgument
                         .builder(Attributes.BLOCK_COST_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .options(actionView -> {
-                            ActionView parent = resolveParentAction(actionView.game(), actionView).orElse(null);
-                            View blocker = actionView.optionalId(Attributes.TARGET_MINION)
-                                    .flatMap(id -> actionView.game().views().filter(v -> id.equals(v.id())).findFirst())
-                                    .orElse(null);
+                            ActionView parent = resolveParentAction(actionView.game(), actionView);
+                            View blocker = actionView.game().getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                             String costSpec = actionView.optionalString(Attributes.BLOCK_ATTEMPT_COSTS).orElse("");
                             List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
-                            if (parent != null && blocker != null
-                                    && parent.canMinionPayBlockAttemptCost(blocker, costSpec)) {
+                            if (parent.canMinionPayBlockAttemptCost(blocker, costSpec)) {
                                 items.add(new ArgumentPromptSpec.OptionItem("PAY", "Pay block attempt cost"));
                             }
                             items.add(new ArgumentPromptSpec.OptionItem("WITHDRAW", "Withdraw block attempt"));
@@ -120,15 +114,10 @@ public final class ActionModifierReactionHelpers {
                         .build())
                 .evaluate((game, actionView) -> {
                     String choice = actionView.mandatoryString(Attributes.BLOCK_COST_CHOICE);
-                    ActionView parent = resolveParentAction(game, actionView).orElse(null);
-                    View blocker = actionView.optionalId(Attributes.TARGET_MINION)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
-                            .orElse(null);
+                    ActionView parent = resolveParentAction(game, actionView);
+                    View blocker = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                     String costSpec = actionView.optionalString(Attributes.BLOCK_ATTEMPT_COSTS).orElse("");
-                    if (parent == null) {
-                        return;
-                    }
-                    if ("PAY".equalsIgnoreCase(choice) && blocker != null
+                    if ("PAY".equalsIgnoreCase(choice)
                             && parent.canMinionPayBlockAttemptCost(blocker, costSpec)) {
                         parent.payBlockAttemptCost(blocker, costSpec);
                     } else {
@@ -153,7 +142,9 @@ public final class ActionModifierReactionHelpers {
      *                 {@code BLOOD_NO_OBL:1})
      */
     public static void applyBlockAttemptCost(Game game, ActionView action, String costSpec) {
-        if (game == null || action == null || costSpec == null || costSpec.isBlank()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (costSpec == null || costSpec.isBlank()) {
             return;
         }
         action.addBlockAttemptCost(costSpec);
@@ -196,8 +187,7 @@ public final class ActionModifierReactionHelpers {
                 .evaluate((game, actionView) -> {
                     String choice = actionView.mandatoryString(Attributes.DAWN_OPERATION_CHOICE);
                     if ("CANCEL_BLOCK".equalsIgnoreCase(choice)) {
-                        resolveParentAction(game, actionView)
-                                .ifPresent(ActionView::withdrawBlockForUnpaidCost);
+                        resolveParentAction(game, actionView).withdrawBlockForUnpaidCost();
                     }
                 })
                 .build();
@@ -259,9 +249,8 @@ public final class ActionModifierReactionHelpers {
      *                    superior {@code [FOR]}
      */
     public static void applyDawnOperation(Game game, ActionView action, boolean allowCancel) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         action.set(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, true);
         if (allowCancel && action.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT) {
             action.blockingMinion()
@@ -299,22 +288,18 @@ public final class ActionModifierReactionHelpers {
                         .build())
                 .evaluate((game, actionView) -> {
                     String choice = actionView.mandatoryString(Attributes.FEVER_PITCH_CHOICE);
-                    ActionView parent = resolveParentAction(game, actionView).orElse(null);
-                    if ("YES".equalsIgnoreCase(choice) && parent != null) {
-                        View card = actionView.optionalId(Attributes.SOURCE_CARD)
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
-                                .orElse(null);
-                        View actor = parent.actingMinion().orElse(null);
-                        if (card != null && actor != null && actor.isInPlay() && !actor.isContested()) {
+                    ActionView parent = resolveParentAction(game, actionView);
+                    if ("YES".equalsIgnoreCase(choice)) {
+                        View card = game.getView(actionView.mandatoryId(Attributes.SOURCE_CARD));
+                        View actor = game.getView(parent.actingMinionId());
+                        if (actor.isInPlay() && !actor.isContested()) {
                             card.moveTo(Region.IN_PLAY);
                             actor.attachView(card);
-                            parent.actingPlayer().ifPresent(PlayerView::reconcile);
+                            game.view().player(parent.actingPlayerId()).reconcile();
                         }
                     }
-                    if (parent != null) {
-                        parent.set(Attributes.FOLLOWUP_DONE, true);
-                        game.queue().push(Events.resolveAction(parent.id()));
-                    }
+                    parent.set(Attributes.FOLLOWUP_DONE, true);
+                    game.queue().push(Events.resolveAction(parent.id()));
                 })
                 .build();
     }
@@ -330,7 +315,9 @@ public final class ActionModifierReactionHelpers {
      * @return {@code true} if {@link #FEVER_PITCH_ATTACH_DECISION} was opened
      */
     public static boolean maybePromptFeverPitchAttach(Game game, ActionView action, List<ActionEffectView> effects) {
-        if (game == null || action == null || effects == null
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (effects == null
                 || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)
                 || action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) < 1) {
             return false;
@@ -377,9 +364,9 @@ public final class ActionModifierReactionHelpers {
      * @param effect the attached {@code Spying Mission} effect view
      */
     public static void applySpyingMissionDivert(Game game, ActionView action, ActionEffectView effect) {
-        if (game == null || action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         action.set(Attributes.SPYING_MISSION_DIVERTED, true);
         UUID targetPlayerId = action.targetPlayerId().orElse(null);
         View actor = action.actingMinion().orElse(null);
@@ -403,9 +390,9 @@ public final class ActionModifierReactionHelpers {
      * @param effect the attached {@code Loup} effect view
      */
     public static void applyLoup(Game game, ActionView action, ActionEffectView effect) {
-        if (game == null || action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         game.view().set(Attributes.LOUP_PLAYED_THIS_TURN, true);
         PlayerView controller = action.actingPlayer().orElse(null);
         View card = effect.optionalId(Attributes.SOURCE_CARD)
@@ -444,9 +431,8 @@ public final class ActionModifierReactionHelpers {
      * @param action the successful action view
      */
     public static void burnLoupOnSuccessfulToreadorAction(Game game, ActionView action) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         boolean isToreador = action.actingMinion()
                 .map(actor -> CardRequirements.hasClan("Toreador").test(game, actor))
                 .orElse(false);
@@ -465,9 +451,9 @@ public final class ActionModifierReactionHelpers {
      * @param effect the attached {@code Shadow Cast} effect view
      */
     public static void attachShadowCast(Game game, ActionView action, ActionEffectView effect) {
-        if (game == null || action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         View actor = action.actingMinion().orElse(null);
         View card = effect.optionalId(Attributes.SOURCE_CARD)
                 .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
@@ -490,9 +476,9 @@ public final class ActionModifierReactionHelpers {
      * @param effect the attached {@code Shadow Cloak} effect view
      */
     public static void attachShadowCloak(Game game, ActionView action, ActionEffectView effect) {
-        if (game == null || action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         View actor = action.actingMinion().orElse(null);
         View card = effect.optionalId(Attributes.SOURCE_CARD)
                 .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
@@ -539,9 +525,9 @@ public final class ActionModifierReactionHelpers {
      *                    {@code false} for superior
      */
     public static void applyHedonism(Game game, ActionView action, ActionEffectView effect, boolean queueCombat) {
-        if (game == null || action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         View hedonismVamp = effect.subject().orElse(null);
         View blocker = action.blockingMinion().orElse(null);
         if (hedonismVamp != null) {
@@ -598,9 +584,8 @@ public final class ActionModifierReactionHelpers {
      * @param effect the attached {@code Go-getter} effect view
      */
     public static void applyGoGetterContinue(Game game, ActionView action, ActionEffectView effect) {
-        if (game == null || action == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
         action.actingMinion().ifPresent(actor -> payBlood(actor, 1));
         action.continueAfterBlock();
     }
@@ -659,7 +644,9 @@ public final class ActionModifierReactionHelpers {
      * @param effects the attached action effects
      */
     public static void applyPreResolutionEffects(Game game, ActionView action, List<ActionEffectView> effects) {
-        if (game == null || action == null || effects == null) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (effects == null) {
             return;
         }
         boolean lockFailedBlockers = effects.stream().anyMatch(e -> "100687"
@@ -813,9 +800,9 @@ public final class ActionModifierReactionHelpers {
      * @param effect the attached {@code Melange} effect view
      */
     public static void attachMelangeOnBlock(Game game, ActionView action, ActionEffectView effect) {
-        if (game == null || action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         UUID subjectId = effect.subjectId().orElse(null);
         if (subjectId == null || !Optional.of(subjectId).equals(action.blockingMinionId())) {
             return;
@@ -850,9 +837,9 @@ public final class ActionModifierReactionHelpers {
      */
     public static void applyDoggedPursuitResolution(
             Game game, ActionView action, ActionEffectView effect, boolean superior) {
-        if (game == null || action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         View subject = effect.subject().orElse(null);
         if (subject == null) {
             return;
