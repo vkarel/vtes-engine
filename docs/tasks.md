@@ -4,11 +4,11 @@
 - [x] Propagate chosen discipline code(s) onto `ClientAction` and `ClientActionEffect` (in addition to `effectLevel`) so dual-discipline cards display exact `[disc] inf/sup` throughout the ongoing action, not only during `CANCEL_WINDOW`
 - [x] Table & overlay visual polish (acting minion / target / blocker highlights, clearer cancel-window priority indicator, responsive combat/action overlay layout on smaller viewports)
 - [x] Code-split PixiJS and vendor chunks in `vtes-web-client/vite.config.ts` to eliminate the `> 500 kB` Vite bundle warning and improve initial load time
-- [ ] Game Phase ending buttons could use different colors so player has a easy way to distinguish end each phase.
-- [ ] During minion phase the main list of possible actions should inform player which minions can perform actions. When player selects minion he gets the standard list as if he clicked the minion card representation.
-- [ ] During influence phase the main list of possible actions should contain all uncontrolled cards for which there is influence phase game action. When player clicks on the card in question, he gets the standard list of actions as if he clicked on the card representation in the area.
-- [ ] In UI the button label for voting aginst referendum should say "Vote against"
-- [ ] When local menu is opened for entity the "Target" option should be more descriptive (based on the game action, "Discard", "Enter combat", "Gain 1 blood", etc.) based on the current game action.
+- [x] Game Phase ending buttons could use different colors so player has a easy way to distinguish end each phase.
+- [x] During minion phase the main list of possible actions should inform player which minions can perform actions. When player selects minion he gets the standard list as if he clicked the minion card representation.
+- [x] During influence phase the main list of possible actions should contain all uncontrolled cards for which there is influence phase game action. When player clicks on the card in question, he gets the standard list of actions as if he clicked on the card representation in the area.
+- [x] In UI the button label for voting aginst referendum should say "Vote against"
+- [x] When local menu is opened for entity the "Target" option should be more descriptive (based on the game action, "Discard", "Enter combat", "Gain 1 blood", etc.) based on the current game action.
 
 
 ## Game Engine

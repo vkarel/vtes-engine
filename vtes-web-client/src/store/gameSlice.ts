@@ -42,6 +42,7 @@ export interface GameUiState {
   prompts: ClientPrompts | null;
   actionLog: ClientActionLogEntry[];
   selectedEntityId: string | null;
+  entityMenuRequest: { entityId: string; requestId: number } | null;
   activePromptKey: string | null;
   promptSelectedEntityIds: string[];
   lastError: ErrorFrame | null;
@@ -70,6 +71,7 @@ const initialState: GameUiState = {
   prompts: null,
   actionLog: [],
   selectedEntityId: null,
+  entityMenuRequest: null,
   activePromptKey: null,
   promptSelectedEntityIds: [],
   lastError: null,
@@ -289,6 +291,15 @@ const gameSlice = createSlice({
     selectEntity: (state, action: PayloadAction<string | null>) => {
       state.selectedEntityId = action.payload;
     },
+    requestEntityMenu: (state, action: PayloadAction<string>) => {
+      state.entityMenuRequest = {
+        entityId: action.payload,
+        requestId: (state.entityMenuRequest?.requestId ?? 0) + 1,
+      };
+    },
+    clearEntityMenuRequest: (state) => {
+      state.entityMenuRequest = null;
+    },
     togglePromptEntityTarget: (
       state,
       action: PayloadAction<{ entityId: string; maxSelections: number }>,
@@ -320,6 +331,8 @@ export const {
   wsErrorReceived,
   applyGameState,
   selectEntity,
+  requestEntityMenu,
+  clearEntityMenuRequest,
   togglePromptEntityTarget,
   setPromptSelectedEntityIds,
   clearPromptSelectedEntityIds,

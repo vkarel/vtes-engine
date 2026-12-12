@@ -620,6 +620,18 @@ public class GameActionView extends View {
             if (argumentPromptSpec().isEmpty()) {
                 deriveFallbackEntityChoiceSpec(arg).ifPresent(this::setArgumentPrompt);
             }
+            String overrideLabel = arg.targetActionLabel();
+            net.vekn.vtes.client.ClientLocalizedText overrideI18n = arg.targetActionLabelI18n();
+            if (overrideLabel != null || overrideI18n != null) {
+                argumentPromptSpec()
+                        .filter(net.vekn.vtes.client.ArgumentPromptSpec.EntityChoiceSpec.class::isInstance)
+                        .map(net.vekn.vtes.client.ArgumentPromptSpec.EntityChoiceSpec.class::cast)
+                        .filter(spec -> spec.targetActionLabel() == null && spec.targetActionLabelI18n() == null)
+                        .ifPresent(spec -> {
+                            UUID promptedPlayer = optionalId(Attributes.ARGUMENT_PROMPT_PLAYER).orElse(null);
+                            setArgumentPrompt(spec.withTargetActionLabel(overrideLabel, overrideI18n), promptedPlayer);
+                        });
+            }
         });
     }
 

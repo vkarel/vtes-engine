@@ -19,7 +19,7 @@ import {
   resolveLocalizedCardText,
   selectCardById,
 } from '../store/cardsSlice';
-import { clearError, selectEntity } from '../store/gameSlice';
+import { clearError, requestEntityMenu, selectEntity } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type {
   ClientAction,
@@ -36,6 +36,10 @@ import {
   collectActionWindowMinionActions,
   collectEntityInspectorActions,
   formatPlayModeBadge,
+  getActionableInfluencePhaseEntities,
+  getActionableMinionPhaseEntities,
+  getEndPhaseButtonClass,
+  isUncontrolledTransferPrompt,
 } from './cardInteractionUtils';
 import {
   buildChooseStrikeCommand,
@@ -372,6 +376,26 @@ export function ActionPanel() {
           currentAction?.blockingMinionId ?? currentAction?.actingMinionId ?? null,
         )
       : [];
+  const hasBlockingMinionPrompt = Boolean(
+    prompts?.argumentPrompt ||
+      prompts?.actionPrompt ||
+      prompts?.combatPrompt ||
+      prompts?.referendumPrompt ||
+      prompts?.payCost,
+  );
+  const actionableMinionPhaseEntities = !hasBlockingMinionPrompt
+    ? getActionableMinionPhaseEntities(entitiesById, viewer, phase)
+    : [];
+  const hasBlockingInfluencePrompt = Boolean(
+    prompts?.actionPrompt ||
+      prompts?.combatPrompt ||
+      prompts?.referendumPrompt ||
+      prompts?.payCost ||
+      (prompts?.argumentPrompt && !isUncontrolledTransferPrompt(prompts.argumentPrompt)),
+  );
+  const actionableInfluencePhaseEntities = !hasBlockingInfluencePrompt
+    ? getActionableInfluencePhaseEntities(entitiesById, viewer, phase)
+    : [];
 
   const actingPlayerName = currentAction
     ? resolvePlayerName(currentAction.actingPlayerId, playersById)
@@ -574,11 +598,93 @@ export function ActionPanel() {
               <button
                 key={`${choice.actionId}-${choice.providerId ?? ''}-${idx}`}
                 type="button"
+                className={
+                  choice.actionId === 'standard_end_phase'
+                    ? getEndPhaseButtonClass(phase)
+                    : undefined
+                }
                 onClick={() => dispatchChooseAction(choice)}
               >
                 {formatActionChoiceLabel(choice, phase, entitiesById, cardsById, t)}
               </button>
             ))}
+          </div>
+        )}
+
+        {actionableMinionPhaseEntities.length > 0 && (
+          <div className="actionable-entities-group">
+            <div className="actionable-entities-label">
+              {t('actionPanel.minionPhaseEntitiesTitle')}
+            </div>
+            <div className="button-list">
+              {actionableMinionPhaseEntities.map(({ entity }) => {
+                const entityCard = entity.cardId ? cardsById[entity.cardId] : undefined;
+                const displayName =
+                  resolveLocalizedCardName(entityCard, activeI18n.language) ??
+                  entityCard?.name ??
+                  entity.cardId ??
+                  entity.type;
+                const blood = readEntityAttr(entity, 'blood');
+                const life = readEntityAttr(entity, 'life');
+                const counterLabel = blood ?? life;
+                return (
+                  <button
+                    key={`minion-actionable-${entity.id}`}
+                    type="button"
+                    className={`actionable-entity-btn${
+                      selectedEntityId === entity.id ? ' is-selected' : ''
+                    }`}
+                    onClick={() => dispatch(requestEntityMenu(entity.id))}
+                  >
+                    <span>{displayName}</span>
+                    {counterLabel !== null && (
+                      <span className="actionable-entity-meta">({counterLabel})</span>
+                    )}
+                    {entity.region === 'TORPOR' && (
+                      <span className="actionable-entity-meta">
+                        [{translateRegion(t, 'TORPOR')}]
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {actionableInfluencePhaseEntities.length > 0 && (
+          <div className="actionable-entities-group">
+            <div className="actionable-entities-label">
+              {t('actionPanel.influencePhaseEntitiesTitle')}
+            </div>
+            <div className="button-list">
+              {actionableInfluencePhaseEntities.map(({ entity }) => {
+                const entityCard = entity.cardId ? cardsById[entity.cardId] : undefined;
+                const displayName =
+                  resolveLocalizedCardName(entityCard, activeI18n.language) ??
+                  entityCard?.name ??
+                  (entity.cardId
+                    ? t('actionPanel.cardIdFallback', { cardId: entity.cardId })
+                    : t('actionPanel.uncontrolledCryptCard'));
+                const blood = readEntityAttr(entity, 'blood') ?? '0';
+                const cap = readEntityAttr(entity, 'capacity') ?? (entityCard?.capacity != null ? String(entityCard.capacity) : null);
+                return (
+                  <button
+                    key={`influence-actionable-${entity.id}`}
+                    type="button"
+                    className={`actionable-entity-btn${
+                      selectedEntityId === entity.id ? ' is-selected' : ''
+                    }`}
+                    onClick={() => dispatch(requestEntityMenu(entity.id))}
+                  >
+                    <span>{displayName}</span>
+                    <span className="actionable-entity-meta">
+                      ({cap !== null ? `${blood}/${cap}` : blood})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 

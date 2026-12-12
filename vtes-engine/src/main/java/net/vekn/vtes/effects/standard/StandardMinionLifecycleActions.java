@@ -340,7 +340,9 @@ public final class StandardMinionLifecycleActions {
                                 && game.view().currentGameAction().isEmpty()
                                 && subject instanceof PlayerView player
                                 && !player.hand().isEmpty()))
-                .argument(handCardArgument(Attributes.TARGET_CARD))
+                .argument(handCardArgument(Attributes.TARGET_CARD)
+                        .withTargetActionLabel(
+                                net.vekn.vtes.client.ClientLocalizedText.of("targetAction.discard", "Discard")))
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
                     if (player.discardActions() > 0) {

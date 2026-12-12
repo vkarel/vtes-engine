@@ -1,5 +1,6 @@
 package net.vekn.vtes.effects.arguments;
 
+import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 
 import java.util.Objects;
@@ -30,6 +31,27 @@ public interface GameActionArgument {
      */
     default String description() {
         return defaultDescriptionForName(name());
+    }
+
+    /**
+     * Optional descriptive action verb/label shown in entity local target menus when selecting a
+     * target for this argument (e.g., {@code "Discard"}, {@code "Enter combat"},
+     * {@code "Gain 1 blood"}).
+     *
+     * @return optional target action label, or {@code null} to use client derivation
+     */
+    default String targetActionLabel() {
+        ClientLocalizedText localized = targetActionLabelI18n();
+        return localized != null ? localized.fallback() : null;
+    }
+
+    /**
+     * Optional structured localization descriptor for {@link #targetActionLabel()}.
+     *
+     * @return optional localized target action label, or {@code null}
+     */
+    default ClientLocalizedText targetActionLabelI18n() {
+        return null;
     }
 
     /**
@@ -73,6 +95,16 @@ public interface GameActionArgument {
             @Override
             public String description() {
                 return self.description();
+            }
+
+            @Override
+            public String targetActionLabel() {
+                return self.targetActionLabel();
+            }
+
+            @Override
+            public ClientLocalizedText targetActionLabelI18n() {
+                return self.targetActionLabelI18n();
             }
 
             @Override
@@ -135,6 +167,107 @@ public interface GameActionArgument {
             @Override
             public String description() {
                 return description;
+            }
+
+            @Override
+            public String targetActionLabel() {
+                return self.targetActionLabel();
+            }
+
+            @Override
+            public ClientLocalizedText targetActionLabelI18n() {
+                return self.targetActionLabelI18n();
+            }
+
+            @Override
+            public GameActionArgument unwrap() {
+                return self.unwrap();
+            }
+
+            @Override
+            public boolean isApplicable(GameActionView actionView) {
+                return self.isApplicable(actionView);
+            }
+
+            @Override
+            public void evaluate(GameActionView actionView) {
+                self.evaluate(actionView);
+            }
+
+            @Override
+            public boolean validate(GameActionView actionView, ArgumentValue value) {
+                return self.validate(actionView, value);
+            }
+
+            @Override
+            public boolean validate(GameActionView actionView, String value) {
+                return self.validate(actionView, value);
+            }
+
+            @Override
+            public boolean isValid(GameActionView actionView, String value) {
+                return self.isValid(actionView, value);
+            }
+
+            @Override
+            public boolean validate(String value) {
+                return self.validate(value);
+            }
+
+            @Override
+            public boolean isValid(String value) {
+                return self.isValid(value);
+            }
+        };
+    }
+
+    /**
+     * Returns a copy of this argument with an explicit plain-text target action verb/label shown
+     * in local entity targeting menus (e.g., {@code "Discard"}, {@code "Gain 1 blood"}).
+     *
+     * @param targetActionLabel concise target action label, must not be null
+     * @return delegating {@link GameActionArgument} with {@code targetActionLabel}
+     */
+    default GameActionArgument withTargetActionLabel(String targetActionLabel) {
+        Objects.requireNonNull(targetActionLabel, "targetActionLabel is null");
+        return withTargetActionLabel(targetActionLabel, null);
+    }
+
+    /**
+     * Returns a copy of this argument with a structured localized target action verb/label shown
+     * in local entity targeting menus.
+     *
+     * @param targetActionLabelI18n structured localized target action label, must not be null
+     * @return delegating {@link GameActionArgument} with {@code targetActionLabelI18n}
+     */
+    default GameActionArgument withTargetActionLabel(ClientLocalizedText targetActionLabelI18n) {
+        Objects.requireNonNull(targetActionLabelI18n, "targetActionLabelI18n is null");
+        return withTargetActionLabel(targetActionLabelI18n.fallback(), targetActionLabelI18n);
+    }
+
+    private GameActionArgument withTargetActionLabel(
+            String targetActionLabel,
+            ClientLocalizedText targetActionLabelI18n) {
+        GameActionArgument self = this;
+        return new GameActionArgument() {
+            @Override
+            public String name() {
+                return self.name();
+            }
+
+            @Override
+            public String description() {
+                return self.description();
+            }
+
+            @Override
+            public String targetActionLabel() {
+                return targetActionLabel;
+            }
+
+            @Override
+            public ClientLocalizedText targetActionLabelI18n() {
+                return targetActionLabelI18n;
             }
 
             @Override

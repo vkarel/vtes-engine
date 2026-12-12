@@ -1,6 +1,21 @@
 :root {
   color-scheme: dark;
   --ui-text-scale: 1;
+  --phase-unlock: #2b8ca3;
+  --phase-unlock-hover: #35a3bd;
+  --phase-unlock-text: #f0fbff;
+  --phase-master: #7c4dff;
+  --phase-master-hover: #9068ff;
+  --phase-master-text: #f7f4ff;
+  --phase-minion: #d97724;
+  --phase-minion-hover: #ec8a36;
+  --phase-minion-text: #1c1005;
+  --phase-influence: #2b9464;
+  --phase-influence-hover: #36ab76;
+  --phase-influence-text: #f0fff7;
+  --phase-discard: #bf3447;
+  --phase-discard-hover: #d44256;
+  --phase-discard-text: #fff2f4;
   font-size: calc(16px * var(--ui-text-scale, 1));
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: #110e16;
@@ -93,6 +108,139 @@ button:disabled {
 .danger-btn {
   background: #b83244;
   color: #ffffff;
+}
+
+.end-phase-btn {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  transition: background-color 120ms ease, filter 120ms ease;
+}
+
+.end-phase-btn.is-phase-unlock {
+  background: var(--phase-unlock);
+  color: var(--phase-unlock-text);
+}
+
+.end-phase-btn.is-phase-unlock:hover:not(:disabled) {
+  background: var(--phase-unlock-hover);
+}
+
+.end-phase-btn.is-phase-master {
+  background: var(--phase-master);
+  color: var(--phase-master-text);
+}
+
+.end-phase-btn.is-phase-master:hover:not(:disabled) {
+  background: var(--phase-master-hover);
+}
+
+.end-phase-btn.is-phase-minion {
+  background: var(--phase-minion);
+  color: var(--phase-minion-text);
+}
+
+.end-phase-btn.is-phase-minion:hover:not(:disabled) {
+  background: var(--phase-minion-hover);
+}
+
+.end-phase-btn.is-phase-influence {
+  background: var(--phase-influence);
+  color: var(--phase-influence-text);
+}
+
+.end-phase-btn.is-phase-influence:hover:not(:disabled) {
+  background: var(--phase-influence-hover);
+}
+
+.end-phase-btn.is-phase-discard {
+  background: var(--phase-discard);
+  color: var(--phase-discard-text);
+  border-color: rgba(255, 180, 190, 0.45);
+}
+
+.end-phase-btn.is-phase-discard:hover:not(:disabled) {
+  background: var(--phase-discard-hover);
+}
+
+.phase-indicator {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #493b61;
+  background: #221b2e;
+  color: #e8e1f0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.phase-indicator.is-phase-unlock {
+  border-color: var(--phase-unlock);
+  background: rgba(43, 140, 163, 0.22);
+  color: #b7eefb;
+}
+
+.phase-indicator.is-phase-master {
+  border-color: var(--phase-master);
+  background: rgba(124, 77, 255, 0.22);
+  color: #ddd2ff;
+}
+
+.phase-indicator.is-phase-minion {
+  border-color: var(--phase-minion);
+  background: rgba(217, 119, 36, 0.24);
+  color: #ffd9b3;
+}
+
+.phase-indicator.is-phase-influence {
+  border-color: var(--phase-influence);
+  background: rgba(43, 148, 100, 0.22);
+  color: #bff5d9;
+}
+
+.phase-indicator.is-phase-discard {
+  border-color: var(--phase-discard);
+  background: rgba(191, 52, 71, 0.24);
+  color: #ffc7cf;
+}
+
+.actionable-entities-group {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.actionable-entities-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #b8aacb;
+}
+
+.actionable-entity-btn {
+  background: #271f36;
+  color: #f1eaf9;
+  border: 1px solid #594676;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.actionable-entity-btn:hover:not(:disabled) {
+  background: #342947;
+  border-color: #d4a84f;
+}
+
+.actionable-entity-btn.is-selected {
+  border-color: #d4a84f;
+  box-shadow: 0 0 0 1px rgba(212, 168, 79, 0.5);
+}
+
+.actionable-entity-meta {
+  font-size: 0.78em;
+  color: #c7b8dc;
+  font-weight: 500;
 }
 
 .checkbox-label {

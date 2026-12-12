@@ -227,6 +227,7 @@ public final class MinionActionResolvers {
     public static EntityChoiceArgument stealLocationTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .description("Choose an in-play location to steal")
+                .targetActionLabel(net.vekn.vtes.client.ClientLocalizedText.of("targetAction.steal", "Steal"))
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
                 .candidates(actionView -> {
@@ -250,6 +251,7 @@ public final class MinionActionResolvers {
     public static EntityChoiceArgument stealAllyTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .description("Choose a ready ally to steal")
+                .targetActionLabel(net.vekn.vtes.client.ClientLocalizedText.of("targetAction.steal", "Steal"))
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> {
@@ -274,6 +276,7 @@ public final class MinionActionResolvers {
     public static EntityChoiceArgument stealRetainerTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .description("Choose an in-play retainer to steal")
+                .targetActionLabel(net.vekn.vtes.client.ClientLocalizedText.of("targetAction.steal", "Steal"))
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
                 .candidates(actionView -> {

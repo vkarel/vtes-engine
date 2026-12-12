@@ -560,4 +560,41 @@ class TypedGameActionArgumentsTest {
                 Attributes.ANARCH_FREE_PRESS_CHOICE,
                 new ArgumentValue.OptionsValue(List.of("NO")))).isTrue();
     }
+
+    @Test
+    void entityChoiceSpecCarriesTargetActionLabelOverridesFromArgumentDefinitions() {
+        CardTestHarness t = CardTestHarness.threePlayer();
+        t.game().view().set(Attributes.PHASE, Phase.DISCARD);
+        t.game().view().set(Attributes.GAME_WINDOW, net.vekn.vtes.enums.GameWindow.DISCARD_PHASE);
+        t.alice().set(Attributes.DISCARD_ACTIONS, 1);
+        CardView handCard = t.spawnHandCard(t.alice(), "101217");
+
+        t.chooseAction(t.alice(), StandardGameActions.DISCARD_CARD, t.alice());
+        ClientArgumentPrompt discardPrompt = ClientStateSerializer.builder().build()
+                .project(t.game(), t.alice(), ClientSerializationMode.ALL)
+                .prompts()
+                .argumentPrompt();
+
+        assertThat(discardPrompt).isNotNull();
+        assertThat(discardPrompt.spec()).isInstanceOf(ArgumentPromptSpec.EntityChoiceSpec.class);
+        ArgumentPromptSpec.EntityChoiceSpec discardSpec =
+                (ArgumentPromptSpec.EntityChoiceSpec) discardPrompt.spec();
+        assertThat(discardSpec.candidateIds()).containsExactly(handCard.id());
+        assertThat(discardSpec.targetActionLabel()).isEqualTo("Discard");
+        assertThat(discardSpec.targetActionLabelI18n()).isEqualTo(
+                net.vekn.vtes.client.ClientLocalizedText.of("targetAction.discard", "Discard"));
+
+        // Direct EntityChoiceArgument builder targetActionLabel also serializes cleanly
+        EntityChoiceArgument customArg = EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .entityTypes(EntityType.CARD)
+                .candidates(ga -> List.of(handCard.id()))
+                .targetActionLabel("Gain 1 blood")
+                .build();
+        GameActionView customGa = t.game().view().currentGameAction().orElseThrow();
+        customArg.evaluate(customGa);
+        ArgumentPromptSpec.EntityChoiceSpec customSpec =
+                (ArgumentPromptSpec.EntityChoiceSpec) customGa.argumentPromptSpec().orElseThrow();
+        assertThat(customSpec.targetActionLabel()).isEqualTo("Gain 1 blood");
+        assertThat(customSpec.targetActionLabelI18n()).isNull();
+    }
 }

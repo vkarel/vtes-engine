@@ -250,7 +250,11 @@ export function ConnectionBar() {
             defaultValue: connectionStatus.toUpperCase(),
           })}
         </span>
-        <span className="meta">
+        <span
+          className={`phase-indicator${
+            game?.attributes.phase ? ` is-phase-${game.attributes.phase.toLowerCase()}` : ''
+          }`}
+        >
           {t('connectionBar.roundPhase', {
             round,
             phase: translatePhase(t, game?.attributes.phase),

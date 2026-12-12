@@ -14,8 +14,11 @@ import {
   findPairedActions,
   formatPairedActionOptionLabel,
   formatPlayModeBadge,
+  getActionableInfluencePhaseEntities,
+  getActionableMinionPhaseEntities,
   getDirectActivateActions,
   getDiscardPhaseHandActions,
+  getEndPhaseButtonClass,
   getHandCardContextActions,
   getPermanentInPlayActions,
   getUncontrolledEntityActions,
@@ -24,6 +27,7 @@ import {
   isPermanentInPlay,
   isUncontrolledTransferPrompt,
   partitionActionOverlayActions,
+  resolveTargetMenuVerb,
   shouldAutoSubmitDiscardCardTarget,
   shouldReopenUncontrolledMenu,
   splitUncontrolledEntityActions,
@@ -1404,5 +1408,232 @@ describe('cardInteractionUtils', () => {
       },
     );
     expect(dreamsMode.title).toBe('Play: Draw 2 cards');
+  });
+
+  it('assigns distinct semantic CSS classes to phase-ending buttons', () => {
+    expect(getEndPhaseButtonClass('UNLOCK')).toBe('end-phase-btn is-phase-unlock');
+    expect(getEndPhaseButtonClass('MASTER')).toBe('end-phase-btn is-phase-master');
+    expect(getEndPhaseButtonClass('MINION')).toBe('end-phase-btn is-phase-minion');
+    expect(getEndPhaseButtonClass('INFLUENCE')).toBe('end-phase-btn is-phase-influence');
+    expect(getEndPhaseButtonClass('DISCARD')).toBe('end-phase-btn is-phase-discard');
+    expect(getEndPhaseButtonClass(undefined)).toBe('end-phase-btn');
+  });
+
+  it('collects actionable minions in MINION phase and actionable uncontrolled cards in INFLUENCE phase', () => {
+    const readyActive: ClientEntity = {
+      id: 'v-ready-1',
+      type: 'CARD',
+      cardId: '200122',
+      region: 'READY',
+      controllerId: 'p1',
+      usableGameActions: [{ actionId: 'standard_bleed', subjectId: 'v-ready-1', providerId: null }],
+    };
+    const readyIdle: ClientEntity = {
+      id: 'v-ready-2',
+      type: 'CARD',
+      cardId: '200123',
+      region: 'READY',
+      controllerId: 'p1',
+      usableGameActions: [],
+    };
+    const torporActive: ClientEntity = {
+      id: 'v-torpor-1',
+      type: 'CARD',
+      cardId: '200124',
+      region: 'TORPOR',
+      controllerId: 'p1',
+      usableGameActions: [
+        { actionId: 'standard_leave_torpor', subjectId: 'v-torpor-1', providerId: null },
+      ],
+    };
+    const opponentMinion: ClientEntity = {
+      id: 'v-opp',
+      type: 'CARD',
+      cardId: '200125',
+      region: 'READY',
+      controllerId: 'p2',
+      usableGameActions: [{ actionId: 'standard_bleed', subjectId: 'v-opp', providerId: null }],
+    };
+    const locationInPlay: ClientEntity = {
+      id: 'loc-1',
+      type: 'CARD',
+      cardId: '100588',
+      region: 'IN_PLAY',
+      controllerId: 'p1',
+      usableGameActions: [{ actionId: '100588:use', subjectId: 'loc-1', providerId: 'loc-1' }],
+    };
+    const uncontrolledActive: ClientEntity = {
+      id: 'u-1',
+      type: 'CARD',
+      cardId: '200201',
+      region: 'UNCONTROLLED',
+      controllerId: 'p1',
+      attributes: { index: '1', blood: '2', capacity: '5' },
+      usableGameActions: [
+        { actionId: 'standard_influence_to', subjectId: 'u-1', providerId: null },
+      ],
+    };
+    const uncontrolledSecond: ClientEntity = {
+      id: 'u-0',
+      type: 'CARD',
+      cardId: '200202',
+      region: 'UNCONTROLLED',
+      controllerId: 'p1',
+      attributes: { index: '0', blood: '4', capacity: '4' },
+      usableGameActions: [
+        { actionId: 'standard_influence_out', subjectId: 'u-0', providerId: null },
+      ],
+    };
+    const uncontrolledIdle: ClientEntity = {
+      id: 'u-idle',
+      type: 'CARD',
+      cardId: '200203',
+      region: 'UNCONTROLLED',
+      controllerId: 'p1',
+      usableGameActions: [],
+    };
+    const tableEntities: Record<string, ClientEntity> = {
+      'v-ready-1': readyActive,
+      'v-ready-2': readyIdle,
+      'v-torpor-1': torporActive,
+      'v-opp': opponentMinion,
+      'loc-1': locationInPlay,
+      'u-1': uncontrolledActive,
+      'u-0': uncontrolledSecond,
+      'u-idle': uncontrolledIdle,
+    };
+    const viewer: ClientPlayer = {
+      id: 'p1',
+      attributes: { name: 'Alice' },
+      cryptCount: 4,
+      libraryCount: 30,
+      handCount: 4,
+    };
+
+    const minionEntities = getActionableMinionPhaseEntities(tableEntities, viewer, 'MINION');
+    expect(minionEntities.map((entry) => entry.entity.id)).toEqual(['v-ready-1', 'v-torpor-1']);
+    expect(getActionableMinionPhaseEntities(tableEntities, viewer, 'INFLUENCE')).toEqual([]);
+
+    const influenceEntities = getActionableInfluencePhaseEntities(
+      tableEntities,
+      viewer,
+      'INFLUENCE',
+    );
+    expect(influenceEntities.map((entry) => entry.entity.id)).toEqual(['u-0', 'u-1']);
+    expect(getActionableInfluencePhaseEntities(tableEntities, viewer, 'MINION')).toEqual([]);
+  });
+
+  it('resolves descriptive target menu verbs from engine prompt overrides, standard actions, and descriptions', () => {
+    const cardsById: Record<string, KrcgCard> = {
+      '100297': {
+        id: '100297',
+        name: 'Carfax Abbey',
+        types: ['Master'],
+        url: '',
+      },
+    };
+
+    // 1. Engine EntityChoiceSpec targetActionLabel override wins over everything
+    const engineOverride = resolveTargetMenuVerb(
+      {
+        gameActionId: 'ga-1',
+        gameActionDefinitionId: 'custom_action',
+        argumentName: 'targetMinion',
+        remainingArgumentNames: ['targetMinion'],
+        spec: {
+          kind: 'ENTITY_CHOICE',
+          entityTypes: ['MINION'],
+          candidateIds: ['v1'],
+          minSelections: 1,
+          maxSelections: 1,
+          targetActionLabel: 'Gain 1 blood',
+        },
+      },
+      cardsById,
+    );
+    expect(engineOverride).toEqual({ label: 'Gain 1 blood', isSpecific: true });
+
+    // 2. Engine localized targetActionLabelI18n resolves via i18n
+    const engineI18nOverride = resolveTargetMenuVerb(
+      {
+        gameActionId: 'ga-2',
+        gameActionDefinitionId: 'standard_discard_card',
+        argumentName: 'targetCard',
+        remainingArgumentNames: ['targetCard'],
+        spec: {
+          kind: 'ENTITY_CHOICE',
+          entityTypes: ['CARD'],
+          candidateIds: ['c1'],
+          minSelections: 1,
+          maxSelections: 1,
+          targetActionLabel: 'Discard',
+          targetActionLabelI18n: { key: 'targetAction.discard', fallback: 'Discard' },
+        },
+      },
+      cardsById,
+    );
+    expect(engineI18nOverride).toEqual({ label: 'Discard', isSpecific: true });
+
+    // 3. Action description i18n ("Enter combat (+1 stealth)") resolves cleanly to "Enter combat"
+    const enterCombat = resolveTargetMenuVerb(
+      {
+        gameActionId: 'ga-3',
+        gameActionDefinitionId: '100246',
+        argumentName: 'targetMinion',
+        remainingArgumentNames: ['targetMinion'],
+        actionDescription: 'Enter combat (+1 stealth)',
+        actionDescriptionI18n: {
+          key: 'actionDesc.action.withStealth',
+          params: {
+            action: { key: 'actionDesc.action.enterCombat', fallback: 'Enter combat' },
+            stealth: 1,
+          },
+          fallback: 'Enter combat (+1 stealth)',
+        },
+      },
+      cardsById,
+    );
+    expect(enterCombat).toEqual({ label: 'Enter combat', isSpecific: true });
+
+    // 4. Argument description verb phrase ("Choose a location to burn") resolves to "Burn"
+    const burnLocation = resolveTargetMenuVerb(
+      {
+        gameActionId: 'ga-4',
+        gameActionDefinitionId: 'custom_burn',
+        argumentName: 'targetCard',
+        argumentDescription: 'Choose a location to burn',
+        remainingArgumentNames: ['targetCard'],
+      },
+      cardsById,
+    );
+    expect(burnLocation).toEqual({ label: 'Burn', isSpecific: true });
+
+    // 5. Card ability actionName suffix ("Carfax Abbey: Gain 1 blood") resolves to "Gain 1 blood"
+    const cardSuffix = resolveTargetMenuVerb(
+      {
+        gameActionId: 'ga-5',
+        gameActionDefinitionId: '100297:use',
+        sourceCardId: '100297',
+        actionName: 'Carfax Abbey: Gain 1 blood',
+        argumentName: 'targetMinion',
+        remainingArgumentNames: ['targetMinion'],
+      },
+      cardsById,
+    );
+    expect(cardSuffix).toEqual({ label: 'Gain 1 blood', isSpecific: true });
+
+    // 6. Vague action without specific verb falls back to generic "Target"
+    const genericFallback = resolveTargetMenuVerb(
+      {
+        gameActionId: 'ga-6',
+        gameActionDefinitionId: 'unknown_card',
+        actionDescription: 'Directed action',
+        argumentName: 'targetMinion',
+        argumentDescription: 'Choose a ready minion',
+        remainingArgumentNames: ['targetMinion'],
+      },
+      cardsById,
+    );
+    expect(genericFallback).toEqual({ label: 'Target', isSpecific: false });
   });
 });

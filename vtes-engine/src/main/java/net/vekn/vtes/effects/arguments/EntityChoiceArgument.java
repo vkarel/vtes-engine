@@ -11,6 +11,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Function;
 
 import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.messages.ArgumentValue;
@@ -24,6 +25,8 @@ public final class EntityChoiceArgument implements GameActionArgument {
 
     private final String name;
     private final String description;
+    private final String targetActionLabel;
+    private final ClientLocalizedText targetActionLabelI18n;
     private final List<EntityType> entityTypes;
     private final List<Region> regions;
     private final Function<GameActionView, List<UUID>> candidatesSupplier;
@@ -37,6 +40,8 @@ public final class EntityChoiceArgument implements GameActionArgument {
     private EntityChoiceArgument(Builder builder) {
         this.name = Objects.requireNonNull(builder.name, "Argument name is null");
         this.description = builder.description;
+        this.targetActionLabel = builder.targetActionLabel;
+        this.targetActionLabelI18n = builder.targetActionLabelI18n;
         Objects.requireNonNull(builder.entityTypes, "entityTypes is null");
         this.entityTypes = List.copyOf(builder.entityTypes);
         if (this.entityTypes.isEmpty()) {
@@ -76,6 +81,19 @@ public final class EntityChoiceArgument implements GameActionArgument {
             return description;
         }
         return deriveDefaultDescription();
+    }
+
+    @Override
+    public String targetActionLabel() {
+        if (targetActionLabel != null && !targetActionLabel.isBlank()) {
+            return targetActionLabel;
+        }
+        return targetActionLabelI18n != null ? targetActionLabelI18n.fallback() : null;
+    }
+
+    @Override
+    public ClientLocalizedText targetActionLabelI18n() {
+        return targetActionLabelI18n;
     }
 
     private String deriveDefaultDescription() {
@@ -288,7 +306,8 @@ public final class EntityChoiceArgument implements GameActionArgument {
             }
         }
         return new ArgumentPromptSpec.EntityChoiceSpec(
-                entityTypes, regions, deduplicated, effectiveMin, effectiveMax);
+                entityTypes, regions, deduplicated, effectiveMin, effectiveMax,
+                targetActionLabel(), targetActionLabelI18n);
     }
 
     /**
@@ -297,6 +316,8 @@ public final class EntityChoiceArgument implements GameActionArgument {
     public static final class Builder {
         private final String name;
         private String description;
+        private String targetActionLabel;
+        private ClientLocalizedText targetActionLabelI18n;
         private List<EntityType> entityTypes = List.of();
         private List<Region> regions;
         private Function<GameActionView, List<UUID>> candidatesSupplier;
@@ -319,6 +340,32 @@ public final class EntityChoiceArgument implements GameActionArgument {
          */
         public Builder description(String description) {
             this.description = description;
+            return this;
+        }
+
+        /**
+         * Sets an explicit plain-text verb/label displayed in local entity target menus (for
+         * example, {@code "Discard"}, {@code "Enter combat"}, or {@code "Gain 1 blood"}).
+         *
+         * @param targetActionLabel concise target action label
+         * @return this builder
+         */
+        public Builder targetActionLabel(String targetActionLabel) {
+            this.targetActionLabel = targetActionLabel;
+            return this;
+        }
+
+        /**
+         * Sets a structured localized verb/label displayed in local entity target menus.
+         *
+         * @param targetActionLabelI18n structured localized target action label
+         * @return this builder
+         */
+        public Builder targetActionLabel(ClientLocalizedText targetActionLabelI18n) {
+            this.targetActionLabelI18n = targetActionLabelI18n;
+            if (targetActionLabelI18n != null && targetActionLabelI18n.fallback() != null) {
+                this.targetActionLabel = targetActionLabelI18n.fallback();
+            }
             return this;
         }
 

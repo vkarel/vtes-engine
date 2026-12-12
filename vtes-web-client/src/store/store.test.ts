@@ -13,7 +13,9 @@ import {
 } from './cardsSlice';
 import {
   applyGameState,
+  clearEntityMenuRequest,
   clearPromptSelectedEntityIds,
+  requestEntityMenu,
   selectEntity,
   togglePromptEntityTarget,
 } from './gameSlice';
@@ -830,5 +832,25 @@ describe('gameSlice & wsMiddleware', () => {
     store.dispatch(togglePromptEntityTarget({ entityId: v1, maxSelections: 2 }));
     store.dispatch(clearPromptSelectedEntityIds());
     expect(store.getState().game.promptSelectedEntityIds).toEqual([]);
+  });
+
+  it('tracks and clears entityMenuRequest dispatches from ActionPanel to PixiTableCanvas', () => {
+    const store = createAppStore();
+    expect(store.getState().game.entityMenuRequest).toBeNull();
+
+    store.dispatch(requestEntityMenu('minion-1'));
+    expect(store.getState().game.entityMenuRequest).toEqual({
+      entityId: 'minion-1',
+      requestId: 1,
+    });
+
+    store.dispatch(requestEntityMenu('minion-1'));
+    expect(store.getState().game.entityMenuRequest).toEqual({
+      entityId: 'minion-1',
+      requestId: 2,
+    });
+
+    store.dispatch(clearEntityMenuRequest());
+    expect(store.getState().game.entityMenuRequest).toBeNull();
   });
 });

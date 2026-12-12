@@ -127,11 +127,14 @@ public sealed interface ArgumentPromptSpec
      * Unified prompt specification requesting one or more entities (players, minions, or permanents/cards)
      * from a server-evaluated set of candidate entity UUIDs.
      *
-     * @param entityTypes   expected entity classifications represented in {@code candidateIds}, non-empty
-     * @param regions       optional regions restricting candidates (such as {@code TORPOR} or {@code HAND})
-     * @param candidateIds  ordered list of legal target entity UUIDs
-     * @param minSelections minimum number of distinct entities required ({@code >= 0})
-     * @param maxSelections maximum number of distinct entities allowed ({@code >= minSelections})
+     * @param entityTypes           expected entity classifications represented in {@code candidateIds}, non-empty
+     * @param regions               optional regions restricting candidates (such as {@code TORPOR} or {@code HAND})
+     * @param candidateIds          ordered list of legal target entity UUIDs
+     * @param minSelections         minimum number of distinct entities required ({@code >= 0})
+     * @param maxSelections         maximum number of distinct entities allowed ({@code >= minSelections})
+     * @param targetActionLabel     optional descriptive verb/action label shown in local target menus
+     *                              (e.g., {@code "Discard"}, {@code "Enter combat"}, {@code "Gain 1 blood"})
+     * @param targetActionLabelI18n optional structured localization descriptor for {@code targetActionLabel}
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record EntityChoiceSpec(
@@ -139,7 +142,27 @@ public sealed interface ArgumentPromptSpec
             List<Region> regions,
             List<UUID> candidateIds,
             int minSelections,
-            int maxSelections) implements ArgumentPromptSpec {
+            int maxSelections,
+            String targetActionLabel,
+            ClientLocalizedText targetActionLabelI18n) implements ArgumentPromptSpec {
+
+        /**
+         * Creates an {@link EntityChoiceSpec} without explicit target-action verb overrides.
+         *
+         * @param entityTypes   expected entity classifications represented in {@code candidateIds}, non-empty
+         * @param regions       optional regions restricting candidates
+         * @param candidateIds  ordered list of legal target entity UUIDs
+         * @param minSelections minimum number of distinct entities required ({@code >= 0})
+         * @param maxSelections maximum number of distinct entities allowed ({@code >= minSelections})
+         */
+        public EntityChoiceSpec(
+                List<EntityType> entityTypes,
+                List<Region> regions,
+                List<UUID> candidateIds,
+                int minSelections,
+                int maxSelections) {
+            this(entityTypes, regions, candidateIds, minSelections, maxSelections, null, null);
+        }
 
         /**
          * Validates non-empty entity types, selection cardinality bounds, and defensively copies lists.
@@ -158,6 +181,25 @@ public sealed interface ArgumentPromptSpec
             if (maxSelections < minSelections) {
                 throw new IllegalArgumentException("maxSelections must be >= minSelections");
             }
+            if (targetActionLabel != null && targetActionLabel.isBlank()) {
+                targetActionLabel = null;
+            }
+            if (targetActionLabel == null && targetActionLabelI18n != null
+                    && targetActionLabelI18n.fallback() != null && !targetActionLabelI18n.fallback().isBlank()) {
+                targetActionLabel = targetActionLabelI18n.fallback();
+            }
+        }
+
+        /**
+         * Returns a copy of this specification with an explicit target-action label override.
+         *
+         * @param label     plain-text fallback label, may be null
+         * @param labelI18n structured localization descriptor, may be null
+         * @return updated {@link EntityChoiceSpec}
+         */
+        public EntityChoiceSpec withTargetActionLabel(String label, ClientLocalizedText labelI18n) {
+            return new EntityChoiceSpec(
+                    entityTypes, regions, candidateIds, minSelections, maxSelections, label, labelI18n);
         }
     }
 

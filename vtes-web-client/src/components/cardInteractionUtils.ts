@@ -963,6 +963,270 @@ export function formatPlayModeBadge(
 
 export type TableEntityRole = 'ACTING' | 'BLOCKING' | 'TARGET';
 
+export interface ActionablePhaseEntity {
+  entity: ClientEntity;
+  actionCount: number;
+}
+
+/**
+ * Returns the CSS class list for the {@code standard_end_phase} button so each turn phase
+ * renders with its own distinct semantic color.
+ */
+export function getEndPhaseButtonClass(phase: string | null | undefined): string {
+  switch (phase?.toUpperCase()) {
+    case 'UNLOCK':
+      return 'end-phase-btn is-phase-unlock';
+    case 'MASTER':
+      return 'end-phase-btn is-phase-master';
+    case 'MINION':
+      return 'end-phase-btn is-phase-minion';
+    case 'INFLUENCE':
+      return 'end-phase-btn is-phase-influence';
+    case 'DISCARD':
+      return 'end-phase-btn is-phase-discard';
+    default:
+      return 'end-phase-btn';
+  }
+}
+
+const MINION_PHASE_REGIONS: ReadonlySet<string> = new Set(['READY', 'TORPOR']);
+
+/**
+ * Collects viewer-controlled minions ({@code READY} or {@code TORPOR}) that have at least one
+ * usable game action during {@code MINION} phase, ordered Ready first then Torpor.
+ */
+export function getActionableMinionPhaseEntities(
+  entitiesById: Record<string, ClientEntity>,
+  viewer: ClientPlayer | null | undefined,
+  phase: string | null | undefined,
+): ActionablePhaseEntity[] {
+  if (!viewer || phase?.toUpperCase() !== 'MINION') {
+    return [];
+  }
+  const results: ActionablePhaseEntity[] = [];
+  for (const entity of Object.values(entitiesById)) {
+    if (entity.controllerId !== viewer.id || !MINION_PHASE_REGIONS.has(entity.region)) {
+      continue;
+    }
+    const { permanentActions, handActions } = getPermanentInPlayActions(entity, entitiesById, viewer);
+    const total = permanentActions.length + handActions.length;
+    if (total > 0) {
+      results.push({ entity, actionCount: total });
+    }
+  }
+  results.sort((a, b) => {
+    const regionOrder = (r: string) => (r === 'READY' ? 0 : 1);
+    const diff = regionOrder(a.entity.region) - regionOrder(b.entity.region);
+    if (diff !== 0) {
+      return diff;
+    }
+    return a.entity.id.localeCompare(b.entity.id);
+  });
+  return results;
+}
+
+/**
+ * Collects viewer-controlled {@code UNCONTROLLED} crypt cards that have at least one usable
+ * influence-phase game action during {@code INFLUENCE} phase.
+ */
+export function getActionableInfluencePhaseEntities(
+  entitiesById: Record<string, ClientEntity>,
+  viewer: ClientPlayer | null | undefined,
+  phase: string | null | undefined,
+): ActionablePhaseEntity[] {
+  if (!viewer || phase?.toUpperCase() !== 'INFLUENCE') {
+    return [];
+  }
+  const results: ActionablePhaseEntity[] = [];
+  for (const entity of Object.values(entitiesById)) {
+    if (entity.controllerId !== viewer.id || entity.region !== 'UNCONTROLLED') {
+      continue;
+    }
+    const actions = getUncontrolledEntityActions(entity);
+    if (actions.length > 0) {
+      results.push({ entity, actionCount: actions.length });
+    }
+  }
+  results.sort((a, b) => {
+    const idxA = Number.parseInt(a.entity.attributes?.index ?? '', 10);
+    const idxB = Number.parseInt(b.entity.attributes?.index ?? '', 10);
+    if (Number.isFinite(idxA) && Number.isFinite(idxB) && idxA !== idxB) {
+      return idxA - idxB;
+    }
+    return a.entity.id.localeCompare(b.entity.id);
+  });
+  return results;
+}
+
+const STANDARD_TARGET_VERB_KEYS: Record<string, string> = {
+  standard_discard_card: 'targetAction.discard',
+  standard_discard: 'targetAction.discard',
+  standard_bleed: 'targetAction.bleed',
+  standard_diablerie: 'targetAction.diablerize',
+  standard_rescue: 'targetAction.rescue',
+  standard_rescue_from_torpor: 'targetAction.rescue',
+  standard_leave_torpor: 'targetAction.rescue',
+};
+
+const SPECIFIC_ACTION_DESC_TARGET_KEYS: Record<string, string> = {
+  'actionDesc.action.enterCombat': 'targetAction.enterCombat',
+  'actionDesc.action.bleed': 'targetAction.bleed',
+  'actionDesc.action.rescue': 'targetAction.rescue',
+  'actionDesc.action.equip': 'targetAction.equip',
+  'actionDesc.action.employ': 'targetAction.employ',
+  'actionDesc.action.recruit': 'targetAction.recruit',
+};
+
+const VAGUE_TARGET_DESC_KEYS = [
+  'actionDesc.action.directed',
+  'actionDesc.action.undirected',
+  'actionDesc.action.political',
+  'actionDesc.modifier.reaction',
+  'actionDesc.modifier.actionModifier',
+  'actionDesc.combat.effect',
+] as const;
+
+const TRAILING_STEALTH_RE = /\s*\(\+\d+\s+[^)]+\)\s*$/;
+const ARG_DESC_TO_VERB_RE = /^(?:choose|select)\b.+?\bto\s+([a-z][^.()]+?)(?:\s*\([^)]*\))?\.?$/i;
+
+function capitalizeFirst(text: string): string {
+  if (!text) {
+    return text;
+  }
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function isVagueTargetDescription(text: string | null | undefined, t: TFunction): boolean {
+  if (!text) {
+    return true;
+  }
+  const normalized = text.trim().toLowerCase();
+  if (!normalized) {
+    return true;
+  }
+  for (const key of VAGUE_TARGET_DESC_KEYS) {
+    const localized = t(key, { defaultValue: '' }).trim().toLowerCase();
+    if (localized && normalized === localized) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveActionDescI18nTargetKey(prompt: ClientArgumentPrompt): string | null {
+  const i18nDesc = prompt.actionDescriptionI18n;
+  if (!i18nDesc) {
+    return null;
+  }
+  if (i18nDesc.key && SPECIFIC_ACTION_DESC_TARGET_KEYS[i18nDesc.key]) {
+    return SPECIFIC_ACTION_DESC_TARGET_KEYS[i18nDesc.key];
+  }
+  const nestedAction = i18nDesc.params?.action;
+  if (
+    nestedAction &&
+    typeof nestedAction === 'object' &&
+    'key' in nestedAction &&
+    typeof nestedAction.key === 'string' &&
+    SPECIFIC_ACTION_DESC_TARGET_KEYS[nestedAction.key]
+  ) {
+    return SPECIFIC_ACTION_DESC_TARGET_KEYS[nestedAction.key];
+  }
+  return null;
+}
+
+export interface TargetMenuVerbResult {
+  /** Concise verb/action phrase (e.g., "Discard", "Enter combat", "Gain 1 blood", or "Target"). */
+  label: string;
+  /** True when a specific verb was resolved; false when falling back to generic "Target". */
+  isSpecific: boolean;
+}
+
+/**
+ * Resolves a descriptive action verb for the entity local target context menu, preferring explicit
+ * engine overrides on {@link EntityChoiceSpec}, then standard action mappings, specific action
+ * descriptions, argument prompt phrases, and finally falling back to {@code "Target"}.
+ */
+export function resolveTargetMenuVerb(
+  prompt: ClientArgumentPrompt | null | undefined,
+  cardsById: Record<string, KrcgCard>,
+  t: TFunction = i18n.t,
+): TargetMenuVerbResult {
+  const fallback = t('table.contextMenu.target');
+  if (!prompt) {
+    return { label: fallback, isSpecific: false };
+  }
+
+  // 1. Authoritative override from engine ArgumentPromptSpec (EntityChoiceSpec)
+  if (prompt.spec?.kind === 'ENTITY_CHOICE') {
+    const override = translateActionDescription(
+      t,
+      prompt.spec.targetActionLabelI18n,
+      prompt.spec.targetActionLabel,
+    )?.trim();
+    if (override) {
+      return { label: override, isSpecific: true };
+    }
+  }
+
+  // 2. Curated standard game action verbs
+  const standardVerbKey = STANDARD_TARGET_VERB_KEYS[prompt.gameActionDefinitionId];
+  if (standardVerbKey) {
+    return { label: t(standardVerbKey), isSpecific: true };
+  }
+
+  // 3. Structured action description key (e.g. Enter combat, Bleed, Rescue, Equip)
+  const descVerbKey = resolveActionDescI18nTargetKey(prompt);
+  if (descVerbKey) {
+    return { label: t(descVerbKey), isSpecific: true };
+  }
+
+  // 4. Concise non-vague action description (stripping trailing "(+N stealth)" suffix)
+  const rawActionDesc = translateActionDescription(
+    t,
+    prompt.actionDescriptionI18n,
+    prompt.actionDescription,
+  )?.trim();
+  const cleanedActionDesc = rawActionDesc
+    ? rawActionDesc.replace(TRAILING_STEALTH_RE, '').trim()
+    : '';
+  if (
+    cleanedActionDesc &&
+    cleanedActionDesc.length <= 48 &&
+    !isVagueTargetDescription(cleanedActionDesc, t)
+  ) {
+    return { label: cleanedActionDesc, isSpecific: true };
+  }
+
+  // 5. Explicit verb phrase in argumentDescription (e.g., "Choose a location to burn" -> "Burn")
+  const argDesc = prompt.argumentDescription?.trim();
+  if (argDesc) {
+    const match = ARG_DESC_TO_VERB_RE.exec(argDesc);
+    const extracted = match?.[1]?.trim();
+    if (extracted && extracted.length <= 48) {
+      return { label: capitalizeFirst(extracted), isSpecific: true };
+    }
+  }
+
+  // 6. Descriptive actionName suffix (e.g. "Carfax Abbey: Gain 1 blood" -> "Gain 1 blood")
+  const actionName = prompt.actionName?.trim();
+  if (actionName) {
+    const sourceCard = prompt.sourceCardId ? cardsById[prompt.sourceCardId] : undefined;
+    const cardName = sourceCard?.name?.trim();
+    if (
+      cardName &&
+      actionName.toLowerCase().startsWith(cardName.toLowerCase()) &&
+      /^[\s:—–-]+/.test(actionName.slice(cardName.length))
+    ) {
+      const remainder = actionName.slice(cardName.length).replace(/^[\s:—–-]+/, '').trim();
+      if (remainder && remainder.length <= 48) {
+        return { label: capitalizeFirst(remainder), isSpecific: true };
+      }
+    }
+  }
+
+  return { label: fallback, isSpecific: false };
+}
+
 /**
  * Computes active table-card role highlights (acting minion, blocking/defending minion, and
  * targeted minion/card) from the current combat, ongoing action, or pending game action.

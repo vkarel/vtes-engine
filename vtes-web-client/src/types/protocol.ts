@@ -109,6 +109,8 @@ export interface EntityChoiceSpec {
   candidateIds: string[];
   minSelections: number;
   maxSelections: number;
+  targetActionLabel?: string | null;
+  targetActionLabelI18n?: ClientLocalizedText | null;
 }
 
 export interface AllocationSpec {

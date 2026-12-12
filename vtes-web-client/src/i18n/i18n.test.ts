@@ -340,4 +340,18 @@ describe('i18n', () => {
 
     await i18n.changeLanguage('en');
   });
+
+  it('uses "in favor" and "against" wording for English referendum voting controls and tally', async () => {
+    await i18n.changeLanguage('en');
+    expect(i18n.t('actionPanel.referendum.voteFor', { source: 'Anson', votes: 2 })).toBe(
+      'Vote in favor (Anson, 2)',
+    );
+    expect(i18n.t('actionPanel.referendum.voteAgainst', { source: 'Anson', votes: 2 })).toBe(
+      'Vote against (Anson, 2)',
+    );
+    expect(i18n.t('actionPanel.referendum.burnEdgeFor')).toBe('Burn Edge: Vote in favor');
+    expect(i18n.t('actionPanel.referendum.burnEdgeAgainst')).toBe('Burn Edge: Vote against');
+    expect(i18n.t('contextOverlay.referendum.inFavor')).toBe('In favor');
+    expect(i18n.t('contextOverlay.referendum.opposed')).toBe('Against');
+  });
 });

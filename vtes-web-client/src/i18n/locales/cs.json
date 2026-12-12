@@ -171,6 +171,8 @@
     "regionLabel": "Oblast: {{region}}",
     "clanTitle": "Klan: {{clan}}",
     "availableActionsTitle": "Dostupné akce a dotazy",
+    "minionPhaseEntitiesTitle": "Minioni s dostupnou akcí",
+    "influencePhaseEntitiesTitle": "Nekontrolované karty s akcí",
     "currentActionTitle": "Aktuální akce",
     "pendingGameActionTitle": "Rozpracovaná herní akce",
     "gameActionLogTitle": "Herní záznam",
@@ -403,11 +405,13 @@
       "playCard": "Zahrát kartu",
       "target": "Zacílit",
       "selectTarget": "Vybrat cíl ({{count}}/{{max}})",
+      "selectTargetVerb": "{{verb}} ({{count}}/{{max}})",
       "targetAndConfirm": "Zacílit a potvrdit ({{count}}/{{max}})",
+      "targetAndConfirmVerb": "{{verb}} a potvrdit ({{count}}/{{max}})",
       "targetAndConfirmCount": "Zacílit a potvrdit ({{count}})",
+      "targetAndConfirmCountVerb": "{{verb}} a potvrdit ({{count}})",
       "removeTarget": "Odebrat cíl",
       "confirmTargets": "Potvrdit cíle ({{count}})",
-      "forget": "Zapomenout",
       "declareBlock": "Blokovat",
       "transferToRange": "Převést +Krev ({{min}}–{{max}})",
       "transferFromRange": "Převést -Krev ({{min}}–{{max}})",
@@ -700,5 +704,19 @@
       "undirected": "Nesmérovaná akce",
       "withStealth": "{{action}} (+{{stealth}} nenápadnost)"
     }
+  },
+  "targetAction": {
+    "discard": "Zahodit",
+    "bleed": "Bleed",
+    "diablerize": "Diablerizovat",
+    "rescue": "Zachránit",
+    "enterCombat": "Vstoupit do boje",
+    "steal": "Ukrást",
+    "burn": "Spálit",
+    "lock": "Uzamknout",
+    "unlock": "Odemknout",
+    "equip": "Vybavit",
+    "employ": "Najmout",
+    "recruit": "Naverbovat"
   }
 }
