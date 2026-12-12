@@ -428,11 +428,12 @@ public final class CombatCardsAtoB {
                                                                 && c.declaredStrike(subject.id()).isEmpty())
                                                         .isPresent()))
                                 .usable(StandardGameActions.handProviderUsable())
-                                .evaluate((game, av) -> game.view().currentCombat().ifPresent(combat -> {
+                                .evaluate((game, av) -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                                     UUID weaponId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
                                     combat.set(Attributes.ANTICIPATION_WEAPON,
                                             weaponId != null ? weaponId.toString() : null);
-                                })))
+                                }))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat()
                                 .cancelWindow()
@@ -2162,7 +2163,7 @@ private static CombatEffectDefinition.Builder bodyOfSunEffect(String defId, Stri
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    action.actingMinion().ifPresent(a -> StandardGameActions.payBlood(a, 2));
+                                    StandardGameActions.payBlood(action.actingMinion(), 2);
                                     action.optionalId(Attributes.SOURCE_CARD)
                                             .or(() -> action.optionalId(Attributes.PROVIDER))
                                             .flatMap(cid -> LibraryCardSupport.findView(game, cid))

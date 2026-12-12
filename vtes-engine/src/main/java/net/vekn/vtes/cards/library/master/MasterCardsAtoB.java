@@ -631,14 +631,14 @@ public final class MasterCardsAtoB {
                                                                                                                 .orElse(null))
                                                                                                 && action.bleedAmount() >= 4;
                                                                         }))
-                                                        .evaluate((game, av) -> game.view().currentAction()
-                                                                        .ifPresent(action -> {
+                                                        .evaluate((game, av) -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                                                                                 game.queue().push(Events.changeMinionRegion(
                                                                                                 action.actingMinionId(),
                                                                                                 Region.ASH_HEAP,
                                                                                                 net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
                                                                                 action.failAction();
-                                                                        }))));
+                                                                        })));
 
         add(cards, theArtHoleNewYork("102369"));
 
@@ -884,9 +884,10 @@ public final class MasterCardsAtoB {
                                         .providedGameAction(GameActionDefinitionBuilder.create("100165:pol")
                                                         .name("Black Forest Base: Call Referendum (+2 Pool)")
                                                         .political(ReferendumDefinition.builder("100165:pol")
-                                                                        .resolvePassed((game, ref) -> ref.callingPlayer()
-                                                                                        .ifPresent(p -> p.set(Attributes.POOL,
-                                                                                                        p.pool() + 2))))
+                                                                        .resolvePassed((game, ref) -> {
+                                                                                PlayerView p = ref.callingPlayer();
+                                                                                p.set(Attributes.POOL, p.pool() + 2);
+                                                                        }))
                                                         .assignable(vampireOfSect(Sect.SABBAT))
                                                         .usable(isReadyAndUnlocked())
                                                         .usable((game, provider, subject) -> provider != null
@@ -1058,9 +1059,8 @@ public final class MasterCardsAtoB {
                                                         .usable(providerUnlockedControlledBySubject())
                                                         .evaluate((game, av) -> av.provider().ifPresent(throne -> {
                                                                 throne.set(Attributes.LOCKED, true);
-                                                                game.view().currentReferendum()
-                                                                                .ifPresent(ref -> ref.addPlayerBonusVotes(
-                                                                                                av.controllerId(), 2));
+                                                                game.view().mandatoryCurrentReferendum().addPlayerBonusVotes(
+                                                                                                av.controllerId(), 2);
                                                         })))
                                         .providedGameAction(GameActionDefinitionBuilder.create("100172:contract_pool")
                                                         .name("The Black Throne: Lock for 1 Pool (Contract Completed)")
@@ -1096,12 +1096,8 @@ public final class MasterCardsAtoB {
                                                                 if (leavingId == null) {
                                                                         return;
                                                                 }
-                                                                game.views()
-                                                                                .filter(v -> leavingId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .ifPresent(leaving -> leaving.attachedViews()
-                                                                                                .forEach(att -> armBlackThroneForContract(
-                                                                                                                game, att)));
+                                                                game.getView(leavingId).attachedViews()
+                                                                                .forEach(att -> armBlackThroneForContract(game, att));
                                                         })));
 
         add(cards, CardBuilder.create("100178")
@@ -1943,8 +1939,7 @@ private static List<UUID> ashHeapMatching(Game game, UUID playerId, Predicate<Ca
                             VoteSide side = VoteSide.valueOf(av.mandatoryString(Attributes.VOTE_SIDE).toUpperCase());
                             loc.set(Attributes.LOCKED, true);
                             int votes = daughters > 0 ? daughters : 1;
-                            game.view().currentReferendum().ifPresent(ref ->
-                                    ref.castDirectVotes(ctrlId, loc.id(), side, votes));
+                            game.view().mandatoryCurrentReferendum().castDirectVotes(ctrlId, loc.id(), side, votes);
                             if (daughters <= 0) {
                                 StandardGameActions.burnPermanentToAshHeap(game, loc);
                             }
@@ -2030,7 +2025,7 @@ private static List<UUID> ashHeapMatching(Game game, UUID playerId, Predicate<Ca
                         if (game == null) {
                             return false;
                         }
-                        View actor = action.actingMinion().orElse(null);
+                        View actor = action.actingMinion();
                         if (actor == null || !Objects.equals(provider.controllerId(), actor.controllerId())) {
                             return false;
                         }
@@ -2234,7 +2229,7 @@ private static List<UUID> ashHeapMatching(Game game, UUID playerId, Predicate<Ca
                                 .resolveAction((game, action) -> {
                                     MasterCardHelpers.findActionSource(game, action)
                                             .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src));
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .assignable(isMinion())
                         .usable(isReadyAndUnlocked())
@@ -2330,8 +2325,10 @@ private static List<View> preyMinions(Game game, UUID controllerId) {
                         .name("The Art Hole, New York: Unlock Primogen")
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
-                                .onAttach((game, action, eff) -> action.actingMinion()
-                                        .ifPresent(actor -> actor.set(Attributes.LOCKED, false))))
+                                .onAttach((game, action, eff) -> {
+                                    View actor = action.actingMinion();
+                                    actor.set(Attributes.LOCKED, false);
+                                }))
                         .assignable(vampireWithTitle(Title.PRIMOGEN))
                         .usable(allOf(isReady(), isLocked(), isActingMinion(), actionSucceeded))
                         .usable((game, provider, subject) -> provider != null

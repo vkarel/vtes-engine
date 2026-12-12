@@ -203,12 +203,12 @@ public final class CryptCardsMaToMe {
                                 .argument(matchingHandCardArgument(card -> "Political Action".equals(card.get(Card.TYPE))))
                                 .evaluate((game, actionView) -> {
                                     View provider = actionView.provider().orElse(null);
-                                    ActionView action = game.view().currentAction().orElse(null);
+                                    ActionView action = game.view().mandatoryCurrentAction();
                                     if (provider == null || action == null) {
                                         return;
                                     }
                                     actionView.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .ifPresent(card -> card.moveTo(Region.ASH_HEAP));
                                     action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                                     int round = game.view().optionalInteger(Attributes.ROUND, 0);
@@ -408,8 +408,7 @@ public final class CryptCardsMaToMe {
                                             for (String part : raw.split(",")) {
                                                 if (!part.isBlank()) {
                                                     UUID cardId = UUID.fromString(part.trim());
-                                                    game.views().filter(v -> cardId.equals(v.id())).findFirst()
-                                                            .ifPresent(v -> v.moveTo(Region.REMOVED));
+                                                    game.getView(cardId).moveTo(Region.REMOVED);
                                                 }
                                             }
                                             game.reconcile();
@@ -1612,14 +1611,15 @@ private static ActionModifier macAlisterOtherTremereAura() {
                 .name("Burn Seduction Counter")
                 .action(ActionDefinition.builder()
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
                             int cur = actor.optionalInteger(MAKARIOS_SEDUCTION_COUNTERS, 0);
                             if (cur > 1) {
                                 actor.set(MAKARIOS_SEDUCTION_COUNTERS, cur - 1);
                             } else {
                                 actor.set(MAKARIOS_SEDUCTION_COUNTERS, (String) null);
                             }
-                        })))
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(
                         isReadyAndUnlocked(),
@@ -1896,7 +1896,7 @@ private static TriggerDefinitionBuilder marcianaBleedExtraBloodPayTrigger() {
                         && game.view().currentAction().isPresent()
                         && !findReadyNonSabbatVampires(game).isEmpty())
                 .evaluate((game, av) -> av.provider().ifPresent(marciana -> {
-                    ActionView act = game.view().currentAction().orElse(null);
+                    ActionView act = game.view().mandatoryCurrentAction();
                     UUID targetId = av.optionalId(Attributes.TARGET_MINION).orElse(null);
                     if (act == null || targetId == null) {
                         return;
@@ -1932,7 +1932,7 @@ private static TriggerDefinitionBuilder marcianaBleedExtraBloodPayTrigger() {
                                             .orElse(false);
                         }))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
-                    ActionView act = game.view().currentAction().orElse(null);
+                    ActionView act = game.view().mandatoryCurrentAction();
                     if (act == null || vamp.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
                     }
@@ -2271,12 +2271,12 @@ private static TriggerDefinitionBuilder mariePierreFollowupTrigger() {
                                 .filter(c -> c.step() == CombatStep.BEFORE_RANGE)
                                 .filter(c -> !c.isCombatant(provider.id()))
                                 .isPresent())
-                .evaluate((game, av) -> av.provider().ifPresent(mariel -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(mariel -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             mariel.set(Attributes.LOCKED, true);
                             combat.set(Attributes.MARIEL_DAMAGE_AFTER_COMBAT, true);
                             combat.enterEndOfCombat();
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder marielPostCombatDamageTrigger() {
@@ -2359,13 +2359,13 @@ private static TriggerDefinitionBuilder marielPostCombatDamageTrigger() {
                             && action.blockingMinionId().isPresent()
                             && action.stealth() > action.intercept();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(maris -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(maris -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (maris.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(maris, 1);
                                 action.set(Attributes.INTERCEPT, action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -2382,7 +2382,8 @@ private static TriggerDefinitionBuilder marielPostCombatDamageTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(maris -> {
+                        .resolveAction((game, action) -> {
+                            View maris = action.actingMinion();
                             PlayerView ctrl = game.view().player(maris.controllerId());
                             if (ctrl == null || ctrl.library().isEmpty()) {
                                 return;
@@ -2413,7 +2414,7 @@ private static TriggerDefinitionBuilder marielPostCombatDamageTrigger() {
                                     ctrl.reconcile();
                                 }
                             }
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
@@ -2731,8 +2732,8 @@ private static ActionModifier maryAnneInnerCircleBleedAura() {
                             StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE.equals(e.definition().id())
                                     && provider.id().equals(e.subjectId().orElse(null)));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(mary -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(mary -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             if (mary.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(mary, 1);
                                 combat.attachEffect(
@@ -2741,7 +2742,7 @@ private static ActionModifier maryAnneInnerCircleBleedAura() {
                                         mary.id(),
                                         mary.optionalString(Attributes.CARD_ID).orElse(null));
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -2794,10 +2795,9 @@ private static ActionModifier maryAnneInnerCircleBleedAura() {
                                 card.moveTo(Region.ASH_HEAP);
                                 game.view().player(masika.controllerId()).reconcile();
                             });
-                    game.view().currentAction().ifPresent(action -> {
+                    ActionView action = game.view().mandatoryCurrentAction();
                         action.set(Attributes.INTERCEPT, action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
                         masika.set("usedAction:" + actionId, action.id().toString());
-                    });
                 }));
     }
 
@@ -2886,10 +2886,11 @@ private static TriggerDefinitionBuilder matasunthaPoolTrigger() {
                 .action(ActionDefinition.builder("200959:become_black_hand")
                         .baseStealth(1)
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
                             StandardGameActions.payBlood(actor, 1);
                             actor.set(Card.BLACK_HAND, "true");
-                        })))
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(
                         inPhase(Phase.MINION),
@@ -2961,13 +2962,11 @@ private static ActionModifier matteusActionInterceptBonus() {
                                     || act.actionKind() != net.vekn.vtes.enums.ActionKind.POLITICAL) {
                                 return false;
                             }
-                            return act.actingMinion()
-                                    .filter(actor -> hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.REGENT)
-                                            .test(game, actor))
-                                    .isPresent();
+                            return hasAnyTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.REGENT)
+                                    .test(game, act.actingMinion());
                         }))
                 .evaluate((game, av) -> av.subject().ifPresent(matteus -> {
-                    ActionView act = game.view().currentAction().orElse(null);
+                    ActionView act = game.view().mandatoryCurrentAction();
                     if (act == null || matteus.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
                     }
@@ -3084,14 +3083,14 @@ private static ActionModifier matteusActionInterceptBonus() {
                             && action.intercept() >= action.stealth()
                             && ActionModifier.actionRequiresDiscipline(game, action, Disciplines.PRESENCE);
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(maxwell -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(maxwell -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (maxwell.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(maxwell, 1);
                                 maxwell.markUsedThisTurn(actionId);
                                 action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -3337,8 +3336,10 @@ private static TriggerDefinitionBuilder melissaBartonEdgeBurnTrigger() {
                                         .map(c -> !c.id().toString().equals(
                                                 subject.optionalString("usedCombat:" + actionId).orElse(null)))
                                         .orElse(false)))
-                .evaluate((game, av) -> av.subject().ifPresent(vamp -> game.view().currentCombat()
-                        .ifPresent(c -> vamp.set("usedCombat:" + actionId, c.id().toString()))));
+                .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
+    CombatView c = game.view().mandatoryCurrentCombat();
+    vamp.set("usedCombat:" + actionId, c.id().toString());
+}));
     }
 
 private static CombatModifier oncePerCombatTreatAggravatedAsNormal(int amount) {

@@ -192,9 +192,7 @@ public final class LibraryActionModifiers {
                     return 0;
                 }
                 if (preyOnly) {
-                    boolean isPrey = action.actingPlayer()
-                            .map(ap -> targetPlayer != null && targetPlayer.id().equals(ap.prey().id()))
-                            .orElse(false);
+                    boolean isPrey = targetPlayer != null && targetPlayer.id().equals(action.actingPlayer().prey().id());
                     return isPrey ? delta : 0;
                 }
                 return delta;
@@ -236,8 +234,8 @@ public final class LibraryActionModifiers {
                 if (!CardRequirements.isVampire().test(game, actingMinion)) {
                     return 0;
                 }
-                PlayerView ap = action.actingPlayer().orElse(null);
-                if (ap == null || !ap.id().equals(source.controllerId())) {
+                PlayerView ap = action.actingPlayer();
+                if (!ap.id().equals(source.controllerId())) {
                     return 0;
                 }
                 PlayerView prey = ap.prey();
@@ -363,7 +361,7 @@ public final class LibraryActionModifiers {
                                     || !CardRequirements.isVampire().test(game, blocker)) {
                                 return;
                             }
-                            if (action.actingMinion().filter(a -> isAttachedTo(archon, a)).isPresent()
+                            if (isAttachedTo(archon, action.actingMinion())
                                     && blocker.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(blocker, 1);
                             }
@@ -382,7 +380,7 @@ public final class LibraryActionModifiers {
                             if (action == null || blocker == null) {
                                 return;
                             }
-                            if (action.actingMinion().filter(a -> isAttachedTo(beauty, a)).isPresent()) {
+                            if (isAttachedTo(beauty, action.actingMinion())) {
                                 UUID ctrlId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
                                 if (ctrlId != null && game.hasView(ctrlId)) {
                                     PlayerView ctrl = game.getView(ctrlId, PlayerView.class);
@@ -425,7 +423,7 @@ public final class LibraryActionModifiers {
                             if (action == null) {
                                 return;
                             }
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             if (actor == null || !actor.isInPlay() || !isAttachedTo(src, actor)) {
                                 return;
                             }

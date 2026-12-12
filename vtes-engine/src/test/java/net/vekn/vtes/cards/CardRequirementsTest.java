@@ -626,9 +626,7 @@ class CardRequirementsTest {
                 .disciplines("dom AUS CEL PRE")
                 .allowsCrossTableBlock((g, action, minion) ->
                         !minion.optionalId(Attributes.CONTROLLER).map(action.actingPlayerId()::equals).orElse(true)
-                                && action.actingMinion()
-                                        .map(actor -> CardRequirements.isVampire().test(g, actor))
-                                        .orElse(false))
+                                && CardRequirements.isVampire().test(g, action.actingMinion()))
                 .build();
         Card normalThirdCard = CardBuilder.create("v_normal3")
                 .name("Normal Third")

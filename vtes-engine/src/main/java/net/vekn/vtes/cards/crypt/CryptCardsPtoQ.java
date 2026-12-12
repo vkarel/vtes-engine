@@ -725,7 +725,7 @@ public final class CryptCardsPtoQ {
                                         .build())
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(qadir ->
                                         actionView.optionalId(Attributes.TARGET_CARD)
-                                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .ifPresent(weapon -> {
                                                     weapon.moveTo(Region.IN_PLAY);
                                                     qadir.attachView(weapon);
@@ -1213,7 +1213,7 @@ private static TriggerDefinitionBuilder parmenidesEnterPlayControlTrigger() {
                 .action(ActionDefinition.builder()
                         .directed(false)
                         .resolveAction((game, action) -> {
-                            View patrizia = action.actingMinion().orElse(null);
+                            View patrizia = action.actingMinion();
                             View ret = action.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
@@ -1365,7 +1365,7 @@ private static TriggerDefinitionBuilder parmenidesEnterPlayControlTrigger() {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View petru = action.actingMinion().orElse(null);
+                            View petru = action.actingMinion();
                             View target = action.targetMinion().orElse(null);
                             if (petru == null || target == null
                                     || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
@@ -1482,7 +1482,7 @@ private static ActionModifier phaedymeBleedCamarillaStealth() {
                         .directed(false)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View pochtli = action.actingMinion().orElse(null);
+                            View pochtli = action.actingMinion();
                             if (pochtli == null) {
                                 return;
                             }
@@ -1704,7 +1704,7 @@ private static TriggerDefinitionBuilder porphyrionEnterPlayTrigger() {
                         .directed(false)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View qadir = action.actingMinion().orElse(null);
+                            View qadir = action.actingMinion();
                             String rawClan = action.optionalString(QADIR_NEW_CLAN).orElse(null);
                             if (qadir == null || rawClan == null || rawClan.isBlank()
                                     || qadir.optionalInteger(Attributes.BLOOD, 0) < 1) {
@@ -1848,7 +1848,7 @@ private static TriggerDefinitionBuilder porphyrionEnterPlayTrigger() {
                                     && !findNonAbstainingReadyVampires(game).isEmpty();
                         }))
                 .evaluate((game, av) -> av.subject().ifPresent(quentin -> {
-                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     UUID targetId = av.optionalId(Attributes.TARGET_MINION).orElse(null);
                     if (ref == null || targetId == null || quentin.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;

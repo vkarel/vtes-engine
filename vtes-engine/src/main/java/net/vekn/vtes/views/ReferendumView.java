@@ -267,13 +267,13 @@ public class ReferendumView extends View {
     }
 
     /**
-     * Resolves and returns the {@link PlayerView} of the Methuselah who called this referendum,
-     * if currently present in the game.
+     * Resolves and returns the {@link PlayerView} of the Methuselah who called this referendum.
      *
-     * @return optional calling player view
+     * @return the calling player view
+     * @throws EngineNoSuchElementException if {@link Attributes#CALLING_PLAYER} is absent or no matching player exists
      */
-    public Optional<PlayerView> callingPlayer() {
-        return findPlayerView(game(), callingPlayerId());
+    public PlayerView callingPlayer() {
+        return game().view().player(callingPlayerId());
     }
 
     /**
@@ -746,7 +746,8 @@ public class ReferendumView extends View {
      * @return total player-level votes
      */
     public int totalVotesForPlayer(PlayerView player) {
-        if (player == null || player.isOusted()) {
+        Objects.requireNonNull(player, "player is null");
+        if (player.isOusted()) {
             return 0;
         }
         return Math.max(0, player.integerValue(Attributes.VOTES, 0).value()
@@ -757,11 +758,12 @@ public class ReferendumView extends View {
      * Grants additional Methuselah-level votes to {@code playerId} for this referendum
      * (e.g. {@code Oxford University, England}).
      *
-     * @param playerId player UUID receiving bonus votes
+     * @param playerId player UUID receiving bonus votes, must not be null
      * @param amount   number of bonus votes to add (positive)
      */
     public void addPlayerBonusVotes(UUID playerId, int amount) {
-        if (playerId == null || amount <= 0) {
+        Objects.requireNonNull(playerId, "playerId is null");
+        if (amount <= 0) {
             return;
         }
         Map<UUID, Integer> bonuses = parsePlayerBonusVotes();
@@ -869,9 +871,7 @@ public class ReferendumView extends View {
      * @return remaining available player-level votes
      */
     public int availableVotesForPlayer(PlayerView player) {
-        if (player == null) {
-            return 0;
-        }
+        Objects.requireNonNull(player, "player is null");
         return Math.max(0, totalVotesForPlayer(player) - votesCastByPlayer(player.id()));
     }
 
@@ -1813,10 +1813,8 @@ public class ReferendumView extends View {
 
         switch (current) {
             case PRE_POLLING -> {
-                PlayerView caller = callingPlayer().orElse(null);
-                int autoPass = caller != null
-                        ? caller.optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0)
-                        : 0;
+                PlayerView caller = callingPlayer();
+                int autoPass = caller.optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0);
                 if (autoPass > 0) {
                     caller.set(Attributes.AUTO_PASS_NEXT_REFERENDUM, autoPass > 1 ? String.valueOf(autoPass - 1) : null);
                     set(Attributes.REFERENDUM_OUTCOME, ReferendumOutcome.PASSED);
@@ -1929,7 +1927,7 @@ public class ReferendumView extends View {
         Optional<ActionView> parentAction = action();
         if (parentAction.isPresent()) {
             ActionView actionView = parentAction.get();
-            actionView.actingMinion().ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+            actionView.actingMinion().set(Attributes.LOCKED, false);
             actionView.sourceCard().ifPresent(card -> {
                 if (card.type() == EntityType.CARD
                         && card.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED) {

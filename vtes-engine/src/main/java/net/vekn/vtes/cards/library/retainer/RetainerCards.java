@@ -127,9 +127,7 @@ public final class RetainerCards {
                                                                         .baseStealth(1)
                                                                         .directed((game, action) -> action
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
+                                                                                        .map(game::getView)
                                                                                         .map(target -> !target.controllerId()
                                                                                                         .equals(action.actingPlayerId()))
                                                                                         .orElse(false))
@@ -446,9 +444,9 @@ public final class RetainerCards {
                                                                                 if (action.sourceCard()
                                                                                                 .map(View::isInPlay)
                                                                                                 .orElse(false)) {
-                                                                                        action.actingMinion().ifPresent(m -> m.set(
+                                                                                        action.actingMinion().set(
                                                                                                         Attributes.UNLOCK_NEXT_DISCARD_PHASE,
-                                                                                                        true));
+                                                                                                        true);
                                                                                 }
                                                                         }))
                                                         .assignable(allOf(vampireWith("ani"), hasClan("Ravnos")))
@@ -464,9 +462,9 @@ public final class RetainerCards {
                                                                                 if (action.sourceCard()
                                                                                                 .map(View::isInPlay)
                                                                                                 .orElse(false)) {
-                                                                                        action.actingMinion().ifPresent(m -> m.set(
+                                                                                        action.actingMinion().set(
                                                                                                         Attributes.LOCKED,
-                                                                                                        false));
+                                                                                                        false);
                                                                                 }
                                                                         }))
                                                         .assignable(allOf(vampireWithSuperior("ani"), hasClan("Ravnos")))
@@ -492,7 +490,7 @@ public final class RetainerCards {
                                                                                 && action.stealth() > action.intercept();
                                                         })
                                                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
-                                                                ActionView action = game.view().currentAction().orElse(null);
+                                                                ActionView action = game.view().mandatoryCurrentAction();
                                                                 if (action != null && !provider.optionalBoolean(Attributes.LOCKED,
                                                                                 false)) {
                                                                         provider.set(Attributes.LOCKED, true);
@@ -621,9 +619,7 @@ public final class RetainerCards {
                                                         .duration(CombatEffectDuration.COMBAT)
                                                         .onStrikeResolve((game, combat, effect) -> {
                                                                 View source = effect.sourceCardId()
-                                                                                .flatMap(id -> game.views()
-                                                                                                .filter(v -> id.equals(v.id()))
-                                                                                                .findFirst())
+                                                                                .map(game::getView)
                                                                                 .orElse(null);
                                                                 if (source == null || !source.isInPlay()
                                                                                 || source.isContested()) {
@@ -1402,13 +1398,13 @@ private static GameActionDefinitionBuilder employOnAnyMinion(
                                         .map(t -> !action.actingPlayerId().equals(t.controllerId()))
                                         .orElse(false))
                         .resolveAction((game, action) -> {
-                            View target = action.targetMinion().or(() -> action.actingMinion()).orElse(null);
+                            View target = action.targetMinion().orElseGet(action::actingMinion);
                             View card = action.sourceCard().orElse(null);
-                            if (target == null || card == null || !target.isInPlay()) {
+                            if (card == null || !target.isInPlay()) {
                                 return;
                             }
                             if (bloodCost > 0) {
-                                action.actingMinion().ifPresent(actor -> StandardGameActions.payBlood(actor, bloodCost));
+                                StandardGameActions.payBlood(action.actingMinion(), bloodCost);
                             }
                             card.set(Attributes.CONTROLLER, target.controllerId());
                             card.set(Attributes.LIFE, life);
@@ -1573,7 +1569,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                                         .isPresent())
                         .evaluate((game, av) -> {
                             View host = av.subject().orElse(null);
-                            ActionView action = game.view().currentAction().orElse(null);
+                            ActionView action = game.view().mandatoryCurrentAction();
                             av.provider().ifPresent(p -> StandardGameActions.burnPermanentToAshHeap(game, p));
                             if (host != null) {
                                 host.set(Attributes.LOCKED, false);
@@ -1620,7 +1616,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                                                 .map(t -> !action.actingPlayerId().equals(t.controllerId()))
                                                 .orElse(false))
                                 .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     View target = action.targetMinion().orElse(null);
                                     View messenger = action.sourceCard().orElse(null);
                                     if (actor == null || target == null || messenger == null || !target.isInPlay()) {
@@ -2026,8 +2022,9 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                                         .filter(a -> a.blockingMinionId().isPresent())
                                         .isPresent())
                         .evaluate((game, av) -> {
-                            game.view().currentAction().ifPresent(action -> action.set(
-                                    Attributes.INTERCEPT, action.optionalInteger(Attributes.INTERCEPT, 0) + 1));
+                            ActionView action = game.view().mandatoryCurrentAction();
+                            action.set(
+                                    Attributes.INTERCEPT, action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
                             av.provider().ifPresent(p -> StandardGameActions.burnPermanentToAshHeap(game, p));
                             game.reconcile();
                         }));
@@ -2554,8 +2551,9 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                             game.reconcile();
                         })))
                 .gameAction(employOnAnyMinion(id, 1, 1, vampireOfSect(Sect.LAIBON), readyWithBlood(1),
-                        (game, action, blocker) -> action.actingMinion()
-                                .ifPresent(actor -> action.sourceCard().ifPresent(swarm -> {
+                        (game, action, blocker) -> {
+                            View actor = action.actingMinion();
+                            action.sourceCard().ifPresent(swarm -> {
                                     boolean alreadyHasSwarm = actor.attachedViews().stream()
                                             .anyMatch(att -> att.isInPlay()
                                                     && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
@@ -2566,7 +2564,8 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                                         actor.attachView(swarm);
                                         game.reconcile();
                                     }
-                                }))));
+                                });
+                        }));
     }
 
 /**
@@ -2636,15 +2635,17 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                         .action(ActionDefinition.builder(id + ":consume")
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(emp ->
-                                        action.optionalId(Attributes.PROVIDER)
+                                .resolveAction((game, action) -> {
+                                    View emp = action.actingMinion();
+                                    action.optionalId(Attributes.PROVIDER)
                                                 .or(() -> action.optionalId(Attributes.SOURCE_CARD))
                                                 .filter(game::hasView)
                                                 .map(game::getView)
                                                 .ifPresent(z -> {
                                                     StandardGameActions.burnPermanentToAshHeap(game, z);
                                                     StandardGameActions.gainBloodCapped(emp, 2);
-                                                }))))
+                                                });
+                                }))
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()))
                         .usable(providerAttachedToSubject()));

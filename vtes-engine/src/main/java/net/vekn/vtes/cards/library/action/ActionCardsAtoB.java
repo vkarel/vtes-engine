@@ -108,8 +108,8 @@ public final class ActionCardsAtoB {
                                                                         .baseStealth(1)
                                                                         .directed(false)
                                                                         .resolveAction((game, action) -> action.sourceCard()
-                                                                                        .ifPresent(card -> action.actingMinion()
-                                                                                                        .ifPresent(actor -> {
+                                                                                        .ifPresent(card -> {
+                                                                                            View actor = action.actingMinion();
                                                                                                                 card.set(Attributes.CONTROLLER,
                                                                                                                                 actor.controllerId());
                                                                                                                 card.set(Attributes.LOCKED,
@@ -120,7 +120,7 @@ public final class ActionCardsAtoB {
                                                                                                                 actor.set(Attributes.LOCKED,
                                                                                                                                 false);
                                                                                                                 actor.reconcile();
-                                                                                                        }))))
+                                                                                                        })))
                                                         .assignable(vampireOfSect(Sect.SABBAT))
                                                         .usable(allOf(
                                                                 isReadyAndUnlocked(),
@@ -165,7 +165,7 @@ public final class ActionCardsAtoB {
                                                                         .enterCombat()
                                                                         .resolveAction(StandardGameActions::resolveEnterCombatAction)
                                                                         .onPostCombat((game, combat, parentAction) -> {
-                                                                                View actingVamp = parentAction.actingMinion().orElse(null);
+                                                                                View actingVamp = parentAction.actingMinion();
                                                                                 View opposingVamp = parentAction.targetMinion().orElse(null);
                                                                                 if (actingVamp == null || opposingVamp == null) {
                                                                                         return;
@@ -254,19 +254,19 @@ public final class ActionCardsAtoB {
                                                                         .baseStealth(1)
                                                                         .directed(false)
                                                                         .resolveAction((game, action) -> action.sourceCard()
-                                                                                        .ifPresent(card -> action.actingPlayer()
-                                                                                                        .ifPresent(player -> {
-                                                                                                                card.set(Attributes.CONTROLLER,
-                                                                                                                                player.id());
-                                                                                                                card.set(Attributes.LOCKED,
-                                                                                                                                false);
-                                                                                                                card.moveTo(Region.IN_PLAY);
-                                                                                                                player.attachView(
-                                                                                                                                card);
-                                                                                                                game.checkContest(
-                                                                                                                                card);
-                                                                                                                player.reconcile();
-                                                                                                        }))))
+                                                                                        .ifPresent(card -> {
+                                                                                                PlayerView player = action.actingPlayer();
+                                                                                                card.set(Attributes.CONTROLLER,
+                                                                                                                player.id());
+                                                                                                card.set(Attributes.LOCKED,
+                                                                                                                false);
+                                                                                                card.moveTo(Region.IN_PLAY);
+                                                                                                player.attachView(
+                                                                                                                card);
+                                                                                                game.checkContest(
+                                                                                                                card);
+                                                                                                player.reconcile();
+                                                                                        })))
                                                         .assignable(isMinion())
                                                         .usable(readyWithPool(1))
                                                         .usable(StandardGameActions.handProviderUsable()))
@@ -297,7 +297,7 @@ public final class ActionCardsAtoB {
                                                         .usable(providerUnlockedControlledBySubject())
                                                         .evaluate((game, av) -> av.provider().ifPresent(aranthebes -> {
                                                                 aranthebes.set(Attributes.LOCKED, true);
-                                                                game.view().currentAction().ifPresent(action -> {
+                                                                net.vekn.vtes.views.ActionView action = game.view().mandatoryCurrentAction();
                                                                         action.set(Attributes.STEALTH,
                                                                                         action.optionalInteger(
                                                                                                         Attributes.STEALTH, 0)
@@ -306,7 +306,6 @@ public final class ActionCardsAtoB {
                                                                                         av.optionalId(Attributes.ACTION_LOG_ID)
                                                                                                         .orElse(null),
                                                                                         "-1 stealth from Aranthebes");
-                                                                });
                                                         })))
                                         .providedGameAction(GameActionDefinitionBuilder.create("100079:shuffle")
                                                         .name("Shuffle Aranthebes, The Immortal into Owner's Library")
@@ -862,10 +861,7 @@ public final class ActionCardsAtoB {
                                                                                                                 chosen.id());
                                                                                         }
                                                                                 }
-                                                                                action.actingMinion().ifPresent(
-                                                                                                actor -> actor.set(
-                                                                                                                Attributes.UNLOCK_AT_END_OF_TURN,
-                                                                                                                true));
+                                                                                action.actingMinion().set(Attributes.UNLOCK_AT_END_OF_TURN, true);
                                                                         }))
                                                         .assignable(vampireOfSect(Sect.ANARCH))
                                                         .usable(isReadyAndUnlocked())));
@@ -961,12 +957,13 @@ public final class ActionCardsAtoB {
                                 .hunt()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
                                     ActionCardHelpers.addBloodUpToCapacity(actor, 5);
                                     if (isVampire().test(game, actor)) {
                                         StandardGameActions.startBloodHuntReferendum(game, actor, actor.controllerId());
                                     }
-                                })))
+                                }))
                         .assignable(isMinion())
                         .usable(isReadyAndUnlocked()));
     }
@@ -1001,7 +998,8 @@ private static List<View> ailingSpiritTargets(Game game) {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
                                     actor.set(Attributes.SECT, Sect.ANARCH);
                                     Optional<String> city = Optional.ofNullable(actor.value(Attributes.CITY, null).value())
                                             .filter(s -> !s.isBlank())
@@ -1015,7 +1013,7 @@ private static List<View> ailingSpiritTargets(Game game) {
                                             card.set(Attributes.CITY, city.get());
                                         });
                                     }
-                                })))
+                                }))
                         .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH), isTitled()))
                         .usable(isReadyAndUnlocked()));
     }
@@ -1227,16 +1225,20 @@ private static List<View> ailingSpiritTargets(Game game) {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .ifPresent(a -> ActionCardHelpers.attachActionCardToView(game, action, a, card -> { }))))
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
+                                    ActionCardHelpers.attachActionCardToView(game, action, a, card -> { });
+                                }))
                         .assignable(vampireWith("obf"))
                         .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .ifPresent(a -> ActionCardHelpers.attachActionCardToView(game, action, a,
-                                                card -> card.set(Attributes.COUNTERS, 1)))))
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
+                                    ActionCardHelpers.attachActionCardToView(game, action, a,
+                                                card -> card.set(Attributes.COUNTERS, 1));
+                                }))
                         .assignable(vampireWithSuperior("obf"))
                         .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))));
     }
@@ -1307,7 +1309,7 @@ private static List<View> ailingSpiritTargets(Game game) {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.actingMinion().ifPresent(actor -> StandardGameActions.gainBloodCapped(actor, 1));
+                                    StandardGameActions.gainBloodCapped(action.actingMinion(), 1);
                                 }))
                         .assignable(vampireOfSect(Sect.SABBAT))
                         .usable(allOf(isReadyAndUnlocked(), notHasAttachedCard(id))));
@@ -1410,13 +1412,12 @@ private static GameActionDefinitionBuilder brickLayingAction(
                                 .bleed(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    action.actingMinion().ifPresent(actor -> {
+                                    View actor = action.actingMinion();
                                         int locked = ActionCardHelpers.lockAllUnlockedOrun(actor);
                                         if (locked > 0) {
                                             action.set(Attributes.BLEED_AMOUNT,
                                                     action.optionalInteger(Attributes.BLEED_AMOUNT, 1) + locked);
                                         }
-                                    });
                                     StandardGameActions.resolveBleedAction(game, action);
                                 }))
                         .assignable(vampireWith("pot"))
@@ -1425,14 +1426,15 @@ private static GameActionDefinitionBuilder brickLayingAction(
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
                                     int locked = ActionCardHelpers.lockAllUnlockedOrun(actor);
                                     if (locked > 0) {
                                         action.optionalId(Attributes.TARGET_CARD)
                                                 .flatMap(cid -> ActionCardHelpers.findView_Wave20(game, cid))
                                                 .ifPresent(unc -> ActionCardHelpers.addBlood(unc, locked));
                                     }
-                                })))
+                                }))
                         .assignable(vampireWithSuperior("pot"))
                         .usable(allOf(readyWithBlood(1),
                                 (game, s) -> ActionCardHelpers.countUnlockedOrun(s) > 0 && !youngerUncontrolledLaibon(game, s).isEmpty()))

@@ -302,7 +302,7 @@ static View opposingCombatCandidate(ActionView action, View subject) {
             return action.blockingMinion().orElse(null);
         }
         if (Optional.of(subject.id()).equals(action.blockingMinionId())) {
-            return action.actingMinion().orElse(null);
+            return action.actingMinion();
         }
         return null;
     }

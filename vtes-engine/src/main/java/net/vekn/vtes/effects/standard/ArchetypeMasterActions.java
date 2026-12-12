@@ -562,7 +562,8 @@ public final class ArchetypeMasterActions {
      * @param sourceCard the card view played during the action, may be {@code null}
      */
     public static void recordActionDisciplines(ActionView action, View sourceCard) {
-        if (action == null || sourceCard == null) {
+        Objects.requireNonNull(action, "action is null");
+        if (sourceCard == null) {
             return;
         }
         Optional<Card> cardOpt = sourceCard.optionalCard();
@@ -629,11 +630,7 @@ public final class ArchetypeMasterActions {
             Game game, ActionView action, List<ActionEffectView> effects) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        Optional<View> actorOpt = action.actingMinion();
-        if (actorOpt.isEmpty()) {
-            return;
-        }
-        View actor = actorOpt.get();
+        View actor = action.actingMinion();
         if (!actor.isInPlay() || actor.isContested()) {
             return;
         }
@@ -676,8 +673,8 @@ public final class ArchetypeMasterActions {
             }
             if ("201751".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
                     && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1) {
-                PlayerView actingPlayer = action.actingPlayer().orElse(null);
-                if (actingPlayer != null && !actingPlayer.isOusted()) {
+                PlayerView actingPlayer = action.actingPlayer();
+                if (!actingPlayer.isOusted()) {
                     actingPlayer.set(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD,
                             actingPlayer.optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0) + 1);
                     if (actingPlayer.hand().size() < actingPlayer.effectiveHandSize()) {
@@ -688,8 +685,8 @@ public final class ArchetypeMasterActions {
             if (!actor.isContested()
                     && "201801".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
                     && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1) {
-                PlayerView actingPlayer = action.actingPlayer().orElse(null);
-                if (actingPlayer != null && !actingPlayer.isOusted()) {
+                PlayerView actingPlayer = action.actingPlayer();
+                if (!actingPlayer.isOusted()) {
                     actingPlayer.set(Attributes.BONUS_TRANSFERS_THIS_TURN,
                             actingPlayer.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0) + 1);
                 }
@@ -717,7 +714,7 @@ public final class ArchetypeMasterActions {
                 .filter(v -> actingMinionId.equals(v.optionalId(Attributes.CURMUDGEON_TARGET).orElse(null)))
                 .toList()
                 .forEach(arch -> arch.optionalId(Attributes.ATTACHED_TO)
-                        .flatMap(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst())
+                        .map(game::getView)
                         .filter(host -> host.isInPlay() && !host.isContested())
                         .ifPresent(host -> {
                             arch.set(Attributes.LOCKED, true);
@@ -727,12 +724,13 @@ public final class ArchetypeMasterActions {
         if (blocker == null || !blocker.isInPlay() || blocker.isContested()) {
             return;
         }
-        action.actingMinion()
-                .filter(actor -> !actor.isContested())
-                .filter(actor -> "201735".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
-                .ifPresent(ignored -> payPool(game, game.view().player(blocker.controllerId()), 1));
+        View actor = action.actingMinion();
+        if (!actor.isContested()
+                && "201735".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+            payPool(game, game.view().player(blocker.controllerId()), 1);
+        }
         boolean politicalOrTitled = action.actionKind() == ActionKind.POLITICAL
-                || action.actingMinion().map(m -> isTitled().test(game, m)).orElse(false);
+                || isTitled().test(game, actor);
         if (!politicalOrTitled) {
             return;
         }
@@ -754,15 +752,9 @@ public final class ArchetypeMasterActions {
      */
     public static void applyPostCombatArchetypes(
             Game game, UUID actingMinionId, UUID defendingMinionId, ActionView action) {
-        if (game == null) {
-            return;
-        }
-        View acting = actingMinionId != null
-                ? game.views().filter(v -> actingMinionId.equals(v.id())).findFirst().orElse(null)
-                : null;
-        View defending = defendingMinionId != null
-                ? game.views().filter(v -> defendingMinionId.equals(v.id())).findFirst().orElse(null)
-                : null;
+        Objects.requireNonNull(game, "game is null");
+        View acting = actingMinionId != null ? game.getView(actingMinionId) : null;
+        View defending = defendingMinionId != null ? game.getView(defendingMinionId) : null;
 
         if (action != null
                 && action.actionKind() == ActionKind.ENTER_COMBAT
@@ -833,7 +825,9 @@ public final class ArchetypeMasterActions {
      */
     public static void applyStrikeArchetypes(
             Game game, View self, View opponent, StrikeKind opponentStrikeKind) {
-        if (game == null || self == null || !self.isInPlay() || self.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(self, "self is null");
+        if (!self.isInPlay() || self.isContested()) {
             return;
         }
         if (opponentStrikeKind != StrikeKind.DODGE && opponentStrikeKind != StrikeKind.COMBAT_ENDS) {
@@ -859,9 +853,9 @@ public final class ArchetypeMasterActions {
      */
     public static void applyReferendumArchetypes(
             Game game, ReferendumView referendum, ReferendumOutcome outcome) {
-        if (game == null || referendum == null || outcome == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(outcome, "outcome is null");
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.callingMinion()
                     .filter(caller -> caller.isInPlay() && !caller.isContested())
@@ -891,15 +885,16 @@ public final class ArchetypeMasterActions {
             referendum.callingMinion()
                     .filter(caller -> !caller.isContested())
                     .filter(caller -> "201698".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .ifPresent(ignored -> referendum.callingPlayer()
-                            .filter(p -> !p.isOusted())
-                            .ifPresent(p -> {
-                                p.set(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK,
-                                        p.optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0) + 2);
-                                if (p.hand().size() < p.effectiveHandSize()) {
-                                    game.queue().push(Events.drawToHandsize(p.id()));
-                                }
-                            }));
+                    .ifPresent(ignored -> {
+                        PlayerView p = referendum.callingPlayer();
+                        if (!p.isOusted()) {
+                            p.set(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK,
+                                    p.optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0) + 2);
+                            if (p.hand().size() < p.effectiveHandSize()) {
+                                game.queue().push(Events.drawToHandsize(p.id()));
+                            }
+                        }
+                    });
         }
         if (outcome == ReferendumOutcome.FAILED) {
             referendum.callingMinion()
@@ -933,9 +928,8 @@ public final class ArchetypeMasterActions {
      * @param activePlayer the active Methuselah entering {@link Phase#INFLUENCE}
      */
     public static void applyInfluencePhaseArchetypes(Game game, PlayerView activePlayer) {
-        if (game == null || activePlayer == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(activePlayer, "activePlayer is null");
         UUID playerId = activePlayer.id();
         List<View> attempted = game.views()
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -982,36 +976,37 @@ public final class ArchetypeMasterActions {
         if (distinctCount < 3) {
             return;
         }
-        action.actingMinion()
-                .filter(actor -> actor.isInPlay() && !actor.isContested())
-                .ifPresent(actor -> findUnusedAttachedArchetype(actor, ARCHETYPE_DABBLER).ifPresent(arch -> {
-                    arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
-                    if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                            && actor.optionalBoolean(Attributes.LOCKED, false)
-                            && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                        UUID promptId = UUID.randomUUID();
-                        Entity.Builder promptBuilder = Entity.builder()
-                                .id(promptId)
-                                .type(EntityType.GAME_ACTION)
-                                .attribute(Attributes.OWNER, action.actingPlayerId())
-                                .attribute(Attributes.CONTROLLER, action.actingPlayerId())
-                                .attribute(Attributes.GAME_ACTION_ID, DABBLER_CHOICE_ACTION)
-                                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
-                                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
-                                .attribute(Attributes.SUBJECT, actor.id());
-                        game.view().optionalId(Attributes.GAME_ACTION)
-                                .ifPresent(parentId -> promptBuilder.attribute(Attributes.PARENT, parentId));
-                        game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
-                                .ifPresent(parentLogId -> promptBuilder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
-                        game.registerEntity(promptBuilder.build());
-                        game.view().set(Attributes.GAME_ACTION, promptId);
-                        GameActionView promptView = game.getView(promptId, GameActionView.class);
-                        promptView.initGameAction();
-                        game.view().recordActionLog(promptView);
-                    } else {
-                        gainBloodCapped(actor, 1);
-                    }
-                }));
+        View actor = action.actingMinion();
+        if (actor.isInPlay() && !actor.isContested()) {
+            findUnusedAttachedArchetype(actor, ARCHETYPE_DABBLER).ifPresent(arch -> {
+                arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && actor.optionalBoolean(Attributes.LOCKED, false)
+                        && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                    UUID promptId = UUID.randomUUID();
+                    Entity.Builder promptBuilder = Entity.builder()
+                            .id(promptId)
+                            .type(EntityType.GAME_ACTION)
+                            .attribute(Attributes.OWNER, action.actingPlayerId())
+                            .attribute(Attributes.CONTROLLER, action.actingPlayerId())
+                            .attribute(Attributes.GAME_ACTION_ID, DABBLER_CHOICE_ACTION)
+                            .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                            .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                            .attribute(Attributes.SUBJECT, actor.id());
+                    game.view().optionalId(Attributes.GAME_ACTION)
+                            .ifPresent(parentId -> promptBuilder.attribute(Attributes.PARENT, parentId));
+                    game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                            .ifPresent(parentLogId -> promptBuilder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
+                    game.registerEntity(promptBuilder.build());
+                    game.view().set(Attributes.GAME_ACTION, promptId);
+                    GameActionView promptView = game.getView(promptId, GameActionView.class);
+                    promptView.initGameAction();
+                    game.view().recordActionLog(promptView);
+                } else {
+                    gainBloodCapped(actor, 1);
+                }
+            });
+        }
     }
 
     /**
@@ -1024,7 +1019,9 @@ public final class ArchetypeMasterActions {
      * @param victim the Methuselah who lost pool
      */
     public static void applyPreyPoolLossArchetypes(Game game, PlayerView victim) {
-        if (game == null || victim == null || game.views().noneMatch(GameView.class::isInstance)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(victim, "victim is null");
+        if (game.views().noneMatch(GameView.class::isInstance)) {
             return;
         }
         UUID activePlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
@@ -1046,7 +1043,7 @@ public final class ArchetypeMasterActions {
                         return;
                     }
                     arch.optionalId(Attributes.ATTACHED_TO)
-                            .flatMap(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .filter(host -> host.isInPlay() && !host.isContested())
                             .ifPresent(host -> {
                                 arch.set(Attributes.LOCKED, true);

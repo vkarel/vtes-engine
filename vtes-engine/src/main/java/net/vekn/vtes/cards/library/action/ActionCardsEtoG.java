@@ -281,15 +281,12 @@ public final class ActionCardsEtoG {
                                                                         .directed(true)
                                                                         .resolveAction((game, action) -> action
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
-                                                                                        .ifPresent(ally -> action.actingPlayer()
-                                                                                                        .ifPresent(player -> StandardGameActions
-                                                                                                                        .transferAllyControl(
-                                                                                                                                        game,
-                                                                                                                                        ally,
-                                                                                                                                        player)))))
+                                                                                        .map(game::getView)
+                                                                                        .ifPresent(ally -> StandardGameActions
+                                                                                                        .transferAllyControl(
+                                                                                                                        game,
+                                                                                                                        ally,
+                                                                                                                        action.actingPlayer()))))
                                                         .argument(StandardGameActions.stealAllyTargetArgument())
                                                         .assignable(vampireWithSuperior("pre"))
                                                         .usable(allOf(
@@ -398,19 +395,16 @@ public final class ActionCardsEtoG {
                                                                                                         Attributes.TARGET_CARD))
                                                                         .resolveAction((game, action) -> action
                                                                                         .optionalId(Attributes.TARGET_CARD)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
-                                                                                        .ifPresent(retainer -> action
-                                                                                                        .actingMinion()
-                                                                                                        .ifPresent(actor -> action
-                                                                                                                        .actingPlayer()
-                                                                                                                        .ifPresent(player -> StandardGameActions
-                                                                                                                                        .transferRetainerControl(
-                                                                                                                                                        game,
-                                                                                                                                                        retainer,
-                                                                                                                                                        actor,
-                                                                                                                                                        player))))))
+                                                                                        .map(game::getView)
+                                                                                        .ifPresent(retainer -> {
+                                                                                            View actor = action.actingMinion();
+                                                                                            StandardGameActions
+                                                                                                                        .transferRetainerControl(
+                                                                                                                                        game,
+                                                                                                                                        retainer,
+                                                                                                                                        actor,
+                                                                                                                                        action.actingPlayer());
+                                                                                        })))
                                                         .argument(StandardGameActions.stealRetainerTargetArgument())
                                                         .assignable(vampireWith("dom"))
                                                         .usable(allOf(
@@ -422,15 +416,12 @@ public final class ActionCardsEtoG {
                                                                         .directed(true)
                                                                         .resolveAction((game, action) -> action
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
-                                                                                        .ifPresent(ally -> action.actingPlayer()
-                                                                                                        .ifPresent(player -> StandardGameActions
-                                                                                                                        .transferAllyControl(
-                                                                                                                                        game,
-                                                                                                                                        ally,
-                                                                                                                                        player)))))
+                                                                                        .map(game::getView)
+                                                                                        .ifPresent(ally -> StandardGameActions
+                                                                                                        .transferAllyControl(
+                                                                                                                        game,
+                                                                                                                        ally,
+                                                                                                                        action.actingPlayer()))))
                                                         .argument(StandardGameActions.stealAllyTargetArgument())
                                                         .assignable(vampireWithSuperior("dom"))
                                                         .usable(allOf(
@@ -574,13 +565,10 @@ public final class ActionCardsEtoG {
                                                                         .resolveAction((game, action) -> {
                                                                                 int dealt = resolveBleedAction(game, action);
                                                                                 if (dealt > 0) {
-                                                                                        action.actingMinion()
-                                                                                                        .filter(v -> hasClan(
-                                                                                                                        "Tzimisce")
-                                                                                                                        .test(game, v))
-                                                                                                        .ifPresent(v -> v.set(
-                                                                                                                        Attributes.FIENDISH_TONGUE_UNLOCK_READY,
-                                                                                                                        true));
+                                                                                        View actor = action.actingMinion();
+                                                                                        if (hasClan("Tzimisce").test(game, actor)) {
+                                                                                                actor.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, true);
+                                                                                        }
                                                                                 }
                                                                         }))
                                                         .assignable(vampireOfSect(Sect.SABBAT))
@@ -596,9 +584,7 @@ public final class ActionCardsEtoG {
                                                                         .directed(false)
                                                                         .resolveAction((game, action) -> action
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
+                                                                                        .map(game::getView)
                                                                                         .ifPresent(target -> StandardGameActions
                                                                                                         .gainBloodCapped(target,
                                                                                                                         4))))
@@ -682,10 +668,9 @@ public final class ActionCardsEtoG {
                                                                         .directed(true)
                                                                         .resolveAction((game, action) -> {
                                                                                 if (resolveBleedAction(game, action) >= 1) {
-                                                                                        action.actingMinion().ifPresent(
-                                                                                                        actor -> gainBlood(
-                                                                                                                        actor,
-                                                                                                                        1));
+                                                                                        gainBlood(
+                                                                                                                        action.actingMinion(),
+                                                                                                                        1);
                                                                                 }
                                                                         }))
                                                         .assignable(allOf(isVampire(), hasMinCapacity(5)))
@@ -1148,23 +1133,18 @@ public final class ActionCardsEtoG {
                                                                                 game.view().appendCurrentActionLogDetail(
                                                                                                 "stole " + vampName
                                                                                                                 + " from torpor");
-                                                                                action.actingMinion()
-                                                                                                .filter(actor -> actor
-                                                                                                                .optionalEnum(Attributes.REGION,
-                                                                                                                                Region.class,
-                                                                                                                                null) == Region.READY
-                                                                                                                && actor.optionalInteger(
-                                                                                                                                Attributes.BLOOD,
-                                                                                                                                0) >= 2)
-                                                                                                .ifPresent(actor -> StandardGameActions
-                                                                                                                .openFollowUpPrompt(
-                                                                                                                                game,
-                                                                                                                                StandardGameActions.GRAVEROBBING_READY,
-                                                                                                                                newCtrlId,
-                                                                                                                                actor.id(),
-                                                                                                                                action.id(),
-                                                                                                                                Map.of(Attributes.TARGET_MINION,
-                                                                                                                                                target.id().toString())));
+                                                                                View actor = action.actingMinion();
+                                                                                if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                                                                && actor.optionalInteger(Attributes.BLOOD, 0) >= 2) {
+                                                                                        StandardGameActions.openFollowUpPrompt(
+                                                                                                        game,
+                                                                                                        StandardGameActions.GRAVEROBBING_READY,
+                                                                                                        newCtrlId,
+                                                                                                        actor.id(),
+                                                                                                        action.id(),
+                                                                                                        Map.of(Attributes.TARGET_MINION,
+                                                                                                                        target.id().toString()));
+                                                                                }
                                                                         }))
                                                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                                                         .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1260,12 +1240,13 @@ private static int countGehennaInPlay(Game game) {
                                 .hunt()
                                 .baseStealth(2)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
                                     ActionCardHelpers.addBloodUpToCapacity(actor, 1);
                                     if (notHasAttachedCard(id).test(game, actor)) {
                                         ActionCardHelpers.attachActionCardToView(game, action, actor, card -> { });
                                     }
-                                })))
+                                }))
                         .assignable(vampireOfSect(Sect.LAIBON))
                         .usable(isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":hunt_stealth")
@@ -1355,7 +1336,7 @@ private static int countGehennaInPlay(Game game) {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     View source = action.optionalId(Attributes.SOURCE_CARD)
                                             .or(() -> action.optionalId(Attributes.PROVIDER))
                                             .flatMap(cid -> LibraryCardSupport.findView(game, cid))
@@ -1451,12 +1432,14 @@ private static int countGehennaInPlay(Game game) {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor ->
-                                        action.sourceCard().ifPresent(card -> {
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
+                                    action.sourceCard().ifPresent(card -> {
                                             card.moveTo(Region.IN_PLAY);
                                             actor.attachView(card);
                                             game.reconcile();
-                                        }))))
+                                        });
+                                }))
                         .assignable(vampireOfClan("Osebo"))
                         .usable(allOf(isReadyAndUnlocked(), (game, subject) -> subject != null
                                 && subject.attachedViews().stream().noneMatch(att -> att.isInPlay()
@@ -1477,28 +1460,32 @@ private static int countGehennaInPlay(Game game) {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .ifPresent(a -> StandardGameActions.gainBloodCapped(a, 2))))
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
+                                    StandardGameActions.gainBloodCapped(a, 2);
+                                }))
                         .assignable(vampireWith("for"))
                         .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(a -> {
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
                                     StandardGameActions.gainBloodCapped(a, 2);
                                     a.set(Attributes.UNLOCK_NEXT_DISCARD_PHASE, true);
-                                })))
+                                }))
                         .assignable(vampireWith("spi"))
                         .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(a -> {
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
                                     StandardGameActions.gainBloodCapped(a, 2);
                                     a.set(Attributes.LOCKED, false);
-                                })))
+                                }))
                         .assignable(vampireWithSuperior("spi"))
                         .usable(isReadyAndUnlocked()));
     }
@@ -1523,7 +1510,7 @@ private static int countGehennaInPlay(Game game) {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     View loc = action.targetCard().orElse(null);
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     View card = action.sourceCard().orElse(null);
                                     if (loc != null && card != null) {
                                         card.moveTo(Region.IN_PLAY);
@@ -1544,7 +1531,7 @@ private static int countGehennaInPlay(Game game) {
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
                                     View reactor = eff.subject().orElse(null);
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     if (reactor != null) {
                                         reactor.set(Attributes.LOCKED, false);
                                     }
@@ -1579,7 +1566,7 @@ private static int countGehennaInPlay(Game game) {
                         })
                         .evaluate((game, av) -> {
                             View provider = av.provider().orElse(null);
-                            ActionView action = game.view().currentAction().orElse(null);
+                            ActionView action = game.view().mandatoryCurrentAction();
                             if (provider != null && action != null) {
                                 UUID boundVampId = parseUuid(provider.optionalString(Attributes.OPTION).orElse(null));
                                 UUID actorId = action.actingMinionId();
@@ -1609,7 +1596,8 @@ private static GameActionDefinitionBuilder enticementAction(int poolBurn, BiPred
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
                         .directed(true)
-                        .resolveAction((game, action) -> action.actingPlayer().ifPresent(ctrl -> {
+                        .resolveAction((game, action) -> {
+                            PlayerView ctrl = action.actingPlayer();
                             if (!game.view().edgeHolderId().map(ctrl.id()::equals).orElse(false)) {
                                 return;
                             }
@@ -1621,7 +1609,7 @@ private static GameActionDefinitionBuilder enticementAction(int poolBurn, BiPred
                                     .filter(v -> isMinion().test(game, v) && isReady().test(game, v)
                                             && ctrl.id().equals(v.controllerId()))
                                     .forEach(m -> m.markUsedThisTurn("bleed_action"));
-                        })))
+                        }))
                 .assignable(assignable)
                 .usable(allOf(isReadyAndUnlocked(), hasTheEdge()));
     }
@@ -1639,9 +1627,12 @@ private static GameActionDefinitionBuilder enticementAction(int poolBurn, BiPred
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .filter(actor -> actor.optionalInteger(Attributes.BLOOD, 0) >= 4)
-                                        .ifPresent(actor -> StandardGameActions.gainBloodCapped(actor, 4))))
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
+                                    if (actor.optionalInteger(Attributes.BLOOD, 0) >= 4) {
+                                        StandardGameActions.gainBloodCapped(actor, 4);
+                                    }
+                                }))
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(4))));
     }
@@ -1695,8 +1686,10 @@ private static GameActionDefinitionBuilder enticementAction(int poolBurn, BiPred
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .ifPresent(a -> ActionCardHelpers.attachActionCardToView(game, action, a, card -> { }))))
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
+                                    ActionCardHelpers.attachActionCardToView(game, action, a, card -> { });
+                                }))
                         .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
                         .usable(readyWithBlood(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":wake_block")
@@ -1738,7 +1731,7 @@ private static GameActionDefinitionBuilder enticementAction(int poolBurn, BiPred
                                     action.optionalId(Attributes.TARGET_MINION)
                                             .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
                                             .ifPresent(t -> t.set(Attributes.LOCKED, true));
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .assignable(vampireWith("pre"))
                         .usable(allOf(readyWithBlood(2),
@@ -1755,7 +1748,8 @@ private static GameActionDefinitionBuilder enticementAction(int poolBurn, BiPred
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(true)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
                                     int locked = ActionCardHelpers.lockAllUnlockedOrun(actor);
                                     action.optionalId(Attributes.TARGET_MINION)
                                             .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
@@ -1766,7 +1760,7 @@ private static GameActionDefinitionBuilder enticementAction(int poolBurn, BiPred
                                                     game.reconcile();
                                                 }
                                             });
-                                })))
+                                }))
                         .assignable(vampireWithSuperior("pre"))
                         .usable(allOf(readyWithBlood(2), (game, s) -> ActionCardHelpers.countUnlockedOrun(s) > 0))
                         .argument(ActionCardHelpers.readyVampireTargetArg()));
@@ -1872,7 +1866,7 @@ private static GameActionDefinitionBuilder felineSaboteurAction(boolean superior
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     View victim = action.optionalId(Attributes.TARGET_MINION)
                                             .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
                                             .orElse(null);
@@ -1919,7 +1913,7 @@ private static GameActionDefinitionBuilder felineSaboteurAction(boolean superior
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     View target = action.targetMinion().orElse(null);
                                     String choice = action.optionalString(Attributes.OPTION).orElse("");
                                     if (actor == null || target == null) {
@@ -1979,13 +1973,12 @@ private static GameActionDefinitionBuilder felineSaboteurAction(boolean superior
                                 .directed(true)
                                 .resolveAction((game, action) -> {
                                     StandardGameActions.resolveBleedAction(game, action);
-                                    action.actingPlayer().ifPresent(p -> {
-                                        int draws = Math.min(2, p.library().size());
-                                        if (draws > 0) {
-                                            net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(
-                                                    game, p.id(), draws);
-                                        }
-                                    });
+                                    PlayerView p = action.actingPlayer();
+                                    int draws = Math.min(2, p.library().size());
+                                    if (draws > 0) {
+                                        net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(
+                                                game, p.id(), draws);
+                                    }
                                 }))
                         .assignable(vampireWith("cel"))
                         .usable(isReadyAndUnlocked()))
@@ -1995,7 +1988,7 @@ private static GameActionDefinitionBuilder felineSaboteurAction(boolean superior
                                 .directed(true)
                                 .resolveAction((game, action) -> {
                                     StandardGameActions.resolveBleedAction(game, action);
-                                    action.actingMinion().ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .assignable(vampireWithSuperior("cel"))
                         .usable(isReadyAndUnlocked()));
@@ -2021,12 +2014,12 @@ private static GameActionDefinitionBuilder felineSaboteurAction(boolean superior
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                     action.optionalId(Attributes.TARGET_CARD)
                                             .flatMap(cid -> ActionCardHelpers.findView(game, cid))
                                             .ifPresent(card -> {
                                                 card.moveTo(Region.HAND);
-                                                action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                                action.actingPlayer().reconcile();
                                             });
                                 }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -2045,7 +2038,7 @@ private static GameActionDefinitionBuilder felineSaboteurAction(boolean superior
                                 .resolveAction((game, action) -> {
                                     action.sourceCard().ifPresent(c -> c.setEffectLevel(Attributes.EFFECT_LEVEL_INFERIOR));
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .assignable(allOf(vampireWith("pre"), hasSect(Sect.ANARCH)))
                         .usable(readyWithBlood(1)))
@@ -2056,7 +2049,7 @@ private static GameActionDefinitionBuilder felineSaboteurAction(boolean superior
                                 .resolveAction((game, action) -> {
                                     action.sourceCard().ifPresent(c -> c.setEffectLevel(Attributes.EFFECT_LEVEL_SUPERIOR));
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .assignable(allOf(vampireWith("vic"), hasSect(Sect.ANARCH)))
                         .usable(readyWithBlood(1)))
@@ -2102,7 +2095,7 @@ private static GameActionDefinitionBuilder felineSaboteurAction(boolean superior
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.actingMinion().ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH), isNonTitled()))
                         .usable(isReadyAndUnlocked()));
@@ -2221,7 +2214,7 @@ private static List<View> stealableAttachments(View host) {
                                 .putsVampireInPlay()
                                 .resolveAction((game, action) -> {
                                     View card = action.sourceCard().orElse(null);
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     if (card == null || actor == null) {
                                         return;
                                     }
@@ -2236,7 +2229,7 @@ private static List<View> stealableAttachments(View host) {
                                         card.set(Attributes.CLAN, clan);
                                     }
                                     card.moveTo(Region.READY);
-                                    action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                    action.actingPlayer().reconcile();
                                     game.reconcile();
                                 }))
                         .assignable(allOf(isVampire(), isNonSterile()))

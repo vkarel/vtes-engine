@@ -69,29 +69,23 @@ public final class LibraryMasterHelpers {
                 if (hunterId == null) {
                         return;
                 }
-                game.views()
-                                .filter(v -> hunterId.equals(v.id()))
-                                .filter(v -> isVampire().test(game, v) && hasClan("Banu Haqim").test(game, v))
-                                .findFirst()
-                                .ifPresent(hunter -> {
-                                        UUID hunterCtrlId = hunter.optionalId(Attributes.CONTROLLER).orElse(null);
-                                        if (hunterCtrlId == null) {
-                                                return;
-                                        }
-                                        game.views()
-                                                        .filter(v -> v.isInPlay()
-                                                                        && !v.isContested()
-                                                                        && !v.optionalBoolean(Attributes.LOCKED, false)
-                                                                        && "100172".equals(v.optionalString(
-                                                                                        Attributes.CARD_ID)
-                                                                                        .orElse(null))
-                                                                        && hunterCtrlId.equals(v.optionalId(
-                                                                                        Attributes.CONTROLLER)
-                                                                                        .orElse(null)))
-                                                        .forEach(throne -> throne.set(
-                                                                        Attributes.BLACK_THRONE_CONTRACT_TRIGGERED,
-                                                                        true));
-                                });
+                View hunter = game.getView(hunterId);
+                if (isVampire().test(game, hunter) && hasClan("Banu Haqim").test(game, hunter)) {
+                        UUID hunterCtrlId = hunter.controllerId();
+                        game.views()
+                                        .filter(v -> v.isInPlay()
+                                                        && !v.isContested()
+                                                        && !v.optionalBoolean(Attributes.LOCKED, false)
+                                                        && "100172".equals(v.optionalString(
+                                                                        Attributes.CARD_ID)
+                                                                        .orElse(null))
+                                                        && hunterCtrlId.equals(v.optionalId(
+                                                                        Attributes.CONTROLLER)
+                                                                        .orElse(null)))
+                                        .forEach(throne -> throne.set(
+                                                        Attributes.BLACK_THRONE_CONTRACT_TRIGGERED,
+                                                        true));
+                }
         }
 
         public static boolean isControlledReadyBanuHaqim(Game game, View view, UUID controllerId) {
@@ -106,9 +100,9 @@ public final class LibraryMasterHelpers {
 
         public static boolean referendumChoosesControlledReadyBanuHaqim(
                         Game game, ReferendumView ref, UUID controllerId) {
-                if (game == null || ref == null || controllerId == null) {
-                        return false;
-                }
+                java.util.Objects.requireNonNull(game, "game is null");
+                java.util.Objects.requireNonNull(ref, "ref is null");
+                java.util.Objects.requireNonNull(controllerId, "controllerId is null");
                 for (String argName : ref.argumentNames()) {
                         String raw = ref.argument(argName).orElse("");
                         if (raw.isBlank()) {
@@ -125,11 +119,8 @@ public final class LibraryMasterHelpers {
                                 }
                                 try {
                                         UUID candidateId = UUID.fromString(cleaned);
-                                        boolean matches = game.views()
-                                                        .filter(v -> candidateId.equals(v.id()))
-                                                        .anyMatch(v -> isControlledReadyBanuHaqim(
-                                                                        game, v, controllerId));
-                                        if (matches) {
+                                        if (game.hasView(candidateId) && isControlledReadyBanuHaqim(
+                                                        game, game.getView(candidateId), controllerId)) {
                                                 return true;
                                         }
                                 } catch (IllegalArgumentException ignored) {

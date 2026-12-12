@@ -407,7 +407,7 @@ public final class EquipmentCardsAtoR {
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                                     UUID bearerId = provider.attachedToId().orElse(null);
-                                    ActionView action = game.view().currentAction().orElse(null);
+                                    ActionView action = game.view().mandatoryCurrentAction();
                                     if (bearerId == null || action == null) {
                                         return;
                                     }
@@ -505,7 +505,7 @@ public final class EquipmentCardsAtoR {
                                         .bleed()
                                         .directed(true)
                                         .resolveAction((game, action) -> {
-                                            action.actingMinion().ifPresent(m -> StandardGameActions.payBlood(m, 1));
+                                            StandardGameActions.payBlood(action.actingMinion(), 1);
                                             StandardGameActions.bleedActionDefinition().resolve(game, action);
                                         })
                                         .build())
@@ -1103,7 +1103,7 @@ public final class EquipmentCardsAtoR {
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                                     UUID bearerId = provider.attachedToId().orElse(null);
-                                    CombatView combat = game.view().currentCombat().orElse(null);
+                                    CombatView combat = game.view().mandatoryCurrentCombat();
                                     if (bearerId == null || combat == null) {
                                         return;
                                     }
@@ -1581,7 +1581,7 @@ private static final String REACTION_TYPE = "Reaction";
                         })
                         .evaluate((game, av) -> {
                             av.provider().ifPresent(card -> card.set(Attributes.LOCKED, true));
-                            ReferendumView ref = game.view().currentReferendum().orElse(null);
+                            ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             if (ref != null) {
                                 av.subject().ifPresent(bearer -> ref.addMinionBonusVotes(bearer.id(), 1));
                             }
@@ -1823,17 +1823,16 @@ private static CardBuilder baseVehicleBuilder(
                                 .directed(true)
                                 .resolveAction((game, action) -> {
                                     action.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(tid -> game.views().filter(v -> tid.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .filter(v -> isInPlayLocation.test(game, v))
                                             .ifPresent(loc -> StandardGameActions.burnPermanentToAshHeap(game, loc));
                                     action.sourceCard()
-                                            .or(() -> action.actingMinion()
-                                                    .flatMap(actor -> actor.attachedViews().stream()
-                                                            .filter(v -> v.isInPlay()
-                                                                    && !v.isContested()
-                                                                    && id.equals(v.optionalString(Attributes.CARD_ID)
-                                                                            .orElse(null)))
-                                                            .findFirst()))
+                                            .or(() -> action.actingMinion().attachedViews().stream()
+                                                    .filter(v -> v.isInPlay()
+                                                            && !v.isContested()
+                                                            && id.equals(v.optionalString(Attributes.CARD_ID)
+                                                                    .orElse(null)))
+                                                    .findFirst())
                                             .ifPresent(bombView -> StandardGameActions.burnPermanentToAshHeap(game, bombView));
                                 }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -1873,17 +1872,16 @@ private static CardBuilder baseVehicleBuilder(
                                 .baseBleed(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    int otherEquipBleed = action.actingMinion()
-                                            .map(actor -> actor.attachedViews().stream()
-                                                    .filter(att -> att.isInPlay() && !att.isContested())
-                                                    .filter(att -> !id.equals(att.optionalString(Attributes.CARD_ID)
-                                                            .orElse(null)))
-                                                    .filter(att -> att.optionalCard()
-                                                            .map(c -> EquipmentCardHelpers.EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
-                                                            .orElse(false))
-                                                    .mapToInt(att -> equipmentBleedBonus(actor, att))
-                                                    .sum())
-                                            .orElse(0);
+                                    View actor = action.actingMinion();
+                                    int otherEquipBleed = actor.attachedViews().stream()
+                                            .filter(att -> att.isInPlay() && !att.isContested())
+                                            .filter(att -> !id.equals(att.optionalString(Attributes.CARD_ID)
+                                                    .orElse(null)))
+                                            .filter(att -> att.optionalCard()
+                                                    .map(c -> EquipmentCardHelpers.EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                                                    .orElse(false))
+                                            .mapToInt(att -> equipmentBleedBonus(actor, att))
+                                            .sum();
                                     if (otherEquipBleed > 0) {
                                         int current = action.optionalInteger(Attributes.BLEED_AMOUNT, 0);
                                         action.set(Attributes.BLEED_AMOUNT, current - otherEquipBleed);
@@ -1914,7 +1912,8 @@ private static CardBuilder baseVehicleBuilder(
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
                                     UUID ctrlId = actor.controllerId();
                                     game.views()
                                             .filter(v -> v.isInPlay() && !v.isAnyContested())
@@ -1923,7 +1922,7 @@ private static CardBuilder baseVehicleBuilder(
                                             .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                             .filter(v -> isVampire().test(game, v) && hasSect(Sect.SABBAT).test(game, v))
                                             .forEach(v -> StandardGameActions.gainBloodCapped(v, 1));
-                                })))
+                                }))
                         .assignable(titledReq)
                         .usable((game, provider, subject) -> game != null
                                 && provider != null && provider.isInPlay() && !provider.isContested()
@@ -2186,7 +2185,7 @@ private static DamagePacket firstPreventablePacket(CombatView combat, UUID beare
                                             vamp.set(Attributes.BLOOD, 0);
                                             vamp.set(Attributes.LOCKED, false);
                                             vamp.moveTo(Region.UNCONTROLLED);
-                                            action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                            action.actingPlayer().reconcile();
                                         })))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)
@@ -2228,8 +2227,10 @@ private static DamagePacket firstPreventablePacket(CombatView combat, UUID beare
                         .name("Helicopter: Lock to Unlock After Successful Action")
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
-                                .onAttach((game, action, effect) -> action.actingMinion()
-                                        .ifPresent(actor -> actor.set(Attributes.LOCKED, false))))
+                                .onAttach((game, action, effect) -> {
+                                    View actor = action.actingMinion();
+                                    actor.set(Attributes.LOCKED, false);
+                                }))
                         .assignable(isMinion())
                         .usable((game, provider, subject) -> game != null
                                 && provider != null && provider.isInPlay() && !provider.isContested()
@@ -2285,7 +2286,9 @@ private static DamagePacket firstPreventablePacket(CombatView combat, UUID beare
                         .name("Inveraray, Scotland: Move 1 Blood to Location")
                         .action(ActionDefinition.builder()
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> actor.attachedViews().stream()
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
+                                    actor.attachedViews().stream()
                                         .filter(a -> a.isInPlay() && !a.isContested()
                                                 && id.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
                                         .findFirst()
@@ -2295,7 +2298,8 @@ private static DamagePacket firstPreventablePacket(CombatView combat, UUID beare
                                                 StandardGameActions.payBlood(actor, 1);
                                                 loc.set(Attributes.BLOOD, current + 1);
                                             }
-                                        }))))
+                                        });
+                                }))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> EquipmentCardHelpers.isAttachedReadyUnlockedBearer(game, provider, subject)
                                 && readyWithBlood(1).test(game, subject)
@@ -2407,7 +2411,7 @@ private static boolean isPreventActionUsable(
                         return CostModifier.CostDelta.ZERO;
                     }
                     boolean actingHasMask = ctx.game().view().currentAction()
-                            .flatMap(ActionView::actingMinion)
+                            .map(ActionView::actingMinion)
                             .filter(actor -> hasSect(Sect.LAIBON).test(ctx.game(), actor))
                             .filter(actor -> actor.attachedViews().stream()
                                     .anyMatch(a -> a.isInPlay() && !a.isContested()
@@ -2538,8 +2542,7 @@ private static boolean isPreventActionUsable(
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     StandardGameActions.resolveEquipOrEmployAction(game, action, 0, 0, 0, null);
-                                    action.actingMinion()
-                                            .ifPresent(actor -> actor.set(Attributes.UNLOCK_AT_END_OF_TURN, true));
+                                    action.actingMinion().set(Attributes.UNLOCK_AT_END_OF_TURN, true);
                                 }))
                         .assignable(isMinion())
                         .usable(allOf(isReadyAndUnlocked(), notHasAttachedCard(id))))
@@ -2677,7 +2680,8 @@ private static boolean isPreventActionUsable(
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingPlayer().ifPresent(ctrl -> {
+                                .resolveAction((game, action) -> {
+                                    PlayerView ctrl = action.actingPlayer();
                                     for (UUID cardId : LibraryCardSupport.parseUuidCsv(action.optionalString(Attributes.TARGET_CARD_2).orElse(""))) {
                                         LibraryCardSupport.findView_ActionWave14(game, cardId)
                                                 .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
@@ -2685,7 +2689,7 @@ private static boolean isPreventActionUsable(
                                                 .ifPresent(c -> c.moveTo(Region.ASH_HEAP));
                                     }
                                     ctrl.reconcile();
-                                })))
+                                }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD_2)
                                 .entityTypes(EntityType.CARD)
                                 .selections(1, 3)

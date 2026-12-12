@@ -654,7 +654,7 @@ public final class CryptCardsUtoV {
                                         && subject != null
                                         && provider.controllerId().equals(subject.id())
                                         && provider.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD)
-                                                .flatMap(cardId -> game.views().filter(v -> cardId.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
                                                 .filter(c -> subject.id().equals(c.ownerId()))
                                                 .isPresent())
@@ -664,14 +664,13 @@ public final class CryptCardsUtoV {
                                     if (cardId == null) {
                                         return;
                                     }
-                                    game.views().filter(v -> cardId.equals(v.id())).findFirst().ifPresent(card -> {
-                                        if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
-                                            PlayerView owner = game.getView(card.ownerId(), PlayerView.class);
-                                            card.moveTo(Region.LIBRARY);
-                                            owner.reconcile();
-                                            owner.shuffle(owner.library());
-                                        }
-                                    });
+                                    View card = game.getView(cardId);
+                                    if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
+                                        PlayerView owner = game.view().player(card.ownerId());
+                                        card.moveTo(Region.LIBRARY);
+                                        owner.reconcile();
+                                        owner.shuffle(owner.library());
+                                    }
                                 }))));
 
         add(cards, CardBuilder.create("201439")
@@ -939,7 +938,7 @@ public final class CryptCardsUtoV {
                                 .action(ActionDefinition.builder("201823:steal_location")
                                         .directed(true)
                                         .resolveAction((game, action) -> {
-                                            View actor = action.actingMinion().orElse(null);
+                                            View actor = action.actingMinion();
                                             if (actor == null) {
                                                 return;
                                             }
@@ -1240,7 +1239,8 @@ private static Set<String> parseVidalUsed(View vidal) {
                                             .toList();
                                 })
                                 .build())
-                        .resolvePassed((game, ref) -> ref.callingPlayer().ifPresent(ctrl -> {
+                        .resolvePassed((game, ref) -> {
+                            PlayerView ctrl = ref.callingPlayer();
                             List<UUID> ids = parseUuidList(ref.optionalString(Attributes.TARGET_CARD).orElse(""));
                             for (UUID cid : ids) {
                                 if (game.hasView(cid)) {
@@ -1252,7 +1252,7 @@ private static Set<String> parseVidalUsed(View vidal) {
                                 }
                             }
                             ctrl.reconcile();
-                        })))
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(
                         inPhase(Phase.MINION),
@@ -1487,8 +1487,9 @@ private static TriggerDefinitionBuilder vasiliyBleedPreyUnlockTrigger() {
                             && !findHandCardsWithDiscipline(game, provider.controllerId(), Disciplines.AUSPEX)
                                     .isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(velya -> game.view().currentCombat()
-                        .ifPresent(combat -> av.optionalId(Attributes.TARGET_CARD)
+                .evaluate((game, av) -> av.provider().ifPresent(velya -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
+    av.optionalId(Attributes.TARGET_CARD)
                                 .filter(game::hasView)
                                 .ifPresent(cardId -> {
                                     PlayerView ctrl = game.view().player(velya.controllerId());
@@ -1499,7 +1500,8 @@ private static TriggerDefinitionBuilder vasiliyBleedPreyUnlockTrigger() {
                                     velya.set(VELYA_USED_COMBAT, combat.id().toString());
                                     CryptCardHelpers.grantTimedCombatEffectUse(game, combat, "201434:press_effect",
                                             velya.id(), velya.id(), "201434");
-                                }))));
+                                });
+}));
     }
 
 /**
@@ -1648,15 +1650,13 @@ private static TriggerDefinitionBuilder verbruchEnterPlayTrigger() {
                             || step == ActionState.POST_ACTION) {
                         return false;
                     }
-                    return action.actingMinion()
-                            .filter(actor -> hasClan("Banu Haqim").test(game, actor))
-                            .isPresent();
+                    return hasClan("Banu Haqim").test(game, action.actingMinion());
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(victoria -> {
                     UUID cardId = av.mandatoryId(Attributes.SOURCE_CARD);
                     StandardGameActions.discardCardFromHandWithoutDraw(game, av.controllerId(), cardId);
-                    game.view().currentAction().ifPresent(action ->
-                            action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1));
+                    ActionView action = game.view().mandatoryCurrentAction();
+                    action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                 }));
     }
 
@@ -1749,19 +1749,19 @@ private static TriggerDefinitionBuilder verbruchEnterPlayTrigger() {
                             || !provider.controllerId().equals(action.targetPlayerId().orElse(null))) {
                         return false;
                     }
-                    View actor = action.actingMinion().orElse(null);
+                    View actor = action.actingMinion();
                     return actor != null
                             && CardRequirements.isVampire().test(game, actor)
                             && actor.integerValue(Attributes.CAPACITY, 0).value() <= 4;
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(victorine -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(victorine -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (victorine.controllerId().equals(
                                     game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null))) {
                                 game.view().set(Attributes.EDGE_HOLDER, (UUID) null);
                                 action.failFromEffect();
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -1896,7 +1896,7 @@ private static TriggerDefinitionBuilder violetTremainPostCombatCapacityTrigger()
                         .directed(false)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View virgil = action.actingMinion().orElse(null);
+                            View virgil = action.actingMinion();
                             View ret = action.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
@@ -1939,7 +1939,7 @@ private static TriggerDefinitionBuilder violetTremainPostCombatCapacityTrigger()
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View virgil = action.actingMinion().orElse(null);
+                            View virgil = action.actingMinion();
                             View host = action.targetMinion().orElse(null);
                             View ret = action.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
@@ -1997,12 +1997,13 @@ private static TriggerDefinitionBuilder violetTremainPostCombatCapacityTrigger()
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(garg -> {
+                        .resolveAction((game, action) -> {
+                            View garg = action.actingMinion();
                             garg.set(SLAVE_FREED, true);
                             garg.set(Card.SLAVE_CLAN, (String) null);
                             garg.set(Attributes.SECT, Sect.INDEPENDENT);
                             game.reconcile();
-                        })))
+                        }))
                 .assignable(allOf(isVampire(), CardRequirements.hasClan("Gargoyle")))
                 .usable((game, provider, subject) -> provider != null
                         && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -2032,11 +2033,10 @@ private static ActionModifier virstaniaGargoyleBleedBonus() {
                         .bleed()
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            action.actingMinion().ifPresent(garg -> {
+                            View garg = action.actingMinion();
                                 if (garg.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                     StandardGameActions.payBlood(garg, 1);
                                 }
-                            });
                             StandardGameActions.resolveBleedAction(game, action);
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
@@ -2092,7 +2092,7 @@ private static ActionModifier virstaniaGargoyleBleedBonus() {
                             && game.view().currentWindow() != GameWindow.POST_ACTION) {
                         return false;
                     }
-                    View actor = action.actingMinion().orElse(null);
+                    View actor = action.actingMinion();
                     if (actor == null
                             || actor.isContested()
                             || !actor.optionalBoolean(Attributes.LOCKED, false)
@@ -2106,7 +2106,7 @@ private static ActionModifier virstaniaGargoyleBleedBonus() {
                     return resolvedCard != null && resolvedCard.isVehicle();
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(vulture -> game.view().currentAction()
-                        .flatMap(ActionView::actingMinion)
+                        .map(ActionView::actingMinion)
                         .ifPresent(actor -> {
                             actor.set(Attributes.LOCKED, false);
                             vulture.set(VULTURE_UNLOCK_USED, true);

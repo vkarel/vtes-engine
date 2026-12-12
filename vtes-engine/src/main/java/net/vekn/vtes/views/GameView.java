@@ -575,7 +575,8 @@ public class GameView extends View {
      * @param actionView the initialized game action view to log
      */
     public void recordActionLog(GameActionView actionView) {
-        if (actionView == null || actionView.optionalId(Attributes.ACTION_LOG_ID).isPresent()) {
+        Objects.requireNonNull(actionView, "actionView is null");
+        if (actionView.optionalId(Attributes.ACTION_LOG_ID).isPresent()) {
             return;
         }
         GameActionDefinition def = actionView.definition();
@@ -768,7 +769,8 @@ public class GameView extends View {
      * @param actionView the game action view whose gathered arguments should be summarized
      */
     public void enrichActionLogFromArguments(GameActionView actionView) {
-        if (actionView == null || actionView.optionalBoolean(Attributes.LOG_ARGS_ENRICHED, false)) {
+        Objects.requireNonNull(actionView, "actionView is null");
+        if (actionView.optionalBoolean(Attributes.LOG_ARGS_ENRICHED, false)) {
             return;
         }
         UUID logId = actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null);
@@ -1173,6 +1175,19 @@ public class GameView extends View {
     }
 
     /**
+     * Resolves and returns the currently active {@link ReferendumView}, failing fast when
+     * no active referendum exists in the game state.
+     *
+     * @return the active {@link ReferendumView}
+     * @throws EngineNoSuchElementException if no active referendum exists
+     */
+    public ReferendumView mandatoryCurrentReferendum() {
+        return currentReferendum().orElseThrow(() -> TraceContext.of(this, "mandatoryCurrentReferendum")
+                .noSuchElement("No active referendum")
+                .build());
+    }
+
+    /**
      * Clears the current ongoing referendum reference on this game view.
      */
     public void clearCurrentReferendum() {
@@ -1203,6 +1218,19 @@ public class GameView extends View {
                 .filter(CombatView.class::isInstance)
                 .map(CombatView.class::cast)
                 .findFirst());
+    }
+
+    /**
+     * Resolves and returns the currently active {@link CombatView}, failing fast when
+     * no active combat exists in the game state.
+     *
+     * @return the active {@link CombatView}
+     * @throws EngineNoSuchElementException if no active combat exists
+     */
+    public CombatView mandatoryCurrentCombat() {
+        return currentCombat().orElseThrow(() -> TraceContext.of(this, "mandatoryCurrentCombat")
+                .noSuchElement("No active combat")
+                .build());
     }
 
     /**

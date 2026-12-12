@@ -375,10 +375,11 @@ public final class AllyCardsRtoZ {
                                                         .evaluate((game, av) -> {
                                                                 av.provider().ifPresent(p -> StandardGameActions
                                                                                 .burnPermanentToAshHeap(game, p));
-                                                                game.view().currentAction().ifPresent(action -> action.set(
+                                                                ActionView action = game.view().mandatoryCurrentAction();
+                                                                action.set(
                                                                                 Attributes.STEALTH,
                                                                                 action.optionalInteger(Attributes.STEALTH, 0)
-                                                                                                - 1));
+                                                                                                - 1);
                                                                 game.reconcile();
                                                         }))
                                         .providedGameAction(GameActionDefinitionBuilder.create("102292:fail_action")
@@ -472,16 +473,14 @@ public final class AllyCardsRtoZ {
                                                                         .baseStealth(1)
                                                                         .directed(false)
                                                                         .resolveAction((game, action) -> {
-                                                                                boolean firstRecruit = action.actingMinion()
-                                                                                                .map(a -> !a.isUsedThisTurn("recruit_ally"))
-                                                                                                .orElse(false);
+                                                                                boolean firstRecruit = !action.actingMinion()
+                                                                                                .isUsedThisTurn("recruit_ally");
                                                                                 StandardGameActions.resolveRecruitAllyAction(
                                                                                                 game, action, 1, 0, true,
                                                                                                 null, null, null,
                                                                                                 Attributes.EFFECT_LEVEL_INFERIOR);
                                                                                 if (firstRecruit) {
-                                                                                        action.actingMinion().ifPresent(
-                                                                                                        a -> a.set(Attributes.LOCKED, false));
+                                                                                        action.actingMinion().set(Attributes.LOCKED, false);
                                                                                 }
                                                                         }))
                                                         .assignable(vampireWith("obl"))
@@ -492,16 +491,14 @@ public final class AllyCardsRtoZ {
                                                                         .baseStealth(1)
                                                                         .directed(false)
                                                                         .resolveAction((game, action) -> {
-                                                                                boolean firstRecruit = action.actingMinion()
-                                                                                                .map(a -> !a.isUsedThisTurn("recruit_ally"))
-                                                                                                .orElse(false);
+                                                                                boolean firstRecruit = !action.actingMinion()
+                                                                                                .isUsedThisTurn("recruit_ally");
                                                                                 StandardGameActions.resolveRecruitAllyAction(
                                                                                                 game, action, 1, 0, true,
                                                                                                 null, null, null,
                                                                                                 Attributes.EFFECT_LEVEL_SUPERIOR);
                                                                                 if (firstRecruit) {
-                                                                                        action.actingMinion().ifPresent(
-                                                                                                        a -> a.set(Attributes.LOCKED, false));
+                                                                                        action.actingMinion().set(Attributes.LOCKED, false);
                                                                                 }
                                                                         }))
                                                         .assignable(vampireWithSuperior("obl"))
@@ -644,9 +641,7 @@ public final class AllyCardsRtoZ {
                                                                         .directed(true)
                                                                         .resolveAction((game, action) -> action
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
+                                                                                        .map(game::getView)
                                                                                         .ifPresent(target -> StandardGameActions
                                                                                                         .payBlood(target, 1))))
                                                         .argument(StandardGameActions.minionTargetArgument(isVampire(),
@@ -752,7 +747,7 @@ public final class AllyCardsRtoZ {
                                                         })
                                                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
                                                                 UUID playerId = av.subject().map(View::id).orElse(null);
-                                                                CombatView combat = game.view().currentCombat().orElse(null);
+                                                                CombatView combat = game.view().mandatoryCurrentCombat();
                                                                 if (playerId == null || combat == null) {
                                                                         return;
                                                                 }
@@ -841,9 +836,7 @@ public final class AllyCardsRtoZ {
                                                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
                                                                 StandardGameActions.burnPermanentToAshHeap(game, provider);
                                                                 av.optionalId(Attributes.TARGET_MINION)
-                                                                                .flatMap(id -> game.views()
-                                                                                                .filter(v -> id.equals(v.id()))
-                                                                                                .findFirst())
+                                                                                .map(game::getView)
                                                                                 .ifPresent(target -> target.set(
                                                                                                 Attributes.LOCKED, false));
                                                                 game.reconcile();
@@ -909,9 +902,7 @@ public final class AllyCardsRtoZ {
                                                                 actionView.provider().ifPresent(
                                                                                 mystic -> mystic.set(Attributes.LOCKED, true));
                                                                 actionView.optionalId(Attributes.TARGET_MINION)
-                                                                                .flatMap(id -> game.views()
-                                                                                                .filter(v -> id.equals(v.id()))
-                                                                                                .findFirst())
+                                                                                .map(game::getView)
                                                                                 .ifPresent(target -> target.set(
                                                                                                 Attributes.LIFE,
                                                                                                 target.optionalInteger(
@@ -1119,11 +1110,7 @@ public final class AllyCardsRtoZ {
                                                                                                                 .map(View::id)
                                                                                                                 .orElse(null));
                                                                                 if (burnId != null) {
-                                                                                        game.views().filter(v -> burnId
-                                                                                                        .equals(v.id()))
-                                                                                                        .findFirst()
-                                                                                                        .ifPresent(victim -> victim
-                                                                                                                        .moveTo(Region.ASH_HEAP));
+                                                                                        game.getView(burnId).moveTo(Region.ASH_HEAP);
                                                                                         game.reconcile();
                                                                                 }
                                                                         }))
@@ -1221,14 +1208,7 @@ public final class AllyCardsRtoZ {
                                                                                 if (vozhd == null || targetId == null) {
                                                                                         return 0;
                                                                                 }
-                                                                                View target = av.game().views()
-                                                                                                .filter(v -> targetId
-                                                                                                                .equals(v.id()))
-                                                                                                .findFirst()
-                                                                                                .orElse(null);
-                                                                                if (target == null) {
-                                                                                        return 0;
-                                                                                }
+                                                                                View target = av.game().getView(targetId);
                                                                                 int missingLife = Math.max(0,
                                                                                                 LibraryMiscHelpers.printedLife(vozhd) - vozhd
                                                                                                                 .optionalInteger(
@@ -1249,34 +1229,20 @@ public final class AllyCardsRtoZ {
                                                                 if (vozhd == null || targetId == null || amount <= 0) {
                                                                         return;
                                                                 }
-                                                                game.views().filter(v -> targetId.equals(v.id()))
-                                                                                .findFirst()
-                                                                                .ifPresent(tzimisce -> {
-                                                                                        int missing = Math.max(0, LibraryMiscHelpers.printedLife(
-                                                                                                        vozhd) - vozhd
-                                                                                                                        .optionalInteger(
-                                                                                                                                        Attributes.LIFE,
-                                                                                                                                        0));
-                                                                                        int actual = Math.min(amount, Math.min(
-                                                                                                        tzimisce.optionalInteger(
-                                                                                                                        Attributes.BLOOD,
-                                                                                                                        0),
-                                                                                                        missing));
-                                                                                        if (actual > 0) {
-                                                                                                tzimisce.set(Attributes.BLOOD,
-                                                                                                                tzimisce.optionalInteger(
-                                                                                                                                Attributes.BLOOD,
-                                                                                                                                0) - actual);
-                                                                                                vozhd.set(Attributes.LIFE, vozhd
-                                                                                                                .optionalInteger(
-                                                                                                                                Attributes.LIFE,
-                                                                                                                                0) + actual);
-                                                                                                vozhd.set(Attributes.VOZHD_BLOOD_STEAL_ROUND,
-                                                                                                                game.view().optionalInteger(
-                                                                                                                                Attributes.ROUND,
-                                                                                                                                0));
-                                                                                        }
-                                                                                });
+                                                                View tzimisce = game.getView(targetId);
+                                                                int missing = Math.max(0, LibraryMiscHelpers.printedLife(vozhd)
+                                                                                - vozhd.optionalInteger(Attributes.LIFE, 0));
+                                                                int actual = Math.min(amount, Math.min(
+                                                                                tzimisce.optionalInteger(Attributes.BLOOD, 0),
+                                                                                missing));
+                                                                if (actual > 0) {
+                                                                        tzimisce.set(Attributes.BLOOD,
+                                                                                        tzimisce.optionalInteger(Attributes.BLOOD, 0) - actual);
+                                                                        vozhd.set(Attributes.LIFE,
+                                                                                        vozhd.optionalInteger(Attributes.LIFE, 0) + actual);
+                                                                        vozhd.set(Attributes.VOZHD_BLOOD_STEAL_ROUND,
+                                                                                        game.view().optionalInteger(Attributes.ROUND, 0));
+                                                                }
                                                         })));
 
         add(cards, CardBuilder.create("102267")
@@ -1312,11 +1278,7 @@ public final class AllyCardsRtoZ {
                                                                                                                 .map(View::id)
                                                                                                                 .orElse(null));
                                                                                 if (burnId != null) {
-                                                                                        game.views().filter(v -> burnId
-                                                                                                        .equals(v.id()))
-                                                                                                        .findFirst()
-                                                                                                        .ifPresent(victim -> victim
-                                                                                                                        .moveTo(Region.ASH_HEAP));
+                                                                                        game.getView(burnId).moveTo(Region.ASH_HEAP);
                                                                                         game.reconcile();
                                                                                 }
                                                                         }))
@@ -1400,9 +1362,7 @@ public final class AllyCardsRtoZ {
                                                                         .build())
                                                         .evaluate((game, actionView) -> {
                                                                 actionView.optionalId(Attributes.TARGET_CARD)
-                                                                                .flatMap(id -> game.views()
-                                                                                                .filter(v -> id.equals(v.id()))
-                                                                                                .findFirst())
+                                                                                .map(game::getView)
                                                                                 .ifPresent(card -> card
                                                                                                 .moveTo(Region.ASH_HEAP));
                                                                 actionView.provider().ifPresent(sofia -> sofia.set(

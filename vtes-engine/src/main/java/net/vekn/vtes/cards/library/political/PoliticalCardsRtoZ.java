@@ -102,8 +102,8 @@ public final class PoliticalCardsRtoZ {
                                                             .map(id -> game.getView(id, net.vekn.vtes.views.ActionView.class))
                                                             .flatMap(net.vekn.vtes.views.ActionView::sourceCard))
                                                     .orElse(null);
-                                            PlayerView caller = ref.callingPlayer().orElse(null);
-                                            if (card != null && caller != null) {
+                                            PlayerView caller = ref.callingPlayer();
+                                            if (card != null) {
                                                 card.set(Attributes.CONTROLLER, caller.id());
                                                 card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
                                                 caller.attachView(card);
@@ -229,8 +229,8 @@ public final class PoliticalCardsRtoZ {
                                                             .map(id -> game.getView(id, net.vekn.vtes.views.ActionView.class))
                                                             .flatMap(net.vekn.vtes.views.ActionView::sourceCard))
                                                     .orElse(null);
-                                            PlayerView caller = ref.callingPlayer().orElse(null);
-                                            if (card != null && caller != null) {
+                                            PlayerView caller = ref.callingPlayer();
+                                            if (card != null) {
                                                 card.set(Attributes.CONTROLLER, caller.id());
                                                 card.set(Attributes.LOCKED, false);
                                                 card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
@@ -264,8 +264,7 @@ public final class PoliticalCardsRtoZ {
                         .providedGameAction(GameActionDefinitionBuilder.create("102348:burn")
                                 .name("War of Ages: Call Referendum to Burn")
                                 .political(ReferendumDefinition.builder("102348:burn")
-                                        .onStart((game, ref) -> ref.callingPlayer()
-                                                .ifPresent(p -> StandardGameActions.payPool(game, p, 1)))
+                                        .onStart((game, ref) -> StandardGameActions.payPool(game, ref.callingPlayer(), 1))
                                         .resolvePassed((game, ref) -> ref.sourceCard()
                                                 .or(() -> ref.optionalId(Attributes.PROVIDER)
                                                         .filter(game::hasView)
@@ -689,7 +688,7 @@ private static void removeReferendumCardFromGame(Game game, ReferendumView ref) 
                                         .entityTypes(EntityType.MINION, EntityType.CARD)
                                         .regions(Region.READY, Region.TORPOR)
                                         .candidates(av -> av.game().view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .flatMap(View::optionalCard)
                                                 .map(c -> c.get(Card.CLAN))
                                                 .map(clan -> av.game().views()
@@ -734,7 +733,7 @@ private static void removeReferendumCardFromGame(Game game, ReferendumView ref) 
                                         .entityTypes(EntityType.MINION, EntityType.CARD)
                                         .regions(Region.READY)
                                         .candidates(av -> av.game().view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .map(actor -> {
                                                     Sect sect = actor.enumValue(Attributes.SECT, Sect.class, null).value();
                                                     return av.game().views()
@@ -1025,7 +1024,7 @@ private static void removeReferendumCardFromGame(Game game, ReferendumView ref) 
                                         .regions(Region.READY, Region.IN_PLAY)
                                         .selections(1, 2)
                                         .maxSelections(av -> av.game().view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .map(a -> vampireWithTitle(Title.MAGAJI).test(av.game(), a) ? 2 : 1)
                                                 .orElse(1))
                                         .candidates(av -> av.game().views()
@@ -1257,7 +1256,7 @@ private static void removeReferendumCardFromGame(Game game, ReferendumView ref) 
                                         .entityTypes(EntityType.MINION, EntityType.CARD)
                                         .regions(Region.READY)
                                         .candidates(av -> av.game().view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .map(actor -> eligibleVelesHuntTargets(av.game(), actor))
                                                 .orElse(List.of()))
                                         .build())
@@ -1290,7 +1289,7 @@ private static void removeReferendumCardFromGame(Game game, ReferendumView ref) 
                                         .entityTypes(EntityType.MINION, EntityType.CARD)
                                         .regions(Region.READY)
                                         .candidates(av -> av.game().view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .map(actor -> {
                                                     int cap = actor.integerValue(Attributes.CAPACITY, 0).value();
                                                     return av.game().views()
@@ -1317,7 +1316,7 @@ private static void removeReferendumCardFromGame(Game game, ReferendumView ref) 
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    action.actingMinion().ifPresent(a -> StandardGameActions.payBlood(a, 1));
+                                    StandardGameActions.payBlood(action.actingMinion(), 1);
                                     action.optionalId(Attributes.SOURCE_CARD)
                                             .or(() -> action.optionalId(Attributes.PROVIDER))
                                             .filter(game::hasView).map(game::getView)

@@ -182,9 +182,9 @@ class ActionViewTest {
                 assertThat(bleed.sourceCardId()).contains(governCardE.id());
                 assertThat(bleed.sourceCard()).contains(f.game().getView(governCardE.id()));
                 assertThat(bleed.actingMinionId()).isEqualTo(f.actor().id());
-                assertThat(bleed.actingMinion()).contains(f.actor());
+                assertThat(bleed.actingMinion()).isEqualTo(f.actor());
                 assertThat(bleed.actingPlayerId()).isEqualTo(f.alice().id());
-                assertThat(bleed.actingPlayer()).contains(f.alice());
+                assertThat(bleed.actingPlayer()).isEqualTo(f.alice());
                 assertThat(bleed.targetPlayerId()).contains(f.bob().id());
                 assertThat(bleed.targetPlayer()).contains(f.bob());
                 assertThat(bleed.effectLevel()).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
@@ -1046,5 +1046,25 @@ class ActionViewTest {
                 action.passImpulse(f.charles().id());
                 assertThat(action.state()).isEqualTo(ActionState.RESOLVING);
                 assertThat(action.outcome()).contains(ActionOutcome.BLOCKED);
+        }
+
+        @Test
+        void actingMinionAndActingPlayerShouldFailFastWhenEntityMissing() {
+                Fixture f = createTableFixture(List.of());
+                ActionView action = ActionView.builder(f.game())
+                                .actionDefinitionId("test_bleed")
+                                .actingMinionId(f.actor().id())
+                                .actingPlayerId(f.alice().id())
+                                .build();
+                assertThat(action.actingMinion()).isEqualTo(f.actor());
+                assertThat(action.actingPlayer()).isEqualTo(f.alice());
+
+                action.set(Attributes.ACTING_MINION, UUID.randomUUID());
+                assertThatThrownBy(action::actingMinion)
+                                .isInstanceOf(EngineNoSuchElementException.class);
+
+                action.set(Attributes.ACTING_PLAYER, UUID.randomUUID());
+                assertThatThrownBy(action::actingPlayer)
+                                .isInstanceOf(EngineNoSuchElementException.class);
         }
 }

@@ -127,7 +127,7 @@ static CardBuilder baseEquipBuilder(
                         .resolveAction((game, action) -> {
                             StandardGameActions.resolveEquipOrEmployAction(game, action, 0, poolCost, 0, null);
                             if (onEquipSuccess != null) {
-                                action.actingMinion().ifPresent(actor -> onEquipSuccess.accept(game, actor));
+                                onEquipSuccess.accept(game, action.actingMinion());
                             }
                         }))
                 .assignable(assignable)

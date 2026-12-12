@@ -190,7 +190,7 @@ public final class CryptCardsEtoF {
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(eduardo -> {
                                     UUID playerId = actionView.subject().map(View::id).orElse(null);
-                                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                                     if (playerId == null || ref == null) {
                                         return;
                                     }
@@ -558,10 +558,8 @@ public final class CryptCardsEtoF {
                         .allowsCrossTableBlock((game, action, minion) ->
                                 action != null
                                         && action.actionKind() == ActionKind.POLITICAL
-                                        && action.actingMinion()
-                                                .filter(actor -> !minion.controllerId().equals(actor.controllerId()))
-                                                .filter(actor -> CardRequirements.isVampire().test(game, actor))
-                                                .isPresent()));
+                                        && !minion.controllerId().equals(action.actingMinion().controllerId())
+                                        && CardRequirements.isVampire().test(game, action.actingMinion())));
 
         add(cards, CardBuilder.create("200426")
                         .name("Enzo Giovanni, Pentex Board of Directors (G2 ADV)")
@@ -596,7 +594,7 @@ public final class CryptCardsEtoF {
                                         && subject != null
                                         && provider.controllerId().equals(subject.id())
                                         && provider.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD)
-                                                .flatMap(cardId -> game.views().filter(v -> cardId.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
                                                 .filter(c -> subject.id().equals(c.ownerId()))
                                                 .isPresent())
@@ -606,14 +604,13 @@ public final class CryptCardsEtoF {
                                     if (cardId == null) {
                                         return;
                                     }
-                                    game.views().filter(v -> cardId.equals(v.id())).findFirst().ifPresent(card -> {
-                                        if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
-                                            PlayerView owner = game.getView(card.ownerId(), PlayerView.class);
-                                            card.moveTo(Region.LIBRARY);
-                                            owner.reconcile();
-                                            owner.shuffle(owner.library());
-                                        }
-                                    });
+                                    View card = game.getView(cardId);
+                                    if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
+                                        PlayerView owner = game.view().player(card.ownerId());
+                                        card.moveTo(Region.LIBRARY);
+                                        owner.reconcile();
+                                        owner.shuffle(owner.library());
+                                    }
                                 }))));
 
         add(cards, CardBuilder.create("200428")
@@ -791,12 +788,12 @@ public final class CryptCardsEtoF {
                                         .directed(false)
                                         .variableBloodCost((game, action) -> 1)
                                         .resolveAction((game, action) -> {
-                                            View actor = action.actingMinion().orElse(null);
+                                            View actor = action.actingMinion();
                                             if (actor != null) {
                                                 actor.set(Attributes.LOCKED, false);
                                             }
-                                            PlayerView actorPlayer = action.actingPlayer().orElse(null);
-                                            if (actor != null && actorPlayer != null && actorPlayer.library().size() >= 2) {
+                                            PlayerView actorPlayer = action.actingPlayer();
+                                            if (actor != null && actorPlayer.library().size() >= 2) {
                                                 StandardGameActions.openFollowUpPrompt(
                                                         game,
                                                         StandardGameActions.EULOGIO_REORDER_LIBRARY,
@@ -1562,9 +1559,10 @@ private static TriggerDefinitionBuilder directedTargetExtraBloodCostTrigger(Stri
                                     || action.targetMinion().filter(t -> t.id().equals(target.id())).isEmpty()) {
                                 return;
                             }
-                            action.actingMinion()
-                                    .filter(actor -> actor.optionalInteger(Attributes.BLOOD, 0) >= 1)
-                                    .ifPresent(actor -> StandardGameActions.payBlood(actor, 1));
+                            View actor = action.actingMinion();
+                            if (actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                StandardGameActions.payBlood(actor, 1);
+                            }
                         }));
     }
 
@@ -1624,7 +1622,8 @@ private static TriggerDefinitionBuilder directedTargetExtraBloodCostTrigger(Stri
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(edward -> {
+                        .resolveAction((game, action) -> {
+                            View edward = action.actingMinion();
                             if (edward.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(edward, 1);
                                 PlayerView ctrl = game.view().player(edward.controllerId());
@@ -1642,7 +1641,7 @@ private static TriggerDefinitionBuilder directedTargetExtraBloodCostTrigger(Stri
                                         "Edward Neally: looked at prey's hand",
                                         summary);
                             }
-                        })))
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked(), canPayBlood(1)));
     }
@@ -1716,7 +1715,7 @@ private static TriggerDefinitionBuilder directedTargetExtraBloodCostTrigger(Stri
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(edward -> {
                     UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
-                    ActionView action = game.view().currentAction().orElse(null);
+                    ActionView action = game.view().mandatoryCurrentAction();
                     if (cardId == null || action == null || !game.hasView(cardId)) {
                         return;
                     }
@@ -1791,8 +1790,9 @@ private static TriggerDefinitionBuilder elieCombatDamageTrigger() {
                             && !ref.id().toString().equals(provider.optionalString(ELLISON_USED_REF).orElse(null))
                             && !findReadyPrinces(game).isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(ellison -> game.view().currentReferendum()
-                        .ifPresent(ref -> av.optionalId(Attributes.TARGET_MINION)
+                .evaluate((game, av) -> av.provider().ifPresent(ellison -> {
+    ReferendumView ref = game.view().mandatoryCurrentReferendum();
+    av.optionalId(Attributes.TARGET_MINION)
                                 .filter(game::hasView)
                                 .ifPresent(princeId -> {
                                     if (ellison.optionalInteger(Attributes.BLOOD, 0) < 1) {
@@ -1804,7 +1804,8 @@ private static TriggerDefinitionBuilder elieCombatDamageTrigger() {
                                     StandardGameActions.payBlood(ellison, 1);
                                     ellison.set(ELLISON_USED_REF, ref.id().toString());
                                     ref.forceMinionVotesAndBallots(princeId, side);
-                                }))));
+                                });
+}));
     }
 
 /**
@@ -1831,14 +1832,14 @@ private static TriggerDefinitionBuilder elieCombatDamageTrigger() {
                                 .filter(a -> a.intercept() >= a.stealth())
                                 .isPresent()
                         && findReadyEdithWithBlood(game, provider.controllerId()) != null)
-                .evaluate((game, av) -> av.provider().ifPresent(enid -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(enid -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             View edith = findReadyEdithWithBlood(game, enid.controllerId());
                             if (edith != null) {
                                 StandardGameActions.payBlood(edith, 1);
                                 action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -1866,13 +1867,13 @@ private static TriggerDefinitionBuilder elieCombatDamageTrigger() {
                     ReferendumView ref = game.view().currentReferendum().orElse(null);
                     return ref != null && ref.state() == ReferendumState.POLLING;
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(enzo -> game.view().currentReferendum()
-                        .ifPresent(ref -> {
+                .evaluate((game, av) -> av.provider().ifPresent(enzo -> {
+    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             if (enzo.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(enzo, 1);
                                 ref.addInitialVotesAgainst(4);
                             }
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder enzoAdvFailedReferendumPreyBurnTrigger() {
@@ -2014,8 +2015,8 @@ private static ActionModifier enzoPoliticalNonHighTitleIntercept() {
                             && action.state() != ActionState.RESOLVED
                             && !action.id().toString().equals(provider.optionalString(ESAU_USED_ACTION).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(esau -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(esau -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (esau.optionalInteger(Attributes.BLOOD, 0) < 1) {
                                 return;
                             }
@@ -2028,7 +2029,7 @@ private static ActionModifier enzoPoliticalNonHighTitleIntercept() {
                             if (heads) {
                                 action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -2045,7 +2046,7 @@ private static ActionModifier enzoPoliticalNonHighTitleIntercept() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View ethan = action.actingMinion().orElse(null);
+                            View ethan = action.actingMinion();
                             UUID cardId = action.optionalId(Attributes.TARGET_CARD).orElse(null);
                             if (ethan == null || cardId == null || !game.hasView(cardId)) {
                                 return;
@@ -2366,7 +2367,7 @@ private static ActionModifier fairuzaTargetHasReadyMinionPenalty() {
                                     && ref.ballotsAgainst() == 0;
                         }))
                 .evaluate((game, av) -> av.subject().ifPresent(fakir -> {
-                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     if (ref == null
                             || ref.state() != ReferendumState.POLLING
                             || ref.castVotesFor() != 0
@@ -2394,14 +2395,15 @@ private static ActionModifier fairuzaTargetHasReadyMinionPenalty() {
                 .name("Falhu Shibaba: Lock Falhu and Skip His Next Unlock (1 Blood)")
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
                             View falhu = action.targetMinion().orElse(null);
                             if (falhu != null && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(actor, 1);
                                 falhu.set(Attributes.LOCKED, true);
                                 falhu.set(Attributes.SKIP_NEXT_UNLOCK, true);
                             }
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
@@ -2451,7 +2453,7 @@ private static ActionModifier fairuzaTargetHasReadyMinionPenalty() {
                                     && !action.optionalBoolean(actionId, false);
                         }))
                 .evaluate((game, av) -> av.subject().ifPresent(juan -> {
-                    ActionView action = game.view().currentAction().orElse(null);
+                    ActionView action = game.view().mandatoryCurrentAction();
                     if (action == null || juan.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
                     }
@@ -2506,7 +2508,7 @@ private static ActionModifier fairuzaTargetHasReadyMinionPenalty() {
                         .ifPresent(weapon -> {
                             PlayerView ctrl = game.view().player(fatima.controllerId());
                             Card def = weapon.optionalCard().orElse(null);
-                            CombatView combat = game.view().currentCombat().orElse(null);
+                            CombatView combat = game.view().mandatoryCurrentCombat();
                             if (ctrl == null || def == null || combat == null) {
                                 return;
                             }
@@ -2763,14 +2765,14 @@ private static CombatModifier firstStrikeAlways() {
                             && provider.id().equals(combat.actingMinionId())
                             && !combat.id().toString().equals(provider.optionalString(FLEURDUMAL_USED_COMBAT).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(fleur -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(fleur -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             if (fleur.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(fleur, 1);
                                 fleur.set(FLEURDUMAL_USED_COMBAT, combat.id().toString());
                                 combat.set(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT, true);
                             }
-                        })));
+                        }));
     }
 
 private static CombatModifier forbidOpposingCombatantDisciplines(String... disciplines) {
@@ -2945,7 +2947,7 @@ private static GameActionDefinitionBuilder stealBloodDirectedAction(
         ActionDefinition.Builder actionDef = ActionDefinition.builder(actionId)
                 .directed(true)
                 .resolveAction((game, action) -> {
-                    View actor = action.actingMinion().orElse(null);
+                    View actor = action.actingMinion();
                     View target = action.targetMinion().orElse(null);
                     if (actor == null || target == null || !target.isInPlay()) {
                         return;

@@ -402,7 +402,8 @@ public final class CryptCardsB {
                                 .action(ActionDefinition.builder("200183:draw_three")
                                         .baseStealth(1)
                                         .directed(false)
-                                        .resolveAction((game, action) -> action.actingPlayer().ifPresent(player -> {
+                                        .resolveAction((game, action) -> {
+                                            PlayerView player = action.actingPlayer();
                                             int toDraw = Math.min(3, player.library().size());
                                             if (toDraw > 0) {
                                                 List<CardView> drawn = List.copyOf(player.library().subList(0, toDraw));
@@ -430,7 +431,7 @@ public final class CryptCardsB {
                                                             .build());
                                                 }
                                             }
-                                        })))
+                                        }))
                                 .assignable(isVampire())
                                 .usable(isReadyAndUnlocked())));
 
@@ -540,8 +541,10 @@ public final class CryptCardsB {
                                         .actionKind(net.vekn.vtes.enums.ActionKind.POLITICAL)
                                         .baseStealth(1))
                                 .political(ReferendumDefinition.builder("200190:ref")
-                                        .resolvePassed((game, ref) -> ref.callingPlayer()
-                                                .ifPresent(p -> p.set(Attributes.HAND_SIZE, p.handSize() + 1))))
+                                        .resolvePassed((game, ref) -> {
+                                            PlayerView p = ref.callingPlayer();
+                                            p.set(Attributes.HAND_SIZE, p.handSize() + 1);
+                                        }))
                                 .assignable(isVampire())
                                 .usable(isReadyAndUnlocked())));
 
@@ -1038,12 +1041,13 @@ public final class CryptCardsB {
                                             .isPresent();
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(bruxa ->
-                                        game.view().currentAction().ifPresent(action -> {
+                                        {
+                                            ActionView action = game.view().mandatoryCurrentAction();
                                             action.set(Attributes.INTERCEPT,
                                                     action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
                                             bruxa.set(Attributes.BRUXA_INTERCEPT_ROUND,
                                                     game.view().optionalInteger(Attributes.ROUND, 0));
-                                        })))));
+                                        }))));
 
         add(cards, CardBuilder.create("200225")
                         .name("Bryan Van Duesen (G2)")
@@ -1150,8 +1154,8 @@ private static final Set<String> BINDUSARA_LIBRARY_IDS = Set.of("100081", "10062
                             StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE.equals(e.definition().id())
                                     && provider.id().equals(e.subjectId().orElse(null)));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(baba -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(baba -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             if (baba.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(baba, 1);
                                 combat.attachEffect(
@@ -1160,7 +1164,7 @@ private static final Set<String> BINDUSARA_LIBRARY_IDS = Set.of("100081", "10062
                                         baba.id(),
                                         baba.optionalString(Attributes.CARD_ID).orElse(null));
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -1296,8 +1300,8 @@ private static TriggerDefinitionBuilder babaYagaRecruitEmployUnlockTrigger() {
                             && !combat.id().toString().equals(
                                     provider.optionalString(BAJAZET_USED_COMBAT).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(bajazet -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(bajazet -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             if (bajazet.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(bajazet, 1);
                                 bajazet.set(BAJAZET_USED_COMBAT, combat.id().toString());
@@ -1307,7 +1311,7 @@ private static TriggerDefinitionBuilder babaYagaRecruitEmployUnlockTrigger() {
                                         bajazet.id(),
                                         bajazet.optionalString(Attributes.CARD_ID).orElse(null));
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -1323,8 +1327,10 @@ private static TriggerDefinitionBuilder babaYagaRecruitEmployUnlockTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion()
-                                .ifPresent(barbaro -> barbaro.set(Attributes.CLAN, "Tremere antitribu"))))
+                        .resolveAction((game, action) -> {
+                            View barbaro = action.actingMinion();
+                            barbaro.set(Attributes.CLAN, "Tremere antitribu");
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()));
     }
@@ -1652,7 +1658,7 @@ private static ActionModifier beastRestrictions() {
                                         .filter(r -> r.state() == ReferendumState.POLLING)
                                         .isPresent()))
                 .evaluate((game, av) -> av.subject().ifPresent(bela -> {
-                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     int x = av.optionalInteger(Attributes.AMOUNT, 0);
                     if (ref == null || x < 1 || bela.optionalInteger(Attributes.BLOOD, 0) < x) {
                         return;
@@ -1738,7 +1744,8 @@ private static ActionModifier beastRestrictions() {
                 .name("Bindusara: Search Library for Arcane Library / Elder Library / Fragment of the Book of Nod")
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
                             PlayerView ctrl = game.view().player(actor.controllerId());
                             if (ctrl == null) {
                                 return;
@@ -1763,7 +1770,7 @@ private static ActionModifier beastRestrictions() {
                                 ctrl.shuffle(ctrl.library());
                                 ctrl.reconcile();
                             }
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
@@ -1954,7 +1961,7 @@ private static ActionModifier blackAnnisNonHuntExtraBloodCheck() {
                                         .isPresent()
                                 && !game.view().player(subject.controllerId()).crypt().isEmpty()))
                 .evaluate((game, av) -> av.subject().ifPresent(boleslaw -> {
-                    ActionView action = game.view().currentAction().orElse(null);
+                    ActionView action = game.view().mandatoryCurrentAction();
                     PlayerView ctrl = game.view().player(boleslaw.controllerId());
                     if (action == null || ctrl.crypt().isEmpty()) {
                         return;
@@ -2113,10 +2120,10 @@ private static ActionModifier blackAnnisNonHuntExtraBloodCheck() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View actor = action.actingMinion().orElse(null);
-                            PlayerView ctrl = action.actingPlayer().orElse(null);
+                            View actor = action.actingMinion();
+                            PlayerView ctrl = action.actingPlayer();
                             View target = action.targetCard().orElse(null);
-                            if (actor == null || ctrl == null || target == null) {
+                            if (actor == null || target == null) {
                                 return;
                             }
                             StandardGameActions.transferPermanentControl(game, target, ctrl);

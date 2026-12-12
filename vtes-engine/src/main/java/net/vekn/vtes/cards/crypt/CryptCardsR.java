@@ -824,12 +824,12 @@ public final class CryptCardsR {
                                 .evaluate((game, actionView) -> {
                                     View provider = actionView.provider().orElse(null);
                                     UUID playerId = actionView.subject().map(View::id).orElse(null);
-                                    CombatView combat = game.view().currentCombat().orElse(null);
+                                    CombatView combat = game.view().mandatoryCurrentCombat();
                                     if (provider == null || playerId == null || combat == null) {
                                         return;
                                     }
                                     actionView.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .ifPresent(card -> card.moveTo(Region.ASH_HEAP));
                                     int round = game.view().optionalInteger(Attributes.ROUND, 0);
                                     provider.set(Attributes.ROGER_MANEUVER_ROUND, round);
@@ -1449,8 +1449,8 @@ private static CombatModifier ragnarStrengthVsAllyOrYounger() {
                             && !CryptCardHelpers.findHandCardsWithDiscipline(game, provider.controllerId(), Disciplines.AUSPEX)
                                     .isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(rebekah -> game.view().currentReferendum()
-                        .ifPresent(ref -> {
+                .evaluate((game, av) -> av.provider().ifPresent(rebekah -> {
+    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
                             if (cardId == null || !game.hasView(cardId)) {
                                 return;
@@ -1462,7 +1462,7 @@ private static CombatModifier ragnarStrengthVsAllyOrYounger() {
                             }
                             rebekah.set(REBEKAH_USED_REF, ref.id().toString());
                             ref.addMinionBonusVotes(rebekah.id(), 2);
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder regDriscollEquipMoveTrigger() {
@@ -1684,7 +1684,7 @@ private static TriggerDefinitionBuilder rigbyFailedBlockTrigger() {
                             if (action == null || context.blockerId().filter(rigby.id()::equals).isEmpty()) {
                                 return;
                             }
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             if (actor == null || actor.isContested()
                                     || rigby.optionalInteger(Attributes.BLOOD, 0) < 1
                                     || !CardRequirements.isVampire().test(game, actor)

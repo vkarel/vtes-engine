@@ -506,7 +506,9 @@ public final class StandardMinionLifecycleActions {
      * @return additional pool cost due to the Scarce rule
      */
     public static int scarceInfluenceOutPoolCost(Game game, View subject) {
-        if (game == null || subject == null || !CardRequirements.isScarce().test(game, subject)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(subject, "subject is null");
+        if (!CardRequirements.isScarce().test(game, subject)) {
             return 0;
         }
         String clan = subject.optionalString(Attributes.CLAN)
@@ -629,9 +631,8 @@ public final class StandardMinionLifecycleActions {
      * @return {@code true} if no controlled in-play minion satisfies the card's requirements
      */
     public static boolean hasNoEligibleMinionForBurnOption(Game game, View cardView) {
-        if (game == null || cardView == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(cardView, "cardView is null");
         Card card = cardView.optionalCard().orElse(null);
         if (card == null || !card.isBurnOption()) {
             return false;
@@ -846,12 +847,12 @@ public final class StandardMinionLifecycleActions {
                 .baseStealth(1)
                 .directed(true)
                 .resolveAction((game, action) -> {
-                    View actor = action.actingMinion().orElse(null);
+                    View actor = action.actingMinion();
                     View target = action.sourceCardId()
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                             .orElse(null);
-                    if (actor == null || target == null) {
+                    if (target == null) {
                         return;
                     }
                     if (actor.optionalInteger(Attributes.BLOOD, 0) < 1) {
@@ -927,9 +928,7 @@ public final class StandardMinionLifecycleActions {
                             }
                             Optional<String> masterClan = CardRequirements.slaveClanOf(subject);
                             return masterClan.isPresent()
-                                    && action.actingMinion()
-                                            .map(actor -> hasClan(masterClan.get()).test(game, actor))
-                                            .orElse(false);
+                                    && hasClan(masterClan.get()).test(game, action.actingMinion());
                         }))
                 .evaluate((game, actionView) -> {
                     View slave = actionView.subject()
@@ -956,7 +955,8 @@ public final class StandardMinionLifecycleActions {
      * @return {@code true} if already played this game
      */
     public static boolean hasEventBeenPlayedThisGame(Game game, String cardId) {
-        if (game == null || cardId == null || cardId.isBlank()) {
+        Objects.requireNonNull(game, "game is null");
+        if (cardId == null || cardId.isBlank()) {
             return false;
         }
         String raw = game.view().optionalString(Attributes.EVENTS_PLAYED_THIS_GAME).orElse("");
@@ -978,7 +978,8 @@ public final class StandardMinionLifecycleActions {
      * @param cardId the Event card ID, may be null
      */
     public static void recordEventPlayedThisGame(Game game, String cardId) {
-        if (game == null || cardId == null || cardId.isBlank() || hasEventBeenPlayedThisGame(game, cardId)) {
+        Objects.requireNonNull(game, "game is null");
+        if (cardId == null || cardId.isBlank() || hasEventBeenPlayedThisGame(game, cardId)) {
             return;
         }
         String existing = game.view().optionalString(Attributes.EVENTS_PLAYED_THIS_GAME).orElse("");
@@ -992,9 +993,7 @@ public final class StandardMinionLifecycleActions {
      * @return count of in-play Gehenna Event cards
      */
     public static int gehennaEventsInPlayCount(Game game) {
-        if (game == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
         return (int) game.views()
                 .filter(v -> v.isInPlay() && v.optionalCard().map(Card::isGehenna).orElse(false))
                 .count();
@@ -1014,7 +1013,10 @@ public final class StandardMinionLifecycleActions {
      * @return {@code true} if the skill card was applied, {@code false} if rejected
      */
     public static boolean applyDisciplineMaster(Game game, View vampire, View masterCard, String discipline) {
-        if (game == null || vampire == null || masterCard == null || discipline == null || discipline.isBlank()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(vampire, "vampire is null");
+        Objects.requireNonNull(masterCard, "masterCard is null");
+        if (discipline == null || discipline.isBlank()) {
             return false;
         }
         if (!CardRequirements.canReceiveDisciplineMaster(discipline).test(game, vampire)) {
@@ -1126,10 +1128,9 @@ public final class StandardMinionLifecycleActions {
                     }
                     UUID cardId = UUID.fromString(raw);
                     UUID killerId = actionView.optionalId(Attributes.RED_LIST_TROPHY_TARGET).orElse(null);
-                    View trophy = game.views().filter(v -> cardId.equals(v.id())).findFirst().orElse(null);
-                    View killer = killerId == null ? null
-                            : game.views().filter(v -> killerId.equals(v.id())).findFirst().orElse(null);
-                    if (trophy == null || killer == null || !killer.isInPlay()) {
+                    View trophy = game.getView(cardId);
+                    View killer = killerId == null ? null : game.getView(killerId);
+                    if (killer == null || !killer.isInPlay()) {
                         return;
                     }
                     PlayerView player = actionView.controller().as(PlayerView.class);
@@ -1296,9 +1297,9 @@ public final class StandardMinionLifecycleActions {
     private static void resolveSearchAndMergeAction(Game game, ActionView action, Set<Region> searchRegions) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        View actor = action.actingMinion().orElse(null);
-        PlayerView player = action.actingPlayer().orElse(null);
-        if (actor == null || player == null) {
+        View actor = action.actingMinion();
+        PlayerView player = action.actingPlayer();
+        if (actor == null) {
             return;
         }
         if (actor.isInPlay()) {
@@ -1355,8 +1356,8 @@ public final class StandardMinionLifecycleActions {
         Objects.requireNonNull(actionView, "actionView is null");
         PlayerView player = actionView.controller().as(PlayerView.class);
         UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
-        View target = game.views().filter(v -> targetId.equals(v.id())).findFirst().orElse(null);
-        if (target == null || !target.isInPlay()) {
+        View target = game.getView(targetId);
+        if (!target.isInPlay()) {
             return;
         }
         target.set(Attributes.LOCKED, true);
@@ -1532,28 +1533,25 @@ public final class StandardMinionLifecycleActions {
     }
 
     private static void resolveHuntAction(Game game, ActionView action) {
-        if (action == null || action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
-        action.actingMinion().ifPresent(actor -> {
-            int amount = action.huntAmount();
-            if (amount > 0) {
-                actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
-                if (game != null) {
-                    String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
-                    game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
-                    game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
-                            actor.id(), action.id(), amount));
-                }
-            }
-            if (!actor.isContested()
-                    && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
-                actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
-            }
-            if (game != null) {
-                game.view().fireTriggersNow(TriggerContext.huntResolved(actor.id(), action.id(), amount));
-            }
-        });
+        View actor = action.actingMinion();
+        int amount = action.huntAmount();
+        if (amount > 0) {
+            actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
+            String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
+            game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
+            game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
+                    actor.id(), action.id(), amount));
+        }
+        if (!actor.isContested()
+                && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
+            actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
+        }
+        game.view().fireTriggersNow(TriggerContext.huntResolved(actor.id(), action.id(), amount));
     }
 
     /**
@@ -1644,12 +1642,11 @@ public final class StandardMinionLifecycleActions {
     }
 
     private static void resolveRescueAction(Game game, ActionView action) {
-        Optional<View> actorOpt = action.actingMinion();
+        View actor = action.actingMinion();
         Optional<View> targetOpt = action.targetMinion();
-        if (actorOpt.isEmpty() || targetOpt.isEmpty()) {
+        if (targetOpt.isEmpty()) {
             return;
         }
-        View actor = actorOpt.get();
         View target = targetOpt.get();
         if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
             return;
@@ -1718,11 +1715,7 @@ public final class StandardMinionLifecycleActions {
     }
 
     private static void resolveRescueSelfAction(Game game, ActionView action) {
-        Optional<View> actorOpt = action.actingMinion();
-        if (actorOpt.isEmpty()) {
-            return;
-        }
-        View actor = actorOpt.get();
+        View actor = action.actingMinion();
         if (actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
             return;
         }
@@ -2133,9 +2126,7 @@ public final class StandardMinionLifecycleActions {
         return ActionDefinition.builder(GO_ANARCH)
                 .baseStealth(1)
                 .directed(false)
-                .variableBloodCost((game, action) -> action.actingMinion()
-                        .map(actor -> StandardGameActions.goAnarchBaseBloodCost(game, actor))
-                        .orElse(2))
+                .variableBloodCost((game, action) -> StandardGameActions.goAnarchBaseBloodCost(game, action.actingMinion()))
                 .resolveAction(StandardMinionLifecycleActions::resolveGoAnarchAction)
                 .build();
     }
@@ -2143,14 +2134,13 @@ public final class StandardMinionLifecycleActions {
     private static void resolveGoAnarchAction(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        action.actingMinion()
-                .filter(View::isInPlay)
-                .ifPresent(actor -> {
-                    actor.set(Attributes.SECT, Sect.ANARCH.name());
-                    String actorName = actor.optionalCard().map(Card::name).orElse("Vampire");
-                    game.view().appendCurrentActionLogDetail(actorName + " became an Anarch");
-                    game.reconcile();
-                });
+        View actor = action.actingMinion();
+        if (actor.isInPlay()) {
+            actor.set(Attributes.SECT, Sect.ANARCH.name());
+            String actorName = actor.optionalCard().map(Card::name).orElse("Vampire");
+            game.view().appendCurrentActionLogDetail(actorName + " became an Anarch");
+            game.reconcile();
+        }
     }
 
     /**
@@ -2226,17 +2216,16 @@ public final class StandardMinionLifecycleActions {
         if (amount <= 0) {
             return 0;
         }
-        View targetBleedBonusCard = action.actingMinion()
-                .flatMap(actor -> actor.attachedViews().stream()
-                        .filter(att -> att.isInPlay()
-                                && !att.isContested()
-                                && att.optionalCard()
-                                        .map(c -> c.get(Attributes.BURN_ATTACHED_FOR_TARGET_BLEED_BONUS))
-                                        .filter(s -> !s.isBlank())
-                                        .map(Integer::parseInt)
-                                        .orElse(0) > 0
-                                && target.id().equals(att.optionalId(Attributes.TARGET_PLAYER).orElse(null)))
-                        .findFirst())
+        View targetBleedBonusCard = action.actingMinion().attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isContested()
+                        && att.optionalCard()
+                                .map(c -> c.get(Attributes.BURN_ATTACHED_FOR_TARGET_BLEED_BONUS))
+                                .filter(s -> !s.isBlank())
+                                .map(Integer::parseInt)
+                                .orElse(0) > 0
+                        && target.id().equals(att.optionalId(Attributes.TARGET_PLAYER).orElse(null)))
+                .findFirst()
                 .orElse(null);
         if (targetBleedBonusCard != null) {
             int bonus = targetBleedBonusCard.optionalCard()
@@ -2257,15 +2246,14 @@ public final class StandardMinionLifecycleActions {
         game.view().appendCurrentActionLogDetail(
                 target.optionalString(Attributes.PLAYER_NAME).orElse("Target")
                         + " lost " + amount + " pool (bleed)");
-        action.actingPlayer()
-                .filter(actor -> !actor.isOusted())
-                .ifPresent(actor -> {
-                    if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
-                        game.view().clearEdge();
-                    } else {
-                        game.view().setEdgeHolder(actor.id());
-                    }
-                });
+        PlayerView actor = action.actingPlayer();
+        if (!actor.isOusted()) {
+            if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
+                game.view().clearEdge();
+            } else {
+                game.view().setEdgeHolder(actor.id());
+            }
+        }
         return amount;
     }
 

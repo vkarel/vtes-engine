@@ -74,7 +74,6 @@ import static net.vekn.vtes.effects.standard.StandardGameActions.parseCardStat;
 import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
 import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
 import static net.vekn.vtes.effects.standard.StandardGameActions.resolveBleedAction;
-import static net.vekn.vtes.effects.standard.StandardGameActions.resolvePlayerView;
 import static net.vekn.vtes.effects.standard.StandardGameActions.uncontrolledVampireTargetValidator;
 
 /**
@@ -96,13 +95,14 @@ public final class MinionActionResolvers {
     public static void putPlayedActionCardInPlay(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        action.sourceCard().ifPresent(card -> action.actingPlayer().ifPresent(player -> {
+        action.sourceCard().ifPresent(card -> {
+            PlayerView player = action.actingPlayer();
             card.set(Attributes.LOCKED, false);
             card.moveTo(Region.IN_PLAY);
             player.attachView(card);
             game.checkContest(card);
             player.reconcile();
-        }));
+        });
     }
 
     /**
@@ -118,15 +118,15 @@ public final class MinionActionResolvers {
      * @param newController the player gaining control, may be {@code null}
      */
     public static void transferPermanentControl(Game game, View permanent, PlayerView newController) {
-        if (game == null || permanent == null || newController == null) {
-            return;
-        }
-        UUID previousControllerId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(permanent, "permanent is null");
+        Objects.requireNonNull(newController, "newController is null");
+        UUID previousControllerId = permanent.controllerId();
         if (newController.id().equals(previousControllerId)) {
             return;
         }
         PlayerView previousController = previousControllerId != null
-                ? resolvePlayerView(game, previousControllerId)
+                ? game.view().player(previousControllerId)
                 : null;
         if (previousController != null) {
             previousController.detachView(permanent);
@@ -159,22 +159,16 @@ public final class MinionActionResolvers {
                 .action(ActionDefinition.builder()
                         .directed((game, action) -> true)
                         .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .ifPresent(target -> {
                                     UUID ownerId = target.optionalId(Attributes.OWNER).orElse(null);
                                     UUID ctrlId = target.optionalId(Attributes.CONTROLLER).orElse(null);
                                     target.moveTo(Region.ASH_HEAP);
                                     if (ownerId != null) {
-                                        PlayerView owner = resolvePlayerView(game, ownerId);
-                                        if (owner != null) {
-                                            owner.reconcile();
-                                        }
+                                        game.view().player(ownerId).reconcile();
                                     }
                                     if (ctrlId != null && !ctrlId.equals(ownerId)) {
-                                        PlayerView ctrl = resolvePlayerView(game, ctrlId);
-                                        if (ctrl != null) {
-                                            ctrl.reconcile();
-                                        }
+                                        game.view().player(ctrlId).reconcile();
                                     }
                                 })))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -353,8 +347,8 @@ public final class MinionActionResolvers {
                 .regions(Region.READY)
                 .candidates(actionView -> {
                     Game game = actionView.game();
-                    PlayerView actorPlayer = resolvePlayerView(game, actionView.controllerId());
-                    if (actorPlayer == null || actorPlayer.prey() == null) {
+                    PlayerView actorPlayer = game.view().player(actionView.controllerId());
+                    if (actorPlayer.prey() == null) {
                         return List.of();
                     }
                     UUID preyId = actorPlayer.prey().id();
@@ -474,13 +468,11 @@ public final class MinionActionResolvers {
      * @param newController the player gaining control, may be {@code null}
      */
     public static void transferAllyControl(Game game, View ally, PlayerView newController) {
-        if (game == null || ally == null || newController == null) {
-            return;
-        }
-        UUID previousControllerId = ally.optionalId(Attributes.CONTROLLER).orElse(null);
-        PlayerView previousController = previousControllerId != null
-                ? resolvePlayerView(game, previousControllerId)
-                : null;
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(ally, "ally is null");
+        Objects.requireNonNull(newController, "newController is null");
+        UUID previousControllerId = ally.controllerId();
+        PlayerView previousController = game.view().player(previousControllerId);
         ally.set(Attributes.CONTROLLER, newController.id());
         game.checkContest(ally);
         if (previousController != null && !previousController.id().equals(newController.id())) {
@@ -543,15 +535,14 @@ public final class MinionActionResolvers {
             View retainer,
             View newHostMinion,
             PlayerView newController) {
-        if (game == null || retainer == null || newHostMinion == null || newController == null) {
-            return;
-        }
-        UUID previousControllerId = retainer.optionalId(Attributes.CONTROLLER).orElse(null);
-        PlayerView previousController = previousControllerId != null
-                ? resolvePlayerView(game, previousControllerId)
-                : null;
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(retainer, "retainer is null");
+        Objects.requireNonNull(newHostMinion, "newHostMinion is null");
+        Objects.requireNonNull(newController, "newController is null");
+        UUID previousControllerId = retainer.controllerId();
+        PlayerView previousController = game.view().player(previousControllerId);
         retainer.attachedToId()
-                .flatMap(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst())
+                .map(game::getView)
                 .ifPresent(prevHost -> prevHost.detachView(retainer));
         retainer.set(Attributes.CONTROLLER, newController.id());
         newHostMinion.attachView(retainer);
@@ -679,7 +670,10 @@ public final class MinionActionResolvers {
             if (targetId.equals(actionView.controllerId())) {
                 return false;
             }
-            PlayerView target = resolvePlayerView(actionView.game(), targetId);
+            PlayerView target = actionView.game().view().players().stream()
+                    .filter(p -> targetId.equals(p.id()))
+                    .findFirst()
+                    .orElse(null);
             return target != null && !target.isOusted();
         };
     }
@@ -695,26 +689,21 @@ public final class MinionActionResolvers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         action.optionalId(Attributes.TARGET_CARD)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .ifPresent(loc -> {
                     UUID ownerId = loc.optionalId(Attributes.OWNER).orElse(null);
                     UUID ctrlId = loc.optionalId(Attributes.CONTROLLER).orElse(null);
                     loc.moveTo(Region.ASH_HEAP);
                     if (ownerId != null) {
-                        PlayerView owner = resolvePlayerView(game, ownerId);
-                        if (owner != null) {
-                            owner.reconcile();
-                        }
+                        game.view().player(ownerId).reconcile();
                     }
                     if (ctrlId != null) {
-                        PlayerView ctrl = resolvePlayerView(game, ctrlId);
-                        if (ctrl != null) {
-                            if (!ctrlId.equals(ownerId)) {
-                                ctrl.reconcile();
-                            }
-                            if (!ctrl.isOusted()) {
-                                payPool(game, ctrl, 2);
-                            }
+                        PlayerView ctrl = game.view().player(ctrlId);
+                        if (!ctrlId.equals(ownerId)) {
+                            ctrl.reconcile();
+                        }
+                        if (!ctrl.isOusted()) {
+                            payPool(game, ctrl, 2);
                         }
                     }
                 });
@@ -736,12 +725,11 @@ public final class MinionActionResolvers {
             return;
         }
         Optional<PlayerView> targetOpt = action.targetPlayer().filter(p -> !p.isOusted());
-        Optional<PlayerView> actorOpt = action.actingPlayer().filter(p -> !p.isOusted());
-        if (targetOpt.isEmpty() || actorOpt.isEmpty()) {
+        PlayerView actor = action.actingPlayer();
+        if (targetOpt.isEmpty() || actor.isOusted()) {
             return;
         }
         PlayerView target = targetOpt.get();
-        PlayerView actor = actorOpt.get();
         payPool(game, target, amount);
         actor.set(Attributes.POOL, actor.optionalInteger(Attributes.POOL, 0) + amount);
     }
@@ -759,13 +747,8 @@ public final class MinionActionResolvers {
     public static void resolveVastWealthEquip(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        Optional<PlayerView> playerOpt = action.actingPlayer();
-        Optional<View> actorOpt = action.actingMinion();
-        if (playerOpt.isEmpty() || actorOpt.isEmpty()) {
-            return;
-        }
-        PlayerView player = playerOpt.get();
-        View actor = actorOpt.get();
+        PlayerView player = action.actingPlayer();
+        View actor = action.actingMinion();
         List<CardView> library = player.library();
         CardView foundEquipment = null;
         for (CardView cardView : library) {
@@ -814,7 +797,9 @@ public final class MinionActionResolvers {
      * @param amount  positive points of aggravated damage
      */
     public static void applyNonCombatAggravatedDamage(Game game, View vampire, int amount) {
-        if (game == null || vampire == null || amount <= 0) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(vampire, "vampire is null");
+        if (amount <= 0) {
             return;
         }
         int blood = vampire.optionalInteger(Attributes.BLOOD, 0);
@@ -934,8 +919,8 @@ public final class MinionActionResolvers {
                     }
                 }
                 int delta = burned ? -chosen : chosen;
-                PlayerView pv = resolvePlayerView(game, pid);
-                if (pv != null && !pv.isOusted()) {
+                PlayerView pv = game.view().player(pid);
+                if (!pv.isOusted()) {
                     if (delta < 0) {
                         payPool(game, pv, -delta);
                     } else {
@@ -1139,13 +1124,12 @@ public final class MinionActionResolvers {
     public static void resolveTierOfSoulsAction(Game game, ActionView action, boolean superior) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        Optional<View> actorOpt = action.actingMinion();
+        View actor = action.actingMinion();
         Optional<View> targetOpt = action.optionalId(Attributes.TARGET_MINION)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst());
-        if (actorOpt.isEmpty() || targetOpt.isEmpty()) {
+                .map(game::getView);
+        if (targetOpt.isEmpty()) {
             return;
         }
-        View actor = actorOpt.get();
         View target = targetOpt.get();
         boolean stole = false;
         if (isVampire().test(game, target)) {
@@ -1164,10 +1148,7 @@ public final class MinionActionResolvers {
                     UUID ownerId = target.optionalId(Attributes.OWNER).orElse(null);
                     target.moveTo(Region.ASH_HEAP);
                     if (ownerId != null) {
-                        PlayerView owner = resolvePlayerView(game, ownerId);
-                        if (owner != null) {
-                            owner.reconcile();
-                        }
+                        game.view().player(ownerId).reconcile();
                     }
                 }
             }
@@ -1180,7 +1161,7 @@ public final class MinionActionResolvers {
                 card.moveTo(Region.IN_PLAY);
                 actor.attachView(card);
                 game.checkContest(card);
-                action.actingPlayer().ifPresent(PlayerView::reconcile);
+                action.actingPlayer().reconcile();
             });
         }
     }
@@ -1202,8 +1183,8 @@ public final class MinionActionResolvers {
             } catch (IllegalArgumentException e) {
                 return false;
             }
-            PlayerView actorPlayer = resolvePlayerView(actionView.game(), actionView.controllerId());
-            if (actorPlayer == null || actorPlayer.prey() == null) {
+            PlayerView actorPlayer = actionView.game().view().player(actionView.controllerId());
+            if (actorPlayer.prey() == null) {
                 return false;
             }
             UUID preyId = actorPlayer.prey().id();
@@ -1224,8 +1205,8 @@ public final class MinionActionResolvers {
             if (game == null || subject == null) {
                 return false;
             }
-            PlayerView actorPlayer = resolvePlayerView(game, subject.controllerId());
-            if (actorPlayer == null || actorPlayer.prey() == null) {
+            PlayerView actorPlayer = game.view().player(subject.controllerId());
+            if (actorPlayer.prey() == null) {
                 return false;
             }
             UUID preyId = actorPlayer.prey().id();
@@ -1257,10 +1238,9 @@ public final class MinionActionResolvers {
      * @return count of controlled in-play copies
      */
     public static int countControlledInPlayCopies(Game game, UUID controllerId, String cardId) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(controllerId, "controllerId is null");
         Objects.requireNonNull(cardId, "CardId is null");
-        if (game == null || controllerId == null) {
-            return 0;
-        }
         return (int) game.views()
                 .filter(v -> v.isInPlay()
                         && !v.isContested()
@@ -1276,17 +1256,14 @@ public final class MinionActionResolvers {
      * @param game the current game instance, may be {@code null}
      */
     public static void checkAuguryOfDoom(Game game) {
-        if (game == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
         List<View> auguries = game.views()
                 .filter(v -> v.isInPlay()
                         && CARD_AUGURY_OF_DOOM.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .toList();
         for (View augury : auguries) {
-            UUID ctrlId = augury.optionalId(Attributes.CONTROLLER).orElse(null);
-            PlayerView ctrl = ctrlId != null ? resolvePlayerView(game, ctrlId) : null;
-            PlayerView prey = ctrl != null ? ctrl.prey() : null;
+            PlayerView ctrl = game.view().player(augury.controllerId());
+            PlayerView prey = ctrl.prey();
             boolean preyHasTorpor = prey != null && !prey.isOusted()
                     && game.views().anyMatch(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
@@ -1295,10 +1272,7 @@ public final class MinionActionResolvers {
                 UUID ownerId = augury.optionalId(Attributes.OWNER).orElse(null);
                 augury.moveTo(Region.ASH_HEAP);
                 if (ownerId != null) {
-                    PlayerView owner = resolvePlayerView(game, ownerId);
-                    if (owner != null) {
-                        owner.reconcile();
-                    }
+                    game.view().player(ownerId).reconcile();
                 }
                 if (ctrl != null && !ctrl.id().equals(ownerId)) {
                     ctrl.reconcile();
@@ -1379,7 +1353,7 @@ public final class MinionActionResolvers {
         Objects.requireNonNull(action, "action is null");
         Optional<View> cardOpt = action.sourceCard();
         Optional<View> targetOpt = action.optionalId(Attributes.TARGET_MINION)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst());
+                .map(game::getView);
         if (cardOpt.isEmpty() || targetOpt.isEmpty()) {
             return;
         }
@@ -1389,7 +1363,7 @@ public final class MinionActionResolvers {
         card.moveTo(Region.IN_PLAY);
         target.attachView(card);
         game.checkContest(card);
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        action.actingPlayer().reconcile();
     }
 
     static void openFollowUpPrompt(
@@ -1459,12 +1433,11 @@ public final class MinionActionResolvers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         Optional<View> cardOpt = action.sourceCard();
-        Optional<View> actorOpt = action.actingMinion();
-        if (cardOpt.isEmpty() || actorOpt.isEmpty()) {
+        if (cardOpt.isEmpty()) {
             return;
         }
         View card = cardOpt.get();
-        View actor = actorOpt.get();
+        View actor = action.actingMinion();
         card.moveTo(Region.IN_PLAY);
         actor.attachView(card);
         game.reconcile();
@@ -1865,13 +1838,13 @@ public final class MinionActionResolvers {
         }
         int dealt = resolveBleedAction(game, action);
         if (withCel) {
-            action.actingMinion().ifPresent(actor -> StandardGameActions.gainBloodCapped(actor, 1));
+            StandardGameActions.gainBloodCapped(action.actingMinion(), 1);
         }
         if (!withObf || dealt <= 0) {
             return;
         }
-        PlayerView actorPlayer = action.actingPlayer().orElse(null);
-        PlayerView prey = actorPlayer != null ? actorPlayer.prey() : null;
+        PlayerView actorPlayer = action.actingPlayer();
+        PlayerView prey = actorPlayer.prey();
         if (prey == null || prey.isOusted()) {
             return;
         }
@@ -1915,7 +1888,7 @@ public final class MinionActionResolvers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         action.optionalId(Attributes.TARGET_MINION)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .ifPresent(target -> {
                     if (isVampire().test(game, target)) {
                         gainBloodCapped(target, 3);
@@ -1963,13 +1936,11 @@ public final class MinionActionResolvers {
                 .evaluate((game, actionView) -> {
                     View card = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
                     card.moveTo(Region.ASH_HEAP);
-                    PlayerView player = resolvePlayerView(game, actionView.controllerId());
-                    if (player != null) {
-                        player.reconcile();
-                    }
+                    PlayerView player = game.view().player(actionView.controllerId());
+                    player.reconcile();
                     int remaining = actionView.optionalInteger(Attributes.SHROUD_DISCARD_REMAINING, 1) - 1;
                     ActionView parent = resolveParentAction(game, actionView);
-                    if (remaining > 0 && player != null && !player.hand().isEmpty()) {
+                    if (remaining > 0 && !player.hand().isEmpty()) {
                         openFollowUpPrompt(game, SHROUD_OF_DECAY_DISCARD, player.id(), player.id(),
                                 parent.id(),
                                 Map.of(Attributes.SHROUD_DISCARD_REMAINING, Integer.toString(remaining)));
@@ -2017,8 +1988,8 @@ public final class MinionActionResolvers {
             if (game == null || subject == null) {
                 return false;
             }
-            PlayerView actorPlayer = resolvePlayerView(game, subject.controllerId());
-            if (actorPlayer == null || actorPlayer.prey() == null || actorPlayer.prey().isOusted()) {
+            PlayerView actorPlayer = game.view().player(subject.controllerId());
+            if (actorPlayer.prey() == null || actorPlayer.prey().isOusted()) {
                 return false;
             }
             return actorPlayer.prey().ashHeap().size() >= 7;
@@ -2035,13 +2006,10 @@ public final class MinionActionResolvers {
     public static void resolveShroudOfDecaySuperior(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        Optional<PlayerView> preyOpt = action.actingPlayer()
-                .map(PlayerView::prey)
-                .filter(p -> !p.isOusted());
-        if (preyOpt.isEmpty()) {
+        PlayerView prey = action.actingPlayer().prey();
+        if (prey == null || prey.isOusted()) {
             return;
         }
-        PlayerView prey = preyOpt.get();
         List<CardView> ashCards = List.copyOf(prey.ashHeap());
         if (ashCards.size() < 7) {
             return;
@@ -2111,12 +2079,8 @@ public final class MinionActionResolvers {
         if (dealt <= 0) {
             return;
         }
-        boolean canBurn = action.actingMinion()
-                .map(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
-                .orElse(false);
-        boolean hasCrypt = action.actingPlayer()
-                .map(p -> !p.crypt().isEmpty())
-                .orElse(false);
+        boolean canBurn = action.actingMinion().optionalInteger(Attributes.BLOOD, 0) >= 1;
+        boolean hasCrypt = !action.actingPlayer().crypt().isEmpty();
         if (canBurn && hasCrypt) {
             openFollowUpPrompt(game, ENTHRALL_DRAW_CRYPT,
                     action.actingPlayerId(), action.actingPlayerId(), action.id());
@@ -2216,21 +2180,18 @@ public final class MinionActionResolvers {
             return;
         }
         Optional<View> ashAllyOpt = action.optionalId(Attributes.TARGET_CARD)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst());
-        Optional<View> beneficiaryOpt = action.optionalId(Attributes.TARGET_MINION)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
-                .or(action::actingMinion);
-        if (ashAllyOpt.isEmpty() || beneficiaryOpt.isEmpty()) {
+                .map(game::getView);
+        if (ashAllyOpt.isEmpty()) {
             return;
         }
+        Optional<View> beneficiaryOpt = Optional.of(action.optionalId(Attributes.TARGET_MINION)
+                .map(game::getView)
+                .orElseGet(action::actingMinion));
         View ashAlly = ashAllyOpt.get();
         UUID ownerId = ashAlly.optionalId(Attributes.OWNER).orElse(null);
         ashAlly.moveTo(Region.REMOVED);
         if (ownerId != null) {
-            PlayerView owner = resolvePlayerView(game, ownerId);
-            if (owner != null) {
-                owner.reconcile();
-            }
+            game.view().player(ownerId).reconcile();
         }
         View beneficiary = beneficiaryOpt.get();
         if (isVampire().test(game, beneficiary)) {
@@ -2298,7 +2259,9 @@ public final class MinionActionResolvers {
      * @return {@code true} when Elen Kamjian's mandatory bleed condition applies
      */
     public static boolean isElenMandatoryBleedCondition(Game game, View subject) {
-        if (game == null || subject == null || subject.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(subject, "subject is null");
+        if (subject.isContested()) {
             return false;
         }
         if (!"201585".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
@@ -2341,49 +2304,44 @@ public final class MinionActionResolvers {
                         .regions(Region.LIBRARY)
                         .selections(0, 5)
                         .candidates(actionView -> {
-                            PlayerView ctrl = resolvePlayerView(actionView.game(), actionView.controllerId());
-                            if (ctrl == null) {
-                                return List.of();
-                            }
+                            PlayerView ctrl = actionView.game().view().player(actionView.controllerId());
                             List<CardView> lib = ctrl.library();
                             int count = Math.min(5, lib.size());
                             return lib.subList(0, count).stream().map(View::id).toList();
                         })
                         .build())
                 .evaluate((game, actionView) -> {
-                    PlayerView ctrl = resolvePlayerView(game, actionView.controllerId());
-                    if (ctrl != null) {
-                        List<CardView> lib = new ArrayList<>(ctrl.library());
-                        int count = Math.min(5, lib.size());
-                        if (count >= 2) {
-                            List<CardView> top = new ArrayList<>(lib.subList(0, count));
-                            String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("");
-                            if (!raw.isBlank()) {
-                                List<CardView> reordered = new ArrayList<>(count);
-                                for (String token : raw.split(",")) {
-                                    String trimmed = token.trim();
-                                    if (trimmed.isEmpty()) {
-                                        continue;
-                                    }
-                                    UUID id = UUID.fromString(trimmed);
-                                    top.stream()
-                                            .filter(c -> id.equals(c.id()) && !reordered.contains(c))
-                                            .findFirst()
-                                            .ifPresent(reordered::add);
+                    PlayerView ctrl = game.view().player(actionView.controllerId());
+                    List<CardView> lib = new ArrayList<>(ctrl.library());
+                    int count = Math.min(5, lib.size());
+                    if (count >= 2) {
+                        List<CardView> top = new ArrayList<>(lib.subList(0, count));
+                        String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("");
+                        if (!raw.isBlank()) {
+                            List<CardView> reordered = new ArrayList<>(count);
+                            for (String token : raw.split(",")) {
+                                String trimmed = token.trim();
+                                if (trimmed.isEmpty()) {
+                                    continue;
                                 }
-                                for (CardView remaining : top) {
-                                    if (!reordered.contains(remaining)) {
-                                        reordered.add(remaining);
-                                    }
-                                }
-                                for (int i = 0; i < count; i++) {
-                                    reordered.get(i).set(Attributes.INDEX, i);
-                                }
-                                for (int i = count; i < lib.size(); i++) {
-                                    lib.get(i).set(Attributes.INDEX, i);
-                                }
-                                ctrl.reconcile();
+                                UUID id = UUID.fromString(trimmed);
+                                top.stream()
+                                        .filter(c -> id.equals(c.id()) && !reordered.contains(c))
+                                        .findFirst()
+                                        .ifPresent(reordered::add);
                             }
+                            for (CardView remaining : top) {
+                                if (!reordered.contains(remaining)) {
+                                    reordered.add(remaining);
+                                }
+                            }
+                            for (int i = 0; i < count; i++) {
+                                reordered.get(i).set(Attributes.INDEX, i);
+                            }
+                            for (int i = count; i < lib.size(); i++) {
+                                lib.get(i).set(Attributes.INDEX, i);
+                            }
+                            ctrl.reconcile();
                         }
                     }
                     ActionView parent = ActionModifierReactionHelpers.resolveParentAction(game, actionView);
@@ -2424,8 +2382,8 @@ public final class MinionActionResolvers {
                     if (ilonka == null || targetPlayerId == null || ilonka.isUsedThisTurn("201673:discard")) {
                         return;
                     }
-                    PlayerView targetPlayer = resolvePlayerView(game, targetPlayerId);
-                    if (targetPlayer == null || targetPlayer.hand().isEmpty()) {
+                    PlayerView targetPlayer = game.view().player(targetPlayerId);
+                    if (targetPlayer.hand().isEmpty()) {
                         return;
                     }
                     ilonka.markUsedThisTurn("201673:discard");
@@ -2456,12 +2414,15 @@ public final class MinionActionResolvers {
      * @return {@code true} if the follow-up prompt was opened
      */
     public static boolean maybePromptIlonkaBleedResponse(Game game, UUID victimId, UUID actingPlayerId) {
-        if (game == null || victimId == null || actingPlayerId == null || victimId.equals(actingPlayerId)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(victimId, "victimId is null");
+        Objects.requireNonNull(actingPlayerId, "actingPlayerId is null");
+        if (victimId.equals(actingPlayerId)) {
             return false;
         }
-        PlayerView victim = resolvePlayerView(game, victimId);
-        PlayerView actorPlayer = resolvePlayerView(game, actingPlayerId);
-        if (victim == null || victim.isOusted() || actorPlayer == null || actorPlayer.isOusted()
+        PlayerView victim = game.view().player(victimId);
+        PlayerView actorPlayer = game.view().player(actingPlayerId);
+        if (victim.isOusted() || actorPlayer.isOusted()
                 || actorPlayer.hand().isEmpty()) {
             return false;
         }

@@ -173,7 +173,7 @@ public class GameActionView extends View {
                             delayed = true;
                         }
                         boolean skidmarkActingNow = game().view().currentAction()
-                                .flatMap(ActionView::actingMinion)
+                                .map(ActionView::actingMinion)
                                 .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null)
                                         == Region.READY
                                         && !actor.isContested()

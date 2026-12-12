@@ -57,7 +57,6 @@ import static net.vekn.vtes.effects.standard.StandardGameActions.gainBloodCapped
 import static net.vekn.vtes.effects.standard.StandardGameActions.isInPlayEquipment;
 import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
 import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
-import static net.vekn.vtes.effects.standard.StandardGameActions.resolvePlayerView;
 import static net.vekn.vtes.effects.standard.StandardGameActions.transferPermanentControl;
 
 /**
@@ -155,7 +154,10 @@ public final class PoliticalReferendumActions {
             int expectedTotal = totalSupplier.applyAsInt(game);
             int sum = 0;
             for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
-                PlayerView player = resolvePlayerView(game, entry.getKey());
+                PlayerView player = game.view().players().stream()
+                        .filter(p -> entry.getKey().equals(p.id()))
+                        .findFirst()
+                        .orElse(null);
                 if (player == null || player.isOusted()) {
                     return false;
                 }
@@ -184,10 +186,12 @@ public final class PoliticalReferendumActions {
                 return false;
             }
             Game game = actionView.game();
-            PlayerView actorPlayer = resolvePlayerView(game, actionView.controllerId());
-            PlayerView target = resolvePlayerView(game, targetPlayerId);
-            return actorPlayer != null
-                    && !actorPlayer.isOusted()
+            PlayerView actorPlayer = game.view().player(actionView.controllerId());
+            PlayerView target = game.view().players().stream()
+                    .filter(p -> targetPlayerId.equals(p.id()))
+                    .findFirst()
+                    .orElse(null);
+            return !actorPlayer.isOusted()
                     && target != null
                     && !target.isOusted()
                     && !target.id().equals(actorPlayer.id())
@@ -226,7 +230,10 @@ public final class PoliticalReferendumActions {
                 if (entry.getKey().equals(excludedTargetId)) {
                     return false;
                 }
-                PlayerView recipient = resolvePlayerView(game, entry.getKey());
+                PlayerView recipient = game.view().players().stream()
+                        .filter(p -> entry.getKey().equals(p.id()))
+                        .findFirst()
+                        .orElse(null);
                 if (recipient == null || recipient.isOusted()) {
                     return false;
                 }
@@ -311,7 +318,7 @@ public final class PoliticalReferendumActions {
             }
             Game game = actionView.game();
             Optional<View> actorOpt = actionView.optionalId(Attributes.ACTING_MINION)
-                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                    .map(game::getView)
                     .or(actionView::subject);
             return actorOpt
                     .map(actor -> amount.get() <= actor.optionalInteger(Attributes.BLOOD, 0))
@@ -374,7 +381,7 @@ public final class PoliticalReferendumActions {
             }
             UUID actorPlayerId = actionView.controllerId();
             View actingMinion = actionView.optionalId(Attributes.ACTING_MINION)
-                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                    .map(game::getView)
                     .or(actionView::subject)
                     .orElse(null);
             if (actingMinion == null
@@ -516,8 +523,8 @@ public final class PoliticalReferendumActions {
                 .entityTypes(EntityType.PLAYER)
                 .candidates(actionView -> {
                     Game game = actionView.game();
-                    PlayerView actorPlayer = resolvePlayerView(game, actionView.controllerId());
-                    if (actorPlayer == null || actorPlayer.isOusted()) {
+                    PlayerView actorPlayer = game.view().player(actionView.controllerId());
+                    if (actorPlayer.isOusted()) {
                         return List.of();
                     }
                     return activePlayers(game).stream()
@@ -585,7 +592,7 @@ public final class PoliticalReferendumActions {
                 .max(actionView -> {
                     Game game = actionView.game();
                     return actionView.optionalId(Attributes.ACTING_MINION)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .or(actionView::subject)
                             .map(actor -> actor.optionalInteger(Attributes.BLOOD, 0))
                             .orElse(-1);
@@ -664,7 +671,7 @@ public final class PoliticalReferendumActions {
         }
         UUID actorPlayerId = actionView.controllerId();
         View actingMinion = actionView.optionalId(Attributes.ACTING_MINION)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .or(actionView::subject)
                 .orElse(null);
         if (actingMinion == null
@@ -710,8 +717,8 @@ public final class PoliticalReferendumActions {
         Map<UUID, Integer> allocations = parseAllocations(raw);
         List<String> losses = new ArrayList<>();
         for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
-            PlayerView player = resolvePlayerView(game, entry.getKey());
-            if (player != null && !player.isOusted()) {
+            PlayerView player = game.view().player(entry.getKey());
+            if (!player.isOusted()) {
                 payPool(game, player, entry.getValue());
                 if (entry.getValue() > 0) {
                     losses.add(player.optionalString(Attributes.PLAYER_NAME).orElse("Player")
@@ -758,13 +765,13 @@ public final class PoliticalReferendumActions {
             return;
         }
         UUID ownerId = targetMinion.ownerId();
-        UUID previousControllerId = targetMinion.optionalId(Attributes.CONTROLLER).orElse(ownerId);
-        PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
-        PlayerView previousController = resolvePlayerView(game, previousControllerId);
+        UUID previousControllerId = targetMinion.controllerId();
+        PlayerView ownerPlayer = game.view().player(ownerId);
+        PlayerView previousController = game.view().player(previousControllerId);
 
         targetMinion.set(Attributes.LOCKED, false);
         targetMinion.set(Attributes.CONTROLLER, ownerId);
-        if (targetMinion.type() == EntityType.CARD && ownerPlayer != null) {
+        if (targetMinion.type() == EntityType.CARD) {
             targetMinion.set(Attributes.INDEX, ownerPlayer.uncontrolled().size());
         }
         targetMinion.moveTo(Region.UNCONTROLLED);
@@ -785,19 +792,15 @@ public final class PoliticalReferendumActions {
      * @param game the game state, ignored if null
      */
     public static void returnTemporaryControlMinions(Game game) {
-        if (game == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
         List<View> temporaryMinions = game.views()
                 .filter(v -> v.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).isPresent())
                 .toList();
         for (View minion : temporaryMinions) {
             UUID returnToId = minion.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).orElse(null);
             minion.set(Attributes.TEMPORARY_CONTROL_RETURN_TO, (UUID) null);
-            PlayerView returnPlayer = returnToId != null ? resolvePlayerView(game, returnToId) : null;
-            PlayerView currentCtrl = minion.optionalId(Attributes.CONTROLLER)
-                    .map(id -> resolvePlayerView(game, id))
-                    .orElse(null);
+            PlayerView returnPlayer = returnToId != null ? game.view().player(returnToId) : null;
+            PlayerView currentCtrl = game.view().player(minion.controllerId());
             if (returnPlayer == null || returnPlayer.isOusted()) {
                 minion.moveTo(Region.REMOVED);
             } else {
@@ -818,9 +821,7 @@ public final class PoliticalReferendumActions {
      * @param game the game state, ignored if null
      */
     public static void returnEndOfTurnTemporaryControlMinions(Game game) {
-        if (game == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
         UUID activePlayerId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
         if (activePlayerId == null) {
             return;
@@ -908,16 +909,17 @@ public final class PoliticalReferendumActions {
                     break;
                 }
                 int share = Math.min(entry.getValue(), remaining);
-                PlayerView recipient = resolvePlayerView(game, entry.getKey());
-                if (recipient != null && !recipient.isOusted() && share > 0) {
+                PlayerView recipient = game.view().player(entry.getKey());
+                if (!recipient.isOusted() && share > 0) {
                     recipient.set(Attributes.POOL, recipient.pool() + share);
                     remaining -= share;
                 }
             }
         } else {
-            referendum.callingPlayer()
-                    .filter(caller -> !caller.isOusted())
-                    .ifPresent(caller -> caller.set(Attributes.POOL, caller.pool() + gainedTotal));
+            PlayerView caller = referendum.callingPlayer();
+            if (!caller.isOusted()) {
+                caller.set(Attributes.POOL, caller.pool() + gainedTotal);
+            }
         }
     }
 
@@ -938,8 +940,8 @@ public final class PoliticalReferendumActions {
         UUID callerId = effect.effectPlayerId().orElse(referendum.callingPlayerId());
         for (UUID voterId : referendum.playersWhoVotedForOnly()) {
             if (!voterId.equals(callerId)) {
-                PlayerView voter = resolvePlayerView(game, voterId);
-                if (voter != null && !voter.isOusted()) {
+                PlayerView voter = game.view().player(voterId);
+                if (!voter.isOusted()) {
                     voter.set(Attributes.POOL, voter.pool() + 1);
                 }
             }
@@ -1006,10 +1008,10 @@ public final class PoliticalReferendumActions {
             int requested = effect.optionalInteger(Attributes.AMOUNT, maxPool);
             toPool = Math.max(0, Math.min(maxPool, requested));
             if (toPool > 0) {
-                int gain = toPool;
-                referendum.callingPlayer()
-                        .filter(p -> !p.isOusted())
-                        .ifPresent(p -> p.set(Attributes.POOL, p.pool() + gain));
+                PlayerView caller = referendum.callingPlayer();
+                if (!caller.isOusted()) {
+                    caller.set(Attributes.POOL, caller.pool() + toPool);
+                }
             }
         }
         int toBlood = passedBy - toPool;
@@ -1045,8 +1047,8 @@ public final class PoliticalReferendumActions {
             UUID targetId = entry.getKey();
             int amount = entry.getValue();
             if (targetId.equals(actorPlayerId)) {
-                PlayerView actorPlayer = resolvePlayerView(game, actorPlayerId);
-                if (actorPlayer != null && !actorPlayer.isOusted()) {
+                PlayerView actorPlayer = game.view().player(actorPlayerId);
+                if (!actorPlayer.isOusted()) {
                     actorPlayer.set(Attributes.POOL, actorPlayer.pool() + amount);
                 }
             } else {
@@ -1107,7 +1109,7 @@ public final class PoliticalReferendumActions {
         UUID ctrlId = action.actingPlayerId();
         if (!superior) {
             effect.optionalId(Attributes.TARGET_MINION)
-                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                    .map(game::getView)
                     .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
                             && isVampire().test(game, v)
@@ -1133,9 +1135,8 @@ public final class PoliticalReferendumActions {
      * @param referendum the passed referendum view, may be {@code null}
      */
     public static void resolveAnarchSalon(Game game, ReferendumView referendum) {
-        if (game == null || referendum == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
         Set<UUID> anarchControllers = new LinkedHashSet<>();
         game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -1148,8 +1149,8 @@ public final class PoliticalReferendumActions {
                     anarch.optionalId(Attributes.CONTROLLER).ifPresent(anarchControllers::add);
                 });
         for (UUID ctrlId : anarchControllers) {
-            PlayerView ctrl = resolvePlayerView(game, ctrlId);
-            if (ctrl != null && !ctrl.isOusted()) {
+            PlayerView ctrl = game.view().player(ctrlId);
+            if (!ctrl.isOusted()) {
                 ctrl.set(Attributes.POOL, ctrl.pool() + 1);
             }
         }
@@ -1185,21 +1186,16 @@ public final class PoliticalReferendumActions {
      * @param referendum the passed referendum view, may be {@code null}
      */
     public static void resolveCardinalBenediction(Game game, ReferendumView referendum) {
-        if (game == null || referendum == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
         Optional<View> targetOpt = referendum.targetMinion();
         if (targetOpt.isEmpty()) {
             return;
         }
         Optional<View> cardOpt = referendum.optionalId(Attributes.SOURCE_CARD)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .or(() -> referendum.optionalId(Attributes.ACTION)
-                        .flatMap(aid -> game.views()
-                                .filter(v -> aid.equals(v.id()))
-                                .filter(ActionView.class::isInstance)
-                                .map(ActionView.class::cast)
-                                .findFirst())
+                        .map(aid -> game.getView(aid, ActionView.class))
                         .flatMap(ActionView::sourceCard));
         cardOpt.ifPresent(card -> {
             View target = targetOpt.get();
@@ -1216,7 +1212,7 @@ public final class PoliticalReferendumActions {
             card.moveTo(Region.IN_PLAY);
             target.attachView(card);
             game.checkContest(card);
-            referendum.callingPlayer().ifPresent(PlayerView::reconcile);
+            referendum.callingPlayer().reconcile();
         });
     }
 
@@ -1270,7 +1266,7 @@ public final class PoliticalReferendumActions {
                             View target = ref.targetMinion().orElse(null);
                             View card = ref.action()
                                     .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD))
-                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .map(game::getView)
                                     .orElse(null);
                             if (target != null && card != null) {
                                 card.moveTo(Region.IN_PLAY);
@@ -1313,11 +1309,10 @@ public final class PoliticalReferendumActions {
      * @param referendum the passed referendum view, may be {@code null}
      */
     public static void resolveDisputedTerritory(Game game, ReferendumView referendum) {
-        if (game == null || referendum == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
         Optional<View> locOpt = referendum.optionalId(Attributes.TARGET_CARD)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst());
+                .map(game::getView);
         Optional<PlayerView> playerOpt = referendum.targetPlayer().filter(p -> !p.isOusted());
         if (locOpt.isPresent() && playerOpt.isPresent()) {
             transferPermanentControl(game, locOpt.get(), playerOpt.get());
@@ -1332,9 +1327,8 @@ public final class PoliticalReferendumActions {
      * @param referendum the passed referendum view, may be {@code null}
      */
     public static void resolveDomainChallenge(Game game, ReferendumView referendum) {
-        if (game == null || referendum == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
         for (PlayerView player : activePlayers(game)) {
             int lockedCount = (int) game.views()
                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
@@ -1381,9 +1375,7 @@ public final class PoliticalReferendumActions {
     }
 
     private static int selectedRevolutionaryCouncilAnarchCount(GameActionView actionView) {
-        if (actionView == null) {
-            return 0;
-        }
+        Objects.requireNonNull(actionView, "actionView is null");
         String anarchRaw = actionView.optionalString(Attributes.TARGET_MINIONS).orElse("").trim();
         if (anarchRaw.isEmpty() || "NONE".equalsIgnoreCase(anarchRaw)) {
             return 0;
@@ -1435,9 +1427,8 @@ public final class PoliticalReferendumActions {
      * @param referendum the passed referendum view, may be {@code null}
      */
     public static void resolveRevolutionaryCouncil(Game game, ReferendumView referendum) {
-        if (game == null || referendum == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
         String anarchRaw = referendum.optionalString(Attributes.TARGET_MINIONS).orElse("").trim();
         if (!anarchRaw.isEmpty() && !"NONE".equalsIgnoreCase(anarchRaw)) {
             parseDistinctUuids(anarchRaw).forEach(id -> game.views()
@@ -1453,13 +1444,12 @@ public final class PoliticalReferendumActions {
         for (Map.Entry<UUID, Integer> entry : allocations.entrySet()) {
             UUID targetId = entry.getKey();
             int pts = entry.getValue();
-            game.views().filter(v -> targetId.equals(v.id())).findFirst().ifPresent(target -> {
-                if (target instanceof PlayerView p && !p.isOusted()) {
-                    payPool(game, p, pts);
-                } else if (target.isInPlay()) {
-                    burnPermanentToAshHeap(game, target);
-                }
-            });
+            View target = game.getView(targetId);
+            if (target instanceof PlayerView p && !p.isOusted()) {
+                payPool(game, p, pts);
+            } else if (target.isInPlay()) {
+                burnPermanentToAshHeap(game, target);
+            }
         }
     }
 
@@ -1488,9 +1478,7 @@ public final class PoliticalReferendumActions {
     }
 
     private static boolean coldWarHasChosenPlayer(GameActionView actionView) {
-        if (actionView == null) {
-            return false;
-        }
+        Objects.requireNonNull(actionView, "actionView is null");
         String raw = actionView.optionalString(Attributes.TARGET_PLAYER).orElse("").trim();
         return !raw.isEmpty() && !"NONE".equalsIgnoreCase(raw);
     }
@@ -1541,15 +1529,14 @@ public final class PoliticalReferendumActions {
      * @param referendum the passed referendum view, may be {@code null}
      */
     public static void resolveColdWar(Game game, ReferendumView referendum) {
-        if (game == null || referendum == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
         String playerArg = referendum.optionalString(Attributes.TARGET_PLAYER).orElse("").trim();
         if (!playerArg.isEmpty() && !"NONE".equalsIgnoreCase(playerArg)) {
             try {
                 UUID pid = UUID.fromString(playerArg);
-                PlayerView p = resolvePlayerView(game, pid);
-                if (p != null && !p.isOusted()) {
+                PlayerView p = game.view().player(pid);
+                if (!p.isOusted()) {
                     payPool(game, p, 3);
                 }
             } catch (IllegalArgumentException ignored) {
@@ -1600,15 +1587,14 @@ public final class PoliticalReferendumActions {
      * @param referendum the passed referendum view, may be {@code null}
      */
     public static void resolveEmpiresFall(Game game, ReferendumView referendum) {
-        if (game == null || referendum == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
         List<UUID> playerIds = referendum.optionalString(Attributes.TARGET_PLAYERS)
                 .map(PoliticalReferendumActions::parseDistinctUuids)
                 .orElse(List.of());
         for (UUID pid : playerIds) {
-            PlayerView player = resolvePlayerView(game, pid);
-            if (player == null || player.isOusted()) {
+            PlayerView player = game.view().player(pid);
+            if (player.isOusted()) {
                 continue;
             }
             boolean hasCap8Plus = game.views()

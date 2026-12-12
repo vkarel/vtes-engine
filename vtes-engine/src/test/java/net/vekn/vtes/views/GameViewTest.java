@@ -631,5 +631,29 @@ class GameViewTest {
         assertThatThrownBy(() -> gameView.mandatoryCurrentAction())
                 .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class)
                 .hasMessageContaining("No active action");
+        assertThatThrownBy(() -> gameView.mandatoryCurrentCombat())
+                .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class)
+                .hasMessageContaining("No active combat");
+        assertThatThrownBy(() -> gameView.mandatoryCurrentReferendum())
+                .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class)
+                .hasMessageContaining("No active referendum");
+        assertThatThrownBy(() -> gameView.recordActionLog(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("actionView is null");
+        assertThatThrownBy(() -> gameView.enrichActionLogFromArguments(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("actionView is null");
+        assertThatThrownBy(() -> MarkerLifetimes.expireAll(null, net.vekn.vtes.enums.MarkerLifetime.ACTION_END))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Game is null");
+        assertThatThrownBy(() -> MarkerLifetimes.expireAll(game, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("MarkerLifetime is null");
+        assertThatThrownBy(() -> MarkerLifetimes.expireForPlayer(game, net.vekn.vtes.enums.MarkerLifetime.ACTION_END, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("PlayerId is null");
+        assertThatThrownBy(() -> MarkerLifetimes.expireForOwner(game, net.vekn.vtes.enums.MarkerLifetime.ACTION_END, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("OwnerId is null");
     }
 }

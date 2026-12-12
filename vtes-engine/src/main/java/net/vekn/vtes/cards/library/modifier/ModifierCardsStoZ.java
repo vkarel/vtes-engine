@@ -299,7 +299,7 @@ public final class ModifierCardsStoZ {
                                 .modifier(ActionEffectDefinition.modifier()
                                         .delta(Attributes.STEALTH, 1, "+1 stealth from Shadow Cast")
                                         .onAttach((game, action, effect) -> effect.optionalId(Attributes.SOURCE_CARD)
-                                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
                                 .assignable(isVampire())
                                 .usable(isReady())
@@ -981,7 +981,7 @@ public final class ModifierCardsStoZ {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .modifier(ActionEffectDefinition.modifier()
                                         .onAttach((game, action, effect) -> effect.optionalId(Attributes.TARGET_MINION)
-                                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .ifPresent(target -> TimedMinionRestrictions.apply(
                                                         target,
                                                         MinionRestriction.CANNOT_PLAY_REACTION_CARDS,
@@ -1008,7 +1008,7 @@ public final class ModifierCardsStoZ {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .modifier(ActionEffectDefinition.modifier()
                                         .onAttach((game, action, effect) -> effect.optionalId(Attributes.TARGET_MINION)
-                                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .ifPresent(target -> TimedMinionRestrictions.apply(
                                                         target,
                                                         MinionRestriction.CANNOT_PLAY_REACTION_CARDS,
@@ -1264,7 +1264,7 @@ private static final String BRUJAH_ANTITRIBU = "Brujah antitribu";
 
 private static BiPredicate<Game, View> actingMinionIsYoungerVampire() {
         return (game, subject) -> game.view().currentAction()
-                .flatMap(ActionView::actingMinion)
+                .map(ActionView::actingMinion)
                 .map(a -> LibraryCardSupport.isYoungerVampire(game, a, subject))
                 .orElse(false);
     }
@@ -1386,9 +1386,7 @@ private static void resolveTouchOfClarity(Game game, GameActionView av, boolean 
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
-                                    boolean corrupted = action.actingMinion()
-                                            .map(ModifierCardsStoZ::hasCorruptionCounters)
-                                            .orElse(false);
+                                    boolean corrupted = ModifierCardsStoZ.hasCorruptionCounters(action.actingMinion());
                                     int bonus = corrupted ? 2 : 1;
                                     action.set(Attributes.INTERCEPT,
                                             action.optionalInteger(Attributes.INTERCEPT, 0) + bonus);
@@ -1418,7 +1416,7 @@ private static void resolveTouchOfClarity(Game game, GameActionView av, boolean 
     private static CardBuilder seraphsSecond(String id) {
         BiPredicate<Game, View> actingIsNonSeraphBlackHand = (game, subject) -> game != null
                 && game.view().currentAction()
-                        .flatMap(ActionView::actingMinion)
+                        .map(ActionView::actingMinion)
                         .filter(actor -> isVampire().test(game, actor)
                                 && isBlackHand().test(game, actor)
                                 && !isSeraph().test(game, actor))
@@ -1429,7 +1427,7 @@ private static void resolveTouchOfClarity(Game game, GameActionView av, boolean 
                                 .usableByNonActingMinion()
                                 .usablePostAction()
                                 .onAttach((game, action, effect) -> {
-                                    action.actingMinion().ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                     effect.subject().ifPresent(seraph -> ModifierCardHelpers.markUsedThisTurn(game, seraph, id));
                                 }))
                         .assignable(allOf(isVampire(), isSeraph()))
@@ -1702,7 +1700,7 @@ private static void resolveTouchOfClarity(Game game, GameActionView av, boolean 
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
                                 .onAttach((game, action, eff) -> {
-                                    action.actingMinion().ifPresent(actor -> StandardGameActions.gainBloodCapped(actor, 1));
+                                    StandardGameActions.gainBloodCapped(action.actingMinion(), 1);
                                     StandardGameActions.gainActingPlayerPool(action, 1);
                                 }))
                         .assignable(vampireOfClan("Brujah antitribu"))
@@ -1984,8 +1982,10 @@ private static void resolveTouchOfClarity(Game game, GameActionView av, boolean 
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
-                                .onAttach((game, action, effect) -> action.actingMinion()
-                                        .ifPresent(actor -> actor.set(Attributes.LOCKED, false))))
+                                .onAttach((game, action, effect) -> {
+                                    View actor = action.actingMinion();
+                                    actor.set(Attributes.LOCKED, false);
+                                }))
                         .assignable(vampireWithSuperior("ser"))
                         .usable(allOf(isReady(), canPayBlood(2), ModifierCardHelpers.outcomeIs(ActionOutcome.SUCCESSFUL))));
     }
@@ -2038,13 +2038,14 @@ private static ActionEffectDefinition.Builder underMySkinAttach(int stealthBonus
                 .onAttach((game, action, eff) -> eff.optionalId(Attributes.SOURCE_CARD)
                         .filter(game::hasView)
                         .map(game::getView)
-                        .ifPresent(card -> action.actingMinion().ifPresent(actor -> {
+                        .ifPresent(card -> {
+                            View actor = action.actingMinion();
                             card.set(Attributes.COST_TARGET_ACTION, action.id());
                             card.moveTo(Region.IN_PLAY);
                             actor.attachView(card);
                             card.syncProvidedGameActions();
                             game.reconcile();
-                        })));
+                        }));
     }
 
 /**
@@ -2228,8 +2229,10 @@ private static ActionEffectDefinition.Builder underMySkinAttach(int stealthBonus
                 .clan("Akunanse")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
-                                .onSuccess((game, action, eff) -> action.actingMinion()
-                                        .ifPresent(actor -> StandardGameActions.gainBloodCapped(actor, 1))))
+                                .onSuccess((game, action, eff) -> {
+                                    View actor = action.actingMinion();
+                                    StandardGameActions.gainBloodCapped(actor, 1);
+                                }))
                         .assignable(vampireOfClan("Akunanse"))
                         .usable(allOf(isReady(), isActingMinion(), ModifierCardHelpers.isHuntAction())))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2253,15 +2256,19 @@ private static ActionEffectDefinition.Builder underMySkinAttach(int stealthBonus
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
-                                .onAttach((game, action, effect) -> action.actingMinion()
-                                        .ifPresent(actor -> actor.set(Attributes.UNLOCK_AT_END_OF_TURN, true))))
+                                .onAttach((game, action, effect) -> {
+                                    View actor = action.actingMinion();
+                                    actor.set(Attributes.UNLOCK_AT_END_OF_TURN, true);
+                                }))
                         .assignable(vampireWith("cel"))
                         .usable(allOf(isReady(), ModifierCardHelpers.outcomeIs(ActionOutcome.BLOCKED))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
-                                .onAttach((game, action, effect) -> action.actingMinion()
-                                        .ifPresent(actor -> actor.set(Attributes.LOCKED, false))))
+                                .onAttach((game, action, effect) -> {
+                                    View actor = action.actingMinion();
+                                    actor.set(Attributes.LOCKED, false);
+                                }))
                         .assignable(vampireWithSuperior("cel"))
                         .usable(allOf(isReady(), ModifierCardHelpers.outcomeIs(ActionOutcome.BLOCKED))));
     }

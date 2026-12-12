@@ -299,12 +299,12 @@ public final class CryptCardsL {
                                 .argument(matchingHandCardArgument(card -> card.get(Disciplines.ANIMALISM) != null))
                                 .evaluate((game, actionView) -> {
                                     View provider = actionView.provider().orElse(null);
-                                    ActionView action = game.view().currentAction().orElse(null);
+                                    ActionView action = game.view().mandatoryCurrentAction();
                                     if (provider == null || action == null) {
                                         return;
                                     }
                                     actionView.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .ifPresent(card -> card.moveTo(Region.ASH_HEAP));
                                     action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                                     provider.set(Attributes.LARISSA_BLEED_ACTION_ID, action.id());
@@ -546,16 +546,16 @@ public final class CryptCardsL {
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> {
-                                            View actor = action.actingMinion().orElse(null);
+                                            View actor = action.actingMinion();
                                             if (actor == null) {
                                                 return;
                                             }
                                             StandardGameActions.payBlood(actor, 1);
                                             action.optionalId(Attributes.TARGET_CARD)
-                                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                    .map(game::getView)
                                                     .ifPresent(handCard -> handCard.moveTo(Region.ASH_HEAP));
                                             action.optionalId(Attributes.TARGET_CARD_2)
-                                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                    .map(game::getView)
                                                     .ifPresent(ashCard -> ashCard.moveTo(Region.HAND));
                                             game.reconcile();
                                         })
@@ -862,10 +862,10 @@ public final class CryptCardsL {
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> {
-                                            View actor = action.actingMinion().orElse(null);
-                                            PlayerView actorPlayer = action.actingPlayer().orElse(null);
+                                            View actor = action.actingMinion();
+                                            PlayerView actorPlayer = action.actingPlayer();
                                             View chosen = action.targetCard().orElse(null);
-                                            if (actor == null || actorPlayer == null || chosen == null) {
+                                            if (actor == null || chosen == null) {
                                                 return;
                                             }
                                             if (chosen.optionalEnum(Attributes.REGION, Region.class, null) != Region.LIBRARY
@@ -1206,10 +1206,10 @@ public final class CryptCardsL {
                                         return;
                                     }
                                     View retainer = actionView.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .orElse(null);
                                     View destVampire = actionView.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .orElse(null);
                                     if (retainer != null && destVampire != null) {
                                         destVampire.attachView(retainer);
@@ -1561,7 +1561,7 @@ private static TriggerDefinitionBuilder ephraimRetrieveStashedCopyTrigger() {
                             if (!CryptCardHelpers.isSuccessful(context) || action == null) {
                                 return;
                             }
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             if (actor == null) {
                                 return;
                             }
@@ -1740,7 +1740,8 @@ private static boolean isPoliticalActionCard(View v) {
                 .action(ActionDefinition.builder("200801:draw_cards")
                         .baseStealth(1)
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingPlayer().ifPresent(player -> {
+                        .resolveAction((game, action) -> {
+                            PlayerView player = action.actingPlayer();
                             int count = "1".equals(action.optionalString(Attributes.OPTION).orElse("2")) ? 1 : 2;
                             for (int i = 0; i < count && !player.library().isEmpty(); i++) {
                                 CardView top = player.library().getFirst();
@@ -1748,7 +1749,7 @@ private static boolean isPoliticalActionCard(View v) {
                                 top.moveTo(Region.HAND);
                                 player.reconcile();
                             }
-                        })))
+                        }))
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .options(av -> List.of(
                                 new ArgumentPromptSpec.OptionItem("2", "Draw 2 cards"),
@@ -1848,7 +1849,7 @@ private static boolean isPoliticalActionCard(View v) {
                         .directed(false)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View lambach = action.actingMinion().orElse(null);
+                            View lambach = action.actingMinion();
                             View eye = action.optionalId(CryptCardHelpers.SEARCH_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
@@ -1910,8 +1911,8 @@ private static boolean isPoliticalActionCard(View v) {
                             && !combat.id().toString().equals(
                                     provider.optionalString(LAMBACH_USED_COMBAT).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(lambach -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(lambach -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             if (lambach.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(lambach, 1);
                                 lambach.set(LAMBACH_USED_COMBAT, combat.id().toString());
@@ -1921,7 +1922,7 @@ private static boolean isPoliticalActionCard(View v) {
                                         lambach.id(),
                                         lambach.optionalString(Attributes.CARD_ID).orElse(null));
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -2028,8 +2029,10 @@ private static boolean isPoliticalActionCard(View v) {
                                         .filter(c -> !c.id().toString().equals(
                                                 subject.optionalString("usedCombat:" + actionId).orElse(null)))
                                         .isPresent()))
-                .evaluate((game, av) -> av.subject().ifPresent(vamp -> game.view().currentCombat()
-                        .ifPresent(c -> vamp.set("usedCombat:" + actionId, c.id().toString()))));
+                .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
+    CombatView c = game.view().mandatoryCurrentCombat();
+    vamp.set("usedCombat:" + actionId, c.id().toString());
+}));
     }
 
 /**
@@ -2496,7 +2499,7 @@ private static TriggerDefinitionBuilder lucasBlockUnlockReadyTrigger() {
                         .ifPresent(lucas -> {
                             ActionView action = CryptCardHelpers.resolveAction(game, context);
                             if (action != null
-                                    && action.actingMinion().filter(a -> !a.isContested()).isPresent()
+                                    && !action.actingMinion().isContested()
                                     && context.blockerId().filter(lucas.id()::equals).isPresent()
                                     && lucas.optionalBoolean(Attributes.LOCKED, false)
                                     && !lucas.isUsedThisTurn("200868:block_stay_unlocked")) {
@@ -2833,8 +2836,8 @@ private static ActionModifier lucasSkipBlockLock() {
                     }
                     return !politicalCardsInAnyAshHeap(game).isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(luna -> game.view().currentReferendum()
-                        .ifPresent(ref -> {
+                .evaluate((game, av) -> av.provider().ifPresent(luna -> {
+    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             List<UUID> chosenIds = CryptCardHelpers.parseUuidList(av.optionalString(Attributes.TARGET_CARD).orElse(""));
                             int removed = 0;
                             for (UUID cid : chosenIds) {
@@ -2852,7 +2855,7 @@ private static ActionModifier lucasSkipBlockLock() {
                                 ref.addMinionBonusVotes(luna.id(), removed);
                                 game.reconcile();
                             }
-                        })));
+                        }));
     }
 
 /**

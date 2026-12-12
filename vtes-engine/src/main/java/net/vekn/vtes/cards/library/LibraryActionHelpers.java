@@ -110,13 +110,12 @@ public final class LibraryActionHelpers {
 
         public static void resolveMagicOfTheSmith(
                         net.vekn.vtes.Game game, net.vekn.vtes.views.ActionView action) {
-                net.vekn.vtes.views.View actor = action.actingMinion().orElse(null);
-                net.vekn.vtes.views.PlayerView actorPlayer = action.actingPlayer().orElse(null);
-                if (actor == null || actorPlayer == null) {
-                        return;
-                }
+                java.util.Objects.requireNonNull(game, "game is null");
+                java.util.Objects.requireNonNull(action, "action is null");
+                net.vekn.vtes.views.View actor = action.actingMinion();
+                net.vekn.vtes.views.PlayerView actorPlayer = action.actingPlayer();
                 action.optionalId(Attributes.TARGET_CARD)
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .filter(v -> v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class,
                                                 null) == net.vekn.vtes.enums.Region.LIBRARY)
                                 .ifPresent(eq -> {
@@ -144,11 +143,13 @@ public final class LibraryActionHelpers {
 
         public static void resolvePreternaturalStrength(
                         net.vekn.vtes.Game game, net.vekn.vtes.views.ActionView action, String level) {
-                net.vekn.vtes.views.View actor = action.actingMinion().orElse(null);
+                java.util.Objects.requireNonNull(game, "game is null");
+                java.util.Objects.requireNonNull(action, "action is null");
+                net.vekn.vtes.views.View actor = action.actingMinion();
                 net.vekn.vtes.views.View card = action.optionalId(Attributes.SOURCE_CARD)
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .orElse(null);
-                if (actor != null && card != null) {
+                if (card != null) {
                         card.setEffectLevel(level);
                         card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
                         actor.attachView(card);
@@ -205,9 +206,8 @@ public final class LibraryActionHelpers {
         }
 
         public static List<UUID> controlledNonCamarillaVampireIds(net.vekn.vtes.Game game, UUID controllerId) {
-                if (game == null || controllerId == null) {
-                        return List.of();
-                }
+                java.util.Objects.requireNonNull(game, "game is null");
+                java.util.Objects.requireNonNull(controllerId, "controllerId is null");
                 return game.views()
                                 .filter(v -> v.isInPlay()
                                                 && !v.isContested()

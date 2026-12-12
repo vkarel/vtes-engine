@@ -359,7 +359,7 @@ public final class CryptCardsD {
                                         && !host.isContested()
                                         && host.game() != null
                                         && host.game().view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .filter(actor -> isVampire().test(host.game(), actor)
                                                         && actor.integerValue(Attributes.CAPACITY, 0).value() <= 2)
                                                 .isPresent())));
@@ -733,12 +733,9 @@ public final class CryptCardsD {
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> {
-                                            PlayerView actorPlayer = action.actingPlayer().orElse(null);
-                                            if (actorPlayer == null) {
-                                                return;
-                                            }
+                                            PlayerView actorPlayer = action.actingPlayer();
                                             action.optionalId(Attributes.TARGET_CARD)
-                                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                    .map(game::getView)
                                                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY)
                                                     .filter(v -> actorPlayer.id().equals(v.ownerId()))
                                                     .ifPresent(card -> {
@@ -1457,7 +1454,8 @@ private static TriggerDefinitionBuilder damaskenosTitleBurnMinistryTrigger() {
                 .name("Dan Murdock: Search Library for Giant's Blood")
                 .action(ActionDefinition.builder("200312:search_giants_blood")
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingPlayer().ifPresent(player -> {
+                        .resolveAction((game, action) -> {
+                            PlayerView player = action.actingPlayer();
                             Optional<CardView> gb = player.library().stream()
                                     .filter(c -> GIANTS_BLOOD_ID.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
                                     .findFirst();
@@ -1471,7 +1469,7 @@ private static TriggerDefinitionBuilder damaskenosTitleBurnMinistryTrigger() {
                                 remaining.get(i).set(Attributes.INDEX, i);
                             }
                             player.reconcile();
-                        })))
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()));
     }
@@ -1503,10 +1501,7 @@ private static TriggerDefinitionBuilder damaskenosTitleBurnMinistryTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .resolveAction((game, action) -> {
-                            PlayerView ctrl = action.actingPlayer().orElse(null);
-                            if (ctrl == null) {
-                                return;
-                            }
+                            PlayerView ctrl = action.actingPlayer();
                             StandardGameActions.payPool(game, ctrl, 1);
                             action.targetCard().ifPresent(card -> {
                                 if (card instanceof CardView cv) {
@@ -1575,15 +1570,15 @@ private static TriggerDefinitionBuilder dariaDirectedBloodCostTrigger() {
                                 .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
                                 .filter(a -> a.blockingMinionId().isPresent())
                                 .filter(a -> a.intercept() >= a.stealth())
-                                .flatMap(ActionView::actingMinion)
+                                .map(ActionView::actingMinion)
                                 .filter(actor -> !actor.id().equals(provider.id()))
                                 .filter(actor -> hasClan("Nosferatu").test(game, actor))
                                 .isPresent())
-                .evaluate((game, av) -> av.provider().ifPresent(daria -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(daria -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             daria.set(Attributes.LOCKED, true);
                             action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
-                        })));
+                        }));
     }
 
 /**
@@ -1600,7 +1595,7 @@ private static TriggerDefinitionBuilder dariaDirectedBloodCostTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View darius = action.actingMinion().orElse(null);
+                            View darius = action.actingMinion();
                             UUID targetPlayerId = action.optionalId(Attributes.TARGET_PLAYER).orElse(null);
                             if (darius == null || targetPlayerId == null || !game.hasView(targetPlayerId)) {
                                 return;
@@ -1683,10 +1678,10 @@ private static TriggerDefinitionBuilder dariaDirectedBloodCostTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View actor = action.actingMinion().orElse(null);
-                            PlayerView ctrl = action.actingPlayer().orElse(null);
+                            View actor = action.actingMinion();
+                            PlayerView ctrl = action.actingPlayer();
                             View target = action.targetCard().orElse(null);
-                            if (actor == null || ctrl == null || target == null) {
+                            if (actor == null || target == null) {
                                 return;
                             }
                             StandardGameActions.transferPermanentControl(game, target, ctrl);
@@ -1827,7 +1822,7 @@ private static TriggerDefinitionBuilder dariaDirectedBloodCostTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            action.actingMinion().ifPresent(actor -> StandardGameActions.payBlood(actor, 2));
+                            StandardGameActions.payBlood(action.actingMinion(), 2);
                             action.targetCard().ifPresent(target -> {
                                 target.burn(Region.ASH_HEAP);
                                 game.reconcile();
@@ -2501,7 +2496,7 @@ private static TriggerDefinitionBuilder donatienFailedBleederTrigger() {
                                 && !findHandCardsRequiringDiscipline(
                                         game, subject.controllerId(), Disciplines.BLOOD_SORCERY).isEmpty()))
                 .evaluate((game, av) -> av.subject().ifPresent(john -> {
-                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     CardView card = av.optionalId(Attributes.TARGET_CARD)
                             .filter(game::hasView)
                             .map(id -> game.getView(id, CardView.class))
@@ -2586,16 +2581,18 @@ private static TriggerDefinitionBuilder donatienFailedBleederTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .baseStealth(1)
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingPlayer().ifPresent(ctrl -> action.targetCard()
-                                .ifPresent(card -> {
-                                    if (card instanceof CardView cv
-                                            && cv.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.ASH_HEAP) {
-                                        cv.set(Attributes.INDEX, ctrl.hand().size());
-                                        cv.moveTo(Region.HAND);
-                                        ctrl.reconcile();
-                                    }
-                                }))))
+                        .resolveAction((game, action) -> {
+                            PlayerView ctrl = action.actingPlayer();
+                            action.targetCard().ifPresent(card -> {
+                                if (card instanceof CardView cv
+                                        && cv.optionalEnum(Attributes.REGION, Region.class, null)
+                                                == Region.ASH_HEAP) {
+                                    cv.set(Attributes.INDEX, ctrl.hand().size());
+                                    cv.moveTo(Region.HAND);
+                                    ctrl.reconcile();
+                                }
+                            });
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.ASH_HEAP)
@@ -2628,7 +2625,7 @@ private static TriggerDefinitionBuilder donatienFailedBleederTrigger() {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View drusilla = action.actingMinion().orElse(null);
+                            View drusilla = action.actingMinion();
                             View target = action.targetMinion().orElse(null);
                             if (drusilla == null || target == null
                                     || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
@@ -2833,13 +2830,13 @@ private static boolean isReadyOpposingAlly(Game game, UUID actorCtrlId, View v) 
                                 .filter(a -> a.blockingMinionId().isPresent())
                                 .filter(a -> a.intercept() >= a.stealth())
                                 .isPresent())
-                .evaluate((game, av) -> av.provider().ifPresent(julius -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(julius -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (julius.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(julius, 1);
                                 action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**

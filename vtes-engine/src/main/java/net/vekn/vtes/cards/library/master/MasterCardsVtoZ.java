@@ -346,18 +346,18 @@ public final class MasterCardsVtoZ {
                                                                                                         && inv.optionalInteger(
                                                                                                                         Attributes.COUNTERS,
                                                                                                                         0) >= 1)
-                                                                                        .ifPresent(inv -> action.actingPlayer()
-                                                                                                        .ifPresent(player -> {
-                                                                                                                inv.set(Attributes.COUNTERS,
-                                                                                                                                inv.optionalInteger(
-                                                                                                                                                Attributes.COUNTERS,
-                                                                                                                                                0)
-                                                                                                                                                - 1);
-                                                                                                                player.set(Attributes.POOL,
-                                                                                                                                player.pool() + 1);
-                                                                                                                game.view().appendCurrentActionLogDetail(
-                                                                                                                                "moved 1 counter from investment to pool");
-                                                                                                        }))))
+                                                                                        .ifPresent(inv -> {
+                                                                                                PlayerView player = action.actingPlayer();
+                                                                                                inv.set(Attributes.COUNTERS,
+                                                                                                                inv.optionalInteger(
+                                                                                                                                Attributes.COUNTERS,
+                                                                                                                                0)
+                                                                                                                                - 1);
+                                                                                                player.set(Attributes.POOL,
+                                                                                                                player.pool() + 1);
+                                                                                                game.view().appendCurrentActionLogDetail(
+                                                                                                                "moved 1 counter from investment to pool");
+                                                                                        })))
                                                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                                                         .entityTypes(EntityType.CARD)
                                                                         .regions(Region.IN_PLAY)
@@ -454,20 +454,17 @@ public final class MasterCardsVtoZ {
                                                                                                 false)) {
                                                                         return false;
                                                                 }
-                                                                return action.actingMinion()
-                                                                                .filter(actor -> hasClan("Nosferatu").test(game,
-                                                                                                actor))
-                                                                                .isPresent();
+                                                                return hasClan("Nosferatu").test(game, action.actingMinion());
                                                         })
                                                         .evaluate((game, actionView) -> actionView.provider()
-                                                                        .ifPresent(card -> game.view().currentAction()
-                                                                                        .ifPresent(action -> {
+                                                                        .ifPresent(card -> {
+                                                                            ActionView action = game.view().mandatoryCurrentAction();
                                                                                                 card.set(Attributes.LOCKED,
                                                                                                                 true);
                                                                                                 action.set(Attributes.WARSAW_STATION_UNLOCK,
                                                                                                                 true);
                                                                                                 game.reconcile();
-                                                                                        }))))
+                                                                                        })))
                                         .providedGameAction(GameActionDefinitionBuilder.create("102149:rescue_torpor")
                                                         .name("Warsaw Station: Burn to Move Nosferatu from Torpor to Ready")
                                                         .use()
@@ -489,9 +486,7 @@ public final class MasterCardsVtoZ {
                                                         .evaluate((game, actionView) -> actionView.provider()
                                                                         .ifPresent(card -> actionView
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
+                                                                                        .map(game::getView)
                                                                                         .ifPresent(vamp -> {
                                                                                                 card.burn(Region.ASH_HEAP);
                                                                                                 vamp.moveTo(Region.READY);
@@ -586,7 +581,7 @@ public final class MasterCardsVtoZ {
                                                                         .directed(true)
                                                                         .baseStealth(1)
                                                                         .resolveAction((game, action) -> {
-                                                                                View actor = action.actingMinion().orElse(null);
+                                                                                View actor = action.actingMinion();
                                                                                 View target = action.targetMinion()
                                                                                                 .orElse(null);
                                                                                 if (actor != null && target != null
@@ -837,10 +832,9 @@ public final class MasterCardsVtoZ {
                                                         .evaluate((game, av) -> av.provider().ifPresent(shrine -> {
                                                                 shrine.set(Attributes.LOCKED, true);
                                                                 game.view().currentAction().ifPresent(action -> {
-                                                                        action.actingMinion()
-                                                                                        .ifPresent(actor -> actor.set(
+                                                                        action.actingMinion().set(
                                                                                                         Attributes.LOCKED,
-                                                                                                        false));
+                                                                                                        false);
                                                                         action.failFromEffect();
                                                                 });
                                                         })))
@@ -876,7 +870,7 @@ public final class MasterCardsVtoZ {
                                                                                         .ifPresent(m -> m.set(Attributes.LOCKED,
                                                                                                         false));
                                                                         ref.action()
-                                                                                        .flatMap(ActionView::actingMinion)
+                                                                                        .map(ActionView::actingMinion)
                                                                                         .ifPresent(m -> m.set(Attributes.LOCKED,
                                                                                                         false));
                                                                         ref.failFromEffect();
@@ -1012,9 +1006,7 @@ private static GameActionDefinitionBuilder playWatchtower(int poolCost) {
                         "Burn Ventrue Directorate Assembly",
                         isMinion(),
                         0,
-                        (game, action) -> action.actingMinion()
-                                .filter(m -> hasClan(MasterCardHelpers.CLAN_BRUJAH).test(game, m))
-                                .isPresent() ? 1 : 0));
+                        (game, action) -> hasClan(MasterCardHelpers.CLAN_BRUJAH).test(game, action.actingMinion()) ? 1 : 0));
     }
 
 /**

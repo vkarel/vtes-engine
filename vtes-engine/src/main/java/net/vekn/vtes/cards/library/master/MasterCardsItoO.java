@@ -1654,7 +1654,7 @@ private static boolean isMummy(View v) {
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     View target = action.optionalId(Attributes.TARGET_MINION)
                                             .flatMap(tid -> MasterCardHelpers.findView_Wave21(game, tid)).orElse(null);
                                     if (actor != null && target != null

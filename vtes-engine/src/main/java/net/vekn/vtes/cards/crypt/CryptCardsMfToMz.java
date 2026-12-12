@@ -113,7 +113,7 @@ public final class CryptCardsMfToMz {
                                             && game.view().currentWindow() != GameWindow.POST_ACTION) {
                                         return false;
                                     }
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     if (actor == null || actor.id().equals(provider.id())
                                             || !subject.id().equals(actor.controllerId())
                                             || actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
@@ -133,7 +133,7 @@ public final class CryptCardsMfToMz {
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(anja ->
                                         game.view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .ifPresent(actor -> {
                                                     StandardGameActions.payBlood(anja, 1);
                                                     actor.set(Attributes.LOCKED, false);
@@ -580,7 +580,7 @@ public final class CryptCardsMfToMz {
                                         .build())
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(mora ->
                                         actionView.optionalId(Attributes.TARGET_CARD)
-                                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .ifPresent(card -> {
                                                     PlayerView ctrl = game.view().player(mora.controllerId());
                                                     int bottomIdx = ctrl.library().stream()
@@ -934,15 +934,15 @@ private static CombatModifier immuneToWeaponDamage() {
                             && ctrl != null
                             && !ctrl.library().isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(michael -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(michael -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             PlayerView ctrl = game.view().player(michael.controllerId());
                             if (ctrl == null || ctrl.library().isEmpty()) {
                                 return;
                             }
                             michael.set(MICHAEL_DRAWN_COMBAT, combat.id().toString());
                             net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
-                        })));
+                        }));
     }
 
 /**
@@ -983,8 +983,9 @@ private static CombatModifier immuneToWeaponDamage() {
                             && !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
                             && !findReadyCamarillaVampires(game).isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(michael -> game.view().currentReferendum()
-                        .ifPresent(ref -> av.optionalId(Attributes.TARGET_MINION)
+                .evaluate((game, av) -> av.provider().ifPresent(michael -> {
+    ReferendumView ref = game.view().mandatoryCurrentReferendum();
+    av.optionalId(Attributes.TARGET_MINION)
                                 .filter(game::hasView)
                                 .ifPresent(targetId -> {
                                     if (michael.optionalBoolean(Attributes.LOCKED, false)) {
@@ -995,7 +996,8 @@ private static CombatModifier immuneToWeaponDamage() {
                                             .orElse(VoteSide.FOR);
                                     michael.set(Attributes.LOCKED, true);
                                     ref.forceMinionVotesAndBallots(targetId, side);
-                                }))));
+                                });
+}));
     }
 
 /**
@@ -1140,20 +1142,20 @@ private static TriggerDefinitionBuilder mictlantecuhtliDiablerieTrigger() {
                             || action.state() == ActionState.RESOLVED) {
                         return false;
                     }
-                    View actor = action.actingMinion().orElse(null);
+                    View actor = action.actingMinion();
                     return actor != null
                             && !actor.id().equals(provider.id())
                             && provider.controllerId().equals(actor.controllerId())
                             && CardRequirements.isVampire().test(game, actor)
                             && CardRequirements.hasSect(Sect.SABBAT).test(game, actor);
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(miguel -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(miguel -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (miguel.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(miguel, 1);
                                 action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -1257,8 +1259,8 @@ private static TriggerDefinitionBuilder mictlantecuhtliDiablerieTrigger() {
                         remaining.get(i).set(Attributes.INDEX, i);
                     }
                     ctrl.reconcile();
-                    game.view().currentCombat()
-                            .ifPresent(c -> mikael.set("usedRound:" + actionId, c.id() + ":" + c.round()));
+                    CombatView c = game.view().mandatoryCurrentCombat();
+                    mikael.set("usedRound:" + actionId, c.id() + ":" + c.round());
                 }));
     }
 
@@ -1347,9 +1349,7 @@ private static TriggerDefinitionBuilder mictlantecuhtliDiablerieTrigger() {
                     if (ongoing == null || pending == null) {
                         return false;
                     }
-                    boolean mithrasActing = ongoing.actingMinion()
-                            .map(a -> provider.id().equals(a.id()))
-                            .orElse(false);
+                    boolean mithrasActing = provider.id().equals(ongoing.actingMinionId());
                     if (!mithrasActing
                             || ongoing.id().toString().equals(
                                     provider.optionalString(MITHRAS_CANCELLED_ACTION).orElse(null))
@@ -1452,16 +1452,16 @@ private static ReferendumModifier mollyPreyNonCamarillaBonus() {
                             || action.intercept() < action.stealth()) {
                         return false;
                     }
-                    View actor = action.actingMinion().orElse(null);
+                    View actor = action.actingMinion();
                     return actor != null && provider.controllerId().equals(actor.controllerId());
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(montano -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(montano -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (montano.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(montano, 1);
                                 action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -1602,7 +1602,7 @@ private static CombatModifier suppressAnimalRetainersWhileActingOrInCombat() {
                     return false;
                 }
                 boolean acting = game.view().currentAction()
-                        .flatMap(ActionView::actingMinion)
+                        .map(ActionView::actingMinion)
                         .filter(a -> source.id().equals(a.id()))
                         .isPresent();
                 if (acting) {

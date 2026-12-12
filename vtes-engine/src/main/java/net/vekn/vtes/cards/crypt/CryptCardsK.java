@@ -157,7 +157,7 @@ public final class CryptCardsK {
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(kaiser ->
                                         game.view().currentAction().ifPresent(action -> {
                                             actionView.optionalId(Attributes.TARGET_CARD)
-                                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                    .map(game::getView)
                                                     .ifPresent(card -> card.moveTo(Region.ASH_HEAP));
                                             action.set(Attributes.BLEED_AMOUNT,
                                                     action.optionalInteger(Attributes.BLEED_AMOUNT, 0) - 1);
@@ -198,10 +198,8 @@ public final class CryptCardsK {
                                     if (sourceCardId == null) {
                                         return false;
                                     }
-                                    boolean isLocationOrEquipment = game.views()
-                                            .filter(v -> sourceCardId.equals(v.id()))
-                                            .findFirst()
-                                            .flatMap(View::optionalCard)
+                                    boolean isLocationOrEquipment = game.getView(sourceCardId)
+                                            .optionalCard()
                                             .map(c -> c.isLocation() || "Equipment".equals(c.get(Card.TYPE)))
                                             .orElse(false);
                                     if (!isLocationOrEquipment) {
@@ -611,10 +609,9 @@ public final class CryptCardsK {
                                     StandardGameActions.paySubjectBlood(av, 1);
                                     UUID targetId = av.mandatoryId(Attributes.TARGET_MINION);
                                     UUID katelineId = av.subjectId().orElseThrow();
-                                    game.view().currentReferendum().ifPresent(ref -> {
+                                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                                         ref.forceAbstain(targetId, "Kateline Nadasdy");
                                         ref.markPollingAbilityUsed(katelineId, "200763:force_abstain");
-                                    });
                                 })));
 
         add(cards, CardBuilder.create("200764")
@@ -696,7 +693,7 @@ public final class CryptCardsK {
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(katherine -> {
                                     StandardGameActions.payBlood(katherine, 2);
                                     actionView.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .ifPresent(target -> target.set(Attributes.LOCKED, true));
                                     katherine.set(Attributes.KATHERINE_LOCK_ROUND,
                                             game.view().optionalInteger(Attributes.ROUND, 0));
@@ -1392,11 +1389,10 @@ private static ActionModifier kalindaBleedBonus() {
                         .directed(true)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            action.actingMinion().ifPresent(kalinda -> {
+                            View kalinda = action.actingMinion();
                                 if (kalinda.optionalInteger(Attributes.BLOOD, 0) >= 2) {
                                     StandardGameActions.payBlood(kalinda, 2);
                                 }
-                            });
                             StandardGameActions.resolveBleedAction(game, action);
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
@@ -1437,13 +1433,14 @@ private static ActionModifier kalindaBleedBonus() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(kan -> {
+                        .resolveAction((game, action) -> {
+                            View kan = action.actingMinion();
                             if (kan.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(kan, 1);
                                 kan.set(KANIMANA_RESEARCH_COUNTERS,
                                         kan.optionalInteger(KANIMANA_RESEARCH_COUNTERS, 0) + 1);
                             }
-                        })))
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(
                         inPhase(Phase.MINION),
@@ -1505,7 +1502,7 @@ private static ActionModifier kalindaBleedBonus() {
                 .action(ActionDefinition.builder("200756:burn_equip_loc")
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            action.actingMinion().ifPresent(actor -> StandardGameActions.payBlood(actor, 1));
+                            StandardGameActions.payBlood(action.actingMinion(), 1);
                             action.targetCard().ifPresent(target -> {
                                 target.burn(Region.ASH_HEAP);
                                 game.reconcile();
@@ -1825,7 +1822,7 @@ private static TriggerDefinitionBuilder kellerThielBleedPunishTrigger() {
                             UUID kellerCtrl = keller.optionalId(Attributes.CONTROLLER).orElse(null);
                             if (kellerCtrl != null
                                     && action.targetPlayerId().filter(kellerCtrl::equals).isPresent()) {
-                                action.actingMinion().ifPresent(actor -> CryptCardHelpers.burnOneBloodOrLife(game, actor));
+                                CryptCardHelpers.burnOneBloodOrLife(game, action.actingMinion());
                             }
                         }));
     }
@@ -2134,7 +2131,7 @@ private static ReferendumModifier khaytallForbidCorruptedAgainst() {
                         .directed(true)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View kostantin = action.actingMinion().orElse(null);
+                            View kostantin = action.actingMinion();
                             View equip = action.targetCard().orElse(null);
                             if (kostantin == null || equip == null || !equip.isInPlay()) {
                                 return;
@@ -2195,7 +2192,7 @@ private static ReferendumModifier khaytallForbidCorruptedAgainst() {
                                             && act.intercept() >= act.stealth());
                         }))
                 .evaluate((game, av) -> av.subject().ifPresent(krassimir -> {
-                    ActionView act = game.view().currentAction().orElse(null);
+                    ActionView act = game.view().mandatoryCurrentAction();
                     if (act == null) {
                         return;
                     }
@@ -2312,8 +2309,9 @@ private static ReferendumModifier khaytallForbidCorruptedAgainst() {
                         .hunt()
                         .directed(true)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(kyoko ->
-                                action.targetMinion().ifPresent(target -> {
+                        .resolveAction((game, action) -> {
+                            View kyoko = action.actingMinion();
+                            action.targetMinion().ifPresent(target -> {
                                     int huntVal = Math.max(1, 1 + action.optionalInteger(Attributes.HUNT_AMOUNT, 0));
                                     int stolen = Math.min(huntVal, target.optionalInteger(Attributes.BLOOD, 0));
                                     if (stolen > 0) {
@@ -2322,7 +2320,8 @@ private static ReferendumModifier khaytallForbidCorruptedAgainst() {
                                         game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
                                                 kyoko.id(), action.id(), stolen));
                                     }
-                                }))))
+                                });
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)

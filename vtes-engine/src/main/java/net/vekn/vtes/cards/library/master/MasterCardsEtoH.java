@@ -210,9 +210,7 @@ public final class MasterCardsEtoH {
                                                                                         .isPresent())
                                                         .evaluate((game, actionView) -> actionView.provider()
                                                                         .ifPresent(card -> {
-                                                                                ReferendumView ref = game.view()
-                                                                                                .currentReferendum()
-                                                                                                .orElse(null);
+                                                                                ReferendumView ref = game.view().mandatoryCurrentReferendum();
                                                                                 if (ref == null) {
                                                                                         return;
                                                                                 }
@@ -1010,9 +1008,7 @@ public final class MasterCardsEtoH {
                                                         .evaluate((game, actionView) -> actionView.provider()
                                                                         .ifPresent(card -> actionView
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
+                                                                                        .map(game::getView)
                                                                                         .ifPresent(host -> {
                                                                                                 card.moveTo(Region.IN_PLAY);
                                                                                                 host.attachView(card);
@@ -1050,8 +1046,7 @@ public final class MasterCardsEtoH {
                                                                         .ifPresent(provider -> {
                                                                                 UUID bearerId = provider.attachedToId()
                                                                                                 .orElse(null);
-                                                                                CombatView combat = game.view().currentCombat()
-                                                                                                .orElse(null);
+                                                                                CombatView combat = game.view().mandatoryCurrentCombat();
                                                                                 if (bearerId == null || combat == null) {
                                                                                         return;
                                                                                 }
@@ -1201,9 +1196,7 @@ public final class MasterCardsEtoH {
                                                         .evaluate((game, actionView) -> actionView.provider()
                                                                         .ifPresent(card -> actionView
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
+                                                                                        .map(game::getView)
                                                                                         .ifPresent(host -> {
                                                                                                 card.moveTo(Region.IN_PLAY);
                                                                                                 host.attachView(card);
@@ -1476,8 +1469,7 @@ private static List<View> eligibleOldestReadyVampires(Game game, UUID controller
                         .evaluate((game, av) -> av.provider().ifPresent(card -> av.optionalId(Attributes.TARGET_MINION)
                                 .ifPresent(targetId -> {
                                     card.set(Attributes.LOCKED, true);
-                                    game.view().currentReferendum()
-                                            .ifPresent(ref -> ref.addMinionBonusVotes(targetId, 3));
+                                    game.view().mandatoryCurrentReferendum().addMinionBonusVotes(targetId, 3);
                                 }))))
                 .trigger(TriggerDefinitionBuilder.create()
                         .id(id + ":discard_pass")
@@ -2137,7 +2129,7 @@ private static List<CardView> gehennaEventsInLibrary(PlayerView player) {
                         .action(ActionDefinition.builder()
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     View loc = action.optionalId(Attributes.SOURCE_CARD)
                                             .or(() -> action.optionalId(Attributes.PROVIDER))
                                             .flatMap(lid -> MasterCardHelpers.findView(game, lid))
@@ -2292,13 +2284,11 @@ private static List<CardView> gehennaEventsInLibrary(PlayerView player) {
                                 && Objects.equals(provider.controllerId(), subject.id())
                                 && game.view().currentAction()
                                         .map(a -> a.definition().actionKind() == ActionKind.HUNT
-                                                && a.actingMinion()
-                                                        .map(m -> vampireOfSect(Sect.ANARCH).test(game, m))
-                                                        .orElse(false))
+                                                && vampireOfSect(Sect.ANARCH).test(game, a.actingMinion()))
                                         .orElse(false))
                         .evaluate((game, av) -> {
                             av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
-                            game.view().currentAction().flatMap(ActionView::actingMinion)
+                            game.view().currentAction().map(ActionView::actingMinion)
                                     .ifPresent(a -> MasterCardHelpers.addBloodUpToCapacity(a, 1));
                         }));
     }
@@ -2366,7 +2356,9 @@ private static List<CardView> gehennaEventsInLibrary(PlayerView player) {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> action
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
+                                    action
                                         .optionalId(Attributes.SOURCE_CARD)
                                         .or(() -> action.optionalId(Attributes.PROVIDER))
                                         .filter(game::hasView)
@@ -2376,7 +2368,8 @@ private static List<CardView> gehennaEventsInLibrary(PlayerView player) {
                                             actor.attachView(card);
                                             card.syncProvidedGameActions();
                                             game.reconcile();
-                                        }))))
+                                        });
+                                }))
                         .assignable(vampireOfClan("Samedi"))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> provider != null

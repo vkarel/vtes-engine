@@ -282,18 +282,11 @@ public final class CardCostCalculator {
      * @return {@code true} if at least one alternate-payment sub-action is usable
      */
     public static boolean hasUsableAlternatePaymentActions(Game game, UUID payingPlayerId) {
-        if (game == null || payingPlayerId == null) {
+        Objects.requireNonNull(game, "game is null");
+        if (payingPlayerId == null) {
             return false;
         }
-        PlayerView player = game.views()
-                .filter(v -> payingPlayerId.equals(v.id()))
-                .filter(PlayerView.class::isInstance)
-                .map(PlayerView.class::cast)
-                .findFirst()
-                .orElse(null);
-        if (player == null) {
-            return false;
-        }
+        PlayerView player = game.view().player(payingPlayerId);
 
         List<View> candidateViews = game.views()
                 .filter(v -> v.type() != EntityType.GAME_ACTION)
@@ -439,8 +432,8 @@ public final class CardCostCalculator {
         Objects.requireNonNull(targetAction, "Target ActionView is null");
         View sourceCardView = targetAction.sourceCard().orElse(null);
         Card card = sourceCardView != null ? sourceCardView.optionalCard().orElse(null) : null;
-        View payingMinion = targetAction.actingMinion().orElse(null);
-        PlayerView payingPlayer = targetAction.actingPlayer().orElse(null);
+        View payingMinion = targetAction.actingMinion();
+        PlayerView payingPlayer = targetAction.actingPlayer();
         String effectLevel = targetAction.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
 
         boolean fromInPlayPermanent = sourceCardView != null && isInPlayRegion(sourceCardView);
@@ -571,9 +564,8 @@ public final class CardCostCalculator {
      * @return {@code true} if default sources can pay the remaining cost
      */
     public static boolean canPayRemainingFromDefault(Game game, GameActionView payCostView) {
-        if (game == null || payCostView == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(payCostView, "payCostView is null");
         int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
         int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
         int remConviction = payCostView.optionalInteger(Attributes.CONVICTION_COST_REMAINING, 0);
@@ -645,9 +637,8 @@ public final class CardCostCalculator {
      * @param payCostView the parent {@code PAY_COST} game action view
      */
     public static void checkAutoCompleteAfterSubAction(Game game, GameActionView payCostView) {
-        if (game == null || payCostView == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(payCostView, "payCostView is null");
         int remBlood = payCostView.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
         int remPool = payCostView.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
         int remConviction = payCostView.optionalInteger(Attributes.CONVICTION_COST_REMAINING, 0);
@@ -669,9 +660,7 @@ public final class CardCostCalculator {
      * @return optional active {@code PAY_COST} view
      */
     public static Optional<GameActionView> findActivePayCostView(Game game) {
-        if (game == null) {
-            return Optional.empty();
-        }
+        Objects.requireNonNull(game, "game is null");
         Optional<GameActionView> current = game.view().currentGameAction();
         if (current.isEmpty()) {
             return Optional.empty();

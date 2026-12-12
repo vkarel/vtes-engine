@@ -527,7 +527,7 @@ public final class CombatCardsMtoR {
                                                 return;
                                             }
                                             effect.subject().ifPresent(subject -> effect.sourceCardId()
-                                                    .flatMap(cid -> game.views().filter(v -> cid.equals(v.id())).findFirst())
+                                                    .map(game::getView)
                                                     .ifPresent(card -> {
                                                         card.moveTo(Region.IN_PLAY);
                                                         subject.attachView(card);
@@ -544,11 +544,10 @@ public final class CombatCardsMtoR {
                                 .modifier(ActionEffectDefinition.modifier()
                                         .delta(Attributes.STEALTH, 1, "+1 stealth from Pass Through Shadow")
                                         .onAttach((game, action, effect) -> effect.optionalId(Attributes.SOURCE_CARD)
-                                                .flatMap(cid -> game.views().filter(v -> cid.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .ifPresent(card -> {
                                                     card.optionalId(Attributes.ATTACHED_TO)
-                                                            .flatMap(pid -> game.views().filter(v -> pid.equals(v.id()))
-                                                                    .findFirst())
+                                                            .map(game::getView)
                                                             .ifPresent(parent -> parent.detachView(card));
                                                     card.moveTo(Region.ASH_HEAP);
                                                 })))
@@ -619,7 +618,8 @@ public final class CombatCardsMtoR {
                                 .name("Burn Pulled Fangs")
                                 .action(ActionDefinition.builder("101515:burn")
                                         .baseStealth(1)
-                                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                                        .resolveAction((game, action) -> {
+                                            View actor = action.actingMinion();
                                             var targetCard = game.views()
                                                     .filter(v -> v.isInPlay()
                                                             && "101515".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
@@ -643,7 +643,7 @@ public final class CombatCardsMtoR {
                                                             .ifPresent(PlayerView::reconcile);
                                                 }
                                             });
-                                        }))
+                                        })
                                         .build())
                                 .assignable(isVampire())
                                 .usable(allOf(
@@ -2806,7 +2806,7 @@ private static CombatEffectDefinition.Builder rigorMortisEffect(
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> eff.subject().ifPresent(subject -> {
                                     subject.markUsedInRound(id);
-                                    action.actingMinion().ifPresent(actor -> addOathCounter(actor, subject.id(), 1));
+                                    addOathCounter(action.actingMinion(), subject.id(), 1);
                                     eff.optionalId(Attributes.SOURCE_CARD)
                                             .filter(game::hasView)
                                             .map(game::getView)
@@ -2823,7 +2823,7 @@ private static CombatEffectDefinition.Builder rigorMortisEffect(
                                 (game, subject) -> subject != null
                                         && !subject.isUsedInRound(id)
                                         && game.view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .map(actor -> isVampire().test(game, actor))
                                                 .orElse(false))))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":add_counter")
@@ -2831,7 +2831,7 @@ private static CombatEffectDefinition.Builder rigorMortisEffect(
                         .action(ActionDefinition.builder(id + ":add_counter")
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion().orElse(null);
+                                    View actor = action.actingMinion();
                                     View target = action.targetMinion().orElse(null);
                                     if (actor != null && target != null) {
                                         addOathCounter(target, actor.id(), 1);

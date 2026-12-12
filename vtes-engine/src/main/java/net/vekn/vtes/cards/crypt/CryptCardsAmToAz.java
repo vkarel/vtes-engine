@@ -511,7 +511,7 @@ public final class CryptCardsAmToAz {
                                         .resolveAction((game, action) -> {
                                             StandardGameActions.payActingMinionBlood(action, 1);
                                             View targetMinion = action.optionalId(Attributes.TARGET_MINION)
-                                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                    .map(game::getView)
                                                     .orElse(null);
                                             if (targetMinion == null || !targetMinion.isInPlay()) {
                                                 return;
@@ -732,9 +732,7 @@ public final class CryptCardsAmToAz {
                         .bleed(2)
                         .allowsCrossTableBlock((game, action, minion) ->
                                 !minion.optionalId(Attributes.CONTROLLER).map(action.actingPlayerId()::equals).orElse(true)
-                                        && action.actingMinion()
-                                                .map(actor -> CardRequirements.isVampire().test(game, actor))
-                                                .orElse(false)));
+                                        && CardRequirements.isVampire().test(game, action.actingMinion())));
 
         add(cards, CardBuilder.create("201739")
                         .name("Anousha, The Maniac (G6)")
@@ -949,7 +947,7 @@ public final class CryptCardsAmToAz {
                                 .action(ActionDefinition.builder()
                                         .directed(true)
                                         .resolveAction((game, action) -> {
-                                            View actor = action.actingMinion().orElse(null);
+                                            View actor = action.actingMinion();
                                             View target = action.optionalId(Attributes.TARGET_MINION)
                                                     .map(game::getView)
                                                     .orElse(null);
@@ -1588,7 +1586,7 @@ public final class CryptCardsAmToAz {
                                         .filter(r -> r.state() == ReferendumState.POLLING)
                                         .isPresent()))
                 .evaluate((game, av) -> av.subject().ifPresent(amar -> {
-                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     if (ref == null || amar.optionalInteger(Attributes.BLOOD, 0) < 2) {
                         return;
                     }
@@ -1724,7 +1722,6 @@ private static TriggerDefinitionBuilder amenophobisSerpentisDrawTrigger() {
                         .ifPresent(am -> {
                             ActionView action = CryptCardHelpers.resolveAction(game, context);
                             if (CryptCardHelpers.isSuccessful(context) && action != null
-                                    && action.actingMinion().isPresent()
                                     && ActionModifier.actionRequiresDiscipline(game, action, Disciplines.SERPENTIS)) {
                                 am.set(AMENOPHOBIS_SER_DRAW_COUNT,
                                         am.optionalInteger(AMENOPHOBIS_SER_DRAW_COUNT, 0) + 1);
@@ -1982,20 +1979,19 @@ private static ReferendumModifier anastaszOtherJusticarPenalty() {
                             || action.bleedAmount() <= 0) {
                         return false;
                     }
-                    return action.actingMinion()
-                            .filter(actor -> isVampire().test(game, actor))
-                            .filter(actor -> provider.controllerId()
-                                    .equals(actor.optionalId(Attributes.CONTROLLER).orElse(null)))
-                            .isPresent();
+                    View actor = action.actingMinion();
+                    return isVampire().test(game, actor)
+                            && provider.controllerId()
+                                    .equals(actor.optionalId(Attributes.CONTROLLER).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(andre -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(andre -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             andre.markUsedInAction(actionId);
                             action.set(Attributes.BLEED_AMOUNT,
                                     action.optionalInteger(Attributes.BLEED_AMOUNT, 0) - 1);
                             andre.set(ANDRE_LEROUX_BLEED_BONUS,
                                     andre.optionalInteger(ANDRE_LEROUX_BLEED_BONUS, 0) + 2);
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder andrewStuartAsPlayedCancelTrigger() {
@@ -2151,8 +2147,9 @@ private static TriggerDefinitionBuilder andrewStuartAsPlayedCancelTrigger() {
                             && action.stealth() > action.intercept()
                             && !findMasterCardsInHand(game, provider.controllerId()).isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(angelica -> game.view().currentAction()
-                        .ifPresent(action -> av.optionalId(Attributes.TARGET_CARD)
+                .evaluate((game, av) -> av.provider().ifPresent(angelica -> {
+    ActionView action = game.view().mandatoryCurrentAction();
+    av.optionalId(Attributes.TARGET_CARD)
                                 .filter(game::hasView)
                                 .map(game::getView)
                                 .ifPresent(masterCard -> {
@@ -2166,7 +2163,8 @@ private static TriggerDefinitionBuilder andrewStuartAsPlayedCancelTrigger() {
                                     ctrl.reconcile();
                                     action.set(Attributes.INTERCEPT,
                                             action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
-                                }))));
+                                });
+}));
     }
 
 /**
@@ -2209,7 +2207,8 @@ private static TriggerDefinitionBuilder andrewStuartAsPlayedCancelTrigger() {
                 .name("Anisa: Burn Predator or Prey Vampire with Capacity < 4 (1 Pool)")
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
                             PlayerView ctrl = game.view().player(actor.controllerId());
                             if (ctrl != null && ctrl.pool() >= 1) {
                                 StandardGameActions.payPool(game, ctrl, 1);
@@ -2217,7 +2216,7 @@ private static TriggerDefinitionBuilder andrewStuartAsPlayedCancelTrigger() {
                                         .filter(View::isInPlay)
                                         .ifPresent(vamp -> vamp.burn(Region.ASH_HEAP));
                             }
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
@@ -2319,14 +2318,15 @@ private static ActionModifier annabelleG6LockedToreadorStealthAura() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(annabelle -> {
+                        .resolveAction((game, action) -> {
+                            View annabelle = action.actingMinion();
                             if (annabelle.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(annabelle, 1);
                                 int cur = game.view().optionalInteger(ANNABELLE_TOREADOR_BLEED_TURN, 0);
                                 game.view().set(ANNABELLE_TOREADOR_BLEED_TURN, cur + 1);
                                 annabelle.set(Attributes.LOCKED, false);
                             }
-                        })))
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked(), canPayBlood(1)));
     }
@@ -2353,14 +2353,13 @@ private static ActionModifier annabelleG6LockedToreadorStealthAura() {
                                     if (isLoc) {
                                         target.burn();
                                     } else {
-                                        action.actingMinion().ifPresent(annazir -> {
+                                        View annazir = action.actingMinion();
                                             target.attachedToId()
                                                     .filter(game::hasView)
                                                     .map(game::getView)
                                                     .ifPresent(oldHost -> oldHost.detachView(target));
                                             target.set(Attributes.CONTROLLER, annazir.controllerId());
                                             annazir.attachView(target);
-                                        });
                                     }
                                     game.reconcile();
                                 })))
@@ -2676,12 +2675,12 @@ private static ActionModifier antonioWeaponEquipStealth() {
                                 .filter(a -> !a.id().toString().equals(
                                         provider.optionalString("usedAction:" + actionId).orElse(null)))
                                 .isPresent())
-                .evaluate((game, av) -> av.provider().ifPresent(anu -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(anu -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             StandardGameActions.payBlood(anu, 1);
                             action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                             anu.set("usedAction:" + actionId, action.id().toString());
-                        })));
+                        }));
     }
 
 /**
@@ -2985,7 +2984,7 @@ private static TriggerDefinitionBuilder assadBlockGainBloodTrigger() {
                         .ifPresent(assad -> {
                             ActionView action = CryptCardHelpers.resolveAction(game, context);
                             if (action != null
-                                    && action.actingMinion().filter(a -> !a.isContested()).isPresent()
+                                    && !action.actingMinion().isContested()
                                     && context.blockerId().filter(assad.id()::equals).isPresent()) {
                                 StandardGameActions.gainBloodCapped(assad, 1);
                             }
@@ -3006,7 +3005,7 @@ private static TriggerDefinitionBuilder assadBlockGainBloodTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .resolveAction((game, action) -> {
-                            View aug = action.actingMinion().orElse(null);
+                            View aug = action.actingMinion();
                             UUID targetId = action.optionalId(AUGUSTUS_TARGET_VAMPIRE).orElse(null);
                             if (aug == null || targetId == null || !game.hasView(targetId)) {
                                 return;
@@ -3083,7 +3082,7 @@ private static TriggerDefinitionBuilder assadBlockGainBloodTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View ayelea = action.actingMinion().orElse(null);
+                            View ayelea = action.actingMinion();
                             View target = action.targetMinion().orElse(null);
                             if (ayelea == null || target == null || !target.isInPlay() || target.isContested()) {
                                 return;
@@ -3468,11 +3467,10 @@ private static TriggerDefinitionBuilder directedTargetExtraPoolCostTrigger(Strin
                                     || action.targetMinion().filter(t -> t.id().equals(target.id())).isEmpty()) {
                                 return;
                             }
-                            action.actingMinion()
-                                    .map(View::controllerId)
-                                    .map(game.view()::player)
-                                    .filter(p -> p.pool() >= 1)
-                                    .ifPresent(p -> StandardGameActions.payPool(game, p, 1));
+                            PlayerView actorCtrl = game.view().player(action.actingMinion().controllerId());
+                            if (actorCtrl.pool() >= 1) {
+                                StandardGameActions.payPool(game, actorCtrl, 1);
+                            }
                         }));
     }
 
@@ -3782,7 +3780,7 @@ private static ActionModifier selfBlockAttemptBloodCostVsOlder(int cost) {
                         .baseBleed(1)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            action.actingMinion().ifPresent(actor -> StandardGameActions.payBlood(actor, 1));
+                            StandardGameActions.payBlood(action.actingMinion(), 1);
                             StandardGameActions.resolveBleedAction(game, action);
                         }))
                 .assignable(isVampire())

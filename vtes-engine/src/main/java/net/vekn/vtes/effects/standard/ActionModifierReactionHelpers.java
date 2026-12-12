@@ -55,7 +55,6 @@ import static net.vekn.vtes.effects.standard.StandardGameActions.bleed;
 import static net.vekn.vtes.effects.standard.StandardGameActions.openFollowUpPrompt;
 import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
 import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
-import static net.vekn.vtes.effects.standard.StandardGameActions.resolvePlayerView;
 
 /**
  * Domain helpers and follow-up decision prompts for action modifiers, reactions, and pre-resolution hooks.
@@ -226,10 +225,8 @@ public final class ActionModifierReactionHelpers {
                             return isTrueLovesFaceSup && isBlockingController;
                         }))
                 .evaluate((game, actionView) -> {
-                    PlayerView player = resolvePlayerView(game, actionView.controllerId());
-                    if (player != null) {
-                        payPool(game, player, 1);
-                    }
+                    PlayerView player = game.view().player(actionView.controllerId());
+                    payPool(game, player, 1);
                     actionView.cancelParent();
                 })
                 .build();
@@ -322,7 +319,7 @@ public final class ActionModifierReactionHelpers {
                 || action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) < 1) {
             return false;
         }
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         if (actor == null || !actor.isInPlay() || actor.isContested()) {
             return false;
         }
@@ -369,15 +366,15 @@ public final class ActionModifierReactionHelpers {
         Objects.requireNonNull(effect, "effect is null");
         action.set(Attributes.SPYING_MISSION_DIVERTED, true);
         UUID targetPlayerId = action.targetPlayerId().orElse(null);
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         View card = effect.optionalId(Attributes.SOURCE_CARD)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .orElse(null);
         if (actor != null && card != null && targetPlayerId != null) {
             card.set(Attributes.TARGET_PLAYER, targetPlayerId);
             card.moveTo(Region.IN_PLAY);
             actor.attachView(card);
-            action.actingPlayer().ifPresent(PlayerView::reconcile);
+            action.actingPlayer().reconcile();
         }
     }
 
@@ -394,11 +391,11 @@ public final class ActionModifierReactionHelpers {
         Objects.requireNonNull(action, "action is null");
         Objects.requireNonNull(effect, "effect is null");
         game.view().set(Attributes.LOUP_PLAYED_THIS_TURN, true);
-        PlayerView controller = action.actingPlayer().orElse(null);
+        PlayerView controller = action.actingPlayer();
         View card = effect.optionalId(Attributes.SOURCE_CARD)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .orElse(null);
-        if (controller != null && card != null) {
+        if (card != null) {
             card.moveTo(Region.IN_PLAY);
             controller.attachView(card);
             game.checkContest(card);
@@ -414,9 +411,7 @@ public final class ActionModifierReactionHelpers {
      * @param game the current game instance
      */
     public static void burnAllInPlayLoups(Game game) {
-        if (game == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
         game.views()
                 .filter(v -> v.isInPlay() && "102273".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .toList()
@@ -433,9 +428,7 @@ public final class ActionModifierReactionHelpers {
     public static void burnLoupOnSuccessfulToreadorAction(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        boolean isToreador = action.actingMinion()
-                .map(actor -> CardRequirements.hasClan("Toreador").test(game, actor))
-                .orElse(false);
+        boolean isToreador = CardRequirements.hasClan("Toreador").test(game, action.actingMinion());
         if (isToreador) {
             burnAllInPlayLoups(game);
         }
@@ -454,16 +447,16 @@ public final class ActionModifierReactionHelpers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         Objects.requireNonNull(effect, "effect is null");
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         View card = effect.optionalId(Attributes.SOURCE_CARD)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .orElse(null);
         UUID targetPlayerId = action.targetPlayerId().orElse(null);
         if (actor != null && card != null && targetPlayerId != null) {
             card.set(Attributes.TARGET_PLAYER, targetPlayerId);
             card.moveTo(Region.IN_PLAY);
             actor.attachView(card);
-            action.actingPlayer().ifPresent(PlayerView::reconcile);
+            action.actingPlayer().reconcile();
         }
     }
 
@@ -479,14 +472,14 @@ public final class ActionModifierReactionHelpers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         Objects.requireNonNull(effect, "effect is null");
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         View card = effect.optionalId(Attributes.SOURCE_CARD)
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .orElse(null);
         if (actor != null && card != null) {
             card.moveTo(Region.IN_PLAY);
             actor.attachView(card);
-            action.actingPlayer().ifPresent(PlayerView::reconcile);
+            action.actingPlayer().reconcile();
         }
     }
 
@@ -498,9 +491,8 @@ public final class ActionModifierReactionHelpers {
      * @param playerId the unlocking player UUID
      */
     public static void burnShadowCloaksForPlayer(Game game, UUID playerId) {
-        if (game == null || playerId == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(playerId, "playerId is null");
         game.views()
                 .filter(v -> v.isInPlay()
                         && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
@@ -551,7 +543,8 @@ public final class ActionModifierReactionHelpers {
      * @param game the current game instance
      */
     public static void launchQueuedCombatIfPresent(Game game) {
-        if (game == null || game.view().currentCombatId().isPresent()) {
+        Objects.requireNonNull(game, "game is null");
+        if (game.view().currentCombatId().isPresent()) {
             return;
         }
         UUID actingId = game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).orElse(null);
@@ -586,7 +579,7 @@ public final class ActionModifierReactionHelpers {
     public static void applyGoGetterContinue(Game game, ActionView action, ActionEffectView effect) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        action.actingMinion().ifPresent(actor -> payBlood(actor, 1));
+        payBlood(action.actingMinion(), 1);
         action.continueAfterBlock();
     }
 
@@ -699,16 +692,10 @@ public final class ActionModifierReactionHelpers {
         }
         permanent.moveTo(Region.ASH_HEAP);
         if (ownerId != null) {
-            PlayerView owner = resolvePlayerView(game, ownerId);
-            if (owner != null) {
-                owner.reconcile();
-            }
+            game.view().player(ownerId).reconcile();
         }
         if (ctrlId != null && !ctrlId.equals(ownerId)) {
-            PlayerView ctrl = resolvePlayerView(game, ctrlId);
-            if (ctrl != null) {
-                ctrl.reconcile();
-            }
+            game.view().player(ctrlId).reconcile();
         }
     }
 
@@ -724,9 +711,9 @@ public final class ActionModifierReactionHelpers {
      * @param effect the attached reaction effect view
      */
     public static void reduceBleedToZeroOnAttach(Game game, ActionView action, ActionEffectView effect) {
-        if (action == null || effect == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(effect, "effect is null");
         effect.subject().ifPresent(s -> s.set(Attributes.LOCKED, true));
         int current = Math.max(0, action.bleedAmount());
         if (current > 0) {
@@ -807,15 +794,12 @@ public final class ActionModifierReactionHelpers {
         if (subjectId == null || !Optional.of(subjectId).equals(action.blockingMinionId())) {
             return;
         }
-        View actingMinion = action.actingMinion().orElse(null);
+        View actingMinion = action.actingMinion();
         UUID sourceId = effect.optionalId(Attributes.SOURCE_CARD).orElse(null);
         if (actingMinion == null || sourceId == null) {
             return;
         }
-        View card = game.views().filter(v -> sourceId.equals(v.id())).findFirst().orElse(null);
-        if (card == null) {
-            return;
-        }
+        View card = game.getView(sourceId);
         card.moveTo(Region.IN_PLAY);
         effect.effectPlayerId().ifPresent(pid -> card.set(Attributes.CONTROLLER, pid));
         card.set(Attributes.SUBJECT, subjectId);
@@ -863,10 +847,7 @@ public final class ActionModifierReactionHelpers {
         if (sourceId == null) {
             return;
         }
-        View card = game.views().filter(v -> sourceId.equals(v.id())).findFirst().orElse(null);
-        if (card == null) {
-            return;
-        }
+        View card = game.getView(sourceId);
         card.moveTo(Region.IN_PLAY);
         subject.attachView(card);
         subject.reconcile();
@@ -882,9 +863,8 @@ public final class ActionModifierReactionHelpers {
      * @param playerId controller player UUID
      */
     public static void clearShadowSentinelForPlayer(Game game, UUID playerId) {
-        if (game == null || playerId == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(playerId, "playerId is null");
         game.views()
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> v.optionalBoolean(Attributes.SHADOW_SENTINEL_PLAYED, false))

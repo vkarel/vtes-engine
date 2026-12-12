@@ -225,7 +225,7 @@ public final class CryptCardsG {
                                 .evaluate((game, actionView) -> {
                                     View provider = actionView.provider().orElse(null);
                                     UUID playerId = actionView.subject().map(View::id).orElse(null);
-                                    ActionView action = game.view().currentAction().orElse(null);
+                                    ActionView action = game.view().mandatoryCurrentAction();
                                     if (provider == null || playerId == null || action == null) {
                                         return;
                                     }
@@ -567,13 +567,14 @@ public final class CryptCardsG {
                                             .isPresent();
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(gianni ->
-                                        game.view().currentAction().ifPresent(action -> {
+                                        {
+                                            ActionView action = game.view().mandatoryCurrentAction();
                                             StandardGameActions.payBlood(gianni, 1);
                                             action.set(Attributes.INTERCEPT,
                                                     action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
                                             gianni.set(Attributes.GIANNI_INTERCEPT_ROUND,
                                                     game.view().optionalInteger(Attributes.ROUND, 0));
-                                        })))));
+                                        }))));
 
         add(cards, CardBuilder.create("200516")
                         .name("Gideon Fontaine (G1)")
@@ -1319,7 +1320,7 @@ private static ReferendumModifier flatBallotBonus(int delta) {
                         .baseStealth(1)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             View target = action.targetMinion().orElse(null);
                             if (actor == null || target == null) {
                                 return;
@@ -1821,10 +1822,10 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                         .baseStealth(1)
                         .directed(false)
                         .resolveAction((game, action) -> {
-                            View actor = action.actingMinion().orElse(null);
-                            PlayerView ctrl = action.actingPlayer().orElse(null);
+                            View actor = action.actingMinion();
+                            PlayerView ctrl = action.actingPlayer();
                             View chosen = action.targetCard().orElse(null);
-                            if (actor == null || ctrl == null || chosen == null || ctrl.prey() == null) {
+                            if (actor == null || chosen == null || ctrl.prey() == null) {
                                 return;
                             }
                             String targetCardId = chosen.optionalString(Attributes.CARD_ID).orElse(null);
@@ -1878,7 +1879,7 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View gisela = action.actingMinion().orElse(null);
+                            View gisela = action.actingMinion();
                             UUID targetId = action.optionalId(Attributes.TARGET_MINION).orElse(null);
                             if (gisela == null || targetId == null || !game.hasView(targetId)) {
                                 return;
@@ -2035,15 +2036,15 @@ private static TriggerDefinitionBuilder goldPanDanUnlockTrigger() {
                             && !action.id().toString().equals(
                                     provider.optionalString(GORATRIX_ADV_USED_ACTION).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(gor -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(gor -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (gor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(gor, 1);
                                 action.set(Attributes.BLEED_AMOUNT,
                                         action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                                 gor.set(GORATRIX_ADV_USED_ACTION, action.id().toString());
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -2184,7 +2185,7 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                                     .isPresent();
                         }))
                 .evaluate((game, av) -> av.subject().ifPresent(gravitnir -> {
-                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     if (ref == null || gravitnir.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
                     }
@@ -2252,7 +2253,7 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                                     provider.optionalString(GRETA_USED_ACTION).orElse(null))) {
                         return false;
                     }
-                    View actor = action.actingMinion().orElse(null);
+                    View actor = action.actingMinion();
                     if (actor == null) {
                         return false;
                     }
@@ -2261,15 +2262,15 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                                     && actor.integerValue(Attributes.CAPACITY, 0).value()
                                             < provider.integerValue(Attributes.CAPACITY, 0).value());
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(greta -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(greta -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (greta.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(greta, 1);
                                 action.set(Attributes.BLEED_AMOUNT,
                                         action.optionalInteger(Attributes.BLEED_AMOUNT, 0) - 1);
                                 greta.set(GRETA_USED_ACTION, action.id().toString());
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -2384,8 +2385,7 @@ private static TriggerDefinitionBuilder guardianRecordBleederTrigger() {
                             }
                             UUID ctrlId = guardian.optionalId(Attributes.CONTROLLER).orElse(null);
                             if (ctrlId != null && action.targetPlayerId().filter(ctrlId::equals).isPresent()) {
-                                action.actingMinion()
-                                        .ifPresent(actor -> guardian.set(Attributes.GUARDIAN_RETALIATE_TARGET, actor.id()));
+                                guardian.set(Attributes.GUARDIAN_RETALIATE_TARGET, action.actingMinion().id());
                             }
                         }));
     }

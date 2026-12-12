@@ -259,11 +259,14 @@ static GameActionDefinitionBuilder burnAttachedSelfAction(String cardId, String 
                 .action(ActionDefinition.builder()
                         .baseStealth(stealth)
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> actor.attachedViews().stream()
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
+                            actor.attachedViews().stream()
                                 .filter(a -> a.isInPlay() && !a.isContested()
                                         && cardId.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
                                 .findFirst()
-                                .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card)))))
+                                .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                        }))
                 .assignable(isMinion())
                 .usable((game, provider, subject) -> game != null
                         && provider != null && provider.isInPlay() && !provider.isContested()
@@ -660,14 +663,13 @@ static Optional<View> findUnlockedAye(View subject) {
     }
 
 static Optional<View> findView(Game game, UUID id) {
-        if (game == null || id == null || !game.hasView(id)) {
-            return Optional.empty();
-        }
-        return Optional.of(game.getView(id));
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
 static Optional<View> findView_Wave23(Game game, UUID id) {
-        return game.views().filter(v -> id.equals(v.id())).findFirst();
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
 static StrikeDefinition.StrikeResolver fixedDamageResolver(

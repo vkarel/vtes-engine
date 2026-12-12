@@ -153,6 +153,7 @@ class CombatHandoffTest {
                         .attribute(Attributes.CARD_ID, "bums-rush")
                         .build())
                 .build();
+        game.reconcile();
 
         ActionView action = ActionView.builder(game)
                 .actionDefinitionId("bums-rush")
@@ -307,6 +308,7 @@ class CombatHandoffTest {
                         .attribute(Attributes.CARD_ID, "spirits-touch")
                         .build())
                 .build();
+        game.reconcile();
 
         ActionView action = ActionView.builder(game)
                 .actionDefinitionId("bleed")

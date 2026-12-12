@@ -210,9 +210,9 @@ public final class StandardCardFollowUpActions {
             View warGhoul,
             UUID controllerId,
             UUID parentActionId) {
-        if (game == null || warGhoul == null || controllerId == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(warGhoul, "warGhoul is null");
+        Objects.requireNonNull(controllerId, "controllerId is null");
         List<View> candidates = game.views()
                 .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> isControlledAllyOrRetainerInPlay(game, v))
@@ -334,12 +334,11 @@ public final class StandardCardFollowUpActions {
             return;
         }
         Optional<View> sourceOpt = action.sourceCard();
-        Optional<View> actorOpt = action.actingMinion();
-        if (sourceOpt.isEmpty() || actorOpt.isEmpty()) {
+        if (sourceOpt.isEmpty()) {
             return;
         }
         View card = sourceOpt.get();
-        View actor = actorOpt.get();
+        View actor = action.actingMinion();
         String actorClan = actor.get(Card.CLAN);
         card.set(Attributes.BECAME_VAMPIRE, true);
         card.set(Attributes.CAPACITY, 1);
@@ -350,21 +349,20 @@ public final class StandardCardFollowUpActions {
             card.set(Attributes.CLAN, actorClan);
         }
         card.moveTo(Region.READY);
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        PlayerView player = action.actingPlayer();
+        player.reconcile();
         game.reconcile();
         game.view().appendCurrentActionLogDetail(
                 "entered play as 1-cap Anarch"
                         + (actorClan != null && !actorClan.isBlank() ? " " + actorClan : "")
                         + " vampire");
 
-        action.actingPlayer().ifPresent(player -> {
-            boolean hasDisc = player.library().stream().anyMatch(StandardGameActions::isDisciplineCard)
-                    || player.hand().stream().anyMatch(StandardGameActions::isDisciplineCard)
-                    || player.ashHeap().stream().anyMatch(StandardGameActions::isDisciplineCard);
-            if (hasDisc) {
-                openFollowUpPrompt(game, CHILDE_REVOLUTION_DISCIPLINE, player.id(), card.id(), action.id());
-            }
-        });
+        boolean hasDisc = player.library().stream().anyMatch(StandardGameActions::isDisciplineCard)
+                || player.hand().stream().anyMatch(StandardGameActions::isDisciplineCard)
+                || player.ashHeap().stream().anyMatch(StandardGameActions::isDisciplineCard);
+        if (hasDisc) {
+            openFollowUpPrompt(game, CHILDE_REVOLUTION_DISCIPLINE, player.id(), card.id(), action.id());
+        }
     }
 
     /**
@@ -377,9 +375,8 @@ public final class StandardCardFollowUpActions {
      * @return eligible Anarch vampire UUIDs
      */
     public static List<UUID> piperEligibleAnarchs(Game game, PlayerView player) {
-        if (game == null || player == null) {
-            return List.of();
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(player, "player is null");
         UUID ctrlId = player.id();
         return game.views()
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -400,9 +397,9 @@ public final class StandardCardFollowUpActions {
      * @return eligible hand card UUIDs
      */
     public static List<UUID> piperEligibleHandCards(Game game, PlayerView player, View anarch) {
-        if (game == null || player == null || anarch == null) {
-            return List.of();
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(player, "player is null");
+        Objects.requireNonNull(anarch, "anarch is null");
         boolean forbidRetainer = Boolean.parseBoolean(anarch.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS));
         List<UUID> eligible = new ArrayList<>();
         for (View handCard : player.hand()) {
@@ -522,13 +519,10 @@ public final class StandardCardFollowUpActions {
             View behemoth,
             UUID controllerId,
             UUID parentActionId) {
-        if (game == null || behemoth == null || controllerId == null) {
-            return;
-        }
-        PlayerView player = resolvePlayerView(game, controllerId);
-        if (player == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(behemoth, "behemoth is null");
+        Objects.requireNonNull(controllerId, "controllerId is null");
+        PlayerView player = game.view().player(controllerId);
         boolean hasAshHeapMinion = player.ashHeap().stream()
                 .anyMatch(v -> v.optionalCard()
                         .map(c -> c.isAlly() || c.isVampire())
@@ -916,7 +910,9 @@ public final class StandardCardFollowUpActions {
      * @param callingMinionId the calling minion UUID, may be null
      */
     public static void openPrivilegedPositionIfApplicable(Game game, UUID callingPlayerId, UUID callingMinionId) {
-        if (game == null || callingPlayerId == null || callingMinionId == null || !game.hasView(callingMinionId)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(callingPlayerId, "callingPlayerId is null");
+        if (callingMinionId == null) {
             return;
         }
         View caller = game.getView(callingMinionId);
@@ -924,8 +920,8 @@ public final class StandardCardFollowUpActions {
                 || !callingPlayerId.equals(caller.optionalId(Attributes.CONTROLLER).orElse(null))) {
             return;
         }
-        PlayerView player = resolvePlayerView(game, callingPlayerId);
-        if (player == null || player.isOusted()) {
+        PlayerView player = game.view().player(callingPlayerId);
+        if (player.isOusted()) {
             return;
         }
         PlayerView prey = player.prey();
@@ -968,8 +964,8 @@ public final class StandardCardFollowUpActions {
                         return;
                     }
                     View privPos = av.subject().orElse(null);
-                    PlayerView player = resolvePlayerView(game, av.controllerId());
-                    if (privPos != null && player != null && !player.isOusted()
+                    PlayerView player = game.view().player(av.controllerId());
+                    if (privPos != null && !player.isOusted()
                             && privPos.isInPlay() && !privPos.isContested()
                             && !privPos.optionalBoolean(Attributes.LOCKED, false)) {
                         PlayerView prey = player.prey();
@@ -1000,8 +996,8 @@ public final class StandardCardFollowUpActions {
             return;
         }
         View card = action.sourceCard().orElse(null);
-        PlayerView player = action.actingPlayer().orElse(null);
-        if (card == null || player == null) {
+        PlayerView player = action.actingPlayer();
+        if (card == null) {
             return;
         }
         card.set(Attributes.CONTROLLER, player.id());
@@ -1056,7 +1052,7 @@ public final class StandardCardFollowUpActions {
                         .build())
                 .evaluate((game, av) -> {
                     View newVamp = av.subject().orElse(null);
-                    PlayerView player = resolvePlayerView(game, av.controllerId());
+                    PlayerView player = game.view().player(av.controllerId());
                     View discCard = av.optionalId(Attributes.TARGET_CARD)
                             .filter(game::hasView)
                             .map(game::getView)
@@ -1097,8 +1093,8 @@ public final class StandardCardFollowUpActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         View target = action.targetMinion().orElse(null);
-        PlayerView actingPlayer = action.actingPlayer().orElse(null);
-        if (target == null || actingPlayer == null) {
+        PlayerView actingPlayer = action.actingPlayer();
+        if (target == null) {
             return;
         }
         MinionActionResolvers.addCorruptionCounter(target, actingPlayer.id(), 1);
@@ -1153,8 +1149,8 @@ public final class StandardCardFollowUpActions {
                         return;
                     }
                     View target = av.subject().orElse(null);
-                    PlayerView player = resolvePlayerView(game, av.controllerId());
-                    if (target == null || player == null || player.isOusted()) {
+                    PlayerView player = game.view().player(av.controllerId());
+                    if (target == null || player.isOusted()) {
                         return;
                     }
                     int count = corruptionCounters(target, player.id());
@@ -1443,13 +1439,11 @@ public final class StandardCardFollowUpActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(actionView, "actionView is null");
         resolvePlayedCard(actionView).ifPresent(card -> {
-            UUID ownerId = card.optionalId(Attributes.OWNER).orElse(null);
-            UUID controllerId = card.optionalId(Attributes.CONTROLLER).orElse(null);
-            PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
-            PlayerView controllerPlayer = resolvePlayerView(game, controllerId);
-            if (ownerPlayer != null) {
-                card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
-            }
+            UUID ownerId = card.ownerId();
+            UUID controllerId = card.controllerId();
+            PlayerView ownerPlayer = game.view().player(ownerId);
+            PlayerView controllerPlayer = game.view().player(controllerId);
+            card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
             card.moveTo(Region.ASH_HEAP);
             if (ownerPlayer != null) {
                 ownerPlayer.reconcile();
@@ -1482,9 +1476,7 @@ public final class StandardCardFollowUpActions {
             card.moveTo(Region.IN_PLAY);
             host.attachView(card);
             game.checkContest(card);
-            card.optionalId(Attributes.CONTROLLER)
-                    .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
-                    .ifPresent(PlayerView::reconcile);
+            game.view().player(card.controllerId()).reconcile();
         });
     }
 
@@ -1516,12 +1508,11 @@ public final class StandardCardFollowUpActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         Optional<View> sourceOpt = action.sourceCard();
-        Optional<View> actorOpt = action.actingMinion();
-        if (sourceOpt.isEmpty() || actorOpt.isEmpty()) {
+        if (sourceOpt.isEmpty()) {
             return;
         }
         View card = sourceOpt.get();
-        View actingMinion = actorOpt.get();
+        View actingMinion = action.actingMinion();
         if (Boolean.parseBoolean(actingMinion.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
             return;
         }
@@ -1542,11 +1533,11 @@ public final class StandardCardFollowUpActions {
         String verb = isRetainer ? "employed " : "equipped ";
         String lifeSuffix = life > 0 ? " (" + life + " life)" : "";
         game.view().appendCurrentActionLogDetail(actorName + " " + verb + cardName + lifeSuffix);
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
-        card.optionalId(Attributes.CONTROLLER)
-                .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
-                .filter(p -> !action.actingPlayerId().equals(p.id()))
-                .ifPresent(PlayerView::reconcile);
+        action.actingPlayer().reconcile();
+        UUID cardCtrlId = card.controllerId();
+        if (!action.actingPlayerId().equals(cardCtrlId)) {
+            game.view().player(cardCtrlId).reconcile();
+        }
     }
 
     /**
@@ -1589,7 +1580,7 @@ public final class StandardCardFollowUpActions {
                 return false;
             }
             return provider.attachedToId()
-                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                    .map(game::getView)
                     .filter(chamber -> chamber.isInPlay()
                             && !chamber.isContested()
                             && CARD_FLESHFORGE_CHAMBER.equals(chamber.optionalString(Attributes.CARD_ID).orElse(null))
@@ -1629,7 +1620,7 @@ public final class StandardCardFollowUpActions {
                 .max(actionView -> {
                     Game game = actionView.game();
                     return actionView.optionalId(Attributes.ACTING_MINION)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .or(actionView::subject)
                             .map(actor -> actor.optionalInteger(Attributes.BLOOD, 0))
                             .orElse(-1);
@@ -1783,20 +1774,19 @@ public final class StandardCardFollowUpActions {
         if (entersReady) {
             card.moveTo(Region.READY);
         } else {
-            card.optionalId(Attributes.CONTROLLER)
-                    .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
-                    .ifPresent(ctrl -> card.set(Attributes.INDEX, ctrl.uncontrolled().size()));
+            PlayerView ctrl = game.view().player(card.controllerId());
+            card.set(Attributes.INDEX, ctrl.uncontrolled().size());
             card.moveTo(Region.UNCONTROLLED);
         }
-        action.actingMinion().ifPresent(actor -> actor.markUsedThisTurn("recruit_ally"));
+        action.actingMinion().markUsedThisTurn("recruit_ally");
         game.checkContest(card);
         String allyName = card.optionalCard().map(Card::name).orElse("Ally");
         game.view().appendCurrentActionLogDetail("recruited " + allyName + " (" + life + " life)");
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
-        card.optionalId(Attributes.CONTROLLER)
-                .flatMap(id -> Optional.ofNullable(resolvePlayerView(game, id)))
-                .filter(p -> !action.actingPlayerId().equals(p.id()))
-                .ifPresent(PlayerView::reconcile);
+        action.actingPlayer().reconcile();
+        UUID cardCtrlId = card.controllerId();
+        if (!action.actingPlayerId().equals(cardCtrlId)) {
+            game.view().player(cardCtrlId).reconcile();
+        }
     }
 
     static int parseCardStat(Card card, String attr, int fallback) {
@@ -1865,10 +1855,9 @@ public final class StandardCardFollowUpActions {
             View actingAlly,
             boolean vampiresOnly,
             BiPredicate<Game, View> extraTargetFilter) {
-        if (game == null || actingAlly == null) {
-            return List.of();
-        }
-        UUID controllerId = actingAlly.optionalId(Attributes.CONTROLLER).orElse(null);
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actingAlly, "actingAlly is null");
+        UUID controllerId = actingAlly.controllerId();
         return game.views()
                 .filter(v -> !v.id().equals(actingAlly.id()))
                 .filter(v -> isMinion().test(game, v))
@@ -1883,11 +1872,7 @@ public final class StandardCardFollowUpActions {
 
     private static void resolveAllyEnterCombatAction(Game game, ActionView action, int lifeCost) {
         if (lifeCost > 0) {
-            Optional<View> actorOpt = action.actingMinion();
-            if (actorOpt.isEmpty()) {
-                return;
-            }
-            View ally = actorOpt.get();
+            View ally = action.actingMinion();
             int nextLife = Math.max(0, ally.optionalInteger(Attributes.LIFE, 0) - lifeCost);
             ally.set(Attributes.LIFE, nextLife);
             if (nextLife <= 0) {
@@ -1914,11 +1899,12 @@ public final class StandardCardFollowUpActions {
                 .action(ActionDefinition.builder()
                         .directed(false)
                         .baseStealth(baseStealth)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(ally -> {
+                        .resolveAction((game, action) -> {
+                            View ally = action.actingMinion();
                             if (amount > 0) {
                                 ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + amount);
                             }
-                        })))
+                        }))
                 .assignable(isAlly())
                 .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()))
                 .usable(inPlaySelfProviderUsable());
@@ -1962,18 +1948,6 @@ public final class StandardCardFollowUpActions {
                 .or(() -> actionView.subject().filter(v -> v.type() == EntityType.CARD));
     }
 
-    static PlayerView resolvePlayerView(Game game, UUID playerId) {
-        if (game == null || playerId == null) {
-            return null;
-        }
-        return game.views()
-                .filter(v -> playerId.equals(v.id()))
-                .filter(PlayerView.class::isInstance)
-                .map(PlayerView.class::cast)
-                .findFirst()
-                .orElse(null);
-    }
-
     /**
      * Grants {@code amount} pool counters from the blood bank to the
      * {@code action}'s acting player
@@ -1983,12 +1957,14 @@ public final class StandardCardFollowUpActions {
      * @param amount the positive amount of pool to gain
      */
     public static void gainActingPlayerPool(ActionView action, int amount) {
-        if (action == null || amount <= 0) {
+        Objects.requireNonNull(action, "action is null");
+        if (amount <= 0) {
             return;
         }
-        action.actingPlayer()
-                .filter(player -> !player.isOusted())
-                .ifPresent(player -> player.set(Attributes.POOL, player.pool() + amount));
+        PlayerView player = action.actingPlayer();
+        if (!player.isOusted()) {
+            player.set(Attributes.POOL, player.pool() + amount);
+        }
     }
 
     /**
@@ -2001,7 +1977,8 @@ public final class StandardCardFollowUpActions {
      * @param amount the positive amount of blood to add
      */
     public static void addBloodToUncontrolledTarget(ActionView action, int amount) {
-        if (action == null || amount <= 0) {
+        Objects.requireNonNull(action, "action is null");
+        if (amount <= 0) {
             return;
         }
         UUID actingPlayerId = action.actingPlayerId();

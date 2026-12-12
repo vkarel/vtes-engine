@@ -514,7 +514,7 @@ public final class CryptCardsT {
                                         .baseStealth(1)
                                         .directed(true)
                                         .resolveAction((game, action) -> {
-                                            View actor = action.actingMinion().orElse(null);
+                                            View actor = action.actingMinion();
                                             if (actor == null) {
                                                 return;
                                             }
@@ -730,13 +730,14 @@ public final class CryptCardsT {
                                             || isControlledWraithOrZombie(game, combat.defendingMinion(), subject.id());
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(tommaso ->
-                                        game.view().currentCombat().ifPresent(combat -> {
+                                        {
+                                            CombatView combat = game.view().mandatoryCurrentCombat();
                                             StandardGameActions.payBlood(tommaso, 1);
                                             tommaso.set(Attributes.TOMMASO_END_COMBAT_ROUND,
                                                     game.view().optionalInteger(Attributes.ROUND, 0));
                                             combat.enterEndOfCombat();
                                             game.reconcile();
-                                        })))));
+                                        }))));
 
         add(cards, CardBuilder.create("201380")
                         .name("Tommy (G2)")
@@ -976,7 +977,7 @@ public final class CryptCardsT {
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(tubarao -> {
                                     UUID playerId = actionView.subject().map(View::id).orElse(null);
-                                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                                     if (playerId == null || ref == null) {
                                         return;
                                     }
@@ -1420,7 +1421,7 @@ private static boolean isMasterCard(View v) {
                             .isPresent();
                 })
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
-                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     if (ref == null || vamp.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
                     }
@@ -1442,9 +1443,12 @@ private static boolean isMasterCard(View v) {
                 .action(ActionDefinition.builder()
                         .directed(false)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> actor.set(
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
+                            actor.set(
                                 TEGYRIUS_ALLEGIANCE_COUNTERS,
-                                actor.optionalInteger(TEGYRIUS_ALLEGIANCE_COUNTERS, 0) + 1))))
+                                actor.optionalInteger(TEGYRIUS_ALLEGIANCE_COUNTERS, 0) + 1);
+                        }))
                 .assignable(isVampire())
                 .usable((game, provider, subject) -> provider != null
                         && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -1466,7 +1470,7 @@ private static boolean isMasterCard(View v) {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View tereza = action.actingMinion().orElse(null);
+                            View tereza = action.actingMinion();
                             if (tereza == null || tereza.optionalInteger(Attributes.BLOOD, 0) < 2) {
                                 return;
                             }
@@ -1501,13 +1505,15 @@ private static boolean isMasterCard(View v) {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(terrell ->
-                                action.targetMinion().ifPresent(target -> {
+                        .resolveAction((game, action) -> {
+                            View terrell = action.actingMinion();
+                            action.targetMinion().ifPresent(target -> {
                                     if (target.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                         StandardGameActions.payBlood(target, 1);
                                         StandardGameActions.gainBloodCapped(terrell, 1);
                                     }
-                                }))))
+                                });
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
@@ -1568,7 +1574,7 @@ private static boolean isMasterCard(View v) {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            action.actingMinion().ifPresent(actor -> StandardGameActions.payBlood(actor, 1));
+                            StandardGameActions.payBlood(action.actingMinion(), 1);
                             action.targetCard().ifPresent(target -> {
                                 target.burn(Region.ASH_HEAP);
                                 game.reconcile();
@@ -2015,14 +2021,14 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                             && action.state() != ActionState.RESOLVING
                             && action.state() != ActionState.RESOLVED;
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(tyler -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(tyler -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (tyler.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(tyler, 1);
                                 tyler.markUsedThisTurn(TYLER_ONCE_PER_TURN);
                                 action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -2053,14 +2059,14 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                             && ref.state() == ReferendumState.POLLING
                             && !ref.optionalBoolean(Attributes.AUTO_PASSED, false);
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(tyler -> game.view().currentReferendum()
-                        .ifPresent(ref -> {
+                .evaluate((game, av) -> av.provider().ifPresent(tyler -> {
+    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             if (tyler.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(tyler, 1);
                                 tyler.markUsedThisTurn(TYLER_ONCE_PER_TURN);
                                 ref.addMinionBonusVotes(tyler.id(), 1);
                             }
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder tylerDiablerieTrigger() {

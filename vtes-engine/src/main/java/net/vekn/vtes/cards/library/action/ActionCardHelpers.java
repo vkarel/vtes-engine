@@ -231,7 +231,7 @@ static GameActionDefinitionBuilder addBloodToUncontrolledAction(
                         .baseStealth(1)
                         .directed(false)
                         .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
-                                .flatMap(tid -> game.views().filter(v -> tid.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                                 .ifPresent(v -> StandardGameActions.gainBlood(v, bloodAmount))))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -301,16 +301,15 @@ static void attachActionCardToView(
 
 static void attachPlayedActionToActor(Game game, ActionView action) {
         Optional<View> sourceOpt = action.sourceCard();
-        Optional<View> actorOpt = action.actingMinion();
-        if (sourceOpt.isEmpty() || actorOpt.isEmpty()) {
+        if (sourceOpt.isEmpty()) {
             return;
         }
         View card = sourceOpt.get();
-        View actor = actorOpt.get();
+        View actor = action.actingMinion();
         card.moveTo(Region.IN_PLAY);
         actor.attachView(card);
         game.checkContest(card);
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        action.actingPlayer().reconcile();
     }
 
 static GameActionDefinitionBuilder attachSelfWithLevelAction(
@@ -378,7 +377,7 @@ static GameActionDefinitionBuilder attachSelfWithLevelAction(
                                 .resolveAction((game, action) -> {
                                     action.optionalId(Attributes.PROVIDER)
                                             .or(() -> action.optionalId(Attributes.SOURCE_CARD))
-                                            .flatMap(pid -> game.views().filter(v -> pid.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .flatMap(card -> card.optionalId(Attributes.ATTACHED_TO))
                                             .ifPresent(hostId -> action.set(Attributes.TARGET_MINION, hostId));
                                     StandardGameActions.resolveEnterCombatAction(game, action);
@@ -390,7 +389,7 @@ static GameActionDefinitionBuilder attachSelfWithLevelAction(
                                 return false;
                             }
                             View host = provider.optionalId(Attributes.ATTACHED_TO)
-                                    .flatMap(hid -> game.views().filter(v -> hid.equals(v.id())).findFirst())
+                                    .map(game::getView)
                                     .orElse(null);
                             if (host == null || host.id().equals(subject.id())
                                     || host.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
@@ -413,10 +412,7 @@ static GameActionDefinitionBuilder burnCardAsDirectedAction(String cardId, Strin
     }
 
 static void burnChoirsForPreyPoolLoss(Game game, ActionView action, int poolPerChoir) {
-        PlayerView ctrl = action.actingPlayer().orElse(null);
-        if (ctrl == null) {
-            return;
-        }
+        PlayerView ctrl = action.actingPlayer();
         UUID selfSourceId = action.sourceCard().map(View::id).orElse(null);
         List<View> choirs = game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()
@@ -435,7 +431,7 @@ static void burnChoirsForPreyPoolLoss(Game game, ActionView action, int poolPerC
 
 static void burnTargetCard(Game game, ActionView action) {
         action.optionalId(Attributes.TARGET_CARD)
-                .flatMap(tid -> game.views().filter(v -> tid.equals(v.id())).findFirst())
+                .map(game::getView)
                 .ifPresent(target -> {
                     if (isMinion().test(game, target)) {
                         game.queue().push(Events.changeMinionRegion(
@@ -542,7 +538,7 @@ static void damageRetainer(Game game, View ret, int dmg) {
     }
 
 static void equipOrEmployFromHand(Game game, ActionView action, int poolDiscount, int bloodDiscount) {
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         View target = action.optionalId(Attributes.TARGET_CARD).flatMap(cid -> findView_Wave20(game, cid)).orElse(null);
         if (actor == null || !(target instanceof CardView card) || card.region() != Region.HAND) {
             return;
@@ -590,18 +586,18 @@ static Optional<View> findActionSource(Game game, ActionView action) {
     }
 
 static Optional<View> findView(Game game, UUID id) {
-        if (game == null || id == null || !game.hasView(id)) {
-            return Optional.empty();
-        }
-        return Optional.of(game.getView(id));
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
 static Optional<View> findView_Wave20(Game game, UUID id) {
-        return game.views().filter(v -> id.equals(v.id())).findFirst();
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
 static void gainPool(PlayerView player, int amount) {
-        if (player != null && amount > 0) {
+        Objects.requireNonNull(player, "player is null");
+        if (amount > 0) {
             player.set(Attributes.POOL, player.pool() + amount);
         }
     }
@@ -627,8 +623,10 @@ static void gainPool(PlayerView player, int amount) {
                 .action(ActionDefinition.builder()
                         .baseStealth(1)
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingPlayer()
-                                .ifPresent(p -> p.set(Attributes.POOL, p.pool() + poolGain))))
+                        .resolveAction((game, action) -> {
+                            PlayerView p = action.actingPlayer();
+                            p.set(Attributes.POOL, p.pool() + poolGain);
+                        }))
                 .assignable(assignable)
                 .usable(isReadyAndUnlocked()));
     }

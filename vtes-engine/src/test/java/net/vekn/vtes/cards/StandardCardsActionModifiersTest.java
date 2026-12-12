@@ -428,7 +428,9 @@ class StandardCardsActionModifiersTest {
         // 5. StandardGameActions payment helpers edge & oust coverage
         StandardGameActions.payBlood(null, 1);
         StandardGameActions.payBlood(adhiambo, 0);
-        StandardGameActions.paySubjectBlood(null, 1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> StandardGameActions.paySubjectBlood(null, 1))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("actionView is null");
         StandardGameActions.payPool(t.game(), null, 1);
         StandardGameActions.payPool(t.game(), t.bob(), 0);
         StandardGameActions.payPool(t.game(), t.carol(), 4); // 9 -> 5

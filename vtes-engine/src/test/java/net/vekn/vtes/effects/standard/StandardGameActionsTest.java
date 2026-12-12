@@ -2890,4 +2890,58 @@ class StandardGameActionsTest {
                 assertThatThrownBy(() -> ActionModifierReactionHelpers.resolveParentAction(game, followUpDanglingAction))
                                 .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class);
         }
+
+        @Test
+        void shouldFailFastOnNullCoreArgumentsInModifiersAndStandardEffects() {
+                Game game = new Game.Builder()
+                                .environment(environment)
+                                .id(gameId)
+                                .entity(gameEntity)
+                                .entity(playerEntity)
+                                .build();
+                game.reconcile();
+
+                assertThatThrownBy(() -> net.vekn.vtes.effects.ActionModifier.stealthDelta(null, null, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("game is null");
+                assertThatThrownBy(() -> net.vekn.vtes.effects.CombatModifier.handStrikeDamageBonus(null, null, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("game is null");
+                assertThatThrownBy(() -> net.vekn.vtes.effects.ReferendumModifier.minionVoteBonus(null, null, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("game is null");
+                assertThatThrownBy(() -> net.vekn.vtes.effects.CardCostCalculator.findActivePayCostView(null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("game is null");
+                assertThatThrownBy(() -> net.vekn.vtes.effects.CardCostCalculator.canPayRemainingFromDefault(game, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("payCostView is null");
+                assertThatThrownBy(() -> PoliticalReferendumActions.resolveAnarchSalon(game, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("referendum is null");
+                assertThatThrownBy(() -> MinionActionResolvers.transferPermanentControl(game, null, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("permanent is null");
+                assertThatThrownBy(() -> CombatContinuationActions.queueNextCombatFromEndOfCombat(game, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("combat is null");
+                assertThatThrownBy(() -> StandardGameActions.activePlayerCount(null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("game is null");
+                assertThatThrownBy(() -> ArchetypeMasterActions.applyInfluencePhaseArchetypes(game, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("activePlayer is null");
+                assertThatThrownBy(() -> net.vekn.vtes.cards.library.LibraryCardSupport.findView(null, UUID.randomUUID()))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("game is null");
+                assertThatThrownBy(() -> net.vekn.vtes.cards.library.LibraryCardSupport.findView(game, UUID.randomUUID()))
+                                .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class);
+                assertThat(net.vekn.vtes.cards.library.LibraryCardSupport.findView(game, null)).isEmpty();
+                assertThatThrownBy(() -> net.vekn.vtes.cards.library.LibraryActionHelpers.resolveMagicOfTheSmith(null, null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("game is null");
+                assertThatThrownBy(() -> net.vekn.vtes.cards.library.LibraryMasterHelpers.referendumChoosesControlledReadyBanuHaqim(game, null, playerEntity.id()))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessage("ref is null");
+        }
 }

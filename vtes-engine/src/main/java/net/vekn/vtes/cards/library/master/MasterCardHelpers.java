@@ -367,7 +367,7 @@ static GameActionDefinitionBuilder burnPermanentDirectedAction(
                         .directed(true)
                         .resolveAction((game, action) -> {
                             if (bloodCost > 0) {
-                                action.actingMinion().ifPresent(a -> StandardGameActions.payBlood(a, bloodCost));
+                                StandardGameActions.payBlood(action.actingMinion(), bloodCost);
                             }
                             action.optionalId(Attributes.SOURCE_CARD)
                                     .or(() -> action.optionalId(Attributes.PROVIDER))
@@ -395,7 +395,7 @@ static GameActionDefinitionBuilder burnPermanentDirectedAction(
                 .directed(true)
                 .resolveAction((game, action) -> {
                     if (bloodCost > 0) {
-                        action.actingMinion().ifPresent(a -> StandardGameActions.payBlood(a, bloodCost));
+                        StandardGameActions.payBlood(action.actingMinion(), bloodCost);
                     }
                     action.optionalId(Attributes.SOURCE_CARD)
                             .or(() -> action.optionalId(Attributes.PROVIDER))
@@ -627,7 +627,7 @@ static GameActionDefinitionBuilder counterBuffAction(
                         .build())
                 .evaluate((game, av) -> av.provider().ifPresent(card -> {
                     int rem = card.optionalInteger(Attributes.BLOOD, 0);
-                    ActionView action = game.view().currentAction().orElse(null);
+                    ActionView action = game.view().mandatoryCurrentAction();
                     if (rem <= 0 || action == null) {
                         return;
                     }
@@ -708,15 +708,18 @@ static Optional<CardView> findCardView(Game game, UUID id) {
     }
 
 static Optional<View> findView(Game game, UUID id) {
-        return id != null && game.hasView(id) ? Optional.of(game.getView(id)) : Optional.empty();
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
 static Optional<View> findView_Wave21(Game game, UUID id) {
-        return game.views().filter(v -> id.equals(v.id())).findFirst();
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
 static void gainPool(PlayerView player, int amount) {
-        if (player != null && amount > 0) {
+        Objects.requireNonNull(player, "player is null");
+        if (amount > 0) {
             player.set(Attributes.POOL, player.pool() + amount);
         }
     }
@@ -943,14 +946,15 @@ static List<UUID> parseUuidList(String raw) {
                                 .resolveAction((game, action) -> {
                                     action.optionalId(Attributes.SOURCE_CARD)
                                             .or(() -> action.optionalId(Attributes.PROVIDER))
-                                            .flatMap(pid -> game.views().filter(v -> pid.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .ifPresent(path -> {
                                                 path.moveTo(Region.ASH_HEAP);
                                                 game.reconcile();
                                             });
-                                    action.actingMinion()
-                                            .filter(actor -> isVampire().test(game, actor))
-                                            .ifPresent(actor -> applyUnpreventableNormalDamage(game, actor, 1));
+                                    View actor = action.actingMinion();
+                                    if (isVampire().test(game, actor)) {
+                                        applyUnpreventableNormalDamage(game, actor, 1);
+                                    }
                                 }))
                         .assignable(isMinion())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))

@@ -335,9 +335,7 @@ public final class MasterCardsStoU {
                                                         StandardGameActions.THE_SHARD_STEAL,
                                                         "Steal The Shard, London",
                                                         isVampire(),
-                                                        (g, a) -> a.actingMinion()
-                                                                        .filter(m -> hasClan("Ventrue").test(g, m))
-                                                                        .isPresent() ? 1 : 0)));
+                                                        (g, a) -> hasClan("Ventrue").test(g, a.actingMinion()) ? 1 : 0)));
 
         add(cards, CardBuilder.create("101768")
                                         .name("Shock Troops")
@@ -922,12 +920,7 @@ public final class MasterCardsStoU {
                                                                                 if (lockedId == null || unblockableId == null) {
                                                                                         return;
                                                                                 }
-                                                                                game.views().filter(
-                                                                                                v -> lockedId.equals(v.id()))
-                                                                                                .findFirst()
-                                                                                                .ifPresent(v -> v.set(
-                                                                                                                Attributes.LOCKED,
-                                                                                                                true));
+                                                                                game.getView(lockedId).set(Attributes.LOCKED, true);
                                                                                 card.set(Attributes.GRAND_BALL_LOCKED_VAMPIRE,
                                                                                                 lockedId);
                                                                                 card.set(Attributes.GRAND_BALL_UNBLOCKABLE_VAMPIRE,
@@ -938,11 +931,8 @@ public final class MasterCardsStoU {
                                         .providedGameAction(GameActionDefinitionBuilder.create("101989:burn")
                                                         .name("Toreador Grand Ball: Burn")
                                                         .action(ActionDefinition.builder("101989:burn")
-                                                                        .baseStealth((game, action) -> action.actingMinion()
-                                                                                        .filter(actor -> hasClan("Nosferatu")
-                                                                                                        .test(game, actor))
-                                                                                        .map(ignored -> -1)
-                                                                                        .orElse(0))
+                                                                        .baseStealth((game, action) -> hasClan("Nosferatu")
+                                                                                        .test(game, action.actingMinion()) ? -1 : 0)
                                                                         .directed(true)
                                                                         .resolveAction((game, action) -> action.sourceCard()
                                                                                         .filter(View::isInPlay)
@@ -1395,8 +1385,10 @@ private static GameActionDefinitionBuilder playUnattachedTrophy(int initialCount
                                 && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
                         .evaluate((game, av) -> av.provider().ifPresent(p -> {
                             p.set(Attributes.LOCKED, true);
-                            av.subject().ifPresent(laibon -> game.view().currentReferendum()
-                                    .ifPresent(ref -> ref.addMinionBonusVotes(laibon.id(), 1)));
+                            av.subject().ifPresent(laibon -> {
+                                net.vekn.vtes.views.ReferendumView ref = game.view().mandatoryCurrentReferendum();
+                                ref.addMinionBonusVotes(laibon.id(), 1);
+                            });
                         })));
     }
 
@@ -2344,8 +2336,10 @@ private static GameActionDefinitionBuilder playUnattachedTrophy(int initialCount
                                         .map(a -> !a.id().toString().equals(
                                                 provider.optionalString("usedAction:" + id).orElse(null)))
                                         .orElse(false))
-                        .evaluate((game, av) -> av.provider().ifPresent(provider -> game.view().currentAction()
-                                .ifPresent(a -> provider.set("usedAction:" + id, a.id().toString())))));
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+    ActionView a = game.view().mandatoryCurrentAction();
+    provider.set("usedAction:" + id, a.id().toString());
+})));
     }
 
 /**

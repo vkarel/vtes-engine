@@ -214,9 +214,9 @@ public final class MasterLocationActions {
      * @return count of matching controlled cards in play
      */
     public static int countControlledCardsInPlay(Game game, UUID playerId, String cardId) {
-        if (game == null || playerId == null || cardId == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(playerId, "playerId is null");
+        Objects.requireNonNull(cardId, "cardId is null");
         return (int) game.views()
                 .filter(v -> v.isInPlay() && !v.isContested())
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -406,7 +406,7 @@ public final class MasterLocationActions {
                     View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
                     putPlayedMasterInPlay(game, actionView, target);
                     actionView.optionalId(Attributes.TARGET_CARD)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .filter(v -> CARD_BLOOD_DOLL.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                             .ifPresent(doll -> {
                                 doll.moveTo(Region.ASH_HEAP);
@@ -666,7 +666,7 @@ public final class MasterLocationActions {
                     player.set(Attributes.TRANSFERS, Math.max(0, player.transfers() - 1));
                     player.drawCryptCards(1);
                     actionView.optionalId(Attributes.TARGET_CARD)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                             .ifPresent(card -> card.moveTo(Region.REMOVED));
                     player.reconcile();
@@ -1026,9 +1026,8 @@ public final class MasterLocationActions {
             Game game,
             PlayerView player,
             BiPredicate<Game, View> extraFilter) {
-        if (game == null || player == null) {
-            return List.of();
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(player, "player is null");
         UUID playerId = player.id();
         return game.views()
                 .filter(v -> v.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false))
@@ -1041,9 +1040,8 @@ public final class MasterLocationActions {
     }
 
     private static int countOtherPlayersNonDerivativeHuntingGrounds(Game game, UUID playerId) {
-        if (game == null || playerId == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(playerId, "playerId is null");
         return (int) game.views()
                 .filter(v -> v.isInPlay() && !v.isContested())
                 .filter(v -> v.optionalId(Attributes.CONTROLLER).map(id -> !playerId.equals(id)).orElse(false))
@@ -1347,14 +1345,14 @@ public final class MasterLocationActions {
                         return false;
                     }
                     return provider.optionalId(Attributes.TARGET_MINION)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .filter(v -> isReady().test(game, v) && subject.id().equals(v.controllerId()))
                             .isPresent();
                 })
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     provider.markUsedThisTurn();
                     provider.optionalId(Attributes.TARGET_MINION)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .ifPresent(v -> gainBloodCapped(v, 2));
                 }));
     }
@@ -1374,12 +1372,13 @@ public final class MasterLocationActions {
                         .directed(true)
                         .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
                                 .or(() -> action.optionalId(Attributes.PROVIDER))
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
-                                .ifPresent(loc -> action.actingPlayer().ifPresent(player -> {
+                                .map(game::getView)
+                                .ifPresent(loc -> {
+                                    PlayerView player = action.actingPlayer();
                                     transferPermanentControl(game, loc, player);
                                     loc.set(Attributes.TARGET_MINION, action.actingMinionId());
                                     loc.clearUsedThisTurn();
-                                }))))
+                                })))
                 .assignable(isVampire())
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
@@ -1710,7 +1709,7 @@ public final class MasterLocationActions {
                                     && effectView.subjectId().equals(action.blockingMinionId());
                             if (!blockedByTarget) {
                                 effectView.optionalId(Attributes.SOURCE_CARD)
-                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .map(game::getView)
                                         .ifPresent(wmrh -> {
                                             if (wmrh.controller() instanceof PlayerView owner) {
                                                 owner.set(Attributes.POOL, Math.max(0, owner.pool() - 1));
@@ -1767,9 +1766,8 @@ public final class MasterLocationActions {
                 .directed(true)
                 .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
                         .or(() -> action.optionalId(Attributes.PROVIDER))
-                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
-                        .ifPresent(loc -> action.actingPlayer()
-                                .ifPresent(player -> transferPermanentControl(game, loc, player))));
+                        .map(game::getView)
+                        .ifPresent(loc -> transferPermanentControl(game, loc, action.actingPlayer())));
         if (dynamicStealth != null) {
             actionBuilder.baseStealth(dynamicStealth);
         }
@@ -1868,11 +1866,11 @@ public final class MasterLocationActions {
                             .filter(pay -> pay.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0) > 0)
                             .filter(pay -> pay.optionalId(Attributes.COST_TARGET_ACTION).isPresent())
                             .filter(pay -> pay.optionalId(Attributes.COST_PAYING_MINION)
-                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .map(game::getView)
                                     .filter(minion -> isVampire().test(game, minion))
                                     .isPresent())
                             .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .filter(MasterLocationActions::isCardBeingPlayed)
                             .flatMap(View::optionalCard)
                             .filter(MasterLocationActions::isActionCard)
@@ -1956,7 +1954,7 @@ public final class MasterLocationActions {
                                         .equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
                                 .filter(pay -> pay.optionalInteger(remAttr, 0) > 0)
                                 .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .filter(MasterLocationActions::isCardBeingPlayed)
                                 .isPresent())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
@@ -2239,14 +2237,13 @@ public final class MasterLocationActions {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            action.actingPlayer().ifPresent(player -> {
-                                if (player.pool() >= 1) {
-                                    player.set(Attributes.POOL, player.pool() - 1);
-                                }
-                            });
+                            PlayerView player = action.actingPlayer();
+                            if (player.pool() >= 1) {
+                                player.set(Attributes.POOL, player.pool() - 1);
+                            }
                             action.optionalId(Attributes.SOURCE_CARD)
                                     .or(() -> action.optionalId(Attributes.PROVIDER))
-                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                    .map(game::getView)
                                     .ifPresent(stone -> {
                                         stone.moveTo(Region.ASH_HEAP);
                                         game.reconcile();
@@ -2701,7 +2698,7 @@ public final class MasterLocationActions {
                 .toList()
                 .forEach(v -> v.set(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET, (UUID) null));
 
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         if (actor == null || !isVampire().test(game, actor) || !CardRequirements.hasPath("Cathari").test(game, actor)) {
             return;
         }
@@ -2746,7 +2743,7 @@ public final class MasterLocationActions {
                         && provider.controllerId().equals(subject.id())
                         && provider.optionalInteger(Attributes.COUNTERS, 0) >= 2
                         && provider.optionalId(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET)
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .filter(v -> v.isInPlay()
                                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                         && v.optionalBoolean(Attributes.LOCKED, false)
@@ -2758,7 +2755,7 @@ public final class MasterLocationActions {
                         return;
                     }
                     provider.optionalId(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .ifPresent(v -> {
                                 int remaining = counters - 2;
                                 provider.set(Attributes.COUNTERS, remaining > 0 ? String.valueOf(remaining) : null);
@@ -2940,7 +2937,7 @@ public final class MasterLocationActions {
                                 .filter(pay -> pay.optionalInteger(remAttr, 0) > 0)
                                 .filter(pay -> pay.optionalId(Attributes.COST_TARGET_ACTION).isPresent())
                                 .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .filter(MasterLocationActions::isCardBeingPlayed)
                                 .flatMap(View::optionalCard)
                                 .filter(c -> "Equipment".equals(c.get(Card.TYPE)))
@@ -3064,11 +3061,11 @@ public final class MasterLocationActions {
                                 .filter(pay -> pay.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0) > 0)
                                 .filter(pay -> pay.optionalId(Attributes.COST_TARGET_ACTION).isPresent())
                                 .filter(pay -> pay.optionalId(Attributes.COST_PAYING_MINION)
-                                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                        .map(game::getView)
                                         .filter(minion -> hasClan("Ravnos").test(game, minion))
                                         .isPresent())
                                 .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .filter(MasterLocationActions::isCardBeingPlayed)
                                 .flatMap(View::optionalCard)
                                 .filter(MasterLocationActions::isActionCard)
@@ -3282,12 +3279,10 @@ public final class MasterLocationActions {
                 .name("Burn Wasserschloss Anif, Austria")
                 .action(ActionDefinition.builder()
                         .directed(true)
-                        .baseStealth((g, a) -> a.actingMinion()
-                                .filter(m -> hasClan("Malkavian").test(g, m))
-                                .isPresent() ? 1 : 0)
+                        .baseStealth((g, a) -> hasClan("Malkavian").test(g, a.actingMinion()) ? 1 : 0)
                         .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
                                 .or(() -> action.optionalId(Attributes.PROVIDER))
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .ifPresent(loc -> {
                                     loc.moveTo(Region.ASH_HEAP);
                                     game.reconcile();
@@ -3421,7 +3416,7 @@ public final class MasterLocationActions {
                         .variableBloodCost((g, a) -> 1)
                         .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
                                 .or(() -> action.optionalId(Attributes.PROVIDER))
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .ifPresent(loc -> {
                                     loc.moveTo(Region.ASH_HEAP);
                                     game.reconcile();

@@ -499,4 +499,18 @@ class ReferendumViewTest {
         assertThat(t.alice().usableGameActions())
                 .noneMatch(def -> StandardGameActions.EDGE_UNLOCK_POOL.equals(def.id()));
     }
+
+    @Test
+    void callingPlayerShouldFailFastWhenEntityMissing() {
+        Table t = createTable();
+        ReferendumView ref = ReferendumView.builder(t.game())
+                .referendumDefinitionId(TEST_TERMLESS_POL_ID)
+                .callingPlayerId(t.alice().id())
+                .build();
+        assertThat(ref.callingPlayer()).isEqualTo(t.alice());
+
+        ref.set(Attributes.CALLING_PLAYER, UUID.randomUUID());
+        assertThatThrownBy(ref::callingPlayer)
+                .isInstanceOf(net.vekn.vtes.exceptions.EngineNoSuchElementException.class);
+    }
 }

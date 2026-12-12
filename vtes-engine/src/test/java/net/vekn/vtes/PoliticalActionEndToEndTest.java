@@ -90,8 +90,7 @@ class PoliticalActionEndToEndTest {
                                 .modifier(ActionEffectDefinition.modifier()
                                                 .onSuccess((g, a, e) -> {
                                                         actionOutcomeLog.add("ON_SUCCESS");
-                                                        a.actingMinion().ifPresent(
-                                                                        m -> m.set(Attributes.LOCKED, false));
+                                                        a.actingMinion().set(Attributes.LOCKED, false);
                                                 })
                                                 .onFailure((g, a, e) -> actionOutcomeLog.add("ON_FAILURE")));
                 cardMap.put(TEST_ON_SUCCESS_MOD, CardBuilder.create(TEST_ON_SUCCESS_MOD)

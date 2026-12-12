@@ -5,6 +5,7 @@ import net.vekn.vtes.effects.combat.StrikeDefinition;
 import net.vekn.vtes.effects.combat.WeaponDefinition;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -215,7 +216,10 @@ public interface CombatModifier {
      * @return {@code true} if innate First Strike applies
      */
     static boolean hasInnateFirstStrike(Game game, CombatView combat, View striker, View opposing) {
-        if (game == null || striker == null || opposing == null || striker.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(striker, "striker is null");
+        Objects.requireNonNull(opposing, "opposing is null");
+        if (striker.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -240,9 +244,9 @@ public interface CombatModifier {
      * @return signed hand-strike damage delta
      */
     static int handStrikeDamageBonus(Game game, CombatView combat, UUID strikerId) {
-        if (game == null || combat == null || strikerId == null || !game.hasView(strikerId)) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(strikerId, "strikerId is null");
         View striker = game.getView(strikerId);
         if (striker.isContested()) {
             return 0;
@@ -270,7 +274,10 @@ public interface CombatModifier {
      */
     static int weaponStrikeDamageBonus(
             Game game, CombatView combat, View striker, WeaponDefinition weapon) {
-        if (game == null || striker == null || weapon == null || striker.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(striker, "striker is null");
+        Objects.requireNonNull(weapon, "weapon is null");
+        if (striker.isContested()) {
             return 0;
         }
         int total = 0;
@@ -297,7 +304,10 @@ public interface CombatModifier {
      */
     static boolean isWeaponStrikeUndodgeable(
             Game game, CombatView combat, View striker, WeaponDefinition weapon) {
-        if (game == null || striker == null || weapon == null || striker.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(striker, "striker is null");
+        Objects.requireNonNull(weapon, "weapon is null");
+        if (striker.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -324,7 +334,10 @@ public interface CombatModifier {
      */
     static int effectStrikeDamageBonus(
             Game game, CombatView combat, View striker, StrikeDefinition strikeDef) {
-        if (game == null || striker == null || strikeDef == null || striker.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(striker, "striker is null");
+        Objects.requireNonNull(strikeDef, "strikeDef is null");
+        if (striker.isContested()) {
             return 0;
         }
         int total = 0;
@@ -350,7 +363,9 @@ public interface CombatModifier {
      * @return non-negative extra blood stolen
      */
     static int stealBloodStrikeBonus(Game game, View striker, View strikeSource, String strikeId) {
-        if (game == null || striker == null || striker.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(striker, "striker is null");
+        if (striker.isContested()) {
             return 0;
         }
         int total = 0;
@@ -375,9 +390,9 @@ public interface CombatModifier {
      * @return {@code true} if hand strikes are aggravated
      */
     static boolean isHandStrikeAggravated(Game game, CombatView combat, UUID minionId) {
-        if (game == null || combat == null || minionId == null || !game.hasView(minionId)) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(minionId, "minionId is null");
         View striker = game.getView(minionId);
         if (striker.isContested()) {
             return false;
@@ -406,7 +421,10 @@ public interface CombatModifier {
      * @return points converted from aggravated to normal ({@code 0..aggTotal})
      */
     static int aggravatedConvertedToNormal(Game game, CombatView combat, View target, int aggTotal) {
-        if (game == null || combat == null || target == null || aggTotal <= 0 || target.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(target, "target is null");
+        if (aggTotal <= 0 || target.isContested()) {
             return 0;
         }
         int converted = 0;
@@ -442,7 +460,10 @@ public interface CombatModifier {
      * @return {@code true} if damage is ignored completely
      */
     static boolean isImmuneToDamage(Game game, CombatView combat, DamagePacket packet, View target) {
-        if (game == null || packet == null || target == null || target.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(packet, "packet is null");
+        Objects.requireNonNull(target, "target is null");
+        if (target.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -468,7 +489,10 @@ public interface CombatModifier {
      * @return {@code true} if immune to damage from {@code damageSource}
      */
     static boolean isImmuneToSourceDamage(Game game, View target, View damageSource) {
-        if (game == null || target == null || damageSource == null || target.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(target, "target is null");
+        Objects.requireNonNull(damageSource, "damageSource is null");
+        if (target.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -496,7 +520,10 @@ public interface CombatModifier {
      */
     static boolean shouldUpgradeDamageToAggravated(
             Game game, CombatView combat, DamagePacket packet, View target) {
-        if (game == null || packet == null || target == null || target.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(packet, "packet is null");
+        Objects.requireNonNull(target, "target is null");
+        if (target.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -568,7 +595,9 @@ public interface CombatModifier {
      * @return {@code true} if {@code permanent}'s abilities are suppressed
      */
     static boolean isPermanentSuppressed(Game game, View permanent) {
-        if (game == null || permanent == null || permanent.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(permanent, "permanent is null");
+        if (permanent.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -596,7 +625,10 @@ public interface CombatModifier {
      */
     static boolean isDisciplineUsageForbidden(
             Game game, CombatView combat, View subject, String disciplineKey) {
-        if (game == null || combat == null || subject == null || disciplineKey == null || subject.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(subject, "subject is null");
+        Objects.requireNonNull(disciplineKey, "disciplineKey is null");
+        if (combat == null || subject.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -623,9 +655,9 @@ public interface CombatModifier {
      * @return signed cumulative strength delta
      */
     static int strengthDelta(Game game, CombatView combat, View minion, View opponent) {
-        if (game == null || combat == null || minion == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(minion, "minion is null");
         int total = 0;
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
@@ -650,9 +682,10 @@ public interface CombatModifier {
      */
     static boolean negatesOpposingCombatEnds(
             Game game, CombatView combat, View strikingMinion, View opposingMinion) {
-        if (game == null || combat == null || strikingMinion == null || opposingMinion == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(strikingMinion, "strikingMinion is null");
+        Objects.requireNonNull(opposingMinion, "opposingMinion is null");
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
                 continue;

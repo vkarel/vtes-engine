@@ -127,8 +127,10 @@ public final class CombatCardsTtoZ {
                                                                 && !subject.isUsedInCombatRound("aim_pass_" + c.strikePass()))
                                                         .isPresent())
                                 .usable(StandardGameActions.handProviderUsable())
-                                .evaluate((game, av) -> av.subject().ifPresent(subject -> game.view().currentCombat()
-                                        .ifPresent(c -> subject.markUsedInCombatRound("aim_pass_" + c.strikePass()))))));
+                                .evaluate((game, av) -> av.subject().ifPresent(subject -> {
+    CombatView c = game.view().mandatoryCurrentCombat();
+    subject.markUsedInCombatRound("aim_pass_" + c.strikePass());
+}))));
 
         add(cards, CardBuilder.create("101944")
                         .name("Taste of Death")
@@ -476,9 +478,7 @@ public final class CombatCardsTtoZ {
                                                     View opp = game.getView(combat.opposingMinionId(striker.id()));
                                                     if (source instanceof CombatEffectView eff) {
                                                         eff.sourceCardId()
-                                                                .flatMap(cid -> game.views()
-                                                                        .filter(v -> cid.equals(v.id()))
-                                                                        .findFirst())
+                                                                .map(game::getView)
                                                                 .ifPresent(card -> {
                                                                     card.moveTo(Region.IN_PLAY);
                                                                     card.set(Attributes.COUNTERS, 2);
@@ -859,8 +859,9 @@ public final class CombatCardsTtoZ {
                                                                 ? hasPendingDamage().test(game, subject)
                                                                 : hasPendingDamage(DamageType.NORMAL).test(game, subject))
                                                         .orElse(false)))
-                                .evaluate((game, actionView) -> game.view().currentCombat().ifPresent(combat ->
-                                        actionView.subject().ifPresent(subject ->
+                                .evaluate((game, actionView) -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
+    actionView.subject().ifPresent(subject ->
                                                 subject.attachedViews().stream()
                                                         .filter(v -> v.isInPlay()
                                                                 && "102347".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
@@ -888,7 +889,8 @@ public final class CombatCardsTtoZ {
                                                                     .map(ownerId -> game.view().player(ownerId))
                                                                     .ifPresent(PlayerView::reconcile);
                                                             combat.reconcile();
-                                                        })))))
+                                                        }));
+}))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(LibraryCombatHelpers.wallOfFilthAttachEffect(DisciplineLevel.INFERIOR))
                                 .assignable(allOf(vampireWithAny("pro", "tha"), hasPath("Caine")))
@@ -973,9 +975,7 @@ public final class CombatCardsTtoZ {
                                                 CombatStep.BEFORE_STRIKES,
                                                 CombatStep.CHOOSE_STRIKES)
                                         .onAttach((game, combat, effect) -> effect.sourceCardId()
-                                                .flatMap(cardUuid -> game.views()
-                                                        .filter(v -> cardUuid.equals(v.id()))
-                                                        .findFirst())
+                                                .map(game::getView)
                                                 .ifPresent(card -> effect.subject().ifPresent(subject -> {
                                                     card.set(Attributes.COUNTERS, 5);
                                                     card.moveTo(Region.IN_PLAY);

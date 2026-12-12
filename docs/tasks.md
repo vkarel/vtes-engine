@@ -4,6 +4,12 @@
 - [x] Propagate chosen discipline code(s) onto `ClientAction` and `ClientActionEffect` (in addition to `effectLevel`) so dual-discipline cards display exact `[disc] inf/sup` throughout the ongoing action, not only during `CANCEL_WINDOW`
 - [x] Table & overlay visual polish (acting minion / target / blocker highlights, clearer cancel-window priority indicator, responsive combat/action overlay layout on smaller viewports)
 - [x] Code-split PixiJS and vendor chunks in `vtes-web-client/vite.config.ts` to eliminate the `> 500 kB` Vite bundle warning and improve initial load time
+- [ ] Game Phase ending buttons could use different colors so player has a easy way to distinguish end each phase.
+- [ ] During minion phase the main list of possible actions should inform player which minions can perform actions. When player selects minion he gets the standard list as if he clicked the minion card representation.
+- [ ] During influence phase the main list of possible actions should contain all uncontrolled cards for which there is influence phase game action. When player clicks on the card in question, he gets the standard list of actions as if he clicked on the card representation in the area.
+- [ ] In UI the button label for voting aginst referendum should say "Vote against"
+- [ ] When local menu is opened for entity the "Target" option should be more descriptive (based on the game action, "Discard", "Enter combat", "Gain 1 blood", etc.) based on the current game action.
+
 
 ## Game Engine
 - [x] Populate crypt card trait markers (`blackHand`, `seraph`, `infernal`, `redList`, `sterile`) across `StandardCardsVampires*.java` so the 70+ trait-gated library cards work on standard vampires (see [requirements_roadmap.md](requirements_roadmap.md))
@@ -14,6 +20,10 @@
 - [x] Torque special text, that allows titled vampire to enter combat with him should not work for other vampires of Torque's controller
 - [x] Kyoko Shinsegawa doesn't have standard hunt action
 - [x] Anarch troublemaker should be locked when the controller changes (it should be locked at the moment of using it)
+- [ ] When player discards card in Game Log it says Discard Card: hand card. At this point it should really display card name.
+- [ ] Checked Organized resistance, it must force to block, not just give possibility to block.
+- [ ] When blocking player gets impulse and the stealth > intercept, he must either add intercept or decline block. Passing impulse here doesn't make sense.
+- [ ] When acting player gets impulse and stealth <= intercept, he must either add stealth or declare action blocked. Passing impulse here doesn't make sense.
 
 ## Card Pool
 - [x] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)

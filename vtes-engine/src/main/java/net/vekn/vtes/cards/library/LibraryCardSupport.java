@@ -318,24 +318,24 @@ public static Optional<View> findUnlockedAttachedByCardId(View host, String card
      * Shared library card helper (findView).
      */
 public static Optional<View> findView(Game game, UUID id) {
-        return game.views().filter(v -> id.equals(v.id())).findFirst();
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
     /**
      * Shared library card helper (findView_ActionWave14).
      */
 public static Optional<View> findView_ActionWave14(Game game, UUID id) {
-        if (game == null || id == null || !game.hasView(id)) {
-            return Optional.empty();
-        }
-        return Optional.of(game.getView(id));
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
     /**
      * Shared library card helper (findView_ReactionWave18).
      */
 public static Optional<View> findView_ReactionWave18(Game game, UUID id) {
-        return id != null && game.hasView(id) ? Optional.of(game.getView(id)) : Optional.empty();
+        Objects.requireNonNull(game, "game is null");
+        return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
     /**
@@ -521,7 +521,7 @@ public static List<UUID> parseUuidCsv(String raw) {
      */
 public static void payActionBloodCost(ActionView action, int cost) {
         if (cost > 0) {
-            action.actingMinion().ifPresent(actor -> StandardGameActions.payBlood(actor, cost));
+            StandardGameActions.payBlood(action.actingMinion(), cost);
         }
     }
 
@@ -563,7 +563,7 @@ public static void retrieveAshHeapLibraryCard(Game game, ActionView action) {
                 .flatMap(cid -> findView_ActionWave14(game, cid))
                 .ifPresent(card -> {
                     card.moveTo(Region.HAND);
-                    action.actingPlayer().ifPresent(PlayerView::reconcile);
+                    action.actingPlayer().reconcile();
                 });
     }
 

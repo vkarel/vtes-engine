@@ -184,12 +184,9 @@ public final class CryptCardsS {
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> {
-                                            PlayerView actorPlayer = action.actingPlayer().orElse(null);
-                                            if (actorPlayer == null) {
-                                                return;
-                                            }
+                                            PlayerView actorPlayer = action.actingPlayer();
                                             action.optionalId(Attributes.TARGET_CARD)
-                                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                    .map(game::getView)
                                                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY)
                                                     .filter(v -> actorPlayer.id().equals(v.ownerId()))
                                                     .ifPresent(eq -> {
@@ -750,7 +747,7 @@ public final class CryptCardsS {
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
-                                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                .map(game::getView)
                                                 .filter(v -> v.isInPlay() && !v.isContested())
                                                 .ifPresent(target -> {
                                                     if (CardRequirements.isVampire().test(game, target)) {
@@ -1610,11 +1607,12 @@ public final class CryptCardsS {
                                             && !subject.id().equals(defending.controllerId());
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(sydnelson ->
-                                        game.view().currentCombat().ifPresent(combat -> {
+                                        {
+                                            CombatView combat = game.view().mandatoryCurrentCombat();
                                             sydnelson.set(Attributes.LOCKED, true);
                                             combat.enterEndOfCombat();
                                             game.reconcile();
-                                        })))));
+                                        }))));
 
         add(cards, CardBuilder.create("201329")
                         .name("Sylvester Simms (G1)")
@@ -1748,8 +1746,7 @@ private static final String SUNDOWN_USED_REF = "usedRef:201325";
                         CryptCardHelpers.withinUsageLimit(actionId, limit)))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     StandardGameActions.payBlood(vamp, bloodCost);
-                    game.view().currentReferendum()
-                            .ifPresent(ref -> ref.addMinionBonusVotes(vamp.id(), voteBonus));
+                    game.view().mandatoryCurrentReferendum().addMinionBonusVotes(vamp.id(), voteBonus);
                     CryptCardHelpers.recordUsage(game, vamp, actionId, limit);
                 }));
     }
@@ -2063,7 +2060,7 @@ private static TriggerDefinitionBuilder jolanRecruitEmployUnlockTrigger() {
                 .action(ActionDefinition.builder("201786:steal_equipment")
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             View equip = action.targetCard().orElse(null);
                             if (actor == null || equip == null) {
                                 return;
@@ -2655,7 +2652,8 @@ private static TriggerDefinitionBuilder saschaTorporHandSizeTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(seb -> {
+                        .resolveAction((game, action) -> {
+                            View seb = action.actingMinion();
                             View target = action.targetCard().or(action::targetMinion).orElse(null);
                             if (target == null || !target.isInPlay()) {
                                 return;
@@ -2668,7 +2666,7 @@ private static TriggerDefinitionBuilder saschaTorporHandSizeTrigger() {
                                 target.set(Attributes.CONTROLLER, seb.controllerId());
                             }
                             game.reconcile();
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD, EntityType.MINION)
                         .candidates(av -> av.subject().map(seb -> findOpponentAlliesOrRetainers(av.game(), seb))
@@ -2776,13 +2774,13 @@ private static TriggerDefinitionBuilder selaArchbishopTrigger() {
                                 .filter(a -> a.targetPlayerId().map(subject.id()::equals).orElse(false))
                                 .filter(a -> a.state() != ActionState.RESOLVED && a.state() != ActionState.IN_COMBAT)
                                 .isPresent())
-                .evaluate((game, av) -> av.provider().ifPresent(serenna -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(serenna -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             StandardGameActions.payBlood(serenna, 1);
                             int cur = action.optionalInteger(Attributes.BLEED_AMOUNT, 0);
                             action.set(Attributes.BLEED_AMOUNT, cur - 2);
                             serenna.markUsedThisTurn(actionId);
-                        })));
+                        }));
     }
 
 /**
@@ -2838,8 +2836,8 @@ private static TriggerDefinitionBuilder selaArchbishopTrigger() {
                                     .map(CryptCardsS::isActionCard)
                                     .orElse(false));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(sergei -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(sergei -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             PlayerView actingPlayer = game.view().player(action.actingPlayerId());
                             if (actingPlayer == null) {
                                 return;
@@ -2853,7 +2851,7 @@ private static TriggerDefinitionBuilder selaArchbishopTrigger() {
                             UUID cardId = av.mandatoryId(Attributes.TARGET_CARD);
                             StandardGameActions.discardCardFromHandWithoutDraw(game, actingPlayer.id(), cardId);
                             sergei.set(SERGEI_USED_BLOCK, action.id() + ":" + action.blockAttempt());
-                        })));
+                        }));
     }
 
 /**
@@ -3030,18 +3028,17 @@ private static TriggerDefinitionBuilder seterpenreEnterPlayTrigger() {
                             || action.state() == ActionState.IN_COMBAT) {
                         return false;
                     }
-                    return action.actingMinion()
-                            .filter(actor -> provider.controllerId()
-                                    .equals(actor.optionalId(Attributes.CONTROLLER).orElse(null)))
-                            .filter(actor -> hasClan("Tremere antitribu").test(game, actor))
-                            .isPresent();
+                    View actor = action.actingMinion();
+                    return provider.controllerId()
+                            .equals(actor.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && hasClan("Tremere antitribu").test(game, actor);
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(sheela -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(sheela -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             sheela.set(Attributes.LOCKED, true);
                             action.set(Attributes.BLEED_AMOUNT,
                                     action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder shemtiDirectedDamageTrigger() {
@@ -3057,7 +3054,7 @@ private static TriggerDefinitionBuilder shemtiDirectedDamageTrigger() {
                             if (!CryptCardHelpers.isSuccessful(context) || action == null || !action.isDirected()) {
                                 return;
                             }
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             UUID targetPid = ActionModifier.resolveDirectedTargetPlayerId(action);
                             UUID shemtiCtrl = shemti.optionalId(Attributes.CONTROLLER).orElse(null);
                             if (actor != null && targetPid != null && shemtiCtrl != null
@@ -3393,8 +3390,9 @@ private static TriggerDefinitionBuilder smudgeDiablerieTrigger() {
                             && (combat.step() == CombatStep.BEFORE_RANGE || combat.step() == CombatStep.DETERMINE_RANGE)
                             && !findCombatBlackHandVampires(game).isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(soldat -> game.view().currentCombat()
-                        .ifPresent(combat -> av.optionalId(Attributes.TARGET_MINION)
+                .evaluate((game, av) -> av.provider().ifPresent(soldat -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
+    av.optionalId(Attributes.TARGET_MINION)
                                 .filter(game::hasView)
                                 .ifPresent(targetId -> {
                                     if (!soldat.controllerId().equals(
@@ -3404,7 +3402,8 @@ private static TriggerDefinitionBuilder smudgeDiablerieTrigger() {
                                     game.view().set(Attributes.EDGE_HOLDER, (UUID) null);
                                     CryptCardHelpers.grantTimedCombatEffectUse(game, combat, "201304:maneuver_effect",
                                             targetId, soldat.id(), "201304");
-                                }))));
+                                });
+}));
     }
 
 /**
@@ -3464,9 +3463,10 @@ private static TriggerDefinitionBuilder smudgeDiablerieTrigger() {
                         return;
                     }
                     StandardGameActions.payBlood(spir, cost);
-                    game.view().currentAction().ifPresent(act -> act.set(
+                    ActionView act = game.view().mandatoryCurrentAction();
+                    act.set(
                             Attributes.BLEED_AMOUNT,
-                            act.optionalInteger(Attributes.BLEED_AMOUNT, 0) + x));
+                            act.optionalInteger(Attributes.BLEED_AMOUNT, 0) + x);
                     spir.markUsedThisTurn(actionId);
                 }));
     }
@@ -3600,7 +3600,7 @@ private static ActionModifier stravinskyBleedVsYoungerTzimisce() {
                 return CostModifier.CostDelta.ZERO;
             }
             boolean strohmannActing = game.view().currentAction()
-                    .flatMap(ActionView::actingMinion)
+                    .map(ActionView::actingMinion)
                     .filter(a -> !a.isContested()
                             && "201320".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
                     .isPresent();
@@ -3687,8 +3687,9 @@ private static ActionModifier suhailahPreyPrinceOrJusticarStealth() {
                             && !findPoliticalActionCardsInHand(game, provider.controllerId()).isEmpty()
                             && !findNonAbstainingReadyVampires(game).isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(sundown -> game.view().currentReferendum()
-                        .ifPresent(ref -> av.optionalId(Attributes.TARGET_CARD)
+                .evaluate((game, av) -> av.provider().ifPresent(sundown -> {
+    ReferendumView ref = game.view().mandatoryCurrentReferendum();
+    av.optionalId(Attributes.TARGET_CARD)
                                 .filter(game::hasView)
                                 .map(game::getView)
                                 .ifPresent(polCard -> av.optionalId(Attributes.TARGET_MINION)
@@ -3703,7 +3704,8 @@ private static ActionModifier suhailahPreyPrinceOrJusticarStealth() {
                                             polCard.moveTo(Region.ASH_HEAP);
                                             ctrl.reconcile();
                                             ref.cancelMinionVotesAndAbstain(vampId, "Sundown (ADV)");
-                                        })))));
+                                        }));
+}));
     }
 
 /**
@@ -3752,7 +3754,7 @@ private static TriggerDefinitionBuilder sutekhMummyRecruitPoolTrigger() {
                                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                         .ifPresent(sutekh -> {
                             ActionView action = CryptCardHelpers.resolveAction(game, context);
-                            if (!CryptCardHelpers.isSuccessful(context) || action == null || action.actingMinion().isEmpty()) {
+                            if (!CryptCardHelpers.isSuccessful(context) || action == null) {
                                 return;
                             }
                             Card resolvedCard = action.sourceCard().flatMap(View::optionalCard)

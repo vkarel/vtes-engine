@@ -37,14 +37,14 @@ static final String REACTION_TYPE = "Reaction";
 
 static BiPredicate<Game, View> actingMinionIsAllyOrYounger() {
         return (game, subject) -> game.view().currentAction()
-                .flatMap(ActionView::actingMinion)
+                .map(ActionView::actingMinion)
                 .map(a -> isAlly().test(game, a) || LibraryCardSupport.isYoungerVampire(game, a, subject))
                 .orElse(false);
     }
 
 static BiPredicate<Game, View> actingMinionMatches(BiPredicate<Game, View> predicate) {
         return (game, subject) -> game.view().currentAction()
-                .flatMap(ActionView::actingMinion)
+                .map(ActionView::actingMinion)
                 .map(actor -> predicate.test(game, actor))
                 .orElse(false);
     }

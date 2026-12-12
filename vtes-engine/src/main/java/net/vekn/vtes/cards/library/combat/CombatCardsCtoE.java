@@ -1840,7 +1840,7 @@ private static CombatEffectDefinition creepingInfectionEffect(String defId, Stri
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
                                     action.set(Attributes.DIABLERIE_CANCELED, true);
-                                    action.actingMinion().ifPresent(diablerist -> StandardGameActions.payBlood(diablerist, 1));
+                                    StandardGameActions.payBlood(action.actingMinion(), 1);
                                     game.view().appendCurrentActionLogDetail(
                                             "Crimson Fury [ani]: diablerie canceled, diablerist burns 1 blood");
                                 }))

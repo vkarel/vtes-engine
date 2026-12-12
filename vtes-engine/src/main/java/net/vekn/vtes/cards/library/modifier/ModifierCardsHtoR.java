@@ -314,11 +314,11 @@ public final class ModifierCardsHtoR {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .modifier(ActionEffectDefinition.modifier()
                                         .usablePostAction()
-                                        .onAttach((game, action, effect) -> action.actingMinion()
-                                                .ifPresent(actor -> {
+                                        .onAttach((game, action, effect) -> {
+                                            View actor = action.actingMinion();
                                                     actor.markUsedThisTurn("100994:sup");
                                                     actor.set(Attributes.LOCKED, false);
-                                                })))
+                                                }))
                                 .assignable(vampireWithAllSuperior("cel", "pro"))
                                 .usable(allOf(
                                         isReady(),
@@ -952,15 +952,18 @@ public final class ModifierCardsHtoR {
                                         .delta(Attributes.STEALTH, 1, "+1 stealth from Paths in Two Worlds")
                                         .resolutionEffect(new net.vekn.vtes.effects.definitions.ActionResolutionEffect(
                                                 net.vekn.vtes.enums.ActionResolutionTiming.ON_SUCCESS,
-                                                (game, action, effect) -> action.actingMinion()
-                                                        .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                                && actor.optionalInteger(Attributes.BLOOD, 0) >= 1)
-                                                        .ifPresent(actor -> StandardGameActions.openFollowUpPrompt(
+                                                (game, action, effect) -> {
+                                                    View actor = action.actingMinion();
+                                                    if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                            && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                                        StandardGameActions.openFollowUpPrompt(
                                                                 game,
                                                                 StandardGameActions.PATHS_IN_TWO_WORLDS_UNLOCK,
                                                                 action.actingPlayerId(),
                                                                 actor.id(),
-                                                                action.id())))))
+                                                                action.id());
+                                                    }
+                                                })))
                                 .assignable(vampireWithSuperior("obl"))
                                 .usable(allOf(
                                         isReady(),
@@ -1012,7 +1015,7 @@ public final class ModifierCardsHtoR {
                                                 "-1 intercept from Perfect Paragon",
                                                 (game, action, effect) -> {
                                                     View blocker = action.blockingMinion().orElse(null);
-                                                    View actor = action.actingMinion().orElse(null);
+                                                    View actor = action.actingMinion();
                                                     if (blocker == null || actor == null) {
                                                         return false;
                                                     }
@@ -1383,7 +1386,7 @@ private static void burnMinionBloodOrLife(Game game, View minion, int amount) {
     }
 
 private static void failIfAllyOrYoungerBlocking(Game game, ActionView action) {
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         View blocker = action.blockingMinion().orElse(null);
         if (actor != null && blocker != null
                 && (isAlly().test(game, blocker) || LibraryCardSupport.isYoungerVampire(game, blocker, actor))) {
@@ -1413,15 +1416,19 @@ private static void failIfAllyOrYoungerBlocking(Game game, ActionView action) {
                         .usable(allOf(isReady(), isEquipAction, canGainStealth())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
-                                .onSuccess((game, action, effect) -> action.actingMinion()
-                                        .ifPresent(actor -> actor.set(Attributes.LOCKED, false))))
+                                .onSuccess((game, action, effect) -> {
+                                    View actor = action.actingMinion();
+                                    actor.set(Attributes.LOCKED, false);
+                                }))
                         .assignable(vampireWith("thn"))
                         .usable(allOf(isReady(), isEquipAction)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Hag's Wrinkles")
-                                .onSuccess((game, action, effect) -> action.actingMinion()
-                                        .ifPresent(actor -> actor.set(Attributes.LOCKED, false))))
+                                .onSuccess((game, action, effect) -> {
+                                    View actor = action.actingMinion();
+                                    actor.set(Attributes.LOCKED, false);
+                                }))
                         .assignable(vampireWithSuperior("thn"))
                         .usable(allOf(isReady(), isEquipAction)));
     }
@@ -1673,7 +1680,7 @@ private static ActionEffectDefinition.Builder highOrunEffect(
         String str1Id = id + ":str1";
         String str2Id = id + ":str2";
         BiPredicate<Game, View> actingIsAllyOrYounger = (game, s) -> game.view().currentAction()
-                .flatMap(ActionView::actingMinion)
+                .map(ActionView::actingMinion)
                 .map(actor -> isAlly().test(game, actor)
                         || (isVampire().test(game, actor)
                                 && actor.integerValue(Attributes.CAPACITY, 0).value()
@@ -1812,7 +1819,7 @@ private static boolean isMortal(View v) {
                                                 .isPresent()))
                         .evaluate((game, av) -> {
                             View subject = av.subject().orElse(null);
-                            ReferendumView ref = game.view().currentReferendum().orElse(null);
+                            ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             if (subject == null || ref == null) {
                                 return;
                             }
@@ -1907,14 +1914,14 @@ private static boolean isMortal(View v) {
                         .modifier(ActionEffectDefinition.modifier()
                                 .usableByNonActingMinion()
                                 .onAttach((game, action, eff) -> {
-                                    action.actingMinion().ifPresent(a -> LibraryCardSupport.applyUnpreventableDamage(game, a, 2));
+                                    LibraryCardSupport.applyUnpreventableDamage(game, action.actingMinion(), 2);
                                     action.blockingMinion().ifPresent(b -> LibraryCardSupport.applyUnpreventableDamage(game, b, 2));
                                     action.failFromEffect();
                                 }))
                         .assignable(vampireOfClan("Guruhi"))
                         .usable(allOf(isReady(), hasBlockingMinion(), (game, subject) -> {
                             ActionView action = game.view().currentAction().orElse(null);
-                            View actor = action != null ? action.actingMinion().orElse(null) : null;
+                            View actor = action != null ? action.actingMinion() : null;
                             return actor != null
                                     && !actor.id().equals(subject.id())
                                     && Objects.equals(actor.controllerId(), subject.controllerId())
@@ -2123,10 +2130,9 @@ private static boolean isMortal(View v) {
                         .modifier(ActionEffectDefinition.modifier()
                                 .onlyWhenBlocked()
                                 .onAttach((game, action, eff) -> {
-                                    action.actingMinion().ifPresent(a -> {
+                                    View a = action.actingMinion();
                                         a.set(Attributes.LOCKED, false);
                                         a.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, "*");
-                                    });
                                     action.blockingMinion().ifPresent(b -> b.set(Attributes.LOCKED, true));
                                     action.failFromEffect();
                                 }))
@@ -2206,8 +2212,10 @@ private static boolean isMortal(View v) {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 2, "+2 stealth from Mole's Tunneling")
-                                .onAttach((game, action, effect) -> action.actingMinion()
-                                        .ifPresent(actor -> StandardGameActions.payBlood(actor, 1))))
+                                .onAttach((game, action, effect) -> {
+                                    View actor = action.actingMinion();
+                                    StandardGameActions.payBlood(actor, 1);
+                                }))
                         .assignable(vampireWithSuperior("spi"))
                         .usable(allOf(isReady(), canPayBlood(2), canGainStealth())));
     }
@@ -2573,7 +2581,7 @@ private static boolean isMortal(View v) {
             if (action == null) {
                 return false;
             }
-            View actor = action.actingMinion().orElse(null);
+            View actor = action.actingMinion();
             if (actor == null || !vampireOfSect(Sect.CAMARILLA).test(game, actor)) {
                 return false;
             }
@@ -2649,9 +2657,8 @@ private static boolean isMortal(View v) {
                         .usable(allOf(isPlayer(), hasActiveReferendum(), inReferendumState(ReferendumState.POLLING)))
                         .usable(providerControlledBySubject())
                         .evaluate((game, av) -> {
-                            game.view().currentReferendum()
-                                    .ifPresent(ref -> av.subjectId()
-                                            .ifPresent(pid -> ref.addPlayerBonusVotes(pid, 2)));
+                            av.subjectId()
+                                            .ifPresent(pid -> game.view().mandatoryCurrentReferendum().addPlayerBonusVotes(pid, 2));
                             av.provider().ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
                         }));
     }
@@ -2774,7 +2781,7 @@ private static boolean isMortal(View v) {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, eff) -> {
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                     action.failFromEffect();
                                 }))
                         .assignable(vampireWith("pre"))
@@ -2913,7 +2920,7 @@ private static boolean isMortal(View v) {
                                         .orElse(false))
                                 .onAttach((game, action, eff) -> {
                                     game.view().markUsedThisTurn("rc:" + id);
-                                    action.actingMinion().ifPresent(a -> StandardGameActions.payBlood(a, 1));
+                                    StandardGameActions.payBlood(action.actingMinion(), 1);
                                     eff.optionalId(Attributes.TARGET_MINION)
                                             .flatMap(tid -> LibraryCardSupport.findView_ReactionWave18(game, tid))
                                             .ifPresent(m -> m.set(Attributes.LOCKED, true));
@@ -2965,15 +2972,17 @@ private static boolean isMortal(View v) {
                         .usable(allOf(isReady(), isActingMinion(), canGainStealth())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
-                                .onAttach((game, action, eff) -> action.actingMinion().ifPresent(actor ->
-                                        eff.optionalId(Attributes.SOURCE_CARD)
+                                .onAttach((game, action, eff) -> {
+                                    View actor = action.actingMinion();
+                                    eff.optionalId(Attributes.SOURCE_CARD)
                                                 .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
                                                 .ifPresent(card -> {
                                                     card.moveTo(Region.IN_PLAY);
                                                     card.set(Attributes.CONTROLLER, actor.controllerId());
                                                     card.set(Attributes.ATTACHED_TO, actor.id());
                                                     game.reconcile();
-                                                }))))
+                                                });
+                                }))
                         .assignable(vampireWithSuperior("obe"))
                         .usable(allOf(isReady(), isActingMinion(), hasActiveAction(),
                                 (game, subject) -> MasterLocationActions.countAttachedCards(subject, id) == 0)));

@@ -436,7 +436,7 @@ static void putReferendumCardInPlayOnPlayer(Game game, ReferendumView ref, Playe
 static View resolveSourceCard(Game game, ReferendumView ref) {
         return ref.action()
                 .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD))
-                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                .map(game::getView)
                 .orElse(null);
     }
 

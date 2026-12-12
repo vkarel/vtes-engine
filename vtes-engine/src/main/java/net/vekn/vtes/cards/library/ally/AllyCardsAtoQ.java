@@ -366,9 +366,7 @@ public final class AllyCardsAtoQ {
                                                                         .build())
                                                         .evaluate((game, actionView) -> {
                                                                 actionView.optionalId(Attributes.TARGET_MINION)
-                                                                                .flatMap(id -> game.views()
-                                                                                                .filter(v -> id.equals(v.id()))
-                                                                                                .findFirst())
+                                                                                .map(game::getView)
                                                                                 .ifPresent(other -> {
                                                                                         other.set(Attributes.LOCKED, true);
                                                                                         game.view().currentAction().ifPresent(
@@ -430,9 +428,7 @@ public final class AllyCardsAtoQ {
                                                                         .build())
                                                         .evaluate((game, actionView) -> {
                                                                 actionView.optionalId(Attributes.TARGET_MINION)
-                                                                                .flatMap(id -> game.views()
-                                                                                                .filter(v -> id.equals(v.id()))
-                                                                                                .findFirst())
+                                                                                .map(game::getView)
                                                                                 .ifPresent(hecata -> {
                                                                                         StandardGameActions.payBlood(hecata, 1);
                                                                                         game.view().currentAction().ifPresent(
@@ -1092,8 +1088,8 @@ public final class AllyCardsAtoQ {
                                                                         .baseStealth(1)
                                                                         .directed(true)
                                                                         .resolveAction((game, action) -> {
-                                                                                action.actingMinion().ifPresent(hr -> hr
-                                                                                                .moveTo(Region.REMOVED));
+                                                                                action.actingMinion()
+                                                                                                .moveTo(Region.REMOVED);
                                                                                 action.optionalId(Attributes.TARGET_CARD)
                                                                                                 .flatMap(id -> game.views()
                                                                                                                 .filter(v -> id.equals(
@@ -1651,7 +1647,8 @@ private static GameActionDefinitionBuilder addBloodToVampireAction(
                         .action(ActionDefinition.builder(id + ":find_weapon")
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(ally -> {
+                                .resolveAction((game, action) -> {
+                                    View ally = action.actingMinion();
                                     PlayerView ctrl = game.view().player(ally.controllerId());
                                     action.optionalId(Attributes.TARGET_CARD)
                                             .filter(game::hasView)
@@ -1662,7 +1659,7 @@ private static GameActionDefinitionBuilder addBloodToVampireAction(
                                             });
                                     ctrl.shuffle(ctrl.library());
                                     game.reconcile();
-                                })))
+                                }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)
                                 .regions(Region.LIBRARY)
@@ -1767,8 +1764,8 @@ private static GameActionDefinitionBuilder burnTorporVampireAction(String action
                         .resolveAction((game, action) -> action.targetMinion().ifPresent(target -> {
                             StandardGameActions.burnPermanentToAshHeap(game, target);
                             if (gainLife > 0) {
-                                action.actingMinion().ifPresent(ally ->
-                                        ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + gainLife));
+                                View ally = action.actingMinion();
+                                ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + gainLife);
                             }
                         })))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1964,12 +1961,13 @@ private static GameActionDefinitionBuilder burnTorporVampireAction(String action
                         .action(ActionDefinition.builder(id + ":heal")
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(ally -> {
+                                .resolveAction((game, action) -> {
+                                    View ally = action.actingMinion();
                                     int life = ally.optionalInteger(Attributes.LIFE, 0);
                                     if (life < 3) {
                                         ally.set(Attributes.LIFE, life + 1);
                                     }
-                                })))
+                                }))
                         .assignable(isAlly())
                         .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked(),
                                 (game, s) -> s.optionalInteger(Attributes.LIFE, 0) < 3))
@@ -1992,14 +1990,16 @@ private static GameActionDefinitionBuilder burnTorporVampireAction(String action
                         .action(ActionDefinition.builder(id + ":steal_blood")
                                 .baseStealth(1)
                                 .directed(true)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(ally ->
-                                        action.targetMinion().ifPresent(target -> {
+                                .resolveAction((game, action) -> {
+                                    View ally = action.actingMinion();
+                                    action.targetMinion().ifPresent(target -> {
                                             int cur = target.optionalInteger(Attributes.BLOOD, 0);
                                             if (cur > 0) {
                                                 target.set(Attributes.BLOOD, cur - 1);
                                                 ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + 1);
                                             }
-                                        }))))
+                                        });
+                                }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION)
                                 .regions(Region.READY, Region.TORPOR)

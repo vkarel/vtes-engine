@@ -29,6 +29,7 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
 import static net.vekn.vtes.cards.CardRequirements.allOf;
@@ -133,19 +134,19 @@ public final class ActionCardsUtoZ {
                                                                         .baseStealth(1)
                                                                         .directed(false)
                                                                         .resolveAction((game, action) -> action.sourceCard()
-                                                                                        .ifPresent(card -> action.actingPlayer()
-                                                                                                        .ifPresent(player -> {
-                                                                                                                card.set(Attributes.CONTROLLER,
-                                                                                                                                player.id());
-                                                                                                                card.set(Attributes.COUNTERS,
-                                                                                                                                3);
-                                                                                                                card.moveTo(Region.IN_PLAY);
-                                                                                                                player.attachView(
-                                                                                                                                card);
-                                                                                                                game.checkContest(
-                                                                                                                                card);
-                                                                                                                player.reconcile();
-                                                                                                        }))))
+                                                                                        .ifPresent(card -> {
+                                                                                                PlayerView player = action.actingPlayer();
+                                                                                                card.set(Attributes.CONTROLLER,
+                                                                                                                player.id());
+                                                                                                card.set(Attributes.COUNTERS,
+                                                                                                                3);
+                                                                                                card.moveTo(Region.IN_PLAY);
+                                                                                                player.attachView(
+                                                                                                                card);
+                                                                                                game.checkContest(
+                                                                                                                card);
+                                                                                                player.reconcile();
+                                                                                        })))
                                                         .assignable(allOf(vampireOfSect(Sect.SABBAT), isTitled()))
                                                         .usable(readyWithPool(1))
                                                         .usable(StandardGameActions.handProviderUsable()))
@@ -463,7 +464,7 @@ private static List<View> contractsOnControlledMinions(Game game, UUID controlle
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
-                                        .flatMap(tid -> game.views().filter(v -> tid.equals(v.id())).findFirst())
+                                        .map(game::getView)
                                         .ifPresent(crypt -> {
                                             int burn = crypt.optionalInteger(Attributes.BLOOD, 0) / 2;
                                             if (burn > 0) {
@@ -645,11 +646,10 @@ private static List<View> contractsOnControlledMinions(Game game, UUID controlle
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.actingMinion().ifPresent(actor -> {
+                                    View actor = action.actingMinion();
                                         if (ActionCardHelpers.capacityOf(actor) >= 5) {
                                             actor.set(Attributes.LOCKED, false);
                                         }
-                                    });
                                 }))
                         .assignable(vampireOfSect(Sect.LAIBON))
                         .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))));
@@ -700,7 +700,7 @@ private static GameActionDefinitionBuilder whispersAction(int stealth, BiPredica
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.UNLOCK_AT_END_OF_TURN, true));
+                                    action.actingMinion().set(Attributes.UNLOCK_AT_END_OF_TURN, true);
                                 }))
                         .assignable(vampireOfClan("Akunanse"))
                         .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))));

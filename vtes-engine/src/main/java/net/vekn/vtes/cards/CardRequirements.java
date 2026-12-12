@@ -2371,7 +2371,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> actingMinionMatches(BiPredicate<Game, View> requirement) {
         Objects.requireNonNull(requirement, "requirement is null");
         return (game, subject) -> game != null && game.view().currentAction()
-                .flatMap(ActionView::actingMinion)
+                .map(ActionView::actingMinion)
                 .map(acting -> requirement.test(game, acting))
                 .orElse(false);
     }
@@ -2385,7 +2385,7 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> actingMinionIsYoungerVampire() {
         return (game, subject) -> game != null && subject != null && game.view().currentAction()
-                .flatMap(ActionView::actingMinion)
+                .map(ActionView::actingMinion)
                 .filter(acting -> isVampire().test(game, acting))
                 .map(acting -> acting.integerValue(Attributes.CAPACITY, 0).value() < subject
                         .integerValue(Attributes.CAPACITY, 0).value())

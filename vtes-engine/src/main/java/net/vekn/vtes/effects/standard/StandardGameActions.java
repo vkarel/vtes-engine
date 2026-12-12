@@ -1243,7 +1243,9 @@ public final class StandardGameActions {
      * @return {@code true} if round-1 Blood Sorcery strikes are allowed for {@code subject}
      */
     public static boolean allowsFirstRoundBloodSorceryStrike(Game game, View subject) {
-        if (game == null || subject == null || subject.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(subject, "subject is null");
+        if (subject.isContested()) {
             return false;
         }
         if (subject.booleanValue(Attributes.ALLOWS_FIRST_ROUND_THA_STRIKE, false).value()) {
@@ -1483,9 +1485,8 @@ public final class StandardGameActions {
     }
 
     private static int extraPermanentContestPoolCost(Game game, View contestedView) {
-        if (game == null || contestedView == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(contestedView, "contestedView is null");
         String cardId = contestedView.optionalString(Attributes.CARD_ID).orElse(null);
         UUID payerId = contestedView.optionalId(Attributes.CONTROLLER).orElse(null);
         if (cardId == null || payerId == null) {
@@ -1546,17 +1547,14 @@ public final class StandardGameActions {
                     UUID ownerId = perm.ownerId();
                     UUID controllerId = perm.controllerId();
                     perm.attachedToId()
-                            .map(hostId -> game.views().filter(v -> hostId.equals(v.id())).findFirst().orElse(null))
+                            .map(game::getView)
                             .ifPresent(host -> host.detachView(perm));
                     for (View attached : new ArrayList<>(perm.attachedViews())) {
                         perm.detachView(attached);
                         attached.set(Attributes.CONTESTED_IN_PLAY, false);
                         attached.set(Attributes.LOCKED, false);
                         attached.moveTo(Region.ASH_HEAP);
-                        PlayerView attachedOwner = resolvePlayerView(game, attached.ownerId());
-                        if (attachedOwner != null) {
-                            attachedOwner.reconcile();
-                        }
+                        game.view().player(attached.ownerId()).reconcile();
                     }
                     perm.set(Attributes.CONTESTED_IN_PLAY, false);
                     perm.set(Attributes.PRE_CONTEST_REGION, (String) null);
@@ -1564,13 +1562,9 @@ public final class StandardGameActions {
                     perm.set(Attributes.LOCKED, false);
                     perm.set(Attributes.CONTESTED_TITLE, false);
                     perm.moveTo(Region.ASH_HEAP);
-                    PlayerView owner = resolvePlayerView(game, ownerId);
-                    if (owner != null) {
-                        owner.reconcile();
-                    }
-                    PlayerView controller = resolvePlayerView(game, controllerId);
-                    if (controller != null && !controller.id().equals(ownerId)) {
-                        controller.reconcile();
+                    game.view().player(ownerId).reconcile();
+                    if (!controllerId.equals(ownerId)) {
+                        game.view().player(controllerId).reconcile();
                     }
                 }))
                 .build();
@@ -1622,9 +1616,9 @@ public final class StandardGameActions {
     }
 
     private static int maxAvailableVotesForSubject(Game game, ReferendumView referendum, View subject) {
-        if (game == null || referendum == null || subject == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(subject, "subject is null");
         if (subject instanceof PlayerView player) {
             int playerVotes = referendum.availableVotesForPlayer(player);
             if (playerVotes > 0) {
@@ -1832,13 +1826,9 @@ public final class StandardGameActions {
      * @return {@code 1} when the controller controls a ready Anarch vampire, otherwise {@code 2}
      */
     public static int goAnarchBaseBloodCost(Game game, View actor) {
-        if (game == null || actor == null) {
-            return 2;
-        }
-        UUID ctrlId = actor.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (ctrlId == null) {
-            return 2;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actor, "actor is null");
+        UUID ctrlId = actor.controllerId();
         PlayerView controller = game.view().player(ctrlId);
         if (controller != null && CardRequirements.controlsReadyVampireOfSect(Sect.ANARCH).test(game, controller)) {
             return 1;
@@ -1847,13 +1837,9 @@ public final class StandardGameActions {
     }
 
     private static boolean hasFreeGoAnarch(Game game, View actor) {
-        if (game == null || actor == null) {
-            return false;
-        }
-        UUID ctrlId = actor.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (ctrlId == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actor, "actor is null");
+        UUID ctrlId = actor.controllerId();
         return game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                         && !v.isContested()
@@ -2836,7 +2822,8 @@ public final class StandardGameActions {
      * @param amount     the positive amount of blood to pay
      */
     public static void paySubjectBlood(GameActionView actionView, int amount) {
-        if (actionView == null || amount <= 0) {
+        Objects.requireNonNull(actionView, "actionView is null");
+        if (amount <= 0) {
             return;
         }
         actionView.subject().ifPresent(subject -> payBlood(subject, amount));
@@ -2873,15 +2860,14 @@ public final class StandardGameActions {
         if (!action.optionalBoolean(Attributes.PREY_POOL_BURNED_IN_ACTION, false)) {
             return;
         }
-        View actor = action.actingMinion()
-                .filter(m -> m.isInPlay() && !m.isContested())
-                .filter(m -> "201776".equals(m.optionalString(Attributes.CARD_ID).orElse(null)))
-                .orElse(null);
-        if (actor == null) {
+        View actor = action.actingMinion();
+        if (!actor.isInPlay()
+                || actor.isContested()
+                || !"201776".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
             return;
         }
-        PlayerView actingPlayer = action.actingPlayer().orElse(null);
-        if (actingPlayer == null || actingPlayer.isOusted()) {
+        PlayerView actingPlayer = action.actingPlayer();
+        if (actingPlayer.isOusted()) {
             return;
         }
         int currentRound = game.view().optionalInteger(Attributes.ROUND, 0);
@@ -2914,10 +2900,11 @@ public final class StandardGameActions {
      * @param amount the positive amount of blood to pay
      */
     public static void payActingMinionBlood(ActionView action, int amount) {
-        if (action == null || amount <= 0) {
+        Objects.requireNonNull(action, "action is null");
+        if (amount <= 0) {
             return;
         }
-        action.actingMinion().ifPresent(minion -> payBlood(minion, amount));
+        payBlood(action.actingMinion(), amount);
     }
 
     /**
@@ -3415,10 +3402,6 @@ public final class StandardGameActions {
         return StandardCardFollowUpActions.allyUnlockPhaseHealTrigger(amount);
     }
 
-    static PlayerView resolvePlayerView(Game game, UUID playerId) {
-        return StandardCardFollowUpActions.resolvePlayerView(game, playerId);
-    }
-
     /** Delegates to {@link StandardCardFollowUpActions#gainActingPlayerPool}. */
     public static void gainActingPlayerPool(ActionView action, int amount) {
         StandardCardFollowUpActions.gainActingPlayerPool(action, amount);
@@ -3813,9 +3796,7 @@ public final class StandardGameActions {
      * @return active player count ({@code 0} if {@code game} is null)
      */
     public static int activePlayerCount(Game game) {
-        if (game == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
         return (int) game.views()
                 .filter(PlayerView.class::isInstance)
                 .map(PlayerView.class::cast)

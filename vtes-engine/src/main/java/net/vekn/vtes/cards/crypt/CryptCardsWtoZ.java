@@ -664,7 +664,7 @@ public final class CryptCardsWtoZ {
                                         .resolvePassed((game, referendum) -> {
                                             View targetPrince = referendum.targetMinion().orElse(null);
                                             View zane = game.view().currentAction()
-                                                    .flatMap(ActionView::actingMinion)
+                                                    .map(ActionView::actingMinion)
                                                     .orElse(null);
                                             if (targetPrince == null || zane == null) {
                                                 return;
@@ -1048,14 +1048,14 @@ private static ActionModifier weirichControlledPrimogenStealthAura() {
                             && action.intercept() >= action.stealth()
                             && !action.id().toString().equals(provider.optionalString(WILLIAM_USED_ACTION).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(william -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(william -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (william.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(william, 1);
                                 william.set(WILLIAM_USED_ACTION, action.id().toString());
                                 action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -1225,7 +1225,8 @@ private static ActionModifier weirichControlledPrimogenStealthAura() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(xipe -> {
+                        .resolveAction((game, action) -> {
+                            View xipe = action.actingMinion();
                             StandardGameActions.payBlood(xipe, 1);
                             action.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
@@ -1244,7 +1245,7 @@ private static ActionModifier weirichControlledPrimogenStealthAura() {
                                         }
                                         game.reconcile();
                                     });
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose an in-play ally or retainer controlled by another Methuselah to steal")
                         .entityTypes(EntityType.CARD, EntityType.MINION)
@@ -1491,8 +1492,10 @@ private static TriggerDefinitionBuilder yusufBanuEquipUnlockTrigger() {
                                         .filter(c -> !(c.id() + ":" + c.round()).equals(
                                                 subject.optionalString("usedRound:" + actionId).orElse(null)))
                                         .isPresent()))
-                .evaluate((game, av) -> av.subject().ifPresent(vamp -> game.view().currentCombat()
-                        .ifPresent(c -> vamp.set("usedRound:" + actionId, c.id() + ":" + c.round()))));
+                .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
+    CombatView c = game.view().mandatoryCurrentCombat();
+    vamp.set("usedRound:" + actionId, c.id() + ":" + c.round());
+}));
     }
 
 /**
@@ -1538,14 +1541,14 @@ private static TriggerDefinitionBuilder yusufBanuEquipUnlockTrigger() {
                             && action.blockingMinionId().isPresent()
                             && action.intercept() >= action.stealth();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(zayyat -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(zayyat -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (zayyat.optionalInteger(Attributes.BLOOD, 0) >= 2) {
                                 StandardGameActions.payBlood(zayyat, 2);
                                 zayyat.markUsedThisTurn(actionId);
                                 action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 2);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -1562,8 +1565,9 @@ private static TriggerDefinitionBuilder yusufBanuEquipUnlockTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(zayyat ->
-                                action.targetMinion().ifPresent(target -> {
+                        .resolveAction((game, action) -> {
+                            View zayyat = action.actingMinion();
+                            action.targetMinion().ifPresent(target -> {
                                     int requested = action.optionalString(Attributes.AMOUNT)
                                             .map(Integer::parseInt)
                                             .orElse(1);
@@ -1573,7 +1577,8 @@ private static TriggerDefinitionBuilder yusufBanuEquipUnlockTrigger() {
                                         StandardGameActions.payBlood(zayyat, moved);
                                         target.set(Attributes.BLOOD, target.optionalInteger(Attributes.BLOOD, 0) + moved);
                                     }
-                                }))))
+                                });
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.UNCONTROLLED)

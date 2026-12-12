@@ -20,14 +20,12 @@ public final class MarkerLifetimes {
     /**
      * Clears all temporary markers matching {@code lifetime} across every entity view in {@code game}.
      *
-     * @param game     current game instance, ignored if null
+     * @param game     current game instance, must not be null
      * @param lifetime lifetime boundary to expire, must not be null
      */
     public static void expireAll(Game game, MarkerLifetime lifetime) {
+        Objects.requireNonNull(game, "Game is null");
         Objects.requireNonNull(lifetime, "MarkerLifetime is null");
-        if (game == null) {
-            return;
-        }
         String prefix = lifetime.prefix();
         game.views().toList().forEach(view -> clearPrefixedAttributes(view, prefix));
     }
@@ -36,15 +34,14 @@ public final class MarkerLifetimes {
      * Clears all temporary markers matching {@code lifetime} on {@code playerId}'s player view and
      * every entity view controlled by {@code playerId}.
      *
-     * @param game     current game instance, ignored if null
+     * @param game     current game instance, must not be null
      * @param lifetime lifetime boundary to expire, must not be null
-     * @param playerId target Methuselah UUID, ignored if null
+     * @param playerId target Methuselah UUID, must not be null
      */
     public static void expireForPlayer(Game game, MarkerLifetime lifetime, UUID playerId) {
+        Objects.requireNonNull(game, "Game is null");
         Objects.requireNonNull(lifetime, "MarkerLifetime is null");
-        if (game == null || playerId == null) {
-            return;
-        }
+        Objects.requireNonNull(playerId, "PlayerId is null");
         String prefix = lifetime.prefix();
         game.views()
                 .filter(v -> playerId.equals(v.id())
@@ -57,15 +54,14 @@ public final class MarkerLifetimes {
      * Clears all temporary markers matching {@code lifetime} on every entity view owned by
      * {@code ownerId}.
      *
-     * @param game     current game instance, ignored if null
+     * @param game     current game instance, must not be null
      * @param lifetime lifetime boundary to expire, must not be null
-     * @param ownerId  target owning Methuselah UUID, ignored if null
+     * @param ownerId  target owning Methuselah UUID, must not be null
      */
     public static void expireForOwner(Game game, MarkerLifetime lifetime, UUID ownerId) {
+        Objects.requireNonNull(game, "Game is null");
         Objects.requireNonNull(lifetime, "MarkerLifetime is null");
-        if (game == null || ownerId == null) {
-            return;
-        }
+        Objects.requireNonNull(ownerId, "OwnerId is null");
         String prefix = lifetime.prefix();
         game.views()
                 .filter(v -> ownerId.equals(v.optionalId(Attributes.OWNER).orElse(null)))

@@ -250,9 +250,7 @@ public final class MasterCardsPtoR {
                                                         .evaluate((game, actionView) -> actionView.provider()
                                                                         .ifPresent(card -> actionView
                                                                                         .optionalId(Attributes.TARGET_MINION)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
+                                                                                        .map(game::getView)
                                                                                         .ifPresent(host -> {
                                                                                                 card.moveTo(Region.IN_PLAY);
                                                                                                 host.attachView(card);
@@ -711,15 +709,12 @@ public final class MasterCardsPtoR {
                                                                         .directed(true)
                                                                         .resolveAction((game, action) -> action
                                                                                         .optionalId(Attributes.SOURCE_CARD)
-                                                                                        .flatMap(id -> game.views().filter(
-                                                                                                        v -> id.equals(v.id()))
-                                                                                                        .findFirst())
-                                                                                        .ifPresent(loc -> action.actingPlayer()
-                                                                                                        .ifPresent(player -> StandardGameActions
-                                                                                                                        .transferPermanentControl(
-                                                                                                                                        game,
-                                                                                                                                        loc,
-                                                                                                                                        player)))))
+                                                                                        .map(game::getView)
+                                                                                        .ifPresent(loc -> StandardGameActions
+                                                                                                        .transferPermanentControl(
+                                                                                                                        game,
+                                                                                                                        loc,
+                                                                                                                        action.actingPlayer()))))
                                                         .assignable(isMinion())
                                                         .usable(isReadyAndUnlocked())
                                                         .usable((game, provider, subject) -> provider != null
@@ -1260,12 +1255,10 @@ public final class MasterCardsPtoR {
                                                                                 View target = game.getView(targetId);
                                                                                 StandardGameActions.putPlayedMasterInPlay(game,
                                                                                                 av, target);
-                                                                                game.view().currentCombat()
-                                                                                                .ifPresent(combat -> {
+                                                                                CombatView combat = game.view().mandatoryCurrentCombat();
                                                                                                         combat.set(Attributes.ROTSCHRECK_PENDING_TARGET,
                                                                                                                         targetId);
                                                                                                         combat.enterEndOfCombat();
-                                                                                                });
                                                                                 game.reconcile();
                                                                         }))));
     }
@@ -1386,7 +1379,7 @@ private static List<View> otherUnlockedUniqueLocations(Game game, UUID controlle
                                 .ifPresent(caitiff -> {
                                     caitiff.set(Attributes.LOCKED, true);
                                     String mode = av.mandatoryString(Attributes.OPTION).toUpperCase();
-                                    game.view().currentAction().ifPresent(action -> {
+                                    ActionView action = game.view().mandatoryCurrentAction();
                                         if ("INTERCEPT".equals(mode)) {
                                             action.set(Attributes.INTERCEPT,
                                                     action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
@@ -1394,7 +1387,6 @@ private static List<View> otherUnlockedUniqueLocations(Game game, UUID controlle
                                             action.set(Attributes.STEALTH,
                                                     action.optionalInteger(Attributes.STEALTH, 0) + 1);
                                         }
-                                    });
                                 })));
     }
 
@@ -1430,7 +1422,7 @@ private static List<View> otherUnlockedUniqueLocations(Game game, UUID controlle
                             return false;
                         }
                         Game game = provider.game();
-                        View actor = action.actingMinion().orElse(null);
+                        View actor = action.actingMinion();
                         return game != null && actor != null
                                 && vampireOfClan(MasterCardHelpers.CLAN_TOREADOR_ANTITRIBU).test(game, actor);
                     }
@@ -1505,15 +1497,15 @@ private static List<View> otherUnlockedUniqueLocations(Game game, UUID controlle
                                     || action.intercept() < action.stealth()) {
                                 return false;
                             }
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             return actor != null
                                     && subject.id().equals(actor.controllerId())
                                     && vampireOfClan(MasterCardHelpers.CLAN_DAUGHTER).test(game, actor);
                         })
                         .evaluate((game, av) -> av.provider().ifPresent(loc -> {
                             loc.set(Attributes.LOCKED, true);
-                            game.view().currentAction().ifPresent(action ->
-                                    action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1));
+                            ActionView action = game.view().mandatoryCurrentAction();
+                            action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                         })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":stealth_any")
                         .name("Paris Opera House: Lock Location & Daughter for +1 Stealth (Any Minion)")
@@ -1544,8 +1536,8 @@ private static List<View> otherUnlockedUniqueLocations(Game game, UUID controlle
                                 .ifPresent(daughter -> {
                                     loc.set(Attributes.LOCKED, true);
                                     daughter.set(Attributes.LOCKED, true);
-                                    game.view().currentAction().ifPresent(action ->
-                                            action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1));
+                                    ActionView action = game.view().mandatoryCurrentAction();
+                                    action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                                 }))));
     }
 
@@ -1590,9 +1582,10 @@ private static List<View> otherUnlockedUniqueLocations(Game game, UUID controlle
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    action.actingMinion()
-                                            .filter(m -> isVampire().test(game, m))
-                                            .ifPresent(vamp -> applyUnpreventableDamage(game, vamp, 1));
+                                    View vamp = action.actingMinion();
+                                    if (isVampire().test(game, vamp)) {
+                                        applyUnpreventableDamage(game, vamp, 1);
+                                    }
                                     action.optionalId(Attributes.SOURCE_CARD)
                                             .or(() -> action.optionalId(Attributes.PROVIDER))
                                             .flatMap(cid -> MasterCardHelpers.findView(game, cid))
@@ -1622,7 +1615,7 @@ private static List<View> otherUnlockedUniqueLocations(Game game, UUID controlle
                                     eff.optionalId(Attributes.SOURCE_CARD)
                                             .flatMap(cid -> MasterCardHelpers.findView_Wave21(game, cid))
                                             .ifPresent(loc -> loc.set(Attributes.LOCKED, true));
-                                    action.actingMinion().ifPresent(a -> StandardGameActions.payBlood(a, 1));
+                                    StandardGameActions.payBlood(action.actingMinion(), 1);
                                 }))
                         .assignable(vampireOfSect(Sect.SABBAT))
                         .usable(allOf(isReady(), canPayBlood(1), isBleedAction()))
@@ -1809,9 +1802,7 @@ private static List<View> otherUnlockedUniqueLocations(Game game, UUID controlle
                         "Burn Powerbase: Barranquilla",
                         isVampire(),
                         0,
-                        (game, action) -> action.actingMinion()
-                                .filter(m -> isTitled().test(game, m))
-                                .isPresent() ? 1 : 0));
+                        (game, action) -> isTitled().test(game, action.actingMinion()) ? 1 : 0));
     }
 
 /**

@@ -1149,7 +1149,8 @@ public final class ActionCardsStoT {
                                                                                 game.getView(p.targetMinionId())
                                                                                         .controllerId())))
                                                         .orElse(false)))
-                                .evaluate((game, actionView) -> game.view().currentCombat().ifPresent(combat -> {
+                                .evaluate((game, actionView) -> {
+    net.vekn.vtes.views.CombatView combat = game.view().mandatoryCurrentCombat();
                                     actionView.subject().ifPresent(subject -> combat.pendingDamagePackets().stream()
                                             .filter(p -> p.remaining() > 0
                                                     && p.sourceKind() == DamageSourceKind.MINION
@@ -1170,7 +1171,7 @@ public final class ActionCardsStoT {
                                                 combat.attachView(effect);
                                                 combat.reconcile();
                                             }));
-                                }))));
+                                })));
 
         add(cards, CardBuilder.create("102007")
                                         .name("Trainer")
@@ -1411,7 +1412,7 @@ private static List<UUID> preyUncontrolledWithBloodIds(Game game, UUID controlle
     }
 
 private static void resolveSoulFeasting(Game game, ActionView action, int supBonus) {
-        action.actingMinion().ifPresent(actor -> {
+        View actor = action.actingMinion();
             int bonus = 1 + supBonus;
             Optional<View> wraith = action.optionalId(Attributes.TARGET_CARD).flatMap(cid -> ActionCardHelpers.findView_Wave20(game, cid));
             if (wraith.isPresent()) {
@@ -1419,7 +1420,6 @@ private static void resolveSoulFeasting(Game game, ActionView action, int supBon
                 bonus += 3;
             }
             ActionCardHelpers.addBloodUpToCapacity(actor, bonus);
-        });
     }
 
 /**
@@ -1497,9 +1497,10 @@ private static void resolveSoulFeasting(Game game, ActionView action, int supBon
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    action.actingMinion()
-                                            .filter(a -> ActionCardHelpers.capacityOf_Wave20(a) >= 6)
-                                            .ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    View actor = action.actingMinion();
+                                    if (ActionCardHelpers.capacityOf_Wave20(actor) >= 6) {
+                                        actor.set(Attributes.LOCKED, false);
+                                    }
                                     ActionCardHelpers.putActionCardInPlayOnController(game, action, null);
                                 }))
                         .assignable(vampireOfClan("Nosferatu"))
@@ -1536,7 +1537,8 @@ private static void resolveSoulFeasting(Game game, ActionView action, int supBon
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingPlayer().ifPresent(ctrl -> {
+                                .resolveAction((game, action) -> {
+                                    PlayerView ctrl = action.actingPlayer();
                                     for (UUID cid : ActionCardHelpers.parseUuidCsv(action.optionalString(Attributes.TARGET_CARD_2).orElse(""))) {
                                         ActionCardHelpers.findView(game, cid)
                                                 .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
@@ -1545,7 +1547,7 @@ private static void resolveSoulFeasting(Game game, ActionView action, int supBon
                                     }
                                     ctrl.reconcile();
                                     ctrl.shuffle(ctrl.library());
-                                })))
+                                }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD_2)
                                 .entityTypes(EntityType.CARD)
                                 .selections(1, 2)
@@ -1634,8 +1636,10 @@ private static void resolveSoulFeasting(Game game, ActionView action, int supBon
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .ifPresent(actor -> StandardGameActions.gainBloodCapped(actor, 2))))
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
+                                    StandardGameActions.gainBloodCapped(actor, 2);
+                                }))
                         .assignable(vampireWith("for"))
                         .usable(isReadyAndUnlocked()))
                 .gameAction(ActionCardHelpers.rescueTorporAction(0, 0, vampireWith("val"), torporVamp))
@@ -1773,7 +1777,7 @@ private static GameActionDefinitionBuilder shadowTwinAction(
                                             action.sourceCard().ifPresent(card -> {
                                                 card.moveTo(Region.IN_PLAY);
                                                 target.attachView(card);
-                                                action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                                action.actingPlayer().reconcile();
                                             });
                                         }
                                     }
@@ -1843,10 +1847,9 @@ private static GameActionDefinitionBuilder shadowTwinAction(
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.actingMinion().ifPresent(actor -> {
+                                    View actor = action.actingMinion();
                                         StandardGameActions.gainBloodCapped(actor, 4);
                                         actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
-                                    });
                                 }))
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked()))
@@ -2037,13 +2040,12 @@ private static GameActionDefinitionBuilder sleightOfHandAction(boolean superior)
                                     }
                                     if (stolen != null) {
                                         CardView toEquip = stolen;
-                                        action.actingMinion().ifPresent(actor -> {
+                                        View actor = action.actingMinion();
                                             toEquip.set(Attributes.CONTROLLER, actor.controllerId());
                                             toEquip.moveTo(Region.IN_PLAY);
                                             actor.attachView(toEquip);
                                             game.checkContest(toEquip);
-                                        });
-                                        action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                        action.actingPlayer().reconcile();
                                     }
                                     target.reconcile();
                                 })))
@@ -2118,10 +2120,9 @@ private static GameActionDefinitionBuilder soulScanAction(boolean superior) {
                                 .flatMap(cid -> ActionCardHelpers.findView(game, cid))
                                 .ifPresent(card -> {
                                     card.moveTo(Region.UNCONTROLLED);
-                                    action.actingPlayer().ifPresent(p -> {
-                                        p.reconcile();
-                                        p.shuffle(p.crypt());
-                                    });
+                                    PlayerView p = action.actingPlayer();
+                                    p.reconcile();
+                                    p.shuffle(p.crypt());
                                 })))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
@@ -2174,7 +2175,7 @@ private static GameActionDefinitionBuilder soulScanAction(boolean superior) {
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
                                     action.targetMinion().ifPresent(m -> burnMinionInsteadOfSteal(game, m));
-                                    action.actingMinion().ifPresent(a -> LibraryCardSupport.applyUnpreventableDamage(game, a, 1));
+                                    LibraryCardSupport.applyUnpreventableDamage(game, action.actingMinion(), 1);
                                     action.failFromEffect();
                                 }))
                         .assignable(vampireWithAllSuperior("aus", "dom"))
@@ -2196,12 +2197,12 @@ private static GameActionDefinitionBuilder soulScanAction(boolean superior) {
                                         .orElse(false))
                         .evaluate((game, av) -> {
                             View provider = av.provider().orElse(null);
-                            ActionView action = game.view().currentAction().orElse(null);
+                            ActionView action = game.view().mandatoryCurrentAction();
                             if (provider != null && action != null) {
                                 provider.optionalId(Attributes.ATTACHED_TO)
                                         .flatMap(mid -> LibraryCardSupport.findView_ReactionWave18(game, mid))
                                         .ifPresent(m -> burnMinionInsteadOfSteal(game, m));
-                                action.actingMinion().ifPresent(a -> LibraryCardSupport.applyUnpreventableDamage(game, a, 1));
+                                LibraryCardSupport.applyUnpreventableDamage(game, action.actingMinion(), 1);
                                 StandardGameActions.burnPermanentToAshHeap(game, provider);
                                 action.failFromEffect();
                             }
@@ -2287,12 +2288,13 @@ private static GameActionDefinitionBuilder speedOfThoughtAction(String effDefId,
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .resolveAction((game, action) -> action.sourceCard().ifPresent(card ->
-                                        action.actingMinion().ifPresent(actor -> {
+                                        {
+                                            View actor = action.actingMinion();
                                             card.moveTo(Region.IN_PLAY);
                                             actor.attachView(card);
                                             game.checkContest(card);
                                             game.reconcile();
-                                        }))))
+                                        })))
                         .assignable(allOf(vampireWithSuperior("pro"), vampireWithSuperior("spi")))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))));
     }
@@ -2446,8 +2448,10 @@ private static GameActionDefinitionBuilder speedOfThoughtAction(String effDefId,
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .ifPresent(a -> StandardGameActions.gainBloodCapped(a, 2))))
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
+                                    StandardGameActions.gainBloodCapped(a, 2);
+                                }))
                         .assignable(vampireWith("nec"))
                         .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2456,16 +2460,15 @@ private static GameActionDefinitionBuilder speedOfThoughtAction(String effDefId,
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     action.sourceCard().ifPresent(c -> c.moveTo(Region.REMOVED));
-                                    action.actingPlayer().ifPresent(ctrl -> {
-                                        for (UUID cid : ActionCardHelpers.parseUuidCsv(action.optionalString(Attributes.TARGET_CARD_2).orElse(""))) {
-                                            ActionCardHelpers.findView(game, cid)
-                                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
-                                                            && ctrl.id().equals(c.controllerId()))
-                                                    .ifPresent(c -> c.moveTo(Region.LIBRARY));
-                                        }
-                                        ctrl.reconcile();
-                                        ctrl.shuffle(ctrl.library());
-                                    });
+                                    PlayerView ctrl = action.actingPlayer();
+                                    for (UUID cid : ActionCardHelpers.parseUuidCsv(action.optionalString(Attributes.TARGET_CARD_2).orElse(""))) {
+                                        ActionCardHelpers.findView(game, cid)
+                                                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                                        && ctrl.id().equals(c.controllerId()))
+                                                .ifPresent(c -> c.moveTo(Region.LIBRARY));
+                                    }
+                                    ctrl.reconcile();
+                                    ctrl.shuffle(ctrl.library());
                                 }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD_2)
                                 .entityTypes(EntityType.CARD)
@@ -2495,14 +2498,16 @@ private static GameActionDefinitionBuilder summonTheAbyssAction(int stealth, BiP
                 .action(ActionDefinition.builder()
                         .baseStealth(stealth)
                         .directed(true)
-                        .resolveAction((game, action) -> action.actingPlayer()
-                                .map(PlayerView::prey)
-                                .filter(prey -> !prey.isOusted())
-                                .ifPresent(prey -> game.views()
+                        .resolveAction((game, action) -> {
+                            PlayerView prey = action.actingPlayer().prey();
+                            if (prey != null && !prey.isOusted()) {
+                                game.views()
                                         .filter(v -> isVampire().test(game, v) && isReady().test(game, v)
                                                 && prey.id().equals(v.controllerId()))
                                         .toList()
-                                        .forEach(v -> ActionCardHelpers.burnUpToBlood(v, 1)))))
+                                        .forEach(v -> ActionCardHelpers.burnUpToBlood(v, 1));
+                            }
+                        }))
                 .assignable(assignable)
                 .usable(readyWithBlood(2));
     }
@@ -2525,10 +2530,9 @@ private static GameActionDefinitionBuilder summonTheAbyssAction(int stealth, BiP
                                         .ifPresent(card -> {
                                             card.moveTo(Region.UNCONTROLLED);
                                             card.set(Attributes.BLOOD, card.optionalInteger(Attributes.BLOOD, 0) + 1);
-                                            action.actingPlayer().ifPresent(p -> {
-                                                p.reconcile();
-                                                p.shuffle(p.crypt());
-                                            });
+                                            PlayerView p = action.actingPlayer();
+                                            p.reconcile();
+                                            p.shuffle(p.crypt());
                                         })))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)

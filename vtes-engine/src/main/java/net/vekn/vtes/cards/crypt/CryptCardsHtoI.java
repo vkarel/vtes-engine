@@ -438,7 +438,7 @@ public final class CryptCardsHtoI {
                                             StandardGameActions.payActingMinionBlood(action, 1);
                                             UUID actingPlayerId = action.actingPlayerId();
                                             action.optionalId(Attributes.TARGET_CARD)
-                                                    .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                    .map(game::getView)
                                                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
                                                     .filter(v -> actingPlayerId.equals(v.ownerId()))
                                                     .ifPresent(ally -> {
@@ -751,22 +751,24 @@ public final class CryptCardsHtoI {
                                                 .filter(a -> a.intercept() >= a.stealth())
                                                 .isPresent())
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(hope ->
-                                        game.view().currentAction().ifPresent(action -> {
+                                        {
+                                            ActionView action = game.view().mandatoryCurrentAction();
                                             StandardGameActions.payBlood(hope, 1);
                                             action.set(Attributes.STEALTH,
                                                     action.optionalInteger(Attributes.STEALTH, 0) + 1);
-                                        }))))
+                                        })))
                         .providedGameAction(GameActionDefinitionBuilder.create("201800:bleed")
                                 .name("Hope: Burn 1 Blood for +1 Bleed")
                                 .use()
                                 .assignable(isPlayer())
                                 .usable((game, provider, subject) -> isHopeBleedUsable(provider, subject, game))
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(hope ->
-                                        game.view().currentAction().ifPresent(action -> {
+                                        {
+                                            ActionView action = game.view().mandatoryCurrentAction();
                                             StandardGameActions.payBlood(hope, 1);
                                             action.set(Attributes.BLEED_AMOUNT,
                                                     action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
-                                        })))));
+                                        }))));
 
         add(cards, CardBuilder.create("201549")
                         .name("Horace Radcliffe (G6)")
@@ -854,8 +856,8 @@ public final class CryptCardsHtoI {
                                         .directed(true)
                                         .enterCombat()
                                         .resolveAction((game, action) -> {
-                                            PlayerView actorPlayer = action.actingPlayer().orElse(null);
-                                            if (actorPlayer == null || !controlsEdge().test(game, actorPlayer)) {
+                                            PlayerView actorPlayer = action.actingPlayer();
+                                            if (!controlsEdge().test(game, actorPlayer)) {
                                                 game.view().appendCurrentActionLogDetail(
                                                         "Hrothulf's action fizzles (controller no longer has the Edge)");
                                                 return;
@@ -1450,11 +1452,11 @@ public final class CryptCardsHtoI {
                             && action.blockingMinionId().isPresent()
                             && action.intercept() >= action.stealth();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(angra -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(angra -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             game.view().set(Attributes.EDGE_HOLDER, (UUID) null);
                             action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
-                        })));
+                        }));
     }
 
 private static ActionModifier blockAttemptBloodCostFromSect(Sect sect, int cost) {
@@ -1807,7 +1809,7 @@ private static TriggerDefinitionBuilder hagarStoneStateCheckReleaseTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View hannibal = action.actingMinion().orElse(null);
+                            View hannibal = action.actingMinion();
                             View target = action.targetMinion().orElse(null);
                             if (hannibal == null || target == null || !target.isInPlay()) {
                                 return;
@@ -2224,10 +2226,9 @@ private static TriggerDefinitionBuilder henryTaylorCombatCardTrigger() {
                                 game.view().player(h.controllerId()).reconcile();
                             });
                     StandardGameActions.payBlood(h, 1);
-                    game.view().currentAction().ifPresent(action -> {
+                    ActionView action = game.view().mandatoryCurrentAction();
                         action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                         h.set("usedAction:" + actionId, action.id().toString());
-                    });
                 }));
     }
 
@@ -2579,7 +2580,7 @@ private static TriggerDefinitionBuilder idaliaEquipUnlockTrigger() {
                         .directed(true)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View imogen = action.actingMinion().orElse(null);
+                            View imogen = action.actingMinion();
                             UUID targetPlayerId = action.targetPlayerId().orElse(null);
                             UUID ashCardId = action.optionalId(IMOGEN_ASH_CARD).orElse(null);
                             if (imogen == null || targetPlayerId == null || ashCardId == null

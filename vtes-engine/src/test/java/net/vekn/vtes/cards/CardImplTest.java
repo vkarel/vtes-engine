@@ -274,10 +274,11 @@ class CardImplTest {
         Card crossBlocker = CardBuilder.create("900202")
                 .name("Cross Blocker")
                 .type("Vampire")
-                .allowsCrossTableBlock((game, action, candidate) -> action.actingMinion()
-                        .map(actor -> actor.optionalCard().map(Card::isVampire).orElse(false)
-                                && !actor.controllerId().equals(candidate.controllerId()))
-                        .orElse(false))
+                .allowsCrossTableBlock((game, action, candidate) -> {
+                    View actor = action.actingMinion();
+                    return actor.optionalCard().map(Card::isVampire).orElse(false)
+                            && !actor.controllerId().equals(candidate.controllerId());
+                })
                 .build();
         Card allyCard = CardBuilder.create("900203")
                 .name("Test Ally")

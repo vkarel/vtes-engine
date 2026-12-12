@@ -301,10 +301,11 @@ public final class EquipmentCardsStoZ {
                                             .map(String::trim)
                                             .anyMatch(provider.id().toString()::equals);
                                 })
-                                .evaluate((game, av) -> game.view().currentCombat().ifPresent(combat -> {
+                                .evaluate((game, av) -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                                     UUID minionId = av.subjectId().orElseThrow();
                                     combat.setRangeBeforeDetermine(minionId, CombatRange.LONG, av.providerId().orElse(null));
-                                }))));
+                                })));
 
         add(cards, CardBuilder.create("101832")
                         .name("Soul Gem of Etrius")
@@ -375,7 +376,7 @@ public final class EquipmentCardsStoZ {
                                                 .filter(net.vekn.vtes.views.View::isInPlay)
                                                 .ifPresent(cruiser -> {
                                                     net.vekn.vtes.views.View host = cruiser.attachedToId()
-                                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                                            .map(game::getView)
                                                             .orElse(null);
                                                     StandardGameActions.burnPermanentToAshHeap(game, cruiser);
                                                     if (host != null && host.isInPlay()
@@ -574,12 +575,13 @@ public final class EquipmentCardsStoZ {
                                             && !provider.isUsedInCombat("dodge");
                                 })
                                 .evaluate((game, av) -> av.provider().ifPresent(provider ->
-                                        game.view().currentCombat().ifPresent(combat -> {
+                                        {
+                                            CombatView combat = game.view().mandatoryCurrentCombat();
                                             provider.markUsedInCombat("dodge");
                                             combat.chooseStrike(
                                                     av.controllerId(), StrikeKind.DODGE, null, provider.id(), null, false,
                                                     false);
-                                        })))));
+                                        }))));
 
         add(cards, CardBuilder.create("102078")
                         .name("Unlicensed Taxicab")
@@ -699,11 +701,14 @@ public final class EquipmentCardsStoZ {
                         .name("Shaal Fragment: Steal Equipment")
                         .action(ActionDefinition.builder()
                                 .directed(true)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> game.views()
+                                .resolveAction((game, action) -> {
+                                    View actor = action.actingMinion();
+                                    game.views()
                                         .filter(v -> v.isInPlay() && !v.isContested()
                                                 && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                                         .findFirst()
-                                        .ifPresent(eq -> LibraryCardSupport.transferEquipmentOrRetainer(game, eq, actor)))))
+                                        .ifPresent(eq -> LibraryCardSupport.transferEquipmentOrRetainer(game, eq, actor));
+                                }))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> game != null
                                 && provider != null && provider.isInPlay() && !provider.isContested()

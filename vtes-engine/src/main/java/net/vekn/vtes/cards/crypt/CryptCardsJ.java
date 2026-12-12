@@ -1913,14 +1913,14 @@ private static TriggerDefinitionBuilder jasonBlockerBurnTrigger() {
                             && action.state() != ActionState.RESOLVED
                             && !action.id().toString().equals(provider.optionalString(JASON_BLEED_ACTION_ID).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(jason -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(jason -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (jason.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(jason, 1);
                                 jason.set(JASON_BLEED_ACTION_ID, action.id().toString());
                                 action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder jasonRecordBlockerTrigger() {
@@ -1996,10 +1996,10 @@ private static TriggerDefinitionBuilder jasonRecordBlockerTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            View actor = action.actingMinion().orElse(null);
-                            PlayerView ctrl = action.actingPlayer().orElse(null);
+                            View actor = action.actingMinion();
+                            PlayerView ctrl = action.actingPlayer();
                             View target = action.targetCard().orElse(null);
-                            if (actor == null || ctrl == null || target == null) {
+                            if (actor == null || target == null) {
                                 return;
                             }
                             StandardGameActions.payBlood(actor, 2);
@@ -2089,8 +2089,10 @@ private static TriggerDefinitionBuilder jasonRecordBlockerTrigger() {
                                         .filter(c -> !(c.id() + ":" + c.round()).equals(
                                                 subject.optionalString("usedRound:" + actionId).orElse(null)))
                                         .isPresent()))
-                .evaluate((game, av) -> av.subject().ifPresent(vamp -> game.view().currentCombat()
-                        .ifPresent(c -> vamp.set("usedRound:" + actionId, c.id() + ":" + c.round()))));
+                .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
+    CombatView c = game.view().mandatoryCurrentCombat();
+    vamp.set("usedRound:" + actionId, c.id() + ":" + c.round());
+}));
     }
 
 /**
@@ -2404,7 +2406,7 @@ private static TriggerDefinitionBuilder josephDiGiaccomoLocationUnlockTrigger() 
                 .action(ActionDefinition.builder("200725:steal_torpor")
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            action.actingMinion().ifPresent(actor -> StandardGameActions.payBlood(actor, 2));
+                            StandardGameActions.payBlood(action.actingMinion(), 2);
                             action.targetMinion().ifPresent(target -> {
                                 target.set(Attributes.CONTROLLER, action.actingPlayerId());
                                 game.reconcile();
@@ -2615,18 +2617,18 @@ private static TriggerDefinitionBuilder josephDiGiaccomoLocationUnlockTrigger() 
                             || action.stealth() <= action.intercept()) {
                         return false;
                     }
-                    View actor = action.actingMinion().orElse(null);
+                    View actor = action.actingMinion();
                     return actor != null
                             && CardRequirements.isVampire().test(game, actor)
                             && CardRequirements.hasSect(Sect.CAMARILLA).test(game, actor);
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(julio -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(julio -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (julio.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(julio, 1);
                                 action.set(Attributes.INTERCEPT, action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder juliusBurnInTorporTrigger() {
@@ -2643,11 +2645,10 @@ private static ActionModifier justineSkipBlockLockSmallVampire() {
         return new ActionModifier() {
             @Override
             public boolean shouldSkipBlockerLock(Game game, ActionView action, View source, View blocker) {
+                View actor = action.actingMinion();
                 return source.id().equals(blocker.id())
-                        && action.actingMinion()
-                                .filter(actor -> CardRequirements.isVampire().test(game, actor))
-                                .map(actor -> actor.integerValue(Attributes.CAPACITY, 0).value() < 4)
-                                .orElse(false);
+                        && CardRequirements.isVampire().test(game, actor)
+                        && actor.integerValue(Attributes.CAPACITY, 0).value() < 4;
             }
         };
     }

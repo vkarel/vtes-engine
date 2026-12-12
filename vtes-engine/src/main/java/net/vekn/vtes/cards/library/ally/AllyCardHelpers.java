@@ -147,8 +147,9 @@ static GameActionDefinitionBuilder stealBloodOrLifeAction(
                 .action(ActionDefinition.builder(actionId)
                         .baseStealth(1)
                         .directed(true)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(ally ->
-                                action.targetMinion().ifPresent(target -> {
+                        .resolveAction((game, action) -> {
+                            View ally = action.actingMinion();
+                            action.targetMinion().ifPresent(target -> {
                                     if (isVampire().test(game, target)) {
                                         int cur = target.optionalInteger(Attributes.BLOOD, 0);
                                         if (cur > 0) {
@@ -166,7 +167,8 @@ static GameActionDefinitionBuilder stealBloodOrLifeAction(
                                             }
                                         }
                                     }
-                                }))))
+                                });
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION)
                         .regions(Region.READY)

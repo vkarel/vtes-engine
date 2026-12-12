@@ -3933,7 +3933,9 @@ public class CombatView extends View {
     }
 
     private static void applyIlombaRedirectedLoss(Game game, View host, int amount) {
-        if (game == null || host == null || amount <= 0) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(host, "host is null");
+        if (amount <= 0) {
             return;
         }
         boolean isVamp = net.vekn.vtes.cards.CardRequirements.isVampire().test(game, host);

@@ -238,7 +238,7 @@ public final class ActionCardsP {
                                                                         .enterCombat()
                                                                         .resolveAction(StandardGameActions::resolveEnterCombatAction)
                                                                         .onPostCombat((game, combat, parentAction) -> {
-                                                                                View actingVamp = parentAction.actingMinion().orElse(null);
+                                                                                View actingVamp = parentAction.actingMinion();
                                                                                 View opposingVamp = parentAction.targetMinion().orElse(null);
                                                                                 if (actingVamp == null || opposingVamp == null) {
                                                                                         return;
@@ -249,7 +249,7 @@ public final class ActionCardsP {
                                                                                                 card.moveTo(Region.IN_PLAY);
                                                                                                 actingVamp.attachView(card);
                                                                                                 game.checkContest(card);
-                                                                                                parentAction.actingPlayer().ifPresent(PlayerView::reconcile);
+                                                                                                parentAction.actingPlayer().reconcile();
                                                                                         });
                                                                                 }
                                                                         }))
@@ -541,7 +541,7 @@ public final class ActionCardsP {
                                                                         .baseStealth(1)
                                                                         .directed(false)
                                                                         .resolveAction((game, action) -> {
-                                                                                action.actingMinion().ifPresent(actor -> {
+                                                                                View actor = action.actingMinion();
                                                                                         actor.markUsedThisTurn("102302");
                                                                                         action.targetCard()
                                                                                                         .filter(c -> c.optionalEnum(
@@ -574,7 +574,6 @@ public final class ActionCardsP {
                                                                                                                 }
                                                                                                                 game.reconcile();
                                                                                                         });
-                                                                                });
                                                                         }))
                                                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                                                         .entityTypes(EntityType.CARD)
@@ -1019,8 +1018,10 @@ private static GameActionDefinitionBuilder passionAction(
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .ifPresent(a -> ActionCardHelpers.attachActionCardToView(game, action, a, card -> { }))))
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
+                                    ActionCardHelpers.attachActionCardToView(game, action, a, card -> { });
+                                }))
                         .assignable(vampireOfClan("Nosferatu"))
                         .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":maneuver_flight")
@@ -1063,9 +1064,9 @@ private static GameActionDefinitionBuilder passionAction(
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    action.actingPlayer().ifPresent(p -> p.markUsedThisTurn(id));
+                                    action.actingPlayer().markUsedThisTurn(id);
                                     action.targetMinion().ifPresent(v -> v.set(Attributes.LOCKED, false));
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .argument(LibraryCardSupport.actorScopedMinionArgument(youngerTorAnti))
                         .assignable(vampireOfClan("Toreador antitribu"))
@@ -1167,7 +1168,7 @@ private static GameActionDefinitionBuilder possessionAction(boolean superior) {
                                         vamp.set(Attributes.BLOOD, 0);
                                         vamp.moveTo(Region.UNCONTROLLED);
                                     }
-                                    action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                    action.actingPlayer().reconcile();
                                 })))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
@@ -1327,12 +1328,13 @@ private static EntityChoiceArgument preyHandCardOptionalArg() {
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> action.targetMinion().ifPresent(target ->
-                                        action.actingMinion().ifPresent(actor -> {
+                                        {
+                                            View actor = action.actingMinion();
                                             if (target.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                                 StandardGameActions.payBlood(target, 1);
                                                 StandardGameActions.gainBloodCapped(actor, 1);
                                             }
-                                        }))))
+                                        })))
                         .argument(ActionCardHelpers.otherReadyMinionArgument((actor, target) -> readyVampWithBlood.test(actor.game(), target)))
                         .assignable(allOf(vampireWith("ser"), hasSect(Sect.ANARCH)))
                         .usable(allOf(isReadyAndUnlocked(),
@@ -1739,12 +1741,11 @@ private static void resolvePrecision(Game game, ActionView action, boolean super
         if (victim.isPresent()) {
             victim.get().moveTo(Region.ASH_HEAP);
             if (superior) {
-                action.actingMinion()
-                        .filter(a -> a.optionalInteger(Attributes.BLOOD, 0) > 0)
-                        .ifPresent(a -> {
-                            StandardGameActions.payBlood(a, 1);
-                            StandardGameActions.payPool(game, prey, 1);
-                        });
+                View actor = action.actingMinion();
+                if (actor.optionalInteger(Attributes.BLOOD, 0) > 0) {
+                    StandardGameActions.payBlood(actor, 1);
+                    StandardGameActions.payPool(game, prey, 1);
+                }
             }
         }
     }

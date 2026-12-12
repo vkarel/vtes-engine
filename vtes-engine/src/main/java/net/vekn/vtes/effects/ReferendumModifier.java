@@ -2,6 +2,7 @@ package net.vekn.vtes.effects;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
@@ -119,9 +120,9 @@ public interface ReferendumModifier {
      * @return {@code true} if {@code minion} cannot vote or cast ballots
      */
     static boolean isMinionForbiddenFromVoting(Game game, ReferendumView referendum, View minion) {
-        if (game == null || referendum == null || minion == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(minion, "minion is null");
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
                 continue;
@@ -145,7 +146,10 @@ public interface ReferendumModifier {
      * @return {@code true} if {@code minion} cannot vote or cast ballots against {@code referendum}
      */
     static boolean isMinionForbiddenFromVotingAgainst(Game game, ReferendumView referendum, View minion) {
-        if (game == null || referendum == null || minion == null || minion.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(minion, "minion is null");
+        if (minion.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -171,7 +175,10 @@ public interface ReferendumModifier {
      * @return signed ballot delta
      */
     static int minionBallotBonus(Game game, ReferendumView referendum, View minion) {
-        if (game == null || referendum == null || minion == null || minion.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(minion, "minion is null");
+        if (minion.isContested()) {
             return 0;
         }
         int total = 0;
@@ -196,7 +203,10 @@ public interface ReferendumModifier {
      * @return signed vote delta
      */
     static int minionVoteBonus(Game game, ReferendumView referendum, View minion) {
-        if (game == null || referendum == null || minion == null || minion.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(minion, "minion is null");
+        if (minion.isContested()) {
             return 0;
         }
         int total = 0;
@@ -221,9 +231,9 @@ public interface ReferendumModifier {
      * @return {@code true} if {@code minion} must burn 1 blood to vote against
      */
     static boolean requiresBloodToVoteAgainst(Game game, ReferendumView referendum, View minion) {
-        if (game == null || referendum == null || minion == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(minion, "minion is null");
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
                 continue;

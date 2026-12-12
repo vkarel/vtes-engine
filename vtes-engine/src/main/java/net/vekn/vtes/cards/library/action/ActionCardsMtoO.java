@@ -379,11 +379,12 @@ public final class ActionCardsMtoO {
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> action.sourceCard().ifPresent(card ->
-                                                action.actingMinion().ifPresent(actor -> {
+                                                {
+                                                    View actor = action.actingMinion();
                                                     card.moveTo(Region.IN_PLAY);
                                                     actor.attachView(card);
                                                     game.reconcile();
-                                                }))))
+                                                })))
                                 .assignable(vampireWithAllSuperior("dom", "pro"))
                                 .usable(isReadyAndUnlocked())
                                 .usable(StandardGameActions.handProviderUsable()))
@@ -711,7 +712,7 @@ private static GameActionDefinitionBuilder attachToTargetWithLevelAction(
                                     card.setEffectLevel(level);
                                     card.moveTo(Region.IN_PLAY);
                                     target.attachView(card);
-                                    action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                    action.actingPlayer().reconcile();
                                 }))))
                 .argument(ActionCardHelpers.actorScopedMinionArgument(targetFilter))
                 .assignable(assignable)
@@ -752,22 +753,24 @@ private static boolean isFreeOrCostOne(Card card) {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(a -> {
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
                                     a.set(Attributes.LOCKED, false);
                                     ActionCardHelpers.attachActionCardToView(game, action, a,
                                             card -> card.set(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_INFERIOR));
-                                })))
+                                }))
                         .assignable(vampireWith("pro"))
                         .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion().ifPresent(a -> {
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
                                     a.set(Attributes.LOCKED, false);
                                     ActionCardHelpers.attachActionCardToView(game, action, a,
                                             card -> card.set(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR));
-                                })))
+                                }))
                         .assignable(vampireWithSuperior("pro"))
                         .usable(readyWithBlood(1)))
                 .trigger(TriggerDefinitionBuilder.create(id + ":burn_next_unlock")
@@ -795,7 +798,7 @@ private static boolean isFreeOrCostOne(Card card) {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .assignable(vampireOfClan("Gangrel antitribu"))
                         .usable(allOf(isReadyAndUnlocked(), notHasAttachedCard(id))))
@@ -839,9 +842,9 @@ private static boolean isFreeOrCostOne(Card card) {
                                     action.targetMinion().ifPresent(target -> action.sourceCard().ifPresent(card -> {
                                         card.moveTo(Region.IN_PLAY);
                                         target.attachView(card);
-                                        action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                        action.actingPlayer().reconcile();
                                     }));
-                                    action.actingMinion().ifPresent(a -> a.set(Attributes.LOCKED, false));
+                                    action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .argument(ActionCardHelpers.actorScopedMinionArgument(youngerSabbat))
                         .assignable(vampireOfSect(Sect.SABBAT))
@@ -870,8 +873,10 @@ private static boolean isFreeOrCostOne(Card card) {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingMinion()
-                                        .ifPresent(a -> ActionCardHelpers.attachActionCardToView(game, action, a, card -> { }))))
+                                .resolveAction((game, action) -> {
+                                    View a = action.actingMinion();
+                                    ActionCardHelpers.attachActionCardToView(game, action, a, card -> { });
+                                }))
                         .assignable(vampireOfSect(Sect.LAIBON))
                         .usable(readyWithBlood(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":drink")
@@ -880,8 +885,9 @@ private static boolean isFreeOrCostOne(Card card) {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    action.actingMinion().ifPresent(a -> a.set(
-                                            Attributes.STRENGTH, a.optionalInteger(Attributes.STRENGTH, 1) + 1));
+                                    View a = action.actingMinion();
+                                    a.set(
+                                            Attributes.STRENGTH, a.optionalInteger(Attributes.STRENGTH, 1) + 1);
                                     ActionCardHelpers.findActionSource(game, action)
                                             .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src));
                                 }))
@@ -925,12 +931,12 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                         .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
                                 .flatMap(cid -> ActionCardHelpers.findView(game, cid))
                                 .ifPresent(unc -> {
-                                    PlayerView prey = action.actingPlayer().map(PlayerView::prey).orElse(null);
+                                    PlayerView prey = action.actingPlayer().prey();
                                     int blood = unc.optionalInteger(Attributes.BLOOD, 0);
                                     unc.set(Attributes.BLOOD, 0);
                                     int toPrey = blood;
                                     if (superior && blood > 0) {
-                                        action.actingMinion().ifPresent(a -> StandardGameActions.gainBloodCapped(a, 1));
+                                        StandardGameActions.gainBloodCapped(action.actingMinion(), 1);
                                         toPrey = blood - 1;
                                     }
                                     if (prey != null) {
@@ -1001,7 +1007,8 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingPlayer().ifPresent(ctrl -> {
+                                .resolveAction((game, action) -> {
+                                    PlayerView ctrl = action.actingPlayer();
                                     if (ctrl.crypt().isEmpty()) {
                                         return;
                                     }
@@ -1011,7 +1018,7 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                                             .orElse(false);
                                     if (isMinistry) {
                                         top.moveTo(Region.UNCONTROLLED);
-                                        int actorCap = action.actingMinion().map(ActionCardHelpers::capacityOf).orElse(0);
+                                        int actorCap = ActionCardHelpers.capacityOf(action.actingMinion());
                                         if (ActionCardHelpers.capacityOf(top) < actorCap) {
                                             top.set(Attributes.BLOOD, top.optionalInteger(Attributes.BLOOD, 0) + 2);
                                         }
@@ -1019,7 +1026,7 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                                     } else {
                                         ctrl.shuffle(ctrl.crypt());
                                     }
-                                })))
+                                }))
                         .assignable(vampireOfClan("Ministry"))
                         .usable(allOf(readyWithBlood(1),
                                 (game, s) -> !game.view().player(s.controllerId()).crypt().isEmpty())));
@@ -1091,10 +1098,10 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                         .delayReplacementAfterAction()
                         .action(ActionDefinition.builder()
                                 .directed(true)
-                                .resolveAction((game, action) -> action.actingPlayer().ifPresent(ctrl -> action
+                                .resolveAction((game, action) -> action
                                         .optionalId(Attributes.TARGET_CARD)
                                         .flatMap(cid -> LibraryCardSupport.findView_ActionWave14(game, cid))
-                                        .ifPresent(loc -> MinionActionResolvers.transferPermanentControl(game, loc, ctrl)))))
+                                        .ifPresent(loc -> MinionActionResolvers.transferPermanentControl(game, loc, action.actingPlayer()))))
                         .argument(ActionCardHelpers.actorScopedCardArgument_ActionWave14(cheapLocation))
                         .assignable(isMinion())
                         .usable(allOf(isReadyAndUnlocked(), LibraryCardSupport.existsActorScopedView(cheapLocation))));
@@ -1206,11 +1213,10 @@ private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredi
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth((game, action) -> action.actingMinion()
-                                        .map(a -> a.integerValue(Attributes.CAPACITY, 0).value() > 5 ? 1 : 0)
-                                        .orElse(0))
+                                        .integerValue(Attributes.CAPACITY, 0).value() > 5 ? 1 : 0)
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
-                                        .flatMap(tid -> game.views().filter(v -> tid.equals(v.id())).findFirst())
+                                        .map(game::getView)
                                         .ifPresent(target -> {
                                             if (isVampire().test(game, target)) {
                                                 game.queue().push(Events.changeMinionRegion(
@@ -1256,7 +1262,7 @@ private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredi
                                         .ifPresent(v -> action.sourceCard().ifPresent(card -> {
                                             card.moveTo(Region.IN_PLAY);
                                             v.attachView(card);
-                                            action.actingPlayer().ifPresent(PlayerView::reconcile);
+                                            action.actingPlayer().reconcile();
                                         }))))
                         .argument(ActionCardHelpers.inPlayMinionArgument_Wave16(targetVamp))
                         .assignable(vampireWithTitle(Title.PRIMOGEN))
@@ -1277,24 +1283,26 @@ private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredi
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingPlayer().ifPresent(ctrl -> {
+                                .resolveAction((game, action) -> {
+                                    PlayerView ctrl = action.actingPlayer();
                                     ActionCardHelpers.gainPool(ctrl, 1);
                                     game.view().setEdgeHolder(ctrl.id());
-                                })))
+                                }))
                         .assignable(vampireOfClan("Samedi"))
                         .usable(allOf(isReadyAndUnlocked(), (g, s) -> !ActionCardHelpers.hasTheEdge().test(g, s))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.actingPlayer().ifPresent(ctrl -> {
+                                .resolveAction((game, action) -> {
+                                    PlayerView ctrl = action.actingPlayer();
                                     ActionCardHelpers.gainPool(ctrl, 1);
                                     if (OPTION_BURN.equals(action.optionalString(Attributes.OPTION).orElse(OPTION_KEEP))
                                             && game.view().edgeHolderId().map(ctrl.id()::equals).orElse(false)) {
                                         game.view().clearEdge();
                                         ActionCardHelpers.gainPool(ctrl, 1);
                                     }
-                                })))
+                                }))
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .options(List.of(
                                         new ArgumentPromptSpec.OptionItem(OPTION_KEEP, "Keep the Edge"),
@@ -1318,10 +1326,13 @@ private static GameActionDefinitionBuilder stealEquipmentAction(
                 .action(ActionDefinition.builder()
                         .baseStealth(1)
                         .directed(true)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> action
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
+                            action
                                 .optionalId(Attributes.TARGET_CARD)
                                 .flatMap(cid -> LibraryCardSupport.findView_ActionWave14(game, cid))
-                                .ifPresent(eq -> LibraryCardSupport.transferEquipmentOrRetainer(game, eq, actor)))))
+                                .ifPresent(eq -> LibraryCardSupport.transferEquipmentOrRetainer(game, eq, actor));
+                        }))
                 .argument(ActionCardHelpers.actorScopedCardArgument_ActionWave14(filter))
                 .assignable(assignable)
                 .usable(allOf(isReadyAndUnlocked(), LibraryCardSupport.existsActorScopedView(filter)));

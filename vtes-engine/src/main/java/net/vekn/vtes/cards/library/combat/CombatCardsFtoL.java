@@ -840,15 +840,15 @@ public final class CombatCardsFtoL {
                                                 av.provider().orElse(null))))
                                         .unit("blood")
                                         .build())
-                                .evaluate((game, av) -> av.subject().ifPresent(subject -> game.view().currentCombat()
-                                        .ifPresent(combat -> {
+                                .evaluate((game, av) -> av.subject().ifPresent(subject -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                                             int requested = av.optionalInteger(Attributes.BLOOD_TO_BURN, 0);
                                             int burned = Math.min(requested, subject.optionalInteger(Attributes.BLOOD, 0));
                                             if (burned > 0) {
                                                 StandardGameActions.payBlood(subject, burned);
                                                 combat.addLimitedAdditionalStrikes(subject.id(), burned);
                                             }
-                                        })))));
+                                        }))));
     }
 
     /**
@@ -973,9 +973,12 @@ private static int countOrunOn(View subject) {
                         .usable(allOf(isReady(), canPayBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
-                                .onSuccess((game, action, eff) -> action.actingMinion()
-                                        .filter(a -> isVampire().test(game, a))
-                                        .ifPresent(actor -> LibraryCardSupport.attachEffectCardTo(game, eff, actor, actor.controllerId()))))
+                                .onSuccess((game, action, eff) -> {
+                                    View actor = action.actingMinion();
+                                    if (isVampire().test(game, actor)) {
+                                        LibraryCardSupport.attachEffectCardTo(game, eff, actor, actor.controllerId());
+                                    }
+                                }))
                         .assignable(vampireWithSuperior("chi"))
                         .usable(allOf(readyToReactWithBlood(1), isDirectedAtController())))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_instead_unlock")

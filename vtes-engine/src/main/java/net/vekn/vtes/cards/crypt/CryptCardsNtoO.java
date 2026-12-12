@@ -574,7 +574,7 @@ public final class CryptCardsNtoO {
                                         return;
                                     }
                                     actionView.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .ifPresent(target -> {
                                                 game.view().clearEdge();
                                                 StandardGameActions.gainBlood(target, 1);
@@ -720,14 +720,15 @@ public final class CryptCardsNtoO {
                                     return findEncouradoAggravatedPacket(combat, provider.id()) != null;
                                 })
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(encourado ->
-                                        game.view().currentCombat().ifPresent(combat -> {
+                                        {
+                                            CombatView combat = game.view().mandatoryCurrentCombat();
                                             DamagePacket packet = findEncouradoAggravatedPacket(combat, encourado.id());
                                             if (packet != null) {
                                                 encourado.set(Attributes.ENCOURADO_PREVENT_ROUND,
                                                         combat.id() + ":" + combat.round());
                                                 combat.applyExternalPrevention(packet.packetId(), 1);
                                             }
-                                        })))));
+                                        }))));
 
         add(cards, CardBuilder.create("201811")
                         .name("O Grande Arquiteto (G7)")
@@ -792,7 +793,7 @@ public final class CryptCardsNtoO {
                                         .build())
                                 .evaluate((game, actionView) -> actionView.provider().ifPresent(arquiteto -> {
                                     actionView.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .ifPresent(target -> StandardGameActions.addCorruptionCounter(
                                                     target, arquiteto.controllerId(), 1));
                                     arquiteto.set(Attributes.ARQUITETO_CORRUPTION_ROUND,
@@ -1026,7 +1027,7 @@ public final class CryptCardsNtoO {
                                 .evaluate((game, actionView) -> {
                                     View provider = actionView.provider().orElse(null);
                                     UUID playerId = actionView.subject().map(View::id).orElse(null);
-                                    CombatView combat = game.view().currentCombat().orElse(null);
+                                    CombatView combat = game.view().mandatoryCurrentCombat();
                                     if (provider == null || playerId == null || combat == null
                                             || provider.optionalInteger(Attributes.BLOOD, 0) < 1) {
                                         return;
@@ -1367,7 +1368,7 @@ private static TriggerDefinitionBuilder nedalCombatCardDelayTrigger() {
                         .directed(false)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View nef = action.actingMinion().orElse(null);
+                            View nef = action.actingMinion();
                             View aabbt = action.optionalId(CryptCardHelpers.SEARCH_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
@@ -1412,7 +1413,7 @@ private static TriggerDefinitionBuilder nedalCombatCardDelayTrigger() {
                         .directed(true)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View nefertiti = action.actingMinion().orElse(null);
+                            View nefertiti = action.actingMinion();
                             View target = action.targetMinion().orElse(null);
                             if (nefertiti == null || target == null || !target.isInPlay()
                                     || nefertiti.optionalInteger(Attributes.BLOOD, 0) < 1) {
@@ -1532,7 +1533,7 @@ private static TriggerDefinitionBuilder nedalCombatCardDelayTrigger() {
                 return CostModifier.CostDelta.ZERO;
             }
             boolean nergalActing = ctx.game().view().currentAction()
-                    .flatMap(ActionView::actingMinion)
+                    .map(ActionView::actingMinion)
                     .filter(actor -> !actor.isContested())
                     .filter(actor -> "201049".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
                     .isPresent();
@@ -1763,11 +1764,11 @@ private static TriggerDefinitionBuilder newBloodEnterPlayCircleTrigger() {
                                 .filter(c -> !c.id().toString().equals(
                                         provider.optionalString("usedCombat:" + actionId).orElse(null)))
                                 .isPresent())
-                .evaluate((game, av) -> av.provider().ifPresent(nuriel -> game.view().currentCombat()
-                        .ifPresent(c -> {
+                .evaluate((game, av) -> av.provider().ifPresent(nuriel -> {
+    CombatView c = game.view().mandatoryCurrentCombat();
                             c.addLimitedAdditionalStrike(nuriel.id());
                             nuriel.set("usedCombat:" + actionId, c.id().toString());
-                        })));
+                        }));
     }
 
 private static TriggerDefinitionBuilder obaluayeClanLimitTrigger() {
@@ -1860,7 +1861,8 @@ private static TriggerDefinitionBuilder ogwonFailedBlockerBurnTrigger() {
                 .name("Olga Triminov: Black Hand Steal Olga (1 Pool)")
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
                             View olga = action.targetMinion().orElse(null);
                             PlayerView actorCtrl = game.view().player(actor.controllerId());
                             if (olga != null && actorCtrl != null && actorCtrl.pool() >= 1) {
@@ -1868,7 +1870,7 @@ private static TriggerDefinitionBuilder ogwonFailedBlockerBurnTrigger() {
                                 olga.set(Attributes.CONTROLLER, actorCtrl.id());
                                 game.reconcile();
                             }
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
@@ -1937,8 +1939,8 @@ private static TriggerDefinitionBuilder ogwonFailedBlockerBurnTrigger() {
                             && !CryptCardHelpers.findHandCardsWithDiscipline(game, provider.controllerId(), Disciplines.BLOOD_SORCERY)
                                     .isEmpty();
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(oliver -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(oliver -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
                             if (cardId == null || !game.hasView(cardId)) {
                                 return;
@@ -1950,7 +1952,7 @@ private static TriggerDefinitionBuilder ogwonFailedBlockerBurnTrigger() {
                             }
                             oliver.set(OLIVER_BLEED_ACTION, action.id().toString());
                             action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
-                        })));
+                        }));
     }
 
 /**

@@ -603,7 +603,7 @@ public final class CryptCardsC {
                                         && !host.isContested()
                                         && host.game() != null
                                         && host.game().view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .filter(actor -> !host.id().equals(actor.id())
                                                         && hasClan("Gangrel").test(host.game(), actor))
                                                 .isPresent())));
@@ -1307,14 +1307,14 @@ private static TriggerDefinitionBuilder cagliostroRecordBlockerTrigger() {
                     String roundKey = combat.id() + ":" + combat.round();
                     return !roundKey.equals(provider.optionalString(CAILEAN_USED_ROUND).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(cailean -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(cailean -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             CombatRange range = av.optionalString(Attributes.COMBAT_RANGE)
                                     .map(CombatRange::valueOf)
                                     .orElse(CombatRange.CLOSE);
                             cailean.set(CAILEAN_USED_ROUND, combat.id() + ":" + combat.round());
                             combat.setRangeBeforeDetermine(cailean.id(), range, null);
-                        })));
+                        }));
     }
 
 private static net.vekn.vtes.triggers.TriggerDefinitionBuilder caiqueCombatStartDiscardTrigger() {
@@ -1355,8 +1355,9 @@ private static ActionModifier calebrosCannotBlockStealTitle() {
                 .name("Calebros: Older Camarilla Vampire Steals Prince of New York Title")
                 .action(ActionDefinition.builder(CALEBROS_STEAL_TITLE_ACTION)
                         .directed(true)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor ->
-                                action.sourceCard()
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
+                            action.sourceCard()
                                         .or(() -> action.optionalId(Attributes.PROVIDER)
                                                 .filter(game::hasView)
                                                 .map(game::getView))
@@ -1372,7 +1373,8 @@ private static ActionModifier calebrosCannotBlockStealTitle() {
                                                 actor.set(Attributes.CITY, city);
                                                 game.reconcile();
                                             }
-                                        }))))
+                                        });
+                        }))
                 .assignable(isVampire())
                 .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> {
@@ -1514,7 +1516,8 @@ private static TriggerDefinitionBuilder carlakReferendumBloodTrigger() {
                 .action(ActionDefinition.builder(actionId)
                         .baseStealth(1)
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(actor -> {
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
                             PlayerView ctrl = game.view().player(actor.controllerId());
                             if (ctrl == null || actor.optionalInteger(Attributes.BLOOD, 0) < 1) {
                                 return;
@@ -1534,7 +1537,7 @@ private static TriggerDefinitionBuilder carlakReferendumBloodTrigger() {
                             ashCard.set(Attributes.INDEX, ctrl.hand().size());
                             ashCard.moveTo(Region.HAND);
                             ctrl.reconcile();
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose a card from your hand to discard")
                         .entityTypes(EntityType.CARD)
@@ -1654,7 +1657,8 @@ private static ReferendumModifier carterCallerPrimogenVotes() {
                 .name("Casino Reeds: Move Up to 3 Blood to a Younger Uncontrolled Nosferatu")
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(casino -> {
+                        .resolveAction((game, action) -> {
+                            View casino = action.actingMinion();
                             UUID targetId = action.optionalId(Attributes.TARGET_MINION).orElse(null);
                             if (targetId == null || !game.hasView(targetId)) {
                                 return;
@@ -1667,7 +1671,7 @@ private static ReferendumModifier carterCallerPrimogenVotes() {
                                 StandardGameActions.payBlood(casino, move);
                                 target.set(Attributes.BLOOD, target.optionalInteger(Attributes.BLOOD, 0) + move);
                             }
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.UNCONTROLLED)
@@ -1895,7 +1899,7 @@ private static ActionModifier celesteLamontagneGehennaIntercept() {
                 .evaluate((game, av) -> {
                     UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
                     View sub = av.subject().orElse(null);
-                    ActionView action = game.view().currentAction().orElse(null);
+                    ActionView action = game.view().mandatoryCurrentAction();
                     if (cardId == null || !game.hasView(cardId) || sub == null || action == null) {
                         return;
                     }
@@ -2208,7 +2212,7 @@ private static TriggerDefinitionBuilder cockRobinAnimalismUnlockTrigger() {
             if (action == null) {
                 return CostModifier.CostDelta.ZERO;
             }
-            View actor = action.actingMinion().orElse(null);
+            View actor = action.actingMinion();
             if (actor == null
                     || actor.isContested()
                     || !"200288".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
@@ -2417,7 +2421,8 @@ private static ActionModifier countGermaineAdvBleed() {
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.actingMinion().ifPresent(cristos -> {
+                        .resolveAction((game, action) -> {
+                            View cristos = action.actingMinion();
                             UUID cardId = action.optionalId(Attributes.TARGET_CARD).orElse(null);
                             if (cardId == null || !game.hasView(cardId)) {
                                 return;
@@ -2441,7 +2446,7 @@ private static ActionModifier countGermaineAdvBleed() {
                                 ctrl.reconcile();
                             }
                             ctrl.shuffle(ctrl.library());
-                        })))
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
@@ -2515,11 +2520,10 @@ private static ActionModifier countGermaineAdvBleed() {
                         .bleed()
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            action.actingMinion().ifPresent(cybele -> {
+                            View cybele = action.actingMinion();
                                 if (cybele.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                     StandardGameActions.payBlood(cybele, 1);
                                 }
-                            });
                             StandardGameActions.resolveBleedAction(game, action);
                         }))
                 .assignable(isVampire())

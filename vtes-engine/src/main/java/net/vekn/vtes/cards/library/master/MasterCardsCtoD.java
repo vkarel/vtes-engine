@@ -468,9 +468,7 @@ public final class MasterCardsCtoD {
                                                                                 .mandatoryId(Attributes.TARGET_MINION));
                                                                 target.moveTo(Region.READY);
                                                                 target.optionalId(Attributes.CONTROLLER)
-                                                                                .flatMap(id -> game.views()
-                                                                                                .filter(v -> id.equals(v.id()))
-                                                                                                .findFirst())
+                                                                                .map(game::getView)
                                                                                 .filter(PlayerView.class::isInstance)
                                                                                 .map(PlayerView.class::cast)
                                                                                 .ifPresent(PlayerView::reconcile);
@@ -567,8 +565,7 @@ public final class MasterCardsCtoD {
                                                                                         .orElse(false))
                                                         .evaluate((game, av) -> {
                                                                 av.subject().ifPresent(s -> StandardGameActions.payBlood(s, 1));
-                                                                game.view().currentAction()
-                                                                                .ifPresent(a -> a.markUsedInAction("100366"));
+                                                                game.view().mandatoryCurrentAction().markUsedInAction("100366");
                                                         })));
 
         add(cards, CardBuilder.create("100367")
@@ -922,7 +919,7 @@ public final class MasterCardsCtoD {
                                                                 dp.set(Attributes.COUNTERS,
                                                                                 Math.max(0, dp.optionalInteger(
                                                                                                 Attributes.COUNTERS, 0) - 1));
-                                                                game.view().currentAction().ifPresent(action -> {
+                                                                ActionView action = game.view().mandatoryCurrentAction();
                                                                         action.set(Attributes.BLEED_AMOUNT,
                                                                                         action.optionalInteger(
                                                                                                         Attributes.BLEED_AMOUNT,
@@ -931,7 +928,6 @@ public final class MasterCardsCtoD {
                                                                                         av.optionalId(Attributes.ACTION_LOG_ID)
                                                                                                         .orElse(null),
                                                                                         "+2 bleed");
-                                                                });
                                                         })))
                                         .providedGameAction(GameActionDefinitionBuilder.create("102299:votes")
                                                         .name("Dead Pool: Burn 1 Counter for +2 Votes")
@@ -1396,7 +1392,7 @@ private static void attachVoteBonusEffect(
                             if (action == null || action.actionKind() != ActionKind.POLITICAL) {
                                 return false;
                             }
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             if (actor == null
                                     || !player.id().equals(actor.controllerId())
                                     || !vampireOfSect(Sect.CAMARILLA).test(game, actor)) {
@@ -1515,7 +1511,7 @@ private static void attachVoteBonusEffect(
                             return false;
                         }
                         Game game = provider.game();
-                        View actor = action.actingMinion().orElse(null);
+                        View actor = action.actingMinion();
                         return game != null && actor != null
                                 && vampireOfClan(MasterCardHelpers.CLAN_BRUJAH).test(game, actor)
                                 && hasAnyTitle(Title.PRINCE, Title.JUSTICAR).test(game, actor);
@@ -1533,10 +1529,11 @@ private static void attachVoteBonusEffect(
                         "Burn Carthage Remembered",
                         isMinion(),
                         0,
-                        (game, action) -> action.actingMinion()
-                                .filter(m -> hasClan(MasterCardHelpers.CLAN_VENTRUE).test(game, m)
-                                        || hasClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, m))
-                                .isPresent() ? -1 : 0));
+                        (game, action) -> {
+                            View m = action.actingMinion();
+                            return hasClan(MasterCardHelpers.CLAN_VENTRUE).test(game, m)
+                                    || hasClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, m) ? -1 : 0;
+                        }));
     }
 
 /**
@@ -1887,7 +1884,7 @@ private static void attachVoteBonusEffect(
                                     || action.intercept() < action.stealth()) {
                                 return false;
                             }
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             if (actor == null || !player.id().equals(actor.controllerId())
                                     || !isVampire().test(game, actor)) {
                                 return false;
@@ -1902,8 +1899,8 @@ private static void attachVoteBonusEffect(
                                 MasterCardHelpers.gainPool(game.view().player(locCtrlId), 1);
                             }
                             loc.set(Attributes.LOCKED, true);
-                            game.view().currentAction().ifPresent(action ->
-                                    action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1));
+                            ActionView action = game.view().mandatoryCurrentAction();
+                            action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                         })));
     }
 
@@ -2007,10 +2004,9 @@ private static void attachVoteBonusEffect(
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
                                 .onAttach((game, action, eff) -> {
-                                    action.actingMinion().ifPresent(a -> {
+                                    View a = action.actingMinion();
                                         StandardGameActions.payBlood(a, 1);
                                         a.set(Attributes.LOCKED, false);
-                                    });
                                     eff.optionalId(Attributes.SOURCE_CARD)
                                             .flatMap(cid -> MasterCardHelpers.findView_Wave21(game, cid))
                                             .ifPresent(c -> StandardGameActions.burnPermanentToAshHeap(game, c));
@@ -2072,8 +2068,10 @@ private static void attachVoteBonusEffect(
                         .argument(MasterCardHelpers.readyVampireTargetArg())
                         .evaluate((game, av) -> {
                             av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true));
-                            av.optionalId(Attributes.TARGET_MINION).ifPresent(tid -> game.view().currentReferendum()
-                                    .ifPresent(ref -> ref.cancelMinionVotesAndAbstain(tid, "Demonstration")));
+                            av.optionalId(Attributes.TARGET_MINION).ifPresent(tid -> {
+                                ReferendumView ref = game.view().mandatoryCurrentReferendum();
+                                ref.cancelMinionVotesAndAbstain(tid, "Demonstration");
+                            });
                         }));
     }
 
@@ -2132,7 +2130,7 @@ private static void attachVoteBonusEffect(
                                     || action.id().toString().equals(provider.optionalString(Attributes.OPTION).orElse(""))) {
                                 return false;
                             }
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             PlayerView prey = MasterCardHelpers.preyOf(game, player.id()).orElse(null);
                             return actor != null
                                     && player.id().equals(actor.controllerId())
@@ -2148,7 +2146,7 @@ private static void attachVoteBonusEffect(
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(card -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
-                            ActionView action = game.view().currentAction().orElse(null);
+                            ActionView action = game.view().mandatoryCurrentAction();
                             if (action == null) {
                                 return;
                             }
@@ -2293,7 +2291,7 @@ private static boolean isUnlockedOrActing(Game game, View minion) {
             return true;
         }
         return game.view().currentAction()
-                .flatMap(ActionView::actingMinion)
+                .map(ActionView::actingMinion)
                 .map(a -> a.id().equals(minion.id()))
                 .orElse(false);
     }
@@ -2353,7 +2351,7 @@ private static boolean removeAshHeapCards(Game game, PlayerView ctrl, String csv
                                     eff.optionalId(Attributes.SOURCE_CARD)
                                             .flatMap(cid -> MasterCardHelpers.findView_Wave21(game, cid))
                                             .ifPresent(loc -> loc.set(Attributes.LOCKED, true));
-                                    action.actingMinion().ifPresent(a -> MasterCardHelpers.applyUnpreventableDamage(game, a, 1));
+                                    MasterCardHelpers.applyUnpreventableDamage(game, action.actingMinion(), 1);
                                 }))
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null && provider.isInPlay()

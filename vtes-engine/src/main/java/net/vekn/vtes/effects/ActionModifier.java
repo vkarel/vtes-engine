@@ -6,6 +6,7 @@ import net.vekn.vtes.cards.crypt.CryptCardsMaToMe;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -281,8 +282,9 @@ public interface ActionModifier {
      */
     static Optional<String> actionDefinitionProhibitionReason(
             Game game, View actingMinion, String actionDefId) {
-        if (game == null || actingMinion == null || actingMinion.isContested()
-                || actionDefId == null || actionDefId.isBlank()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
+        if (actingMinion.isContested() || actionDefId == null || actionDefId.isBlank()) {
             return Optional.empty();
         }
         for (View source : game.views().toList()) {
@@ -312,7 +314,11 @@ public interface ActionModifier {
      */
     static Optional<String> validateActionAnnouncement(
             Game game, ActionView action, View actingMinion, UUID actingPlayerId) {
-        if (game == null || action == null || actingMinion == null || actingMinion.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
+        Objects.requireNonNull(actingPlayerId, "actingPlayerId is null");
+        if (actingMinion.isContested()) {
             return Optional.empty();
         }
         for (View source : game.views().toList()) {
@@ -340,7 +346,10 @@ public interface ActionModifier {
      * @return {@code true} if {@code actingMinion} does not lock
      */
     static boolean shouldSkipActorLock(Game game, ActionView action, View actingMinion) {
-        if (game == null || action == null || actingMinion == null || actingMinion.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
+        if (actingMinion.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -366,7 +375,10 @@ public interface ActionModifier {
      * @return {@code true} if {@code blocker} does not lock
      */
     static boolean shouldSkipBlockerLock(Game game, ActionView action, View blocker) {
-        if (game == null || action == null || blocker == null || blocker.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(blocker, "blocker is null");
+        if (blocker.isContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
@@ -394,9 +406,10 @@ public interface ActionModifier {
      */
     static boolean failsOnAnnouncement(
             Game game, ActionView action, View actingMinion, UUID actingPlayerId) {
-        if (game == null || action == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
+        Objects.requireNonNull(actingPlayerId, "actingPlayerId is null");
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
                 continue;
@@ -422,9 +435,8 @@ public interface ActionModifier {
      */
     static boolean isBlockingForbidden(
             Game game, ActionView action, View actor, View candidateBlocker) {
-        if (game == null || candidateBlocker == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(candidateBlocker, "candidateBlocker is null");
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
                 continue;
@@ -458,7 +470,9 @@ public interface ActionModifier {
      */
     static int blockAttemptBloodCost(
             Game game, ActionView action, View actor, View blocker) {
-        if (game == null || blocker == null || !CardRequirements.isVampire().test(game, blocker)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(blocker, "blocker is null");
+        if (!CardRequirements.isVampire().test(game, blocker)) {
             return 0;
         }
         int total = 0;
@@ -484,7 +498,10 @@ public interface ActionModifier {
      * @return signed intercept delta
      */
     static int actorInterceptDelta(Game game, ActionView action, View actor, View blocker) {
-        if (game == null || actor == null || blocker == null || actor.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actor, "actor is null");
+        Objects.requireNonNull(blocker, "blocker is null");
+        if (actor.isContested()) {
             return 0;
         }
         int total = 0;
@@ -510,7 +527,10 @@ public interface ActionModifier {
      * @return signed intercept delta
      */
     static int blockerInterceptDelta(Game game, ActionView action, View actor, View blocker) {
-        if (game == null || action == null || blocker == null || blocker.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(blocker, "blocker is null");
+        if (blocker.isContested()) {
             return 0;
         }
         int total = 0;
@@ -544,7 +564,9 @@ public interface ActionModifier {
      * @return effective clamped intercept
      */
     static int clampBlockerIntercept(Game game, ActionView action, View blocker, int totalIntercept) {
-        if (game == null || blocker == null || blocker.isContested()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(blocker, "blocker is null");
+        if (blocker.isContested()) {
             return totalIntercept;
         }
         int clamped = totalIntercept;
@@ -570,7 +592,10 @@ public interface ActionModifier {
      * @return signed cumulative bleed delta
      */
     static int bleedDelta(Game game, ActionView action, View actingMinion, PlayerView targetPlayer) {
-        if (game == null || action == null || actingMinion == null || targetPlayer == null) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
+        if (targetPlayer == null) {
             return 0;
         }
         int total = 0;
@@ -600,9 +625,9 @@ public interface ActionModifier {
      * @return signed cumulative stealth delta
      */
     static int stealthDelta(Game game, ActionView action, View actingMinion) {
-        if (game == null || action == null || actingMinion == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
         int total = 0;
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
@@ -630,9 +655,9 @@ public interface ActionModifier {
      * @return signed cumulative hunt delta
      */
     static int huntDelta(Game game, ActionView action, View actingMinion) {
-        if (game == null || action == null || actingMinion == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
         int total = 0;
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
@@ -657,9 +682,8 @@ public interface ActionModifier {
      */
     static int blockAttemptBloodOrLifeCost(
             Game game, ActionView action, View actor, View blocker) {
-        if (game == null || blocker == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(blocker, "blocker is null");
         int total = 0;
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {
@@ -684,9 +708,8 @@ public interface ActionModifier {
      */
     static int blockAttemptLibraryBurnCost(
             Game game, ActionView action, View actor, View blocker) {
-        if (game == null || blocker == null) {
-            return 0;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(blocker, "blocker is null");
         int total = 0;
         for (View source : game.views().toList()) {
             if (!source.isInPlay() || source.isContested()) {

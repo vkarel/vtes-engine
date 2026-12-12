@@ -73,7 +73,6 @@ import static net.vekn.vtes.effects.standard.StandardGameActions.isControlledBy;
 import static net.vekn.vtes.effects.standard.StandardGameActions.openFollowUpPrompt;
 import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
 import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
-import static net.vekn.vtes.effects.standard.StandardGameActions.resolvePlayerView;
 
 /**
  * Domain helpers for combat-card effects, multi-combat continuation, and combat/post-combat resolution.
@@ -92,9 +91,9 @@ public final class CombatContinuationActions {
      * @return {@code true} when such a vampire is in play and uncontested
      */
     public static boolean hasInPlayVampire(Game game, UUID playerId, String cardId) {
-        if (game == null || playerId == null || cardId == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(playerId, "playerId is null");
+        Objects.requireNonNull(cardId, "cardId is null");
         return game.views().anyMatch(v -> v.isInPlay()
                 && !v.isContested()
                 && playerId.equals(v.controllerId())
@@ -110,7 +109,9 @@ public final class CombatContinuationActions {
      * @param active the active player entering unlock phase
      */
     public static void maybeTriggerGnaeusUnlock(Game game, PlayerView active) {
-        if (game == null || active == null || active.isOusted()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(active, "active is null");
+        if (active.isOusted()) {
             return;
         }
         boolean hasReadyGnaeus = game.views().anyMatch(v -> !v.isContested()
@@ -164,7 +165,7 @@ public final class CombatContinuationActions {
                         })
                         .build())
                 .evaluate((game, actionView) -> actionView.optionalId(Attributes.TARGET_MINION)
-                        .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                        .map(game::getView)
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                         .ifPresent(minion -> {
                             if (CardRequirements.isVampire().test(game, minion)) {
@@ -196,9 +197,8 @@ public final class CombatContinuationActions {
      * @return {@code true} if superior {@code Form of Mist} was already used by {@code subject}
      */
     public static boolean isFormOfMistSuperiorUsed(Game game, View subject) {
-        if (game == null || subject == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(subject, "subject is null");
         Optional<CombatView> combatOpt = game.view().currentCombat();
         if (combatOpt.isEmpty()) {
             return false;
@@ -228,7 +228,9 @@ public final class CombatContinuationActions {
      * @return {@code true} if continuing the action is legal
      */
     public static boolean canContinueWithFormOfMistSuperior(Game game, View subject) {
-        if (game == null || subject == null || isFormOfMistSuperiorUsed(game, subject)) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(subject, "subject is null");
+        if (isFormOfMistSuperiorUsed(game, subject)) {
             return false;
         }
         return game.view().currentCombat()
@@ -246,9 +248,8 @@ public final class CombatContinuationActions {
      * @param subjectId the vampire UUID, may be {@code null}
      */
     public static void recordFormOfMistSuperiorUsed(CombatView combat, UUID subjectId) {
-        if (combat == null || subjectId == null) {
-            return;
-        }
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(subjectId, "subjectId is null");
         View scope = combat.parentAction().map(View.class::cast).orElse(combat);
         String idStr = subjectId.toString();
         String existing = scope.optionalString(Attributes.FORM_OF_MIST_SUPERIOR_USED).orElse("");
@@ -353,10 +354,9 @@ public final class CombatContinuationActions {
         if (action.actionKind() != ActionKind.BLEED) {
             return;
         }
-        Optional<View> actorOpt = action.actingMinion()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY);
+        View actor = action.actingMinion();
         Optional<PlayerView> targetOpt = action.targetPlayer().filter(p -> !p.isOusted());
-        if (actorOpt.isEmpty() || targetOpt.isEmpty()) {
+        if (actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || targetOpt.isEmpty()) {
             return;
         }
         UUID actingPlayerId = action.actingPlayerId();
@@ -368,7 +368,7 @@ public final class CombatContinuationActions {
                         && corruptionCounters(v, actingPlayerId) >= 2);
         if (hasEligibleTarget) {
             openFollowUpPrompt(game, REVELATION_OF_THE_SERPENT_UNLOCK, actingPlayerId,
-                    actorOpt.get().id(), null,
+                    actor.id(), null,
                     Map.of(Attributes.TARGET_PLAYER, targetPlayerId.toString()));
         }
     }
@@ -432,9 +432,8 @@ public final class CombatContinuationActions {
      * @return {@code true} when a new round can be started from {@code END_OF_COMBAT}
      */
     public static boolean canStartNewRoundAtEndOfCombat(Game game, View subject) {
-        if (game == null || subject == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(subject, "subject is null");
         return game.view().currentCombat()
                 .filter(c -> c.step() == CombatStep.END_OF_COMBAT
                         && c.isCombatant(subject.id())
@@ -464,9 +463,8 @@ public final class CombatContinuationActions {
      * @param combat the active combat view, may be {@code null}
      */
     public static void queueNextCombatFromEndOfCombat(Game game, CombatView combat) {
-        if (game == null || combat == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
         combat.cancelAfterCombatEffects();
         game.view().set(Attributes.QUEUED_COMBAT_ACTING, combat.actingMinionId());
         game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, combat.defendingMinionId());
@@ -551,9 +549,8 @@ public final class CombatContinuationActions {
      * @return {@code true} if {@code Quickness} was already played this round
      */
     public static boolean isQuicknessUsedThisRound(Game game, View subject) {
-        if (game == null || subject == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(subject, "subject is null");
         return subject.isUsedInCombatRound("101538");
     }
 
@@ -565,9 +562,8 @@ public final class CombatContinuationActions {
      * @param subject the vampire view, may be {@code null}
      */
     public static void recordQuicknessUsedThisRound(CombatView combat, View subject) {
-        if (combat == null || subject == null) {
-            return;
-        }
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(subject, "subject is null");
         subject.markUsedInCombatRound("101538");
     }
 
@@ -637,14 +633,14 @@ public final class CombatContinuationActions {
                     String choice = actionView.optionalString(Attributes.ANARCH_FREE_PRESS_CHOICE).orElse("NO").trim();
                     if ("YES".equalsIgnoreCase(choice)) {
                         actionView.optionalId(Attributes.TARGET_CARD)
-                                .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                .map(game::getView)
                                 .filter(press -> press.isInPlay()
                                         && !press.isContested()
                                         && !press.optionalBoolean(Attributes.LOCKED, false))
                                 .ifPresent(press -> {
                                     press.set(Attributes.LOCKED, true);
                                     actionView.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                                            .map(game::getView)
                                             .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                             .ifPresent(actor -> actor.set(Attributes.BLOOD,
                                                     actor.optionalInteger(Attributes.BLOOD, 0) + 1));
@@ -763,7 +759,7 @@ public final class CombatContinuationActions {
     public static void resolveAttachHeroicMight(Game game, ActionView action, boolean superior) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         View card = action.sourceCard().orElse(null);
         if (actor == null || card == null) {
             return;
@@ -772,7 +768,7 @@ public final class CombatContinuationActions {
         card.set(Attributes.EFFECT_LEVEL,
                 superior ? Attributes.EFFECT_LEVEL_SUPERIOR : Attributes.EFFECT_LEVEL_INFERIOR);
         actor.attachView(card);
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        action.actingPlayer().reconcile();
     }
 
     /**
@@ -821,10 +817,7 @@ public final class CombatContinuationActions {
                 || Boolean.parseBoolean(actingMinion.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
             return List.of();
         }
-        PlayerView controller = resolvePlayerView(game, actingMinion.controllerId());
-        if (controller == null) {
-            return List.of();
-        }
+        PlayerView controller = game.view().player(actingMinion.controllerId());
         int availablePool = controller.pool();
         int availableBlood = actingMinion.optionalInteger(Attributes.BLOOD, 0);
         List<UUID> result = new ArrayList<>();
@@ -857,25 +850,21 @@ public final class CombatContinuationActions {
     public static void resolveBiothaumaturgicExperimentInferior(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         UUID targetCardId = action.optionalId(Attributes.TARGET_CARD).orElse(null);
         if (actor == null || targetCardId == null
                 || Boolean.parseBoolean(actor.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
             return;
         }
-        View retainer = game.views().filter(v -> targetCardId.equals(v.id())).findFirst().orElse(null);
-        if (retainer == null
-                || retainer.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
+        View retainer = game.getView(targetCardId);
+        if (retainer.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
             return;
         }
         Card card = retainer.optionalCard().orElse(null);
         if (!isAnimalRetainer(card)) {
             return;
         }
-        PlayerView controller = resolvePlayerView(game, actor.controllerId());
-        if (controller == null) {
-            return;
-        }
+        PlayerView controller = game.view().player(actor.controllerId());
         int poolCost = CardCostCalculator.parsePrintedCost(card, Card.POOL_COST);
         int bloodCost = CardCostCalculator.parsePrintedCost(card, Card.BLOOD_COST);
         if (poolCost > 0) {
@@ -910,14 +899,11 @@ public final class CombatContinuationActions {
         if (card == null || targetMinionId == null) {
             return;
         }
-        View target = game.views().filter(v -> targetMinionId.equals(v.id())).findFirst().orElse(null);
-        if (target == null) {
-            return;
-        }
+        View target = game.getView(targetMinionId);
         card.moveTo(Region.IN_PLAY);
         target.attachView(card);
         target.reconcile();
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        action.actingPlayer().reconcile();
         game.reconcile();
     }
 
@@ -935,7 +921,7 @@ public final class CombatContinuationActions {
     public static void resolveRutorsHand(Game game, ActionView action, boolean superior) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        View actor = action.actingMinion().orElse(null);
+        View actor = action.actingMinion();
         View card = action.sourceCard().orElse(null);
         if (actor == null || card == null) {
             return;
@@ -945,7 +931,7 @@ public final class CombatContinuationActions {
         actor.attachView(card);
         card.syncProvidedGameActions();
         actor.reconcile();
-        action.actingPlayer().ifPresent(PlayerView::reconcile);
+        action.actingPlayer().reconcile();
         game.reconcile();
 
         if (superior && actor.optionalInteger(Attributes.BLOOD, 0) >= 3) {
@@ -983,10 +969,7 @@ public final class CombatContinuationActions {
                         .build())
                 .evaluate((game, actionView) -> {
                     UUID actorId = actionView.mandatoryId(Attributes.TARGET_MINION);
-                    View actor = game.views().filter(v -> actorId.equals(v.id())).findFirst().orElse(null);
-                    if (actor == null) {
-                        return;
-                    }
+                    View actor = game.getView(actorId);
                     String choice = actionView.mandatoryString(Attributes.RUTORS_HAND_CHOICE);
                     if ("BURN_3_BLOOD".equalsIgnoreCase(choice)
                             && actor.optionalInteger(Attributes.BLOOD, 0) >= 3) {
@@ -1008,13 +991,9 @@ public final class CombatContinuationActions {
      * @return list of matching hand card entity UUIDs
      */
     public static List<UUID> eligibleCombatCardsInHand(Game game, UUID playerId) {
-        if (game == null || playerId == null) {
-            return List.of();
-        }
-        PlayerView player = resolvePlayerView(game, playerId);
-        if (player == null) {
-            return List.of();
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(playerId, "playerId is null");
+        PlayerView player = game.view().player(playerId);
         return player.hand().stream()
                 .filter(v -> v.optionalCard()
                         .map(c -> c.get(Card.TYPE))
@@ -1034,16 +1013,12 @@ public final class CombatContinuationActions {
      * @param cardId   hand card entity UUID to discard, may be {@code null}
      */
     public static void discardCardFromHandWithoutDraw(Game game, UUID playerId, UUID cardId) {
-        if (game == null || playerId == null || cardId == null) {
-            return;
-        }
-        PlayerView player = resolvePlayerView(game, playerId);
-        if (player == null) {
-            return;
-        }
-        View card = game.views().filter(v -> cardId.equals(v.id())).findFirst().orElse(null);
-        if (card == null
-                || card.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(playerId, "playerId is null");
+        Objects.requireNonNull(cardId, "cardId is null");
+        PlayerView player = game.view().player(playerId);
+        View card = game.getView(cardId);
+        if (card.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
             return;
         }
         card.set(Attributes.INDEX, player.ashHeap().size());
@@ -1066,9 +1041,8 @@ public final class CombatContinuationActions {
      * @return {@code true} if a frenzy card is being played on a controlled Salubri
      */
     public static boolean isFrenzyPlayedOnControlledSalubri(Game game, UUID controllerId) {
-        if (game == null || controllerId == null) {
-            return false;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(controllerId, "controllerId is null");
         GameActionView currentGa = game.view().currentGameAction().orElse(null);
         if (currentGa == null) {
             return false;
@@ -1087,7 +1061,7 @@ public final class CombatContinuationActions {
         // 1. Explicit minion target argument
         UUID targetId = currentGa.optionalId(Attributes.TARGET_MINION).orElse(null);
         if (targetId != null) {
-            View target = game.views().filter(v -> targetId.equals(v.id())).findFirst().orElse(null);
+            View target = game.getView(targetId);
             if (isControlledSalubri.test(target)) {
                 return true;
             }
@@ -1101,8 +1075,7 @@ public final class CombatContinuationActions {
         UUID subjectId = currentGa.subjectId().orElse(null);
         if (combat != null && subjectId != null && combat.isCombatant(subjectId)) {
             UUID oppId = combat.opposingMinionId(subjectId);
-            View opp = game.views().filter(v -> oppId.equals(v.id())).findFirst().orElse(null);
-            return isControlledSalubri.test(opp);
+            return isControlledSalubri.test(game.getView(oppId));
         }
         return false;
     }

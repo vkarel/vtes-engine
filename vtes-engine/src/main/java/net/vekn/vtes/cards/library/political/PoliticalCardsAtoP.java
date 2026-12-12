@@ -474,16 +474,13 @@ public final class PoliticalCardsAtoP {
                                             if (raw.isBlank()) {
                                                 return;
                                             }
-                                            UUID callerPlayerId = ref.callingPlayer().map(PlayerView::id).orElse(null);
+                                            UUID callerPlayerId = ref.callingPlayerId();
                                             for (String token : raw.split(",")) {
                                                 String trimmed = token.trim();
                                                 if (!trimmed.isEmpty()) {
                                                     UUID minionId = UUID.fromString(trimmed);
-                                                    game.views()
-                                                            .filter(v -> minionId.equals(v.id()))
-                                                            .findFirst()
-                                                            .ifPresent(v -> TimedMinionRestrictions.applySilence(
-                                                                    v, EffectDuration.END_OF_TURN, callerPlayerId, "102276"));
+                                                    TimedMinionRestrictions.applySilence(
+                                                            game.getView(minionId), EffectDuration.END_OF_TURN, callerPlayerId, "102276");
                                                 }
                                             }
                                         }))
@@ -1592,7 +1589,7 @@ private static List<UUID> eligibleKinTargets(Game game, View actor) {
                 .regions(Region.READY)
                 .selections(1, 5)
                 .candidates(av -> av.game().view().currentAction()
-                        .flatMap(ActionView::actingMinion)
+                        .map(ActionView::actingMinion)
                         .map(actor -> {
                             int cap = actor.integerValue(Attributes.CAPACITY, 0).value();
                             return av.game().views()
@@ -1648,7 +1645,7 @@ private static List<UUID> eligibleKinTargets(Game game, View actor) {
                                 && p.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> {
                             av.provider().ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
-                            game.view().currentCombat().ifPresent(c -> c.enterEndOfCombat());
+                            game.view().mandatoryCurrentCombat().enterEndOfCombat();
                         }));
     }
 
@@ -1822,7 +1819,7 @@ private static List<UUID> eligibleKinTargets(Game game, View actor) {
                                         .candidates(av -> PoliticalCardHelpers.matchingViews(av.game(), allOf(isReady(), isVampire())))
                                         .exactTotal(av -> {
                                             int cap = av.game().view().currentAction()
-                                                    .flatMap(ActionView::actingMinion)
+                                                    .map(ActionView::actingMinion)
                                                     .map(PoliticalCardHelpers::capacityOf)
                                                     .orElse(2);
                                             return Math.max(1, (cap + 1) / 2);
@@ -2237,7 +2234,7 @@ private static List<UUID> eligibleKinTargets(Game game, View actor) {
                                         .regions(Region.READY, Region.TORPOR)
                                         .candidates(av -> {
                                             int actorCap = av.game().view().currentAction()
-                                                    .flatMap(ActionView::actingMinion)
+                                                    .map(ActionView::actingMinion)
                                                     .map(PoliticalCardHelpers::capacityOf)
                                                     .orElse(0);
                                             return av.game().views()
@@ -2415,7 +2412,7 @@ private static List<UUID> eligibleKinTargets(Game game, View actor) {
                                         .regions(Region.READY)
                                         .selections(1, 10)
                                         .candidates(av -> av.game().view().currentAction()
-                                                .flatMap(ActionView::actingMinion)
+                                                .map(ActionView::actingMinion)
                                                 .map(actor -> eligibleKinTargets(av.game(), actor))
                                                 .orElse(List.of()))
                                         .build())
@@ -2808,7 +2805,7 @@ private static CardBuilder permanentPoliticalWithBurnRef(
                                         .regions(Region.READY, Region.TORPOR)
                                         .candidates(av -> {
                                             boolean isIC = av.game().view().currentAction()
-                                                    .flatMap(ActionView::actingMinion)
+                                                    .map(ActionView::actingMinion)
                                                     .map(a -> vampireWithTitle(Title.INNER_CIRCLE).test(av.game(), a))
                                                     .orElse(false);
                                             return av.game().views()
@@ -2854,7 +2851,7 @@ private static CardBuilder permanentPoliticalWithBurnRef(
                                         .regions(Region.READY)
                                         .candidates(av -> {
                                             View actor = av.game().view().currentAction()
-                                                    .flatMap(ActionView::actingMinion).orElse(null);
+                                                    .map(ActionView::actingMinion).orElse(null);
                                             int cap = actor != null ? PoliticalCardHelpers.capacityOf(actor) : 0;
                                             return av.game().views()
                                                     .filter(v -> isReady().test(av.game(), v)

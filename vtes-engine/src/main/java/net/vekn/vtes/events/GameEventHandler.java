@@ -172,10 +172,7 @@ public class GameEventHandler {
         Set<UUID> seen = new HashSet<>();
         UUID cursorId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
         while (cursorId != null && seen.add(cursorId)) {
-            PlayerView player = resolvePlayerView(game, cursorId);
-            if (player == null) {
-                break;
-            }
+            PlayerView player = game.view().player(cursorId);
             if (!player.isOusted()) {
                 orderedPlayers.add(player);
             }
@@ -604,8 +601,8 @@ public class GameEventHandler {
                                     && !host.isContested())
                             .orElse(false))
                     .filter(v -> {
-                        PlayerView ctrl = resolvePlayerView(game, v.controllerId());
-                        return ctrl != null && !ctrl.isOusted() && previousControllerId.equals(ctrl.prey().id());
+                        PlayerView ctrl = game.view().player(v.controllerId());
+                        return !ctrl.isOusted() && previousControllerId.equals(ctrl.prey().id());
                     })
                     .findFirst()
                     .orElse(null);
@@ -706,8 +703,8 @@ public class GameEventHandler {
             permanent.set(Attributes.CONTROLLER, ownerId);
         }
 
-        PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
-        PlayerView previousController = resolvePlayerView(game, previousControllerId);
+        PlayerView ownerPlayer = ownerId != null ? game.view().player(ownerId) : null;
+        PlayerView previousController = previousControllerId != null ? game.view().player(previousControllerId) : null;
 
         final Region finalTargetRegion = effectiveTargetRegion;
         if (finalTargetRegion == Region.ASH_HEAP
@@ -717,7 +714,7 @@ public class GameEventHandler {
         }
         permanent.moveTo(finalTargetRegion);
         permanent.optionalId(Attributes.MERGED_ENTITY_ID)
-                .flatMap(mergedId -> game.views().filter(v -> mergedId.equals(v.id())).findFirst())
+                .map(game::getView)
                 .ifPresent(mergedPartner -> {
                     mergedPartner.set(Attributes.BLOOD, 0);
                     if (finalTargetRegion == Region.ASH_HEAP && ownerPlayer != null) {
@@ -744,18 +741,6 @@ public class GameEventHandler {
             enqueueCheckGameState(game);
         }
         context.leave();
-    }
-
-    private static PlayerView resolvePlayerView(Game game, UUID playerId) {
-        if (playerId == null) {
-            return null;
-        }
-        return game.views()
-                .filter(v -> playerId.equals(v.id()))
-                .filter(PlayerView.class::isInstance)
-                .map(PlayerView.class::cast)
-                .findFirst()
-                .orElse(null);
     }
 
     /**
@@ -1247,10 +1232,10 @@ public class GameEventHandler {
             return;
         }
 
-        UUID ownerId = minionView.optionalId(Attributes.OWNER).orElse(null);
-        UUID previousControllerId = minionView.optionalId(Attributes.CONTROLLER).orElse(null);
-        PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
-        PlayerView previousController = resolvePlayerView(game, previousControllerId);
+        UUID ownerId = minionView.ownerId();
+        UUID previousControllerId = minionView.controllerId();
+        PlayerView ownerPlayer = game.view().player(ownerId);
+        PlayerView previousController = game.view().player(previousControllerId);
 
         if (currentRegion == Region.READY && targetRegion != Region.READY) {
             dispatchTriggersNow(game,
@@ -1351,10 +1336,7 @@ public class GameEventHandler {
         if (hostTargetRegion != Region.REMOVED) {
             return Region.ASH_HEAP;
         }
-        boolean controlledByOusted = attached.optionalId(Attributes.CONTROLLER)
-                .map(id -> resolvePlayerView(game, id))
-                .map(PlayerView::isOusted)
-                .orElse(false);
+        boolean controlledByOusted = game.view().player(attached.controllerId()).isOusted();
         return controlledByOusted ? Region.REMOVED : Region.ASH_HEAP;
     }
 
@@ -1790,7 +1772,7 @@ public class GameEventHandler {
                 }
             } else if (!action.optionalBoolean("canceledBeforeResolution", false)
                     || action.optionalBoolean(Attributes.POST_BLOCK_DONE, false)) {
-                action.actingMinion().ifPresent(actor -> {
+                View actor = action.actingMinion();
                     String actionKey = action.optionalString(Attributes.CARD_ID)
                             .orElseGet(() -> action.definition().id());
                     String existing = actor.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).orElse("");
@@ -1799,7 +1781,6 @@ public class GameEventHandler {
                     } else if (!java.util.Arrays.asList(existing.split(",")).contains(actionKey)) {
                         actor.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, existing + "," + actionKey);
                     }
-                });
             }
         }
 
@@ -1821,11 +1802,8 @@ public class GameEventHandler {
             StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
             action.definition().onBlocked(game, action, blocker);
             UUID combatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
-            boolean actorStillReady = game.views()
-                    .filter(v -> combatActorId.equals(v.id()))
-                    .findFirst()
-                    .map(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .orElse(false);
+            boolean actorStillReady = game.getView(combatActorId)
+                    .optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
             if (action.definition().skipsCombatOnBlock()
                     || action.optionalBoolean(Attributes.SKIP_COMBAT_ON_BLOCK, false)) {
                 if (StandardGameActions.handleBlockedSelfRescue(game, action, blocker)) {
@@ -1864,33 +1842,33 @@ public class GameEventHandler {
         }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
-            action.actingMinion()
-                    .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+            View actor = action.actingMinion();
+            if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                actor.set(Attributes.LOCKED, false);
+            }
         }
 
         for (UUID sourceId : playedCardIds) {
-            game.views()
-                    .filter(v -> sourceId.equals(v.id()))
-                    .findFirst()
-                    .ifPresent(card -> movePlayedCardToAshHeap(game, card));
+            movePlayedCardToAshHeap(game, game.getView(sourceId));
         }
 
-        action.actingMinion()
-                .filter(actor -> actor.isInPlay() && !actor.isContested())
-                .filter(actor -> actor.optionalBoolean(Attributes.RECYCLE_PLAYED_ACTION_TO_LIBRARY, false))
-                .ifPresent(actor -> action.optionalId(Attributes.SOURCE_CARD)
-                        .flatMap(sourceId -> game.views().filter(v -> sourceId.equals(v.id())).findFirst())
-                        .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
-                        .filter(card -> actor.controllerId().equals(card.ownerId()))
-                        .filter(card -> card.optionalCard()
-                                .map(c -> "Action".equals(c.get(net.vekn.vtes.cards.Card.TYPE)))
-                                .orElse(false))
-                        .ifPresent(card -> actor.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, card.id())));
+        View recycleActor = action.actingMinion();
+        if (recycleActor.isInPlay()
+                && !recycleActor.isContested()
+                && recycleActor.optionalBoolean(Attributes.RECYCLE_PLAYED_ACTION_TO_LIBRARY, false)) {
+            action.optionalId(Attributes.SOURCE_CARD)
+                    .map(game::getView)
+                    .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                    .filter(card -> recycleActor.controllerId().equals(card.ownerId()))
+                    .filter(card -> card.optionalCard()
+                            .map(c -> "Action".equals(c.get(net.vekn.vtes.cards.Card.TYPE)))
+                            .orElse(false))
+                    .ifPresent(card -> recycleActor.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, card.id()));
+        }
 
         for (ActionEffectView effectView : effects) {
             UUID effectId = effectView.id();
-            if (game.views().anyMatch(v -> effectId.equals(v.id()))) {
+            if (game.hasView(effectId)) {
                 game.removeEntity(effectId);
             }
         }
@@ -1902,7 +1880,7 @@ public class GameEventHandler {
                 && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1;
         UUID ilonkaVictimId = ilonkaEligibleBleed ? action.targetPlayerId().orElse(null) : null;
         UUID ilonkaActorPlayerId = ilonkaEligibleBleed ? action.actingPlayerId() : null;
-        if (game.views().anyMatch(v -> actionId.equals(v.id()))) {
+        if (game.hasView(actionId)) {
             action.set(Attributes.ACTION_STEP, ActionState.RESOLVED);
             game.removeEntity(actionId);
         }
@@ -2033,9 +2011,7 @@ public class GameEventHandler {
 
         UUID callingPlayerId = referendum.callingPlayerId();
         UUID callingMinionId = referendum.callingMinionId().orElse(null);
-        boolean callerActive = referendum.callingPlayer()
-                .map(p -> !p.isOusted())
-                .orElse(false);
+        boolean callerActive = !referendum.callingPlayer().isOusted();
         if (callerActive && !autoPassed) {
             referendum.enterPostReferendum();
         } else {
@@ -2292,11 +2268,11 @@ public class GameEventHandler {
         }
 
         for (CombatEffectView effectView : List.copyOf(combat.attachedEffects())) {
-            if (game.views().anyMatch(v -> effectView.id().equals(v.id()))) {
+            if (game.hasView(effectView.id())) {
                 game.removeEntity(effectView.id());
             }
         }
-        if (game.views().anyMatch(v -> combat.id().equals(v.id()))) {
+        if (game.hasView(combat.id())) {
             game.removeEntity(combat.id());
         }
         GameView gameView = game.view();
@@ -2349,11 +2325,10 @@ public class GameEventHandler {
             context.leave();
             return;
         }
-        Optional<View> actingMinion = game.views().filter(v -> actingMinionId.equals(v.id())).findFirst();
-        boolean actingReadyAndUncontested = actingMinion
-                .map(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !m.isContested())
-                .orElse(false);
+        View actingMinion = game.getView(actingMinionId);
+        boolean actingReadyAndUncontested =
+                actingMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !actingMinion.isContested();
 
         if (action.optionalBoolean(Attributes.YAWP_COURT_IN_COMBAT, false)) {
             action.resumeAfterYawpCourt(actingReadyAndUncontested);
@@ -2364,9 +2339,8 @@ public class GameEventHandler {
         if (continueAction && actingReadyAndUncontested) {
             boolean canFinishContinuation = true;
             if (formOfMistContinuePending) {
-                View actor = actingMinion.get();
-                if (actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                    StandardGameActions.payBlood(actor, 1);
+                if (actingMinion.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                    StandardGameActions.payBlood(actingMinion, 1);
                     action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
                 } else {
                     canFinishContinuation = false;
@@ -2409,37 +2383,37 @@ public class GameEventHandler {
         }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
-            action.actingMinion()
-                    .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .ifPresent(actor -> actor.set(Attributes.LOCKED, false));
+            View actor = action.actingMinion();
+            if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                actor.set(Attributes.LOCKED, false);
+            }
         }
 
         for (UUID sourceId : playedCardIds) {
-            game.views()
-                    .filter(v -> sourceId.equals(v.id()))
-                    .findFirst()
-                    .ifPresent(card -> movePlayedCardToAshHeap(game, card));
+            movePlayedCardToAshHeap(game, game.getView(sourceId));
         }
 
-        action.actingMinion()
-                .filter(actor -> actor.isInPlay() && !actor.isContested())
-                .filter(actor -> actor.optionalBoolean(Attributes.RECYCLE_PLAYED_ACTION_TO_LIBRARY, false))
-                .ifPresent(actor -> action.optionalId(Attributes.SOURCE_CARD)
-                        .flatMap(sourceId -> game.views().filter(v -> sourceId.equals(v.id())).findFirst())
-                        .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
-                        .filter(card -> actor.controllerId().equals(card.ownerId()))
-                        .filter(card -> card.optionalCard()
-                                .map(c -> "Action".equals(c.get(net.vekn.vtes.cards.Card.TYPE)))
-                                .orElse(false))
-                        .ifPresent(card -> actor.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, card.id())));
+        View recycleActor = action.actingMinion();
+        if (recycleActor.isInPlay()
+                && !recycleActor.isContested()
+                && recycleActor.optionalBoolean(Attributes.RECYCLE_PLAYED_ACTION_TO_LIBRARY, false)) {
+            action.optionalId(Attributes.SOURCE_CARD)
+                    .map(game::getView)
+                    .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                    .filter(card -> recycleActor.controllerId().equals(card.ownerId()))
+                    .filter(card -> card.optionalCard()
+                            .map(c -> "Action".equals(c.get(net.vekn.vtes.cards.Card.TYPE)))
+                            .orElse(false))
+                    .ifPresent(card -> recycleActor.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, card.id()));
+        }
 
         for (ActionEffectView effectView : effects) {
             UUID effectId = effectView.id();
-            if (game.views().anyMatch(v -> effectId.equals(v.id()))) {
+            if (game.hasView(effectId)) {
                 game.removeEntity(effectId);
             }
         }
-        if (game.views().anyMatch(v -> action.id().equals(v.id()))) {
+        if (game.hasView(action.id())) {
             action.set(Attributes.ACTION_STEP, ActionState.RESOLVED);
             game.removeEntity(action.id());
         }
@@ -2482,9 +2456,7 @@ public class GameEventHandler {
     }
 
     private static void releaseDelayedActionReplacements(Game game) {
-        if (game == null || game.view() == null || game.view().players() == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
         for (PlayerView player : game.view().players()) {
             if (!player.isOusted()
                     && player.releaseDelayedActionReplacements() > 0
@@ -2507,14 +2479,11 @@ public class GameEventHandler {
     }
 
     private static void checkRedListTrophyAfterCombat(Game game, UUID actingMinionId, UUID defendingMinionId) {
-        if (game == null || actingMinionId == null || defendingMinionId == null) {
-            return;
-        }
-        View acting = game.views().filter(v -> actingMinionId.equals(v.id())).findFirst().orElse(null);
-        View defending = game.views().filter(v -> defendingMinionId.equals(v.id())).findFirst().orElse(null);
-        if (acting == null || defending == null) {
-            return;
-        }
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(actingMinionId, "actingMinionId is null");
+        Objects.requireNonNull(defendingMinionId, "defendingMinionId is null");
+        View acting = game.getView(actingMinionId);
+        View defending = game.getView(defendingMinionId);
         if (defending.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
                 && acting.isInPlay()) {
             StandardGameActions.openRedListTrophySearchIfApplicable(game, acting, defending);
@@ -2528,12 +2497,11 @@ public class GameEventHandler {
         if (action.optionalBoolean("actionBlockedWindowDone", false)) {
             return false;
         }
-        View actor = action.actingMinion().orElse(null);
-        PlayerView actingPlayer = action.actingPlayer().orElse(null);
+        View actor = action.actingMinion();
+        PlayerView actingPlayer = action.actingPlayer();
         if (actor == null
                 || actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                 || actor.isContested()
-                || actingPlayer == null
                 || actingPlayer.isOusted()) {
             return false;
         }
@@ -2587,13 +2555,12 @@ public class GameEventHandler {
         int damage = action.effectLevel()
                 .filter(level -> "SUPERIOR".equalsIgnoreCase(level))
                 .isPresent() ? 1 : 2;
-        action.actingMinion()
-                .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .ifPresent(actor -> {
-                    StandardGameActions.applyNonCombatAggravatedDamage(game, actor, damage);
-                    game.view().appendCurrentActionLogDetail(
-                            "Force of Will deals " + damage + " unpreventable aggravated damage");
-                });
+        View actor = action.actingMinion();
+        if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+            StandardGameActions.applyNonCombatAggravatedDamage(game, actor, damage);
+            game.view().appendCurrentActionLogDetail(
+                    "Force of Will deals " + damage + " unpreventable aggravated damage");
+        }
     }
 
     private static boolean openPostBlockWindowIfApplicable(Game game, GameView gameView, ActionView action) {
@@ -2604,7 +2571,7 @@ public class GameEventHandler {
         if (blockerId == null) {
             return false;
         }
-        View blocker = game.views().filter(v -> blockerId.equals(v.id())).findFirst().orElse(null);
+        View blocker = game.getView(blockerId);
         ActionState previousState = action.state();
         UUID previousImpulse = action.impulsePlayerId().orElse(null);
         GameWindow previousWindow = gameView.currentWindow();
@@ -2614,7 +2581,7 @@ public class GameEventHandler {
                 && blocker.optionalBoolean(Attributes.LOCKED, false)) {
             UUID blockingPlayerId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
             PlayerView blockingPlayer = blockingPlayerId != null
-                    ? resolvePlayerView(game, blockingPlayerId)
+                    ? game.view().player(blockingPlayerId)
                     : null;
             if (blockingPlayer != null && !blockingPlayer.isOusted()) {
                 action.set(Attributes.ACTION_STEP, ActionState.POST_BLOCK);
@@ -2651,12 +2618,11 @@ public class GameEventHandler {
 
         // Also check if the acting player holds a usable POST_BLOCK modifier (e.g.
         // Go-getter [OBF])
-        View actor = action.actingMinion().orElse(null);
-        PlayerView actingPlayer = action.actingPlayer().orElse(null);
+        View actor = action.actingMinion();
+        PlayerView actingPlayer = action.actingPlayer();
         if (actor != null
                 && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !actor.isContested()
-                && actingPlayer != null
                 && !actingPlayer.isOusted()) {
             action.enterPostBlockForActingPlayer();
             boolean hasPlayableActorPostBlock = actingPlayer.hand().stream()
@@ -2722,12 +2688,11 @@ public class GameEventHandler {
         if (action.optionalBoolean(Attributes.POST_ACTION_DONE, false)) {
             return false;
         }
-        View actor = action.actingMinion().orElse(null);
-        PlayerView actingPlayer = action.actingPlayer().orElse(null);
+        View actor = action.actingMinion();
+        PlayerView actingPlayer = action.actingPlayer();
         if (actor == null
                 || actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                 || actor.isContested()
-                || actingPlayer == null
                 || actingPlayer.isOusted()) {
             return false;
         }
@@ -2837,23 +2802,20 @@ public class GameEventHandler {
      * @param card the played card view, may be {@code null}
      */
     public static void movePlayedCardToAshHeap(Game game, View card) {
-        if (game == null || card == null
-                || card.type() != EntityType.CARD
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(card, "card is null");
+        if (card.type() != EntityType.CARD
                 || card.optionalEnum(Attributes.REGION, Region.class, null) != Region.AS_IS_PLAYED) {
             return;
         }
-        UUID ownerId = card.optionalId(Attributes.OWNER).orElse(null);
-        UUID controllerId = card.optionalId(Attributes.CONTROLLER).orElse(null);
-        PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
-        PlayerView controllerPlayer = resolvePlayerView(game, controllerId);
-        if (ownerPlayer != null) {
-            card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
-        }
+        UUID ownerId = card.ownerId();
+        UUID controllerId = card.controllerId();
+        PlayerView ownerPlayer = game.view().player(ownerId);
+        PlayerView controllerPlayer = game.view().player(controllerId);
+        card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
         card.moveTo(Region.ASH_HEAP);
-        if (ownerPlayer != null) {
-            ownerPlayer.reconcile();
-        }
-        if (controllerPlayer != null && !controllerPlayer.id().equals(ownerId)) {
+        ownerPlayer.reconcile();
+        if (!controllerPlayer.id().equals(ownerId)) {
             controllerPlayer.reconcile();
         }
     }
@@ -2864,29 +2826,26 @@ public class GameEventHandler {
      * from any host, clearing {@link Attributes#COUNTERS}, moving it to its owner's
      * {@link Region#ASH_HEAP}, and reconciling affected players and host.
      *
-     * @param game the game instance, may be {@code null}
-     * @param card the in-play card view to burn, may be {@code null}
+     * @param game the game instance, must not be {@code null}
+     * @param card the in-play card view to burn, must not be {@code null}
      */
     public static void burnInPlayCard(Game game, View card) {
-        if (game == null || card == null
-                || card.type() != EntityType.CARD
-                || !card.isInPlay()) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(card, "card is null");
+        if (card.type() != EntityType.CARD || !card.isInPlay()) {
             return;
         }
-        UUID hostId = card.optionalId(Attributes.ATTACHED_TO).orElse(null);
-        View host = hostId != null
-                ? game.views().filter(v -> hostId.equals(v.id())).findFirst().orElse(null)
-                : null;
+        View host = card.optionalId(Attributes.ATTACHED_TO)
+                .map(game::getView)
+                .orElse(null);
         if (host != null) {
             host.detachView(card);
         }
-        UUID ownerId = card.optionalId(Attributes.OWNER).orElse(null);
-        UUID controllerId = card.optionalId(Attributes.CONTROLLER).orElse(null);
-        PlayerView ownerPlayer = resolvePlayerView(game, ownerId);
-        PlayerView controllerPlayer = resolvePlayerView(game, controllerId);
-        if (ownerPlayer != null) {
-            card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
-        }
+        UUID ownerId = card.ownerId();
+        UUID controllerId = card.controllerId();
+        PlayerView ownerPlayer = game.view().player(ownerId);
+        PlayerView controllerPlayer = game.view().player(controllerId);
+        card.set(Attributes.INDEX, ownerPlayer.ashHeap().size());
         if (card.optionalInteger(Attributes.COUNTERS).isPresent()) {
             card.set(Attributes.COUNTERS, (String) null);
         }
@@ -2894,10 +2853,8 @@ public class GameEventHandler {
         if (host != null) {
             host.reconcile();
         }
-        if (ownerPlayer != null) {
-            ownerPlayer.reconcile();
-        }
-        if (controllerPlayer != null && !controllerPlayer.id().equals(ownerId)) {
+        ownerPlayer.reconcile();
+        if (!controllerPlayer.id().equals(ownerId)) {
             controllerPlayer.reconcile();
         }
     }

@@ -213,7 +213,7 @@ public final class CryptCardHelpers {
                         return;
                     }
                     View discarded = actionView.optionalId(Attributes.TARGET_CARD)
-                            .flatMap(id -> game.views().filter(v -> id.equals(v.id())).findFirst())
+                            .map(game::getView)
                             .orElse(null);
                     int bonus = 1;
                     if (discarded != null) {
@@ -226,10 +226,9 @@ public final class CryptCardHelpers {
                         discarded.moveTo(Region.ASH_HEAP);
                     }
                     int totalBonus = bonus;
-                    game.view().currentReferendum().ifPresent(ref -> {
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                         ref.addPlayerBonusVotes(playerId, totalBonus);
                         ref.markPollingAbilityUsed(provider.id(), actionId);
-                    });
                     game.reconcile();
                 });
     }
@@ -295,9 +294,7 @@ public final class CryptCardHelpers {
     }
 
     static long readyMinionCount(PlayerView player) {
-        if (player == null || player.game() == null) {
-            return 0;
-        }
+        Objects.requireNonNull(player, "player is null");
         return player.game().views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                         && !v.isContested()
@@ -306,9 +303,7 @@ public final class CryptCardHelpers {
     }
 
     static long countControlledLocations(PlayerView player) {
-        if (player == null || player.game() == null) {
-            return 0;
-        }
+        Objects.requireNonNull(player, "player is null");
         return player.game().views()
                 .filter(v -> v.isInPlay()
                         && !v.isContested()
@@ -464,7 +459,7 @@ public final class CryptCardHelpers {
             return false;
         }
         return view.optionalId(Attributes.ATTACHED_TO)
-                .flatMap(hostId -> game.views().filter(h -> hostId.equals(h.id())).findFirst())
+                .map(game::getView)
                 .filter(host -> host.isInPlay() && !host.isContested()
                         && ctrlId.equals(host.controllerId())
                         && CardRequirements.isVampire().test(game, host))
@@ -1561,9 +1556,10 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
                         withinUsageLimit(actionId, limit)))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     StandardGameActions.payBlood(vamp, bloodCost);
-                    game.view().currentAction().ifPresent(a -> a.set(
+                    ActionView a = game.view().mandatoryCurrentAction();
+                    a.set(
                             Attributes.BLEED_AMOUNT,
-                            a.optionalInteger(Attributes.BLEED_AMOUNT, 0) + bleedBonus));
+                            a.optionalInteger(Attributes.BLEED_AMOUNT, 0) + bleedBonus);
                     recordUsage(game, vamp, actionId, limit);
                 }));
     }
@@ -1623,9 +1619,10 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
                         withinUsageLimit(actionId, limit)))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     StandardGameActions.payBlood(vamp, bloodCost);
-                    game.view().currentAction().ifPresent(a -> a.set(
+                    ActionView a = game.view().mandatoryCurrentAction();
+                    a.set(
                             Attributes.STEALTH,
-                            a.optionalInteger(Attributes.STEALTH, 0) + stealthBonus));
+                            a.optionalInteger(Attributes.STEALTH, 0) + stealthBonus);
                     recordUsage(game, vamp, actionId, limit);
                 }));
     }
@@ -1981,7 +1978,7 @@ public static void drawTopLibraryCard(PlayerView player) {
                 .enterCombat()
                 .resolveAction((game, action) -> {
                     if (bloodCost > 0) {
-                        action.actingMinion().ifPresent(actor -> StandardGameActions.payBlood(actor, bloodCost));
+                        StandardGameActions.payBlood(action.actingMinion(), bloodCost);
                     }
                     StandardGameActions.resolveEnterCombatAction(game, action);
                 });
@@ -2317,7 +2314,7 @@ public static GameActionDefinitionBuilder librarySearchToHandAction(
                         .directed(false)
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
-                            View actor = action.actingMinion().orElse(null);
+                            View actor = action.actingMinion();
                             View found = action.optionalId(SEARCH_LIBRARY_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
@@ -2504,14 +2501,14 @@ public static void moveLibraryCardToHandAndShuffle(PlayerView ctrl, View card) {
                             && action.state() != ActionState.RESOLVED
                             && !action.id().toString().equals(provider.optionalString(usedActionKey).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(vamp -> game.view().currentAction()
-                        .ifPresent(action -> {
+                .evaluate((game, av) -> av.provider().ifPresent(vamp -> {
+    ActionView action = game.view().mandatoryCurrentAction();
                             if (vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(vamp, 1);
                                 vamp.set(usedActionKey, action.id().toString());
                                 action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
                             }
-                        })));
+                        }));
     }
 
     /**
@@ -2697,14 +2694,14 @@ public static List<UUID> parseUuidList(String raw) {
                     }
                     return !ref.id().toString().equals(provider.optionalString(usedRefAttr).orElse(null));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(vamp -> game.view().currentReferendum()
-                        .ifPresent(ref -> {
+                .evaluate((game, av) -> av.provider().ifPresent(vamp -> {
+    ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             if (vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(vamp, 1);
                                 vamp.set(usedRefAttr, ref.id().toString());
                                 ref.addMinionBonusVotes(vamp.id(), 1);
                             }
-                        })));
+                        }));
     }
 
 /**
@@ -2980,8 +2977,8 @@ public static Card resolveStrikeCard(Game game, View source, String strikeId) {
                             StandardGameActions.ROUND_TREAT_AGGRAVATED_AS_NORMAL.equals(e.definition().id())
                                     && provider.id().equals(e.subjectId().orElse(null)));
                 })
-                .evaluate((game, av) -> av.provider().ifPresent(vamp -> game.view().currentCombat()
-                        .ifPresent(combat -> {
+                .evaluate((game, av) -> av.provider().ifPresent(vamp -> {
+    CombatView combat = game.view().mandatoryCurrentCombat();
                             if (vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(vamp, 1);
                                 combat.attachEffect(
@@ -2990,7 +2987,7 @@ public static Card resolveStrikeCard(Game game, View source, String strikeId) {
                                         vamp.id(),
                                         vamp.optionalString(Attributes.CARD_ID).orElse(null));
                             }
-                        })));
+                        }));
     }
 
     /**

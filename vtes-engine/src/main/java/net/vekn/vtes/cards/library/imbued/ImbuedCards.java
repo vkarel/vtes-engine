@@ -200,7 +200,7 @@ public final class ImbuedCards {
                                         && isReady().test(game, subject)
                                         && !subject.isUsedInAction("101705")
                                         && game.view().currentAction()
-                                                .flatMap(a -> a.actingMinion())
+                                                .map(a -> a.actingMinion())
                                                 .map(actor -> !isImbued().test(game, actor))
                                                 .orElse(false)
                                         && canGainIntercept().test(game, subject))
