@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
@@ -114,6 +114,86 @@ export function buildActionLogTree(entries: ClientActionLogEntry[]): ActionLogTr
     }
   }
   return roots;
+}
+
+/**
+ * Collects the ID of {@code node} and every descendant branch that has nested children.
+ */
+export function collectCollapsibleNodeIds(node: ActionLogTreeNode): string[] {
+  const ids: string[] = [];
+  const visit = (current: ActionLogTreeNode) => {
+    if (current.children.length > 0) {
+      ids.push(current.entry.id);
+      for (const child of current.children) {
+        visit(child);
+      }
+    }
+  };
+  visit(node);
+  return ids;
+}
+
+export interface ActionLogCollapseState {
+  collapsedIds: ReadonlySet<string>;
+  seenRootIds: ReadonlySet<string>;
+  previousActiveRootIds: ReadonlySet<string>;
+}
+
+export const EMPTY_ACTION_LOG_COLLAPSE_STATE: ActionLogCollapseState = {
+  collapsedIds: new Set(),
+  seenRootIds: new Set(),
+  previousActiveRootIds: new Set(),
+};
+
+/**
+ * Reconciles collapsed node IDs against the latest log tree and currently active root action log
+ * IDs: active actions stay expanded while in progress, and as soon as an action concludes (or when
+ * an already-concluded root appears on load/resync) its root and all nested collapsible details
+ * close automatically. User manual expand/collapse toggles on already-concluded actions are
+ * preserved across subsequent updates.
+ */
+export function reconcileActionLogCollapseState(
+  prev: ActionLogCollapseState,
+  roots: readonly ActionLogTreeNode[],
+  activeLogIds?: ReadonlySet<string>,
+): ActionLogCollapseState {
+  if (roots.length === 0) {
+    return prev.collapsedIds.size === 0 &&
+      prev.seenRootIds.size === 0 &&
+      prev.previousActiveRootIds.size === 0
+      ? prev
+      : EMPTY_ACTION_LOG_COLLAPSE_STATE;
+  }
+
+  const active = activeLogIds ?? new Set<string>();
+  const collapsedIds = new Set(prev.collapsedIds);
+  const seenRootIds = new Set(prev.seenRootIds);
+  const nextActiveRootIds = new Set<string>();
+
+  for (const root of roots) {
+    const rootId = root.entry.id;
+    const isActive = active.has(rootId);
+    if (isActive) {
+      nextActiveRootIds.add(rootId);
+      seenRootIds.add(rootId);
+      continue;
+    }
+
+    const wasActive = prev.previousActiveRootIds.has(rootId);
+    const isNewConcluded = !seenRootIds.has(rootId);
+    if (wasActive || isNewConcluded) {
+      for (const id of collectCollapsibleNodeIds(root)) {
+        collapsedIds.add(id);
+      }
+      seenRootIds.add(rootId);
+    }
+  }
+
+  return {
+    collapsedIds,
+    seenRootIds,
+    previousActiveRootIds: nextActiveRootIds,
+  };
 }
 
 const BLOCK_STATUS_IDS = new Set([
@@ -306,31 +386,44 @@ function ActionLogBranch({
 export function ActionLogTree({
   entries,
   cardsById = {},
+  activeLogIds,
 }: {
   entries: ClientActionLogEntry[];
   cardsById?: Record<string, KrcgCard>;
+  /** Root action-log entry IDs whose actions are currently in progress (kept expanded until concluded). */
+  activeLogIds?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  const [collapseState, setCollapseState] = useState<ActionLogCollapseState>(
+    EMPTY_ACTION_LOG_COLLAPSE_STATE,
+  );
   const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
   const listRef = useRef<HTMLUListElement | null>(null);
+  const roots = useMemo(() => buildActionLogTree(entries), [entries]);
+
+  useEffect(() => {
+    setCollapseState((prev) => reconcileActionLogCollapseState(prev, roots, activeLogIds));
+  }, [roots, activeLogIds]);
 
   useEffect(() => {
     const el = listRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [entries]);
+  }, [entries, collapseState.collapsedIds]);
 
   const handleToggleCollapse = (id: string) => {
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
+    setCollapseState((prev) => {
+      const nextCollapsed = new Set(prev.collapsedIds);
+      if (nextCollapsed.has(id)) {
+        nextCollapsed.delete(id);
       } else {
-        next.add(id);
+        nextCollapsed.add(id);
       }
-      return next;
+      return {
+        ...prev,
+        collapsedIds: nextCollapsed,
+      };
     });
   };
 
@@ -341,7 +434,6 @@ export function ActionLogTree({
   if (entries.length === 0) {
     return <div className="muted">{t('actionLog.empty')}</div>;
   }
-  const roots = buildActionLogTree(entries);
   return (
     <ul ref={listRef} className="action-log-tree">
       {roots.map((root) => (
@@ -349,7 +441,7 @@ export function ActionLogTree({
           key={root.entry.id}
           node={root}
           depth={0}
-          collapsedIds={collapsedIds}
+          collapsedIds={collapseState.collapsedIds}
           onToggleCollapse={handleToggleCollapse}
           cardsById={cardsById}
           failedIconUrls={failedIconUrls}

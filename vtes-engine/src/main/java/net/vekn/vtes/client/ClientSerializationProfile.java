@@ -54,6 +54,8 @@ public final class ClientSerializationProfile {
                 .gameAttribute(Attributes.PRIORITY_PLAYER)
                 .gameAttribute(Attributes.GAME_ACTION)
                 .gameAttribute(Attributes.CURRENT_ACTION)
+                .gameAttribute(Attributes.CURRENT_ACTION_LOG_ID)
+                .gameAttribute(Attributes.CURRENT_MASTER_LOG_ID)
                 .gameAttribute(Attributes.CURRENT_REFERENDUM)
                 .gameAttribute(Attributes.CURRENT_COMBAT)
                 .gameAttribute(Attributes.EDGE_HOLDER)

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n, {
@@ -276,6 +276,18 @@ export function ActionPanel() {
   const lastAutoPassKeyRef = useRef<string | null>(null);
 
   const selectedEntity = selectedEntityId ? entitiesById[selectedEntityId] ?? null : null;
+  const currentActionLogId = game?.attributes?.currentActionLogId ?? null;
+  const currentMasterLogId = game?.attributes?.currentMasterLogId ?? null;
+  const activeLogIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (currentActionLogId) {
+      ids.add(currentActionLogId);
+    }
+    if (currentMasterLogId) {
+      ids.add(currentMasterLogId);
+    }
+    return ids;
+  }, [currentActionLogId, currentMasterLogId]);
   const krcgCard = useAppSelector((state) =>
     selectCardById(state, selectedEntity?.cardId),
   );
@@ -1377,7 +1389,11 @@ export function ActionPanel() {
 
       <section className="panel-section game-log-section">
         <h3>{t('actionPanel.gameActionLogTitle')}</h3>
-        <ActionLogTree entries={actionLog} cardsById={cardsById} />
+        <ActionLogTree
+          entries={actionLog}
+          cardsById={cardsById}
+          activeLogIds={activeLogIds}
+        />
       </section>
 
       {showClientEventLog && (

@@ -522,5 +522,48 @@ class GameActionMetadataAndLogTest {
                 .orElseThrow();
         assertThat(discardLog.detail()).contains("target: Blood Doll");
         assertThat(discardLog.detail().orElse("")).doesNotContain("hand card");
+
+        // Ongoing master/action exposes currentMasterLogId/currentActionLogId while active and clears when concluded
+        CardView bloodDoll2 = spawnCardInRegion(t, t.alice(), "100199", Region.HAND);
+        CardView aliceVamp = spawnMinion(t, t.alice(), "201610", 3);
+        t.game().view().setPhase(Phase.MASTER);
+        t.game().view().setWindow(GameWindow.MASTER_PHASE);
+        t.alice().set(Attributes.MASTER_ACTIONS, 1);
+        t.game().reconcile();
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100199")
+                .subjectId(t.alice().id())
+                .providerId(bloodDoll2.id())
+                .build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_MINION)
+                .value(aliceVamp.id().toString())
+                .build());
+        t.game().handleAllEvents();
+
+        ClientGameUpdate duringMaster = ClientStateSerializer.create().project(t.game(), t.alice().id());
+        assertThat(duringMaster.game().attributes()).containsKey(Attributes.CURRENT_MASTER_LOG_ID);
+
+        int guard = 0;
+        while (t.game().view().currentWindow() == GameWindow.CANCEL_WINDOW && guard++ < 10) {
+            UUID prio = t.game().view().priorityPlayerId().orElseThrow();
+            UUID ext = prio.equals(t.alice().id()) ? t.aliceExt() : t.bobExt();
+            t.game().input().receive(ext, ChooseGameAction.builder()
+                    .gameId(t.game().id())
+                    .playerId(prio)
+                    .actionId(StandardGameActions.PASS_CANCEL_PRIORITY)
+                    .subjectId(prio)
+                    .build());
+            t.game().handleAllEvents();
+        }
+
+        ClientGameUpdate afterMaster = ClientStateSerializer.create().project(t.game(), t.alice().id());
+        assertThat(afterMaster.game().attributes()).doesNotContainKey(Attributes.CURRENT_MASTER_LOG_ID);
     }
 }
