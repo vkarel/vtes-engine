@@ -47,7 +47,7 @@ class AdditionalStrikeRulesTest {
     }
 
     @Test
-    void dustUpCelIsUsableAsDodgeAfterTorqueAbilityWithoutGrantingExtraStrike() {
+    void dustUpCelIsNotUsableAfterTorqueAbilityWhileDustUpPotRemainsUsable() {
         CardTestHarness t = CardTestHarness.twoPlayer();
         CardView torque = t.spawnVampire(t.alice(), TORQUE, 7);
         CardView opp = t.spawnVampire(t.bob(), OPPONENT, 6);
@@ -73,26 +73,28 @@ class AdditionalStrikeRulesTest {
         assertThat(combat.strikePass()).isEqualTo(1);
         assertThat(combat.additionalStrikes(torque.id())).isZero();
 
-        // Dust Up [cel] (100597_2) IS still usable in CHOOSE_STRIKES for its Strike: dodge,
-        // but MUST NOT grant another additional strike because Torque already used a limited source.
-        assertActionUsable(t, dustUp, "100597_2", torque);
-        t.playAction(t.alice(), "100597_2", torque, dustUp);
-        assertThat(combat.additionalStrikes(torque.id())).isZero();
-        assertThat(combat.limitedAdditionalStrikeUsed(torque.id())).isTrue();
+        // Dust Up [cel] (100597_2) MUST NOT be usable once a limited additional strike was already gained
+        // (ANK 20220204: the additional strike is not optional); only Dust Up [pot] (100597_3) is usable.
+        assertActionNotUsable(t, dustUp, "100597_2", torque);
+        assertActionUsable(t, dustUp, "100597_3", torque);
+        assertThatThrownBy(() -> t.playAction(t.alice(), "100597_2", torque, dustUp))
+                .isInstanceOf(EngineInvalidArgumentException.class)
+                .hasMessageContaining("not usable");
     }
 
     @Test
-    void dustUpCelPreventsTorqueFromUsingHisOwnAdditionalStrikeAbility() {
+    void dustUpCelPreventsTorqueFromUsingHisOwnAdditionalStrikeAbilityAndBlocksSecondDustUpCel() {
         CardTestHarness t = CardTestHarness.twoPlayer();
         CardView torque = t.spawnVampire(t.alice(), TORQUE, 7);
         CardView opp = t.spawnVampire(t.bob(), OPPONENT, 6);
-        CardView dustUp = t.spawnHandCard(t.alice(), DUST_UP);
+        CardView dustUp1 = t.spawnHandCard(t.alice(), DUST_UP);
+        CardView dustUp2 = t.spawnHandCard(t.alice(), DUST_UP);
 
         CombatView combat = t.startCombatAtStep(torque, opp, CombatStep.CHOOSE_STRIKES, t.alice());
 
         // Pass 0: Torque plays Dust Up [cel] (Strike: dodge + 1 limited additional strike)
-        assertActionUsable(t, dustUp, "100597_2", torque);
-        t.playAction(t.alice(), "100597_2", torque, dustUp);
+        assertActionUsable(t, dustUp1, "100597_2", torque);
+        t.playAction(t.alice(), "100597_2", torque, dustUp1);
         assertThat(combat.additionalStrikes(torque.id())).isEqualTo(1);
         assertThat(combat.limitedAdditionalStrikeUsed(torque.id())).isTrue();
 
@@ -105,6 +107,14 @@ class AdditionalStrikeRulesTest {
         assertThatThrownBy(() -> t.playAction(t.alice(), "201820:additional_strike", torque, torque))
                 .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("not usable");
+
+        // Advance to pass 1 CHOOSE_STRIKES (Torque choosing his additional strike):
+        // On the second Dust Up, only [pot] (100597_3) is usable; [cel] (100597_2) is NOT usable.
+        t.passCombatStep();
+        assertThat(combat.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
+        assertThat(combat.strikePass()).isEqualTo(1);
+        assertActionNotUsable(t, dustUp2, "100597_2", torque);
+        assertActionUsable(t, dustUp2, "100597_3", torque);
     }
 
     @Test
@@ -186,13 +196,13 @@ class AdditionalStrikeRulesTest {
         assertActionUsable(t, quickness, "101532_2", torque);
 
         // Advancing to pass 1 CHOOSE_STRIKES (1 of Blur's 2 strikes consumed -> 1 remaining):
-        // Dust Up [cel] IS usable as a Strike: dodge, but does NOT grant an extra additional strike
+        // Dust Up [cel] MUST NOT be usable after Blur already used the limited additional-strike slot,
+        // while Dust Up [pot] remains usable.
         t.passCombatStep();
         assertThat(combat.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
         assertThat(combat.additionalStrikes(torque.id())).isEqualTo(1);
-        assertActionUsable(t, dustUp, "100597_2", torque);
-        t.playAction(t.alice(), "100597_2", torque, dustUp);
-        assertThat(combat.additionalStrikes(torque.id())).isEqualTo(1);
+        assertActionNotUsable(t, dustUp, "100597_2", torque);
+        assertActionUsable(t, dustUp, "100597_3", torque);
     }
 
     @Test
@@ -256,8 +266,8 @@ class AdditionalStrikeRulesTest {
         t.passCombatImpulseTo(t.alice());
         assertActionNotUsable(t, torque, "201820:additional_strike", torque);
 
-        // Reverse order: after Torque uses his ability, Voracious Vermin [ANI] is still usable as a
-        // dodge strike in CHOOSE_STRIKES, but does not grant an extra additional strike.
+        // Reverse order: after Torque uses his ability, Voracious Vermin [ANI] (limited additional strike)
+        // is NOT usable, while plain [ani] Strike: dodge remains usable.
         CardTestHarness t2 = CardTestHarness.twoPlayer();
         CardView torque2 = t2.spawnVampire(t2.alice(), TORQUE, 7);
         torque2.set(Disciplines.ANIMALISM, DisciplineLevel.SUPERIOR);
@@ -269,9 +279,7 @@ class AdditionalStrikeRulesTest {
         t2.passCombatStep();
         assertThat(c2.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
         assertThat(c2.additionalStrikes(torque2.id())).isZero();
-        assertActionUsable(t2, vermin2, "102266_2", torque2);
-        t2.playAction(t2.alice(), "102266_2", torque2, vermin2);
-        assertThat(c2.additionalStrikes(torque2.id())).isZero();
-        assertThat(c2.attachedEffects()).noneMatch(e -> "102266:burn_weapon".equals(e.definition().id()));
+        assertActionNotUsable(t2, vermin2, "102266_2", torque2);
+        assertActionUsable(t2, vermin2, "102266", torque2);
     }
 }

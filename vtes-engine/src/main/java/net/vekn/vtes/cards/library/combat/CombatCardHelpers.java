@@ -583,9 +583,7 @@ static CombatEffectDefinition.Builder dodgeEffect(
             b.duration(CombatEffectDuration.ROUND);
             List<CombatStep> steps = new ArrayList<>();
             if (withManeuver) {
-                steps.add(CombatStep.BEFORE_RANGE);
                 steps.add(CombatStep.DETERMINE_RANGE);
-                steps.add(CombatStep.BEFORE_STRIKES);
                 b.maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(CombatRangeDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)
@@ -593,7 +591,6 @@ static CombatEffectDefinition.Builder dodgeEffect(
             }
             steps.add(CombatStep.CHOOSE_STRIKES);
             if (pressDir != null) {
-                steps.add(CombatStep.PRESS);
                 b.pressGrant(PressGrant.builder("press")
                         .direction(pressDir)
                         .usage(CombatGrantUsage.SINGLE_USE)
@@ -1009,7 +1006,7 @@ static boolean isSubtype(View v, String subtype) {
 static CombatEffectDefinition.Builder maneuverEffect(String id, CombatRangeDirection dir) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                .usableSteps(CombatStep.DETERMINE_RANGE)
                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(dir)
                         .usage(CombatGrantUsage.SINGLE_USE)
@@ -1490,9 +1487,7 @@ static CombatEffectDefinition.Builder wrapStrikeWithOptionalGrants(
             b.duration(CombatEffectDuration.ROUND);
             List<CombatStep> steps = new ArrayList<>();
             if (withManeuver) {
-                steps.add(CombatStep.BEFORE_RANGE);
                 steps.add(CombatStep.DETERMINE_RANGE);
-                steps.add(CombatStep.BEFORE_STRIKES);
                 b.maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(CombatRangeDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)
@@ -1500,7 +1495,6 @@ static CombatEffectDefinition.Builder wrapStrikeWithOptionalGrants(
             }
             steps.add(CombatStep.CHOOSE_STRIKES);
             if (pressDir != null) {
-                steps.add(CombatStep.PRESS);
                 b.pressGrant(PressGrant.builder("press")
                         .direction(pressDir)
                         .usage(CombatGrantUsage.SINGLE_USE)

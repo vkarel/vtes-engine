@@ -313,7 +313,7 @@ public final class CombatCardsCtoE {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("100344:inf")
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .initialUses(1)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
@@ -360,7 +360,7 @@ public final class CombatCardsCtoE {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
                                                 .usage(CombatGrantUsage.SINGLE_USE)
@@ -496,7 +496,7 @@ public final class CombatCardsCtoE {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.CLOSE)
                                                 .usage(CombatGrantUsage.SINGLE_USE)
@@ -505,7 +505,7 @@ public final class CombatCardsCtoE {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.CLOSE)
                                                 .usage(CombatGrantUsage.SINGLE_USE)
@@ -742,9 +742,7 @@ public final class CombatCardsCtoE {
                                 .combat(CombatEffectDefinition.builder("100563:tha")
                                         .duration(CombatEffectDuration.ROUND)
                                         .usableSteps(
-                                                CombatStep.BEFORE_RANGE,
                                                 CombatStep.DETERMINE_RANGE,
-                                                CombatStep.BEFORE_STRIKES,
                                                 CombatStep.CHOOSE_STRIKES)
                                         .strikeDefinition(LibraryCombatHelpers.stealBloodStrikeDefinition("100563:tha", 1))
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
@@ -1084,7 +1082,7 @@ private static boolean cancelWindowParentIsCombatStrikeByOpponent(Game game, Vie
     private static CardBuilder chameleonsColors(String id) {
         CombatEffectDefinition.Builder spiManPress = CombatEffectDefinition.builder(id + ":spi_man")
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                .usableSteps(CombatStep.DETERMINE_RANGE)
                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(CombatRangeDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)
@@ -2574,7 +2572,7 @@ private static CombatEffectDefinition devilChannelFeetEffect(String defId, boole
     private static CardBuilder dissolution(String id) {
         CombatEffectDefinition.Builder sup = CombatEffectDefinition.builder(id + ":sup")
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE, CombatStep.PRESS)
+                .usableSteps(CombatStep.DETERMINE_RANGE)
                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(CombatRangeDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)

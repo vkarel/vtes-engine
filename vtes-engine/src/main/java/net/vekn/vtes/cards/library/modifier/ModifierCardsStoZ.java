@@ -703,11 +703,7 @@ public final class ModifierCardsStoZ {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("101913:maneuver")
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(
-                                                CombatStep.BEFORE_RANGE,
-                                                CombatStep.DETERMINE_RANGE,
-                                                CombatStep.BEFORE_STRIKES,
-                                                CombatStep.CHOOSE_STRIKES)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .initialUses(1)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
@@ -1491,7 +1487,7 @@ private static void resolveTouchOfClarity(Game game, GameActionView av, boolean 
                         .name("Shadow Boxing [obf][pot] (Maneuver to Close)")
                         .combat(CombatEffectDefinition.builder(id + ":maneuver")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
                                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                                         .direction(CombatRangeDirection.CLOSE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
@@ -1773,7 +1769,7 @@ private static void resolveTouchOfClarity(Game game, GameActionView av, boolean 
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":spi_man")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
                                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)

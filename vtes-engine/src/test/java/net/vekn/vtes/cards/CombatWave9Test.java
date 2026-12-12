@@ -675,6 +675,7 @@ class CombatWave9Test {
             t.game().reconcile();
 
             CombatView c = t.startCombatAtStep(a, b, CombatStep.DETERMINE_RANGE, t.alice());
+            c.setRange(CombatRange.LONG);
             int baseStr = c.effectiveStrength(a.id());
             t.playAction(t.alice(), "101918", a, sw);
             assertThat(c.effectiveStrength(a.id())).isEqualTo(baseStr + 1);

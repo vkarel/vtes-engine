@@ -1011,6 +1011,7 @@ class ActionEndToEndTest {
 
                 ActionView rescue = f.game().view().currentAction().orElseThrow();
                 assertThat(rescue.isDirected()).isFalse();
+                assertThat(rescue.stealth()).isEqualTo(1);
                 assertThat(rescue.blockingOrder()).containsExactly(f.bob().id(), f.charles().id());
 
                 f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
@@ -1416,6 +1417,7 @@ class ActionEndToEndTest {
                 fA.actor().moveTo(Region.TORPOR);
                 fA.actor().set(Attributes.LOCKED, false);
                 fA.actor().set(Attributes.BLOOD, 3);
+                fA.bobBlocker1().set(Attributes.INTERCEPT, 1);
                 fA.alice().reconcile();
 
                 fA.game().input().receive(fA.aliceExtId(), ChooseGameAction.builder()
@@ -1424,6 +1426,7 @@ class ActionEndToEndTest {
                 drainQueueUntilCancelWindow(fA.game());
                 passAllCancelPriority(fA.game());
                 drainQueue(fA.game());
+                assertThat(fA.game().view().currentAction().orElseThrow().stealth()).isEqualTo(1);
 
                 fA.game().input().receive(fA.aliceExtId(), PassActionImpulse.builder()
                                 .gameId(fA.game().id()).playerId(fA.alice().id()).build());
@@ -1467,6 +1470,7 @@ class ActionEndToEndTest {
                 fB.actor().set(Attributes.LOCKED, false);
                 fB.actor().set(Attributes.BLOOD, 3);
                 fB.bobBlocker1().set(Attributes.BLOOD, 1);
+                fB.bobBlocker1().set(Attributes.INTERCEPT, 1);
                 fB.alice().reconcile();
 
                 fB.game().input().receive(fB.aliceExtId(), ChooseGameAction.builder()
@@ -1567,6 +1571,7 @@ class ActionEndToEndTest {
                 fC.actor().moveTo(Region.TORPOR);
                 fC.actor().set(Attributes.LOCKED, false);
                 fC.actor().set(Attributes.BLOOD, 2);
+                fC.bobBlocker1().set(Attributes.INTERCEPT, 1);
                 fC.alice().reconcile();
 
                 fC.game().input().receive(fC.aliceExtId(), ChooseGameAction.builder()
@@ -1812,6 +1817,9 @@ class ActionEndToEndTest {
                 drainQueueUntilCancelWindow(f.game());
                 passAllCancelPriority(f.game());
                 drainQueue(f.game());
+                ActionView oppRescue = f.game().view().currentAction().orElseThrow();
+                assertThat(oppRescue.isDirected()).isTrue();
+                assertThat(oppRescue.stealth()).isZero();
 
                 f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                                 .gameId(f.game().id()).playerId(f.alice().id()).build());

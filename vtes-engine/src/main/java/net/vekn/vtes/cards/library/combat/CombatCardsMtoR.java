@@ -699,7 +699,7 @@ public final class CombatCardsMtoR {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
                                                 .usage(CombatGrantUsage.SINGLE_USE)
@@ -2276,7 +2276,7 @@ private static CombatEffectDefinition putrefactionThnEffect(String defId, String
     private static CardBuilder quickMeld(String id) {
         CombatEffectDefinition.Builder sup = CombatEffectDefinition.builder(id + ":sup")
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                .usableSteps(CombatStep.DETERMINE_RANGE)
                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(CombatRangeDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)

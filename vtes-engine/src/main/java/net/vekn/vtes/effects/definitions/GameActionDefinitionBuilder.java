@@ -2,6 +2,7 @@ package net.vekn.vtes.effects.definitions;
 
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.ManeuverGrant;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.combat.StrikeCandidate;
@@ -27,6 +28,7 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.DrawActionRole;
@@ -1753,12 +1755,51 @@ public class GameActionDefinitionBuilder {
                     base = base.and(CardRequirements.inCombatStep(
                             combatEffectDef.usableSteps().toArray(CombatStep[]::new)));
                 }
-                if (!nonCombatant && combatEffectDef != null && combatEffectDef.strikeDefinition().isEmpty()) {
+                if (!nonCombatant && combatEffectDef != null) {
                     if (combatEffectDef.limitedAdditionalStrike()) {
                         base = base.and(CardRequirements.canGainLimitedAdditionalStrike());
                     } else if (combatEffectDef.additionalStrikes() > 0) {
                         base = base.and(CardRequirements.canGainAdditionalStrike());
                     }
+                }
+                if (!nonCombatant && combatEffectDef != null
+                        && !combatEffectDef.maneuverGrants().isEmpty()
+                        && !combatEffectDef.usableSteps().contains(CombatStep.BEFORE_RANGE)) {
+                    List<ManeuverGrant> grants = combatEffectDef.maneuverGrants();
+                    base = base.and((game, subject) -> {
+                        if (game == null || subject == null) {
+                            return false;
+                        }
+                        CombatView combat = game.view().currentCombat().orElse(null);
+                        if (combat == null) {
+                            return false;
+                        }
+                        if (combat.step() != CombatStep.DETERMINE_RANGE) {
+                            return true;
+                        }
+                        UUID subjectId = subject.id();
+                        if (!combat.isCombatant(subjectId)
+                                || subjectId.equals(combat.lastManeuverMinionId().orElse(null))) {
+                            return false;
+                        }
+                        CombatRange currentRange = combat.range();
+                        for (ManeuverGrant grant : grants) {
+                            if (!grant.appliesTo(currentRange)) {
+                                continue;
+                            }
+                            CombatRange targetRange = grant.direction().targetRange(currentRange);
+                            if ((targetRange == CombatRange.CLOSE && combat.isManeuverToCloseForbidden(subjectId))
+                                    || (targetRange == CombatRange.LONG && combat.isManeuverToLongForbidden(subjectId))) {
+                                continue;
+                            }
+                            if (grant.bloodCost() > 0
+                                    && subject.optionalInteger(Attributes.BLOOD, 0) < grant.bloodCost()) {
+                                continue;
+                            }
+                            return true;
+                        }
+                        return false;
+                    });
                 }
                 if (combatEffectDef != null && combatEffectDef.strikeDefinition().isPresent()) {
                     StrikeDefinition strikeDef = combatEffectDef.strikeDefinition().get();

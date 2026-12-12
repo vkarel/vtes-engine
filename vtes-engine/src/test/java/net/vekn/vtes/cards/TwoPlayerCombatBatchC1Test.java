@@ -3,11 +3,13 @@ package net.vekn.vtes.cards;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
@@ -241,6 +243,56 @@ class TwoPlayerCombatBatchC1Test {
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
         t.passCombatStep(); // 1 strength + 2 = 3 normal damage
         assertThat(bobDefender.blood()).isEqualTo(2);
+    }
+
+    @Test
+    void slamAndManeuverCardsAreNotUsableInBeforeRangeOrInapplicableRange() {
+        CardTestHarness t = createFixture();
+        CardView aliceActor = addVampire(t, t.alice(), 7, 5, Map.of(
+                Disciplines.POTENCE, DisciplineLevel.SUPERIOR,
+                Disciplines.CELERITY, DisciplineLevel.INFERIOR,
+                Disciplines.OBFUSCATE, DisciplineLevel.SUPERIOR));
+        CardView bobDefender = addVampire(t, t.bob(), 7, 5, Map.of());
+        CardView aliceSlam = t.spawnHandCard(t.alice(), "101798");
+        CardView alicePursuit = t.spawnHandCard(t.alice(), "101523");
+        CardView aliceSwallowed = t.spawnHandCard(t.alice(), "101913");
+
+        CombatView combat = startRushCombat(t, aliceActor, bobDefender);
+        assertThat(combat.step()).isEqualTo(CombatStep.BEFORE_RANGE);
+
+        // Neither Slam nor pure maneuver cards are usable in BEFORE_RANGE
+        assertThat(usableIds(t, aliceSlam, aliceActor)).isEmpty();
+        assertThat(usableIds(t, alicePursuit, aliceActor)).isEmpty();
+        assertThat(usableIds(t, aliceSwallowed, aliceActor)).isEmpty();
+
+        // In DETERMINE_RANGE at CLOSE range, close-only Slam [POT] is not usable, while EITHER maneuvers are
+        t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
+        assertThat(combat.range()).isEqualTo(CombatRange.CLOSE);
+        assertThat(usableIds(t, aliceSlam, aliceActor)).isEmpty();
+        assertThat(usableIds(t, alicePursuit, aliceActor)).contains("101523");
+        assertThat(usableIds(t, aliceSwallowed, aliceActor)).contains("101913_2");
+
+        // At LONG range in DETERMINE_RANGE, Slam [POT] becomes usable (but [pot] strike-only does not)
+        combat.setRange(CombatRange.LONG);
+        assertThat(usableIds(t, aliceSlam, aliceActor)).containsExactly("101798_2");
+
+        // In BEFORE_STRIKES, neither Slam nor maneuver cards are usable
+        combat.setRange(CombatRange.CLOSE);
+        t.advanceCombatTo(CombatStep.BEFORE_STRIKES);
+        assertThat(usableIds(t, aliceSlam, aliceActor)).isEmpty();
+        assertThat(usableIds(t, alicePursuit, aliceActor)).isEmpty();
+        assertThat(usableIds(t, aliceSwallowed, aliceActor)).isEmpty();
+
+        // In CHOOSE_STRIKES at CLOSE range, both Slam [pot] and [POT] are usable; pure maneuvers are not
+        t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
+        assertThat(usableIds(t, aliceSlam, aliceActor))
+                .containsExactlyInAnyOrder("101798", "101798_2");
+        assertThat(usableIds(t, alicePursuit, aliceActor)).isEmpty();
+        assertThat(usableIds(t, aliceSwallowed, aliceActor)).isEmpty();
+    }
+
+    private static List<String> usableIds(CardTestHarness t, CardView provider, CardView subject) {
+        return t.usableActions(provider, subject).stream().map(GameActionDefinition::id).toList();
     }
 
     @Test

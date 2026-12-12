@@ -2944,4 +2944,52 @@ class StandardGameActionsTest {
                                 .isInstanceOf(NullPointerException.class)
                                 .hasMessage("ref is null");
         }
+
+        @Test
+        void disciplineMasterCardsShouldOnlyTargetReadyMinions() {
+                net.vekn.vtes.cards.CardTestHarness t = net.vekn.vtes.cards.CardTestHarness.twoPlayer();
+                t.enterMasterPhase(t.alice(), 3);
+                t.alice().set(Attributes.POOL, 20);
+
+                // Spawn only non-ready vampires (torpor + uncontrolled)
+                CardView torporVamp = t.spawnVampire(t.alice(), "200001", 4);
+                torporVamp.set(Attributes.REGION, Region.TORPOR);
+                CardView uncontrolledVamp = t.spawnVampire(t.alice(), "200002", 4);
+                uncontrolledVamp.set(Attributes.REGION, Region.UNCONTROLLED);
+                CardView auspex = t.spawnHandCard(t.alice(), "100114");
+                CardView agentOfPower = t.spawnHandCard(t.alice(), "100025");
+                CardView spontaneousPower = t.spawnHandCard(t.alice(), "101855");
+                t.game().reconcile();
+
+                GameActionDefinition auspexDef = t.game().gameActionDefinitions().byId("100114");
+                GameActionDefinition agentDef = t.game().gameActionDefinitions().byId("100025");
+                GameActionDefinition spontaneousDef = t.game().gameActionDefinitions().byId("101855");
+
+                // None are usable while only torpor / uncontrolled vampires exist
+                assertThat(auspexDef.isUsable(t.game(), auspex, t.alice())).isFalse();
+                assertThat(agentDef.isUsable(t.game(), agentOfPower, t.alice())).isFalse();
+                assertThat(spontaneousDef.isUsable(t.game(), spontaneousPower, t.alice())).isFalse();
+
+                // Spawn a ready vampire without superior Auspex -> all 3 become usable and only offer the ready vampire
+                CardView readyVamp = t.spawnVampire(t.alice(), "200003", 4);
+                t.game().reconcile();
+
+                assertThat(auspexDef.isUsable(t.game(), auspex, t.alice())).isTrue();
+                assertThat(agentDef.isUsable(t.game(), agentOfPower, t.alice())).isTrue();
+                assertThat(spontaneousDef.isUsable(t.game(), spontaneousPower, t.alice())).isTrue();
+
+                t.chooseAction(t.alice(), "100114", t.alice(), auspex);
+                net.vekn.vtes.client.ArgumentPromptSpec.EntityChoiceSpec auspexSpec =
+                                (net.vekn.vtes.client.ArgumentPromptSpec.EntityChoiceSpec)
+                                                t.game().view().currentGameAction().orElseThrow()
+                                                                .argumentPromptSpec().orElseThrow();
+                assertThat(auspexSpec.regions()).containsExactly(Region.READY);
+                assertThat(auspexSpec.candidateIds()).containsExactly(readyVamp.id());
+                assertThatThrownBy(() -> t.provideArg(t.alice(), Attributes.TARGET_MINION, torporVamp))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                assertThatThrownBy(() -> t.provideArg(t.alice(), Attributes.TARGET_MINION, uncontrolledVamp))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                t.provideArg(t.alice(), Attributes.TARGET_MINION, readyVamp).passCancelWindow();
+                assertThat(readyVamp.attachedViews()).anyMatch(v -> v.id().equals(auspex.id()));
+        }
 }

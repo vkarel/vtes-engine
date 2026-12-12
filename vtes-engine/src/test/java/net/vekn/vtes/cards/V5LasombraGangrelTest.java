@@ -92,12 +92,14 @@ class V5LasombraGangrelTest {
 
         CombatView combat = t.bleedAndBlock(t.alice(), actor, t.bob(), opp);
 
-        // [PRO] grants maneuver before range; [pro] makes hand strikes aggravated
-        t.playAction(t.alice(), "100356_2", actor, clawsSup);
-        assertThat(combat.attachedEffects()).anyMatch(e -> !e.definition().maneuverGrants().isEmpty());
-
-        t.passCombatImpulse(t.bob()).playAction(t.alice(), "100356", actor, clawsInf);
+        // [pro] makes hand strikes aggravated (usable in BEFORE_RANGE); [PRO] grants maneuver in DETERMINE_RANGE
+        t.playAction(t.alice(), "100356", actor, clawsInf);
         assertThat(combat.handStrikeDamageType(actor.id())).isEqualTo(DamageType.AGGRAVATED);
+        assertThat(actor.blood()).isEqualTo(5);
+
+        t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
+                .playAction(t.alice(), "100356_2", actor, clawsSup);
+        assertThat(combat.attachedEffects()).anyMatch(e -> !e.definition().maneuverGrants().isEmpty());
         assertThat(actor.blood()).isEqualTo(4);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)

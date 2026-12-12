@@ -304,8 +304,7 @@ public final class CombatCardsTtoZ {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("101982:inf")
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
-                                                CombatStep.CHOOSE_STRIKES)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE, CombatStep.CHOOSE_STRIKES)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
                                                 .usage(CombatGrantUsage.SINGLE_USE)
@@ -321,8 +320,7 @@ public final class CombatCardsTtoZ {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("101982:sup")
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
-                                                CombatStep.CHOOSE_STRIKES)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE, CombatStep.CHOOSE_STRIKES)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
                                                 .usage(CombatGrantUsage.SINGLE_USE)

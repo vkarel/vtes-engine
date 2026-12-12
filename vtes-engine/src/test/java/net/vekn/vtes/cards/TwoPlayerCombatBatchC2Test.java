@@ -233,13 +233,14 @@ class TwoPlayerCombatBatchC2Test {
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
-                .playAction(t.alice(), "102315_2", aliceActor, aliceDance)
+                .passCombatImpulse(t.alice())
                 .playAction(t.bob(), "101523", bobDefender, bobPursuit);
 
         t.maneuver(t.bob(), t.findCombatEffect("101523").id(), "maneuver", CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
-        // Alice uses paid extra_maneuver (burns 1 blood -> 4 left) to return to CLOSE
+        // Now that range is LONG, Alice plays [OBF] Dance with the Devil and uses paid extra_maneuver (burns 1 blood -> 4 left) to return to CLOSE
+        t.playAction(t.alice(), "102315_2", aliceActor, aliceDance);
         t.maneuver(t.alice(), t.findCombatEffect("102315_2").id(), "extra_maneuver", CombatRange.CLOSE);
         assertThat(combat.range()).isEqualTo(CombatRange.CLOSE);
         assertThat(aliceActor.blood()).isEqualTo(4);

@@ -358,7 +358,7 @@ public final class CombatCardsS {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
                                                 .usage(CombatGrantUsage.SINGLE_USE)
@@ -561,9 +561,7 @@ public final class CombatCardsS {
                                 .combat(CombatEffectDefinition.builder()
                                         .duration(CombatEffectDuration.ROUND)
                                         .usableSteps(
-                                                CombatStep.BEFORE_RANGE,
                                                 CombatStep.DETERMINE_RANGE,
-                                                CombatStep.BEFORE_STRIKES,
                                                 CombatStep.CHOOSE_STRIKES)
                                         .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                                 "101798:sup", 2, DamageType.NORMAL, false))
@@ -2238,7 +2236,7 @@ private static void summonAshHeapAnimalRetainers(Game game, ActionEffectView eff
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":swoop")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
                                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                                         .direction(CombatRangeDirection.CLOSE)
                                         .usage(CombatGrantUsage.SINGLE_USE)

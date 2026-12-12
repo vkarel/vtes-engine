@@ -1778,7 +1778,7 @@ public final class AllyCardsRtoZ {
                         .name("Survivalist: Lock for Brujah antitribu 1 Maneuver")
                         .combat(CombatEffectDefinition.builder(id + ":man_eff")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
                                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)

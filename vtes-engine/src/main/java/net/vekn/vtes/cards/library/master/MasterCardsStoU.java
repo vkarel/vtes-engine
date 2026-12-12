@@ -1762,13 +1762,13 @@ private static GameActionDefinitionBuilder playUnattachedTrophy(int initialCount
                         .master()
                         .usable(allOf(
                                 canPayPool(2),
-                                existsViewMatching(allOf(isVampire(), anyOf(isReady(), isInTorpor())))))
+                                existsViewMatching(allOf(isVampire(), isReady()))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
-                                .regions(Region.READY, Region.TORPOR)
+                                .regions(Region.READY)
                                 .candidates(av -> av.game().views()
-                                        .filter(v -> v.isInPlay() && !v.isContested())
-                                        .filter(v -> isVampire().test(av.game(), v))
+                                        .filter(v -> isReady().test(av.game(), v)
+                                                && isVampire().test(av.game(), v))
                                         .map(View::id)
                                         .toList())
                                 .build())

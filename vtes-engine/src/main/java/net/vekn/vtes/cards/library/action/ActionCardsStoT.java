@@ -2276,7 +2276,7 @@ private static GameActionDefinitionBuilder speedOfThoughtAction(String effDefId,
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":pro_spi")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
                                 .aggravatedHandDamage(true)
                                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                                         .direction(CombatRangeDirection.EITHER)

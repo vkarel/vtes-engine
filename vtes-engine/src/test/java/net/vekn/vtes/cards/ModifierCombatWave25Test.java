@@ -252,9 +252,11 @@ class ModifierCombatWave25Test {
         t.enterMinionPhase(t.alice());
         CombatView combat = t.bleedAndBlock(t.alice(), actor, t.bob(), blocker);
 
-        // In combat, maneuver to close is usable and blocker goes to torpor from hand strike
-        t.playAction(t.alice(), "101736:maneuver", actor, sbManeuver);
+        // In DETERMINE_RANGE at LONG range, maneuver to close is usable and returns combat to CLOSE
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
+        combat.setRange(CombatRange.LONG);
+        t.playAction(t.alice(), "101736:maneuver", actor, sbManeuver);
+        t.maneuver(t.alice(), t.findCombatEffect("101736:maneuver").id(), "maneuver", CombatRange.CLOSE);
         assertThat(combat.range()).isEqualTo(CombatRange.CLOSE);
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);

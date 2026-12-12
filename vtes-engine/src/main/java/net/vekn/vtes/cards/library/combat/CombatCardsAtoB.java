@@ -134,9 +134,7 @@ public final class CombatCardsAtoB {
                                 .combat(CombatEffectDefinition.builder("100029:inf")
                                         .duration(CombatEffectDuration.ROUND)
                                         .usableSteps(
-                                                CombatStep.BEFORE_RANGE,
                                                 CombatStep.DETERMINE_RANGE,
-                                                CombatStep.BEFORE_STRIKES,
                                                 CombatStep.CHOOSE_STRIKES)
                                         .strikeDefinition(StrikeDefinition.fixedDamage(
                                                 "100029:inf",
@@ -154,11 +152,8 @@ public final class CombatCardsAtoB {
                                 .combat(CombatEffectDefinition.builder("100029:sup")
                                         .duration(CombatEffectDuration.ROUND)
                                         .usableSteps(
-                                                CombatStep.BEFORE_RANGE,
                                                 CombatStep.DETERMINE_RANGE,
-                                                CombatStep.BEFORE_STRIKES,
-                                                CombatStep.CHOOSE_STRIKES,
-                                                CombatStep.PRESS)
+                                                CombatStep.CHOOSE_STRIKES)
                                         .strikeDefinition(StrikeDefinition.fixedDamage(
                                                 "100029:sup",
                                                 StrikeKind.SPECIAL,
@@ -583,7 +578,7 @@ public final class CombatCardsAtoB {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("100149:inf")
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .initialUses(1)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
@@ -1484,7 +1479,7 @@ private static CombatEffectDefinition baalsBloodyTalonsEffect(String defId, int 
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":maneuver")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
                                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                                         .direction(CombatRangeDirection.LONG)
                                         .usage(CombatGrantUsage.SINGLE_USE)
@@ -2262,8 +2257,7 @@ private static CombatEffectDefinition bonecraftStrikeEffect(String defId, String
     private static CardBuilder brickByBrick(String id) {
         CombatEffectDefinition.Builder visEff = CombatEffectDefinition.builder(id + ":vis")
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
-                        CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
+                .usableSteps(CombatStep.DETERMINE_RANGE, CombatStep.CHOOSE_STRIKES)
                 .maneuverGrant(ManeuverGrant.builder("maneuver")
                         .direction(CombatRangeDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)

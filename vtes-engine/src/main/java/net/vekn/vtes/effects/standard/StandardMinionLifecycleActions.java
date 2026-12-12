@@ -2155,6 +2155,8 @@ public final class StandardMinionLifecycleActions {
         return ActionDefinition.builder(RESCUE)
                 .rescue()
                 .directed((game, action) -> isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION))
+                .baseStealth((game, action) ->
+                        isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION) ? 0 : 1)
                 .resolveAction(StandardMinionLifecycleActions::resolveRescueAction)
                 .build();
     }
@@ -2169,6 +2171,7 @@ public final class StandardMinionLifecycleActions {
         return ActionDefinition.builder(RESCUE_SELF)
                 .rescue()
                 .directed(false)
+                .baseStealth(1)
                 .requiredActorRegion(Region.TORPOR)
                 .skipsCombatOnBlock(true)
                 .resolveAction(StandardMinionLifecycleActions::resolveRescueSelfAction)

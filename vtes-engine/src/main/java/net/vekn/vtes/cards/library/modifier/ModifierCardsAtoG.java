@@ -1348,7 +1348,7 @@ public final class ModifierCardsAtoG {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("100773:sup")
                                         .duration(CombatEffectDuration.ROUND)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE)
+                                        .usableSteps(CombatStep.DETERMINE_RANGE)
                                         .maneuverGrant(ManeuverGrant.builder("maneuver")
                                                 .direction(CombatRangeDirection.EITHER)
                                                 .usage(CombatGrantUsage.SINGLE_USE)

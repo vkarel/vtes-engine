@@ -2114,9 +2114,8 @@ public final class StandardGameActions {
 
     /**
      * Creates a {@link GameActionDefinitionBuilder} for a standard Discipline
-     * Master card
-     * targeting a single vampire that does not yet have the superior level of
-     * {@code discipline}.
+     * Master card targeting a single ready vampire that does not yet have the
+     * superior level of {@code discipline}.
      * On evaluation, the card is moved into play and attached to
      * {@code targetMinion}.
      *
@@ -2126,22 +2125,27 @@ public final class StandardGameActions {
      */
     public static GameActionDefinitionBuilder disciplineMaster(String discipline) {
         Objects.requireNonNull(discipline, "Discipline is null");
-        BiPredicate<Game, View> validTarget = allOf(isVampire(), not(hasSuperiorDiscipline(discipline)));
+        BiPredicate<Game, View> validTarget = allOf(
+                isReady(), isVampire(), not(hasSuperiorDiscipline(discipline)));
         return GameActionDefinitionBuilder.create()
                 .master()
                 .assignable(isPlayer())
-                .usable(inPhase(Phase.MASTER))
+                .usable(allOf(
+                        inPhase(Phase.MASTER),
+                        CardRequirements.existsViewMatching(validTarget)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                        .description("Choose a vampire to receive " + discipline)
+                        .description("Choose a ready vampire to receive " + discipline)
                         .entityTypes(EntityType.MINION)
-                        .regions(Region.READY, Region.TORPOR)
+                        .regions(Region.READY)
                         .candidates(actionView -> actionView.game().views()
                                 .filter(v -> validTarget.test(actionView.game(), v))
                                 .map(View::id)
                                 .toList())
                         .build())
                 .evaluate((game, actionView) -> {
-                    View card = actionView.subject()
+                    View card = actionView.provider()
+                            .filter(v -> v.type() == EntityType.CARD)
+                            .or(() -> actionView.subject().filter(v -> v.type() == EntityType.CARD))
                             .orElseThrow(() -> TraceContext.of(actionView, "disciplineMaster")
                                     .noSuchElement("Subject is missing for discipline master action")
                                     .build());

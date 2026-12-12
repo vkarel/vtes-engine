@@ -55,6 +55,8 @@ class ClientSerializationProfileTest {
                 Attributes.PRIORITY_PLAYER,
                 Attributes.GAME_ACTION,
                 Attributes.CURRENT_ACTION,
+                Attributes.CURRENT_ACTION_LOG_ID,
+                Attributes.CURRENT_MASTER_LOG_ID,
                 Attributes.CURRENT_REFERENDUM,
                 Attributes.CURRENT_COMBAT,
                 Attributes.EDGE_HOLDER,
