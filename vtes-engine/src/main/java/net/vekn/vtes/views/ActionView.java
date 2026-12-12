@@ -802,13 +802,68 @@ public class ActionView extends View {
         }
         ActionState current = state();
         if (current == ActionState.BLOCK_ATTEMPT) {
-            return Optional.of(playerId).equals(currentBlockingPlayerId());
+            return Optional.of(playerId).equals(currentBlockingPlayerId())
+                    && stealth() > intercept();
         }
         if (current == ActionState.SELECT_BLOCKERS) {
             return currentBlockingPlayerId().isEmpty()
                     || Optional.of(playerId).equals(currentBlockingPlayerId());
         }
         return false;
+    }
+
+    /**
+     * Tests whether {@code playerId} is eligible to issue a {@code CeaseBlock} command in the
+     * current state. A blocking minion may only cease blocking when {@code stealth() > intercept()}.
+     *
+     * @param playerId the defending player UUID
+     * @return {@code true} if {@code playerId} may cease the current block attempt now
+     */
+    public boolean canPlayerCeaseBlock(UUID playerId) {
+        return playerId != null
+                && state() == ActionState.BLOCK_ATTEMPT
+                && blockingMinionId().isPresent()
+                && Optional.of(playerId).equals(currentBlockingPlayerId())
+                && stealth() > intercept();
+    }
+
+    /**
+     * Tests whether {@code playerId} may legally submit {@code PassActionImpulse} in the current
+     * action state. During {@link ActionState#BLOCK_ATTEMPT} with a declared blocker:
+     * <ul>
+     *   <li>The blocking player cannot pass impulse when {@code stealth() > intercept()} (must add
+     *       intercept / play a reaction, or cease/decline the block).</li>
+     *   <li>The acting player cannot pass impulse when {@code intercept() >= stealth()} (must add
+     *       stealth / play a modifier, or declare the action blocked).</li>
+     * </ul>
+     *
+     * @param playerId the player UUID holding impulse
+     * @return {@code true} if {@code playerId} may legally pass action impulse right now
+     */
+    public boolean canPlayerPassImpulse(UUID playerId) {
+        if (playerId == null || !Optional.of(playerId).equals(impulsePlayerId())) {
+            return false;
+        }
+        ActionState current = state();
+        if (current != ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                && current != ActionState.MODIFY_ACTION
+                && current != ActionState.SELECT_BLOCKERS
+                && current != ActionState.BLOCK_ATTEMPT
+                && current != ActionState.ACTION_BLOCKED
+                && current != ActionState.BLOCKS_DECLINED
+                && current != ActionState.POST_BLOCK
+                && current != ActionState.POST_ACTION) {
+            return false;
+        }
+        if (current == ActionState.BLOCK_ATTEMPT && blockingMinionId().isPresent()) {
+            if (Optional.of(playerId).equals(currentBlockingPlayerId()) && stealth() > intercept()) {
+                return false;
+            }
+            if (playerId.equals(actingPlayerId()) && intercept() >= stealth()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -1381,19 +1436,19 @@ public class ActionView extends View {
     }
 
     /**
-     * Voluntarily withdraws the currently declared blocking minion from blocking,
-     * returning the action to {@link ActionState#SELECT_BLOCKERS} for the same
-     * defending player so the same or another minion may declare a block (or blocks
-     * may be declined), with impulse returning to the acting player. Does not add
-     * the minion to {@code ATTEMPTED_BLOCKERS}.
+     * Withdraws the currently declared blocking minion from a losing block attempt
+     * ({@code stealth() > intercept()}), recording that minion in {@code ATTEMPTED_BLOCKERS},
+     * firing {@link TriggerType#BLOCK_FAILED}, and returning the action to
+     * {@link ActionState#SELECT_BLOCKERS} for the same defending player so another minion may
+     * attempt to block or blocks may be declined, with impulse returning to the acting player.
      *
      * @param playerId the defending player controlling the block attempt, must not
      *                 be null
      * @throws EngineInvalidArgumentException if not in
      *                                        {@link ActionState#BLOCK_ATTEMPT}, no
-     *                                        blocker
-     *                                        exists, or caller does not hold
-     *                                        blocking impulse
+     *                                        blocker exists, caller does not hold
+     *                                        blocking impulse, or
+     *                                        {@code intercept() >= stealth()}
      */
     public void ceaseBlock(UUID playerId) {
         TraceContext context = TraceContext.of(this, "ceaseBlock")
@@ -1409,8 +1464,11 @@ public class ActionView extends View {
                 "Player is not the current blocking player");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
+        context.require(() -> stealth() > intercept(),
+                "Cannot cease block when intercept meets or exceeds stealth");
 
-        returnToSelectBlockers();
+        UUID blockerId = blockingMinionId().orElse(null);
+        returnFromFailedBlock(blockerId);
         context.leave();
     }
 
@@ -1742,6 +1800,12 @@ public class ActionView extends View {
                 "Cannot pass action impulse in state ${this.actionStep}");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
+        if (current == ActionState.BLOCK_ATTEMPT && blockingMinionId().isPresent()) {
+            context.require(() -> !(Optional.of(playerId).equals(currentBlockingPlayerId()) && stealth() > intercept()),
+                    "Blocking player cannot pass impulse when stealth exceeds intercept; must add intercept or cease/decline block");
+            context.require(() -> !(playerId.equals(actingPlayerId()) && intercept() >= stealth()),
+                    "Acting player cannot pass impulse when intercept meets or exceeds stealth; must add stealth or declare action blocked");
+        }
 
         if (current == ActionState.POST_BLOCK) {
             set(Attributes.POST_BLOCK_DONE, true);

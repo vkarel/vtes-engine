@@ -215,22 +215,21 @@ class NewBlood2BrujahTest {
         assertThat(bleed.intercept()).isEqualTo(0);
         // Give Atiena +1 stealth so 0 intercept fails to block, returning to SELECT_BLOCKERS
         bleed.set(Attributes.STEALTH, 1);
-        t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice()); // ally fails block (0 < 1)
+        t.ceaseBlock(t.bob()); // ally fails block (0 < 1)
 
         // Younger vampire Rayne (Cap 2 < Cap 6) tries to block -> intercept 1 - 1 = 0
         t.passActionImpulseTo(t.bob());
         bleed.declareBlock(t.bob().id(), rayne.id());
         assertThat(bleed.intercept()).isEqualTo(0);
-        t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice()); // Rayne fails block (0 < 1)
+        t.ceaseBlock(t.bob()); // Rayne fails block (0 < 1)
 
         // Older vampire Alexa (Cap 8 > Cap 6) tries to block -> keeps intercept 1
         t.passActionImpulseTo(t.bob());
         bleed.declareBlock(t.bob().id(), alexa.id());
         assertThat(bleed.intercept()).isEqualTo(1);
         t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice()); // Alexa blocks (1 >= 1)
+        t.declareBlocked(t.alice()); // Alexa blocks (1 >= 1)
+        t.passActionImpulse(t.bob());
         t.resolveHandStrikeCombat();
 
         // Bob's vampire burns Stolen Police Cruiser (1 pool) -> Atiena locked & skips next unlock phase

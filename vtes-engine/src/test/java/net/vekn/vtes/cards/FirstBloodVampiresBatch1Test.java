@@ -184,6 +184,18 @@ class FirstBloodVampiresBatch1Test {
         ActionView act = t.game().view().currentAction().orElseThrow();
         UUID imp = act.impulsePlayerId().orElseThrow();
         PlayerView p = t.game().getView(imp, PlayerView.class);
+        if (act.state() == ActionState.BLOCK_ATTEMPT && act.blockingMinionId().isPresent()) {
+            if (imp.equals(act.actingPlayerId()) && act.intercept() >= act.stealth()) {
+                send(t, p, net.vekn.vtes.messages.DeclareBlocked.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+                return;
+            }
+            if (act.canPlayerCeaseBlock(imp)) {
+                send(t, p, net.vekn.vtes.messages.CeaseBlock.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+                return;
+            }
+        }
         send(t, p, PassActionImpulse.builder().gameId(t.game().id()).playerId(imp).build());
     }
 

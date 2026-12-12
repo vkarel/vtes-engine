@@ -54,6 +54,7 @@ class VampireWave8CTest {
 
         // Adri gets +1 intercept against Ministries
         ActionView bleed = t.declareBleed(t.alice(), ministry);
+        bleed.set(Attributes.STEALTH, 2);
         t.passActionImpulseTo(t.bob());
         t.declareBlock(t.bob(), adri);
         assertThat(bleed.intercept()).isEqualTo(1);
@@ -216,6 +217,7 @@ class VampireWave8CTest {
         hillanvale.set(Attributes.LOCKED, false);
         t.enterMinionPhase(t.bob());
         ActionView bobBleed = t.declareBleed(t.bob(), camActor);
+        bobBleed.set(Attributes.STEALTH, 1);
         t.passActionImpulseTo(t.alice());
         t.declareBlock(t.alice(), hillanvale);
         assertThat(bobBleed.intercept()).isEqualTo(0);

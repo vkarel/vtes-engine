@@ -89,7 +89,8 @@ class VampireWave10ITest {
         t.passActionImpulseTo(t.bob());
         t.declareBlock(t.bob(), bobSabbat);
         t.passActionImpulseTo(t.alice());
-        t.passActionImpulse(t.alice());
+        t.declareBlocked(t.alice());
+        t.passActionImpulse(t.bob());
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t.playFirstUsableAction(t.alice(), henry, aliceSideslip);
         t.currentCombat().enterEndOfCombat();

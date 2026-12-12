@@ -459,7 +459,6 @@ public class GameActionView extends View {
         }
         if (idx >= args.size()) {
             clearArgumentPrompt();
-            game().view().enrichActionLogFromArguments(this);
             optionalId(Attributes.ACTION_LOG_ID).ifPresent(game()::markDirty);
             optionalId(Attributes.PLAYED_FROM_HAND_CARD).ifPresent(game()::markDirty);
             String defId = definition().id();
@@ -481,6 +480,7 @@ public class GameActionView extends View {
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {
+                game().view().enrichActionLogFromArguments(this);
                 game().view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.gameActionAsPlayed(
                         id(), subjectId().orElse(null)));
                 if (state() == GameActionState.CANCELLED) {

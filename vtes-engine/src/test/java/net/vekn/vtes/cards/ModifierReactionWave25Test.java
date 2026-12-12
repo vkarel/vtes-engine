@@ -103,7 +103,8 @@ class ModifierReactionWave25Test {
         t.passActionImpulse(t.alice());
         t.declareBlock(t.bob(), ally);
         t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice());
+        t.declareBlocked(t.alice());
+        t.passActionImpulse(t.bob());
         assertThat(t.currentAction().state()).isEqualTo(ActionState.ACTION_BLOCKED);
 
         t.playAction(t.alice(), "100828:obe_mod", actor, gift);

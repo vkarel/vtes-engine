@@ -498,11 +498,17 @@ class ActionMessagesTest {
         assertThat(a1.blockingMinionId()).contains(f1.bobBlocker1().id());
         assertThat(a1.impulsePlayerId()).contains(f1.bob().id());
 
+        // Cannot cease block while intercept (0) >= stealth (0)
+        assertThatThrownBy(() -> f1.game().input().receive(f1.bobExtId(),
+                CeaseBlock.builder().gameId(f1.game().id()).playerId(f1.bob().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        a1.set(Attributes.STEALTH, 1);
+
         f1.game().input().receive(f1.bobExtId(),
                 CeaseBlock.builder().gameId(f1.game().id()).playerId(f1.bob().id()).build());
         assertThat(f1.game().handleEvent()).isTrue();
         assertThat(a1.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
-        assertThat(a1.hasAttemptedBlock(f1.bobBlocker1().id())).isFalse();
+        assertThat(a1.hasAttemptedBlock(f1.bobBlocker1().id())).isTrue();
         assertThat(a1.impulsePlayerId()).contains(f1.alice().id());
 
         f1.game().input().receive(f1.aliceExtId(),

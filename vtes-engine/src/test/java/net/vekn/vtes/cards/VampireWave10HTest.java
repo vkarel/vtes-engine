@@ -296,7 +296,8 @@ class VampireWave10HTest {
         assertThat(CardRequirements.isAwakeForCurrentAction().test(t.game(), helena)).isTrue();
         t.declareBlock(t.alice(), helena);
         t.passActionImpulseTo(t.bob());
-        t.passActionImpulse(t.bob());
+        t.declareBlocked(t.bob());
+        t.passActionImpulse(t.alice());
         t.currentCombat().enterEndOfCombat();
         t.finishCombat();
     }

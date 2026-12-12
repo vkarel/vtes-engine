@@ -169,8 +169,23 @@ class CombatContinuationCardsTest {
             if (imp == null) {
                 break;
             }
-            t.game().input().receive(extFor(t, imp), PassActionImpulse.builder()
-                    .gameId(t.game().id()).playerId(imp).build());
+            if (act.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT && act.blockingMinionId().isPresent()) {
+                if (imp.equals(act.actingPlayerId()) && act.intercept() >= act.stealth()) {
+                    t.game().input().receive(extFor(t, imp),
+                            net.vekn.vtes.messages.DeclareBlocked.builder()
+                                    .gameId(t.game().id()).playerId(imp).build());
+                } else if (act.canPlayerCeaseBlock(imp)) {
+                    t.game().input().receive(extFor(t, imp),
+                            net.vekn.vtes.messages.CeaseBlock.builder()
+                                    .gameId(t.game().id()).playerId(imp).build());
+                } else {
+                    t.game().input().receive(extFor(t, imp), PassActionImpulse.builder()
+                            .gameId(t.game().id()).playerId(imp).build());
+                }
+            } else {
+                t.game().input().receive(extFor(t, imp), PassActionImpulse.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+            }
             t.game().handleAllEvents();
         }
     }

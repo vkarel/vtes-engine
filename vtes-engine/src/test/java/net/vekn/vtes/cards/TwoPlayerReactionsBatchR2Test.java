@@ -149,7 +149,8 @@ class TwoPlayerReactionsBatchR2Test {
         assertThat(t.currentAction().intercept()).isEqualTo(1);
         assertThat(s.bobVamp().blood()).isEqualTo(3);
 
-        // Bob withdraws / declines block -> action resolves unblocked -> Gangrel locks after resolution
+        // Stealth exceeds intercept -> Bob declines losing block -> action resolves unblocked -> Gangrel locks after resolution
+        t.currentAction().set(Attributes.STEALTH, 2);
         t.passActionImpulseTo(t.bob()).declineBlocks(t.bob()).passAllActionImpulse();
         assertThat(s.bobVamp().optionalBoolean(Attributes.LOCKED, false)).isTrue();
     }
@@ -280,7 +281,8 @@ class TwoPlayerReactionsBatchR2Test {
         assertThat(defs).hasSize(2);
         t.playAction(t.bob(), defs.get(1).id(), s.bobVamp(), dp); // [ANI]
 
-        // Bob declines block -> action resolves unblocked -> vampire locks and Dogged Pursuit attaches
+        // Stealth exceeds intercept -> Bob declines losing block -> action resolves unblocked -> vampire locks and Dogged Pursuit attaches
+        t.currentAction().set(Attributes.STEALTH, 1);
         t.passActionImpulseTo(t.bob()).declineBlocks(t.bob()).passAllActionImpulse();
 
         assertThat(s.bobVamp().optionalBoolean(Attributes.LOCKED, false)).isTrue();

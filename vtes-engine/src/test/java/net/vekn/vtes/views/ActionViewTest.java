@@ -361,19 +361,14 @@ class ActionViewTest {
                 // BLOCK_ATTEMPT always starts with the blocking player (Bob)
                 assertThat(action.impulsePlayerId()).contains(f.bob().id());
 
-                // Cannot declareBlocked while stealth > intercept even if acting player holds
-                // impulse
-                action.passImpulse(f.bob().id());
-                assertThat(action.impulsePlayerId()).contains(f.alice().id());
-                assertThatThrownBy(() -> action.declareBlocked(f.alice().id()))
+                // Blocking player cannot pass impulse when stealth > intercept (must add intercept or cease/decline)
+                assertThat(action.canPlayerPassImpulse(f.bob().id())).isFalse();
+                assertThatThrownBy(() -> action.passImpulse(f.bob().id()))
                                 .isInstanceOf(EngineInvalidArgumentException.class);
 
-                // Full-table consecutive passes in BLOCK_ATTEMPT when stealth > intercept ->
-                // block fails, B1 recorded in ATTEMPTED_BLOCKERS, impulse returns to acting
-                // player (Alice)
-                action.passImpulse(f.alice().id());
-                assertThat(action.impulsePlayerId()).contains(f.charles().id());
-                action.passImpulse(f.charles().id());
+                // Bob ceases losing block (stealth 1 > intercept 0) -> B1 recorded in ATTEMPTED_BLOCKERS,
+                // impulse returns to acting player (Alice)
+                action.ceaseBlock(f.bob().id());
                 assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
                 assertThat(action.blockingMinionId()).isEmpty();
                 assertThat(action.hasAttemptedBlock(f.bobBlocker1().id())).isTrue();
@@ -382,7 +377,7 @@ class ActionViewTest {
                 action.passImpulse(f.alice().id());
                 assertThat(action.impulsePlayerId()).contains(f.bob().id());
 
-                // B1 cannot block again in this action; B2 declares block
+                // B1 cannot block again in this action; B2 declares block with intercept 2 >= stealth 1
                 assertThatThrownBy(() -> action.declareBlock(f.bob().id(), f.bobBlocker1().id()))
                                 .isInstanceOf(EngineInvalidArgumentException.class);
                 f.bobBlocker2().set(Attributes.INTERCEPT, 2); // intercept 2 >= stealth 1
@@ -391,37 +386,47 @@ class ActionViewTest {
                 // BLOCK_ATTEMPT always starts with the blocking player (Bob) holding impulse
                 assertThat(action.impulsePlayerId()).contains(f.bob().id());
 
-                // Acting player cannot declareBlocked while Bob holds impulse
+                // Acting player cannot declareBlocked while Bob holds impulse; Bob cannot cease or decline while winning (intercept 2 >= stealth 1)
                 assertThatThrownBy(() -> action.declareBlocked(f.alice().id()))
                                 .isInstanceOf(EngineInvalidArgumentException.class);
-                // Bob voluntarily ceases block -> back to SELECT_BLOCKERS with acting player
-                // (Alice) holding impulse; B2 is NOT disqualified and may declare another block
+                assertThatThrownBy(() -> action.ceaseBlock(f.bob().id()))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                assertThatThrownBy(() -> action.declineBlocks(f.bob().id()))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+
+                // Bob passes impulse to Alice -> Alice cannot pass while stealth 1 <= intercept 2
+                action.passImpulse(f.bob().id());
+                assertThat(action.impulsePlayerId()).contains(f.alice().id());
+                assertThat(action.canPlayerPassImpulse(f.alice().id())).isFalse();
+                assertThatThrownBy(() -> action.passImpulse(f.alice().id()))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+
+                // Alice raises stealth to 3 (> intercept 2), passes -> Charles passes -> Bob can cease B2 (adds B2 to ATTEMPTED_BLOCKERS)
+                action.set(Attributes.STEALTH, 3);
+                action.set(Attributes.CONSECUTIVE_PASSES, 0);
+                assertThat(action.canPlayerPassImpulse(f.alice().id())).isTrue();
+                assertThatThrownBy(() -> action.declareBlocked(f.alice().id()))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                action.passImpulse(f.alice().id());
+                action.passImpulse(f.charles().id());
+                assertThat(action.impulsePlayerId()).contains(f.bob().id());
                 action.ceaseBlock(f.bob().id());
                 assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
-                assertThat(action.hasAttemptedBlock(f.bobBlocker2().id())).isFalse();
+                assertThat(action.hasAttemptedBlock(f.bobBlocker2().id())).isTrue();
                 assertThat(action.impulsePlayerId()).contains(f.alice().id());
 
-                // Alice passes impulse -> B2 can declare another block after voluntary cease
-                action.passImpulse(f.alice().id());
-                action.declareBlock(f.bob().id(), f.bobBlocker2().id());
-                assertThat(action.blockAttempt()).isEqualTo(3);
-                assertThat(action.blockingMinionId()).contains(f.bobBlocker2().id());
-                action.ceaseBlock(f.bob().id());
-                assertThat(action.hasAttemptedBlock(f.bobBlocker2().id())).isFalse();
-
-                // Alice passes impulse -> Bob declines blocks -> ATTEMPTED_BLOCKERS (B1 only)
-                // preserved for Charles
+                // Alice passes impulse -> Bob declines blocks -> ATTEMPTED_BLOCKERS (B1, B2) preserved for Charles
                 action.passImpulse(f.alice().id());
                 action.declineBlocks(f.bob().id());
                 assertThat(action.currentBlockingPlayerId()).contains(f.charles().id());
-                assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id());
+                assertThat(action.attemptedBlockerIds()).containsExactly(f.bobBlocker1().id(), f.bobBlocker2().id());
+                action.set(Attributes.STEALTH, 1);
                 action.passImpulse(f.alice().id());
                 action.passImpulse(f.bob().id());
                 assertThat(action.impulsePlayerId()).contains(f.charles().id());
                 action.declareBlock(f.charles().id(), f.charlesBlocker().id());
                 f.charlesBlocker().set(Attributes.INTERCEPT, 1);
-                // After declareBlock with stealth=1 and intercept 0 -> impulse was Charles; let
-                // Charles pass to Alice
+                // Charles passes with intercept 1 >= stealth 1 -> Alice declares blocked
                 action.passImpulse(f.charles().id());
                 action.declareBlocked(f.alice().id());
                 assertThat(action.state()).isEqualTo(ActionState.ACTION_BLOCKED);
@@ -776,9 +781,14 @@ class ActionViewTest {
                 // BLOCK_ATTEMPT always starts with the blocking player (Bob)
                 assertThat(bleed.impulsePlayerId()).contains(f.bob().id());
 
+                // At intercept 2 >= stealth 0, Bob cannot cease the forced block; raise stealth to 3 so block can cease
+                assertThatThrownBy(() -> bleed.ceaseBlock(f.bob().id()))
+                                .isInstanceOf(EngineInvalidArgumentException.class);
+                bleed.set(Attributes.STEALTH, 3);
                 // If block ceases and B2 blocks on attempt 2, reactionEffect intercept does NOT
                 // leak
                 bleed.ceaseBlock(f.bob().id());
+                assertThat(bleed.hasAttemptedBlock(f.bobBlocker1().id())).isTrue();
                 assertThat(bleed.impulsePlayerId()).contains(f.alice().id());
                 bleed.passImpulse(f.alice().id());
                 bleed.declareBlock(f.bob().id(), f.bobBlocker2().id());

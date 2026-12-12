@@ -110,6 +110,7 @@ class ImbuedConvictionAndCostTest {
         assertThat(bleedAction.intercept()).isGreaterThanOrEqualTo(1);
         assertThat(t.usableActions(ss2, imbued)).extracting(d -> d.id()).doesNotContain("101705:intercept");
 
+        bleedAction.set(Attributes.STEALTH, 2);
         t.ceaseBlock(t.bob());
         t.passActionImpulseTo(t.bob());
         t.declineBlocks(t.bob());

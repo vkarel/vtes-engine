@@ -232,8 +232,11 @@ class TwoPlayerEquipmentAndRetainersTest {
         t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).build());
         t.game().handleAllEvents();
-        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
         t.game().handleAllEvents();
 
         assertThat(t.game().getView(taxiE.id(), CardView.class).region()).isEqualTo(Region.ASH_HEAP);

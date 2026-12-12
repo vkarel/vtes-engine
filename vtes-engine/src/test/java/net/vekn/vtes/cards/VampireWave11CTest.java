@@ -192,7 +192,8 @@ class VampireWave11CTest {
         t.passActionImpulse(t.alice());
         t.declareBlock(t.bob(), bobMinistry);
         t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice());
+        t.declareBlocked(t.alice());
+        t.passActionImpulse(t.bob());
         assertThat(bobMinistry.blood()).isEqualTo(blockerBloodBefore - 1);
         t.currentCombat().enterEndOfCombat();
         t.finishCombat();

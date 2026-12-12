@@ -87,11 +87,16 @@ class StealthInterceptGatingTest {
         while (t.game().view().currentAction().isPresent()
                 && t.currentAction().state() != ActionState.POST_ACTION
                 && guard++ < 20) {
-            var imp = t.currentAction().impulsePlayerId().orElse(null);
+            ActionView cur = t.currentAction();
+            var imp = cur.impulsePlayerId().orElse(null);
             if (imp == null) {
                 break;
             }
-            t.passActionImpulse(t.player(imp));
+            if (cur.canPlayerCeaseBlock(imp)) {
+                t.ceaseBlock(t.player(imp));
+            } else {
+                t.passActionImpulse(t.player(imp));
+            }
         }
         assertThat(t.game().view().currentAction()).isPresent();
         assertThat(t.currentAction().state()).isEqualTo(ActionState.POST_ACTION);

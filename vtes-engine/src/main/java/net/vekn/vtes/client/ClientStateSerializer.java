@@ -1232,10 +1232,9 @@ public final class ClientStateSerializer {
             return null;
         }
         boolean hasBlocker = action.blockingMinionId().isPresent();
+        boolean canPassImpulse = action.canPlayerPassImpulse(viewerId);
         boolean canDeclineBlocks = action.canPlayerDeclineBlocks(viewerId);
-        boolean canCeaseBlock = state == ActionState.BLOCK_ATTEMPT
-                && hasBlocker
-                && Optional.of(viewerId).equals(action.currentBlockingPlayerId());
+        boolean canCeaseBlock = action.canPlayerCeaseBlock(viewerId);
         boolean canDeclareBlocked = state == ActionState.BLOCK_ATTEMPT
                 && hasBlocker
                 && viewerId.equals(action.actingPlayerId())
@@ -1251,7 +1250,7 @@ public final class ClientStateSerializer {
         return new ClientActionPrompt(
                 action.id(),
                 state,
-                true,
+                canPassImpulse,
                 canDeclineBlocks,
                 canCeaseBlock,
                 canDeclareBlocked,

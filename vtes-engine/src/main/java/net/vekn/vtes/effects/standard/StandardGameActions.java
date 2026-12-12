@@ -3071,7 +3071,8 @@ public final class StandardGameActions {
                 || controllerId.equals(action.actingPlayerId())
                 || action.hasDeclinedBlocks(controllerId)
                 || action.hasAttemptedBlock(candidate.id())
-                || action.isBlockingForbidden(candidate)) {
+                || action.isBlockingForbidden(candidate)
+                || !action.canMinionPayBlockAttemptCosts(candidate)) {
             return false;
         }
         return Optional.of(controllerId).equals(action.currentBlockingPlayerId())

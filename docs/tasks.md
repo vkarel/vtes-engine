@@ -20,10 +20,10 @@
 - [x] Torque special text, that allows titled vampire to enter combat with him should not work for other vampires of Torque's controller
 - [x] Kyoko Shinsegawa doesn't have standard hunt action
 - [x] Anarch troublemaker should be locked when the controller changes (it should be locked at the moment of using it)
-- [ ] When player discards card in Game Log it says Discard Card: hand card. At this point it should really display card name.
-- [ ] Checked Organized resistance, it must force to block, not just give possibility to block.
-- [ ] When blocking player gets impulse and the stealth > intercept, he must either add intercept or decline block. Passing impulse here doesn't make sense.
-- [ ] When acting player gets impulse and stealth <= intercept, he must either add stealth or declare action blocked. Passing impulse here doesn't make sense.
+- [x] When player discards card in Game Log it says Discard Card: hand card. At this point it should really display card name.
+- [x] Checked Organized resistance, it must force to block, not just give possibility to block.
+- [x] When blocking player gets impulse and the stealth > intercept, he must either add intercept or decline block. Passing impulse here doesn't make sense.
+- [x] When acting player gets impulse and stealth <= intercept, he must either add stealth or declare action blocked. Passing impulse here doesn't make sense.
 
 ## Card Pool
 - [x] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)

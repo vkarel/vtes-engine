@@ -48,8 +48,8 @@ class AnarchsGangrelBatch1Test {
         ActionView action = t.declareBleed(t.alice(), brunhilde);
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         t.declareBlock(t.bob(), colin);
-        // Pass block attempt (Bob -> Alice -> Carol) -> block succeeds -> opens ACTION_BLOCKED for Alice
-        t.passActionImpulse(t.bob()).passActionImpulse(t.alice()).passActionImpulse(t.carol());
+        // Bob passes -> Alice declares blocked -> Bob passes -> opens ACTION_BLOCKED modifier window for Alice
+        t.passActionImpulse(t.bob()).declareBlocked(t.alice()).passActionImpulse(t.bob());
 
         assertThat(action.state()).isEqualTo(ActionState.ACTION_BLOCKED);
         assertThat(t.game().view().currentCombat()).isEmpty();
@@ -81,7 +81,9 @@ class AnarchsGangrelBatch1Test {
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         t.declareBlock(t.bob(), camille);
         assertThat(t.game().gameActionDefinitions().byId("101062").isUsable(t.game(), kiss1, brunhilde)).isFalse();
+        t.currentAction().set(Attributes.STEALTH, 1);
         t.ceaseBlock(t.bob()).passActionImpulse(t.alice());
+        t.currentAction().set(Attributes.STEALTH, 0);
 
         // Inferior [for]: blocker without [for] burns 2 blood, action ends without combat, no NRA block on repeat
         t.declareBlock(t.bob(), colin);

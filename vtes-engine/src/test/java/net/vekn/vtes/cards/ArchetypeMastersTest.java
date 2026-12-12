@@ -304,8 +304,11 @@ class ArchetypeMastersTest {
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drain(f.game());
-        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+        f.game().input().receive(f.bobExtId(), net.vekn.vtes.messages.DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drain(f.game());
+        f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.alice().id()).build());
         drain(f.game());
 
         // Combat has started, and Rebel already gained 1 blood BEFORE combat (2 -> 3)
@@ -756,8 +759,11 @@ class ArchetypeMastersTest {
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
         drain(f.game());
-        f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
+        f.game().input().receive(f.bobExtId(), net.vekn.vtes.messages.DeclareBlocked.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drain(f.game());
+        f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
+                .gameId(f.game().id()).playerId(f.alice().id()).build());
         drain(f.game());
 
         // Curmudgeon locked and gave Alice's vampire +1 blood (2 -> 3)

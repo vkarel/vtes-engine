@@ -481,6 +481,7 @@ class ActionModifiersStaplesBatchTest {
         assertThat(alice.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(5);
 
         // Return to SELECT_BLOCKERS to test block-attempt cost enforcement against subsequent blockers
+        action.set(Attributes.STEALTH, 3); // exceed obtVamp's intercept 2 so Alice can pass & Bob can cease
         t.passActionImpulseTo(t.bob());
         t.ceaseBlock(t.bob());
         t.passActionImpulseTo(t.bob());

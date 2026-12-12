@@ -243,6 +243,7 @@ class StandardCardsActionModifiersTest {
 
         // bobObt ceases, bobAlt declares block attempt 2 -> attempt-1 penalty does NOT leak
         CardView bobAlt = t.spawnVampire(t.bob(), "200002", 4);
+        bleedSalubri.set(Attributes.STEALTH, 2); // exceed bobObt's remaining intercept 1 so Alice can pass & Bob can cease
         t.passActionImpulse(t.alice())
                 .passActionImpulse(t.carol())
                 .ceaseBlock(t.bob())
@@ -304,6 +305,7 @@ class StandardCardsActionModifiersTest {
         bobYounger.set(Attributes.INTERCEPT, 1);
         t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobYounger);
         assertThat(bleedAgaitas.intercept()).isZero();
+        bleedAgaitas.set(Attributes.STEALTH, 1);
         t.ceaseBlock(t.bob()).passActionImpulse(t.alice());
         bobObt.set(Attributes.INTERCEPT, 1);
         t.declareBlock(t.bob(), bobObt);

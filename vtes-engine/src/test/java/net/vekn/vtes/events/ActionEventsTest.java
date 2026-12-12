@@ -286,11 +286,13 @@ class ActionEventsTest {
                 f.game(), Events.declareBlocked(f.alice().id())))
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
+        // Raise stealth above intercept so Bob can cease the losing block attempt
+        action.set(Attributes.STEALTH, 1);
         f.game().queue().pushFirst(Events.ceaseBlock(f.bob().id()));
         assertThat(f.game().handleEvent()).isTrue();
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.blockingMinionId()).isEmpty();
-        assertThat(action.hasAttemptedBlock(f.bobBlocker().id())).isFalse();
+        assertThat(action.hasAttemptedBlock(f.bobBlocker().id())).isTrue();
         assertThat(action.impulsePlayerId()).contains(f.alice().id());
 
         f.game().queue().pushFirst(Events.passActionImpulse(f.alice().id()));

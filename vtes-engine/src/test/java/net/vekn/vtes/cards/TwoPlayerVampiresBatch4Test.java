@@ -169,11 +169,25 @@ class TwoPlayerVampiresBatch4Test {
             if (impulse == null) {
                 break;
             }
+            net.vekn.vtes.views.ActionView act = t.game().view().currentAction().orElseThrow();
             UUID ext = impulse.equals(t.alice().id()) ? t.aliceExt() : t.bobExt();
-            t.game().input().receive(ext, PassActionImpulse.builder()
-                    .gameId(t.game().id())
-                    .playerId(impulse)
-                    .build());
+            if (act.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT && act.blockingMinionId().isPresent()) {
+                if (impulse.equals(act.actingPlayerId()) && act.intercept() >= act.stealth()) {
+                    t.game().input().receive(ext, net.vekn.vtes.messages.DeclareBlocked.builder()
+                            .gameId(t.game().id()).playerId(impulse).build());
+                } else if (act.canPlayerCeaseBlock(impulse)) {
+                    t.game().input().receive(ext, net.vekn.vtes.messages.CeaseBlock.builder()
+                            .gameId(t.game().id()).playerId(impulse).build());
+                } else {
+                    t.game().input().receive(ext, PassActionImpulse.builder()
+                            .gameId(t.game().id()).playerId(impulse).build());
+                }
+            } else {
+                t.game().input().receive(ext, PassActionImpulse.builder()
+                        .gameId(t.game().id())
+                        .playerId(impulse)
+                        .build());
+            }
             t.game().handleAllEvents();
         }
     }

@@ -1002,11 +1002,22 @@ public final class CardTestHarness {
                 && game.view().currentGameAction().isEmpty()
                 && game.view().currentReferendum().isEmpty()
                 && guard++ < IMPULSE_GUARD) {
-            UUID imp = game.view().currentAction().orElseThrow().impulsePlayerId().orElse(null);
+            ActionView act = game.view().currentAction().orElseThrow();
+            UUID imp = act.impulsePlayerId().orElse(null);
             if (imp == null) {
                 break;
             }
-            passActionImpulse(player(imp));
+            if (act.state() == ActionState.BLOCK_ATTEMPT && act.blockingMinionId().isPresent()) {
+                if (imp.equals(act.actingPlayerId()) && act.intercept() >= act.stealth()) {
+                    declareBlocked(player(imp));
+                } else if (act.canPlayerCeaseBlock(imp)) {
+                    ceaseBlock(player(imp));
+                } else {
+                    passActionImpulse(player(imp));
+                }
+            } else {
+                passActionImpulse(player(imp));
+            }
             passCancelWindow();
         }
         return this;
@@ -1030,8 +1041,13 @@ public final class CardTestHarness {
             if (imp == null) {
                 break;
             }
-            if (act.currentBlockingPlayerId().map(imp::equals).orElse(false)) {
+            if (act.canPlayerDeclineBlocks(imp)) {
                 declineBlocks(player(imp));
+            } else if (act.state() == ActionState.BLOCK_ATTEMPT
+                    && act.blockingMinionId().isPresent()
+                    && imp.equals(act.actingPlayerId())
+                    && act.intercept() >= act.stealth()) {
+                declareBlocked(player(imp));
             } else {
                 passActionImpulse(player(imp));
             }
@@ -1057,8 +1073,13 @@ public final class CardTestHarness {
             if (imp == null) {
                 break;
             }
-            if (act.currentBlockingPlayerId().map(imp::equals).orElse(false)) {
+            if (act.canPlayerDeclineBlocks(imp)) {
                 declineBlocks(player(imp));
+            } else if (act.state() == ActionState.BLOCK_ATTEMPT
+                    && act.blockingMinionId().isPresent()
+                    && imp.equals(act.actingPlayerId())
+                    && act.intercept() >= act.stealth()) {
+                declareBlocked(player(imp));
             } else {
                 passActionImpulse(player(imp));
             }

@@ -96,6 +96,7 @@ class VampireWave8BTest {
 
         // Miranda: other Brujah get -1 intercept (1 - 1 = 0); Navar (cap 1) cannot block older Miranda (cap 8)
         ActionView a1 = t.declareBleed(t.alice(), miranda);
+        a1.set(Attributes.STEALTH, 3);
         t.passActionImpulseTo(t.bob());
         assertThatThrownBy(() -> t.declareBlock(t.bob(), navar))
                 .isInstanceOf(EngineInvalidArgumentException.class);
@@ -106,6 +107,7 @@ class VampireWave8BTest {
 
         // Nik: Brujah get +1 intercept (1 + 1 = 2); Navar (cap 1) CAN block Nik (cap 1, not older)
         ActionView a2 = t.declareBleed(t.alice(), nik);
+        a2.set(Attributes.STEALTH, 3);
         t.passActionImpulseTo(t.bob());
         t.declareBlock(t.bob(), brujahBlocker);
         assertThat(a2.intercept()).isEqualTo(2);
@@ -118,6 +120,7 @@ class VampireWave8BTest {
 
         // Selma: +1 intercept blocking Nosferatu vampire
         ActionView a3 = t.declareBleed(t.alice(), nosferatu);
+        a3.set(Attributes.STEALTH, 3);
         t.passActionImpulseTo(t.bob());
         t.declareBlock(t.bob(), selma);
         assertThat(a3.intercept()).isEqualTo(1);
@@ -126,6 +129,7 @@ class VampireWave8BTest {
 
         // Tura Vaughn: +1 intercept blocking other Brujah
         ActionView a4 = t.declareBleed(t.alice(), brujahActor);
+        a4.set(Attributes.STEALTH, 3);
         t.passActionImpulseTo(t.bob());
         t.declareBlock(t.bob(), tura);
         assertThat(a4.intercept()).isEqualTo(1);

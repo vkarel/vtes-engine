@@ -215,14 +215,12 @@ class VampireWave9FTest {
         camBlocker.set(Attributes.LOCKED, false);
         int youngerBloodBefore = camBlocker.blood();
         t.declareBlock(t.bob(), camBlocker);
-        t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice()); // block fails (0 < 2), returns to SELECT_BLOCKERS
+        t.ceaseBlock(t.bob()); // block fails (0 < 2), returns to SELECT_BLOCKERS
         assertThat(camBlocker.blood()).isEqualTo(youngerBloodBefore - 1);
         t.passActionImpulseTo(t.bob());
         int allyLifeBefore = carlton.optionalInteger(Attributes.LIFE, 0);
         t.declareBlock(t.bob(), carlton);
-        t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice()); // block fails (0 < 2), returns to SELECT_BLOCKERS
+        t.ceaseBlock(t.bob()); // block fails (0 < 2), returns to SELECT_BLOCKERS
         assertThat(carlton.optionalInteger(Attributes.LIFE, 0)).isEqualTo(allyLifeBefore - 1);
         t.resolveCurrentActionUnblocked();
 

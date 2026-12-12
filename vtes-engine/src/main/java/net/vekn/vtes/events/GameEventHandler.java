@@ -963,7 +963,7 @@ public class GameEventHandler {
                         .forEach(v -> v.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, cancelledCard.id()));
             }
         }
-        game.view().enrichActionLogFromArguments(actionView);
+        game.view().enrichActionLogFromArguments(actionView, true);
         actionView.optionalId(Attributes.ACTION_LOG_ID)
                 .flatMap(logId -> game.views()
                         .filter(v -> logId.equals(v.id()))

@@ -488,4 +488,39 @@ class GameActionMetadataAndLogTest {
                 .orElseThrow();
         assertThat(carfaxWithBaron.description()).isEqualTo("(Baron) Two Anarchs gain 1 blood each");
     }
+
+    @Test
+    void discardCardLogDisplaysDiscardedCardNameInsteadOfHandCard() {
+        Table t = createTable();
+        CardView bloodDoll = spawnCardInRegion(t, t.alice(), "100199", Region.HAND);
+        t.game().view().setPhase(Phase.DISCARD);
+        t.game().view().setWindow(GameWindow.DISCARD_PHASE);
+        t.alice().set(Attributes.DISCARD_ACTIONS, 1);
+        t.game().reconcile();
+
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId(StandardGameActions.DISCARD_CARD)
+                .subjectId(t.alice().id())
+                .build());
+        t.game().handleAllEvents();
+        t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .argumentName(Attributes.TARGET_CARD)
+                .value(bloodDoll.id().toString())
+                .build());
+        t.game().handleAllEvents();
+
+        assertThat(bloodDoll.region()).isEqualTo(Region.ASH_HEAP);
+        ActionLogView discardLog = t.game().views()
+                .filter(ActionLogView.class::isInstance)
+                .map(ActionLogView.class::cast)
+                .filter(log -> StandardGameActions.DISCARD_CARD.equals(log.gameActionId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(discardLog.detail()).contains("target: Blood Doll");
+        assertThat(discardLog.detail().orElse("")).doesNotContain("hand card");
+    }
 }

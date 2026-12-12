@@ -265,11 +265,14 @@ class ClientContextAndPromptsProjectionTest {
         ClientGameUpdate bobAttempt = serializer.project(t.game(), t.bob(), ClientSerializationMode.DIRTY);
         assertThat(bobAttempt.action().state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
         assertThat(bobAttempt.action().blockingMinionId()).isEqualTo(blocker.id());
-        assertThat(bobAttempt.prompts().actionPrompt().canCeaseBlock()).isTrue();
+        // At 0 intercept >= 0 stealth, blocking player cannot cease or decline, but may pass impulse
+        assertThat(bobAttempt.prompts().actionPrompt().canPassImpulse()).isTrue();
+        assertThat(bobAttempt.prompts().actionPrompt().canCeaseBlock()).isFalse();
+        assertThat(bobAttempt.prompts().actionPrompt().canDeclineBlocks()).isFalse();
         assertThat(bobAttempt.prompts().actionPrompt().canDeclareBlocked()).isFalse();
         t.game().clearDirty();
 
-        // Bob passes -> Alice gets BLOCK_ATTEMPT with canDeclareBlocked == true (0 intercept >= 0 stealth)
+        // Bob passes -> Alice gets BLOCK_ATTEMPT with canDeclareBlocked == true and canPassImpulse == false (0 intercept >= 0 stealth)
         t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
                 .gameId(t.game().id())
                 .playerId(t.bob().id())
@@ -278,9 +281,9 @@ class ClientContextAndPromptsProjectionTest {
 
         ClientGameUpdate aliceAttempt = serializer.project(t.game(), t.alice(), ClientSerializationMode.ALL);
         assertThat(aliceAttempt.prompts().actionPrompt().canDeclareBlocked()).isTrue();
+        assertThat(aliceAttempt.prompts().actionPrompt().canPassImpulse()).isFalse();
 
-        // Alice plays Conditioning (+2 bleed at sup / limited bleed mod? Conditioning is 100401) or stealth mod:
-        // Use Lost in Crowds (or assert Conditioning attached as ClientActionEffect)
+        // Alice plays Conditioning (+2 bleed at sup / limited bleed mod? Conditioning is 100401)
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
@@ -296,12 +299,19 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(withMod.action().effects().getFirst().effectKind()).isEqualTo(GameActionType.MODIFIER);
         assertThat(withMod.action().bleedAmount()).isGreaterThan(3);
 
-        // Alice declines combat / Bob declines blocks: Alice passes, Bob declines blocks -> action resolves unblocked!
+        // Raise stealth above intercept so Alice can pass impulse -> Bob must add intercept or cease/decline (cannot pass)
+        t.game().view().currentAction().orElseThrow().set(Attributes.STEALTH, 1);
         t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
                 .build());
         drain(t.game());
+
+        ClientGameUpdate bobLosingAttempt = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        assertThat(bobLosingAttempt.prompts().actionPrompt().canPassImpulse()).isFalse();
+        assertThat(bobLosingAttempt.prompts().actionPrompt().canCeaseBlock()).isTrue();
+        assertThat(bobLosingAttempt.prompts().actionPrompt().canDeclineBlocks()).isTrue();
+
         t.game().input().receive(t.bobExt(), DeclineBlocks.builder()
                 .gameId(t.game().id())
                 .playerId(t.bob().id())

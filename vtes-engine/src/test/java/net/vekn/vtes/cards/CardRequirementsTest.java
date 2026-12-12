@@ -778,13 +778,15 @@ class CardRequirementsTest {
         g.view().set(Attributes.GAME_ACTION, (UUID) null);
 
         // Hand impulse to Charles during BLOCK_ATTEMPT -> non-involved player may grant intercept
-        action.passImpulse(player2.id()); // -> Alice
+        action.set(Attributes.IMPULSE_PLAYER, player1.id());
         action.passImpulse(player1.id()); // -> Charles
         assertThat(CardRequirements.canGrantIntercept().test(g, charlesAnneke)).isTrue();
         assertThat(CardRequirements.canGrantIntercept().test(g, actor)).isFalse();
 
-        // Charles passes -> 3rd consecutive pass fails block attempt & returns impulse to Alice; Alice passes -> Bob declines -> Tier-2 cross-table opens (Charles remains, Bob declined)
+        // Charles passes -> Bob holds impulse with stealth > intercept and ceases block -> returns impulse to Alice; Alice passes -> Bob declines -> Tier-2 cross-table opens (Charles remains, Bob declined)
         action.passImpulse(p3Entity.id());
+        assertThat(action.impulsePlayerId()).contains(player2.id());
+        action.ceaseBlock(player2.id());
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(action.impulsePlayerId()).contains(player1.id());
         action.passImpulse(player1.id());

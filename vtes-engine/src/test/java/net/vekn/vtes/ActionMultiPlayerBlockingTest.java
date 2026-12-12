@@ -319,10 +319,10 @@ class ActionMultiPlayerBlockingTest {
         t.game().input().receive(t.bobExtId(), DeclareBlock.builder()
                 .gameId(t.game().id()).playerId(t.bob().id()).minionId(bobBlocker1.id()).build());
         drainQueue(t.game());
-        // B1 fails block (intercept 0 < stealth 1) -> B1 recorded in ATTEMPTED_BLOCKERS
-        while (bleed.state() == ActionState.BLOCK_ATTEMPT) {
-            passImpulseForCurrentHolder(t);
-        }
+        // B1 ceases losing block (intercept 0 < stealth 1) -> B1 recorded in ATTEMPTED_BLOCKERS
+        t.game().input().receive(t.bobExtId(), CeaseBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        drainQueue(t.game());
 
         passImpulseUntilHolder(t, t.bob().id());
         t.game().input().receive(t.bobExtId(), DeclineBlocks.builder()
@@ -375,7 +375,6 @@ class ActionMultiPlayerBlockingTest {
         Entity touretteBob = addCardToHand(t.game(), t.bob(), "102000", 0);
 
         ActionView bleed = startBleed(t, actor, t.bob().id());
-        bleed.set(Attributes.STEALTH, 1);
 
         passImpulseUntilHolder(t, t.bob().id());
         t.game().input().receive(t.bobExtId(), DeclareBlock.builder()
@@ -388,11 +387,12 @@ class ActionMultiPlayerBlockingTest {
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
         assertThat(bleed.impulseOrder()).containsExactly(t.bob().id(), t.alice().id(), t.charles().id(), t.dave().id());
 
-        // Bob passes -> Alice passes -> Charles (non-involved!) gets REACTION_WINDOW impulse
+        // Bob passes (0 intercept >= 0 stealth) -> Alice gets impulse, raises stealth to 1, and passes -> Charles (non-involved!) gets REACTION_WINDOW impulse
         passImpulseForCurrentHolder(t); // Bob -> Alice
         assertThat(bleed.impulsePlayerId()).contains(t.alice().id());
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
 
+        bleed.set(Attributes.STEALTH, 1);
         passImpulseForCurrentHolder(t); // Alice -> Charles
         assertThat(bleed.impulsePlayerId()).contains(t.charles().id());
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
@@ -517,17 +517,19 @@ class ActionMultiPlayerBlockingTest {
         assertThat(bleed1.impulsePlayerId()).contains(t.charles().id());
         assertThat(bleed1.intercept()).isZero();
 
-        // Charles voluntarily ceases block -> clears CURRENT_BLOCKING_PLAYER back to Tier 2, Charles remains NOT declined and minion NOT barred
+        // At 0 intercept >= 0 stealth, Charles cannot cease block; raise stealth to 1 so Charles can cease
+        assertThatThrownBy(() -> t.game().input().receive(t.charlesExtId(), CeaseBlock.builder()
+                .gameId(t.game().id()).playerId(t.charles().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        bleed1.set(Attributes.STEALTH, 1);
         t.game().input().receive(t.charlesExtId(), CeaseBlock.builder()
                 .gameId(t.game().id()).playerId(t.charles().id()).build());
         drainQueue(t.game());
         assertThat(bleed1.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
         assertThat(bleed1.currentBlockingPlayerId()).isEmpty();
-        assertThat(bleed1.hasAttemptedBlock(charlesAusLocked.id())).isFalse();
+        assertThat(bleed1.hasAttemptedBlock(charlesAusLocked.id())).isTrue();
 
-        // Dave plays Falcon's Eye [SPI] in Tier 2 -> blocks cross-table with 0 intercept, and Alice declares blocked?
-        // First add +1 stealth on bleed1 to also verify Falcon's Eye [ani] / [spi] +1 intercept and normal [aus] Eagle's Sight
-        bleed1.set(Attributes.STEALTH, 1);
+        // Dave plays Falcon's Eye [SPI] in Tier 2 -> blocks cross-table with 0 intercept against 1 stealth
         passImpulseUntilHolder(t, t.dave().id());
         assertThat(t.defs().byId("100694_3").isUsable(t.game(), daveSpiUnlocked)).isTrue();
         t.game().input().receive(t.daveExtId(), ChooseGameAction.builder()
@@ -798,7 +800,21 @@ class ActionMultiPlayerBlockingTest {
         assertThat(orgResBleed.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
         assertThat(orgResBleed.blockingMinionId()).contains(bobLockedAnarch.id());
         assertThat(orgResBleed.intercept()).isEqualTo(1);
+        // Organized Resistance forces the unlocked Anarch to block: Bob cannot cease or decline while intercept (1) >= stealth (1)
+        assertThat(orgResBleed.canPlayerCeaseBlock(t.bob().id())).isFalse();
+        assertThat(orgResBleed.canPlayerDeclineBlocks(t.bob().id())).isFalse();
+        assertThatThrownBy(() -> t.game().input().receive(t.bobExtId(), CeaseBlock.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        assertThatThrownBy(() -> t.game().input().receive(t.bobExtId(), DeclineBlocks.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         passImpulseUntilHolder(t, t.alice().id());
+        // Acting player cannot pass impulse when stealth (1) <= intercept (1) — must add stealth or DeclareBlocked
+        assertThat(orgResBleed.canPlayerPassImpulse(t.alice().id())).isFalse();
+        assertThatThrownBy(() -> t.game().input().receive(t.aliceExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         t.game().input().receive(t.aliceExtId(), DeclareBlocked.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         drainQueue(t.game());

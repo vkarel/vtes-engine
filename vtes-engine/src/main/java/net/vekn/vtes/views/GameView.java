@@ -769,8 +769,24 @@ public class GameView extends View {
      * @param actionView the game action view whose gathered arguments should be summarized
      */
     public void enrichActionLogFromArguments(GameActionView actionView) {
+        enrichActionLogFromArguments(actionView, false);
+    }
+
+    /**
+     * Formats gathered {@link GameActionArgument} values on {@code actionView} into concise
+     * human-readable detail segments (resolving entity names while redacting hidden regions)
+     * and appends them to the action's {@link ActionLogView}. When {@code refreshRedacted} is
+     * {@code true}, previously redacted hidden-region placeholders (such as {@code "hand card"})
+     * are replaced with resolved public card names if the card moved to a public region during
+     * evaluation.
+     *
+     * @param actionView      the game action view whose gathered arguments should be summarized
+     * @param refreshRedacted {@code true} to refresh previously redacted hidden-region placeholders
+     */
+    public void enrichActionLogFromArguments(GameActionView actionView, boolean refreshRedacted) {
         Objects.requireNonNull(actionView, "actionView is null");
-        if (actionView.optionalBoolean(Attributes.LOG_ARGS_ENRICHED, false)) {
+        boolean alreadyEnriched = actionView.optionalBoolean(Attributes.LOG_ARGS_ENRICHED, false);
+        if (alreadyEnriched && !refreshRedacted) {
             return;
         }
         UUID logId = actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null);
@@ -798,10 +814,70 @@ public class GameView extends View {
                 segments.add(formatted);
             }
         }
-        if (!segments.isEmpty()) {
-            appendActionLogDetail(logId, String.join(" · ", segments));
+        if (alreadyEnriched) {
+            refreshRedactedLogDetail(logId, segments);
+        } else {
+            if (!segments.isEmpty()) {
+                appendActionLogDetail(logId, String.join(" · ", segments));
+            }
+            actionView.set(Attributes.LOG_ARGS_ENRICHED, true);
         }
-        actionView.set(Attributes.LOG_ARGS_ENRICHED, true);
+    }
+
+    private void refreshRedactedLogDetail(UUID logId, List<String> freshSegments) {
+        if (freshSegments.isEmpty()) {
+            return;
+        }
+        game().views()
+                .filter(v -> logId.equals(v.id()) && v instanceof ActionLogView)
+                .map(ActionLogView.class::cast)
+                .findFirst()
+                .ifPresent(logView -> {
+                    String existing = logView.detail().orElse(null);
+                    if (existing == null || existing.isBlank() || !containsHiddenRegionPlaceholder(existing)) {
+                        return;
+                    }
+                    String[] parts = existing.split(" · ");
+                    List<String> updated = new ArrayList<>(parts.length);
+                    boolean changed = false;
+                    int freshIdx = 0;
+                    for (String part : parts) {
+                        String trimmed = part.trim();
+                        if (containsHiddenRegionPlaceholder(trimmed)) {
+                            String replacement = findMatchingReplacement(trimmed, freshSegments, freshIdx);
+                            if (replacement != null && !replacement.equals(trimmed)) {
+                                updated.add(replacement);
+                                changed = true;
+                                freshIdx++;
+                                continue;
+                            }
+                        }
+                        updated.add(trimmed);
+                    }
+                    if (changed) {
+                        logView.set(Attributes.LOG_DETAIL, String.join(" · ", updated));
+                    }
+                });
+    }
+
+    private static boolean containsHiddenRegionPlaceholder(String text) {
+        return text.contains("hand card")
+                || text.contains("library card")
+                || text.contains("crypt card")
+                || text.contains("uncontrolled vampire");
+    }
+
+    private static String findMatchingReplacement(String oldSegment, List<String> freshSegments, int startIdx) {
+        int colon = oldSegment.indexOf(':');
+        String prefix = colon > 0 ? oldSegment.substring(0, colon + 1) : null;
+        for (int i = startIdx; i < freshSegments.size(); i++) {
+            String candidate = freshSegments.get(i);
+            if (!containsHiddenRegionPlaceholder(candidate)
+                    && (prefix == null || candidate.startsWith(prefix))) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private String formatArgumentForLog(GameActionView actionView, GameActionArgument arg, String raw) {

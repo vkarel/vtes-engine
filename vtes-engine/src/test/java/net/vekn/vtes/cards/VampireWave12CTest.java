@@ -425,12 +425,7 @@ class VampireWave12CTest {
         carolSabbatAction.set(Attributes.STEALTH, 2);
         t.passActionImpulse(carol);
         t.declareBlock(alice, rigby);
-        while (t.game().view().currentAction()
-                .flatMap(ActionView::blockingMinionId)
-                .isPresent()) {
-            UUID imp = t.currentAction().impulsePlayerId().orElseThrow();
-            t.passActionImpulse(t.player(imp));
-        }
+        t.ceaseBlock(alice);
         // Block fails (stealth 2 > intercept 0); Rigby moves 1 blood to Carol's bishop
         assertThat(rigby.blood()).isEqualTo(rigbyBlood - 1);
         assertThat(carolBishop.blood()).isEqualTo(carolBishopBlood + 1);

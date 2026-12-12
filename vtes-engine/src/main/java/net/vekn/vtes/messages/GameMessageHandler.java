@@ -264,6 +264,8 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 "Player is not the current blocking player");
         context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
                 "Player does not hold action impulse");
+        context.require(() -> action.stealth() > action.intercept(),
+                "Cannot cease block when intercept meets or exceeds stealth");
         game.queue().push(Events.ceaseBlock(message.playerId()));
         context.fine("Queued cease block for player " + message.playerId());
         context.leave();
@@ -355,6 +357,16 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 "Cannot pass action impulse in state " + action.state());
         context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
                 "Player does not hold action impulse");
+        if (action.state() == ActionState.BLOCK_ATTEMPT && action.blockingMinionId().isPresent()) {
+            context.require(
+                    () -> !(Optional.of(message.playerId()).equals(action.currentBlockingPlayerId())
+                            && action.stealth() > action.intercept()),
+                    "Blocking player cannot pass impulse when stealth exceeds intercept; must add intercept or cease/decline block");
+            context.require(
+                    () -> !(message.playerId().equals(action.actingPlayerId())
+                            && action.intercept() >= action.stealth()),
+                    "Acting player cannot pass impulse when intercept meets or exceeds stealth; must add stealth or declare action blocked");
+        }
         game.queue().push(Events.passActionImpulse(message.playerId()));
         context.fine("Queued pass action impulse for player " + message.playerId());
         context.leave();

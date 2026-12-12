@@ -263,16 +263,14 @@ class NewBlood2BanuHaqimBatch2Test {
         enterCombat.declareBlock(t.bob().id(), sarahZero.id());
         assertThat(sarahZero.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(0);
         // Sarah fails to block (0 < 1 stealth)
-        t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice());
+        t.ceaseBlock(t.bob());
 
         // Alexa (8 blood) attempts to block -> burns 1 blood immediately (8 -> 7)
         t.passActionImpulseTo(t.bob());
         enterCombat.declareBlock(t.bob().id(), alexa.id());
         assertThat(alexa.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(7);
         // Alexa fails to block (0 < 1) -> unblocked enter combat starts combat vs Alexa
-        t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice());
+        t.ceaseBlock(t.bob());
         t.resolveCurrentActionUnblocked();
         assertThat(t.game().view().currentCombat()).isPresent();
         t.resolveHandStrikeCombat();

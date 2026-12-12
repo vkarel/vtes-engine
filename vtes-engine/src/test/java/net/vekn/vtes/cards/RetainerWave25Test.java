@@ -226,7 +226,8 @@ class RetainerWave25Test {
         // Enter combat: Nar-Sheptha gives Alice +2 hand size and makes opposing minion (blocker) the acting minion!
         int aliceHandBefore = t.alice().optionalInteger(Attributes.HAND_SIZE, 7);
         t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice());
+        t.declareBlocked(t.alice());
+        t.passActionImpulse(t.bob());
         CombatView combat = t.currentCombat();
         assertThat(combat.actingMinionId()).isEqualTo(blocker.id());
         assertThat(t.alice().optionalInteger(Attributes.HAND_SIZE, 7)).isEqualTo(aliceHandBefore + 2);
@@ -263,7 +264,8 @@ class RetainerWave25Test {
         assertThat(camBlocker.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
         assertThat(t.currentAction().intercept()).isZero();
         t.passActionImpulse(t.bob());
-        t.passActionImpulse(t.alice());
+        t.declareBlocked(t.alice());
+        t.passActionImpulse(t.bob());
 
         // Spiritual Protector forbids weapon strikes by opposing minion in combat resulting from a block!
         CombatView combat = t.currentCombat();
