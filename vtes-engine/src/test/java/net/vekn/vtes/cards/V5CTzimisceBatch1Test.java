@@ -209,7 +209,9 @@ class V5CTzimisceBatch1Test {
         assertThat(combat).isNotNull();
         assertThat(combat.effectiveStrength(anarch.id())).isEqualTo(2);
         t.resolveHandStrikeCombat();
-        assertThat(bobVamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6);
+        // Adrino Manauara has a mandatory press to continue, so Invigorate's +1 strength (2 damage/round)
+        // deals 2 damage in round 1 + 2 damage in round 2 = 4 total damage (8 -> 4 blood).
+        assertThat(bobVamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
 
         // [pro]: aggravated hand strikes
         anarch.set(Attributes.LOCKED, false);

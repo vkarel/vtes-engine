@@ -165,7 +165,8 @@ class VampireWave10BTest {
 
         // Edward Neally (200402): +1 stealth D action (1 blood) looking at prey's hand
         int edNeallyBefore = edwardNeally.blood();
-        t.playAction(t.alice(), "200402:look_prey_hand", edwardNeally, edwardNeally);
+        t.playAction(t.alice(), "200402:look_prey_hand", edwardNeally, edwardNeally,
+                CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(edwardNeally.blood()).isEqualTo(edNeallyBefore - 1);
@@ -228,6 +229,7 @@ class VampireWave10BTest {
         brunhilde.set(Attributes.MERGED, true);
         t.playAction(t.alice(), "200224:merged_enter_combat", brunhilde, brunhilde,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, edwardVignes));
+        t.passActionImpulse(t.alice());
         assertThat(isProvidedUsable(t, edwardVignes, "200403:burn_dom_fail_action", t.bob())).isTrue();
         t.playAction(t.bob(), "200403:burn_dom_fail_action", t.bob(), edwardVignes,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobDomCard));

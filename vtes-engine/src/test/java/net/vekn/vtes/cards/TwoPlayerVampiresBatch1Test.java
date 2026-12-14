@@ -244,7 +244,12 @@ class TwoPlayerVampiresBatch1Test {
         t.game().reconcile();
         assertThat(heshaV.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
 
-        // Doc Martina: -1 rescue cost modifier
-        assertThat(docV.integerValue(Attributes.RESCUE_COST_MODIFIER, 0).value()).isEqualTo(-1);
+        // Doc Martina: -1 blood cost when rescuing another vampire from torpor (not self or being rescued)
+        assertThat(net.vekn.vtes.effects.standard.StandardGameActions.effectiveRescueCost(t.game(), docV, nesV))
+                .isEqualTo(1);
+        assertThat(net.vekn.vtes.effects.standard.StandardGameActions.effectiveRescueCost(t.game(), docV, docV))
+                .isEqualTo(2);
+        assertThat(net.vekn.vtes.effects.standard.StandardGameActions.effectiveRescueCost(t.game(), nesV, docV))
+                .isEqualTo(2);
     }
 }

@@ -287,6 +287,14 @@ public class CombatView extends View {
                 }
             }
         });
+        minion.optionalMergedCard().ifPresent(mergedCard -> {
+            for (CombatEffectDefinition def : mergedCard.definedCombatEffectDefinitions()) {
+                if (def.usableSteps().isEmpty()) {
+                    promoteCarryover(game, combat, def.id(), combatantId,
+                            minion.id(), mergedCard.id(), minion.effectLevel().orElse(null));
+                }
+            }
+        });
         for (View attached : minion.attachedViews()) {
             if (attached.isInPlay() && !attached.isContested()) {
                 attached.optionalCard().ifPresent(card -> {
@@ -2177,6 +2185,16 @@ public class CombatView extends View {
                 "Player does not hold combat impulse");
 
         if (awaitingPreStrikeResolution) {
+            if (consecutivePasses() == 0) {
+                Optional<UUID> nextHolder = findPlayablePreStrikeUseHolder(playerId)
+                        .or(() -> findPlayableRotschreckHolder().filter(id -> !id.equals(playerId)));
+                if (nextHolder.isPresent()) {
+                    set(Attributes.CONSECUTIVE_PASSES, 1);
+                    setImpulsePlayer(nextHolder.get());
+                    context.leave();
+                    return;
+                }
+            }
             resolveStrikes();
             context.leave();
             return;
@@ -2292,6 +2310,11 @@ public class CombatView extends View {
             if (oppId != null && hasAttachedInPlayCard(oppId, "100568")) {
                 return Optional.of("Dog Pack forbids Strike: combat ends");
             }
+        }
+        Optional<String> modReason = CombatModifier.strikeDeclarationProhibitionReason(
+                game(), this, striker, candidate);
+        if (modReason.isPresent()) {
+            return modReason;
         }
         for (CombatEffectView effectView : attachedEffects()) {
             for (StrikeRestrictionPredicate predicate : effectView.definition().strikeRestrictions()) {
@@ -2542,7 +2565,7 @@ public class CombatView extends View {
         }
 
         View striker = game().getView(minionId);
-        if (!isEquipmentForbidden(minionId)) {
+        if (!isWeaponForbidden(minionId)) {
             for (View attached : striker.attachedViews()) {
                 if (attached.isInPlay() && !attached.isContested()
                         && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)) {
@@ -2693,6 +2716,7 @@ public class CombatView extends View {
                 ? null
                 : strikeDefinitionId.trim();
         WeaponDefinition usedWeapon = null;
+        CombatEffectView usedStrikeEffect = null;
         boolean effectiveFirstStrike = firstStrike;
         StrikeCandidate candidate;
 
@@ -2711,8 +2735,8 @@ public class CombatView extends View {
                         .build();
             }
             case WEAPON_STRIKE -> {
-                context.require(() -> !isEquipmentForbidden(striker.id()),
-                        "Equipment cannot be used during this combat");
+                context.require(() -> !isWeaponForbidden(striker.id()),
+                        "Weapons cannot be used during this combat");
                 context.require(() -> weaponCardId != null,
                         "WeaponCardId is required for WEAPON_STRIKE");
                 View weaponView = striker.attachedViews().stream()
@@ -2782,8 +2806,8 @@ public class CombatView extends View {
             }
             case DODGE, COMBAT_ENDS -> {
                 if (kind == StrikeKind.COMBAT_ENDS && weaponCardId != null) {
-                    context.require(() -> !isEquipmentForbidden(minionId),
-                            "Equipment cannot be used in this combat");
+                    context.require(() -> !isWeaponForbidden(minionId),
+                            "Weapons cannot be used in this combat");
                     View weaponView = striker.attachedViews().stream()
                             .filter(v -> weaponCardId.equals(v.id()))
                             .filter(v -> v.isInPlay() && !v.isContested()
@@ -2821,6 +2845,28 @@ public class CombatView extends View {
                             .allowedRanges(strikeDef.allowedRanges())
                             .build();
                 } else {
+                    CombatEffectView matchingAttached = null;
+                    for (CombatEffectView effect : attachedEffects()) {
+                        UUID subject = effect.subjectId().orElse(null);
+                        boolean matchesSubject = subject == null || minionId.equals(subject);
+                        boolean matchesSource = sourceCardId != null
+                                && (sourceCardId.equals(effect.id())
+                                        || effect.sourceCardId().map(sourceCardId::equals).orElse(false));
+                        boolean matchesDef = normalizedDefId != null && normalizedDefId.equals(effect.definitionId());
+                        if (matchesSubject && (matchesSource || matchesDef)
+                                && effect.definition().strikeDefinition().map(sd -> sd.kind() == kind).orElse(false)) {
+                            matchingAttached = effect;
+                            if (effect.hasRemainingUses()) {
+                                break;
+                            }
+                        }
+                    }
+                    if (matchingAttached != null) {
+                        CombatEffectView finalAttached = matchingAttached;
+                        context.require(finalAttached::hasRemainingUses,
+                                kind + " strike effect has no remaining uses");
+                        usedStrikeEffect = finalAttached;
+                    }
                     Optional<StrikeDefinition> optDef = resolveStrikeDefinition(minionId, sourceCardId, normalizedDefId);
                     if (optDef.isPresent()) {
                         StrikeDefinition strikeDef = optDef.get();
@@ -2909,12 +2955,16 @@ public class CombatView extends View {
         if (kind == StrikeKind.DODGE) {
             set(isActingMinion(minionId) ? Attributes.ACTING_DODGED : Attributes.DEFENDING_DODGED, true);
         }
+        if (usedStrikeEffect != null && game().hasView(usedStrikeEffect.id()) && usedStrikeEffect.consumeUse()) {
+            reconcile();
+        }
 
         if (actingDeclaredStrike().isPresent() && defendingDeclaredStrike().isPresent()) {
-            Optional<UUID> rotschreckHolder = findPlayableRotschreckHolder();
-            if (rotschreckHolder.isPresent()) {
+            Optional<UUID> preStrikeHolder = findPlayablePreStrikeUseHolder(null)
+                    .or(this::findPlayableRotschreckHolder);
+            if (preStrikeHolder.isPresent()) {
                 set(Attributes.CONSECUTIVE_PASSES, 0);
-                setImpulsePlayer(rotschreckHolder.get());
+                setImpulsePlayer(preStrikeHolder.get());
                 setStep(CombatStep.RESOLVE_STRIKES);
             } else {
                 resolveStrikes();
@@ -4313,7 +4363,7 @@ public class CombatView extends View {
                 }
             }
         }
-        if (!isEquipmentForbidden(minionId)) {
+        if (!isWeaponForbidden(minionId)) {
             View minion = game().getView(minionId);
             for (View attached : minion.attachedViews()) {
                 if (attached.isInPlay() && !attached.isContested()) {
@@ -4342,13 +4392,41 @@ public class CombatView extends View {
         if (minionId == null) {
             return false;
         }
-        if (game().hasView(minionId)
-                && "102326".equals(game().getView(minionId).optionalString(Attributes.CARD_ID).orElse(null))) {
-            return true;
+        if (game().hasView(minionId)) {
+            View minion = game().getView(minionId);
+            if ("102326".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
+                    || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+                return true;
+            }
         }
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
                 .anyMatch(e -> e.definition().equipmentForbidden());
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId} is forbidden from using weapons (strikes,
+     * maneuvers, presses, or combat abilities) during this combat — either because all
+     * equipment is forbidden or because the opposing combatant has an active
+     * {@link CombatEffectDefinition#opponentWeaponsForbidden()} effect (e.g., {@code Count Germaine}).
+     *
+     * @param minionId combatant minion UUID, may be null
+     * @return {@code true} when weapon usage is forbidden
+     */
+    public boolean isWeaponForbidden(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        if (isEquipmentForbidden(minionId)) {
+            return true;
+        }
+        UUID oppId = isCombatant(minionId) ? opposingMinionId(minionId) : null;
+        if (oppId == null) {
+            return false;
+        }
+        return attachedEffects().stream()
+                .filter(e -> oppId.equals(e.subjectId().orElse(null)))
+                .anyMatch(e -> e.definition().opponentWeaponsForbidden());
     }
 
     /**
@@ -4509,6 +4587,42 @@ public class CombatView extends View {
         }
         UUID opponentId = opposingMinionId(targetMinionId);
         return opponentId != null && isStrikeAttemptingAggravatedDamage(opponentId);
+    }
+
+    private Optional<UUID> findPlayablePreStrikeUseHolder(UUID excludedPlayerId) {
+        CombatStep previousStep = step();
+        UUID previousImpulse = impulsePlayerId().orElse(null);
+        List<UUID> candidates = List.of(actingPlayerId(), defendingPlayerId());
+        try {
+            setStep(CombatStep.RESOLVE_STRIKES);
+            for (UUID playerId : candidates) {
+                if (playerId == null || playerId.equals(excludedPlayerId)) {
+                    continue;
+                }
+                PlayerView player = game().view().player(playerId);
+                if (player == null || player.isOusted()) {
+                    continue;
+                }
+                setImpulsePlayer(playerId);
+                boolean usable = player.gameActionEntries().stream()
+                        .filter(e -> e.definition().isPreStrikeResolutionUse())
+                        .anyMatch(e -> e.definition().isUsable(
+                                game(),
+                                e.providerId() != null && game().hasView(e.providerId())
+                                        ? game().getView(e.providerId())
+                                        : null,
+                                player));
+                if (usable) {
+                    return Optional.of(playerId);
+                }
+            }
+            return Optional.empty();
+        } finally {
+            setStep(previousStep);
+            if (previousImpulse != null) {
+                setImpulsePlayer(previousImpulse);
+            }
+        }
     }
 
     private Optional<UUID> findPlayableRotschreckHolder() {

@@ -384,6 +384,7 @@ public class GameView extends View {
         StandardGameActions.returnTemporaryControlMinions(game());
         TimedMinionRestrictions.expireForTurnEnd(game());
         UUID incomingId = outgoing.preyId();
+        set(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1) + 1);
         set(Attributes.ACTIVE_PLAYER, incomingId);
         set(Attributes.PHASE, Phase.UNLOCK);
         set(Attributes.GAME_WINDOW, baseWindowForPhase(Phase.UNLOCK));

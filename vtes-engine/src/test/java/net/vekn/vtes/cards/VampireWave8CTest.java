@@ -84,12 +84,13 @@ class VampireWave8CTest {
         assertThat(bleed.bleedAmount()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
-        // Azrael hunts (+1 blood -> 5) and redirects 1 hunt blood to allyVamp (1 -> 2)
+        // Azrael hunts (+1 blood -> 5) and redirects 1 hunt blood to allyVamp (1 -> 2) during POST_ACTION
         t.playAction(t.alice(), StandardGameActions.HUNT, azrael, null);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(net.vekn.vtes.enums.ActionState.POST_ACTION);
         assertThat(azrael.blood()).isEqualTo(5);
         t.playAction(t.alice(), "200156:hunt_redirect", t.alice(), azrael,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, allyVamp));
+        t.resolveCurrentActionUnblocked();
         assertThat(azrael.blood()).isEqualTo(4);
         assertThat(allyVamp.blood()).isEqualTo(2);
 

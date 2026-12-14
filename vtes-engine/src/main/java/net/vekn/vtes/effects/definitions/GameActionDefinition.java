@@ -203,6 +203,28 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Returns {@code true} if this {@link GameActionType#USE} ability is intended to be played
+     * during {@link net.vekn.vtes.enums.ActionState#POST_ACTION}, causing the engine to open the
+     * post-action window when usable.
+     *
+     * @return {@code true} when this use ability should open the post-action window
+     */
+    default boolean isPostActionUse() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this {@link GameActionType#USE} ability is usable in the
+     * pre-strike-resolution window after both strikes are declared and before strikes resolve
+     * (e.g., aggravated hand strike activations per {@code [RTR 19960112]}).
+     *
+     * @return {@code true} when this use ability should open the pre-strike-resolution window
+     */
+    default boolean isPreStrikeResolutionUse() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if hand replacement for a card played with this definition is delayed
      * until after the current combat ends (e.g. {@code Roll}, {@code Fake Out}).
      *

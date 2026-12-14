@@ -114,6 +114,50 @@ public final class CardCostCalculator {
     }
 
     /**
+     * Computes the effective pool cost of an in-play equipment card, taking into account host-specific
+     * equipment cost modifiers such as {@code Black Cat} ({@code 200201}, {@code [RTR 19941109]}).
+     * When the equipment is attached to an in-play host, any cost modifiers applicable to that host
+     * dynamically adjust its effective pool cost (floored at {@code 0}); otherwise returns its printed
+     * pool cost.
+     *
+     * @param game          current game instance, may be null
+     * @param equipmentView equipment card view, may be null
+     * @return non-negative effective pool cost
+     */
+    public static int effectiveEquipmentPoolCost(Game game, View equipmentView) {
+        if (equipmentView == null) {
+            return 0;
+        }
+        Card card = equipmentView.optionalCard().orElse(null);
+        int printedPool = parsePrintedCost(card, Card.POOL_COST);
+        if (game == null || card == null) {
+            return printedPool;
+        }
+        View host = equipmentView.attachedTo().orElse(null);
+        if (host == null || !host.isInPlay() || host.isContested()) {
+            return printedPool;
+        }
+        PlayerView controller = host.optionalId(Attributes.CONTROLLER)
+                .map(game.view()::player)
+                .orElse(null);
+        CostContext ctx = new CostContext(
+                game,
+                card,
+                equipmentView,
+                GameActionType.ACTION,
+                host,
+                controller,
+                null,
+                parsePrintedCost(card, Card.BLOOD_COST),
+                printedPool,
+                0,
+                0,
+                0,
+                0);
+        return effectiveCost(ctx).poolCost();
+    }
+
+    /**
      * Computes the effective blood and pool cost for the given {@link CostContext},
      * summing base printed costs, variable costs, and all active {@link CostModifier}s,
      * floored at {@code 0}.
@@ -462,6 +506,22 @@ public final class CardCostCalculator {
             ActionView targetAction) {
         View targetView = targetGameAction != null ? targetGameAction : targetAction;
         EffectiveCost effective = effectiveCost(context);
+        if (context.payingPlayer() != null
+                && context.card() != null
+                && (context.card().isLocation()
+                        || "Equipment".equalsIgnoreCase(context.card().get(Card.TYPE)))
+                && (context.baseBloodCost() + context.variableBloodCost() > 0
+                        || context.basePoolCost() + context.variablePoolCost() > 0)) {
+            UUID payerId = context.payingPlayer().id();
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isContested()
+                            && payerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && "200164".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && !v.isUsedThisTurn("200164:cost_reduction"))
+                    .findFirst()
+                    .ifPresent(baldesar -> baldesar.markUsedThisTurn("200164:cost_reduction"));
+        }
         if (context.actionType() == GameActionType.COMBAT
                 && context.payingMinion() != null
                 && (context.sourceCardView() == null || !isInPlayRegion(context.sourceCardView()))

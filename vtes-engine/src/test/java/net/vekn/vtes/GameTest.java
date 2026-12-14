@@ -621,7 +621,7 @@ class GameTest {
                 // Master enters IN_PLAY -> ready Vampire gets action; Imbued and uncontrolled Vampire do not
                 master.moveTo(Region.IN_PLAY);
                 assertThat(vamp1.gameActions()).extracting(GameActionDefinition::id).containsExactly("haven_hunt");
-                assertThat(imbued.gameActions()).isEmpty();
+                assertThat(imbued.gameActions()).extracting(GameActionDefinition::id).doesNotContain("haven_hunt");
                 assertThat(vamp2.gameActions()).isEmpty();
 
                 // Uncontrolled vampire enters READY later -> receives haven_hunt automatically

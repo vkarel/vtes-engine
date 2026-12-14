@@ -8,6 +8,7 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.GameActionType;
@@ -116,8 +117,7 @@ class VampireWave11DTest {
         assertThat(bobAlly.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
         // Gaspare Giovanni (200495): master phase burn 2 blood -> move vampire from ash heap to top of crypt
-        t.game().view().set(Attributes.ACTIVE_PLAYER, t.alice().id());
-        t.game().view().set(Attributes.PHASE, Phase.MASTER);
+        t.enterMasterPhase(t.alice(), 1);
         int gaspareBefore = gaspare.blood();
         t.playAction(t.alice(), "200495:crypt_return", t.alice(), gaspare,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceAshVamp));
@@ -149,8 +149,7 @@ class VampireWave11DTest {
         assertThat(ActionModifier.blockAttemptBloodCost(t.game(), t.currentAction(), giotto, bobCam))
                 .isEqualTo(1);
         t.resolveCurrentActionUnblocked();
-        t.game().view().set(Attributes.ACTIVE_PLAYER, t.bob().id());
-        t.game().view().set(Attributes.PHASE, Phase.DISCARD);
+        t.enterDiscardPhase(t.bob());
         assertThat(isProvidedUsable(t, giotto, "200520:other_discard_cycle", t.alice())).isTrue();
         t.playAction(t.alice(), "200520:other_discard_cycle", t.alice(), giotto,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceDiscard));
@@ -172,9 +171,11 @@ class VampireWave11DTest {
         // Negative checks isolated at end: Gillian (200519) cannot perform political actions; Ferox ADV cannot diablerize
         CardView aliceAncilla2 = t.spawnHandCard(t.alice(), CARD_ANCILLA_EMP);
         t.game().reconcile();
-        assertThatThrownBy(() -> t.playFirstUsableAction(t.alice(), gillian, aliceAncilla2))
+        assertThatThrownBy(() -> t.playAction(t.alice(), aliceAncilla2.card().gameActionIds().getFirst(),
+                gillian, aliceAncilla2))
                 .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("political");
+        assertThat(gillian.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
         CardTestHarness t2 = CardTestHarness.twoPlayer();
         CardView feroxAdv2 = t2.spawnVampire(t2.alice(), "200465", 7);
@@ -243,6 +244,7 @@ class VampireWave11DTest {
         t.playAction(t.bob(), StandardGameActions.BLEED, bobSmall, bobSmall);
         t.currentAction().set(Attributes.BLEED_AMOUNT, 1);
         assertThat(t.currentAction().bleedAmount()).isEqualTo(2);
+        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         int gretaBlood = greta.blood();
         assertThat(isProvidedUsable(t, greta, "200540:reduce_bleed", t.alice())).isTrue();
         t.playAction(t.alice(), "200540:reduce_bleed", t.alice(), greta);

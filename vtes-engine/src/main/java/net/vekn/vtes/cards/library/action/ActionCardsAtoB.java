@@ -581,7 +581,7 @@ public final class ActionCardsAtoB {
                                         .type("Action")
                                         .bloodCost(2)
                                         .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
+                                                        .action(ActionDefinition.builder().putsVampireInPlay())
                                                         .assignable(allOf(isVampire(), isNonSterile()))
                                                         .usable(readyWithBlood(2))));
 

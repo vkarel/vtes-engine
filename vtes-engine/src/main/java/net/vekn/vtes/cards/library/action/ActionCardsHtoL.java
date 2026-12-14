@@ -1832,9 +1832,9 @@ private static GameActionDefinitionBuilder theHauntingAction(
     }
 
 private static List<View> uncontrolledCircleBloodBrothers(Game game, View subject) {
-        int circle = ActionCardHelpers.circleOf(subject);
         return game.view().player(subject.controllerId()).uncontrolled().stream()
-                .filter(v -> hasClan(ActionCardHelpers.BLOOD_BROTHER_CLAN).test(game, v) && ActionCardHelpers.circleOf(v) == circle)
+                .filter(v -> hasClan(ActionCardHelpers.BLOOD_BROTHER_CLAN).test(game, v)
+                        && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .map(v -> (View) v)
                 .toList();
     }

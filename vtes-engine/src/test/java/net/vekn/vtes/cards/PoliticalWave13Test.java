@@ -610,6 +610,9 @@ class PoliticalWave13Test {
         t4.resolveCurrentActionUnblocked();
         t4.provideArg(t4.alice(), Attributes.TARGET_MINION, a4);
         t4.resolveReferendumFor(t4.alice(), a4);
+        if (t4.game().view().currentWindow() == net.vekn.vtes.enums.GameWindow.POST_ACTION) {
+            t4.passActionImpulse(t4.alice());
+        }
         assertThat(c4.region()).isEqualTo(Region.IN_PLAY);
         a4.set(Attributes.LOCKED, false);
         t4.playAction(t4.alice(), "101952:rush", a4, c4,

@@ -800,9 +800,27 @@ public final class MinionActionResolvers {
      * @param amount  positive points of aggravated damage
      */
     public static void applyNonCombatAggravatedDamage(Game game, View vampire, int amount) {
+        applyNonCombatAggravatedDamage(game, null, vampire, amount);
+    }
+
+    /**
+     * Applies non-combat aggravated damage from an optional {@code damageSource} to {@code vampire},
+     * honoring {@link net.vekn.vtes.effects.CombatModifier#isImmuneToSourceDamage(Game, View, View)}
+     * (e.g., {@code Carolina Vález} {@code [ANK 20210228]} / {@code [LSJ 20010627]}).
+     *
+     * @param game         current game instance, must not be null
+     * @param damageSource entity inflicting the damage, may be null
+     * @param vampire      target vampire view, must not be null
+     * @param amount       positive damage amount
+     */
+    public static void applyNonCombatAggravatedDamage(Game game, View damageSource, View vampire, int amount) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(vampire, "vampire is null");
         if (amount <= 0) {
+            return;
+        }
+        if (damageSource != null
+                && net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(game, vampire, damageSource)) {
             return;
         }
         int blood = vampire.optionalInteger(Attributes.BLOOD, 0);
@@ -815,6 +833,52 @@ public final class MinionActionResolvers {
         payBlood(vampire, amount);
         game.queue().push(Events.changeMinionRegion(
                 vampire.id(), Region.TORPOR, RegionChangeCause.AGGRAVATED_DAMAGE));
+    }
+
+    /**
+     * Inflicts non-combat damage from {@code damageSource} onto {@code target} (vampire, ally, or
+     * imbued), honoring {@link net.vekn.vtes.effects.CombatModifier#isImmuneToSourceDamage(Game, View, View)}
+     * before applying normal or aggravated damage.
+     *
+     * @param game         current game instance, must not be null
+     * @param damageSource entity inflicting the damage, may be null
+     * @param target       target minion view, must not be null
+     * @param amount       positive damage amount
+     * @param aggravated   {@code true} for aggravated damage
+     */
+    public static void inflictNonCombatDamage(
+            Game game, View damageSource, View target, int amount, boolean aggravated) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(target, "target is null");
+        if (amount <= 0) {
+            return;
+        }
+        if (damageSource != null
+                && net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(game, target, damageSource)) {
+            return;
+        }
+        if (aggravated && CardRequirements.isVampire().test(game, target)) {
+            applyNonCombatAggravatedDamage(game, damageSource, target, amount);
+            return;
+        }
+        if (CardRequirements.isVampire().test(game, target)) {
+            int blood = target.optionalInteger(Attributes.BLOOD, 0);
+            if (amount > blood) {
+                target.set(Attributes.BLOOD, 0);
+                game.queue().push(Events.changeMinionRegion(
+                        target.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
+            } else {
+                payBlood(target, amount);
+            }
+        } else {
+            int life = Math.max(0, target.optionalInteger(Attributes.LIFE, 0) - amount);
+            target.set(Attributes.LIFE, life);
+            if (life <= 0) {
+                boolean isImbued = target.optionalCard().map(Card::isImbued).orElse(false);
+                game.queue().push(Events.changeMinionRegion(
+                        target.id(), isImbued ? Region.INCAPACITATED : Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
+            }
+        }
     }
 
     static GameActionDefinition gameOfMalkavChoose() {
@@ -2348,7 +2412,7 @@ public final class MinionActionResolvers {
                         }
                     }
                     ActionView parent = ActionModifierReactionHelpers.resolveParentAction(game, actionView);
-                    parent.set(Attributes.POST_ACTION_DONE, true);
+                    parent.set("eulogioReorderDone", true);
                     game.queue().push(Events.resolveAction(parent.id()));
                 })
                 .build();

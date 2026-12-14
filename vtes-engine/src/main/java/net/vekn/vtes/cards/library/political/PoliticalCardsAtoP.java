@@ -1001,7 +1001,8 @@ private static final String TARGET_COUNTER_ATTR = "deployTheHandCounter";
      */
     private static CardBuilder bloodSiege(String id) {
         BiPredicate<Game, View> sabbatFilter = allOf(isReady(), vampireOfSect(Sect.SABBAT));
-        BiPredicate<Game, View> princeFilter = allOf(isReady(), vampireWithTitle(Title.PRINCE));
+        BiPredicate<Game, View> princeFilter = allOf(isReady(), isVampire(),
+                net.vekn.vtes.cards.CardRequirements.hasActualTitle(Title.PRINCE));
         return CardBuilder.create(id)
                 .name("Blood Siege")
                 .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)

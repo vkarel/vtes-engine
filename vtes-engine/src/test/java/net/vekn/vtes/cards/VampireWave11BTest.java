@@ -68,7 +68,6 @@ class VampireWave11BTest {
         CardView bobAlly = t.spawnAlly(t.bob(), CARD_ALIA, 3);
         CardView bobLocPay = t.spawnInPlayCard(t.bob(), CARD_BARRENS);
         CardView bobLocBurn = t.spawnInPlayCard(t.bob(), CARD_ARCANE_LIB);
-        bobLocBurn.set(CryptCardHelpers.ARIKA_PREFER_BURN, true);
         t.game().reconcile();
 
         // Bartholomew (200172): unlocked at start of Alice's turn -> +1 pool; locked -> +0 pool
@@ -79,10 +78,16 @@ class VampireWave11BTest {
         t.advanceToNextUnlock(t.alice());
         assertThat(t.alice().pool()).isEqualTo(alicePoolBefore + 1);
 
-        // Arika (200135): prey's unlock phase taxes prey's locations (1 pool or burn)
+        // Arika (200135): prey's unlock phase prompts prey to pay 1 pool or burn each snapshotted location
         assertThat(arika.region()).isEqualTo(Region.READY);
         int bobPoolBeforeArika = t.bob().pool();
         t.advanceToNextUnlock(t.bob());
+        t.playAction(t.bob(), "200135:resolve_location_tax", t.bob(), arika,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobLocPay),
+                CardTestHarness.Arg.of(CryptCardHelpers.ARIKA_CHOICE_ARG, "PAY_POOL"));
+        t.playAction(t.bob(), "200135:resolve_location_tax", t.bob(), arika,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobLocBurn),
+                CardTestHarness.Arg.of(CryptCardHelpers.ARIKA_CHOICE_ARG, "BURN_LOCATION"));
         t.pushAndHandle(Events.checkGameState());
         assertThat(t.bob().pool()).isEqualTo(bobPoolBeforeArika - 1);
         assertThat(bobLocPay.region()).isEqualTo(Region.IN_PLAY);

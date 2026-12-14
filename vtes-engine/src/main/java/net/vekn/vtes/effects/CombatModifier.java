@@ -6,6 +6,7 @@ import net.vekn.vtes.effects.combat.WeaponDefinition;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import net.vekn.vtes.Game;
@@ -584,6 +585,61 @@ public interface CombatModifier {
     default boolean negatesOpposingCombatEnds(
             Game game, CombatView combat, View source, View strikingMinion, View opposingMinion) {
         return false;
+    }
+
+    /**
+     * Returns a diagnostic prohibition reason if {@code striker} is forbidden from declaring
+     * {@code candidate} during {@code combat} due to {@code source}, or {@link Optional#empty()}
+     * if permitted.
+     *
+     * @param game      current game instance
+     * @param combat    active combat view
+     * @param source    uncontested in-play entity providing this modifier
+     * @param striker   combatant attempting to declare {@code candidate}
+     * @param candidate strike candidate being evaluated
+     * @return non-empty diagnostic reason if forbidden, or {@link Optional#empty()} if permitted
+     */
+    default Optional<String> strikeDeclarationProhibitionReason(
+            Game game,
+            CombatView combat,
+            View source,
+            View striker,
+            net.vekn.vtes.effects.combat.StrikeCandidate candidate) {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the first prohibition reason from any active uncontested in-play {@link CombatModifier}
+     * forbidding {@code striker} from declaring {@code candidate} during {@code combat}.
+     *
+     * @param game      current game instance
+     * @param combat    active combat view
+     * @param striker   combatant attempting to declare {@code candidate}
+     * @param candidate strike candidate being evaluated
+     * @return non-empty diagnostic reason if forbidden, or {@link Optional#empty()} if permitted
+     */
+    static Optional<String> strikeDeclarationProhibitionReason(
+            Game game,
+            CombatView combat,
+            View striker,
+            net.vekn.vtes.effects.combat.StrikeCandidate candidate) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(striker, "striker is null");
+        Objects.requireNonNull(candidate, "candidate is null");
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                Optional<String> reason = mod.strikeDeclarationProhibitionReason(
+                        game, combat, source, striker, candidate);
+                if (reason != null && reason.isPresent()) {
+                    return reason;
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /**

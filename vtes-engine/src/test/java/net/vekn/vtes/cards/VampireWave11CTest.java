@@ -123,6 +123,7 @@ class VampireWave11CTest {
         assertThat(bobMagnum.controllerId()).isEqualTo(t.alice().id());
 
         darius.set(Attributes.LOCKED, false);
+        darius.clearUsedThisTurn();
         darius.set(CryptCardsD.DARIUS_FORCED_CARD, bobOwl.id());
         t.playAction(t.alice(), "200320:look_hand_steal", darius, darius,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
@@ -132,6 +133,7 @@ class VampireWave11CTest {
         assertThat(bobOwl.optionalInteger(Attributes.LIFE, 0)).isGreaterThan(0);
 
         darius.set(Attributes.LOCKED, false);
+        darius.clearUsedThisTurn();
         darius.set(CryptCardsD.DARIUS_FORCED_CARD, bobDoll.id());
         t.playAction(t.alice(), "200320:look_hand_steal", darius, darius,
                 CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
@@ -146,6 +148,7 @@ class VampireWave11CTest {
         assertThat(bobLoc.region()).isEqualTo(Region.IN_PLAY);
 
         dominique.set(Attributes.LOCKED, false);
+        dominique.clearUsedThisTurn();
         t.playAction(t.alice(), "200357:vandal_location", dominique, dominique,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobLoc));
         t.resolveCurrentActionUnblocked();
@@ -161,6 +164,7 @@ class VampireWave11CTest {
 
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.alice().id());
         t.game().view().set(Attributes.PHASE, Phase.UNLOCK);
+        t.game().view().set(Attributes.GAME_WINDOW, net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE);
         int poolBeforeDomAdv = t.alice().pool();
         t.playAction(t.alice(), "200358:burn_location_for_pool", t.alice(), dominiqueAdv,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceLoc));
@@ -259,6 +263,7 @@ class VampireWave11CTest {
         t.resolveCurrentActionUnblocked();
         t.advanceReferendumTo(ReferendumState.POLLING);
         ReferendumView ref = t.currentReferendum();
+        t.passReferendumImpulse(t.bob());
         int enzoBloodBefore = enzoAdv.blood();
         int bobPoolBeforeRefFail = t.bob().pool();
         assertThat(isProvidedUsable(t, enzoAdv, "200426:burn_for_against_votes", t.alice())).isTrue();
@@ -359,6 +364,7 @@ class VampireWave11CTest {
         // Ezmerelda (200450): unlock phase remove from game to gain 11 pool
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.alice().id());
         t.game().view().set(Attributes.PHASE, Phase.UNLOCK);
+        t.game().view().set(Attributes.GAME_WINDOW, net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE);
         int poolBeforeEz = t.alice().pool();
         assertThat(isProvidedUsable(t, ezmerelda, "200450:rfg_for_pool", t.alice())).isTrue();
         t.playAction(t.alice(), "200450:rfg_for_pool", t.alice(), ezmerelda);

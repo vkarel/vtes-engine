@@ -90,6 +90,8 @@ public class GameActionDefinitionBuilder {
     private ToIntBiFunction<Game, GameActionView> variablePoolCostFn;
     private boolean nonCombatant;
     private boolean cancelWindow;
+    private boolean postActionUse;
+    private boolean preStrikeResolutionUse;
     private Phase delayedReplacementUntil;
     private boolean delayReplacementAfterAction;
     private boolean delayReplacementAfterCombat;
@@ -771,6 +773,28 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks this {@link GameActionType#USE} action as a post-action ability so the engine
+     * opens {@link net.vekn.vtes.enums.ActionState#POST_ACTION} whenever it is usable.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder postActionUse() {
+        this.postActionUse = true;
+        return this;
+    }
+
+    /**
+     * Marks this {@link GameActionType#USE} action as a pre-strike-resolution ability so combat
+     * opens an impulse window after both strikes are chosen before strike resolution ({@code [RTR 19960112]}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder preStrikeResolutionUse() {
+        this.preStrikeResolutionUse = true;
+        return this;
+    }
+
+    /**
      * Appends an argument definition to the action.
      *
      * @param argument the action argument
@@ -1232,6 +1256,8 @@ public class GameActionDefinitionBuilder {
         final Phase delayedReplacement = this.delayedReplacementUntil;
         final boolean delayAfterAction = this.delayReplacementAfterAction;
         final boolean delayAfterCombat = this.delayReplacementAfterCombat;
+        final boolean postActionUseFlag = this.postActionUse;
+        final boolean preStrikeResolutionUseFlag = this.preStrikeResolutionUse;
         final boolean replacementMandatory = this.drawReplacementMandatory;
         final boolean replacementSelfDeclinable = this.drawReplacementSelfDeclinable;
         final Set<DrawCause> actionDrawCauses = this.drawCauses;
@@ -1344,6 +1370,16 @@ public class GameActionDefinitionBuilder {
             }
 
             @Override
+            public boolean isPostActionUse() {
+                return postActionUseFlag;
+            }
+
+            @Override
+            public boolean isPreStrikeResolutionUse() {
+                return preStrikeResolutionUseFlag;
+            }
+
+            @Override
             public List<GameActionArgument> arguments() {
                 return actionArgs;
             }
@@ -1399,6 +1435,16 @@ public class GameActionDefinitionBuilder {
             public void evaluate(Game game, GameActionView actionView) {
                 Objects.requireNonNull(game, "game is null");
                 Objects.requireNonNull(actionView, "actionView is null");
+                View evalSubject = actionView.subject().orElse(null);
+                CardRequirements.evaluateWithPlayAsVampire(
+                        game, evalSubject, actionCardId.orElse(null), actionType,
+                        () -> {
+                            evaluateInternal(game, actionView);
+                            return true;
+                        });
+            }
+
+            private void evaluateInternal(Game game, GameActionView actionView) {
                 if (actionType == GameActionType.ACTION
                         && actionView.parent() == null
                         && actionView.optionalId(Attributes.ACTING_MINION).or(actionView::subjectId).isPresent()) {
@@ -1790,10 +1836,10 @@ public class GameActionDefinitionBuilder {
                 boolean requiresInterceptNeed = effectDef != null
                         && effectDef.grantsPositiveIntercept()
                         && !effectDef.isUsableEvenIfNotNeeded();
+                boolean wakesSubject = effectDef != null && effectDef.wakesSubject();
                 boolean forbiddenWhenBlocked = effectDef != null
                         && (effectDef.modifiesStealthOrIntercept()
-                                || effectDef.requiresBlockDeclaration()
-                                || effectDef.wakesSubject());
+                                || effectDef.requiresBlockDeclaration());
                 BiPredicate<Game, View> base;
                 if (postAction) {
                     base = CardRequirements.allOf(
@@ -1820,6 +1866,15 @@ public class GameActionDefinitionBuilder {
                     BiPredicate<Game, View> stateReq;
                     if (requiresInterceptNeed) {
                         stateReq = CardRequirements.inActionState(ActionState.BLOCK_ATTEMPT);
+                    } else if (wakesSubject && !forbiddenWhenBlocked) {
+                        stateReq = CardRequirements.inActionState(
+                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED,
+                                ActionState.REFERENDUM,
+                                ActionState.POST_BLOCK,
+                                ActionState.POST_ACTION);
                     } else if (forbiddenWhenBlocked) {
                         stateReq = CardRequirements.inActionState(
                                 ActionState.SELECT_BLOCKERS,
@@ -1848,9 +1903,11 @@ public class GameActionDefinitionBuilder {
                     }
                 }
                 base = base.and((game, subject) -> subject == null
+                        || !isReactionCardPlay(game, cardId)
                         || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));
                 yield cardId != null && !cardId.isBlank()
-                        ? base.and(CardRequirements.notPlayedReactionInAction(cardId))
+                        ? base.and((game, subject) -> !isReactionCardPlay(game, cardId)
+                                || CardRequirements.notPlayedReactionInAction(cardId).test(game, subject))
                         : base;
             }
             case COMBAT -> {
@@ -2303,5 +2360,27 @@ public class GameActionDefinitionBuilder {
                 "actionDesc.withQualifiers",
                 Map.of("base", base, "qualifiers", joined),
                 base.fallback() + " (" + joinedFallback + ")");
+    }
+
+    private static boolean isReactionCardPlay(Game game, String cardId) {
+        if (cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        if (game == null || game.cards() == null) {
+            return true;
+        }
+        try {
+            net.vekn.vtes.cards.Card card = game.cards().byId(cardId);
+            if (card == null) {
+                return true;
+            }
+            if (card.isCrypt()) {
+                return false;
+            }
+            String type = card.get(net.vekn.vtes.cards.Card.TYPE);
+            return type == null || type.contains("Reaction");
+        } catch (java.util.NoSuchElementException ignored) {
+            return true;
+        }
     }
 }

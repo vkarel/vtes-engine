@@ -2175,9 +2175,7 @@ public final class MasterLocationActions {
 
     private static boolean isBlackHandVampire(View view) {
         return view != null
-                && view.optionalCard()
-                        .map(c -> Boolean.parseBoolean(c.get(Card.BLACK_HAND)))
-                        .orElse(false);
+                && CardRequirements.isBlackHand().test(view.game(), view);
     }
 
     /**

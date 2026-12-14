@@ -384,7 +384,7 @@ public final class ActionCardsUtoZ {
                                         .capacity(3)
                                         .poolCost(1)
                                         .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
+                                                        .action(ActionDefinition.builder().putsVampireInPlay())
                                                         .assignable(vampireOfClan("Banu Haqim"))
                                                         .usable(readyWithPool(1))));
 

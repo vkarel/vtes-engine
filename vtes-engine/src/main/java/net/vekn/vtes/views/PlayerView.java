@@ -710,7 +710,9 @@ public class PlayerView extends View {
         List<String> kept = new ArrayList<>();
         for (String item : raw.split(";")) {
             if (item.startsWith(prefix)) {
-                DrawContext.decode(item.substring(prefix.length())).ifPresent(this::enqueueDrawContext);
+                DrawContext.decode(item.substring(prefix.length()))
+                        .map(DrawContext::asDelayed)
+                        .ifPresent(this::enqueueDrawContext);
             } else if (!item.isBlank()) {
                 kept.add(item);
             }
@@ -818,6 +820,7 @@ public class PlayerView extends View {
                 StandardGameActions.DISCARD_CARD,
                 StandardGameActions.INFLUENCE_DRAW_CRYPT,
                 StandardGameActions.EDGE_UNLOCK_POOL,
+                StandardGameActions.BURN_POLITICAL_CARD_FOR_VOTE,
                 StandardGameActions.END_PHASE,
                 StandardGameActions.PASS_CANCEL_PRIORITY);
     }

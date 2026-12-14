@@ -41,6 +41,7 @@
 
 ## Cards
 - [ ] Spying Mission is playeable for stealth even when stealth is not needed
+- [ ] Implement `Aabbt Kindred` (`200001`) directed-action prohibition (*"Aabbt Kindred cannot perform directed actions unless Nefertiti is ready"*) in [CryptCardsAaToAl.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/crypt/CryptCardsAaToAl.java) and migrate the 57 existing test files using `"200001"` as a generic dummy vampire fixture to a vanilla fixture (e.g. `"200002"` Aaron Bathurst) in batches of ≤ 10 files
 - [x] Verify `Heart of Nizchetus` (`100903`) behavior in [StandardCardsEquipment.java](../vtes-engine/src/main/java/net/vekn/vtes/cards/StandardCardsEquipment.java): enforced atomic completion (`GameView.newGameAction` blocks any non-`100903:bottom` action while `HEART_OF_NIZCHETUS_PENDING_BOTTOM > 0`, `maybeOpenPendingDiscardDown` skips discard-down during resolution, and `handProviderUsable()` guards the equip action) with regression coverage in `DrawReplacementPipelineTest`
 
 ## Operations & Deployment

@@ -666,7 +666,9 @@ public final class ArchetypeMasterActions {
                     arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
                     gainBloodCapped(actor, 1);
                 });
-                if ("201754".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                if (!actor.isContested()
+                        && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && "201754".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
                         && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1) {
                     gainBloodCapped(actor, 1);
                 }
@@ -678,7 +680,7 @@ public final class ArchetypeMasterActions {
                     actingPlayer.set(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD,
                             actingPlayer.optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0) + 1);
                     if (actingPlayer.hand().size() < actingPlayer.effectiveHandSize()) {
-                        game.queue().push(Events.drawToHandsize(actingPlayer.id()));
+                        net.vekn.vtes.events.GameEventHandler.enqueueDrawToHandSize(game, actingPlayer.id());
                     }
                 }
             }
@@ -725,10 +727,6 @@ public final class ArchetypeMasterActions {
             return;
         }
         View actor = action.actingMinion();
-        if (!actor.isContested()
-                && "201735".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
-            payPool(game, game.view().player(blocker.controllerId()), 1);
-        }
         boolean politicalOrTitled = action.actionKind() == ActionKind.POLITICAL
                 || isTitled().test(game, actor);
         if (!politicalOrTitled) {

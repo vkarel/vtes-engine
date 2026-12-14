@@ -224,6 +224,9 @@ class SV5PathOfPowerTest {
         assertThat(madrid.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(ref.availableVotesForMinion(concordia)).isEqualTo(5);
         t.resolveReferendumFor(t.alice(), aaradhya);
+        if (t.game().view().currentWindow() == net.vekn.vtes.enums.GameWindow.POST_ACTION) {
+            t.passActionImpulse(t.alice());
+        }
 
         // Bob's vampire burns all counters from Powerbase: Madrid as a directed action
         t.enterMinionPhase(t.bob());

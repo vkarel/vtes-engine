@@ -26,6 +26,7 @@ import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.combat.DamagePreventionSpec;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
@@ -46,6 +47,7 @@ import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
@@ -155,6 +157,9 @@ public final class CryptCardHelpers {
                         return false;
                     }
                     PlayerView ctrl = game.view().player(provider.controllerId());
+                    if (ctrl != null && ctrl.activeDrawContext().map(DrawContext::delayed).orElse(false)) {
+                        return false;
+                    }
                     PlayerView prey = ctrl != null ? ctrl.prey() : null;
                     return prey != null && !prey.isOusted() && !prey.library().isEmpty();
                 })
@@ -188,17 +193,23 @@ public final class CryptCardHelpers {
         return GameActionDefinitionBuilder.create(actionId)
                 .name(name)
                 .use()
+                .allowOutOfTurn()
                 .assignable(CardRequirements.isPlayer())
                 .usable((game, provider, subject) -> {
                     if (provider == null || provider.isContested()
                             || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || subject == null || !provider.controllerId().equals(subject.id())) {
+                            || subject == null || !provider.controllerId().equals(subject.id())
+                            || game.view().currentGameAction().isPresent()) {
                         return false;
                     }
                     ReferendumView ref = game.view().currentReferendum()
                             .filter(r -> r.state() == ReferendumState.POLLING)
+                            .filter(r -> !r.optionalBoolean(Attributes.AUTO_PASSED, false))
                             .orElse(null);
                     if (ref == null || ref.hasUsedPollingAbility(provider.id(), actionId)) {
+                        return false;
+                    }
+                    if (!Optional.of(subject.id()).equals(ref.impulsePlayerId())) {
                         return false;
                     }
                     return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
@@ -220,15 +231,20 @@ public final class CryptCardHelpers {
                         boolean isPoliticalCard = discarded.optionalCard()
                                 .map(c -> "Political Action".equals(c.get(Card.TYPE)))
                                 .orElse(false);
-                        if (isPoliticalCard && StandardGameActions.hasInPlayVampire(game, playerId, "201616")) {
+                        if (isPoliticalCard && StandardGameActions.hasReadyVampire(game, playerId, "201616")) {
                             bonus = 2;
                         }
-                        discarded.moveTo(Region.ASH_HEAP);
+                        PlayerView ctrl = game.view().player(playerId);
+                        if (ctrl != null && discarded instanceof CardView cv) {
+                            ctrl.discardCard(cv);
+                        } else {
+                            discarded.moveTo(Region.ASH_HEAP);
+                        }
                     }
                     int totalBonus = bonus;
                     ReferendumView ref = game.view().mandatoryCurrentReferendum();
-                        ref.addPlayerBonusVotes(playerId, totalBonus);
-                        ref.markPollingAbilityUsed(provider.id(), actionId);
+                    ref.addMinionBonusVotes(provider.id(), totalBonus);
+                    ref.markPollingAbilityUsed(provider.id(), actionId);
                     game.reconcile();
                 });
     }
@@ -429,8 +445,15 @@ public final class CryptCardHelpers {
                         && att.optionalCard().map(CryptCardHelpers::requiresAnyDiscipline).orElse(false));
     }
 
+    private static final java.util.Set<String> NON_VAMPIRE_DISCIPLINES = java.util.Set.of(
+            Disciplines.FLIGHT, Disciplines.MALEFICIA, Disciplines.STRIGA,
+            Disciplines.DEFENSE, Disciplines.INNOCENCE, Disciplines.JUDGMENT,
+            Disciplines.MARTYRDOM, Disciplines.REDEMPTION, Disciplines.VENGEANCE, Disciplines.VISION);
+
     static boolean requiresAnyDiscipline(Card card) {
-        return card != null && Disciplines.ALL.stream().anyMatch(d -> card.get(d) != null);
+        return card != null && Disciplines.ALL.stream()
+                .filter(d -> !NON_VAMPIRE_DISCIPLINES.contains(d))
+                .anyMatch(d -> card.get(d) != null);
     }
 
     static DamagePacket findOpikunTargetPacket(Game game, CombatView combat, UUID playerId) {
@@ -475,7 +498,7 @@ public final class CryptCardHelpers {
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game).ifPresent(v -> {
                     boolean eligible = !v.isContested()
-                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && v.isInPlay()
                             && !v.optionalBoolean(Attributes.LOCKED, false);
                     v.set(Attributes.DR_JEST_ELIGIBLE, eligible ? Boolean.TRUE.toString() : null);
                 }));
@@ -614,9 +637,20 @@ public final class CryptCardHelpers {
                         }));
     }
 
+    /**
+     * Serialized CSV of in-play location UUIDs snapshotted at the start of Arika's prey's
+     * unlock phase ({@code [ANK 20250121]}), awaiting the prey's interactive choice to burn
+     * 1 pool or burn each location ({@code [ANK 20200629]}).
+     */
+    public static final String ARIKA_PENDING_LOCATIONS =
+            MarkerLifetime.UNLOCK_PHASE_END.key("arikaPendingLocations");
+
+    /** Argument name for Arika's prey choice ({@code PAY_POOL} or {@code BURN_LOCATION}). */
+    public static final String ARIKA_CHOICE_ARG = "arikaChoice";
+
     static TriggerDefinitionBuilder arikaPreyLocationsTaxTrigger() {
         return TriggerDefinitionBuilder.create("200135:prey_locations_tax")
-                .name("Arika: Prey Pays 1 Pool or Burns Each Location")
+                .name("Arika: Snapshot Prey Locations for Unlock-Phase Tax")
                 .onPhaseBegin(Phase.UNLOCK)
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
@@ -634,21 +668,108 @@ public final class CryptCardHelpers {
                                     || !predator.id().equals(arika.controllerId())) {
                                 return;
                             }
-                            activePlayer.controlledPermanents().stream()
+                            List<UUID> snapshot = activePlayer.controlledPermanents().stream()
                                     .filter(View::isInPlay)
                                     .filter(v -> !v.isContested())
                                     .filter(v -> v.optionalCard().map(Card::isLocation).orElse(false))
-                                    .toList()
-                                    .forEach(loc -> {
-                                        boolean preferBurn = loc.optionalBoolean(
-                                                ARIKA_PREFER_BURN, false);
-                                        if (preferBurn || activePlayer.pool() < 1) {
-                                            loc.burn(Region.ASH_HEAP);
-                                        } else {
-                                            StandardGameActions.payPool(game, activePlayer, 1);
-                                        }
-                                    });
+                                    .map(View::id)
+                                    .toList();
+                            if (snapshot.isEmpty()) {
+                                activePlayer.set(ARIKA_PENDING_LOCATIONS, (String) null);
+                            } else {
+                                activePlayer.set(ARIKA_PENDING_LOCATIONS,
+                                        String.join(",", snapshot.stream().map(UUID::toString).toList()));
+                            }
                         }));
+    }
+
+    static List<UUID> pendingArikaLocations(Game game, PlayerView player) {
+        if (game == null || player == null) {
+            return List.of();
+        }
+        return parseUuidCsv(player.optionalString(ARIKA_PENDING_LOCATIONS).orElse("")).stream()
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && v.optionalCard().map(Card::isLocation).orElse(false))
+                .map(View::id)
+                .toList();
+    }
+
+    static GameActionDefinitionBuilder arikaResolvePreyLocationTax() {
+        return GameActionDefinitionBuilder.create("200135:resolve_location_tax")
+                .name("Arika: Pay 1 Pool or Burn Location")
+                .use()
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.IN_PLAY, Region.READY)
+                        .candidates(av -> {
+                            PlayerView ctrl = av.controller() instanceof PlayerView p ? p : null;
+                            return pendingArikaLocations(av.game(), ctrl);
+                        })
+                        .build())
+                .argument(net.vekn.vtes.effects.arguments.OptionChoiceArgument.builder(
+                                ARIKA_CHOICE_ARG,
+                                net.vekn.vtes.client.ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn 1 pool to keep the location or burn the location")
+                        .options(av -> {
+                            PlayerView ctrl = av.controller() instanceof PlayerView p ? p : null;
+                            List<net.vekn.vtes.client.ArgumentPromptSpec.OptionItem> opts = new ArrayList<>();
+                            if (ctrl != null && ctrl.pool() >= 1) {
+                                opts.add(new net.vekn.vtes.client.ArgumentPromptSpec.OptionItem(
+                                        "PAY_POOL", "Burn 1 pool to keep location"));
+                            }
+                            opts.add(new net.vekn.vtes.client.ArgumentPromptSpec.OptionItem(
+                                    "BURN_LOCATION", "Burn location"));
+                            return opts;
+                        })
+                        .build())
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isContested()
+                            || !(subject instanceof PlayerView activePlayer)
+                            || game.view().phase() != Phase.UNLOCK
+                            || game.view().currentWindow() != net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE
+                            || game.view().currentGameAction().isPresent()
+                            || !activePlayer.id().equals(game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null))) {
+                        return false;
+                    }
+                    PlayerView predator = activePlayer.predator();
+                    return predator != null
+                            && !predator.isOusted()
+                            && predator.id().equals(provider.controllerId())
+                            && !pendingArikaLocations(game, activePlayer).isEmpty();
+                })
+                .mandatory((game, subject) -> subject instanceof PlayerView activePlayer
+                        && game.view().phase() == Phase.UNLOCK
+                        && activePlayer.id().equals(game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null))
+                        && !pendingArikaLocations(game, activePlayer).isEmpty())
+                .evaluate((game, av) -> {
+                    if (!(av.controller() instanceof PlayerView activePlayer)) {
+                        return;
+                    }
+                    UUID locId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
+                    String choice = av.optionalString(ARIKA_CHOICE_ARG).orElse("BURN_LOCATION");
+                    if (locId == null || !game.hasView(locId)) {
+                        return;
+                    }
+                    List<UUID> remaining = new ArrayList<>(pendingArikaLocations(game, activePlayer));
+                    remaining.remove(locId);
+                    activePlayer.set(ARIKA_PENDING_LOCATIONS,
+                            remaining.isEmpty()
+                                    ? (String) null
+                                    : String.join(",", remaining.stream().map(UUID::toString).toList()));
+                    View loc = game.getView(locId);
+                    if ("PAY_POOL".equals(choice) && activePlayer.pool() >= 1) {
+                        StandardGameActions.payPool(game, activePlayer, 1);
+                    } else if (loc.isInPlay()) {
+                        loc.burn(Region.ASH_HEAP);
+                    }
+                });
     }
 
     static TriggerDefinitionBuilder mariannaGiovanniPoolBurnTrigger() {
@@ -750,6 +871,7 @@ public final class CryptCardHelpers {
                                 boolean isMaster = top.optionalCard()
                                         .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)))
                                         .orElse(false);
+                                top.set(Attributes.INDEX, prey.ashHeap().size());
                                 top.moveTo(Region.ASH_HEAP);
                                 prey.reconcile();
                                 if (isMaster) {
@@ -766,8 +888,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> {
-                    if (context.wasContested()
-                            || (context.combatOpponentId().isEmpty() && game.view().currentCombat().isEmpty())) {
+                    if (context.wasContested() || context.combatOpponentId().isEmpty()) {
                         return;
                     }
                     context.previousControllerId()
@@ -830,14 +951,17 @@ public final class CryptCardHelpers {
                     if (context.toRegion().orElse(null) != Region.ASH_HEAP) {
                         return;
                     }
-                    trigger.source(game).ifPresent(capuchin -> {
-                        capuchin.moveTo(Region.UNCONTROLLED);
-                        context.previousControllerId()
-                                .map(game.view()::player)
-                                .filter(ctrl -> !ctrl.isOusted())
-                                .ifPresent(ctrl -> ctrl.set(Attributes.BONUS_TRANSFERS_THIS_TURN,
-                                        ctrl.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0) + 3));
-                    });
+                    trigger.source(game)
+                            .filter(capuchin -> !capuchin.isContested())
+                            .ifPresent(capuchin -> {
+                                capuchin.set(Attributes.INDEX, (String) null);
+                                capuchin.moveTo(Region.UNCONTROLLED);
+                                context.previousControllerId()
+                                        .map(game.view()::player)
+                                        .filter(ctrl -> !ctrl.isOusted())
+                                        .ifPresent(ctrl -> ctrl.set(Attributes.BONUS_TRANSFERS_THIS_TURN,
+                                                ctrl.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0) + 3));
+                            });
                 });
     }
 
@@ -1081,12 +1205,16 @@ public final class CryptCardHelpers {
                                     || !context.playingMinionId().filter(vladimir.id()::equals).isPresent()) {
                                 return;
                             }
-                            boolean isCombatCard = context.sourceCardDefId()
+                            boolean inCombatWithVladimir = game.view().currentCombat()
+                                    .filter(c -> c.isCombatant(vladimir.id()))
+                                    .isPresent();
+                            boolean isCombatCard = inCombatWithVladimir && context.sourceCardDefId()
                                     .map(defId -> game.cards().byId(defId))
                                     .map(card -> card.get(Card.TYPE))
                                     .filter(type -> type.contains("Combat"))
                                     .isPresent();
                             if (isCombatCard) {
+                                vladimir.set(Attributes.VLADIMIR_EXTRA_DRAW_READY, true);
                                 vladimir.set(Attributes.EXTRA_DRAW_AFTER_REPLACE_READY, true);
                             }
                         }));
@@ -1553,13 +1681,27 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
                         isActingMinion(),
                         isBleedAction(),
                         canPayBlood(bloodCost),
-                        withinUsageLimit(actionId, limit)))
+                        withinUsageLimit(actionId, limit),
+                        (game, vamp) -> vamp != null
+                                && !vamp.isContested()
+                                && game.view().currentGameAction().isEmpty()
+                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                && game.view().currentAction()
+                                        .filter(a -> a.outcome().isEmpty())
+                                        .filter(a -> a.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                                                || a.state() == ActionState.MODIFY_ACTION
+                                                || a.state() == ActionState.SELECT_BLOCKERS
+                                                || a.state() == ActionState.BLOCK_ATTEMPT
+                                                || a.state() == ActionState.BLOCKS_DECLINED)
+                                        .filter(a -> Optional.of(vamp.controllerId()).equals(a.impulsePlayerId()))
+                                        .isPresent()))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     StandardGameActions.payBlood(vamp, bloodCost);
                     ActionView a = game.view().mandatoryCurrentAction();
                     a.set(
                             Attributes.BLEED_AMOUNT,
                             a.optionalInteger(Attributes.BLEED_AMOUNT, 0) + bleedBonus);
+                    a.set(Attributes.CONSECUTIVE_PASSES, 0);
                     recordUsage(game, vamp, actionId, limit);
                 }));
     }
@@ -1616,15 +1758,38 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
                         isReady(),
                         canPayBlood(bloodCost),
                         canGainStealth(),
-                        withinUsageLimit(actionId, limit)))
+                        withinUsageLimit(actionId, limit),
+                        (game, subject) -> game != null
+                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                && game.view().currentGameAction().isEmpty()))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     StandardGameActions.payBlood(vamp, bloodCost);
                     ActionView a = game.view().mandatoryCurrentAction();
                     a.set(
                             Attributes.STEALTH,
                             a.optionalInteger(Attributes.STEALTH, 0) + stealthBonus);
+                    a.set(Attributes.CONSECUTIVE_PASSES, 0);
                     recordUsage(game, vamp, actionId, limit);
                 }));
+    }
+
+    /**
+     * Appends {@code uuid} to a comma-separated UUID attribute on {@code target} if not already present.
+     *
+     * @param target view holding the CSV attribute
+     * @param attr   attribute key
+     * @param uuid   UUID to append
+     */
+    public static void appendUuidToCsv(View target, String attr, UUID uuid) {
+        if (target == null || attr == null || uuid == null) {
+            return;
+        }
+        String existing = target.optionalString(attr).orElse("");
+        List<UUID> list = new ArrayList<>(parseUuidCsv(existing));
+        if (!list.contains(uuid)) {
+            list.add(uuid);
+            target.set(attr, String.join(",", list.stream().map(UUID::toString).toList()));
+        }
     }
 
     /**
@@ -1638,7 +1803,13 @@ public static void burnOneBloodOrLife(Game game, View minion) {
         } else {
             int life = minion.optionalInteger(Attributes.LIFE, 0) - 1;
             if (life <= 0) {
-                minion.burn(Region.ASH_HEAP);
+                if (CardRequirements.isImbued().test(game, minion)) {
+                    minion.set(Attributes.LIFE, 0);
+                    minion.set(Attributes.LOCKED, true);
+                    minion.moveTo(Region.INCAPACITATED);
+                } else {
+                    minion.burn(Region.ASH_HEAP);
+                }
             } else {
                 minion.set(Attributes.LIFE, life);
             }
@@ -1648,12 +1819,14 @@ public static void burnOneBloodOrLife(Game game, View minion) {
     /**
      * Shared crypt card helper (callerVampiresMustBurnBloodToVoteAgainst).
      */
-public static ReferendumModifier callerVampiresMustBurnBloodToVoteAgainst() {
+    public static ReferendumModifier callerVampiresMustBurnBloodToVoteAgainst() {
         return new ReferendumModifier() {
             @Override
             public boolean requiresBloodToVoteAgainst(
                     Game game, ReferendumView referendum, View source, View minion) {
-                return referendum.callingMinionId().map(source.id()::equals).orElse(false)
+                return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !source.isContested()
+                        && referendum.callingMinionId().map(source.id()::equals).orElse(false)
                         && CardRequirements.isVampire().test(game, minion);
             }
         };
@@ -1707,23 +1880,39 @@ public static ActionModifier cannotBlockOlderVampires() {
      * Shared crypt card helper (cannotPerformActionDefinition).
      */
 public static ActionModifier cannotPerformActionDefinition(String actionDefId, String message) {
+        boolean blocksDiablerie = StandardGameActions.DIABLERIE.equals(actionDefId);
         return new ActionModifier() {
             @Override
             public Optional<String> actionDefinitionProhibitionReason(
                     Game game, View source, View actingMinion, String requestedActionDefId) {
-                return source.id().equals(actingMinion.id())
-                        && actionDefId.equals(requestedActionDefId)
-                        ? Optional.of(message)
-                        : Optional.empty();
+                if (!source.id().equals(actingMinion.id())) {
+                    return Optional.empty();
+                }
+                if (actionDefId.equals(requestedActionDefId)) {
+                    return Optional.of(message);
+                }
+                if (blocksDiablerie && requestedActionDefId != null) {
+                    boolean isDiablerieDef = game.actionDefinitions().findById(requestedActionDefId)
+                            .map(ad -> ad.actionKind() == ActionKind.DIABLERIE)
+                            .orElse(false);
+                    if (isDiablerieDef) {
+                        return Optional.of(message);
+                    }
+                }
+                return Optional.empty();
             }
 
             @Override
             public Optional<String> validateActionAnnouncement(
                     Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
-                return source.id().equals(actingMinion.id())
-                        && actionDefId.equals(action.definition().id())
-                        ? Optional.of(message)
-                        : Optional.empty();
+                if (!source.id().equals(actingMinion.id())) {
+                    return Optional.empty();
+                }
+                if (actionDefId.equals(action.definition().id())
+                        || (blocksDiablerie && action.actionKind() == ActionKind.DIABLERIE)) {
+                    return Optional.of(message);
+                }
+                return Optional.empty();
             }
         };
     }
@@ -1884,7 +2073,7 @@ public static AttributeEffect conditionalCombatStrength(
                     return value;
                 }
                 View opp = game.getView(oppId);
-                if (!hasClan(targetClan).test(game, opp)) {
+                if (!CardRequirements.isVampire().test(game, opp) || !hasClan(targetClan).test(game, opp)) {
                     return value;
                 }
                 int base = parseIntSafe(value != null ? value.value() : null, 1);
@@ -1926,6 +2115,7 @@ public static ActionModifier defensiveClanBleedAura(int delta, String... attacke
                     Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
                 return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                         && targetPlayer.id().equals(source.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && CardRequirements.isVampire().test(game, actingMinion)
                         && CardRequirements.hasAnyClan(attackerClans).test(game, actingMinion)
                         ? delta
                         : 0;
@@ -1976,12 +2166,24 @@ public static void drawTopLibraryCard(PlayerView player) {
         ActionDefinition.Builder actionDef = ActionDefinition.builder(actionId)
                 .directed(true)
                 .enterCombat()
+                .onBlocked((game, action, blocker) -> action.actingMinion().markUsedThisTurn(actionId))
                 .resolveAction((game, action) -> {
-                    if (bloodCost > 0) {
-                        StandardGameActions.payBlood(action.actingMinion(), bloodCost);
+                    View actor = action.actingMinion();
+                    actor.markUsedThisTurn(actionId);
+                    View target = action.targetMinion().orElse(null);
+                    if (target == null
+                            || !target.isInPlay()
+                            || target.isContested()
+                            || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !CardRequirements.isMinion().test(game, target)
+                            || !targetPredicate.test(actor, target)) {
+                        return;
                     }
                     StandardGameActions.resolveEnterCombatAction(game, action);
                 });
+        if (bloodCost > 0) {
+            actionDef.variableBloodCost((game, action) -> bloodCost);
+        }
         if (bonusStealth > 0) {
             actionDef.baseStealth(bonusStealth);
         }
@@ -1999,7 +2201,10 @@ public static void drawTopLibraryCard(PlayerView player) {
                             return av.game().views()
                                     .filter(v -> v.isInPlay() && !v.isContested())
                                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> CardRequirements.isMinion().test(av.game(), v))
                                     .filter(v -> !v.id().equals(actor.id()))
+                                    .filter(v -> !Objects.equals(actor.controllerId(),
+                                            v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> targetPredicate.test(actor, v))
                                     .map(View::id)
                                     .toList();
@@ -2009,10 +2214,15 @@ public static void drawTopLibraryCard(PlayerView player) {
         BiPredicate<Game, View> usable = allOf(
                 inPhase(Phase.MINION),
                 isReadyAndUnlocked(),
-                (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
+                (game, subject) -> subject != null
+                        && !subject.isUsedThisTurn(actionId)
+                        && game.views().anyMatch(v -> v.isInPlay()
                         && !v.isContested()
                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && CardRequirements.isMinion().test(game, v)
                         && !v.id().equals(subject.id())
+                        && !Objects.equals(subject.controllerId(),
+                                v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && targetPredicate.test(subject, v)));
         if (bloodCost > 0) {
             usable = allOf(usable, canPayBlood(bloodCost));
@@ -2059,6 +2269,7 @@ public static List<UUID> findOtherPlayersReadyByClan(Game game, UUID controllerI
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> !Objects.equals(controllerId, v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> CardRequirements.isVampire().test(game, v))
                 .filter(v -> CardRequirements.hasClan(clan).test(game, v))
                 .map(View::id)
                 .toList();
@@ -2175,7 +2386,7 @@ public static ActionModifier interceptOnActionKind(ActionKind kind, int delta) {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                return source.id().equals(blocker.id()) && action.definition().actionKind() == kind ? delta : 0;
+                return source.id().equals(blocker.id()) && action.actionKind() == kind ? delta : 0;
             }
         };
     }
@@ -2327,7 +2538,7 @@ public static GameActionDefinitionBuilder librarySearchToHandAction(
                                 return;
                             }
                             moveLibraryCardToHandAndShuffle(ctrl, found);
-                            if (ctrl.hand().size() > ctrl.handSize()) {
+                            if (ctrl.hand().size() > ctrl.effectiveHandSize()) {
                                 ctrl.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
                             }
                         }))
@@ -2683,25 +2894,29 @@ public static List<UUID> parseUuidList(String raw) {
                             || (requireMerged && !provider.optionalBoolean(Attributes.MERGED, false))
                             || provider.optionalInteger(Attributes.BLOOD, 0) < 1
                             || subject == null
-                            || !subject.id().equals(provider.controllerId())) {
+                            || !subject.id().equals(provider.controllerId())
+                            || game.view().currentGameAction().isPresent()
+                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
                         return false;
                     }
                     ReferendumView ref = game.view().currentReferendum().orElse(null);
                     if (ref == null
                             || ref.state() != ReferendumState.POLLING
-                            || ref.optionalBoolean(Attributes.AUTO_PASSED, false)) {
+                            || ref.optionalBoolean(Attributes.AUTO_PASSED, false)
+                            || !Optional.of(subject.id()).equals(ref.impulsePlayerId())) {
                         return false;
                     }
                     return !ref.id().toString().equals(provider.optionalString(usedRefAttr).orElse(null));
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(vamp -> {
-    ReferendumView ref = game.view().mandatoryCurrentReferendum();
-                            if (vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                                StandardGameActions.payBlood(vamp, 1);
-                                vamp.set(usedRefAttr, ref.id().toString());
-                                ref.addMinionBonusVotes(vamp.id(), 1);
-                            }
-                        }));
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
+                    if (vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                        StandardGameActions.payBlood(vamp, 1);
+                        vamp.set(usedRefAttr, ref.id().toString());
+                        ref.addMinionBonusVotes(vamp.id(), 1);
+                        ref.set(Attributes.CONSECUTIVE_PASSES, 0);
+                    }
+                }));
     }
 
 /**
@@ -2733,16 +2948,21 @@ public static TriggerDefinitionBuilder punishOpposingVotersTrigger(String cardId
                 .name(cardName + ": Vampires Voting Against Called Referendum Burn 1 Blood")
                 .onReferendumResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> !v.isContested())
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isContested())
                         .ifPresent(caller -> {
                             ReferendumView ref = resolveReferendum(game, context);
                             if (ref == null || !context.wasTallied()
                                     || ref.callingMinionId().filter(caller.id()::equals).isEmpty()) {
                                 return;
                             }
-                            ref.castVotes().stream()
+                            java.util.stream.Stream<UUID> againstVotes = ref.castVotes().stream()
                                     .filter(cv -> cv.side() == VoteSide.AGAINST && cv.sourceId() != null)
-                                    .map(ReferendumView.CastVote::sourceId)
+                                    .map(ReferendumView.CastVote::sourceId);
+                            java.util.stream.Stream<UUID> againstBallots = ref.castBallots().stream()
+                                    .filter(cb -> cb.side() == VoteSide.AGAINST && cb.minionId() != null)
+                                    .map(ReferendumView.CastBallotEntry::minionId);
+                            java.util.stream.Stream.concat(againstVotes, againstBallots)
                                     .distinct()
                                     .filter(game::hasView)
                                     .map(game::getView)
@@ -2783,7 +3003,7 @@ public static CombatModifier rangedStrikeDamageBonus(int delta) {
     /**
      * Shared crypt card helper (readyOpponentNotReadyFlagTrigger).
      */
-public static TriggerDefinitionBuilder readyOpponentNotReadyFlagTrigger(
+    public static TriggerDefinitionBuilder readyOpponentNotReadyFlagTrigger(
             String cardId, String cardName, String flagAttr, boolean requireSelfReady) {
         return TriggerDefinitionBuilder.create(cardId + ":post_combat_opponent_not_ready")
                 .name(cardName + ": Arm Post-Combat Ability When Opposing Minion Leaves Ready")
@@ -2800,6 +3020,30 @@ public static TriggerDefinitionBuilder readyOpponentNotReadyFlagTrigger(
                                 self.set(flagAttr, true);
                             }
                         }));
+    }
+
+    /**
+     * Removes a vampire's title, burning any attached cards that grant {@link Attributes#TITLE}
+     * effects before clearing {@link Attributes#TITLE}, {@link Attributes#CITY}, and
+     * {@link Attributes#CONTESTED_TITLE}.
+     *
+     * @param game   active game instance
+     * @param target vampire whose title is removed
+     */
+    public static void removeTitleAndAttachedTitleCards(Game game, View target) {
+        if (game == null || target == null) {
+            return;
+        }
+        target.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && att.providedAttributeEffects(target).stream()
+                                .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
+                .toList()
+                .forEach(att -> att.burn(Region.ASH_HEAP));
+        target.set(Attributes.TITLE, "");
+        target.set(Attributes.CITY, "");
+        target.set(Attributes.CONTESTED_TITLE, false);
+        game.reconcile();
     }
 
     /**
@@ -2835,8 +3079,10 @@ public static TriggerDefinitionBuilder recordBleedTargetPlayerTrigger(
                             ActionView action = resolveAction(game, context);
                             if (isSuccessful(context) && action != null
                                     && actor.id().equals(action.actingMinionId())
-                                    && action.actionKind() == ActionKind.BLEED) {
-                                action.targetPlayerId().ifPresent(targetPid -> actor.set(targetAttrKey, targetPid));
+                                    && action.actionKind() == ActionKind.BLEED
+                                    && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) > 0) {
+                                action.effectiveTargetPlayerId()
+                                        .ifPresent(targetPid -> actor.set(targetAttrKey, targetPid));
                             }
                         }));
     }
@@ -3016,21 +3262,50 @@ public static Card safeCardById(Game game, String id) {
     public static CostModifier selfDisciplineCostMinusOne(
             String cardId, String disciplineCode, boolean combatOnly) {
         String discName = DisciplineHelper.toDiscipline(disciplineCode);
-        return ctx -> {
-            if (ctx == null || ctx.card() == null || ctx.payingMinion() == null) {
-                return CostModifier.CostDelta.ZERO;
+        return new CostModifier() {
+            @Override
+            public CostDelta delta(CostContext ctx) {
+                return evaluate(null, ctx);
             }
-            if (ctx.payingMinion().isContested()
-                    || !cardId.equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
-                return CostModifier.CostDelta.ZERO;
+
+            @Override
+            public CostDelta delta(View source, CostContext ctx) {
+                return evaluate(source, ctx);
             }
-            if (combatOnly && ctx.actionType() != GameActionType.COMBAT
-                    && !"Combat".equalsIgnoreCase(ctx.card().get(net.vekn.vtes.cards.Card.TYPE))) {
-                return CostModifier.CostDelta.ZERO;
+
+            private CostDelta evaluate(View source, CostContext ctx) {
+                if (ctx == null || ctx.card() == null || ctx.payingMinion() == null) {
+                    return CostDelta.ZERO;
+                }
+                if (source != null) {
+                    if (source.isContested()
+                            || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !source.id().equals(ctx.payingMinion().id())) {
+                        return CostDelta.ZERO;
+                    }
+                } else if (ctx.payingMinion().isContested()
+                        || ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || !cardId.equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                    return CostDelta.ZERO;
+                }
+                if (combatOnly && ctx.actionType() != GameActionType.COMBAT
+                        && !"Combat".equalsIgnoreCase(ctx.card().get(net.vekn.vtes.cards.Card.TYPE))) {
+                    return CostDelta.ZERO;
+                }
+                if (ctx.card().get(discName) == null) {
+                    return CostDelta.ZERO;
+                }
+                if (ctx.game() != null && ctx.game().view().currentGameAction().isPresent()) {
+                    List<String> reqDiscs = ctx.game().view().currentGameAction().get()
+                            .definition().requiredDisciplines();
+                    if (!reqDiscs.isEmpty() && reqDiscs.stream()
+                            .noneMatch(d -> discName.equalsIgnoreCase(DisciplineHelper.toDiscipline(d))
+                                    || discName.equalsIgnoreCase(d))) {
+                        return CostDelta.ZERO;
+                    }
+                }
+                return CostDelta.blood(-1);
             }
-            return ctx.card().get(discName) != null
-                    ? CostModifier.CostDelta.blood(-1)
-                    : CostModifier.CostDelta.ZERO;
         };
     }
 
@@ -3053,7 +3328,7 @@ public static void shuffleLibrary(PlayerView player) {
      * Shared crypt card helper (standardHuntStealth).
      */
 public static ActionModifier standardHuntStealth(int delta) {
-        return stealthOnActionDefinition(StandardGameActions.HUNT, delta);
+        return stealthOnActionKind(ActionKind.HUNT, delta);
     }
 
     /**
@@ -3122,7 +3397,9 @@ public static ActionModifier stealthOnUndirected(int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return source.id().equals(actingMinion.id()) && !action.isDirected() ? delta : 0;
+                return source.id().equals(actingMinion.id())
+                        && source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !action.isDirected() ? delta : 0;
             }
         };
     }
@@ -3130,11 +3407,11 @@ public static ActionModifier stealthOnUndirected(int delta) {
     /**
      * Shared crypt card helper (strengthVsCamarillaVampire).
      */
-public static AttributeEffect strengthVsCamarillaVampire(String cardName) {
+    public static AttributeEffect strengthVsCamarillaVampire(String cardName) {
         return combatStrengthDelta(1, "+1 strength vs Camarilla vampire (" + cardName + ")",
                 (game, combat, self, opp) -> opp != null
                         && CardRequirements.isVampire().test(game, opp)
-                        && CardRequirements.hasSect(Sect.CAMARILLA).test(game, opp));
+                        && opp.enumValue(Attributes.SECT, Sect.class, null).value() == Sect.CAMARILLA);
     }
 
     /**
@@ -3143,7 +3420,9 @@ public static AttributeEffect strengthVsCamarillaVampire(String cardName) {
 public static AttributeEffect strengthVsClan(int delta, String cardName, String... clans) {
         String sign = delta > 0 ? "+" + delta : String.valueOf(delta);
         return combatStrengthDelta(delta, sign + " strength (" + cardName + ")",
-                (game, combat, self, opp) -> opp != null && CardRequirements.hasAnyClan(clans).test(game, opp));
+                (game, combat, self, opp) -> opp != null
+                        && CardRequirements.isVampire().test(game, opp)
+                        && CardRequirements.hasAnyClan(clans).test(game, opp));
     }
 
 /**
@@ -3271,6 +3550,7 @@ public static ActionModifier youngerBlockersAttemptBloodCost(int cost) {
             public int blockAttemptBloodCost(
                     Game game, ActionView action, View source, View actor, View blocker) {
                 return actor != null && source.id().equals(actor.id())
+                        && CardRequirements.isVampire().test(game, blocker)
                         && blocker.integerValue(Attributes.CAPACITY, 0).value()
                                 < actor.integerValue(Attributes.CAPACITY, 0).value()
                         ? cost

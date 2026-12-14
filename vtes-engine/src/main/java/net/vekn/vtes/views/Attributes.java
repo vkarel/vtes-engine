@@ -531,8 +531,8 @@ public interface Attributes {
     String RECYCLE_PLAYED_ACTION_TO_LIBRARY = "recyclePlayedActionToLibrary";
     /** Attribute key on a vampire storing the exact card name of cancelled cards it can recycle to library (e.g. Victor Donaldson). */
     String RECYCLE_CANCELLED_CARD_NAME = "recycleCancelledCardName";
-    /** Attribute key on a vampire storing the UUID of an ash-heap card eligible to be recycled to library. */
-    String RECYCLABLE_ASH_HEAP_CARD = "recyclableAshHeapCard";
+    /** Attribute key on a vampire storing the UUID of an ash-heap card eligible to be recycled to library (expires on next action or discard-phase end per {@code [ANK 20180628]}). */
+    String RECYCLABLE_ASH_HEAP_CARD = MarkerLifetime.DISCARD_PHASE_END_ACTIVE.key("recyclableAshHeapCard");
     /** Comma-separated {@code vampireId=playerId} entries overriding who chooses a vampire's votes/ballots in a referendum (e.g. Mustafa, The Heir). */
     String FORCED_VOTE_CONTROLLERS = "forcedVoteControllers";
     /** Semicolon-separated {@code minionId=reason} entries explaining which card or effect forced a vampire's vote or abstention. */
@@ -916,7 +916,7 @@ public interface Attributes {
     /** Optional integer hand-size bonus applied during combat by {@code Nar-Sheptha} and restored when combat ends. */
     String NAR_SHEPTHA_HAND_BONUS = "narShepthaHandBonus";
     /** Boolean flag on {@code Dr. Jest} ({@code 200375}) marking that he was unlocked at the start of his controller's turn. */
-    String DR_JEST_ELIGIBLE = "drJestEligible";
+    String DR_JEST_ELIGIBLE = MarkerLifetime.DISCARD_PHASE_END_ACTIVE.key("drJestEligible");
     /** Boolean flag on {@code CombatView} indicating {@code Mariel, Lady Thunder} ({@code 200929}) ended combat and will deal 1 post-combat damage to combatants and their retainers. */
     String MARIEL_DAMAGE_AFTER_COMBAT = "marielDamageAfterCombat";
     /** Boolean flag on {@code Smudge the Ignored} ({@code 201301}) marking that he has diablerized an older vampire for permanent +1 strength. */
@@ -963,8 +963,10 @@ public interface Attributes {
     String MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS = "meetsAllSectAndTitleRequirements";
     /** Optional {@link net.vekn.vtes.enums.Title} name that a vampire counts as holding for card requirements (e.g., {@code Addison Payne} counts as {@code PRINCE}). */
     String COUNTS_AS_TITLE_FOR_REQUIREMENTS = "countsAsTitleForRequirements";
-    /** Boolean flag on {@code Bolesław Gutowski} ({@code 201528}) granting +1 strength until end of turn after revealing a non-Bolesław crypt card. */
-    String BOLESLAW_STRENGTH_BONUS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("boleslawStrengthBonus");
+    /** Boolean flag on {@code Bolesław Gutowski} ({@code 201528}) granting +1 strength for the current action after revealing a non-Bolesław crypt card. */
+    String BOLESLAW_STRENGTH_BONUS = MarkerLifetime.ACTION_END.key("boleslawStrengthBonus");
+    /** Boolean flag on {@code Bolesław Gutowski} ({@code 201528}) marking that his once-per-action crypt reveal has been used during the current action. */
+    String BOLESLAW_REVEAL_USED = MarkerLifetime.ACTION_END.key("boleslawRevealUsed");
     /** Optional deterministic coin-flip override ({@code "HEADS"} or {@code "TAILS"}) on {@code Evan Klein} ({@code 201627}) for testing. */
     String EVAN_KLEIN_FORCED_FLIP = "evanKleinForcedFlip";
     /** Optional UUID of the acting minion from a just-resolved bleed against {@code The Guardian}'s ({@code 201641}) controller. */
@@ -996,7 +998,7 @@ public interface Attributes {
     /** Comma-separated player UUIDs on {@code CombatView} with active superior {@code Infernal Pursuit} ({@code 100980}) extra-draw-on-replace triggers. */
     String INFERNAL_PURSUIT_PLAYERS = "infernalPursuitPlayers";
     /** Boolean flag on a permanent or vampire ({@code Learjet}, {@code Count Vladimir Rustovitch}, {@code Duality}) enabling an optional post-replace extra draw (with discard down afterward). */
-    String EXTRA_DRAW_AFTER_REPLACE_READY = "extraDrawAfterReplaceReady";
+    String EXTRA_DRAW_AFTER_REPLACE_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("extraDrawAfterReplaceReady");
     /** Attribute key on {@code PlayerView} storing card replacements delayed while {@code Hagar Stone} is unlocked during controller's turn. */
     String DELAYED_HAGAR_REPLACEMENTS = "delayedHagarReplacements";
     /** Boolean flag on {@code GameActionView} tracking whether a Hagar Stone delayed replacement was added on init. */
@@ -1025,4 +1027,58 @@ public interface Attributes {
     String BURN_ATTACHED_FOR_TARGET_BLEED_BONUS = "burnAttachedForTargetBleedBonus";
     /** Comma-separated {@code cardId:minCount} attachment requirements for Burn Option eligibility checks (e.g., {@code Transcendent Laibon}). */
     String BURN_OPTION_REQUIRED_ATTACHMENTS = "burnOptionRequiredAttachments";
+    /** Integer taint counter count placed on a minion by {@code Barbaro Lucchese} ({@code 200166}). */
+    String BARBARO_TAINT_COUNTERS = "barbaroTaintCounters";
+    /** Integer burn counter count placed on {@code Byzar} ({@code 200229}) when replacing burn events; at 3 counters he is removed from the game. */
+    String BYZAR_BURN_COUNTERS = "byzarBurnCounters";
+    /** Boolean card marker indicating that when this controlled in-play vampire would be burned, it instead gains 1 burn counter and moves to torpor (removing from game at 3 counters, e.g., {@code Byzar}). */
+    String BURN_REPLACES_WITH_TORPOR_AND_COUNTERS = "burnReplacesWithTorporAndCounters";
+    /** Boolean flag on an {@code ActionView} / {@code ReferendumView} preventing Camarilla vampires from casting votes or ballots (e.g., {@code Bruce de Guy}). */
+    String BRUCE_DE_GUY_BLOCK_CAMARILLA_VOTES = MarkerLifetime.ACTION_END.key("bruceDeGuyBlockCamarillaVotes");
+    /** Boolean card marker indicating this minion cannot play reaction cards while ready and uncontested (e.g., {@code Basir}). */
+    String CANNOT_PLAY_REACTION_CARDS = "cannotPlayReactionCards";
+    /** Boolean flag on a Methuselah marking that {@code Baldesar Rossellini} ({@code 200164}) is reducing the next location or equipment cost this turn by 1 blood or pool. */
+    String BALDESAR_DISCOUNT_ARMED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("baldesarDiscountArmed");
+    /** Boolean flag on {@code César Holfield} ({@code 200261}) marking that he hunted during controller's minion phase this turn. */
+    String CESAR_HUNTED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("cesarHuntedThisTurn");
+    /** Boolean flag on {@code Cedric} ({@code 200257}) marking that he successfully blocked a directed action and may burn 1 blood to unlock when the action ends. */
+    String CEDRIC_BLOCKED_DIRECTED_ACTION = MarkerLifetime.ACTION_END.key("cedricBlockedDirectedAction");
+    /** UUID on {@code Count Jocalo} ({@code 200294}) recording the predator/prey Methuselah whose hand can be peeked after their discard-phase action. */
+    String COUNT_JOCALO_PEEK_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("countJocaloPeekTarget");
+    /** String attribute on {@code Count Jocalo} ({@code 200294}) recording the last predator/prey player UUID whose hand was peeked. */
+    String COUNT_JOCALO_LAST_PEEKED_PLAYER = "countJocaloLastPeekedPlayer";
+    /** Combat-scoped boolean flag on {@code Count Vladimir Rustovitch} ({@code 200296}) enabling an optional extra draw after replacing a combat card he played. */
+    String VLADIMIR_EXTRA_DRAW_READY = MarkerLifetime.COMBAT_END.key("vladimirExtraDrawReady");
+    /** Serialized vampire attribute storing the minion UUID {@code Christopher Houghton} ({@code 200274}) marked during unlock. */
+    String CHRISTOPHER_MARKED_MINION = "christopherMarkedMinion";
+    /** Boolean flag on a cancelled {@code GameActionView} indicating its card-play cost must still be paid (e.g., {@code Diana Iadanza}). */
+    String COST_STILL_PAID = "costStillPaid";
+    /** Comma-separated {@code KIND:subjectId:cardId} entries on an {@code ActionView} recording cancelled reaction/modifier cards so they cannot be replayed ({@code [ANK 20190104]}). */
+    String CANCELLED_PLAYED_CARDS = MarkerLifetime.ACTION_END.key("cancelledPlayedCards");
+    /** Comma-separated minion UUIDs on a {@code ReferendumView} that have already cast a vote or ballot (used to charge blood-to-vote-against at most once per {@code [ANK 20221019]}). */
+    String REFERENDUM_BLOOD_VOTE_PAID = "referendumBloodVotePaid";
+    /** Boolean flag on an animal retainer converted into an Animal Ally by {@code Demdemeh} ({@code 200333}), granting +1 strength while it has 3+ life. */
+    String DEMDEMEH_CONVERTED_ALLY = "demdemehConvertedAlly";
+    /** Integer original starting life remembered on a retainer converted into an ally (e.g., {@code Demdemeh} {@code [LSJ 20051116-1]}). */
+    String STARTING_LIFE = "startingLife";
+    /** UUID of the vampire marked by {@code Donatello Giovanni} ({@code 200366}) during prey's unlock phase until controller's next unlock phase. */
+    String DONATELLO_MARKED_VAMPIRE = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("donatelloMarkedVampire");
+    /** Boolean flag on {@code Dr. Solomon Grey} ({@code 200383}) ensuring his 1-pool enter-play cost is paid exactly once per play entry. */
+    String SOLOMON_ENTER_PLAY_PAID = "solomonEnterPlayPaid";
+    /** Comma-separated {@code minionId=FOR|AGAINST} entries on a {@code ReferendumView} enforcing forced vote/ballot alignment for the rest of polling (e.g., {@code Ellison Humboldt}, {@code Michael Luther}). */
+    String REFERENDUM_FORCED_SIDE_BY_MINION = "referendumForcedSideByMinion";
+    /** Comma-separated player UUIDs on a {@code ReferendumView} who have already burned a Political Action card from hand for a vote in this referendum. */
+    String POLITICAL_CARD_VOTE_BURNED_PLAYERS = "politicalCardVoteBurnedPlayers";
+    /** Boolean flag on {@code Enkidu, The Noah} ({@code 200424}) marking that he successfully employed a retainer this turn (cleared by his end-of-turn unlock trigger). */
+    String ENKIDU_EMPLOYED_RETAINER_THIS_TURN = "enkiduEmployedRetainerThisTurn";
+    /** Boolean flag on {@code Erlik} ({@code 200434}) marking that his enter-play pre-contest blood-distribution window is open ({@code [LSJ 20080526]}). */
+    String ERLIK_ENTER_PLAY_PENDING = "erlikEnterPlayPending";
+    /** Boolean flag on {@code Gualtiero Ghiberti} ({@code 200542}) enforcing his once-per-player-turn Necromancy boost ({@code [ANK 20180719-4]}). */
+    String GUALTIERO_USED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("gualtieroUsedThisTurn");
+    /** Integer bonus damage/blood-burn granted by {@code Gualtiero Ghiberti} ({@code 200542}) on an active action or combat strike. */
+    String GUALTIERO_BONUS_DAMAGE = "gualtieroBonusDamage";
+    /** Boolean flag on {@code Grotesque} ({@code 200541}) marking that its mandatory enter-play location binding is pending. */
+    String GROTESQUE_BIND_PENDING = "grotesqueBindPending";
+    /** Comma-separated younger vampire UUIDs who attempted and failed to block {@code Gwyedd} ({@code 200556})'s undirected action. */
+    String GWYEDD_FAILED_BLOCKERS = MarkerLifetime.ACTION_END.key("gwyeddFailedBlockers");
 }

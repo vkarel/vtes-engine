@@ -347,6 +347,9 @@ class SV5PathOfCaineTest {
 
         // Resolve referendum so Case B starts cleanly
         t.resolveReferendumFor(t.alice(), aliceCaller);
+        if (t.game().view().currentWindow() == net.vekn.vtes.enums.GameWindow.POST_ACTION) {
+            t.passActionImpulse(t.alice());
+        }
 
         // Case B: Acting vampire goes to torpor during Yawp Court combat -> no 2 damage, no referendum
         aliceCaller.set(Attributes.LOCKED, false);

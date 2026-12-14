@@ -586,6 +586,7 @@ class ViewTest {
                 assertThat(imbuedView.gameActions())
                                 .extracting(GameActionDefinition::id)
                                 .containsExactlyInAnyOrder(
+                                                "200102:move_blood",
                                                 StandardGameActions.INFLUENCE_TO,
                                                 StandardGameActions.INFLUENCE_FROM,
                                                 StandardGameActions.INFLUENCE_OUT,
@@ -832,6 +833,7 @@ class ViewTest {
                                                 StandardGameActions.DISCARD_CARD,
                                                 StandardGameActions.INFLUENCE_DRAW_CRYPT,
                                                 StandardGameActions.EDGE_UNLOCK_POOL,
+                                                StandardGameActions.BURN_POLITICAL_CARD_FOR_VOTE,
                                                 StandardGameActions.END_PHASE,
                                                 StandardGameActions.PASS_CANCEL_PRIORITY);
 
@@ -843,6 +845,7 @@ class ViewTest {
                                                 StandardGameActions.DISCARD_CARD,
                                                 StandardGameActions.INFLUENCE_DRAW_CRYPT,
                                                 StandardGameActions.EDGE_UNLOCK_POOL,
+                                                StandardGameActions.BURN_POLITICAL_CARD_FOR_VOTE,
                                                 StandardGameActions.END_PHASE,
                                                 StandardGameActions.PASS_CANCEL_PRIORITY);
         }

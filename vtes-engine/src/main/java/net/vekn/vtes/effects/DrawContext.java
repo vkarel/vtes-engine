@@ -18,18 +18,41 @@ import net.vekn.vtes.enums.DrawCause;
  * @param sourceCardId    optional entity UUID of the played or discarded card being replaced
  * @param sourceCardDefId optional KRCG card definition ID of the card being replaced
  * @param playingMinionId optional entity UUID of the minion that played the card being replaced
+ * @param delayed         whether this replacement was promoted from a delayed replacement window
  */
 public record DrawContext(
         DrawCause cause,
         UUID sourceCardId,
         String sourceCardDefId,
-        UUID playingMinionId) {
+        UUID playingMinionId,
+        boolean delayed) {
 
     /**
      * Validates non-null {@link DrawCause}.
      */
     public DrawContext {
         Objects.requireNonNull(cause, "DrawCause is null");
+    }
+
+    /**
+     * Creates a non-delayed {@link DrawContext}.
+     *
+     * @param cause           reason the draw is occurring, must not be null
+     * @param sourceCardId    optional entity UUID of the played or discarded card being replaced
+     * @param sourceCardDefId optional KRCG card definition ID of the card being replaced
+     * @param playingMinionId optional entity UUID of the minion that played the card being replaced
+     */
+    public DrawContext(DrawCause cause, UUID sourceCardId, String sourceCardDefId, UUID playingMinionId) {
+        this(cause, sourceCardId, sourceCardDefId, playingMinionId, false);
+    }
+
+    /**
+     * Returns a copy of this context marked as promoted from a delayed replacement window.
+     *
+     * @return delayed {@link DrawContext}
+     */
+    public DrawContext asDelayed() {
+        return delayed ? this : new DrawContext(cause, sourceCardId, sourceCardDefId, playingMinionId, true);
     }
 
     /**
@@ -91,7 +114,10 @@ public record DrawContext(
         String cardIdStr = sourceCardId != null ? sourceCardId.toString() : "";
         String defIdStr = sourceCardDefId != null ? sourceCardDefId.replace("|", "").replace(";", "") : "";
         String minionIdStr = playingMinionId != null ? playingMinionId.toString() : "";
-        return cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr;
+        String delayedStr = delayed ? "1" : "";
+        return delayed
+                ? cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr + "|" + delayedStr
+                : cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr;
     }
 
     /**
@@ -113,7 +139,8 @@ public record DrawContext(
             UUID cardId = parts.length > 1 && !parts[1].isBlank() ? UUID.fromString(parts[1].trim()) : null;
             String defId = parts.length > 2 && !parts[2].isBlank() ? parts[2].trim() : null;
             UUID minionId = parts.length > 3 && !parts[3].isBlank() ? UUID.fromString(parts[3].trim()) : null;
-            return Optional.of(new DrawContext(parsedCause, cardId, defId, minionId));
+            boolean isDelayed = parts.length > 4 && "1".equals(parts[4].trim());
+            return Optional.of(new DrawContext(parsedCause, cardId, defId, minionId, isDelayed));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

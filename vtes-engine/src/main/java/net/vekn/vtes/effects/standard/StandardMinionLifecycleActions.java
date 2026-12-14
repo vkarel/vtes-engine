@@ -525,6 +525,7 @@ public final class StandardMinionLifecycleActions {
         }
         long otherSameClanInPlay = game.views()
                 .filter(v -> v.isInPlay()
+                        && !v.isContested()
                         && !v.id().equals(subject.id())
                         && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && isVampire().test(game, v)
@@ -1239,8 +1240,14 @@ public final class StandardMinionLifecycleActions {
 
         // Advanced card always applies in full on top; base card goes underneath
         if (!inPlayIsAdv) {
+            String basePrintedSect = baseCard.get(Card.SECT);
+            String advPrintedSect = advCard.get(Card.SECT);
+            String entitySect = inPlay.get(Attributes.SECT);
             inPlay.set(Attributes.CARD_ID, advCard.id());
             incoming.set(Attributes.CARD_ID, baseCard.id());
+            if (entitySect != null && advPrintedSect != null && !advPrintedSect.equalsIgnoreCase(basePrintedSect)) {
+                inPlay.set(Attributes.SECT, (String) null);
+            }
             int newCap = inPlay.integerValue(Attributes.CAPACITY, 0).value();
             if (newCap > 0 && inPlay.optionalInteger(Attributes.BLOOD, 0) > newCap) {
                 inPlay.set(Attributes.BLOOD, newCap);
@@ -1858,26 +1865,42 @@ public final class StandardMinionLifecycleActions {
                     Objects.requireNonNull(game, "game is null");
                     Objects.requireNonNull(referendum, "referendum is null");
                     View diablerist = game.getView(referendum.mandatoryId(Attributes.TARGET_MINION));
-                    if (!diablerist.isInPlay()) {
-                        return;
-                    }
-                    PlayerView ctrl = game.view().player(diablerist.controllerId());
-                    boolean deferForLayLow = hasSect(Sect.ANARCH).test(game, diablerist)
-                            && diablerist.optionalInteger(Attributes.BLOOD, 0) >= 1
-                            && !ctrl.isOusted()
-                            && ctrl.hand().stream().anyMatch(
-                                    c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null)));
-                    if (diablerist.booleanValue(Attributes.BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN, false).value()) {
-                        game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
-                                diablerist.id(), Region.TORPOR,
-                                net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
-                    } else if (deferForLayLow) {
-                        referendum.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
-                    } else {
-                        diablerist.burn(Region.ASH_HEAP);
-                    }
+                    resolveBloodHuntTargetBurn(game, referendum, diablerist);
                 })
                 .build();
+    }
+
+    /**
+     * Resolves a passing Blood Hunt referendum against {@code target}, respecting
+     * {@link Attributes#BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN} and {@code Lay Low} ({@code 101075})
+     * deferral before burning {@code target}.
+     *
+     * @param game       current game instance, must not be null
+     * @param referendum passing Blood Hunt referendum, must not be null
+     * @param target     target vampire view, must not be null
+     */
+    public static void resolveBloodHuntTargetBurn(Game game, ReferendumView referendum, View target) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(target, "target is null");
+        if (!target.isInPlay()) {
+            return;
+        }
+        PlayerView ctrl = game.view().player(target.controllerId());
+        boolean deferForLayLow = hasSect(Sect.ANARCH).test(game, target)
+                && target.optionalInteger(Attributes.BLOOD, 0) >= 1
+                && !ctrl.isOusted()
+                && ctrl.hand().stream().anyMatch(
+                        c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (target.booleanValue(Attributes.BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN, false).value()) {
+            game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
+                    target.id(), Region.TORPOR,
+                    net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+        } else if (deferForLayLow) {
+            referendum.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
+        } else {
+            target.burn(Region.ASH_HEAP);
+        }
     }
 
     /**
@@ -1924,6 +1947,13 @@ public final class StandardMinionLifecycleActions {
                 || CardRequirements.isBloodCursed().test(game, diablerist)) {
             return;
         }
+        if (victim.interceptBurnReplacement(Region.ASH_HEAP)) {
+            if (victim.optionalInteger(Attributes.BYZAR_BURN_COUNTERS, 0) >= 3) {
+                combat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
+                        victim.id(), Region.REMOVED, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+            }
+            return;
+        }
         combat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
                 victim.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
         executeDiablerieCore(game, combat.parentAction().orElse(null), combat, diablerist, victim, false);
@@ -1965,6 +1995,9 @@ public final class StandardMinionLifecycleActions {
         Objects.requireNonNull(victim, "victim is null");
         if (activeAction == null && activeCombat == null) {
             throw new IllegalStateException("Diablerie must execute within an action or combat");
+        }
+        if (victim.interceptBurnReplacement(Region.ASH_HEAP)) {
+            return;
         }
         int victimBlood = victim.optionalInteger(Attributes.BLOOD, 0);
         if (victimBlood > 0) {

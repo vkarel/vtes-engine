@@ -191,8 +191,11 @@ public final class TimedMinionRestrictions {
             return false;
         }
         if (restriction == MinionRestriction.CANNOT_PLAY_REACTION_CARDS && !minion.isContested()) {
+            if (minion.booleanValue(Attributes.CANNOT_PLAY_REACTION_CARDS, false).value()) {
+                return true;
+            }
             String cardId = minion.optionalString(Attributes.CARD_ID).orElse(null);
-            if ("200026".equals(cardId) || "200175".equals(cardId)) {
+            if ("200026".equals(cardId)) {
                 return true;
             }
         }

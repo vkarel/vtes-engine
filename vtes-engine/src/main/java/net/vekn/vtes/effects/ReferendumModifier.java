@@ -6,6 +6,8 @@ import java.util.Objects;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
 
@@ -235,7 +237,10 @@ public interface ReferendumModifier {
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            Region sourceRegion = source.optionalEnum(Attributes.REGION, Region.class, null);
+            if (!source.isInPlay() || source.isContested()
+                    || sourceRegion == Region.TORPOR
+                    || sourceRegion == Region.INCAPACITATED) {
                 continue;
             }
             for (ReferendumModifier mod : modifiersOf(source)) {

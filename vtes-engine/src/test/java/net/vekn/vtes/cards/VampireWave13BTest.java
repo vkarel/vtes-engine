@@ -293,7 +293,7 @@ class VampireWave13BTest {
 
         CombatView nonWolfCombat = t.startCombatAtStep(celeste, bobToreador, CombatStep.CHOOSE_STRIKES, alice);
         assertThat(nonWolfCombat.legalStrikeCandidates(celeste.id()).stream()
-                .anyMatch(sc -> sc.kind() == StrikeKind.COMBAT_ENDS)).isTrue(); // S:CE candidate restricted by forbidsStrike
+                .anyMatch(sc -> sc.kind() == StrikeKind.COMBAT_ENDS)).isFalse(); // S:CE candidate excluded by forbidsStrike vs non-werewolf
         assertThat(nonWolfCombat.strikeRestrictionReason(celeste.id(),
                 StrikeCandidate.builder(StrikeKind.COMBAT_ENDS)
                         .strikeDefinitionId("200259:werewolf_sce")
@@ -467,17 +467,18 @@ class VampireWave13BTest {
         assertThat(thaCard.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(ref1.totalVotesForMinion(drJohn)).isEqualTo(johnBaseVotes + 2);
 
-        // Alice casts votes with Dr. John Dee (2 Prince + 2 discard = 4), then Gravitnir burns 1 blood to force abstain!
+        // Alice casts votes with Dr. John Dee (2 Prince + 2 discard = 4), passes impulse, then Gravitnir burns 1 blood to force abstain!
         t.castVotes(alice, drJohn, VoteSide.FOR, 4);
         assertThat(ref1.castVotesFor()).isEqualTo(4);
+        t.passReferendumImpulse(alice);
         int gravBlood = gravitnir.blood();
         t.playAction(bob, "200535:force_abstain", gravitnir, gravitnir);
         assertThat(gravitnir.blood()).isEqualTo(gravBlood - 1);
         assertThat(ref1.isMinionAbstaining(drJohn.id())).isTrue();
         assertThat(ref1.castVotesFor()).isZero();
 
-        t.passReferendumImpulse(alice);
         t.passReferendumImpulse(bob);
+        t.passReferendumImpulse(alice);
         t.passReferendumImpulse(alice);
         t.passReferendumImpulse(bob);
         t.resolveCurrentActionUnblocked();
@@ -490,6 +491,7 @@ class VampireWave13BTest {
         t.passReferendumImpulse(bob);
 
         ReferendumView ref2 = t.currentReferendum();
+        t.passReferendumImpulse(alice);
         int fakirBlood = fakir.blood();
         t.playAction(bob, "200455:fail_referendum", fakir, fakir);
         assertThat(fakir.blood()).isEqualTo(fakirBlood - 3);

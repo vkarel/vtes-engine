@@ -67,7 +67,7 @@ class StandardCardsCombatIntegrationTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, controller.id())
                 .attribute(Attributes.CONTROLLER, controller.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "200002")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.CAPACITY, capacity)
                 .attribute(Attributes.BLOOD, blood);

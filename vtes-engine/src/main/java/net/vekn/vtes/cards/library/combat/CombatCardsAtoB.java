@@ -189,7 +189,10 @@ public final class CombatCardsAtoB {
                                         isVampire(),
                                         notLeavingReadyRegion(),
                                         opposingMinionGoingToTorpor(),
-                                        LibraryCombatHelpers::isOpposingCombatantVampire))));
+                                        LibraryCombatHelpers::isOpposingCombatantVampire,
+                                        (game, subject) -> subject != null
+                                                && net.vekn.vtes.effects.ActionModifier.actionDefinitionProhibitionReason(
+                                                        game, subject, StandardGameActions.DIABLERIE).isEmpty()))));
 
         add(cards, amria("100047"));
 
@@ -2635,10 +2638,12 @@ private static CombatEffectDefinition.Builder stealBloodStrike(String id, int am
                                 return;
                             }
                             View opp = game.getView(combat.opposingMinionId(striker.id()));
+                            int effectiveAmount = amount + net.vekn.vtes.effects.CombatModifier.stealBloodStrikeBonus(
+                                    game, striker, source, id + ":s");
                             int avail = isAlly().test(game, opp)
                                     ? opp.optionalInteger(Attributes.LIFE, 0)
                                     : opp.optionalInteger(Attributes.BLOOD, 0);
-                            int stolen = Math.min(amount, avail);
+                            int stolen = Math.min(effectiveAmount, avail);
                             if (stolen > 0) {
                                 if (isAlly().test(game, opp)) {
                                     opp.set(Attributes.LIFE, avail - stolen);

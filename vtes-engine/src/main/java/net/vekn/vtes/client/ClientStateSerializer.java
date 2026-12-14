@@ -1621,7 +1621,9 @@ public final class ClientStateSerializer {
             boolean defendingForcesOpen = defending != null
                     && Boolean.parseBoolean(defending.value(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT, "false").value())
                     && controllerId.equals(combat.actingPlayerId());
-            return actingForcesOpen || defendingForcesOpen;
+            boolean combatForcesDefendingOpen = combat.optionalBoolean(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT, false)
+                    && controllerId.equals(combat.defendingPlayerId());
+            return actingForcesOpen || defendingForcesOpen || combatForcesDefendingOpen;
         }).orElse(false);
     }
 

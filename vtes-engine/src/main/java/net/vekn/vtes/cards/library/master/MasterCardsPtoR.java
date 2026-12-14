@@ -131,7 +131,7 @@ public final class MasterCardsPtoR {
                                                         controlsMinionMatching(allOf(
                                                                         isReady(),
                                                                         isVampire(),
-                                                                        hasAnyTitle(Title.BARON, Title.PRINCE,
+                                                                        net.vekn.vtes.cards.CardRequirements.hasActualTitle(Title.BARON, Title.PRINCE,
                                                                                         Title.ARCHBISHOP)))))
                                         .providedGameAction(StandardGameActions.huntingGroundGainBlood(isTitled(), 2)));
 

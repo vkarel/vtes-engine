@@ -370,6 +370,7 @@ class TwoPlayerVampiresBatch2Test {
                 .actionId(UUID.randomUUID())
                 .build();
         ref.set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
+        ref.set(Attributes.IMPULSE_PLAYER, t.alice().id());
         t.game().view().set(Attributes.CURRENT_REFERENDUM, ref.id());
         t.game().reconcile();
 
@@ -406,8 +407,11 @@ class TwoPlayerVampiresBatch2Test {
         assertThat(t.game().getView(domCard.id(), CardView.class).region()).isEqualTo(Region.ASH_HEAP);
         assertThat(t.game().getView(oblCard.id(), CardView.class).region()).isEqualTo(Region.ASH_HEAP);
         assertThat(t.game().getView(masterCard.id(), CardView.class).region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(ref.optionalString(Attributes.PLAYER_BONUS_VOTES))
-                .hasValueSatisfying(v -> assertThat(v).contains(t.alice().id() + ":3"));
+        assertThat(ref.optionalString(Attributes.MINION_BONUS_VOTES))
+                .hasValueSatisfying(v -> assertThat(v)
+                        .contains(alexa.id() + ":1")
+                        .contains(yewon.id() + ":1")
+                        .contains(modius.id() + ":1"));
         assertThat(ref.hasUsedPollingAbility(alexa.id(), "201529:vote")).isTrue();
         assertThat(ref.hasUsedPollingAbility(yewon.id(), "201716:vote")).isTrue();
         assertThat(ref.hasUsedPollingAbility(modius.id(), "201703:vote")).isTrue();

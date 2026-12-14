@@ -597,6 +597,10 @@ public static int startingLifeOf(View v) {
      * Shared library card helper (transferEquipmentOrRetainer).
      */
 public static void transferEquipmentOrRetainer(Game game, View card, View newHost) {
+        if (newHost == null
+                || newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+            return;
+        }
         UUID oldCtrlId = card.optionalId(Attributes.CONTROLLER).orElse(null);
         UUID newCtrlId = newHost.controllerId();
         card.optionalId(Attributes.ATTACHED_TO)

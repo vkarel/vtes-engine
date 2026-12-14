@@ -194,19 +194,63 @@ public class ActionView extends View {
         }
 
         ActionView actionView = builder.build();
+        if (!chosenDisciplines.isEmpty()) {
+            actionView.setEffectDisciplines(chosenDisciplines);
+        }
+        if (sourceCard != null) {
+            net.vekn.vtes.effects.standard.StandardGameActions.recordActionDisciplines(actionView, sourceCard);
+        }
+        boolean directed = actionDef.isDirected(game, actionView);
+        actionView.set(Attributes.DIRECTED, directed);
+        if (directed) {
+            actionView.targetMinion().ifPresent(target -> {
+                boolean hasShadowCloak = target.attachedViews().stream()
+                        .anyMatch(att -> att.isInPlay()
+                                && !att.isContested()
+                                && "102281".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                if (hasShadowCloak && !CardRequirements.hasDiscipline("aus").test(game, actingMinion)) {
+                    game.removeEntity(actionView.id());
+                    if (game.hasView(readyAction.id())) {
+                        game.removeGameAction(readyAction.id());
+                    }
+                    throw context.invalidArgument(
+                            "Minions without Auspex cannot perform actions directed at this vampire").build();
+                }
+            });
+        }
+        Optional<String> vampireAnnounceRejection = ActionModifier
+                .validateActionAnnouncement(game, actionView, actingMinion, actingPlayerId);
+        if (vampireAnnounceRejection.isPresent()) {
+            game.removeEntity(actionView.id());
+            if (game.hasView(readyAction.id())) {
+                game.removeGameAction(readyAction.id());
+            }
+            throw context.invalidArgument(vampireAnnounceRejection.get()).build();
+        }
+
+        game.views()
+                .filter(v -> v.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD).isPresent()
+                        || v.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).isPresent()
+                        || v.optionalBoolean(net.vekn.vtes.cards.crypt.CryptCardsG.GOLD_PAN_DAN_UNLOCK_READY, false))
+                .toList()
+                .forEach(v -> {
+                    if (v.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD).isPresent()) {
+                        v.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, (UUID) null);
+                    }
+                    if (v.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).isPresent()) {
+                        v.set(Attributes.GUARDIAN_RETALIATE_TARGET, (UUID) null);
+                    }
+                    if (v.optionalBoolean(net.vekn.vtes.cards.crypt.CryptCardsG.GOLD_PAN_DAN_UNLOCK_READY, false)) {
+                        v.set(net.vekn.vtes.cards.crypt.CryptCardsG.GOLD_PAN_DAN_UNLOCK_READY, (String) null);
+                    }
+                });
         if (actionDef.locksActingMinion()
                 && !ActionModifier.shouldSkipActorLock(game, actionView, actingMinion)) {
             actingMinion.set(Attributes.LOCKED, true);
         }
-        if (!chosenDisciplines.isEmpty()) {
-            actionView.setEffectDisciplines(chosenDisciplines);
-        }
         actingMinion.set(Attributes.ATTEMPTED_ACTION_THIS_TURN, true);
         if (!readyAction.definition().isMandatory(game, sourceCard, actingMinion)) {
             game.view().set(Attributes.NON_MANDATORY_ACTION_PERFORMED_THIS_TURN, true);
-        }
-        if (sourceCard != null) {
-            net.vekn.vtes.effects.standard.StandardGameActions.recordActionDisciplines(actionView, sourceCard);
         }
         if (actionDef.actionKind() == ActionKind.DIABLERIE) {
             actionView.targetMinionId()
@@ -222,20 +266,6 @@ public class ActionView extends View {
                 actionView.set(Attributes.STEALTH, actionView.optionalInteger(Attributes.STEALTH, 0) + 1);
             }
         });
-        boolean directed = actionDef.isDirected(game, actionView);
-        actionView.set(Attributes.DIRECTED, directed);
-        if (directed) {
-            actionView.targetMinion().ifPresent(target -> {
-                boolean hasShadowCloak = target.attachedViews().stream()
-                        .anyMatch(att -> att.isInPlay()
-                                && !att.isContested()
-                                && "102281".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
-                if (hasShadowCloak && !CardRequirements.hasDiscipline("aus").test(game, actingMinion)) {
-                    throw context.invalidArgument(
-                            "Minions without Auspex cannot perform actions directed at this vampire").build();
-                }
-            });
-        }
         int dynamicStealthDelta = actionDef.baseStealth(game, actionView) - actionDef.baseStealth();
         if (dynamicStealthDelta != 0) {
             actionView.set(Attributes.STEALTH, actionView.optionalInteger(Attributes.STEALTH, 0) + dynamicStealthDelta);
@@ -286,13 +316,6 @@ public class ActionView extends View {
             }
         }
 
-        Optional<String> vampireAnnounceRejection = ActionModifier
-                .validateActionAnnouncement(game, actionView, actingMinion, actingPlayerId);
-        if (vampireAnnounceRejection.isPresent()) {
-            game.removeEntity(actionView.id());
-            game.view().clearCurrentAction();
-            throw context.invalidArgument(vampireAnnounceRejection.get()).build();
-        }
         dispatchImmediateTriggers(game, TriggerContext.actionDeclared(actingMinion.id(), actionView.id()));
         if (ActionModifier.failsOnAnnouncement(game, actionView, actingMinion, actingPlayerId)) {
             actionView.enterResolving(ActionOutcome.FAILED);
@@ -764,9 +787,16 @@ public class ActionView extends View {
      * @return {@code true} if a passive card predicate permits cross-table blocking
      */
     public boolean allowsPassiveCrossTableBlock(View candidateMinion) {
-        return candidateMinion != null && candidateMinion.optionalCard()
+        if (candidateMinion == null || candidateMinion.isContested()) {
+            return false;
+        }
+        boolean baseAllows = candidateMinion.optionalCard()
                 .map(card -> card.allowsCrossTableBlock(game(), this, candidateMinion))
                 .orElse(false);
+        boolean mergedAllows = candidateMinion.optionalMergedCard()
+                .map(card -> card.allowsCrossTableBlock(game(), this, candidateMinion))
+                .orElse(false);
+        return baseAllows || mergedAllows;
     }
 
     /**
@@ -1009,9 +1039,36 @@ public class ActionView extends View {
         return attachedEffects().stream().anyMatch(ActionEffectView::isLimitedBleed);
     }
 
+    /**
+     * Records a cancelled reaction or action-modifier card play on this action so the same
+     * minion cannot play another copy during this action ({@code [ANK 20190104]}).
+     *
+     * @param kind      the cancelled action type ({@code REACTION} or {@code MODIFIER})
+     * @param subjectId the reacting or acting minion UUID
+     * @param cardId    the static card identifier
+     */
+    public void recordCancelledPlayedCard(GameActionType kind, UUID subjectId, String cardId) {
+        if (kind == null || subjectId == null || cardId == null || cardId.isBlank()) {
+            return;
+        }
+        String token = kind.name() + ":" + subjectId + ":" + cardId;
+        String existing = optionalString(Attributes.CANCELLED_PLAYED_CARDS).orElse("");
+        if (existing.isBlank()) {
+            set(Attributes.CANCELLED_PLAYED_CARDS, token);
+        } else if (!java.util.Arrays.asList(existing.split(",")).contains(token)) {
+            set(Attributes.CANCELLED_PLAYED_CARDS, existing + "," + token);
+        }
+    }
+
     private boolean hasPlayedEffect(GameActionType kind, UUID subjectId, String cardId) {
         if (subjectId == null || cardId == null || cardId.isBlank()) {
             return false;
+        }
+        String cancelledToken = kind.name() + ":" + subjectId + ":" + cardId;
+        String cancelledRaw = optionalString(Attributes.CANCELLED_PLAYED_CARDS).orElse("");
+        if (!cancelledRaw.isBlank()
+                && java.util.Arrays.asList(cancelledRaw.split(",")).contains(cancelledToken)) {
+            return true;
         }
         return attachedEffects().stream()
                 .anyMatch(effect -> effect.effectKind() == kind
@@ -1047,8 +1104,9 @@ public class ActionView extends View {
     /**
      * Computes the live total intercept against this action ({@code 0} when
      * unblocked; otherwise
-     * combining blocking minion intercept and attempt-scoped reaction intercept),
-     * floored at {@code 0}.
+     * combining blocking minion intercept and attempt-scoped reaction intercept).
+     * Negative intercept values are preserved so {@code -1 intercept} penalties
+     * prevent blocking {@code 0}-stealth actions unless intercept is gained.
      *
      * @return effective blocking intercept
      */
@@ -1063,7 +1121,7 @@ public class ActionView extends View {
         int actionIntercept = integerValue(Attributes.INTERCEPT, 0).value();
         int actorModifierIntercept = ActionModifier.actorInterceptDelta(game(), this, actorView, blockerView);
         int blockerModifierIntercept = ActionModifier.blockerInterceptDelta(game(), this, actorView, blockerView);
-        int total = Math.max(0, blockerIntercept + actionIntercept + actorModifierIntercept + blockerModifierIntercept);
+        int total = blockerIntercept + actionIntercept + actorModifierIntercept + blockerModifierIntercept;
         return ActionModifier.clampBlockerIntercept(game(), this, blockerView, total);
     }
 
@@ -1197,7 +1255,9 @@ public class ActionView extends View {
         }
         View blocker = blockerOpt.get();
         Region blockerRegion = blocker.optionalEnum(Attributes.REGION, Region.class, null);
-        boolean validReady = blockerRegion == Region.READY && !blocker.isContested();
+        boolean validReady = blockerRegion == Region.READY
+                && !blocker.isContested()
+                && net.vekn.vtes.cards.CardRequirements.isReadyToReact().test(game(), blocker);
         if (!isBlockingForbidden(blocker) && validReady) {
             return false;
         }
@@ -1755,6 +1815,21 @@ public class ActionView extends View {
                                 "blocking Methuselah burned 1 pool");
                     });
         }
+        // Dónal O'Connor (200364): [RTR 19960530] burn 1 blood from blocking vampire immediately
+        // when the block succeeds, before ACTION_BLOCKED reactions can spend that blood.
+        if (!actor.isContested()
+                && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && "200364".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && !optionalBoolean("donalBlockBloodBurned", false)) {
+            blockingMinion()
+                    .filter(b -> b.isInPlay() && CardRequirements.isVampire().test(game(), b))
+                    .ifPresent(b -> {
+                        set("donalBlockBloodBurned", true);
+                        if (b.optionalInteger(Attributes.BLOOD, 0) > 0) {
+                            net.vekn.vtes.effects.standard.StandardGameActions.payBlood(b, 1);
+                        }
+                    });
+        }
         List<UUID> order = impulseOrder();
         if (order.size() <= 1 || blockingPlayerId.equals(actingPlayerId())) {
             enterResolving(ActionOutcome.BLOCKED);
@@ -1828,7 +1903,7 @@ public class ActionView extends View {
                 }
             }
             set(Attributes.POST_ACTION_DONE, true);
-            enterResolving(ActionOutcome.SUCCESSFUL);
+            enterResolving(outcome().orElse(ActionOutcome.SUCCESSFUL));
             context.leave();
             return;
         }
@@ -2274,6 +2349,7 @@ public class ActionView extends View {
      * entering resolution with {@link ActionOutcome#FAILED}.
      */
     public void failFromEffect() {
+        set("failedByEffect", true);
         enterResolving(ActionOutcome.FAILED);
     }
 
@@ -2287,7 +2363,8 @@ public class ActionView extends View {
         }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && actionKind() == ActionKind.POLITICAL
-                && state() != ActionState.REFERENDUM) {
+                && state() != ActionState.REFERENDUM
+                && !optionalBoolean(Attributes.POST_ACTION_DONE, false)) {
             if (!optionalBoolean(Attributes.YAWP_COURT_CHECKED, false)
                     && net.vekn.vtes.effects.standard.StandardGameActions.openYawpCourtIfApplicable(game(), this)) {
                 return;
@@ -2370,6 +2447,7 @@ public class ActionView extends View {
 
     private void returnToSelectBlockers() {
         set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.INTERCEPT, (String) null);
         Optional<UUID> currentBlocker = currentBlockingPlayerId();
         if (currentBlocker.isPresent()) {
             UUID blockerOwnerId = currentBlocker.get();
@@ -2442,7 +2520,7 @@ public class ActionView extends View {
         UUID previousImpulse = impulsePlayerId().orElse(null);
         set(Attributes.IMPULSE_PLAYER, playerId);
         try {
-            return player.hand().stream()
+            boolean hasReaction = player.hand().stream()
                     .map(CardView::card)
                     .flatMap(card -> card.gameActionIds().stream()
                             .map(id -> game().gameActionDefinitions().findById(id).orElse(null))
@@ -2457,6 +2535,15 @@ public class ActionView extends View {
                                     .anyMatch(v -> def.isAssignable(game(), v) && def.isUsable(game(), v))))
                     .findFirst()
                     .isPresent();
+            if (hasReaction) {
+                return true;
+            }
+            return player.gameActionEntries().stream()
+                    .filter(e -> e.definition().isPostActionUse())
+                    .anyMatch(e -> e.definition().isUsable(
+                            game(),
+                            e.providerId() != null ? game().getView(e.providerId()) : null,
+                            player));
         } finally {
             set(Attributes.IMPULSE_PLAYER, previousImpulse);
         }

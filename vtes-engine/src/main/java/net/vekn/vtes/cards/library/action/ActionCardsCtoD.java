@@ -687,7 +687,7 @@ public final class ActionCardsCtoD {
                                         .capacity(2)
                                         .poolCost(2)
                                         .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
+                                                        .action(ActionDefinition.builder().putsVampireInPlay())
                                                         .assignable(allOf(
                                                                         isVampire(),
                                                                         hasAnyClan("Tremere", "Tremere antitribu"),
@@ -700,7 +700,7 @@ public final class ActionCardsCtoD {
                                         .capacity(1)
                                         .bloodCost(1)
                                         .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
+                                                        .action(ActionDefinition.builder().putsVampireInPlay())
                                                         .assignable(allOf(
                                                                 vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT),
                                                                 isNonSterile()))

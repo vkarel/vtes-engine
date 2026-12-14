@@ -279,6 +279,24 @@ final class AttributeEffectPipeline {
         Card card = owner.optionalCard().orElse(null);
         if (card != null) {
             String cardValue = card.get(attribute);
+            Card mergedCard = owner.optionalMergedCard().orElse(null);
+            if (mergedCard != null
+                    && (Attributes.BLEED_AMOUNT.equals(attribute)
+                            || Attributes.STRENGTH.equals(attribute)
+                            || Attributes.INTERCEPT.equals(attribute)
+                            || Attributes.STEALTH.equals(attribute))) {
+                String mergedValue = mergedCard.get(attribute);
+                if (mergedValue != null) {
+                    int baseline = (Attributes.BLEED_AMOUNT.equals(attribute) || Attributes.STRENGTH.equals(attribute)) ? 1 : 0;
+                    int topInt = cardValue != null
+                            ? net.vekn.vtes.utils.Conversions.optionalInteger(cardValue).orElse(baseline)
+                            : baseline;
+                    int mergedInt = net.vekn.vtes.utils.Conversions.optionalInteger(mergedValue).orElse(baseline);
+                    int combined = baseline + (topInt - baseline) + (mergedInt - baseline);
+                    String cardName = card.name() != null ? card.name() : owner.optionalString(Attributes.CARD_ID).orElse("");
+                    return Value.of(Integer.toString(combined), "Base from merged card " + cardName);
+                }
+            }
             if (cardValue != null) {
                 String cardName = card.name() != null ? card.name() : owner.optionalString(Attributes.CARD_ID).orElse("");
                 return Value.of(cardValue, "Base from card " + cardName);

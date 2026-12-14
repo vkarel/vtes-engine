@@ -139,7 +139,7 @@ class VampireWave11HTest {
         t.playCardAction(t.alice(), polCard, 0, alAshrad);
         t.resolveCurrentActionUnblocked();
         ReferendumView ref = t.currentReferendum();
-        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, alAshrad))
+        assertThat(ref.availableVotesForMinion(alAshrad))
                 .isEqualTo(Title.INNER_CIRCLE.votes());
     }
 }

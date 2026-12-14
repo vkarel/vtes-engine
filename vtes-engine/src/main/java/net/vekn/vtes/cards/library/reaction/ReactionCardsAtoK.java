@@ -1845,6 +1845,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                 .filter(v -> !v.isContested())
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> hasClan("Blood Brothers").test(game, v))
+                .filter(v -> net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(reacting, v))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                 .forEach(result::add);
         return result;

@@ -623,12 +623,11 @@ static CombatEffectDefinition.Builder dodgeEffect(String id, Set<CombatRange> ra
     }
 
 static Optional<View> findSameCircleCombatant(Game game, View subject) {
-        int group = circleOf(subject);
         return game.view().currentCombat().flatMap(c -> List.of(c.actingMinion(), c.defendingMinion()).stream()
                 .filter(m -> !m.id().equals(subject.id())
                         && Objects.equals(m.controllerId(), subject.controllerId())
                         && hasClan(BLOOD_BROTHER_CLAN).test(game, m)
-                        && circleOf(m) == group)
+                        && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(subject, m))
                 .findFirst());
     }
 
@@ -1390,19 +1389,21 @@ static CombatEffectDefinition.Builder stealBloodEffect(
                     if (opp == null) {
                         return;
                     }
+                    int effectiveAmount = amount + net.vekn.vtes.effects.CombatModifier.stealBloodStrikeBonus(
+                            game, striker, source, id);
                     if (isAlly().test(game, opp)) {
                         if (!includeAllyLife) {
                             return;
                         }
                         int available = opp.optionalInteger(Attributes.LIFE, 0);
-                        int stolen = Math.min(amount, available);
+                        int stolen = Math.min(effectiveAmount, available);
                         if (stolen > 0) {
                             opp.set(Attributes.LIFE, available - stolen);
                             StandardGameActions.gainBloodCapped(striker, stolen);
                         }
                     } else {
                         int available = opp.optionalInteger(Attributes.BLOOD, 0);
-                        int stolen = Math.min(amount, available);
+                        int stolen = Math.min(effectiveAmount, available);
                         if (stolen > 0) {
                             StandardGameActions.payBlood(opp, stolen);
                             StandardGameActions.gainBloodCapped(striker, stolen);

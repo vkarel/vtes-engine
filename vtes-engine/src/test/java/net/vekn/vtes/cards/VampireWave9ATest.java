@@ -151,7 +151,7 @@ class VampireWave9ATest {
         assertThat(andre.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(3);
 
         // Bulscu: cannot steal without Edge; with Edge steals <=3-cost equip, not 4-cost Flamethrower
-        assertThat(t.game().cards().byId("200226").providedGameActions(t.game()).findFirst().orElseThrow()
+        assertThat(t.game().cards().byId("200226").gameActions(t.game()).findFirst().orElseThrow()
                 .isUsable(t.game(), bulscu, bulscu)).isFalse();
         t.game().view().set(Attributes.EDGE_HOLDER, t.alice().id());
         t.playAction(t.alice(), "200226:steal_loc_or_equip", bulscu, bulscu,
@@ -257,10 +257,10 @@ class VampireWave9ATest {
                 t.game(), allyCard, null, GameActionType.ACTION, darlene, t.alice(), null, 0, 3, 0, 0)).bloodCost())
                 .isEqualTo(1);
 
-        // Carmen (Sabbat): non-Camarilla vampire you control gets +1 stealth on equip actions
+        // Carmen (Sabbat): non-Camarilla vampire you control gets +1 stealth on equip actions (.44 Magnum base 1 + 1 = 2)
         t.enterMinionPhase(t.alice());
         t.playAction(t.alice(), equipInHand.card().gameActionIds().getFirst(), carmen, equipInHand);
-        assertThat(t.game().view().currentAction().orElseThrow().stealth()).isEqualTo(1);
+        assertThat(t.game().view().currentAction().orElseThrow().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
         // Dark Selina: +1 stealth during political actions (base 1 + 1 = 2)

@@ -227,7 +227,7 @@ class StandardCardsCryptTraitsTest {
                 .build();
         assertThat(belaHunt.stealth()).isZero();
 
-        // Intercept: Anatole (+1) blocking -> 1; Muse (-1) blocking -> 0 (floored), +1 -> 0, +2 -> 1
+        // Intercept: Anatole (+1) blocking -> 1; Muse (-1) blocking -> -1 (unfloored), +1 -> 0, +2 -> 1
         ActionView blockTestAction = ActionView.builder(game)
                 .actionDefinitionId(StandardGameActions.BLEED)
                 .actingMinionId(adrianne.id())
@@ -241,7 +241,7 @@ class StandardCardsCryptTraitsTest {
         assertThat(blockTestAction.intercept()).isEqualTo(1);
 
         blockTestAction.set(Attributes.BLOCKING_MINION, muse.id());
-        assertThat(blockTestAction.intercept()).isZero();
+        assertThat(blockTestAction.intercept()).isEqualTo(-1);
         blockTestAction.set(Attributes.INTERCEPT, 1);
         assertThat(blockTestAction.intercept()).isZero();
         blockTestAction.set(Attributes.INTERCEPT, 2);

@@ -158,12 +158,18 @@ class VampireWave10GTest {
         perfidio.set(Attributes.LOCKED, true);
         t.playFirstUsableAction(t.bob(), bobMinistry, bobArson,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceBarrens));
+        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         int perfBefore = perfidio.blood();
         assertThat(isProvidedUsable(t, perfidio, "200500:unlock_block_location", t.alice())).isTrue();
         t.playAction(t.alice(), "200500:unlock_block_location", t.alice(), perfidio);
         assertThat(perfidio.blood()).isEqualTo(perfBefore - 1);
         assertThat(perfidio.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(t.currentAction().blockingMinionId()).contains(perfidio.id());
         t.resolveCurrentActionUnblocked();
+        if (t.game().view().currentCombat().isPresent()) {
+            t.currentCombat().enterEndOfCombat();
+            t.finishCombat();
+        }
 
         // Directed action targeting Étienne costs +1 blood (test using Bob's Karsh-like action or Ignazio/Yitzak)
         CardView bobYitzak = t.spawnVampire(t.bob(), "201487", 5);

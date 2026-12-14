@@ -278,6 +278,77 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .requireNonNull(region, "Region is null")
                 .enter();
         Region currentRegion = optionalEnum(Attributes.REGION, Region.class, null);
+        if ((region == Region.ASH_HEAP || region == Region.LIBRARY)
+                && currentRegion != region
+                && optionalId(Attributes.OWNER).isPresent()) {
+            UUID ownerId = optionalId(Attributes.OWNER).get();
+            if (!ownerId.equals(optionalId(Attributes.CONTROLLER).orElse(null))) {
+                set(Attributes.CONTROLLER, ownerId);
+            }
+        }
+        if (currentRegion == Region.HAND && region != Region.HAND
+                && optionalBoolean("agaitasFaceUp", false)) {
+            set("agaitasFaceUp", (String) null);
+        }
+        // Anarch Convert (200076): arm "as enters play" removal window upon entering READY region
+        if (region == Region.READY && currentRegion != Region.READY
+                && "200076".equals(optionalString(Attributes.CARD_ID).orElse(null))) {
+            set(net.vekn.vtes.cards.crypt.CryptCardsAmToAz.ANARCH_CONVERT_ENTER_PLAY_PENDING, true);
+        }
+        // Dr. Solomon Grey (200383): [LSJ 20080526] burn 1 pool before entering contest
+        if (region == Region.READY && currentRegion != Region.READY
+                && "200383".equals(optionalString(Attributes.CARD_ID).orElse(null))
+                && !optionalBoolean(Attributes.SOLOMON_ENTER_PLAY_PAID, false)
+                && game() != null) {
+            set(Attributes.SOLOMON_ENTER_PLAY_PAID, true);
+            UUID ctrlId = optionalId(Attributes.CONTROLLER).orElse(null);
+            if (ctrlId != null) {
+                PlayerView ctrl = game().view().player(ctrlId);
+                if (ctrl != null && !ctrl.isOusted()) {
+                    net.vekn.vtes.effects.standard.StandardGameActions.payPool(game(), ctrl, 1);
+                    if (ctrl.pool() <= 0) {
+                        game().queue().pushFirst(net.vekn.vtes.events.Events.checkGameState());
+                    }
+                }
+            }
+        }
+        // Erlik (200434): [LSJ 20080526] arm enter-play pre-contest blood distribution
+        if (region == Region.READY && currentRegion != Region.READY
+                && "200434".equals(optionalString(Attributes.CARD_ID).orElse(null))
+                && !optionalBoolean(Attributes.ERLIK_ENTER_PLAY_PENDING, false)
+                && optionalInteger("erlikDistributedTotal", 0) == 0) {
+            set(Attributes.ERLIK_ENTER_PLAY_PENDING, true);
+        }
+        // Grotesque (200541): [LSJ 20091216] arm mandatory location bind or auto-remove if 0 eligible locations
+        if (region == Region.READY && currentRegion != Region.READY
+                && currentRegion != Region.TORPOR
+                && "200541".equals(optionalString(Attributes.CARD_ID).orElse(null))
+                && optionalId(Attributes.GROTESQUE_LOCATION).isEmpty()
+                && game() != null) {
+            boolean hasEligibleLocation = net.vekn.vtes.cards.crypt.CryptCardsG
+                    .hasEligibleGrotesqueLocation(game(), this);
+            if (hasEligibleLocation) {
+                set(Attributes.GROTESQUE_BIND_PENDING, true);
+            } else {
+                set(Attributes.GROTESQUE_BIND_PENDING, (String) null);
+                set(Attributes.REGION, Region.REMOVED);
+                context.leave();
+                return;
+            }
+        }
+        if (region != Region.READY && region != Region.TORPOR
+                && optionalBoolean(Attributes.GROTESQUE_BIND_PENDING, false)) {
+            set(Attributes.GROTESQUE_BIND_PENDING, (String) null);
+        }
+        if (region == Region.UNCONTROLLED && currentRegion != Region.UNCONTROLLED
+                && optionalBoolean(Attributes.SOLOMON_ENTER_PLAY_PAID, false)) {
+            set(Attributes.SOLOMON_ENTER_PLAY_PAID, (String) null);
+        }
+        if (region == Region.UNCONTROLLED && currentRegion != Region.UNCONTROLLED
+                && "200434".equals(optionalString(Attributes.CARD_ID).orElse(null))) {
+            set(Attributes.ERLIK_ENTER_PLAY_PENDING, (String) null);
+            set("erlikDistributedTotal", (String) null);
+        }
         if (region == Region.ASH_HEAP && currentRegion != Region.ASH_HEAP && game() != null) {
             UUID ownerId = optionalId(Attributes.OWNER)
                     .or(() -> optionalId(Attributes.CONTROLLER))
@@ -442,6 +513,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             context.leave();
             return;
         }
+        if (interceptBurnReplacement(targetRegion)) {
+            context.leave();
+            return;
+        }
         for (View attached : List.copyOf(attachedViews())) {
             Region attachedTarget = resolveAttachedBurnRegion(attached, targetRegion);
             attached.burn(attachedTarget);
@@ -454,6 +529,63 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             context.fine("Queued burn event");
         }
         context.leave();
+    }
+
+    /**
+     * Checks and applies a burn-replacement effect on this entity (e.g., {@code Byzar}
+     * ({@code 200229}), whose burn is replaced by adding 1 burn counter and moving to torpor,
+     * or removing from the game at 3 burn counters).
+     * <p>
+     * Applies only when {@code targetRegion == Region.ASH_HEAP}, this entity is in play
+     * ({@link Region#READY} or {@link Region#TORPOR}), uncontested, and controlled by a
+     * non-ousted Methuselah ({@code [LSJ 20100423]}). Because the replacement intercepts before
+     * attached cards are burned or {@link BurnPermanentEvent} is queued, attached equipment and
+     * retainers remain on the vampire and post-burn triggers do not fire ({@code [LSJ 20091217]}).
+     *
+     * @param targetRegion requested destination region
+     * @return {@code true} if the burn was replaced and callers must abort normal burning
+     */
+    public boolean interceptBurnReplacement(Region targetRegion) {
+        if (targetRegion != Region.ASH_HEAP || isContested()) {
+            return false;
+        }
+        Region currentRegion = optionalEnum(Attributes.REGION, Region.class, null);
+        if (currentRegion != Region.READY && currentRegion != Region.TORPOR) {
+            return false;
+        }
+        boolean hasBurnReplacement = optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.BURN_REPLACES_WITH_TORPOR_AND_COUNTERS)))
+                .orElse(false);
+        if (!hasBurnReplacement) {
+            return false;
+        }
+        boolean controllerOusted = optionalId(Attributes.CONTROLLER)
+                .map(cid -> game().view().player(cid))
+                .map(PlayerView::isOusted)
+                .orElse(true);
+        if (controllerOusted) {
+            return false;
+        }
+        int nextCounters = optionalInteger(Attributes.BYZAR_BURN_COUNTERS, 0) + 1;
+        set(Attributes.BYZAR_BURN_COUNTERS, nextCounters);
+        if (nextCounters >= 3) {
+            burn(Region.REMOVED);
+            return true;
+        }
+        if (currentRegion == Region.READY) {
+            CombatView activeCombat = game().view().currentCombat()
+                    .filter(c -> c.isCombatant(id())
+                            && c.step() != net.vekn.vtes.enums.CombatStep.END_OF_COMBAT)
+                    .orElse(null);
+            if (activeCombat != null) {
+                activeCombat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
+                        id(), Region.TORPOR, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+            } else {
+                game().queue().push(Events.changeMinionRegion(
+                        id(), Region.TORPOR, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+            }
+        }
+        return true;
     }
 
     private Region resolveAttachedBurnRegion(View attached, Region hostTargetRegion) {
@@ -788,7 +920,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @return the evaluated integer {@link Value}
      */
     public Value<Integer> integerValue(String attribute, int defaultValue) {
-        return attributeEffectPipeline.evaluateInteger(attribute, defaultValue);
+        Value<Integer> evaluated = attributeEffectPipeline.evaluateInteger(attribute, defaultValue);
+        if (Attributes.STRENGTH.equals(attribute)
+                && optionalBoolean(Attributes.DEMDEMEH_CONVERTED_ALLY, false)
+                && optionalInteger(Attributes.LIFE, 0) >= 3) {
+            return evaluated.alter(evaluated.value() + 1, "Demdemeh animal ally (+1 strength at 3+ life)");
+        }
+        return evaluated;
     }
 
     /**

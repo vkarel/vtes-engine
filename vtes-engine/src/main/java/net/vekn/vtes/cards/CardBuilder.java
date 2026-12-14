@@ -1885,6 +1885,28 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this minion as unable to play reaction cards while uncontested (e.g., {@code Basir}).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotPlayReactionCards() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_PLAY_REACTION_CARDS, "true");
+        return this;
+    }
+
+    /**
+     * Marks this vampire so that when it would be burned while controlled and uncontested, it
+     * instead receives 1 burn counter and moves to torpor, being removed from the game at 3
+     * burn counters (e.g., {@code Byzar}).
+     *
+     * @return this builder
+     */
+    public CardBuilder burnReplacesWithTorporAndCounters() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.BURN_REPLACES_WITH_TORPOR_AND_COUNTERS, "true");
+        return this;
+    }
+
+    /**
      * Adds a {@link CombatModifier} contributed while this card is in play.
      *
      * @param modifier the combat modifier to add

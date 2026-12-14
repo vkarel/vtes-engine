@@ -229,12 +229,12 @@ class TwoPlayerVampiresBatch4Test {
 
         chooseAction(t, t.aliceExt(), t.alice(), "201703:vote", t.alice().id(), modius.id());
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_CARD, master.id().toString());
-        assertThat(ref1.availableVotesForPlayer(t.alice())).isEqualTo(1);
+        assertThat(ref1.availableVotesForMinion(modius)).isEqualTo(3);
         t.game().input().receive(t.aliceExt(), CastVotes.builder()
                 .gameId(t.game().id()).playerId(t.alice().id())
-                .sourceId(t.alice().id()).side(VoteSide.FOR).amount(1).build());
+                .sourceId(modius.id()).side(VoteSide.FOR).amount(3).build());
         t.game().handleAllEvents();
-        assertThat(ref1.effectiveVotesFor()).isEqualTo(4);
+        assertThat(ref1.effectiveVotesFor()).isEqualTo(6);
         assertThat(fiorenza.id()).isNotNull();
 
         Table t2 = createTable();
@@ -371,7 +371,11 @@ class TwoPlayerVampiresBatch4Test {
         assertThat(aniel.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
         assertThat(StandardGameActions.totalCorruptionCounters(victim)).isEqualTo(0);
 
+        // Rule 6.2.1: cannot repeat same card-text action in the same turn; advance to next turn
         aniel.set(Attributes.LOCKED, false);
+        assertThat(t.game().gameActionDefinitions().byId("201666:burn_corruption_or_discipline_card")
+                .isUsable(t.game(), aniel, aniel)).isFalse();
+        aniel.set(Attributes.USED_THIS_TURN, (String) null);
         chooseAction(t, t.aliceExt(), t.alice(), "201666:burn_corruption_or_discipline_card", aniel.id(), aniel.id());
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_MINION, victim.id().toString());
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET, eqWithDisc.id().toString());

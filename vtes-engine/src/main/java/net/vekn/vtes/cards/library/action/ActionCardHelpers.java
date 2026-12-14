@@ -806,14 +806,13 @@ static EntityChoiceArgument otherPlayerArg() {
     }
 
 static List<View> otherReadyCircleBloodBrothers(Game game, View subject) {
-        int circle = circleOf(subject);
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()
                         && !v.id().equals(subject.id())
                         && Objects.equals(v.controllerId(), subject.controllerId())
                         && isReady().test(game, v)
                         && hasClan(BLOOD_BROTHER_CLAN).test(game, v)
-                        && circleOf(v) == circle)
+                        && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .toList();
     }
 

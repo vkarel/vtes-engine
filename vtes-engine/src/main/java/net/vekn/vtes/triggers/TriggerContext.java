@@ -440,10 +440,27 @@ public record TriggerContext(
      * @return immutable referendum-pre-resolve {@link TriggerContext}
      */
     public static TriggerContext referendumPreResolve(UUID referendumId, ReferendumOutcome outcome) {
+        return referendumPreResolve(referendumId, outcome, true);
+    }
+
+    /**
+     * Creates a {@link TriggerType#REFERENDUM_PRE_RESOLVE} context immediately after votes are
+     * tallied and before a referendum's pass/fail effects execute.
+     *
+     * @param referendumId entity UUID of the resolving referendum, must not be null
+     * @param outcome      determined outcome, must not be null
+     * @param wasTallied   {@code true} when votes were tallied (not forced-failed or auto-passed)
+     * @return immutable referendum-pre-resolve {@link TriggerContext}
+     */
+    public static TriggerContext referendumPreResolve(
+            UUID referendumId, ReferendumOutcome outcome, boolean wasTallied) {
         Objects.requireNonNull(referendumId, "Referendum ID is null");
         Objects.requireNonNull(outcome, "ReferendumOutcome is null");
         Map<String, String> meta = new LinkedHashMap<>();
         meta.put(META_REFERENDUM_OUTCOME, outcome.name());
+        if (wasTallied) {
+            meta.put(META_WAS_TALLIED, Boolean.TRUE.toString());
+        }
         return new TriggerContext(TriggerType.REFERENDUM_PRE_RESOLVE, null, referendumId, meta);
     }
 

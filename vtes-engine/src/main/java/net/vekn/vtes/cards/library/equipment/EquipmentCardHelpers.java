@@ -91,6 +91,7 @@ static CardBuilder baseEquipBuilder(
         }
         return builder.gameAction(GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
+                        .actionKind(net.vekn.vtes.enums.ActionKind.EQUIP)
                         .baseStealth(1)
                         .directed(false)
                         .resolveAction((game, action) -> {
@@ -122,6 +123,7 @@ static CardBuilder baseEquipBuilder(
         }
         GameActionDefinitionBuilder actionBuilder = GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
+                        .actionKind(net.vekn.vtes.enums.ActionKind.EQUIP)
                         .baseStealth(1)
                         .directed(false)
                         .resolveAction((game, action) -> {

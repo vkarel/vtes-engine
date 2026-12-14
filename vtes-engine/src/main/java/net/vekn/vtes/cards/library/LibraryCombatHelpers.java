@@ -367,7 +367,8 @@ public final class LibraryCombatHelpers {
     public static void resolvePackAlphaInferior(Game game, net.vekn.vtes.views.GameActionView actionView) {
         View subject = actionView.subject().orElse(null);
         UUID targetCardId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
-        if (subject == null || targetCardId == null) {
+        if (subject == null || targetCardId == null
+                || subject.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
             return;
         }
         markPackAlphaUsedThisRound(game, subject);
@@ -397,6 +398,12 @@ public final class LibraryCombatHelpers {
         subject.attachView(retainer);
         game.checkContest(retainer);
         retainer.syncProvidedGameActions();
+        if ("200157".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                && !subject.isContested()
+                && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !subject.isUsedThisTurn("200157:recruit_employ_unlock")) {
+            subject.set(net.vekn.vtes.cards.crypt.CryptCardsB.BABA_YAGA_UNLOCK_READY, true);
+        }
         subject.reconcile();
         controller.reconcile();
     }

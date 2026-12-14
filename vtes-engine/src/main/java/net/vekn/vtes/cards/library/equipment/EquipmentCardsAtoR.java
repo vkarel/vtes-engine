@@ -132,6 +132,7 @@ public final class EquipmentCardsAtoR {
                                         .build()))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .action(ActionDefinition.builder()
+                                        .actionKind(net.vekn.vtes.enums.ActionKind.EQUIP)
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
@@ -688,6 +689,7 @@ public final class EquipmentCardsAtoR {
                                 .weaponType(WeaponDefinition.WeaponType.MELEE))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .action(ActionDefinition.builder()
+                                        .actionKind(net.vekn.vtes.enums.ActionKind.EQUIP)
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
@@ -1033,6 +1035,7 @@ public final class EquipmentCardsAtoR {
                                 .weaponType(WeaponDefinition.WeaponType.MELEE))
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .action(ActionDefinition.builder()
+                                        .actionKind(net.vekn.vtes.enums.ActionKind.EQUIP)
                                         .baseStealth(1)
                                         .directed(false)
                                         .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(

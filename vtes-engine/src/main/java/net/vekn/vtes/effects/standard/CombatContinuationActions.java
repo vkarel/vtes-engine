@@ -102,6 +102,25 @@ public final class CombatContinuationActions {
     }
 
     /**
+     * Tests whether {@code playerId} controls a ready, uncontested vampire matching {@code cardId}.
+     *
+     * @param game     the current game instance
+     * @param playerId controller player UUID
+     * @param cardId   crypt card ID
+     * @return {@code true} when such a vampire is in {@link Region#READY} and uncontested
+     */
+    public static boolean hasReadyVampire(Game game, UUID playerId, String cardId) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(playerId, "playerId is null");
+        Objects.requireNonNull(cardId, "cardId is null");
+        return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isContested()
+                && playerId.equals(v.controllerId())
+                && CardRequirements.isVampire().test(game, v)
+                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    /**
      * Fires {@code Gnaeus Aemilius Augustinus}'s unlock-phase prompt when {@code active}
      * controls a ready uncontested Gnaeus and has a non-ousted prey with a ready minion.
      *
@@ -168,21 +187,8 @@ public final class CombatContinuationActions {
                         .map(game::getView)
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                         .ifPresent(minion -> {
-                            if (CardRequirements.isVampire().test(game, minion)) {
-                                int blood = minion.optionalInteger(Attributes.BLOOD, 0);
-                                if (blood > 0) {
-                                    minion.set(Attributes.BLOOD, blood - 1);
-                                } else {
-                                    minion.moveTo(Region.TORPOR);
-                                }
-                            } else {
-                                int life = minion.optionalInteger(Attributes.LIFE, 0) - 1;
-                                if (life <= 0) {
-                                    minion.burn(Region.ASH_HEAP);
-                                } else {
-                                    minion.set(Attributes.LIFE, life);
-                                }
-                            }
+                            View gnaeus = actionView.provider().orElse(null);
+                            MinionActionResolvers.inflictNonCombatDamage(game, gnaeus, minion, 1, false);
                             game.reconcile();
                         }))
                 .build();

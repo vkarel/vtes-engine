@@ -230,9 +230,13 @@ class VampireWave8DTest {
         CardView krc = t.spawnHandCard(t.alice(), CARD_KRC);
         t.game().reconcile();
 
-        // Boleslaw: burn 1 blood during action, reveals copy of Boleslaw -> +1 stealth; action enters POST_ACTION for Aline!
+        // Boleslaw: burn 1 blood during block attempt when stealth is needed, reveals copy of Boleslaw -> +1 stealth ([ANK 20231031]); action enters POST_ACTION for Aline!
         t.enterMinionPhase(t.alice());
         ActionView b1 = t.declareBleed(t.alice(), boleslaw);
+        t.advanceActionTo(ActionState.SELECT_BLOCKERS);
+        t.passActionImpulseTo(t.bob());
+        t.declareBlock(t.bob(), bobPrince);
+        t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), "201528:reveal_crypt", boleslaw, null);
         assertThat(boleslaw.blood()).isEqualTo(5);
         assertThat(b1.stealth()).isEqualTo(1);

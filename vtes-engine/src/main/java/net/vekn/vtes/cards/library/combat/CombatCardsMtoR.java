@@ -2124,9 +2124,7 @@ private static CombatEffectDefinition.Builder psychicAssaultEffect(String id, in
                             if (opposing.kind() == StrikeKind.DODGE) {
                                 return;
                             }
-                            boolean blackHand = striker.optionalCard()
-                                    .map(c -> Boolean.parseBoolean(c.get(Card.BLACK_HAND)))
-                                    .orElse(false);
+                            boolean blackHand = net.vekn.vtes.cards.CardRequirements.isBlackHand().test(game, striker);
                             combat.addPendingDamagePacket(DamagePacket.builder()
                                     .packetId(combat.nextDamageSequence())
                                     .targetMinionId(combat.opposingMinionId(striker.id()))

@@ -1514,7 +1514,7 @@ private static void attachVoteBonusEffect(
                         View actor = action.actingMinion();
                         return game != null && actor != null
                                 && vampireOfClan(MasterCardHelpers.CLAN_BRUJAH).test(game, actor)
-                                && hasAnyTitle(Title.PRINCE, Title.JUSTICAR).test(game, actor);
+                                && net.vekn.vtes.cards.CardRequirements.hasActualTitle(Title.PRINCE, Title.JUSTICAR).test(game, actor);
                     }
 
                     @Override

@@ -40,13 +40,16 @@ class VampireWave8ATest {
     @Test
     void group7AnarchConvertMakesNonTitledAnarchAndGainsPoolOrCrypt() {
         CardTestHarness t = CardTestHarness.twoPlayer();
-        CardView convert1 = t.spawnVampire(t.alice(), "200076", 1);
-        CardView convert2 = t.spawnVampire(t.alice(), "200076", 1);
+        CardView convert1 = t.spawnUncontrolled(t.alice(), "200076", 1);
+        CardView convert2 = t.spawnUncontrolled(t.alice(), "200076", 1);
         CardView target1 = t.spawnVampire(t.alice(), VAMP_UNTITLED_CAP4, 4);
         CardView target2 = t.spawnVampire(t.alice(), VAMP_YOUNG_CAP3, 3);
         CardView cryptCard = t.spawnCryptCard(t.alice(), VAMP_UNTITLED_CAP4);
         t.game().reconcile();
 
+        // Anarch Convert enters play -> "as enters play" removal ability opens before contesting
+        convert1.moveTo(Region.READY);
+        t.game().reconcile();
         int poolBefore = t.alice().pool();
         t.playAction(t.alice(), "200076:convert", t.alice(), convert1,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, target1),
@@ -55,6 +58,8 @@ class VampireWave8ATest {
         assertThat(t.alice().pool()).isEqualTo(poolBefore + 1);
         assertThat(convert1.region()).isEqualTo(Region.REMOVED);
 
+        convert2.moveTo(Region.READY);
+        t.game().reconcile();
         t.playAction(t.alice(), "200076:convert", t.alice(), convert2,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, target2),
                 CardTestHarness.Arg.of(Attributes.OPTION, "CRYPT"));

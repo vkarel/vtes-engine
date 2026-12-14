@@ -140,8 +140,9 @@ class VampireWave13ATest {
         String serActionId = t.game().cards().byId(CARD_SER_ACTION)
                 .gameActions(t.game()).findFirst().orElseThrow().id();
         t.playAction(alice, serActionId, amenophobis, concordance);
-        t.resolveCurrentActionUnblocked();
-        assertThat(amenophobis.optionalInteger(CryptCardsAmToAz.AMENOPHOBIS_SER_DRAW_COUNT, 0)).isEqualTo(1);
+        t.advanceActionTo(ActionState.POST_ACTION);
+        assertThat(t.game().gameActionDefinitions().byId("200073:ser_draw")
+                .isUsable(t.game(), amenophobis, alice)).isTrue();
         t.playAction(alice, "200073:ser_draw", alice, amenophobis);
         assertThat(aliceLibDraw.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         while (t.game().view().currentGameAction().isPresent()) {
@@ -151,6 +152,7 @@ class VampireWave13ATest {
             t.provideArg(alice, Attributes.TARGET_CARD, discard);
         }
         alice.set(Attributes.FRAGMENT_DISCARD_PENDING, (String) null);
+        t.resolveCurrentActionUnblocked();
 
         // Antoinette Dubois (200111): Toreador cannot block her
         assertThat(ActionModifier.isBlockingForbidden(t.game(), null, antoinette, bobToreador)).isTrue();
@@ -395,11 +397,11 @@ class VampireWave13ATest {
         // Anarchist Uprising / Ancilla Empowerment burns 1 pool per vampire; Armin gains +1 pool!
         assertThat(alice.pool()).isEqualTo(alicePoolBeforeArmin - aliceReadyVamps + 1);
 
-        // Bernard, the Scourge (200191): +1 stealth political action to call blood hunt on cap <= 4 vampire
-        t.playAction(alice, "200191:blood_hunt_small", bernard, bernard,
-                CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobSmall));
+        // Bernard, the Scourge (200191): +1 stealth political action to call blood hunt on cap <= 4 vampire (target chosen in terms)
+        t.playAction(alice, "200191:blood_hunt_small", bernard, bernard);
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
+        t.provideArg(alice, Attributes.TARGET_MINION, bobSmall.id());
         ReferendumView bhRef = t.game().view().currentReferendum().orElseThrow();
         assertThat(bhRef.isBloodHunt()).isTrue();
         t.passReferendumImpulse(alice);

@@ -165,7 +165,10 @@ class VampireWave11ATest {
             t.alice().reconcile();
         }
         assertThat(isProvidedUsable(t, ambroginoAdv, "200069:unlock_remove_ash", t.alice())).isTrue();
-        t.playAction(t.alice(), "200069:unlock_remove_ash", t.alice(), ambroginoAdv);
+        String sevenAshIds = String.join(",",
+                t.alice().ashHeap().stream().limit(7).map(c -> c.id().toString()).toList());
+        t.playAction(t.alice(), "200069:unlock_remove_ash", t.alice(), ambroginoAdv,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, sevenAshIds));
         assertThat(ambroginoAdv.blood()).isEqualTo(7);
         assertThat(t.alice().ashHeap()).isEmpty();
 
@@ -259,7 +262,7 @@ class VampireWave11ATest {
 
         t.enterMinionPhase(t.alice());
         anisa.set(Attributes.LOCKED, true);
-        t.game().view().set(Attributes.PHASE, Phase.INFLUENCE);
+        t.enterPhase(t.alice(), Phase.INFLUENCE);
         assertThat(isProvidedUsable(t, angelaPreston, "200091:influence_unlock", t.alice())).isTrue();
         t.playAction(t.alice(), "200091:influence_unlock", t.alice(), angelaPreston,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, anisa));
@@ -311,7 +314,7 @@ class VampireWave11ATest {
         t.playAction(t.alice(), "200117:discard_unlock", t.alice(), antonio);
         assertThat(antonio.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
-        // Angelica, The Canonicus (200092): during an action discard Master card(s) for +1 intercept each
+        // Angelica, The Canonicus (200092): during an action discard X Master cards all at once for +X intercept
         t.enterMinionPhase(t.bob());
         t.declareBleed(t.bob(), bobPrince);
         t.currentAction().set(Attributes.STEALTH, 2);
@@ -320,13 +323,11 @@ class VampireWave11ATest {
         t.declareBlock(t.alice(), angelica);
         t.passActionImpulseTo(t.alice());
         t.playAction(t.alice(), "200092:discard_master_intercept", t.alice(), angelica,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceMaster1));
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceMaster1.id() + "," + aliceMaster2.id()));
         assertThat(aliceMaster1.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(t.currentAction().intercept()).isEqualTo(1);
-        t.playAction(t.alice(), "200092:discard_master_intercept", t.alice(), angelica,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceMaster2));
         assertThat(aliceMaster2.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(t.currentAction().intercept()).isEqualTo(2);
+        assertThat(isProvidedUsable(t, angelica, "200092:discard_master_intercept", t.alice())).isFalse();
     }
 
     private static boolean isProvidedUsable(

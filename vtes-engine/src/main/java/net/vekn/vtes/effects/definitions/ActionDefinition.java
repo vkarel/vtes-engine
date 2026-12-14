@@ -821,9 +821,48 @@ public interface ActionDefinition {
                 @Override
                 public boolean isDirected(Game game, ActionView action) {
                     if (directed != null) {
-                        return directed.test(game, action);
+                        if (!directed.test(game, action)) {
+                            return false;
+                        }
+                        // Per VTES rules [LSJ 20030214-2], an action targeting only the acting
+                        // player or permanents controlled by the acting player is undirected.
+                        if (game != null && action != null && isTargetingOwnControllerOnly(game, action)) {
+                            return false;
+                        }
+                        return true;
                     }
                     return ActionDefinition.super.isDirected(game, action);
+                }
+
+                private boolean isTargetingOwnControllerOnly(Game game, ActionView action) {
+                    UUID actingPlayerId = action.actingPlayerId();
+                    boolean foundAnyTarget = false;
+                    Optional<UUID> targetPlayerId = action.targetPlayerId();
+                    if (targetPlayerId.isPresent()) {
+                        foundAnyTarget = true;
+                        if (!targetPlayerId.get().equals(actingPlayerId)) {
+                            return false;
+                        }
+                    }
+                    String[] targetAttrs = {
+                        Attributes.TARGET_MINION,
+                        Attributes.TARGET_CARD,
+                        Attributes.TARGET
+                    };
+                    for (String attr : targetAttrs) {
+                        Optional<UUID> targetId = action.optionalId(attr);
+                        if (targetId.isPresent()) {
+                            foundAnyTarget = true;
+                            Optional<UUID> targetController = game.views()
+                                    .filter(v -> targetId.get().equals(v.id()))
+                                    .findFirst()
+                                    .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
+                            if (targetController.isPresent() && !targetController.get().equals(actingPlayerId)) {
+                                return false;
+                            }
+                        }
+                    }
+                    return foundAnyTarget;
                 }
 
                 @Override

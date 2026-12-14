@@ -39,11 +39,16 @@ public class CardView extends View {
 
     @Override
     protected List<String> intrinsicGameActionIds() {
+        List<String> ids = new java.util.ArrayList<>(2);
         boolean isReady = optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
         boolean cannotAct = optionalCard().map(net.vekn.vtes.cards.Card::cannotAct).orElse(false);
-        return isReady && !cannotAct
-                ? List.of(StandardGameActions.BLEED)
-                : List.of();
+        if (isReady && !cannotAct) {
+            ids.add(StandardGameActions.BLEED);
+        }
+        if (booleanValue(net.vekn.vtes.cards.Card.INFERNAL, false).value()) {
+            ids.add(StandardGameActions.INFERNAL_UNLOCK);
+        }
+        return List.copyOf(ids);
     }
 
     @Override

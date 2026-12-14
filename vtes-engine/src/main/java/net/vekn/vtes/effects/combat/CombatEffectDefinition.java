@@ -225,6 +225,17 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if the effect forbids the opposing combatant minion from using
+     * weapons (strikes, maneuvers, presses, or combat abilities) during combat
+     * (e.g., {@code Count Germaine}).
+     *
+     * @return {@code true} when opposing minion weapon usage is forbidden
+     */
+    default boolean opponentWeaponsForbidden() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if the effect forbids its subject minion from using presses to end
      * combat (e.g. {@code Frenzy} or {@code Drawing Out the Beast}).
      *
@@ -401,6 +412,7 @@ public interface CombatEffectDefinition {
         private int mendingBloodCostPerPoint = 1;
         private boolean mendingForbidden;
         private boolean equipmentForbidden;
+        private boolean opponentWeaponsForbidden;
         private boolean pressToEndForbidden;
         private boolean maneuverToLongForbidden;
         private boolean maneuverToCloseForbidden;
@@ -672,6 +684,18 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Configures whether the opposing combatant minion is forbidden from using weapons
+         * during this combat (e.g., {@code Count Germaine}).
+         *
+         * @param opponentWeaponsForbidden {@code true} to forbid opposing minion weapon usage
+         * @return this builder
+         */
+        public Builder opponentWeaponsForbidden(boolean opponentWeaponsForbidden) {
+            this.opponentWeaponsForbidden = opponentWeaponsForbidden;
+            return this;
+        }
+
+        /**
          * Configures whether using presses to end combat is forbidden for the subject.
          *
          * @param pressToEndForbidden {@code true} to forbid pressing to end combat
@@ -846,6 +870,7 @@ public interface CombatEffectDefinition {
             int builtMendCost = mendingBloodCostPerPoint;
             boolean builtMendForbidden = mendingForbidden;
             boolean builtEquipmentForbidden = equipmentForbidden;
+            boolean builtOpponentWeaponsForbidden = opponentWeaponsForbidden;
             boolean builtPressToEndForbidden = pressToEndForbidden;
             boolean builtManeuverToLongForbidden = maneuverToLongForbidden;
             boolean builtManeuverToCloseForbidden = maneuverToCloseForbidden;
@@ -949,6 +974,11 @@ public interface CombatEffectDefinition {
                 @Override
                 public boolean equipmentForbidden() {
                     return builtEquipmentForbidden;
+                }
+
+                @Override
+                public boolean opponentWeaponsForbidden() {
+                    return builtOpponentWeaponsForbidden;
                 }
 
                 @Override

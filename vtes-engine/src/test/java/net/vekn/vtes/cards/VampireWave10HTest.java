@@ -49,7 +49,7 @@ class VampireWave10HTest {
     private static final String CARD_TASHA_MORGAN = "101943";       // Tasha Morgan (Retainer)
     private static final String CARD_TELEPATHIC_MIS = "101949";     // Telepathic Misdirection ([aus] Reaction, 1 blood)
     private static final String CARD_THEFT_OF_VITAE = "101966";     // Theft of Vitae ([tha] steal blood strike)
-    private static final String CARD_SWORD_ARCHANGEL = "102261";    // Sword of the Archangel (Melee Weapon, 2 pool)
+    private static final String CARD_SWORD_ARCHANGEL = "100139";    // Bastard Sword (Melee Weapon, 1 pool, unrestricted)
     private static final String VAMP_SABBAT = "200246";             // Carmen (Sabbat, cap 5)
     private static final String VAMP_PRINCE = "200753";             // Karen Suadela (Camarilla Prince, 2 votes)
     private static final String VAMP_HARBINGER = "200992";          // Mina Grotius (Harbinger of Skulls)
@@ -95,16 +95,22 @@ class VampireWave10HTest {
         assertThat(t.alice().pool()).isEqualTo(poolBeforeMerged + 1);
         assertThat(isProvidedUsable(t, alanAdv, "200041:merged_master_withdraw", t.alice())).isFalse();
 
-        // Alan Sovereign (ADV) (200041): during a controlled equip action, move 1 counter from controlled investment to pool
+        // Alan Sovereign (ADV) (200041): during PAY_COST for a controlled equip action, pay pool cost from controlled investment
         t.enterMinionPhase(t.alice());
         t.playFirstUsableAction(t.alice(), alan, aliceMagnum);
-        int poolBeforeEquipWithdraw = t.alice().pool();
+        int poolBeforeEquip = t.alice().pool();
+        assertThat(isProvidedUsable(t, alanAdv, "200041:equip_from_investment", t.alice())).isFalse();
+        t.passActionImpulseTo(t.bob());
+        t.passActionImpulse(t.bob()); // Bob declines block -> BLOCKS_DECLINED
+        t.passActionImpulse(t.alice()); // Alice passes BLOCKS_DECLINED
+        t.passActionImpulse(t.bob()); // Bob passes BLOCKS_DECLINED -> enters PAY_COST for Magnum (2 pool)
+        assertThat(t.game().view().currentWindow()).isEqualTo(net.vekn.vtes.enums.GameWindow.PAY_COST);
         assertThat(isProvidedUsable(t, alanAdv, "200041:equip_from_investment", t.alice())).isTrue();
         t.playAction(t.alice(), "200041:equip_from_investment", t.alice(), alanAdv,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceInvCard));
         assertThat(aliceInvCard.blood()).isEqualTo(5);
-        assertThat(t.alice().pool()).isEqualTo(poolBeforeEquipWithdraw + 1);
-        t.resolveCurrentActionUnblocked();
+        assertThat(t.alice().pool()).isEqualTo(poolBeforeEquip - 1);
+        assertThat(aliceMagnum.region()).isEqualTo(Region.IN_PLAY);
 
         // Angelo (200094): wildcard Blood Brother circle + directed action burns location
         assertThat(ActionModifier.isWildcardBloodBrotherCircle(angelo)).isTrue();
@@ -137,7 +143,7 @@ class VampireWave10HTest {
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceSword));
         assertThat(aliceSword.region()).isEqualTo(Region.READY);
         assertThat(castiel.attachedViews()).anyMatch(v -> v.id().equals(aliceSword.id()));
-        assertThat(t.alice().pool()).isEqualTo(poolBeforeSword - 2);
+        assertThat(t.alice().pool()).isEqualTo(poolBeforeSword - 1);
         assertThat(isProvidedUsable(t, castiel, "200255:combat_equip_melee", t.alice())).isFalse();
         castielCombat.enterEndOfCombat();
         t.finishCombat();
@@ -171,12 +177,14 @@ class VampireWave10HTest {
         assertThat(ref.effectiveVotesAgainst()).isZero();
         assertThat(isProvidedUsable(t, ellison, "200417:force_prince_votes", t.alice())).isFalse();
         t.passReferendumImpulse(t.alice());
+        t.passReferendumImpulse(t.bob());
         t.passReferendumImpulse(t.alice());
         t.passReferendumImpulse(t.bob());
 
-        // Negative check placed last: Angelo cannot employ a retainer
+        // Negative check placed last: Angelo cannot employ a retainer (blocked before announcement)
         angelo.set(Attributes.LOCKED, false);
-        assertThatThrownBy(() -> t.playFirstUsableAction(t.alice(), angelo, aliceTasha))
+        assertThat(t.usableActions(aliceTasha, angelo)).isEmpty();
+        assertThatThrownBy(() -> t.playCardAction(t.alice(), aliceTasha, 0, angelo))
                 .isInstanceOf(EngineInvalidArgumentException.class)
                 .hasMessageContaining("Angelo");
     }
@@ -202,6 +210,7 @@ class VampireWave10HTest {
 
         // Erlik (200434): +1 hand size (7 -> 8) and distribute up to 5 blood to uncontrolled Harbingers of Skulls
         assertThat(t.alice().effectiveHandSize()).isEqualTo(8);
+        erlik.set(Attributes.ERLIK_ENTER_PLAY_PENDING, true);
         t.enterMinionPhase(t.alice());
         assertThat(isProvidedUsable(t, erlik, "200434:enter_play_distribute", t.alice())).isTrue();
         t.playAction(t.alice(), "200434:enter_play_distribute", t.alice(), erlik,
@@ -219,6 +228,7 @@ class VampireWave10HTest {
 
         // Fleurdumal (200470): when blocked, burn 1 blood before range to force opposing controller open hand
         CombatView fleurCombat = t.startCombatAtStep(fleurdumal, bobSabbat, CombatStep.BEFORE_RANGE, t.alice());
+        fleurCombat.set(Attributes.COMBAT_FROM_BLOCK, true);
         int fleurBloodBefore = fleurdumal.blood();
         assertThat(isProvidedUsable(t, fleurdumal, "200470:open_hand_combat", t.alice())).isTrue();
         t.playAction(t.alice(), "200470:open_hand_combat", t.alice(), fleurdumal);

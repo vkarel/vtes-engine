@@ -56,7 +56,11 @@ public final class CardRequirements {
             int capacity) {
     }
 
+    private record ActiveCardPlay(UUID subjectId, Card card, net.vekn.vtes.enums.GameActionType actionType) {
+    }
+
     private static final ThreadLocal<PlayAsVampireContext> PLAY_AS_VAMPIRE_CONTEXT = new ThreadLocal<>();
+    private static final ThreadLocal<ActiveCardPlay> ACTIVE_CARD_PLAY = new ThreadLocal<>();
 
     private CardRequirements() {
     }
@@ -153,7 +157,14 @@ public final class CardRequirements {
      * @return {@code true} if blood costs are paid from {@link Attributes#LIFE}
      */
     public static boolean paysBloodWithLife(View view) {
-        return hasPlayAsVampireDisciplines(view);
+        if (view == null) {
+            return false;
+        }
+        if (hasPlayAsVampireDisciplines(view)) {
+            return true;
+        }
+        String type = view.get(Card.TYPE);
+        return "Ally".equalsIgnoreCase(type) || "Imbued".equalsIgnoreCase(type);
     }
 
     /**
@@ -199,14 +210,34 @@ public final class CardRequirements {
             net.vekn.vtes.enums.GameActionType actionType,
             BooleanSupplier evaluator) {
         Objects.requireNonNull(evaluator, "evaluator is null");
-        if (game == null || subject == null || cardId == null || cardId.isBlank()
-                || !hasPlayAsVampireDisciplines(subject)) {
+        if (game == null || subject == null || cardId == null || cardId.isBlank()) {
             return evaluator.getAsBoolean();
         }
         Card card;
         try {
             card = game.cards().byId(cardId);
         } catch (NoSuchElementException e) {
+            return evaluator.getAsBoolean();
+        }
+        ActiveCardPlay prevCardPlay = ACTIVE_CARD_PLAY.get();
+        ACTIVE_CARD_PLAY.set(new ActiveCardPlay(subject.id(), card, actionType));
+        try {
+            return evaluateWithPlayAsVampireInternal(subject, card, actionType, evaluator);
+        } finally {
+            if (prevCardPlay == null) {
+                ACTIVE_CARD_PLAY.remove();
+            } else {
+                ACTIVE_CARD_PLAY.set(prevCardPlay);
+            }
+        }
+    }
+
+    private static boolean evaluateWithPlayAsVampireInternal(
+            View subject,
+            Card card,
+            net.vekn.vtes.enums.GameActionType actionType,
+            BooleanSupplier evaluator) {
+        if (!hasPlayAsVampireDisciplines(subject)) {
             return evaluator.getAsBoolean();
         }
         if ("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_NON_ACTION_ONLY))) {
@@ -651,7 +682,12 @@ public final class CardRequirements {
             net.vekn.vtes.views.CombatView combat = game.view().currentCombat().orElse(null);
             if (combat == null) {
                 net.vekn.vtes.views.ActionView currentAction = game.view().currentAction().orElse(null);
+                ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+                boolean evaluatingModifierOrUnspecified = activePlay == null
+                        || activePlay.actionType() == null
+                        || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.MODIFIER;
                 if (currentAction != null
+                        && evaluatingModifierOrUnspecified
                         && subject.id().equals(currentAction.actingMinionId())
                         && csvContainsIgnoreCase(
                                 currentAction.optionalString(Attributes.FORBIDDEN_ACTION_DISCIPLINES).orElse(null),
@@ -798,12 +834,47 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> hasClan(String clan) {
         Objects.requireNonNull(clan, "clan is null");
-        return (game, subject) -> subject != null
-                && (clan.equals(subject.value(Attributes.CLAN).value())
-                        || ("Ventrue".equals(clan)
-                                && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject)))
-                        || ("Malkavian antitribu".equals(clan)
-                                && isTheronDerangedMalkavianAnti(subject)));
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            if (clan.equals(subject.value(Attributes.CLAN).value())
+                    || ("Ventrue".equals(clan)
+                            && (isMergedKemintiriAdv(subject) || isPhilipVanVermeer(subject)))
+                    || ("Malkavian antitribu".equals(clan)
+                            && isTheronDerangedMalkavianAnti(subject))) {
+                return true;
+            }
+            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            if (activePlay != null
+                    && !subject.isContested()
+                    && activePlay.card() != null
+                    && !activePlay.card().isCrypt()) {
+                boolean isMaster = "Master".equals(activePlay.card().get(Card.TYPE));
+                if (isMaster
+                        ? activePlay.subjectId().equals(subject.controllerId())
+                        : subject.id().equals(activePlay.subjectId())) {
+                    return matchesPlayAsClan(subject, clan);
+                }
+            }
+            return false;
+        };
+    }
+
+    private static boolean matchesPlayAsClan(View subject, String clan) {
+        if (subject == null || subject.isContested()) {
+            return false;
+        }
+        String playAs = subject.get(Attributes.PLAY_AS_CLAN);
+        if (playAs == null || playAs.isBlank()) {
+            return false;
+        }
+        for (String token : playAs.split(",")) {
+            if (clan.equalsIgnoreCase(token.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -830,16 +901,7 @@ public final class CardRequirements {
                     || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, clan)) {
                 return true;
             }
-            String playAs = subject.get(Attributes.PLAY_AS_CLAN);
-            if (playAs == null || playAs.isBlank()) {
-                return false;
-            }
-            for (String token : playAs.split(",")) {
-                if (clan.equalsIgnoreCase(token.trim())) {
-                    return true;
-                }
-            }
-            return false;
+            return matchesPlayAsClan(subject, clan);
         };
     }
 
@@ -1076,6 +1138,54 @@ public final class CardRequirements {
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
             return actual != null && allowed.contains(actual);
         };
+    }
+
+    /**
+     * Requires the subject to actually hold one of the specified political titles
+     * (ignoring card-play requirement aliases such as {@link Attributes#COUNTS_AS_TITLE_FOR_REQUIREMENTS}).
+     * Use this for in-play targeting, Master card conditions, and passive bonuses rather than
+     * minion card-play requirements.
+     *
+     * @param titles allowed actual titles, must not be null
+     * @return actual-title predicate
+     */
+    public static BiPredicate<Game, View> hasActualTitle(Title... titles) {
+        Objects.requireNonNull(titles, "titles is null");
+        java.util.List<Title> allowed = Arrays.asList(titles);
+        return (game, subject) -> {
+            if (subject == null || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+                return false;
+            }
+            if (allowed.contains(Title.JUSTICAR)
+                    && (isMergedKemintiriAdv(subject) || isMergedTegyriusAdv(subject))) {
+                return true;
+            }
+            if (allowed.contains(Title.INNER_CIRCLE) && isMergedAlAshradAdv(subject)) {
+                return true;
+            }
+            if (allowed.contains(Title.CARDINAL) && isMergedSaschaAdv(subject)) {
+                return true;
+            }
+            Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
+            return actual != null && allowed.contains(actual);
+        };
+    }
+
+    /**
+     * Requires the subject to actually hold any uncontested political title (ignoring
+     * card-play requirement aliases such as {@link Attributes#MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS}
+     * and {@code vidalMeetsAnyTitle}, while including real merged titles).
+     *
+     * @return actual-titled requirement predicate
+     */
+    public static BiPredicate<Game, View> hasAnyActualTitle() {
+        return (game, subject) -> subject != null
+                && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && (isMergedKemintiriAdv(subject)
+                        || isMergedAlAshradAdv(subject)
+                        || isMergedTegyriusAdv(subject)
+                        || isMergedSaschaAdv(subject)
+                        || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
 
     /**
@@ -1517,8 +1627,16 @@ public final class CardRequirements {
                     : subject.optionalId(Attributes.CONTROLLER)
                             .map(id -> game.getView(id, PlayerView.class))
                             .orElse(null);
+            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            Card activeCard = activePlay != null && subject.id().equals(activePlay.subjectId())
+                    ? activePlay.card()
+                    : null;
+            net.vekn.vtes.enums.GameActionType activeType = activePlay != null
+                    && subject.id().equals(activePlay.subjectId())
+                    ? activePlay.actionType()
+                    : null;
             CostContext ctx = new CostContext(
-                    game, null, null, null, subject, payingPlayer, null,
+                    game, activeCard, null, activeType, subject, payingPlayer, null,
                     cost, 0, 0, 0);
             return CardCostCalculator.canPayEffectiveCost(ctx);
         };
@@ -1549,8 +1667,12 @@ public final class CardRequirements {
             if (game == null) {
                 return payingPlayer.pool() >= cost;
             }
+            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            Card activeCard = activePlay != null && subject.id().equals(activePlay.subjectId())
+                    ? activePlay.card()
+                    : null;
             CostContext ctx = new CostContext(
-                    game, null, null, null, null, payingPlayer, null,
+                    game, activeCard, null, null, null, payingPlayer, null,
                     0, cost, 0, 0);
             return CardCostCalculator.canPayEffectiveCost(ctx);
         };

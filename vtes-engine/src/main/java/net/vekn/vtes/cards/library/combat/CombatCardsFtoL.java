@@ -1402,14 +1402,13 @@ private static CombatEffectDefinition freeFightEffect(String defId, boolean supe
                 .usableSteps(CombatStep.BEFORE_RANGE)
                 .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
                     View self = game.getView(sid);
-                    int circle = CombatCardHelpers.circleOf_Wave23(self);
                     self.set(Attributes.LOCKED, true);
                     game.views()
                             .filter(v -> v.isInPlay() && !v.id().equals(sid)
                                     && Objects.equals(v.controllerId(), self.controllerId())
                                     && isReadyAndUnlocked().test(game, v)
                                     && hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN).test(game, v)
-                                    && CombatCardHelpers.circleOf_Wave23(v) == circle)
+                                    && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(self, v))
                             .toList()
                             .forEach(bb -> bb.set(Attributes.LOCKED, true));
                 }));

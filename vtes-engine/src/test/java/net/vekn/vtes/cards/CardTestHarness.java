@@ -1480,6 +1480,27 @@ public final class CardTestHarness {
             PlayerView holder = player(imp);
             if (combat.step() == CombatStep.CHOOSE_STRIKES) {
                 chooseStrike(holder, StrikeKind.HAND_STRIKE);
+            } else if (combat.step() == CombatStep.PRESS && combat.hasUnfulfilledMandatoryPressForPlayer(imp)) {
+                UUID minionId = combat.combatantForPlayer(imp);
+                combat.attachedEffects().stream()
+                        .filter(e -> java.util.Optional.of(minionId).equals(e.subjectId()))
+                        .flatMap(e -> e.definition().pressGrants().stream()
+                                .filter(net.vekn.vtes.effects.combat.PressGrant::isMandatory)
+                                .map(grant -> java.util.Map.entry(e.id(), grant)))
+                        .findFirst()
+                        .ifPresent(entry -> {
+                            net.vekn.vtes.effects.combat.PressGrant grant = entry.getValue();
+                            game.input().receive(extFor(holder), net.vekn.vtes.messages.DeclarePress.builder()
+                                    .gameId(game.id())
+                                    .playerId(holder.id())
+                                    .sourceId(entry.getKey())
+                                    .grantId(grant.grantId())
+                                    .direction(grant.direction() == net.vekn.vtes.enums.PressDirection.END
+                                            ? net.vekn.vtes.enums.PressDirection.END
+                                            : net.vekn.vtes.enums.PressDirection.CONTINUE)
+                                    .build());
+                            game.handleAllEvents();
+                        });
             } else {
                 passCombatImpulse(holder);
             }

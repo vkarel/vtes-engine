@@ -194,9 +194,9 @@ class VampireWave10ATest {
         assertThat(t.currentAction().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
-        // Antonio Veradas (200118): +1 stealth equipping weapon (.44 Magnum) + discard phase burn 1 blood to unlock
+        // Antonio Veradas (200118): +1 stealth equipping weapon (.44 Magnum base 1 + 1 = 2) + discard phase burn 1 blood to unlock
         t.playFirstUsableAction(t.alice(), antonio, magnumHand);
-        assertThat(t.currentAction().stealth()).isEqualTo(1);
+        assertThat(t.currentAction().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
         assertThat(antonio.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         t.enterDiscardPhase(t.alice());
@@ -224,6 +224,7 @@ class VampireWave10ATest {
         // Second taint action (next turn / unlocked) turns Barth infernal
         barbaro.set(Attributes.LOCKED, false);
         barbaro.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null);
+        barbaro.set(Attributes.USED_THIS_TURN, (String) null);
         t.playAction(t.alice(), "200166:taint_minion", barbaro, barbaro,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, barth));
         t.resolveCurrentActionUnblocked();
@@ -289,7 +290,18 @@ class VampireWave10ATest {
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(libEquip.region()).isEqualTo(Region.HAND);
+        assertThat(t.alice().optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false)).isTrue();
+        assertThat(t.game().view().currentGameAction())
+                .isPresent()
+                .get()
+                .satisfies(ga -> assertThat(ga.definition().id()).isEqualTo(StandardGameActions.FRAGMENT_DISCARD));
+        CardView toDiscard = t.alice().hand().stream()
+                .filter(c -> !c.id().equals(libEquip.id()))
+                .findFirst()
+                .orElseThrow();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, toDiscard);
         assertThat(t.alice().hand().size()).isEqualTo(8);
+        assertThat(t.alice().optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false)).isFalse();
 
         // Christopher Houghton (200274): once/combat burn 1 blood before range for first strike
         CombatView fsCombat = t.startStandaloneCombat(christopher, bobVamp);
@@ -360,7 +372,9 @@ class VampireWave10ATest {
         assertThat(ref.totalVotesForMinion(alfredAdv)).isEqualTo(alfredVotesBefore + 1);
         assertThat(alfredAdv.blood()).isEqualTo(6);
 
-        // Danielle ADV burns 1 blood for +1 vote (Baron 2 -> 3), once per referendum
+        // Danielle ADV burns 1 blood for +1 vote (Baron 2 -> 3), once per referendum (only on Bob's impulse)
+        assertThat(isProvidedUsable(t, danielleAdv, "200317:polling_vote", t.bob())).isFalse();
+        t.passReferendumImpulse(t.alice());
         int danVotesBefore = ref.totalVotesForMinion(danielleAdv);
         assertThat(isProvidedUsable(t, danielleAdv, "200317:polling_vote", t.bob())).isTrue();
         t.playAction(t.bob(), "200317:polling_vote", t.bob(), danielleAdv);

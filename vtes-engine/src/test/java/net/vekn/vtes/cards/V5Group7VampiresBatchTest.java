@@ -100,6 +100,7 @@ class V5Group7VampiresBatchTest {
                 .build();
         t.game().view().set(Attributes.CURRENT_REFERENDUM, ref.id());
         ref.set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
+        ref.set(Attributes.IMPULSE_PLAYER, t.alice().id());
 
         var entry = t.alice().gameActionEntries().stream()
                 .filter(e -> "201796:polling_votes".equals(e.definition().id()))
@@ -110,7 +111,7 @@ class V5Group7VampiresBatchTest {
 
         t.chooseAction(t.alice(), entry.definition().id(), t.alice(), provider);
         assertThat(handCard.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(ref.availableVotesForPlayer(t.alice())).isEqualTo(2);
+        assertThat(ref.availableVotesForMinion(eduardo)).isEqualTo(3);
         assertThat(entry.definition().isUsable(t.game(), provider, t.alice())).isFalse();
     }
 

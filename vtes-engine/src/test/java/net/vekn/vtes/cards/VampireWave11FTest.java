@@ -93,12 +93,14 @@ class VampireWave11FTest {
         t.finishCombat();
 
         t.enterMinionPhase(t.alice());
+        t.bob().set(Attributes.MASTER_ACTIONS, 1);
         int bobPoolBeforeChas = t.bob().pool();
         t.playAction(t.alice(), StandardGameActions.BLEED, chas, chas);
         t.playAction(t.bob(), "200268:cancel_action", t.bob(), chas,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobMaster));
         assertThat(bobMaster.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(t.bob().optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false)).isTrue();
+        assertThat(t.bob().masterActions()).isZero();
         assertThat(t.game().view().currentAction()).isEmpty();
         assertThat(t.bob().pool()).isEqualTo(bobPoolBeforeChas);
 

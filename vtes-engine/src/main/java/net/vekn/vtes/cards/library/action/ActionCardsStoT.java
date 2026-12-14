@@ -1035,7 +1035,7 @@ public final class ActionCardsStoT {
                                         .capacity(1)
                                         .bloodCost(1)
                                         .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
+                                                        .action(ActionDefinition.builder().putsVampireInPlay())
                                                         .assignable(allOf(
                                                                 vampireWithTitle(Title.JUSTICAR, Title.PRINCE),
                                                                 isNonSterile()))

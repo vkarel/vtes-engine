@@ -411,7 +411,11 @@ public interface ActionModifier {
         Objects.requireNonNull(actingMinion, "actingMinion is null");
         Objects.requireNonNull(actingPlayerId, "actingPlayerId is null");
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            Region sourceRegion = source.optionalEnum(Attributes.REGION, Region.class, null);
+            if (!source.isInPlay()
+                    || source.isContested()
+                    || sourceRegion == Region.TORPOR
+                    || sourceRegion == Region.INCAPACITATED) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -751,6 +755,38 @@ public interface ActionModifier {
     }
 
     /**
+     * Tests whether {@code a} and {@code b} count as members of the same Blood Brother circle
+     * when playing cards requiring Sanguinus {@code [san]}, honoring wildcard circle abilities
+     * such as {@code Angelo} ({@code 200094}).
+     *
+     * @param a first minion view, may be null
+     * @param b second minion view, may be null
+     * @return {@code true} if both share a circle or either is a wildcard circle member
+     */
+    static boolean sameBloodBrotherCircleForSanguinus(View a, View b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        if (isWildcardBloodBrotherCircle(a) || isWildcardBloodBrotherCircle(b)) {
+            return true;
+        }
+        int ca = a.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);
+        int cb = b.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);
+        return ca >= 0 && ca == cb;
+    }
+
+    private static int parseCircleInt(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /**
      * Tests whether {@code action} is an employ-retainer action.
      *
      * @param game   current game instance
@@ -796,6 +832,24 @@ public interface ActionModifier {
     }
 
     /**
+     * Tests whether {@code action} is an equip action (either explicitly typed as
+     * {@link ActionKind#EQUIP} or played from an Equipment library card).
+     *
+     * @param game   current game instance
+     * @param action action view
+     * @return {@code true} if {@code action} equips an equipment card
+     */
+    static boolean isEquipAction(Game game, ActionView action) {
+        if (action.actionKind() == ActionKind.EQUIP) {
+            return true;
+        }
+        return action.sourceCard().flatMap(View::optionalCard)
+                .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+    }
+
+    /**
      * Resolves the targeted Methuselah UUID of a directed {@code action} (player, minion
      * controller, or card controller).
      *
@@ -826,6 +880,7 @@ public interface ActionModifier {
                     return true;
                 }
             }
+            return false;
         }
         return actionCardRequiresDiscipline(game, action, disciplineKey);
     }
@@ -839,8 +894,20 @@ public interface ActionModifier {
      * @return {@code true} if the source card requires {@code disciplineKey}
      */
     static boolean actionCardRequiresDiscipline(Game game, ActionView action, String disciplineKey) {
+        List<String> chosenDiscs = action.effectDisciplines();
+        if (!chosenDiscs.isEmpty()) {
+            String targetDisc = disciplineKey.length() == 3
+                    ? net.vekn.vtes.cards.DisciplineHelper.toDiscipline(disciplineKey)
+                    : disciplineKey;
+            return chosenDiscs.stream().anyMatch(d ->
+                    disciplineKey.equalsIgnoreCase(d)
+                            || targetDisc.equalsIgnoreCase(d)
+                            || (d.length() == 3 && targetDisc.equalsIgnoreCase(
+                                    net.vekn.vtes.cards.DisciplineHelper.toDiscipline(d))));
+        }
         return action.sourceCard().flatMap(View::optionalCard)
                 .or(() -> action.optionalCardId().map(game.cards()::byId))
+                .filter(c -> !c.isCrypt())
                 .map(c -> c.get(disciplineKey) != null && !c.get(disciplineKey).isBlank())
                 .orElse(false);
     }

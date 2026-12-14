@@ -622,6 +622,13 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 checkTitleContest(enteringView);
                 return context.leave(false);
             }
+            // Anarch Convert (200076) [LSJ 20080526]: "as enters play" removal ability may be used
+            // before entering contest with another Anarch Convert already in play.
+            if ("200076".equals(cardId)
+                    && enteringView.optionalBoolean(
+                            net.vekn.vtes.cards.crypt.CryptCardsAmToAz.ANARCH_CONVERT_ENTER_PLAY_PENDING, false)) {
+                return context.leave(false);
+            }
             boolean twoPlayerVampire = view().gameMode() == GameMode.TWO_PLAYER && card.isVampire();
             for (View match : matches) {
                 if (twoPlayerVampire) {
@@ -779,7 +786,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                                 yield false;
                             }
                             String holderCity = resolveTitleCity(v);
-                            yield holderCity != null && holderCity.trim().equalsIgnoreCase(normalizedCity);
+                            yield holderCity != null && normalizeCity(holderCity).equalsIgnoreCase(normalizeCity(normalizedCity));
                         }
                         case PER_CLAN -> {
                             if (holderTitle != title) {
@@ -791,6 +798,17 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                     };
                 })
                 .toList();
+    }
+
+    private static String normalizeCity(String city) {
+        if (city == null) {
+            return "";
+        }
+        String trimmed = city.trim();
+        if ("washington".equalsIgnoreCase(trimmed) || "washington d.c.".equalsIgnoreCase(trimmed)) {
+            return "Washington, D.C.";
+        }
+        return trimmed;
     }
 
     private static String resolveTitleCity(View view) {

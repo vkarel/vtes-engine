@@ -815,6 +815,13 @@ public final class PoliticalReferendumActions {
     }
 
     /**
+     * Serialized attribute key storing the UUID of the Methuselah who stole a minion via
+     * {@code Ayelea, The Manipulator} ({@code 200152}), so end-of-turn countdown tracks the
+     * stealing Methuselah's turns even if a third player later steals the minion.
+     */
+    public static final String AYELEA_STEALING_CONTROLLER = "ayeleaStealingController";
+
+    /**
      * Counts down and returns any minions under end-of-turn temporary control (e.g., stolen by
      * {@code Ayelea, The Manipulator} {@code 200152}) when the active Methuselah's discard phase ends.
      *
@@ -827,16 +834,36 @@ public final class PoliticalReferendumActions {
             return;
         }
         game.views()
-                .filter(v -> activePlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> v.optionalInteger(CryptCardsAmToAz.AYELEA_RETURN_TURNS, 0) > 0)
+                .filter(v -> {
+                    UUID thiefId = v.optionalId(AYELEA_STEALING_CONTROLLER)
+                            .or(() -> v.optionalId(Attributes.CONTROLLER))
+                            .orElse(null);
+                    return activePlayerId.equals(thiefId);
+                })
                 .toList()
                 .forEach(stolen -> {
                     int rem = stolen.optionalInteger(CryptCardsAmToAz.AYELEA_RETURN_TURNS, 0) - 1;
                     if (rem <= 0) {
-                        stolen.optionalId(CryptCardsAmToAz.AYELEA_ORIGINAL_CONTROLLER)
-                                .ifPresent(orig -> stolen.set(Attributes.CONTROLLER, orig));
+                        UUID origId = stolen.optionalId(CryptCardsAmToAz.AYELEA_ORIGINAL_CONTROLLER).orElse(null);
+                        UUID currentCtrlId = stolen.optionalId(Attributes.CONTROLLER).orElse(null);
                         stolen.set(CryptCardsAmToAz.AYELEA_ORIGINAL_CONTROLLER, (UUID) null);
+                        stolen.set(AYELEA_STEALING_CONTROLLER, (UUID) null);
                         stolen.set(CryptCardsAmToAz.AYELEA_RETURN_TURNS, (String) null);
+                        PlayerView origPlayer = origId != null && game.hasView(origId)
+                                ? game.view().player(origId)
+                                : null;
+                        if (origPlayer == null || origPlayer.isOusted()) {
+                            stolen.moveTo(Region.REMOVED);
+                        } else {
+                            stolen.set(Attributes.CONTROLLER, origId);
+                            game.checkContest(stolen);
+                            game.checkTitleContest(stolen);
+                            origPlayer.reconcile();
+                        }
+                        if (currentCtrlId != null && !currentCtrlId.equals(origId) && game.hasView(currentCtrlId)) {
+                            game.view().player(currentCtrlId).reconcile();
+                        }
                     } else {
                         stolen.set(CryptCardsAmToAz.AYELEA_RETURN_TURNS, rem);
                     }

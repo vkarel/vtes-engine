@@ -1519,19 +1519,25 @@ public final class StandardCardFollowUpActions {
         if (effectLevel != null) {
             card.setEffectLevel(effectLevel);
         }
-        if (life > 0) {
-            card.set(Attributes.LIFE, life);
+        boolean isRetainer = card.optionalCard()
+                .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+        int effectiveLife = life;
+        if (isRetainer && effectiveLife > 0) {
+            effectiveLife += ashurUballitZombieStartingLifeBonus(
+                    game, action.actingPlayerId(), card.optionalCard().orElse(null));
+            effectiveLife += carmineGiovanniWraithStartingLifeBonus(game, card.optionalCard().orElse(null));
+        }
+        if (effectiveLife > 0) {
+            card.set(Attributes.LIFE, effectiveLife);
         }
         card.moveTo(Region.IN_PLAY);
         actingMinion.attachView(card);
         game.checkContest(card);
         String actorName = actingMinion.optionalCard().map(Card::name).orElse("Minion");
         String cardName = card.optionalCard().map(Card::name).orElse("card");
-        boolean isRetainer = card.optionalCard()
-                .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
-                .orElse(false);
         String verb = isRetainer ? "employed " : "equipped ";
-        String lifeSuffix = life > 0 ? " (" + life + " life)" : "";
+        String lifeSuffix = effectiveLife > 0 ? " (" + effectiveLife + " life)" : "";
         game.view().appendCurrentActionLogDetail(actorName + " " + verb + cardName + lifeSuffix);
         action.actingPlayer().reconcile();
         UUID cardCtrlId = card.controllerId();
@@ -1756,6 +1762,8 @@ public final class StandardCardFollowUpActions {
         }
         Card staticCard = card.optionalCard().orElse(null);
         int life = lifeOverride != null ? lifeOverride : parseCardStat(staticCard, Card.LIFE, 1);
+        life += ashurUballitZombieStartingLifeBonus(game, action.actingPlayerId(), staticCard);
+        life += carmineGiovanniWraithStartingLifeBonus(game, staticCard);
         int strength = strengthOverride != null ? strengthOverride : parseCardStat(staticCard, Card.STRENGTH, 0);
         int bleed = bleedOverride != null ? bleedOverride : parseCardStat(staticCard, Card.BLEED, 0);
         int stealth = parseCardStat(staticCard, Card.STEALTH, 0);
@@ -1787,6 +1795,47 @@ public final class StandardCardFollowUpActions {
         if (!action.actingPlayerId().equals(cardCtrlId)) {
             game.view().player(cardCtrlId).reconcile();
         }
+    }
+
+    /**
+     * Computes starting-life bonus for Zombie allies and retainers recruited or employed while
+     * {@code Ashur-uballit, Son of the Abyss} ({@code 201741}) is ready and uncontested.
+     *
+     * @param game         current game instance
+     * @param controllerId recruiting/employing Methuselah UUID
+     * @param card         card being recruited or employed, may be null
+     * @return starting life bonus (1 when Ashur-uballit is ready for a Zombie, otherwise 0)
+     */
+    public static int ashurUballitZombieStartingLifeBonus(Game game, UUID controllerId, Card card) {
+        if (game == null || controllerId == null || card == null || !card.hasSubtype("Zombie")) {
+            return 0;
+        }
+        boolean ashurReady = game.views().anyMatch(v ->
+                "201741".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
+                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+        return ashurReady ? 1 : 0;
+    }
+
+    /**
+     * Computes starting-life bonus for Wraith allies and retainers entering play while
+     * {@code Carmine Giovanni} ({@code 200247}) is in play (including torpor per {@code [LSJ 20011022]})
+     * and uncontested.
+     *
+     * @param game current game instance
+     * @param card card entering play, may be null
+     * @return starting life bonus (1 when Carmine Giovanni is in play for a Wraith, otherwise 0)
+     */
+    public static int carmineGiovanniWraithStartingLifeBonus(Game game, Card card) {
+        if (game == null || card == null || !card.hasSubtype("Wraith")) {
+            return 0;
+        }
+        boolean carmineInPlay = game.views().anyMatch(v ->
+                "200247".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.isInPlay()
+                        && !v.isContested());
+        return carmineInPlay ? 1 : 0;
     }
 
     static int parseCardStat(Card card, String attr, int fallback) {

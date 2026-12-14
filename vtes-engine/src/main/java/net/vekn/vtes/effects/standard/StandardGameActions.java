@@ -287,6 +287,8 @@ public final class StandardGameActions {
      * The Edge (once per unlock phase, without burning The Edge).
      */
     public static final String EDGE_UNLOCK_POOL = "standard_edge_unlock_pool";
+    /** Standard game action ID for burning a Political Action card from hand for 1 vote during polling. */
+    public static final String BURN_POLITICAL_CARD_FOR_VOTE = "standard_burn_political_card_for_vote";
 
     /**
      * Standard game action identifier for burning 1 pool during the active player's
@@ -1367,6 +1369,72 @@ public final class StandardGameActions {
                     }
                     game.view().set(Attributes.EDGE_UNLOCK_USED, true);
                     player.set(Attributes.POOL, player.pool() + 1);
+                })
+                .build();
+    }
+
+    /**
+     * Creates the standard polling action allowing a Methuselah to burn a Political Action card
+     * from hand for 1 vote (once per referendum, excluding the caller if the referendum was called
+     * with a Political Action card), applying {@code Fiorenza Savona} ({@code 201616}) bonus votes.
+     *
+     * @return the {@link GameActionDefinition} for burning a Political Action card for a vote
+     */
+    public static GameActionDefinition burnPoliticalCardForVote() {
+        return GameActionDefinitionBuilder.create(BURN_POLITICAL_CARD_FOR_VOTE)
+                .name("Burn Political Action Card for Vote")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> subject instanceof PlayerView player
+                        && game.view().currentGameAction().isEmpty()
+                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                        && game.view().currentReferendum()
+                                .map(ref -> ref.canBurnPoliticalCardForVote(player.id()))
+                                .orElse(false))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a Political Action card in hand to burn for a vote")
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.HAND)
+                        .candidates(av -> av.subject()
+                                .filter(PlayerView.class::isInstance)
+                                .map(PlayerView.class::cast)
+                                .map(p -> p.hand().stream()
+                                        .filter(c -> c.optionalCard()
+                                                .map(card -> "Political Action".equalsIgnoreCase(card.get(Card.TYPE)))
+                                                .orElse(false))
+                                        .map(View::id)
+                                        .toList())
+                                .orElse(List.of()))
+                        .build())
+                .evaluate((game, av) -> {
+                    PlayerView player = av.subject()
+                            .filter(PlayerView.class::isInstance)
+                            .map(PlayerView.class::cast)
+                            .orElse(null);
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (player == null || ref == null || !ref.canBurnPoliticalCardForVote(player.id())) {
+                        return;
+                    }
+                    UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
+                    if (cardId == null || !game.hasView(cardId)) {
+                        return;
+                    }
+                    View cardView = game.getView(cardId);
+                    if (cardView.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND
+                            || !player.id().equals(cardView.controllerId())
+                            || !cardView.optionalCard()
+                                    .map(c -> "Political Action".equalsIgnoreCase(c.get(Card.TYPE)))
+                                    .orElse(false)) {
+                        return;
+                    }
+                    String cardDefId = cardView.optionalString(Attributes.CARD_ID).orElse(null);
+                    discardCardFromHandWithoutDraw(game, player.id(), cardView.id());
+                    player.enqueueDrawContext(net.vekn.vtes.effects.DrawContext.cardPlayReplacement(
+                            cardView.id(), cardDefId, null));
+                    net.vekn.vtes.events.GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                    ref.recordBurnPoliticalCardForVote(player.id());
+                    game.reconcile();
                 })
                 .build();
     }
@@ -2735,7 +2803,8 @@ public final class StandardGameActions {
             int remaining = Math.max(0, minion.optionalInteger(Attributes.LIFE, 0) - amount);
             minion.set(Attributes.LIFE, remaining);
             if (remaining <= 0 && minion.isInPlay()) {
-                minion.moveTo(Region.ASH_HEAP);
+                boolean isImbued = "Imbued".equalsIgnoreCase(minion.get(Card.TYPE));
+                minion.moveTo(isImbued ? Region.INCAPACITATED : Region.ASH_HEAP);
                 minion.game().reconcile();
             }
             return;
@@ -3576,6 +3645,7 @@ public final class StandardGameActions {
                 payPermanentContest(),
                 yieldPermanentContest(),
                 edgeUnlockPool(),
+                burnPoliticalCardForVote(),
                 infernalUnlock(),
                 burnOptionDiscard(),
                 redListMark(),
@@ -3784,12 +3854,18 @@ public final class StandardGameActions {
                 .enter();
         UUID targetMinionId = action.optionalId(Attributes.TARGET_MINION)
                 .or(() -> action.optionalId(Attributes.TARGET))
-                .orElseThrow(() -> context.invalidArgument("Enter-combat action requires target minion").build());
+                .orElse(null);
+        if (targetMinionId == null || !game.hasView(targetMinionId)) {
+            context.leave();
+            return;
+        }
         View targetMinion = game.getView(targetMinionId);
-        context.require(() -> isMinion().test(game, targetMinion)
-                && targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !targetMinion.isContested(),
-                "Target minion for enter-combat action must be an uncontested minion in READY region");
+        if (!isMinion().test(game, targetMinion)
+                || targetMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || targetMinion.isContested()) {
+            context.leave();
+            return;
+        }
         CombatView.createFromAction(game, action, targetMinionId, false);
         context.leave();
     }
@@ -6354,6 +6430,18 @@ public final class StandardGameActions {
      */
     public static boolean hasInPlayVampire(Game game, UUID playerId, String cardId) {
         return CombatContinuationActions.hasInPlayVampire(game, playerId, cardId);
+    }
+
+    /**
+     * Tests whether {@code playerId} controls a ready, uncontested vampire matching {@code cardId}.
+     *
+     * @param game     the current game instance
+     * @param playerId controller player UUID
+     * @param cardId   crypt card ID
+     * @return {@code true} when such a vampire is in {@link Region#READY} and uncontested
+     */
+    public static boolean hasReadyVampire(Game game, UUID playerId, String cardId) {
+        return CombatContinuationActions.hasReadyVampire(game, playerId, cardId);
     }
 
     /**

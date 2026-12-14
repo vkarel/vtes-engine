@@ -130,10 +130,11 @@ class VampireWave13ETest {
         CardView baba = t.spawnVampire(alice, "200157", 11);
         CardView raven = t.spawnHandCard(alice, CARD_RAVEN_SPY);
         t.playFirstUsableAction(alice, baba, raven);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(net.vekn.vtes.enums.ActionState.POST_ACTION);
         assertThat(baba.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(isProvidedUsable(t, baba, "200157:recruit_employ_unlock", alice)).isTrue();
         t.playAction(alice, "200157:recruit_employ_unlock", alice, baba);
+        t.resolveCurrentActionUnblocked();
         assertThat(baba.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         CombatView babaCombat = t.startCombatAtStep(baba, bobPrince, CombatStep.BEFORE_STRIKES, alice);
         assertThat(babaCombat.handStrikeDamageType(baba.id())).isEqualTo(DamageType.NORMAL);

@@ -262,7 +262,8 @@ class VampireWave13CTest {
         t.game().view().setEdgeHolder(alice.id());
         assertThat(isProvidedUsable(t, aliciaB, "200054:edge_discard_gehenna", alice)).isTrue();
         t.playAction(alice, "200054:edge_discard_gehenna", alice, aliciaB,
-                Arg.of(Attributes.TARGET_PLAYER, bob));
+                Arg.of(Attributes.TARGET_PLAYER, bob),
+                Arg.of(Attributes.TARGET_CARD, bobGe1.id() + "," + bobGe2.id()));
         assertThat(bobGe1.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(bobGe2.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(bobNonGe.region()).isEqualTo(Region.HAND);

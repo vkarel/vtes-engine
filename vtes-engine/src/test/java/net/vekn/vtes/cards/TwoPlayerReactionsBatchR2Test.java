@@ -64,6 +64,9 @@ class TwoPlayerReactionsBatchR2Test {
 
         // Pass referendum impulse back to Alice, Alice casts 3 votes FOR, resolve referendum
         t.resolveReferendum(t.alice(), s.aliceVamp(), VoteSide.FOR, 3);
+        if (t.game().view().currentWindow() == net.vekn.vtes.enums.GameWindow.POST_ACTION) {
+            t.passActionImpulse(t.alice());
+        }
         assertThat(t.bob().optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0)).isEqualTo(1);
 
         // Next turn -> Bob calls KRC -> passes PRE_POLLING -> skips POLLING and passes automatically

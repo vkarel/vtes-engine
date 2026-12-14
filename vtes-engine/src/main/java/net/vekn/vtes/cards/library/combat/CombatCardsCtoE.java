@@ -1583,6 +1583,10 @@ private static CombatEffectDefinition cobraFangsEffect(String defId, String card
     }
 
 private static List<CardView> concealedWeaponsInHand(Game game, View subject) {
+        if (subject == null
+                || subject.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+            return List.of();
+        }
         return weaponsInHand(game, subject).stream()
                 .filter(c -> c.optionalCard().map(card -> {
                     if (card.isUnique()) {
@@ -3295,14 +3299,13 @@ private static List<UUID> parseUuidCsv(String raw) {
     }
 
 private static List<View> sameCircleEquipments(Game game, View subject) {
-        int group = CombatCardHelpers.circleOf(subject);
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()
                         && !v.id().equals(subject.id())
                         && Objects.equals(v.controllerId(), subject.controllerId())
                         && isReady().test(game, v)
                         && hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN).test(game, v)
-                        && CombatCardHelpers.circleOf(v) == group)
+                        && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .flatMap(bb -> bb.attachedViews().stream())
                 .filter(eq -> eq.isInPlay() && eq.optionalCard()
                         .map(c -> {
@@ -3328,14 +3331,16 @@ private static CombatEffectDefinition.Builder stealBloodOrLifeStrikeEffect(Strin
                             if (opp == null) {
                                 return;
                             }
+                            int effectiveAmount = amount + net.vekn.vtes.effects.CombatModifier.stealBloodStrikeBonus(
+                                    game, striker, source, id);
                             int stolen;
                             if (isVampire().test(game, opp)) {
                                 int cur = opp.optionalInteger(Attributes.BLOOD, 0);
-                                stolen = Math.min(amount, cur);
+                                stolen = Math.min(effectiveAmount, cur);
                                 opp.set(Attributes.BLOOD, cur - stolen);
                             } else if (isAlly().test(game, opp)) {
                                 int cur = opp.optionalInteger(Attributes.LIFE, 0);
-                                stolen = Math.min(amount, cur);
+                                stolen = Math.min(effectiveAmount, cur);
                                 int rem = cur - stolen;
                                 opp.set(Attributes.LIFE, rem);
                                 if (rem <= 0) {
