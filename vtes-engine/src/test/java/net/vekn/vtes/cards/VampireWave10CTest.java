@@ -75,6 +75,8 @@ class VampireWave10CTest {
         ozzy.set(CryptCardHelpers.OZZY_FORCED_ROLL, 1);
         t.alice().set(Attributes.POOL, 30);
         t.advanceToNextUnlock(t.alice());
+        assertThat(isProvidedUsable(t, jeremyTalbot, "200695:unlock_blood", t.alice())).isTrue();
+        t.playAction(t.alice(), "200695:unlock_blood", t.alice(), jeremyTalbot);
         assertThat(jeremyTalbot.blood()).isEqualTo(3);
 
         int bobPoolBefore = t.bob().pool();
@@ -105,6 +107,8 @@ class VampireWave10CTest {
         t.alice().set(Attributes.POOL, 29);
         t.advanceToNextUnlock(t.bob());
         t.advanceToNextUnlock(t.alice());
+        assertThat(isProvidedUsable(t, jeremyTalbot, "200695:unlock_blood", t.alice())).isTrue();
+        t.playAction(t.alice(), "200695:unlock_blood", t.alice(), jeremyTalbot);
         assertThat(jeremyTalbot.blood()).isEqualTo(2);
         t.enterMinionPhase(t.alice());
         ActionView ozzyBleed6 = t.declareBleed(t.alice(), ozzy);
@@ -339,8 +343,7 @@ class VampireWave10CTest {
         t.resolveCurrentActionUnblocked();
 
         // Marcus Vitel (ADV) (200916): any Brujah (aliceBrujah) D enter combat with Marcus (ADV)
-        t.playAction(t.alice(), "200916:brujah_enter_combat", aliceBrujah, bobMarcusAdv,
-                CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobMarcusAdv));
+        t.playAction(t.alice(), "200916:rushed_by_brujah", aliceBrujah, bobMarcusAdv);
         t.resolveCurrentActionUnblocked();
         assertThat(t.game().view().currentCombat()).isPresent();
         t.currentCombat().enterEndOfCombat();

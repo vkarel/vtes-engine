@@ -191,6 +191,7 @@ class V5Group6VampiresBatchTest {
 
         ActionView action = t.declareBleed(t.alice(), bleeder);
         action.set(Attributes.BLEED_AMOUNT, 2); // base 1 + 2 = 3
+        t.passActionImpulse(t.alice()); // hand impulse to Bob so Bob can reduce the bleed
 
         var reduceEntry = t.bob().gameActionEntries().stream()
                 .filter(e -> "201802:reduce_bleed".equals(e.definition().id()))

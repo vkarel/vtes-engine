@@ -124,9 +124,14 @@ class VampireWave12CTest {
                 t.game(), apportation, null, GameActionType.COMBAT, rex, t.alice(), null, 0, 0, 0, 0));
         assertThat(rexCost.bloodCost()).isEqualTo(1);
 
-        // Philip van Vermeer IV (201121): plays cards requiring Ventrue as if Ventrue
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), philip)).isTrue();
-        assertThat(CardRequirements.hasAnyClan("Ventrue", "Toreador").test(t.game(), philip)).isTrue();
+        // Philip van Vermeer IV (201121): plays cards requiring Ventrue as if Ventrue (not Ventrue outside card play)
+        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), philip)).isFalse();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(
+                t.game(), philip, "100928", GameActionType.ACTION,
+                () -> CardRequirements.hasClan("Ventrue").test(t.game(), philip))).isTrue();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(
+                t.game(), philip, "100928", GameActionType.ACTION,
+                () -> CardRequirements.hasAnyClan("Ventrue", "Toreador").test(t.game(), philip))).isTrue();
 
         // Victor Gerard (201439): Anarch; plays cards requiring Camarilla, and while Baron also Prince
         assertThat(victor.optionalEnum(Attributes.SECT, Sect.class, null)).isEqualTo(Sect.ANARCH);

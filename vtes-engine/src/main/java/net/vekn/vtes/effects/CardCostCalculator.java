@@ -240,7 +240,41 @@ public final class CardCostCalculator {
                 }
             }
         }
-        return new EffectiveCost(Math.max(0, blood), Math.max(0, pool), Math.max(0, conviction));
+        blood = Math.max(0, blood);
+        pool = Math.max(0, pool);
+        if (game != null) {
+            int postBlood = 0;
+            int postPool = 0;
+            for (View view : game.views().toList()) {
+                if (!isInPlayRegion(view)) {
+                    continue;
+                }
+                Optional<Card> cardOpt = view.optionalCard();
+                if (cardOpt.isEmpty()) {
+                    continue;
+                }
+                for (CostModifier modifier : cardOpt.get().costModifiers()) {
+                    CostDelta delta = modifier.postReductionDelta(view, context, blood, pool);
+                    if (delta != null) {
+                        postBlood += delta.bloodDelta();
+                        postPool += delta.poolDelta();
+                    }
+                }
+                Optional<Card> mergedOpt = view.optionalMergedCard();
+                if (mergedOpt.isPresent() && !mergedOpt.get().id().equals(cardOpt.get().id())) {
+                    for (CostModifier modifier : mergedOpt.get().costModifiers()) {
+                        CostDelta delta = modifier.postReductionDelta(view, context, blood, pool);
+                        if (delta != null) {
+                            postBlood += delta.bloodDelta();
+                            postPool += delta.poolDelta();
+                        }
+                    }
+                }
+            }
+            blood = Math.max(0, blood + postBlood);
+            pool = Math.max(0, pool + postPool);
+        }
+        return new EffectiveCost(blood, pool, Math.max(0, conviction));
     }
 
     private static boolean isLibertasSurchargeApplicable(Game game, View libertasView, CostContext context) {
@@ -300,12 +334,18 @@ public final class CardCostCalculator {
                     continue;
                 }
                 Optional<Card> cardOpt = view.optionalCard();
-                if (cardOpt.isEmpty()) {
-                    continue;
+                if (cardOpt.isPresent()) {
+                    for (AlternateCostSource source : cardOpt.get().alternateCostSources()) {
+                        availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
+                        availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
+                    }
                 }
-                for (AlternateCostSource source : cardOpt.get().alternateCostSources()) {
-                    availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
-                    availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
+                Optional<Card> mergedOpt = view.optionalMergedCard();
+                if (mergedOpt.isPresent()) {
+                    for (AlternateCostSource source : mergedOpt.get().alternateCostSources()) {
+                        availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
+                        availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
+                    }
                 }
             }
         }
@@ -343,6 +383,7 @@ public final class CardCostCalculator {
                     continue;
                 }
                 if (def.type() == GameActionType.USE
+                        && def.isUsableInPayCost()
                         && def.isAssignable(game, view)
                         && def.isUsable(game, view, view)) {
                     return true;
@@ -356,7 +397,7 @@ public final class CardCostCalculator {
                     continue;
                 }
                 GameActionDefinition def = resolveDefinition(game, providedId);
-                if (def == null || def.type() != GameActionType.USE) {
+                if (def == null || def.type() != GameActionType.USE || !def.isUsableInPayCost()) {
                     continue;
                 }
                 if (def.isAssignable(game, player) && def.isUsable(game, view, player)) {

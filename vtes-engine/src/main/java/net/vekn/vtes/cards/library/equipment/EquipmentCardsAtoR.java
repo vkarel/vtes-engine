@@ -1818,6 +1818,7 @@ private static CardBuilder baseVehicleBuilder(
                 && !v.isContested()
                 && v.optionalCard().map(Card::isLocation).orElse(false);
         return EquipmentCardHelpers.baseEquipBuilder(id, "Bomb", 1, false, isMinion(), false, null)
+                .notGun()
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.RANGED))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_location")
                         .name("Bomb: Burn Location")

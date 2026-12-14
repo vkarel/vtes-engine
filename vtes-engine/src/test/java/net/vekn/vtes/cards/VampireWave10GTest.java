@@ -1,6 +1,6 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.cards.crypt.CryptCardsMaToMe;
+import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
 import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
 
 import net.vekn.vtes.effects.CardCostCalculator;
@@ -227,14 +227,15 @@ class VampireWave10GTest {
         assertThat(kyoko.blood()).isEqualTo(kyokoBefore + 1);
         assertThat(bobSabbat.blood()).isEqualTo(bobSabBefore - 1);
 
-        // Maris Streck (200935): +1 stealth action peeks and rearranges top 5 library cards (moves lib3 to top)
+        // Maris Streck (200935): +1 stealth action peeks and rearranges top 5 library cards after resolution (moves lib3 to top)
         assertThat(t.alice().library().getFirst().id()).isEqualTo(lib1.id());
-        t.playAction(t.alice(), "200935:rearrange_top5", maris, maris,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, lib3));
+        t.playAction(t.alice(), "200935:rearrange_top5", maris, maris);
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
+        assertThat(maris.optionalString(CryptCardsMaToMar.MARIS_PEEKED_TOP5)).isPresent();
+        t.playAction(t.alice(), "200935:complete_rearrange_top5", t.alice(), maris,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, lib3));
         assertThat(t.alice().library().getFirst().id()).isEqualTo(lib3.id());
-        assertThat(maris.optionalString(CryptCardsMaToMe.MARIS_PEEKED_TOP5)).isPresent();
         assertThat(lib2.region()).isEqualTo(Region.LIBRARY);
 
         // Maris Streck (200935): even while locked, burns 1 blood to give blocking minion +1 intercept when stealth > intercept;
@@ -252,10 +253,11 @@ class VampireWave10GTest {
         assertThat(lenBleed.intercept()).isEqualTo(1);
 
         int lucasBefore = lucas.blood();
+        t.passAllActionImpulse(); // block succeeds -> enters combat (round 1 BEFORE_RANGE), Lucas locked by block
+        assertThat(lucas.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(isProvidedUsable(t, lucas, "200868:block_stay_unlocked", t.bob())).isTrue();
         t.playAction(t.bob(), "200868:block_stay_unlocked", t.bob(), lucas);
         assertThat(lucas.blood()).isEqualTo(lucasBefore - 1);
-        t.passAllActionImpulse(); // block succeeds -> enters combat, Lucas remains UNLOCKED!
         assertThat(lucas.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         t.currentCombat().enterEndOfCombat();
         t.finishCombat();
@@ -363,8 +365,9 @@ class VampireWave10GTest {
         assertThat(bobMage.optionalInteger(CryptCardsPtoQ.QUINCY_TRAP_COUNTERS, 0)).isEqualTo(1);
         assertThat(bobMage.region()).isEqualTo(Region.READY);
 
-        quincy.set(Attributes.LOCKED, false);
-        quincy.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null);
+        // [ANK 20170202] / NRA: Quincy cannot repeat the same trap action in the same turn; advance to next turn
+        t.advanceToNextUnlock(t.alice());
+        t.enterMinionPhase(t.alice());
         t.playAction(t.alice(), "201144:trap_ally", quincy, quincy,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobMage));
         t.resolveCurrentActionUnblocked();

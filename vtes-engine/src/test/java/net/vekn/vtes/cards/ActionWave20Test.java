@@ -332,17 +332,17 @@ class ActionWave20Test {
         t25.resolveCurrentActionUnblocked();
         assertThat(hp.region()).isEqualTo(Region.IN_PLAY);
 
-        // 26. Hive Mind (100931) [san]: unlocks acting BB and same-circle BB
+        // 26. Hive Mind (100931) [san]: unlocks acting BB and same-circle BB (Torrance: Ilse + Karl)
         CardTestHarness t26 = CardTestHarness.twoPlayer();
         CardView ilse26 = t26.spawnVampire(t26.alice(), VAMP_BB_ILSE, 5);
-        CardView barry26 = t26.spawnVampire(t26.alice(), VAMP_BB_BARRY, 5);
-        barry26.set(Attributes.LOCKED, true);
+        CardView karl26 = t26.spawnVampire(t26.alice(), "200755", 5);
+        karl26.set(Attributes.LOCKED, true);
         CardView hm = t26.spawnHandCard(t26.alice(), "100931");
         t26.enterMinionPhase(t26.alice());
-        t26.playCardAction(t26.alice(), hm, 0, ilse26, Arg.of(Attributes.TARGET_MINION, barry26.id()));
+        t26.playCardAction(t26.alice(), hm, 0, ilse26, Arg.of(Attributes.TARGET_MINION, karl26.id()));
         t26.resolveCurrentActionUnblocked();
         assertThat(isLocked(ilse26)).isFalse();
-        assertThat(isLocked(barry26)).isFalse();
+        assertThat(isLocked(karl26)).isFalse();
 
         // 27. Illegalism (100952) [cel][pre]: Anarch bleeds +1 and unlocks
         CardTestHarness t27 = CardTestHarness.twoPlayer();

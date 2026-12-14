@@ -20,7 +20,8 @@ import net.vekn.vtes.cards.crypt.CryptCardsHtoI;
 import net.vekn.vtes.cards.crypt.CryptCardsJ;
 import net.vekn.vtes.cards.crypt.CryptCardsK;
 import net.vekn.vtes.cards.crypt.CryptCardsL;
-import net.vekn.vtes.cards.crypt.CryptCardsMaToMe;
+import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
+import net.vekn.vtes.cards.crypt.CryptCardsMasToMe;
 import net.vekn.vtes.cards.crypt.CryptCardsMfToMz;
 import net.vekn.vtes.cards.crypt.CryptCardsNtoO;
 import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
@@ -110,10 +111,10 @@ public final class StandardCards {
             CryptCardsL::registerPart2,
             CryptCardsL::registerPart3,
             CryptCardsL::registerPart4,
-            CryptCardsMaToMe::registerPart1,
-            CryptCardsMaToMe::registerPart2,
-            CryptCardsMaToMe::registerPart3,
-            CryptCardsMaToMe::registerPart4,
+            CryptCardsMaToMar::registerPart1,
+            CryptCardsMaToMar::registerPart2,
+            CryptCardsMasToMe::registerPart1,
+            CryptCardsMasToMe::registerPart2,
             CryptCardsMfToMz::registerPart1,
             CryptCardsMfToMz::registerPart2,
             CryptCardsNtoO::registerPart1,

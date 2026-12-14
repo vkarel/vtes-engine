@@ -225,6 +225,7 @@ public final class CombatCardsMtoR {
                                                 })
                                                 .build())
                                 .weaponType(WeaponDefinition.WeaponType.RANGED))
+                        .notGun()
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .combat(CombatEffectDefinition.builder("101235:equip")
                                         .duration(CombatEffectDuration.STRIKE)

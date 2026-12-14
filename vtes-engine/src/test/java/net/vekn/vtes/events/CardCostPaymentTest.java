@@ -117,6 +117,7 @@ class CardCostPaymentTest {
                         .id("test:the-line:pay-from-pool")
                         .name("Pay 1 Blood from Pool")
                         .type(GameActionType.USE)
+                        .usableInPayCost()
                         .assignable(CardRequirements.isPlayer())
                         .usable((g, provider, subject) -> {
                             if (g.view().currentWindow() != GameWindow.PAY_COST) {

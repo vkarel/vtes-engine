@@ -34,6 +34,22 @@ public interface CostModifier {
     }
 
     /**
+     * Optional post-reduction adjustment evaluated after primary cost reductions have been applied
+     * and clamped at {@code 0}. Used for conditional surcharges such as {@code Jenna Cross}
+     * ({@code 200688}, {@code [ANK 20200709]}) that only apply when a card still costs blood after
+     * controller-ordered cost reductions.
+     *
+     * @param source       the in-play entity view providing this cost modifier, may be null
+     * @param context      the cost evaluation context, must not be null
+     * @param currentBlood non-negative blood cost after primary modifiers
+     * @param currentPool  non-negative pool cost after primary modifiers
+     * @return post-reduction cost delta
+     */
+    default CostDelta postReductionDelta(View source, CostContext context, int currentBlood, int currentPool) {
+        return CostDelta.ZERO;
+    }
+
+    /**
      * Immutable blood and pool cost adjustment pair.
      *
      * @param bloodDelta delta applied to blood cost

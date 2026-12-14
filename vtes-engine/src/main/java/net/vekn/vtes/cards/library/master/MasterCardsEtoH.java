@@ -2080,6 +2080,7 @@ private static List<CardView> gehennaEventsInLibrary(PlayerView player) {
                                     return av.game().views()
                                             .filter(v -> v.isInPlay() && !v.isContested()
                                                     && isVampire().test(av.game(), v)
+                                                    && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(av.game(), v)
                                                     && v.integerValue(Attributes.CAPACITY, 0).value() < lockerCap)
                                             .map(View::id)
                                             .toList();
@@ -2560,6 +2561,7 @@ private static List<UUID> youngerVampireTargetsFor(
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()
                         && isVampire().test(game, v)
+                        && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(game, v)
                         && v.integerValue(Attributes.CAPACITY, 0).value() < maxCap)
                 .map(View::id)
                 .toList();

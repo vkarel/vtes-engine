@@ -218,7 +218,7 @@ class VampireWave11FTest {
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         assertThatThrownBy(() -> t.chooseWeaponStrike(t.alice(), howlerMagnum))
                 .isInstanceOf(EngineInvalidArgumentException.class)
-                .hasMessageContaining("Howler cannot use weapons");
+                .hasMessageContaining("Weapons cannot be used");
         howlerCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -241,13 +241,13 @@ class VampireWave11FTest {
         jackoCombat.enterEndOfCombat();
         t.finishCombat();
 
-        // Jalal Sayad (200666): once/turn after combat ends, burn 1 blood to start new combat with opposing minion
+        // Jalal Sayad (200666): once/turn at END_OF_COMBAT, burn 1 blood to start new combat with opposing minion
         CombatView jalalCombat = t.startStandaloneCombat(jalal, bobSmall);
         jalalCombat.enterEndOfCombat();
-        t.finishCombat();
         int jalalBloodBefore = jalal.blood();
-        t.playAction(t.alice(), "200666:rematch_combat", t.alice(), jalal);
+        t.playAction(t.alice(), "200666:rematch_combat", jalal, jalal);
         assertThat(jalal.blood()).isEqualTo(jalalBloodBefore - 1);
+        t.passCombatStep();
         assertThat(t.game().view().currentCombat()).isPresent();
         t.currentCombat().enterEndOfCombat();
         t.finishCombat();

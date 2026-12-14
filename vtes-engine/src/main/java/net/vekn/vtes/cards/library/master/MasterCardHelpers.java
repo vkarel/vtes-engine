@@ -460,12 +460,16 @@ static CardBuilder chosenVampireContract(
             play.usable(controlsReadyClan(clanReq));
         }
         play.usable((game, subject) -> game.views().anyMatch(v -> v.isInPlay() && !v.isContested() && chosenFilter.test(game, v))
-                        && game.views().anyMatch(v -> v.isInPlay() && !v.isContested() && hostFilter.test(game, v)))
+                        && game.views().anyMatch(v -> v.isInPlay() && !v.isContested()
+                                && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(game, v)
+                                && hostFilter.test(game, v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> av.game().views()
-                                .filter(v -> v.isInPlay() && !v.isContested() && hostFilter.test(av.game(), v))
+                                .filter(v -> v.isInPlay() && !v.isContested()
+                                        && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(av.game(), v)
+                                        && hostFilter.test(av.game(), v))
                                 .map(View::id)
                                 .toList())
                         .build())

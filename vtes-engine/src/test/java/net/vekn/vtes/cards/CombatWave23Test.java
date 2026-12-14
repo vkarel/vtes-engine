@@ -110,10 +110,10 @@ class CombatWave23Test {
         t3.playCardAction(t3.bob(), bm3, 0, b3);
         assertThat(copy3.region()).isEqualTo(Region.ASH_HEAP);
 
-        // 4. Brother's Blood (100257) [san]: non-combatant Blood Brother burns 1 blood to prevent 1 dmg
+        // 4. Brother's Blood (100257) [san]: non-combatant same-circle Blood Brother (Torrance: Ilse + Karl) burns 1 blood to prevent 1 dmg
         CardTestHarness t4 = CardTestHarness.twoPlayer();
         CardView ilse4 = t4.spawnVampire(t4.alice(), BB_ILSE, 5);
-        CardView barry4 = t4.spawnVampire(t4.alice(), BB_BARRY, 4);
+        CardView karl4 = t4.spawnVampire(t4.alice(), "200755", 4);
         CardView opp4 = t4.spawnVampire(t4.bob(), ADELAIDE, 4);
         CardView bb4 = t4.spawnHandCard(t4.alice(), "100257");
         CombatView cb4 = t4.startCombatAtStep(ilse4, opp4, CombatStep.DAMAGE_RESOLUTION, t4.alice());
@@ -121,8 +121,8 @@ class CombatWave23Test {
                 .packetId(cb4.nextDamageSequence()).targetMinionId(ilse4.id())
                 .sourceKind(DamageSourceKind.MINION).sourceEntityId(opp4.id())
                 .damageType(DamageType.NORMAL).initialAmount(2).build());
-        t4.playCardAction(t4.alice(), bb4, 0, barry4);
-        assertThat(barry4.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
+        t4.playCardAction(t4.alice(), bb4, 0, karl4);
+        assertThat(karl4.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(cb4.pendingDamagePackets().getFirst().remaining()).isEqualTo(1);
 
         // 5. Chiram's Hold (100343): defending vampire attaches to acting controller with ash combat card
@@ -146,15 +146,15 @@ class CombatWave23Test {
         assertThat(c6.attachedToId()).contains(a6.id());
         assertThat(c6.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(3);
 
-        // 7. Coordinate Attacks (100423) [san]: locks non-combatant Blood Brother at end of round
+        // 7. Coordinate Attacks (100423) [san]: locks non-combatant same-circle Blood Brother at end of round
         CardTestHarness t7 = CardTestHarness.twoPlayer();
         CardView ilse7 = t7.spawnVampire(t7.alice(), BB_ILSE, 5);
-        CardView barry7 = t7.spawnVampire(t7.alice(), BB_BARRY, 4);
+        CardView karl7 = t7.spawnVampire(t7.alice(), "200755", 4);
         CardView opp7 = t7.spawnVampire(t7.bob(), ADELAIDE, 4);
         CardView ca7 = t7.spawnHandCard(t7.alice(), "100423");
         t7.startCombatAtStep(ilse7, opp7, CombatStep.END_OF_ROUND, t7.alice());
-        t7.playCardAction(t7.alice(), ca7, 0, barry7);
-        assertThat(barry7.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        t7.playCardAction(t7.alice(), ca7, 0, karl7);
+        assertThat(karl7.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
         // 8. Eyes of Blades (100681) [aus][cel]: dodge strike
         CardTestHarness t8 = CardTestHarness.twoPlayer();
@@ -165,16 +165,16 @@ class CombatWave23Test {
         t8.playCardAction(t8.alice(), c8, 0, a8);
         assertThat(cb8.declaredStrike(a8.id())).map(DeclaredStrike::kind).contains(StrikeKind.DODGE);
 
-        // 9. Free Fight (100789) [san]: locks combatant and same-circle Blood Brothers
+        // 9. Free Fight (100789) [san]: locks combatant and same-circle Blood Brothers (Torrance: Ilse + Karl)
         CardTestHarness t9 = CardTestHarness.twoPlayer();
         CardView ilse9 = t9.spawnVampire(t9.alice(), BB_ILSE, 5);
-        CardView barry9 = t9.spawnVampire(t9.alice(), BB_BARRY, 4);
+        CardView karl9 = t9.spawnVampire(t9.alice(), "200755", 4);
         CardView opp9 = t9.spawnVampire(t9.bob(), ADELAIDE, 4);
         CardView ff9 = t9.spawnHandCard(t9.alice(), "100789");
         t9.startCombatAtStep(ilse9, opp9, CombatStep.BEFORE_RANGE, t9.alice());
         t9.playCardAction(t9.alice(), ff9, 0, ilse9);
         assertThat(ilse9.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(barry9.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(karl9.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
         // 10. Gemini's Mirror (100814) [obf]: dodge + maneuver
         CardTestHarness t10 = CardTestHarness.twoPlayer();

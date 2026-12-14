@@ -321,15 +321,15 @@ public final class ActionCardsUtoZ {
                                         .type("Action")
                                         .disciplines("spi obf")
                                         .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
+                                                        .action(ActionDefinition.builder().actionKind(net.vekn.vtes.enums.ActionKind.HUNT))
                                                         .assignable(vampireWith("obf"))
                                                         .usable(isReadyAndUnlocked()))
                                         .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
+                                                        .action(ActionDefinition.builder().actionKind(net.vekn.vtes.enums.ActionKind.HUNT))
                                                         .assignable(vampireWith("spi"))
                                                         .usable(isReadyAndUnlocked()))
                                         .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
+                                                        .action(ActionDefinition.builder().actionKind(net.vekn.vtes.enums.ActionKind.HUNT))
                                                         .assignable(vampireWithSuperior("spi"))
                                                         .usable(isReadyAndUnlocked())));
 

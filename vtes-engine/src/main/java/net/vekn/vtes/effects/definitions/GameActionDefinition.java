@@ -225,6 +225,30 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Returns {@code true} if this {@link GameActionType#USE} ability is an alternate cost-payment
+     * sub-action intended to be offered during {@link net.vekn.vtes.enums.GameWindow#PAY_COST}
+     * (e.g., {@code The Line}, {@code Ravnos Cache}, {@code Kali}, {@code Zelios}, {@code Nergal},
+     * {@code Alan Sovereign (ADV)}).
+     *
+     * @return {@code true} when this use ability is an explicit {@code PAY_COST} payment option
+     */
+    default boolean isUsableInPayCost() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this provided {@link GameActionType#USE} ability should still be
+     * assigned to eligible {@link net.vekn.vtes.enums.EntityType#PLAYER} targets even when its
+     * provider entity is out of play or contested (e.g., {@code Qufur am-Heru} in ash heap or
+     * {@code Porphyrion} entering play into a contest per {@code [LSJ 20080526]}).
+     *
+     * @return {@code true} when out-of-play/contested providers still expose this action to players
+     */
+    default boolean allowOutOfPlayProvider() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if hand replacement for a card played with this definition is delayed
      * until after the current combat ends (e.g. {@code Roll}, {@code Fake Out}).
      *

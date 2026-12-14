@@ -590,7 +590,14 @@ public final class ModifierCardsAtoG {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .modifier(ActionEffectDefinition.modifier()
                                         .onAttach((game, action, effect) -> game.view().currentReferendum()
-                                                .ifPresent(ref -> ref.restrictVoterSects(Sect.CAMARILLA))))
+                                                .ifPresent(ref -> {
+                                                    ref.restrictVoterSects(Sect.CAMARILLA);
+                                                    effect.subject().ifPresent(subj -> {
+                                                        if (!hasSect(Sect.CAMARILLA).test(game, subj)) {
+                                                            ref.set(Attributes.CAMARILLA_ALIAS_VOTER, subj.id());
+                                                        }
+                                                    });
+                                                })))
                                 .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR, Title.PRINCE))
                                 .usable(allOf(
                                         isReady(),

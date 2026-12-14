@@ -349,6 +349,71 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             set(Attributes.ERLIK_ENTER_PLAY_PENDING, (String) null);
             set("erlikDistributedTotal", (String) null);
         }
+        // Kanimana Belghazi (200751): clear research counters whenever leaving play.
+        if ("200751".equals(optionalString(Attributes.CARD_ID).orElse(null))
+                && region != Region.READY && region != Region.TORPOR
+                && region != Region.INCAPACITATED && region != Region.IN_PLAY
+                && optionalInteger(net.vekn.vtes.cards.crypt.CryptCardsK.KANIMANA_RESEARCH_COUNTERS, 0) > 0) {
+            set(net.vekn.vtes.cards.crypt.CryptCardsK.KANIMANA_RESEARCH_COUNTERS, (String) null);
+        }
+        // Jack Dawson (200653): arm optional weapon equip ONLY on UNCONTROLLED -> READY
+        if ("200653".equals(optionalString(Attributes.CARD_ID).orElse(null))) {
+            if (currentRegion == Region.UNCONTROLLED && region == Region.READY) {
+                set(net.vekn.vtes.cards.crypt.CryptCardsJ.JACK_DAWSON_EQUIP_READY, true);
+            } else if (region == Region.UNCONTROLLED || region == Region.ASH_HEAP || region == Region.REMOVED) {
+                set(net.vekn.vtes.cards.crypt.CryptCardsJ.JACK_DAWSON_EQUIP_READY, (String) null);
+                set(net.vekn.vtes.cards.crypt.CryptCardsJ.JACK_DAWSON_EQUIP_HANDLED, (String) null);
+            }
+        }
+        // Jimmy Dunn (200705): assign monotonic entry sequence on entering play (excluding
+        // non-contesting Illusions of the Kindred copies per [LSJ 19991110]), clear on leaving play.
+        if ("200705".equals(optionalString(Attributes.CARD_ID).orElse(null))) {
+            boolean enteringPlay = (region == Region.READY || region == Region.TORPOR)
+                    && currentRegion != Region.READY && currentRegion != Region.TORPOR;
+            boolean leavingPlay = region != Region.READY && region != Region.TORPOR
+                    && region != Region.INCAPACITATED && region != Region.IN_PLAY;
+            if (enteringPlay && game() != null
+                    && !"illusionRemoveAfterCombat".equals(optionalString(Attributes.OPTION).orElse(null))) {
+                int nextSeq = game().view().optionalInteger(
+                        net.vekn.vtes.cards.crypt.CryptCardsJ.JIMMY_DUNN_SEQ_COUNTER, 0) + 1;
+                game().view().set(net.vekn.vtes.cards.crypt.CryptCardsJ.JIMMY_DUNN_SEQ_COUNTER, nextSeq);
+                set(net.vekn.vtes.cards.crypt.CryptCardsJ.JIMMY_DUNN_ENTER_SEQ, nextSeq);
+            } else if (leavingPlay) {
+                set(net.vekn.vtes.cards.crypt.CryptCardsJ.JIMMY_DUNN_ENTER_SEQ, (String) null);
+            }
+        }
+        // Jack Drake (200655): when controller moves a younger vampire from uncontrolled to ready,
+        // arm that vampire to optionally burn 1 blood to become Anarch.
+        if (currentRegion == Region.UNCONTROLLED && region == Region.READY
+                && game() != null
+                && optionalCard().map(Card::isVampire).orElse(false)) {
+            UUID ctrlId = optionalId(Attributes.CONTROLLER).orElse(null);
+            int cap = integerValue(Attributes.CAPACITY, 0).value();
+            if (ctrlId != null && cap > 0) {
+                game().views()
+                        .filter(v -> !v.id().equals(id()))
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isContested())
+                        .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> "200655".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .filter(v -> cap < v.integerValue(Attributes.CAPACITY, 0).value())
+                        .forEach(drake -> drake.set(Attributes.JACK_DRAKE_ANARCH_TARGET, id()));
+            }
+        }
+        // Joseph DiGiaccomo (200722): unlock after any Methuselah puts a master location in play
+        if ((region == Region.IN_PLAY || region == Region.READY)
+                && currentRegion != Region.IN_PLAY && currentRegion != Region.READY
+                && currentRegion != Region.CONTESTED
+                && game() != null
+                && optionalCard()
+                        .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)) && c.isLocation())
+                        .orElse(false)) {
+            game().views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                    .filter(v -> !v.isContested())
+                    .filter(v -> "200722".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .forEach(joseph -> joseph.set(Attributes.LOCKED, false));
+        }
         if (region == Region.ASH_HEAP && currentRegion != Region.ASH_HEAP && game() != null) {
             UUID ownerId = optionalId(Attributes.OWNER)
                     .or(() -> optionalId(Attributes.CONTROLLER))
@@ -897,6 +962,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @throws EngineInvalidArgumentException if {@code attribute} is null
      */
     public Value<String> value(String attribute, String defaultValue) {
+        if (Attributes.TITLE.equals(attribute)
+                && !isContested()
+                && (optionalBoolean(Attributes.CANNOT_RECEIVE_TITLE, false)
+                        || optionalCard()
+                                .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_RECEIVE_TITLE)))
+                                .orElse(false))) {
+            return Value.of(defaultValue);
+        }
         return attributeEffectPipeline.evaluate(attribute, defaultValue);
     }
 
@@ -953,6 +1026,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * @throws EngineInvalidArgumentException if {@code enumClass} is null
      */
     public <E extends Enum<E>> Value<E> enumValue(String attribute, Class<E> enumClass, E defaultValue) {
+        if (Attributes.TITLE.equals(attribute)
+                && !isContested()
+                && (optionalBoolean(Attributes.CANNOT_RECEIVE_TITLE, false)
+                        || optionalCard()
+                                .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_RECEIVE_TITLE)))
+                                .orElse(false))) {
+            return Value.of(defaultValue);
+        }
         return attributeEffectPipeline.evaluateEnum(attribute, enumClass, defaultValue);
     }
 

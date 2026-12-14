@@ -18,6 +18,8 @@ public enum Title {
     CARDINAL("Cardinal", 3, 0, TitleUniqueness.NON_UNIQUE, Sect.SABBAT),
     /** Camarilla Justicar (3 votes, unique per clan). */
     JUSTICAR("Justicar", 3, 0, TitleUniqueness.PER_CLAN, Sect.CAMARILLA),
+    /** Camarilla Imperator (3 votes, unique). */
+    IMPERATOR("Imperator", 3, 0, TitleUniqueness.UNIQUE, Sect.CAMARILLA),
     /** Camarilla Inner Circle member (4 votes, unique per clan). */
     INNER_CIRCLE("Inner Circle", 4, 0, TitleUniqueness.PER_CLAN, Sect.CAMARILLA),
     /** Sabbat Regent (4 votes, unique). */

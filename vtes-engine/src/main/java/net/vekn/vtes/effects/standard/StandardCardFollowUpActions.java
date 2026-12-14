@@ -412,14 +412,20 @@ public final class StandardCardFollowUpActions {
             if (!isAlly && (!isRetainer || forbidRetainer)) {
                 continue;
             }
-            int bloodCost = CardCostCalculator.parsePrintedCost(staticCard, Card.BLOOD_COST);
-            int poolCost = CardCostCalculator.parsePrintedCost(staticCard, Card.POOL_COST);
-            if (anarch.optionalInteger(Attributes.BLOOD, 0) < bloodCost || player.pool() < poolCost) {
+            int printedBlood = CardCostCalculator.parsePrintedCost(staticCard, Card.BLOOD_COST);
+            int printedPool = CardCostCalculator.parsePrintedCost(staticCard, Card.POOL_COST);
+            CardCostCalculator.EffectiveCost eff = CardCostCalculator.effectiveCost(
+                    new net.vekn.vtes.effects.CostModifier.CostContext(
+                            game, staticCard, handCard, GameActionType.ACTION, anarch, player, null,
+                            printedBlood, printedPool, 0, 0));
+            if (anarch.optionalInteger(Attributes.BLOOD, 0) < eff.bloodCost()
+                    || player.pool() < eff.poolCost()) {
                 continue;
             }
-            boolean assignable = staticCard.gameActions(game)
-                    .filter(def -> def.type() == GameActionType.ACTION)
-                    .anyMatch(def -> def.isAssignable(game, anarch));
+            boolean assignable = net.vekn.vtes.cards.CardRequirements.evaluateWithoutPlayAsAliases(() ->
+                    staticCard.gameActions(game)
+                            .filter(def -> def.type() == GameActionType.ACTION)
+                            .anyMatch(def -> def.isAssignable(game, anarch)));
             if (assignable) {
                 eligible.add(handCard.id());
             }
@@ -446,13 +452,17 @@ public final class StandardCardFollowUpActions {
             return;
         }
         anarch.set(Attributes.LOCKED, true);
-        int bloodCost = CardCostCalculator.parsePrintedCost(staticCard, Card.BLOOD_COST);
-        int poolCost = CardCostCalculator.parsePrintedCost(staticCard, Card.POOL_COST);
-        if (bloodCost > 0) {
-            payBlood(anarch, bloodCost);
+        int printedBlood = CardCostCalculator.parsePrintedCost(staticCard, Card.BLOOD_COST);
+        int printedPool = CardCostCalculator.parsePrintedCost(staticCard, Card.POOL_COST);
+        CardCostCalculator.EffectiveCost eff = CardCostCalculator.effectiveCost(
+                new net.vekn.vtes.effects.CostModifier.CostContext(
+                        game, staticCard, card, GameActionType.ACTION, anarch, player, null,
+                        printedBlood, printedPool, 0, 0));
+        if (eff.bloodCost() > 0) {
+            payBlood(anarch, eff.bloodCost());
         }
-        if (poolCost > 0) {
-            payPool(game, player, poolCost);
+        if (eff.poolCost() > 0) {
+            payPool(game, player, eff.poolCost());
         }
         if (staticCard.isAlly()) {
             int life = parseCardStat(staticCard, Card.LIFE, 1);
@@ -1566,6 +1576,11 @@ public final class StandardCardFollowUpActions {
                         && ("Equipment".equals(cardType) || "Retainer".equals(cardType))) {
                     return false;
                 }
+                if (Boolean.parseBoolean(subject.get(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT))
+                        && "Equipment".equals(cardType)
+                        && !provider.optionalCard().map(Card::isLocation).orElse(false)) {
+                    return false;
+                }
                 if ("Equipment".equals(cardType)
                         && "102326".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                     return false;
@@ -1579,6 +1594,14 @@ public final class StandardCardFollowUpActions {
             }
             Region region = provider.optionalEnum(Attributes.REGION, Region.class, null);
             if (region == Region.HAND) {
+                return true;
+            }
+            if (provider.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)
+                    && subject != null
+                    && provider.attachedToId().map(subject.id()::equals).orElse(false)
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !subject.isContested()
+                    && "200612".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                 return true;
             }
             if (region != Region.REMOVED || subject == null || game == null

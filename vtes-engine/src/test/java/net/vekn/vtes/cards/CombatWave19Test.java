@@ -168,12 +168,12 @@ class CombatWave19Test {
         t8.playCardAction(t8.alice(), cr, 0, actor8);
         assertThat(c8.additionalStrikes(actor8.id())).isEqualTo(1);
 
-        // 9. Clockwerx (100363) [SAN]: moves equipment from same-circle Blood Brother
+        // 9. Clockwerx (100363) [SAN]: moves equipment from same-circle Blood Brother (Torrance: Ilse + Karl)
         CardTestHarness t9 = CardTestHarness.twoPlayer();
         CardView ilse = t9.spawnVampire(t9.alice(), BB_ILSE, 5);
-        CardView barry = t9.spawnVampire(t9.alice(), BB_BARRY, 5);
+        CardView karl = t9.spawnVampire(t9.alice(), "200755", 5);
         CardView opp9 = t9.spawnVampire(t9.bob(), ADELAIDE, 4);
-        CardView eq9 = t9.attachInPlayCard(t9.alice(), barry, MAGNUM);
+        CardView eq9 = t9.attachInPlayCard(t9.alice(), karl, MAGNUM);
         CardView cw = t9.spawnHandCard(t9.alice(), "100363");
         t9.startCombatAtStep(ilse, opp9, CombatStep.BEFORE_STRIKES, t9.alice());
         t9.playCardAction(t9.alice(), cw, 1, ilse, Arg.of(Attributes.TARGET_CARD, eq9.id()));
@@ -465,15 +465,15 @@ class CombatWave19Test {
         t35.playCardAction(t35.alice(), neebi, 0, l35, Arg.of(Attributes.OPTION, "LONG"));
         assertThat(c35.range()).isEqualTo(CombatRange.LONG);
 
-        // 36. Octopod (101314) [SAN]: non-combatant Blood Brother gives 2 limited additional strikes
+        // 36. Octopod (101314) [SAN]: non-combatant Blood Brother (same Torrance circle) gives 2 limited additional strikes
         CardTestHarness t36 = CardTestHarness.twoPlayer();
         CardView ilse36 = t36.spawnVampire(t36.alice(), BB_ILSE, 5);
-        CardView barry36 = t36.spawnVampire(t36.alice(), BB_BARRY, 5);
+        CardView karl36 = t36.spawnVampire(t36.alice(), "200755", 5);
         CardView o36 = t36.spawnVampire(t36.bob(), ADELAIDE, 4);
         CardView oct = t36.spawnHandCard(t36.alice(), "101314");
-        CombatView c36 = t36.startCombatAtStep(barry36, o36, CombatStep.BEFORE_RANGE, t36.alice());
+        CombatView c36 = t36.startCombatAtStep(karl36, o36, CombatStep.BEFORE_RANGE, t36.alice());
         t36.playCardAction(t36.alice(), oct, 1, ilse36);
-        assertThat(c36.additionalStrikes(barry36.id())).isEqualTo(2);
+        assertThat(c36.additionalStrikes(karl36.id())).isEqualTo(2);
 
         // 37. Orgy of Blood (101330): opposing ally being burned -> each controlled vamp gains X blood
         CardTestHarness t37 = CardTestHarness.twoPlayer();
@@ -619,13 +619,13 @@ class CombatWave19Test {
         t50.playCardAction(t50.alice(), sa, 0, cf50);
         assertThat(c50.isCannotPressThisRound(o50.id())).isTrue();
 
-        // 51. Three's a Crowd (101979): non-combatant Blood Brother sets close range + press to continue
+        // 51. Three's a Crowd (101979): non-combatant Blood Brother (same Torrance circle) sets close range + press to continue
         CardTestHarness t51 = CardTestHarness.twoPlayer();
         CardView ilse51 = t51.spawnVampire(t51.alice(), BB_ILSE, 5);
-        CardView barry51 = t51.spawnVampire(t51.alice(), BB_BARRY, 5);
+        CardView karl51 = t51.spawnVampire(t51.alice(), "200755", 5);
         CardView o51 = t51.spawnVampire(t51.bob(), ADELAIDE, 4);
         CardView tac = t51.spawnHandCard(t51.alice(), "101979");
-        CombatView c51 = t51.startCombatAtStep(barry51, o51, CombatStep.BEFORE_RANGE, t51.alice());
+        CombatView c51 = t51.startCombatAtStep(karl51, o51, CombatStep.BEFORE_RANGE, t51.alice());
         c51.setRange(CombatRange.LONG);
         t51.playCardAction(t51.alice(), tac, 0, ilse51);
         assertThat(c51.range()).isEqualTo(CombatRange.CLOSE);

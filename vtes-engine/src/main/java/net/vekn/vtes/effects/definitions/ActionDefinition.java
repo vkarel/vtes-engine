@@ -16,6 +16,7 @@ import java.util.function.ToIntBiFunction;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CombatView;
@@ -107,6 +108,46 @@ public interface ActionDefinition {
      * @return {@code true} if the action puts a vampire into play
      */
     default boolean putsVampireInPlay() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this action is an action to burn a location (e.g., {@code Arson},
+     * {@code Powerbase: Munich}'s burn action), used by location-burn cost modifiers such as
+     * {@code Hiram "Hide" DeVries}.
+     *
+     * @return {@code true} if this action burns a location
+     */
+    default boolean burnsLocation() {
+        return false;
+    }
+
+    /**
+     * Returns the optional clan explicitly required to perform this action (e.g., provided actions
+     * like {@code Kemintiri}'s Ventrue enter-combat action per {@code [LSJ 20080604]}).
+     *
+     * @return optional required clan name
+     */
+    default Optional<String> requiredClan() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the optional sect explicitly required to perform this action (e.g., provided actions
+     * like {@code Kai Simmons}'s Sabbat steal referendum per {@code [LSJ 20080604]}).
+     *
+     * @return optional required sect
+     */
+    default Optional<Sect> requiredSect() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns {@code true} if this action explicitly requires a titled vampire (per {@code [LSJ 20080604]}).
+     *
+     * @return {@code true} when a title is required
+     */
+    default boolean requiresTitled() {
         return false;
     }
 
@@ -345,6 +386,10 @@ public interface ActionDefinition {
         private int baseBleed;
         private boolean locksActingMinion = true;
         private boolean putsVampireInPlay;
+        private boolean burnsLocation;
+        private String requiredClan;
+        private Sect requiredSect;
+        private boolean requiresTitled;
         private Region requiredActorRegion = Region.READY;
         private boolean skipsCombatOnBlock;
         private String referendumDefinitionId;
@@ -538,6 +583,27 @@ public interface ActionDefinition {
         }
 
         /**
+         * Marks this action as an action to burn a location (e.g., {@code Arson} or
+         * {@code Powerbase: Munich}'s burn action).
+         *
+         * @return this builder
+         */
+        public Builder burnsLocation() {
+            return burnsLocation(true);
+        }
+
+        /**
+         * Configures whether this action is an action to burn a location.
+         *
+         * @param burnsLocation {@code true} if the action burns a location
+         * @return this builder
+         */
+        public Builder burnsLocation(boolean burnsLocation) {
+            this.burnsLocation = burnsLocation;
+            return this;
+        }
+
+        /**
          * Configures a dynamic base stealth supplier for this action.
          *
          * @param fn function returning base stealth for the action instance, must not be null
@@ -720,6 +786,39 @@ public interface ActionDefinition {
         }
 
         /**
+         * Tags this action as explicitly requiring the specified clan ({@code [LSJ 20080604]}).
+         *
+         * @param clan required clan name, may be {@code null}
+         * @return this builder
+         */
+        public Builder requiredClan(String clan) {
+            this.requiredClan = clan;
+            return this;
+        }
+
+        /**
+         * Tags this action as explicitly requiring the specified sect ({@code [LSJ 20080604]}).
+         *
+         * @param sect required sect, may be {@code null}
+         * @return this builder
+         */
+        public Builder requiredSect(Sect sect) {
+            this.requiredSect = sect;
+            return this;
+        }
+
+        /**
+         * Tags this action as explicitly requiring a titled vampire ({@code [LSJ 20080604]}).
+         *
+         * @param required {@code true} if a title is required
+         * @return this builder
+         */
+        public Builder requiresTitled(boolean required) {
+            this.requiresTitled = required;
+            return this;
+        }
+
+        /**
          * Builds and returns a new immutable {@link ActionDefinition} instance.
          *
          * @return the constructed action definition
@@ -735,6 +834,10 @@ public interface ActionDefinition {
             final int bleed = this.baseBleed;
             final boolean locksActor = this.locksActingMinion;
             final boolean putsVampire = this.putsVampireInPlay;
+            final boolean burnsLoc = this.burnsLocation;
+            final String reqClan = this.requiredClan;
+            final Sect reqSect = this.requiredSect;
+            final boolean reqTitled = this.requiresTitled;
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
             final ToIntBiFunction<Game, ActionView> dynamicStealth = this.baseStealthFn;
@@ -788,6 +891,26 @@ public interface ActionDefinition {
                 @Override
                 public boolean putsVampireInPlay() {
                     return putsVampire;
+                }
+
+                @Override
+                public boolean burnsLocation() {
+                    return burnsLoc;
+                }
+
+                @Override
+                public Optional<String> requiredClan() {
+                    return Optional.ofNullable(reqClan);
+                }
+
+                @Override
+                public Optional<Sect> requiredSect() {
+                    return Optional.ofNullable(reqSect);
+                }
+
+                @Override
+                public boolean requiresTitled() {
+                    return reqTitled;
                 }
 
                 @Override

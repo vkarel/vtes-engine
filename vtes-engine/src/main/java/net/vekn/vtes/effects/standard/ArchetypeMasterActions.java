@@ -883,6 +883,7 @@ public final class ArchetypeMasterActions {
             referendum.callingMinion()
                     .filter(caller -> !caller.isContested())
                     .filter(caller -> "201698".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                     .ifPresent(ignored -> {
                         PlayerView p = referendum.callingPlayer();
                         if (!p.isOusted()) {
@@ -901,18 +902,9 @@ public final class ArchetypeMasterActions {
                     .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                     .ifPresent(caller -> {
                         caller.set(Attributes.LOCKED, true);
-                        caller.set(Attributes.STUN_COUNTERS,
-                                caller.optionalInteger(Attributes.STUN_COUNTERS, 0) + 1);
+                        caller.set(Attributes.STUN_COUNTERS, 1);
                     });
         }
-        referendum.callingMinion()
-                .filter(caller -> !caller.isContested())
-                .filter(caller -> "201702".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
-                .ifPresent(ignored -> {
-                    for (UUID pid : referendum.playersWhoVotedAgainst()) {
-                        payPool(game, game.view().player(pid), 1);
-                    }
-                });
     }
 
     /**

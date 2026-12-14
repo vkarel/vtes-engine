@@ -2,7 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.cards.crypt.CryptCardsL;
-import net.vekn.vtes.cards.crypt.CryptCardsMaToMe;
+import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
 import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
 import net.vekn.vtes.cards.crypt.CryptCardsS;
 
@@ -92,6 +92,8 @@ class VampireWave12DTest {
         t.declareBlock(bob, bobRealVentrue);
         t.passActionImpulseTo(alice);
         t.declareBlocked(alice);
+        // Bob passes ACTION_BLOCKED reaction impulse; engine opens ACTION_BLOCKED modifier/escape window for Alice
+        t.passActionImpulse(bob);
         t.playAction(alice, "200793:escape_block", krassimir, krassimir);
         assertThat(krassimir.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(t.game().view().currentCombat()).isEmpty();
@@ -127,10 +129,11 @@ class VampireWave12DTest {
         leDinhTho.set(Attributes.LOCKED, false);
         int bobHandSizeBefore = bob.hand().size();
         t.playAction(alice, "200824:discard_hand_card", leDinhTho, leDinhTho,
-                CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, bob),
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobHandTarget));
+                CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, bob));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
+        t.playAction(alice, "200824:choose_hand_discard", alice, leDinhTho,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobHandTarget));
         assertThat(bobHandTarget.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
         assertThat(bobLibDraw.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         assertThat(bob.hand()).hasSize(bobHandSizeBefore);
@@ -139,7 +142,7 @@ class VampireWave12DTest {
         t.playAction(alice, "200899:put_seduction", makarios, makarios,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobRealVentrue));
         t.resolveCurrentActionUnblocked();
-        assertThat(bobRealVentrue.optionalInteger(CryptCardsMaToMe.MAKARIOS_SEDUCTION_COUNTERS, 0))
+        assertThat(bobRealVentrue.optionalInteger(CryptCardsMaToMar.MAKARIOS_SEDUCTION_COUNTERS, 0))
                 .isEqualTo(1);
         assertThat(ActionModifier.isBlockingForbidden(t.game(), null, makarios, bobRealVentrue)).isTrue();
 
@@ -186,6 +189,8 @@ class VampireWave12DTest {
         marciana.set(Attributes.LOCKED, false);
         t.playAction(bob, "200899:burn_seduction", bobRealVentrue, makarios);
         ActionView burnSedAct = t.currentAction();
+        t.advanceActionTo(net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS);
+        t.passActionImpulseTo(alice);
         t.playAction(alice, "200913:grant_intercept", alice, marciana,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, aliceVentrue));
         assertThat(marciana.optionalBoolean(Attributes.LOCKED, false)).isTrue();
@@ -195,7 +200,7 @@ class VampireWave12DTest {
         assertThat(ActionModifier.blockerInterceptDelta(t.game(), burnSedAct, bobRealVentrue, aliceVentrue))
                 .isEqualTo(1);
         t.resolveCurrentActionUnblocked();
-        assertThat(bobRealVentrue.optionalInteger(CryptCardsMaToMe.MAKARIOS_SEDUCTION_COUNTERS, 0))
+        assertThat(bobRealVentrue.optionalInteger(CryptCardsMaToMar.MAKARIOS_SEDUCTION_COUNTERS, 0))
                 .isZero();
     }
 
@@ -273,7 +278,7 @@ class VampireWave12DTest {
         qufur.burn();
         t.pushAndHandle(Events.checkGameState());
         assertThat(qufur.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
-        assertThat(qufur.optionalBoolean(CryptCardsPtoQ.QUFUR_RETURN_ELIGIBLE, false)).isTrue();
+        assertThat(qufur.optionalBoolean(Attributes.QUFUR_RETURN_PENDING, false)).isTrue();
         t.enterPhase(alice, Phase.INFLUENCE);
         t.playAction(alice, "201143:return_to_uncontrolled", alice, qufur);
         assertThat(qufur.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.UNCONTROLLED);
@@ -286,8 +291,6 @@ class VampireWave12DTest {
                 CardTestHarness.Arg.of(CryptCardsL.LEANDRO_CHOICE, "lose_transfers"));
         assertThat(bob.optionalBoolean(CryptCardsL.LEANDRO_LOSE_TRANSFERS, false)).isTrue();
         t.enterPhase(bob, Phase.INFLUENCE);
-        bob.set(Attributes.TRANSFERS, 4);
-        t.pushAndHandle(Events.checkGameState());
         assertThat(bob.transfers()).isZero();
 
         // Sascha Vykos (ADV) (201245): draw 1 card after Bob plays a master; [MERGED] Sabbat Cardinal (+1 vote)

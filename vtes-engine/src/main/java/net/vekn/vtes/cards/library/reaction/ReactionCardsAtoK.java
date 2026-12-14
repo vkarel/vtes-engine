@@ -273,7 +273,9 @@ public final class ReactionCardsAtoK {
                         .gameAction(GameActionDefinitionBuilder.create()
                                 .reaction(ActionEffectDefinition.reaction()
                                         .onAttach((game, action, effect) -> game.view().currentReferendum()
-                                                .ifPresent(ReferendumView::cancel)))
+                                                .ifPresent(ref -> ref.cancel(effect.subject()
+                                                        .flatMap(s -> s.optionalId(Attributes.CONTROLLER))
+                                                        .orElse(null)))))
                                 .assignable(isVampire())
                                 .usable(allOf(
                                         readyToReactWithBlood(1),
@@ -1666,12 +1668,17 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder ecstasy(String id) {
+        BiPredicate<Game, View> notTargetingJohann = (game, subject) -> game.view().currentAction()
+                .map(ActionView::actingMinion)
+                .map(actor -> actor.isContested()
+                        || !"200712".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
+                .orElse(true);
         return ReactionCardHelpers.reactionCard(id, "Ecstasy", "ser", 0)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Ecstasy"))
                         .assignable(vampireWith("ser"))
-                        .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController())))
+                        .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController(), notTargetingJohann)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Ecstasy")
@@ -1687,7 +1694,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                                     }
                                 }))
                         .assignable(vampireWithSuperior("ser"))
-                        .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController())));
+                        .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController(), notTargetingJohann)));
     }
 
 /**
@@ -3082,6 +3089,32 @@ private static boolean isWeaponOrVehicle(View v) {
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
+    private static int maxKindredCoercionSelections(Game game, View subject, String cardId) {
+        if (game == null || subject == null) {
+            return 0;
+        }
+        int targetCount = kindredCoercionTargets(game, subject).size();
+        if (targetCount <= 0) {
+            return 0;
+        }
+        int blood = subject.optionalInteger(Attributes.BLOOD, 0);
+        Card card = game.cards() != null ? game.cards().byId(cardId) : null;
+        if (card == null) {
+            return Math.min(blood, targetCount);
+        }
+        PlayerView ctrl = game.view().player(subject.controllerId());
+        for (int k = targetCount; k >= 1; k--) {
+            net.vekn.vtes.effects.CostModifier.CostContext ctx = new net.vekn.vtes.effects.CostModifier.CostContext(
+                    game, card, null, net.vekn.vtes.enums.GameActionType.REACTION,
+                    subject, ctrl, null, 0, 0, k, 0, 0, 0);
+            int effBlood = net.vekn.vtes.effects.CardCostCalculator.effectiveCost(ctx).bloodCost();
+            if (effBlood <= blood) {
+                return k;
+            }
+        }
+        return 0;
+    }
+
     private static CardBuilder kindredCoercion(String id) {
         return CardBuilder.create(id)
                 .name("Kindred Coercion")
@@ -3096,9 +3129,7 @@ private static boolean isWeaponOrVehicle(View v) {
                                 .regions(Region.READY)
                                 .selections(1, 20)
                                 .maxSelections(av -> av.subject()
-                                        .map(s -> Math.min(
-                                                s.optionalInteger(Attributes.BLOOD, 0),
-                                                kindredCoercionTargets(av.game(), s).size()))
+                                        .map(s -> maxKindredCoercionSelections(av.game(), s, id))
                                         .orElse(0))
                                 .candidates(av -> av.subject()
                                         .map(s -> kindredCoercionTargets(av.game(), s)
@@ -3109,10 +3140,9 @@ private static boolean isWeaponOrVehicle(View v) {
                                 av.optionalString(Attributes.TARGET_MINIONS).orElse("")).size())
                         .assignable(vampireWith("dom"))
                         .usable(allOf(
-                                readyToReactWithBlood(1),
+                                isReadyToReact(),
                                 inReferendumState(ReferendumState.POLLING),
-                                (game, subject) -> subject != null
-                                        && !kindredCoercionTargets(game, subject).isEmpty()))
+                                (game, subject) -> maxKindredCoercionSelections(game, subject, id) >= 1))
                         .evaluate((game, av) -> {
     ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             List<UUID> targets = parseUuidList(
@@ -3130,9 +3160,7 @@ private static boolean isWeaponOrVehicle(View v) {
                                 .regions(Region.READY)
                                 .selections(1, 20)
                                 .maxSelections(av -> av.subject()
-                                        .map(s -> Math.min(
-                                                s.optionalInteger(Attributes.BLOOD, 0),
-                                                kindredCoercionTargets(av.game(), s).size()))
+                                        .map(s -> maxKindredCoercionSelections(av.game(), s, id))
                                         .orElse(0))
                                 .candidates(av -> av.subject()
                                         .map(s -> kindredCoercionTargets(av.game(), s)
@@ -3148,10 +3176,9 @@ private static boolean isWeaponOrVehicle(View v) {
                                 av.optionalString(Attributes.TARGET_MINIONS).orElse("")).size())
                         .assignable(vampireWithSuperior("dom"))
                         .usable(allOf(
-                                readyToReactWithBlood(1),
+                                isReadyToReact(),
                                 inReferendumState(ReferendumState.POLLING),
-                                (game, subject) -> subject != null
-                                        && !kindredCoercionTargets(game, subject).isEmpty()))
+                                (game, subject) -> maxKindredCoercionSelections(game, subject, id) >= 1))
                         .evaluate((game, av) -> {
     ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             UUID controllerId = av.controllerId();

@@ -118,6 +118,7 @@ public final class RetainerCards {
         add(cards, CardBuilder.create("100335")
                                         .name("Charnas the Imp")
                                         .type("Retainer")
+                                        .subtype("Demon")
                                         .clan("Tremere")
                                         .bloodCost(1)
                                         .unique()
@@ -179,43 +180,10 @@ public final class RetainerCards {
                                                         .evaluate((game, actionView) -> actionView.provider()
                                                                         .ifPresent(provider -> {
                                                                                 provider.set(Attributes.LOCKED, true);
-                                                                                actionView.subject().ifPresent(employer -> {
-                                                                                        if (employer.optionalCard()
-                                                                                                        .map(Card::isAlly)
-                                                                                                        .orElse(false)) {
-                                                                                                int life = employer
-                                                                                                                .optionalInteger(
-                                                                                                                                Attributes.LIFE,
-                                                                                                                                0);
-                                                                                                int nextLife = Math.max(0,
-                                                                                                                life - 1);
-                                                                                                employer.set(Attributes.LIFE,
-                                                                                                                nextLife);
-                                                                                                if (nextLife <= 0) {
-                                                                                                        game.queue().push(Events
-                                                                                                                        .changeMinionRegion(
-                                                                                                                                        employer.id(),
-                                                                                                                                        Region.ASH_HEAP,
-                                                                                                                                        RegionChangeCause.CARD_EFFECT));
-                                                                                                }
-                                                                                        } else {
-                                                                                                int blood = employer
-                                                                                                                .optionalInteger(
-                                                                                                                                Attributes.BLOOD,
-                                                                                                                                0);
-                                                                                                if (blood >= 1) {
-                                                                                                        StandardGameActions
-                                                                                                                        .payBlood(employer,
-                                                                                                                                        1);
-                                                                                                } else {
-                                                                                                        game.queue().push(Events
-                                                                                                                        .changeMinionRegion(
-                                                                                                                                        employer.id(),
-                                                                                                                                        Region.TORPOR,
-                                                                                                                                        RegionChangeCause.CARD_EFFECT));
-                                                                                                }
-                                                                                        }
-                                                                                });
+                                                                                actionView.subject().ifPresent(employer ->
+                                                                                                net.vekn.vtes.effects.standard.MinionActionResolvers
+                                                                                                                .inflictNonCombatDamage(
+                                                                                                                                game, provider, employer, 1, false));
                                                                         })))
                                         .providedGameAction(GameActionDefinitionBuilder.create("100335:reattach")
                                                         .name("Charnas the Imp: Choose New Employer")
@@ -834,6 +802,7 @@ public final class RetainerCards {
                                         .providedGameAction(GameActionDefinitionBuilder.create("102360:reduce_cost")
                                                         .name("Szlachta Assistant: Reduce Ghoul Ally Cost (-2)")
                                                         .use()
+                                                        .usableInPayCost()
                                                         .assignable(isPlayer())
                                                         .usable((game, provider, subject) -> {
                                                                 if (provider == null || !provider.isInPlay()
@@ -1437,6 +1406,7 @@ private static GameActionDefinitionBuilder employRetainer(
             BiPredicate<Game, View> usable) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
+                        .actionKind(ActionKind.EMPLOY)
                         .baseStealth(1)
                         .directed(false)
                         .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
@@ -1455,6 +1425,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
             BiPredicate<Game, View> usable) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
+                        .actionKind(ActionKind.EMPLOY)
                         .baseStealth(1)
                         .directed(false)
                         .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(

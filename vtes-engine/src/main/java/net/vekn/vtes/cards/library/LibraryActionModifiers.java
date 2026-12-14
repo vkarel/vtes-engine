@@ -314,7 +314,10 @@ public final class LibraryActionModifiers {
                 }
                 UUID actorId = action.actingMinionId();
                 return actorId != null
-                        && actorId.equals(source.optionalId(Attributes.GRAND_BALL_UNBLOCKABLE_VAMPIRE).orElse(null));
+                        && actorId.equals(source.optionalId(Attributes.GRAND_BALL_UNBLOCKABLE_VAMPIRE).orElse(null))
+                        && actor != null
+                        && CardRequirements.evaluateWithoutPlayAsAliases(
+                                () -> CardRequirements.hasClan("Toreador").test(game, actor));
             }
         };
     }

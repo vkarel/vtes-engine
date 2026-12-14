@@ -2289,6 +2289,7 @@ private static TriggerDefinitionBuilder alMuntathirClanLimitTrigger() {
                                 .orElse(List.of()))
                         .build())
                 .assignable(isPlayer())
+                .usableInPayCost()
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
                 .usable((game, provider, subject) -> {
                     if (provider == null

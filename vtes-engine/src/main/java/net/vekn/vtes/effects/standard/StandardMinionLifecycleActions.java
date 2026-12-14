@@ -552,7 +552,7 @@ public final class StandardMinionLifecycleActions {
                         inRegion(Region.UNCONTROLLED),
                         (game, subject) -> {
                             int capacity = subject.optionalInteger(Attributes.CAPACITY, 0);
-                            if (capacity <= 0 || !canPayBlood(capacity).test(game, subject)) {
+                            if (capacity <= 0 || subject.optionalInteger(Attributes.BLOOD, 0) < capacity) {
                                 return false;
                             }
                             int scarceCost = scarceInfluenceOutPoolCost(game, subject);
@@ -577,6 +577,38 @@ public final class StandardMinionLifecycleActions {
                     }
                     card.moveTo(Region.READY);
                     player.reconcile();
+                    game.checkContest(card);
+                    if (card.optionalCard().map(Card::isImbued).orElse(false)
+                            && !card.booleanValue(Attributes.NO_ENTER_PLAY_CONVICTION, false).value()) {
+                        CardView conviction = player.library().stream()
+                                .filter(c -> c.optionalCard()
+                                        .map(cc -> "Conviction".equalsIgnoreCase(cc.get(Card.TYPE)))
+                                        .orElse(false))
+                                .findFirst()
+                                .or(() -> player.ashHeap().stream()
+                                        .filter(c -> c.optionalCard()
+                                                .map(cc -> "Conviction".equalsIgnoreCase(cc.get(Card.TYPE)))
+                                                .orElse(false))
+                                        .findFirst())
+                                .or(() -> player.hand().stream()
+                                        .filter(c -> c.optionalCard()
+                                                .map(cc -> "Conviction".equalsIgnoreCase(cc.get(Card.TYPE)))
+                                                .orElse(false))
+                                        .findFirst())
+                                .orElse(null);
+                        if (conviction != null) {
+                            Region prevReg = conviction.optionalEnum(Attributes.REGION, Region.class, null);
+                            conviction.moveTo(Region.IN_PLAY);
+                            card.attachView(conviction);
+                            player.reconcile();
+                            if (prevReg == Region.LIBRARY) {
+                                shuffleLibrary(player);
+                            } else if (prevReg == Region.HAND) {
+                                GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                            }
+                            game.reconcile();
+                        }
+                    }
                     String vampName = card.optionalCard().map(Card::name).orElse("Vampire");
                     String detail = scarceCost > 0
                             ? vampName + " entered ready region (paid " + scarceCost + " pool for Scarce)"
@@ -1027,7 +1059,9 @@ public final class StandardMinionLifecycleActions {
         }
         String normalized = discipline.length() == 3 ? DisciplineHelper.toDiscipline(discipline) : discipline;
         DisciplineLevel current = vampire.enumValue(normalized, DisciplineLevel.class).value();
-        DisciplineLevel next = current == DisciplineLevel.INFERIOR
+        boolean isIanForestal = !vampire.isContested()
+                && "200616".equals(vampire.optionalString(Attributes.CARD_ID).orElse(null));
+        DisciplineLevel next = (current == DisciplineLevel.INFERIOR || isIanForestal)
                 ? DisciplineLevel.SUPERIOR
                 : DisciplineLevel.INFERIOR;
         vampire.set(normalized, next.toString());
@@ -1243,10 +1277,16 @@ public final class StandardMinionLifecycleActions {
             String basePrintedSect = baseCard.get(Card.SECT);
             String advPrintedSect = advCard.get(Card.SECT);
             String entitySect = inPlay.get(Attributes.SECT);
+            String basePrintedClan = baseCard.get(Card.CLAN);
+            String advPrintedClan = advCard.get(Card.CLAN);
+            String entityClan = inPlay.get(Attributes.CLAN);
             inPlay.set(Attributes.CARD_ID, advCard.id());
             incoming.set(Attributes.CARD_ID, baseCard.id());
             if (entitySect != null && advPrintedSect != null && !advPrintedSect.equalsIgnoreCase(basePrintedSect)) {
                 inPlay.set(Attributes.SECT, (String) null);
+            }
+            if (entityClan != null && advPrintedClan != null && !advPrintedClan.equalsIgnoreCase(basePrintedClan)) {
+                inPlay.set(Attributes.CLAN, (String) null);
             }
             int newCap = inPlay.integerValue(Attributes.CAPACITY, 0).value();
             if (newCap > 0 && inPlay.optionalInteger(Attributes.BLOOD, 0) > newCap) {
@@ -1594,6 +1634,13 @@ public final class StandardMinionLifecycleActions {
                 for (CostModifier.RescueCostModifier modifier : modifiers) {
                     cost += modifier.bloodCostDelta(game, source, actor, target);
                 }
+                Optional<Card> mergedOpt = source.optionalMergedCard();
+                if (mergedOpt.isPresent()
+                        && source.optionalCard().map(c -> !mergedOpt.get().id().equals(c.id())).orElse(true)) {
+                    for (CostModifier.RescueCostModifier modifier : mergedOpt.get().rescueCostModifiers()) {
+                        cost += modifier.bloodCostDelta(game, source, actor, target);
+                    }
+                }
             }
         }
         return Math.max(0, cost);
@@ -1754,7 +1801,10 @@ public final class StandardMinionLifecycleActions {
         Objects.requireNonNull(action, "action is null");
         Objects.requireNonNull(blocker, "blocker is null");
         if (!isVampire().test(game, blocker)
-                || CardRequirements.isBloodCursed().test(game, blocker)) {
+                || CardRequirements.isBloodCursed().test(game, blocker)
+                || net.vekn.vtes.effects.ActionModifier
+                        .actionDefinitionProhibitionReason(game, blocker, StandardGameActions.DIABLERIE)
+                        .isPresent()) {
             return false;
         }
         View victim = game.getView(action.actingMinionId());
@@ -1944,7 +1994,10 @@ public final class StandardMinionLifecycleActions {
         Objects.requireNonNull(victim, "victim is null");
         if (!combat.isGoingToTorpor(victim.id())
                 || hasHostageCounters(victim)
-                || CardRequirements.isBloodCursed().test(game, diablerist)) {
+                || CardRequirements.isBloodCursed().test(game, diablerist)
+                || net.vekn.vtes.effects.ActionModifier
+                        .actionDefinitionProhibitionReason(game, diablerist, StandardGameActions.DIABLERIE)
+                        .isPresent()) {
             return;
         }
         if (victim.interceptBurnReplacement(Region.ASH_HEAP)) {
@@ -2080,7 +2133,13 @@ public final class StandardMinionLifecycleActions {
         }
     }
 
-    private static void resolveDiablerieAction(Game game, ActionView action) {
+    /**
+     * Resolves a standard or card-provided diablerie action against a torpor vampire.
+     *
+     * @param game   the current game instance, must not be null
+     * @param action the resolving diablerie action, must not be null
+     */
+    public static void resolveDiablerieAction(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         View actor = game.getView(action.actingMinionId());

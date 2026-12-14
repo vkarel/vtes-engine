@@ -246,6 +246,28 @@ public class GameView extends View {
         Optional<UUID> activeId = optionalId(Attributes.ACTIVE_PLAYER);
         if (previous != phase) {
             clearCurrentMasterLog();
+            if (previous == Phase.MASTER) {
+                game().views()
+                        .filter(v -> v.optionalBoolean(Attributes.MATTHEW_MASTER_DISCOUNT_READY, false))
+                        .forEach(v -> v.set(Attributes.MATTHEW_MASTER_DISCOUNT_READY, (String) null));
+            }
+            if (previous == Phase.INFLUENCE) {
+                game().views()
+                        .filter(v -> v.optionalBoolean(Attributes.QUFUR_RETURN_ACTIVE, false)
+                                || v.optionalBoolean(Attributes.PAULO_BLOOD_READY, false)
+                                || v.optionalBoolean("porphyrionSearchReady", false))
+                        .forEach(v -> {
+                            if (v.optionalBoolean(Attributes.QUFUR_RETURN_ACTIVE, false)) {
+                                v.set(Attributes.QUFUR_RETURN_ACTIVE, (String) null);
+                            }
+                            if (v.optionalBoolean(Attributes.PAULO_BLOOD_READY, false)) {
+                                v.set(Attributes.PAULO_BLOOD_READY, (String) null);
+                            }
+                            if (v.optionalBoolean("porphyrionSearchReady", false)) {
+                                v.set("porphyrionSearchReady", (String) null);
+                            }
+                        });
+            }
             if (activeId.isPresent()) {
                 fireTriggers(TriggerContext.phaseEnd(previous, activeId.get()));
             }
@@ -261,6 +283,29 @@ public class GameView extends View {
                 net.vekn.vtes.effects.standard.StandardGameActions.clearShadowSentinelForPlayer(game(), active.id());
                 net.vekn.vtes.effects.standard.StandardGameActions.maybeTriggerGnaeusUnlock(game(), active);
                 TimedMinionRestrictions.expireForPlayerUnlock(game(), active.id());
+            }
+            if (phase == Phase.MASTER && previous != Phase.MASTER) {
+                boolean hasTwoBaseMasters = game().views().anyMatch(v ->
+                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isAnyContested()
+                                && active.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && v.optionalCard()
+                                        .map(c -> Boolean.parseBoolean(c.get(Attributes.TWO_BASE_MASTER_PHASE_ACTIONS)))
+                                        .orElse(false));
+                if (hasTwoBaseMasters) {
+                    active.set(Attributes.MASTER_ACTIONS, active.masterActions() + 1);
+                }
+            }
+            if (phase == Phase.INFLUENCE && previous != Phase.INFLUENCE) {
+                game().views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                && active.id().equals(v.optionalId(Attributes.OWNER).orElse(null))
+                                && v.optionalBoolean(Attributes.QUFUR_RETURN_PENDING, false))
+                        .forEach(v -> {
+                            v.set(Attributes.QUFUR_RETURN_PENDING, (String) null);
+                            v.set(Attributes.QUFUR_RETURN_ACTIVE, true);
+                            v.syncProvidedGameActions();
+                        });
             }
             if (phase == Phase.DISCARD) {
                 active.set(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0);

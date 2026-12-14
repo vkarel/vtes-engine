@@ -142,7 +142,12 @@ public class ActionView extends View {
                 .filter(id -> !id.equals(actingMinionId))
                 .flatMap(id -> findView(game, id))
                 .orElse(null);
-        View sourceCard = providerView != null ? providerView : subjectView;
+        View explicitSourceCard = readyAction.optionalId(Attributes.SOURCE_CARD)
+                .filter(id -> !id.equals(actingMinionId))
+                .flatMap(id -> findView(game, id))
+                .orElse(null);
+        View sourceCard = explicitSourceCard != null ? explicitSourceCard
+                : (providerView != null ? providerView : subjectView);
         String resolvedCardId = readyAction.definition().cardId()
                 .or(() -> sourceCard != null ? sourceCard.optionalString(Attributes.CARD_ID) : Optional.empty())
                 .orElse(null);
@@ -182,6 +187,13 @@ public class ActionView extends View {
                 });
             }
         }
+        if (actionDef.actionKind() == ActionKind.ENTER_COMBAT
+                && !copiedArgs.contains(Attributes.TARGET_MINION)
+                && providerView != null
+                && CardRequirements.isMinion().test(game, providerView)) {
+            copiedArgs.add(Attributes.TARGET_MINION);
+            builder.argument(Attributes.TARGET_MINION, providerView.id().toString());
+        }
         if (actionDef.actionKind() == ActionKind.BLEED && !copiedArgs.contains(Attributes.TARGET_PLAYER)) {
             findPlayerView(game, actingPlayerId)
                     .flatMap(actor -> actor.optionalId(Attributes.PREY))
@@ -208,7 +220,7 @@ public class ActionView extends View {
                         .anyMatch(att -> att.isInPlay()
                                 && !att.isContested()
                                 && "102281".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
-                if (hasShadowCloak && !CardRequirements.hasDiscipline("aus").test(game, actingMinion)) {
+                if (hasShadowCloak && !CardRequirements.hasActualDiscipline("aus").test(game, actingMinion)) {
                     game.removeEntity(actionView.id());
                     if (game.hasView(readyAction.id())) {
                         game.removeGameAction(readyAction.id());
@@ -227,11 +239,35 @@ public class ActionView extends View {
             }
             throw context.invalidArgument(vampireAnnounceRejection.get()).build();
         }
+        int extraAnnounceBlood = ActionModifier
+                .announcementBloodCost(game, actionView, actingMinion, actingPlayerId);
+        if (extraAnnounceBlood > 0) {
+            if (actingMinion.optionalInteger(Attributes.BLOOD, 0) < extraAnnounceBlood) {
+                game.removeEntity(actionView.id());
+                if (game.hasView(readyAction.id())) {
+                    game.removeGameAction(readyAction.id());
+                }
+                throw context.invalidArgument(
+                        "Acting minion must burn " + extraAnnounceBlood + " blood to announce this action").build();
+            }
+            StandardGameActions.payBlood(actingMinion, extraAnnounceBlood);
+        }
 
         game.views()
                 .filter(v -> v.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD).isPresent()
                         || v.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).isPresent()
-                        || v.optionalBoolean(net.vekn.vtes.cards.crypt.CryptCardsG.GOLD_PAN_DAN_UNLOCK_READY, false))
+                        || v.optionalBoolean(net.vekn.vtes.cards.crypt.CryptCardsG.GOLD_PAN_DAN_UNLOCK_READY, false)
+                        || v.optionalBoolean(Attributes.IAN_CARFAX_UNLOCK_READY, false)
+                        || v.optionalId(Attributes.HECATE_BLEED_TARGET).isPresent()
+                        || v.optionalString(Attributes.HENRY_COMBAT_CARDS).isPresent()
+                        || v.optionalBoolean(Attributes.HERBERT_EQUIP_DRAW_READY, false)
+                        || v.optionalId(Attributes.ICARUS_BLEED_PEEK_TARGET).isPresent()
+                        || v.optionalString(Attributes.MARTHE_RECOVERABLE_CARDS).isPresent()
+                        || v.optionalBoolean(Attributes.MATASUNTHA_POOL_READY, false)
+                        || v.optionalId(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET).isPresent()
+                        || v.optionalBoolean(Attributes.MARTA_DIABLERIE_READY, false)
+                        || v.optionalBoolean(Attributes.MAUREEN_POOL_READY, false)
+                        || v.optionalInteger(Attributes.MONTY_PENDING_TITLE_VOTES).isPresent())
                 .toList()
                 .forEach(v -> {
                     if (v.optionalId(Attributes.RECYCLABLE_ASH_HEAP_CARD).isPresent()) {
@@ -242,6 +278,45 @@ public class ActionView extends View {
                     }
                     if (v.optionalBoolean(net.vekn.vtes.cards.crypt.CryptCardsG.GOLD_PAN_DAN_UNLOCK_READY, false)) {
                         v.set(net.vekn.vtes.cards.crypt.CryptCardsG.GOLD_PAN_DAN_UNLOCK_READY, (String) null);
+                    }
+                    if (v.optionalBoolean(Attributes.IAN_CARFAX_UNLOCK_READY, false)) {
+                        v.set(Attributes.IAN_CARFAX_UNLOCK_READY, (String) null);
+                    }
+                    if (v.optionalId(Attributes.HECATE_BLEED_TARGET).isPresent()) {
+                        v.set(Attributes.HECATE_BLEED_TARGET, (UUID) null);
+                    }
+                    if (v.optionalString(Attributes.HENRY_COMBAT_CARDS).isPresent()) {
+                        v.set(Attributes.HENRY_COMBAT_CARDS, (String) null);
+                    }
+                    if (v.optionalBoolean(Attributes.HERBERT_EQUIP_DRAW_READY, false)) {
+                        v.set(Attributes.HERBERT_EQUIP_DRAW_READY, (String) null);
+                    }
+                    if (v.optionalId(Attributes.ICARUS_BLEED_PEEK_TARGET).isPresent()) {
+                        v.set(Attributes.ICARUS_BLEED_PEEK_TARGET, (UUID) null);
+                    }
+                    if (v.optionalString(Attributes.MARTHE_RECOVERABLE_CARDS).isPresent()) {
+                        v.set(Attributes.MARTHE_RECOVERABLE_CARDS, (String) null);
+                    }
+                    if (v.optionalBoolean(Attributes.MATASUNTHA_POOL_READY, false)) {
+                        v.set(Attributes.MATASUNTHA_POOL_READY, (String) null);
+                    }
+                    if (v.optionalId(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET).isPresent()) {
+                        v.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, (UUID) null);
+                    }
+                    if (v.optionalBoolean(Attributes.MARTA_DIABLERIE_READY, false)) {
+                        v.set(Attributes.MARTA_DIABLERIE_READY, (String) null);
+                    }
+                    if (v.optionalBoolean(Attributes.MAUREEN_POOL_READY, false)) {
+                        v.set(Attributes.MAUREEN_POOL_READY, (String) null);
+                    }
+                    if (v.optionalInteger(Attributes.MONTY_PENDING_TITLE_VOTES).isPresent()) {
+                        v.set(Attributes.MONTY_PENDING_TITLE_VOTES, (String) null);
+                    }
+                    if (v.optionalId(Attributes.RICHARD_BLEED_TARGET_PLAYER).isPresent()) {
+                        v.set(Attributes.RICHARD_BLEED_TARGET_PLAYER, (String) null);
+                    }
+                    if (v.optionalId(net.vekn.vtes.cards.crypt.CryptCardsR.REG_DRISCOLL_EQUIPPED_CARD).isPresent()) {
+                        v.set(net.vekn.vtes.cards.crypt.CryptCardsR.REG_DRISCOLL_EQUIPPED_CARD, (String) null);
                     }
                 });
         if (actionDef.locksActingMinion()
@@ -777,6 +852,51 @@ public class ActionView extends View {
                 .anyMatch(effect -> effect.definition().wakesSubject()
                         && Optional.of(minionId).equals(
                                 effect.optionalId(Attributes.TARGET_MINION).or(effect::subjectId)));
+    }
+
+    /**
+     * Tests whether {@code minionId} has been woken for this action by an attached wake effect
+     * permitting reaction cards requiring {@code requiredDisciplines}. Unrestricted wake effects
+     * permit all reaction cards; discipline-restricted wake effects (e.g., {@code Helena}'s
+     * {@code [aus]}-only wake) permit only reaction cards requiring one of the allowed disciplines.
+     *
+     * @param minionId            the minion UUID to check
+     * @param requiredDisciplines discipline keys required by the reaction card/mode being played
+     * @return {@code true} if {@code minionId} is woken for playing this reaction
+     */
+    public boolean isAwakeForReaction(UUID minionId, java.util.Collection<String> requiredDisciplines) {
+        if (minionId == null) {
+            return false;
+        }
+        for (ActionEffectView effect : attachedEffects()) {
+            if (!effect.definition().wakesSubject()) {
+                continue;
+            }
+            if (!Optional.of(minionId).equals(effect.optionalId(Attributes.TARGET_MINION).or(effect::subjectId))) {
+                continue;
+            }
+            java.util.Set<String> allowed = effect.definition().wakeReactionDisciplines();
+            if (allowed.isEmpty()) {
+                return true;
+            }
+            if (requiredDisciplines != null) {
+                for (String req : requiredDisciplines) {
+                    if (req != null && !req.isBlank()) {
+                        String rawLower = req.trim().toLowerCase(java.util.Locale.ROOT);
+                        String resolved = rawLower.length() == 3
+                                ? net.vekn.vtes.cards.DisciplineHelper.toDiscipline(rawLower)
+                                : rawLower;
+                        String resolvedLower = resolved != null
+                                ? resolved.toLowerCase(java.util.Locale.ROOT)
+                                : rawLower;
+                        if (allowed.contains(rawLower) || allowed.contains(resolvedLower)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -1437,6 +1557,10 @@ public class ActionView extends View {
 
     private void activateBlock(View minion, ActionEffectView triggeringEffect) {
         payBlockAttemptCosts(minion);
+        if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+            returnFromFailedBlock(minion.id());
+            return;
+        }
         int nextAttempt = blockAttempt() + 1;
         UUID blockerController = minion.optionalId(Attributes.CONTROLLER)
                 .orElseGet(this::actingPlayerId);
@@ -1672,7 +1796,19 @@ public class ActionView extends View {
             if (CardRequirements.isVampire().test(game(), minion)) {
                 StandardGameActions.payBlood(minion, amount);
             } else {
-                minion.set(Attributes.LIFE, Math.max(0, minion.optionalInteger(Attributes.LIFE, 0) - amount));
+                int remaining = Math.max(0, minion.optionalInteger(Attributes.LIFE, 0) - amount);
+                minion.set(Attributes.LIFE, remaining);
+                if (remaining <= 0) {
+                    if (CardRequirements.isImbued().test(game(), minion)) {
+                        minion.set(Attributes.LOCKED, false);
+                        minion.moveTo(Region.INCAPACITATED);
+                    } else {
+                        minion.burn(Region.ASH_HEAP);
+                    }
+                    minion.optionalId(Attributes.CONTROLLER)
+                            .map(game().view()::player)
+                            .ifPresent(PlayerView::reconcile);
+                }
             }
         }
     }
@@ -2448,6 +2584,7 @@ public class ActionView extends View {
     private void returnToSelectBlockers() {
         set(Attributes.BLOCKING_MINION, (UUID) null);
         set(Attributes.INTERCEPT, (String) null);
+        set("marialenaBlockedBurned", (String) null);
         Optional<UUID> currentBlocker = currentBlockingPlayerId();
         if (currentBlocker.isPresent()) {
             UUID blockerOwnerId = currentBlocker.get();

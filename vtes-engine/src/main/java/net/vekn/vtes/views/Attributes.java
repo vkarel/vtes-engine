@@ -1081,4 +1081,140 @@ public interface Attributes {
     String GROTESQUE_BIND_PENDING = "grotesqueBindPending";
     /** Comma-separated younger vampire UUIDs who attempted and failed to block {@code Gwyedd} ({@code 200556})'s undirected action. */
     String GWYEDD_FAILED_BLOCKERS = MarkerLifetime.ACTION_END.key("gwyeddFailedBlockers");
+    /** Optional Methuselah UUID of the opposing minion's controller when {@code Hector Trelane} ({@code 200582}) commits Amaranth in combat ({@code [LSJ 20091210]}). */
+    String HECTOR_AMARANTH_OPPONENT_PLAYER = "hectorAmaranthOpponentPlayer";
+    /** Boolean idempotency flag on {@code CombatView} indicating {@code Hector Trelane} ({@code 200582})'s 4-pool opponent reward has already been granted. */
+    String HECTOR_COMBAT_POOL_GRANTED = "hectorCombatPoolGranted";
+    /** Boolean card marker indicating a minion cannot have or use equipment (e.g., {@code Helen Fairchild} {@code 200585}). */
+    String CANNOT_HAVE_OR_USE_EQUIPMENT = "cannotHaveOrUseEquipment";
+    /** Boolean card marker indicating any other vampire contesting this vampire's title must yield during their unlock phase (e.g., {@code Hardestadt} {@code 200568}). */
+    String TITLE_CONTEST_FORCE_YIELD = "titleContestForceYield";
+    /** Boolean flag on {@code Herbert Westin} ({@code 200591}) marking that he just performed a successful equip action and controller may draw 1 card. */
+    String HERBERT_EQUIP_DRAW_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("herbertEquipDrawReady");
+    /** Optional Methuselah UUID on {@code Icarus, The Manchurian} ({@code 200619}) whose hand may be looked at after a successful bleed. */
+    String ICARUS_BLEED_PEEK_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("icarusBleedPeekTarget");
+    /** Boolean flag on an attached card indicating it was stashed face-down under {@code Hukros} ({@code 200612}) and is playable by him as if from hand. */
+    String HUKROS_STASHED_CARD = "hukrosStashedCard";
+    /** Optional Methuselah UUID on a card or game view recording a viewer allowed to privately inspect a revealed hidden card (e.g., {@code Harrod} {@code 200573}, {@code Hukros} {@code 200612}). */
+    String PRIVATE_PEEK_VIEWER = "privatePeekViewer";
+    /** Optional Methuselah UUID on a card recording the target Methuselah whose hand was privately revealed to {@link #PRIVATE_PEEK_VIEWER} (e.g., {@code Icarus} {@code 200619}, {@code Iris Bennett} {@code 200641}). */
+    String PRIVATE_PEEK_HAND_TARGET = "privatePeekHandTarget";
+    /** Integer counter of pending extra draws on {@code Ira Rivers} ({@code 200639}) triggered by playing cards requiring Auspex. */
+    String IRA_EXTRA_DRAW_COUNT = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("iraExtraDrawCount");
+    /** Scoped integer count of pending Master: Discipline searches on {@code Husamettin} ({@code 200614}). */
+    String HUSAMETTIN_DISCIPLINE_SEARCH_COUNT = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("husamettinDisciplineSearchCount");
+    /** Boolean flag on {@code Huldu, The Desecrator} ({@code 201757}) marking that her once-per-combat damage prevention has been used in the current combat. */
+    String HULDU_COMBAT_PREVENT_USED = MarkerLifetime.COMBAT_END.key("hulduCombatPreventUsed");
+    /** Boolean flag on {@code Inez "Nurse216" Villagrande} ({@code 200632}) marking that her enter-play pre-contest Innocence power search is pending ({@code [LSJ 20080526]}). */
+    String INEZ_ENTER_PLAY_PENDING = "inezEnterPlayPending";
+    /** Semicolon-delimited {@code actionId} / combat card UUIDs played by {@code Henry Taylor} ({@code 200590}) during the most recent resolving action. */
+    String HENRY_COMBAT_CARDS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("henryCombatCards");
+    /** Boolean flag on {@code Ilonka} ({@code 201673}) indicating her controller has looked at the bleeding Methuselah's hand and is deciding whether to randomly discard a card. */
+    String ILONKA_HAND_PEEKED = "ilonkaHandPeeked";
+    /** Optional Methuselah UUID of the bleeding player whose hand {@code Ilonka} ({@code 201673}) may peek after a successful bleed against her controller. */
+    String ILONKA_PENDING_VICTIM_PLAYER = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("ilonkaPendingVictimPlayer");
+    /** Optional Methuselah UUID of the bleeding player in {@code Ilonka}'s pending post-bleed prompt. */
+    String ILONKA_PENDING_ACTOR_PLAYER = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("ilonkaPendingActorPlayer");
+    /** Serialized boolean marker on {@code Ian Carfax} ({@code 201697}) when eligible to unlock after combat. */
+    String IAN_CARFAX_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("ianCarfaxUnlockReady");
+    /** Serialized UUID attribute on {@code Hecate} ({@code 200580}) naming the Methuselah she just bled. */
+    String HECATE_BLEED_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("hecateBleedTarget");
+    /** Optional Methuselah UUID recording who canceled a {@code GameActionView} or {@code ReferendumView} (e.g., {@code Johannes Castelein} {@code 200713}). */
+    String CANCELING_PLAYER = "cancelingPlayer";
+    /** Optional vampire UUID on {@code Jack Drake} ({@code 200655}) naming a younger vampire that just entered play from controller's uncontrolled region and may burn 1 blood to become Anarch. */
+    String JACK_DRAKE_ANARCH_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("jackDrakeAnarchTarget");
+    /** Optional card UUID on {@code Jara Drory} ({@code 200677}) recording the card randomly peeked from predator's hand during unlock phase for optional 1-blood ash-heap swap. */
+    String JARA_PEEKED_CARD = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("jaraPeekedCard");
+    /** Optional vampire UUID on {@code CombatView} recording the blocking vampire that must burn 1 blood after combat ends with {@code Jason, The World's Voice} ({@code 200679}). */
+    String JASON_COMBAT_BLOCKER_BURN = MarkerLifetime.COMBAT_END.key("jasonCombatBlockerBurn");
+    /** Optional test-hook card UUID on {@code Josef von Bauren} ({@code 200720}) forcing deterministic random-discard selection. */
+    String JOSEF_FORCED_DISCARD_CARD = "josefForcedDiscardCard";
+    /** Optional test-hook comma-separated card UUIDs on {@code Jaggedy Andy} ({@code 200665}) forcing deterministic random-discard selection on torpor. */
+    String JAGGEDY_ANDY_FORCED_DISCARDS = "jaggedyAndyForcedDiscards";
+    /** Boolean flag on a hunting ground permanent indicating its effects are canceled until the end of the turn (e.g., {@code Klaus van der Veken} {@code 200788}). */
+    String HUNTING_GROUND_CANCELLED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("huntingGroundCancelled");
+    /** Optional ally entity UUID on {@code ActionView} queued to burn at the end of the action because it blocked {@code Kamiri wa Itherero} ({@code 200749}) and combat occurred. */
+    String KAMIRI_BURN_BLOCKING_ALLY = MarkerLifetime.ACTION_END.key("kamiriBurnBlockingAlly");
+    /** Optional vampire entity UUID on {@code ReferendumView} treated as Camarilla for voter-sect checks because it played a Camarilla-requiring referendum card via a play-as alias (e.g., {@code Closed Session} played by {@code Karl Schrekt} or merged {@code Kemintiri ADV}). */
+    String CAMARILLA_ALIAS_VOTER = "camarillaAliasVoter";
+    /** Optional card UUID on {@code Kurt Densch} ({@code 200795}) recording the top library card peeked during his controller's unlock phase. */
+    String KURT_DENSCH_PEEKED_CARD = MarkerLifetime.UNLOCK_PHASE_END.key("kurtDenschPeekedCard");
+    /** Boolean card marker indicating this vampire cannot receive any political title (e.g., {@code Lena Rowe} {@code 200830}). */
+    String CANNOT_RECEIVE_TITLE = "cannotReceiveTitle";
+    /** Boolean card marker indicating this Imbued does not gain a conviction as normal when entering play (e.g., {@code Liz "Ticket312" Thornton} {@code 200846}). */
+    String NO_ENTER_PLAY_CONVICTION = "noEnterPlayConviction";
+    /** Combat-round stamp {@code "<combatId>:<round>"} on a stolen equipment item locking it from use until the next combat round ({@code [LSJ 19980206]}). */
+    String STOLEN_EQUIPMENT_ROUND = MarkerLifetime.COMBAT_END.key("stolenEquipmentRound");
+    /** Boolean flag on {@code ActionView} recording that the blocking minion actually transitioned from unlocked to locked for this successful block. */
+    String BLOCKER_LOCKED_BY_BLOCK = MarkerLifetime.ACTION_END.key("blockerLockedByBlock");
+    /** Boolean card marker forbidding this minion from maneuvering to long range (e.g., {@code Lorrie Dunsirn} {@code 200859}). */
+    String CANNOT_MANEUVER_TO_LONG = "cannotManeuverToLong";
+    /** Boolean card marker forbidding this minion from pressing to end combat (e.g., {@code Lorrie Dunsirn} {@code 200859}). */
+    String CANNOT_PRESS_TO_END = "cannotPressToEnd";
+    /** Boolean card marker forbidding this minion from pressing to continue combat (e.g., {@code Mukhtar Bey} {@code 201021}). */
+    String CANNOT_PRESS_TO_CONTINUE = "cannotPressToContinue";
+    /** Integer hand-size bonus on {@code PlayerView} granted by {@code Luc} ({@code 200866}) until controller's next unlock phase. */
+    String LUC_HAND_SIZE_BONUS = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("lucHandSizeBonus");
+    /** Optional vampire UUID on {@code ReferendumView} silenced from casting votes or ballots by {@code Laszlo Mirac} ({@code 200815}). */
+    String LASZLO_SILENCED_VAMPIRE = "laszloSilencedVampire";
+    /** Optional target Methuselah UUID on {@code Le Dinh Tho} ({@code 200824}) awaiting post-resolution hand-card discard choice. */
+    String LE_DINH_THO_PENDING_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("leDinhThoPendingTarget");
+    /** Boolean card marker indicating controller and this vampire may play cards requiring any clan and/or sect as if she belonged to that clan/sect ({@code Mata Hari} {@code 200955}). */
+    String PLAY_AS_ANY_CLAN_AND_SECT = "playAsAnyClanAndSect";
+    /** Combat-scoped boolean flag on {@code Merrill Molitor} ({@code 200979}) indicating the player armed his optional once-per-combat treat-1-aggravated-as-normal ability during damage resolution. */
+    String MERRILL_AGG_ARMED = MarkerLifetime.COMBAT_END.key("merrillAggArmed");
+    /** Boolean flag on {@code Maris Streck} ({@code 200935}) marking that her top-5 library rearrangement follow-up is pending after her action resolves. */
+    String MARIS_REARRANGE_PENDING = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("marisRearrangePending");
+    /** Action-scoped boolean flag on {@code Maskini} ({@code 200953}) recording that he attempted and failed to block during the active action. */
+    String MASKINI_FAILED_BLOCK = MarkerLifetime.ACTION_END.key("maskiniFailedBlock");
+    /** Boolean flag on {@code Marta} ({@code 200941}) marking that she just diablerized an older vampire and may optionally gain 1 blood. */
+    String MARTA_DIABLERIE_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("martaDiablerieReady");
+    /** Boolean flag on {@code Maureen, Dark Priestess} ({@code 200964}) marking that a successful Baali/[dai] action resolved and controller may gain 1 pool. */
+    String MAUREEN_POOL_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("maureenPoolReady");
+    /** Serialized CSV of combat card entity UUIDs played by {@code Marthe Dizier} ({@code 200942}) during the active combat. */
+    String MARTHE_COMBAT_CARDS = "martheCombatCards";
+    /** Serialized CSV of recoverable ash-heap card entity UUIDs promoted when {@code Marthe Dizier} ({@code 200942}) finishes a combat. */
+    String MARTHE_RECOVERABLE_CARDS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("martheRecoverableCards");
+    /** Boolean flag on {@code Matasuntha} ({@code 200956}) marking that she just successfully bled and controller may gain 1 pool. */
+    String MATASUNTHA_POOL_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("matasunthaPoolReady");
+    /** Pending vote count of a titled vampire just burned by {@code Monty Coven} ({@code 201008}), cleared at discard phase end or next action declaration. */
+    String MONTY_PENDING_TITLE_VOTES = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("montyPendingTitleVotes");
+    /** Persistent in-play counter on {@code Mugur Sabau} ({@code 201018}) tracking stacking +1 bleed bonuses from committed diableries. */
+    String MUGUR_DIABLERIE_BLEED = "mugurDiablerieBleed";
+    /** Serialized CSV of up to 3 top library card UUIDs peeked by {@code Myrna Goldman} ({@code 201028}) during her controller's unlock phase. */
+    String MYRNA_PEEKED_TOP3 = MarkerLifetime.UNLOCK_PHASE_END.key("myrnaPeekedTop3");
+    /** Boolean card marker granting controller 2 base master phase actions instead of 1 while ready (e.g., {@code Nana Buruku} {@code 201035}). */
+    String TWO_BASE_MASTER_PHASE_ACTIONS = "twoBaseMasterPhaseActions";
+    /** Boolean flag on {@code GameActionView} marking that an external combat-card replacement delay (e.g., {@code Nedal, The Careless} {@code 201040}) was applied and persists even if cancelled. */
+    String EXTERNAL_COMBAT_DELAY_APPLIED = "externalCombatDelayApplied";
+    /** Master-phase-scoped boolean flag on {@code Nonu Dis} ({@code 201608}) armed after controller plays a Master card during their master phase. */
+    String NONU_DIS_BLOOD_READY = MarkerLifetime.MASTER_PHASE_END.key("nonuDisBloodReady");
+    /** Combat-scoped CSV of opposing controller's hand card UUIDs peeked by {@code Nkechi} ({@code 201063}) before range on round 1. */
+    String NKECHI_PEEKED_HAND = MarkerLifetime.COMBAT_END.key("nkechiPeekedHand");
+    /** Action-scoped target vampire UUID granted intercept by {@code Oskar Anasov} ({@code 201646}). */
+    String OSKAR_INTERCEPT_RECIPIENT = MarkerLifetime.ACTION_END.key("oskarInterceptRecipient");
+    /** Action-scoped cumulative intercept bonus granted by {@code Oskar Anasov} ({@code 201646}). */
+    String OSKAR_INTERCEPT_BONUS = MarkerLifetime.ACTION_END.key("oskarInterceptBonus");
+    /** Serialized Blood Brother circle token chosen by {@code New Blood} ({@code 201052}). */
+    String NEW_BLOOD_CIRCLE = "newBloodCircle";
+    /** Boolean flag on {@code Paulo de Castille} ({@code 201104}) armed after entering play during controller's influence phase. */
+    String PAULO_BLOOD_READY = "pauloBloodReady";
+    /** Boolean flag on {@code Qufur am-Heru} ({@code 201143}) set when burned from play into ash heap, awaiting owner's next influence phase. */
+    String QUFUR_RETURN_PENDING = "qufurReturnPending";
+    /** Boolean flag on {@code Qufur am-Heru} ({@code 201143}) active during owner's next influence phase after being burned from play. */
+    String QUFUR_RETURN_ACTIVE = "qufurReturnActive";
+    /** Boolean flag on {@code Queen Anne (G6)} ({@code 201647}) armed after she diablerizes a vampire so she may optionally unlock. */
+    String QUEEN_ANNE_G6_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("queenAnneG6UnlockReady");
+    /** Persistent flag on {@code Paolo Sardenzo} ({@code 201092}) marking whether pre-existing wraiths have been seeded when Paolo entered play. */
+    String PAOLO_WRAITHS_SEEDED = "paoloWraithsSeeded";
+    /** Combat-scoped CSV of opposing controller's hand card UUIDs peeked by {@code Ryder} ({@code 201215}) before range on round 1. */
+    String RYDER_PEEKED_HAND = MarkerLifetime.COMBAT_END.key("ryderPeekedHand");
+    /** Master-phase-scoped CSV of top library card UUIDs peeked by {@code Reverend Adams (ADV)} ({@code 201181}). */
+    String REVEREND_ADAMS_ADV_PEEKED = MarkerLifetime.MASTER_PHASE_END.key("reverendAdamsAdvPeeked");
+    /** Unlock-phase-scoped boolean flag on {@code Rigby, Crusade Vanguard} ({@code 201190}) awaiting predator bishop blood choice. */
+    String RIGBY_PENDING_BLOOD = MarkerLifetime.UNLOCK_PHASE_END.key("rigbyPendingBlood");
+    /** Temporary PAY_COST ID on {@code Regina Blake} ({@code 201648}) marking blood already contributed to the active PAY_COST view. */
+    String REGINA_PAY_COST_ID = "reginaPayCostId";
+    /** Post-hunt boolean flag on {@code Rabbat, The Sewer Goddess} ({@code 201147}) allowing 1 hunt blood transfer to pool. */
+    String RABBAT_HUNT_POOL_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("rabbatHuntPoolReady");
 }

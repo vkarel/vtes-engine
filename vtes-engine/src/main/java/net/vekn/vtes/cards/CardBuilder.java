@@ -968,6 +968,18 @@ public final class CardBuilder {
     }
 
     /**
+     * Allows this vampire and her controller to play cards requiring any clan and/or sect as if
+     * she belonged to that required clan and/or sect (e.g., {@code Mata Hari} {@code 200955}),
+     * without altering her actual clan or sect in play.
+     *
+     * @return this builder
+     */
+    public CardBuilder playAsAnyClanAndSect() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_ANY_CLAN_AND_SECT, "true");
+        return this;
+    }
+
+    /**
      * Marks this vampire as unable to block titled vampires while untitled.
      *
      * @return this builder
@@ -1020,6 +1032,27 @@ public final class CardBuilder {
      */
     public CardBuilder cannotHaveEquipmentOrRetainers() {
         this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, "true");
+        return this;
+    }
+
+    /**
+     * Marks this minion as unable to have or use equipment (e.g., {@code Helen Fairchild}).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotHaveOrUseEquipment() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, "true");
+        return this;
+    }
+
+    /**
+     * Marks this vampire so that any other vampire contesting its title must yield during their
+     * unlock phase (e.g., {@code Hardestadt}).
+     *
+     * @return this builder
+     */
+    public CardBuilder titleContestForceYield() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.TITLE_CONTEST_FORCE_YIELD, "true");
         return this;
     }
 
@@ -2153,6 +2186,68 @@ public final class CardBuilder {
      */
     public CardBuilder exilePreyBurnedMinionForCounter() {
         this.attributes.put(net.vekn.vtes.views.Attributes.EXILE_PREY_BURNED_MINION_FOR_COUNTER, "true");
+        return this;
+    }
+
+    /**
+     * Marks this vampire as unable to receive any political title (e.g., {@code Lena Rowe}).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotReceiveTitle() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_RECEIVE_TITLE, "true");
+        return this;
+    }
+
+    /**
+     * Marks this Imbued as not gaining a conviction as normal when entering play
+     * (e.g., {@code Liz "Ticket312" Thornton}).
+     *
+     * @return this builder
+     */
+    public CardBuilder noEnterPlayConviction() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.NO_ENTER_PLAY_CONVICTION, "true");
+        return this;
+    }
+
+    /**
+     * Marks this minion as unable to maneuver to long range (e.g., {@code Lorrie Dunsirn}).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotManeuverToLong() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_MANEUVER_TO_LONG, "true");
+        return this;
+    }
+
+    /**
+     * Marks this minion as unable to press to end combat (e.g., {@code Lorrie Dunsirn}).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotPressToEnd() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_PRESS_TO_END, "true");
+        return this;
+    }
+
+    /**
+     * Marks this minion as unable to press to continue combat (e.g., {@code Mukhtar Bey}).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotPressToContinue() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.CANNOT_PRESS_TO_CONTINUE, "true");
+        return this;
+    }
+
+    /**
+     * Marks this minion as granting its controller two base master phase actions instead of one
+     * while ready (e.g., {@code Nana Buruku} {@code 201035}).
+     *
+     * @return this builder
+     */
+    public CardBuilder twoBaseMasterPhaseActions() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.TWO_BASE_MASTER_PHASE_ACTIONS, "true");
         return this;
     }
 

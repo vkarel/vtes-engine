@@ -175,13 +175,23 @@ class V5Group7VampiresBatchTest {
         assertThat(stealthEntry.definition().isUsable(t.game(), t.game().getView(stealthEntry.providerId()), t.alice())).isFalse();
         t.chooseAction(t.alice(), bleedEntry.definition().id(), t.alice(), t.game().getView(bleedEntry.providerId()));
 
+        // Once per bleed action total [RBK wording-templates]: cannot ALSO use +1 stealth in same bleed
+        t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobBlocker).passActionImpulse(t.bob());
+        assertThat(stealthEntry.definition().isUsable(t.game(), t.game().getView(stealthEntry.providerId()), t.alice())).isFalse();
+        assertThat(hope.blood()).isEqualTo(3);
+        assertThat(action.bleedAmount()).isEqualTo(2);
+        t.declareBlocked(t.alice()).passAllActionImpulse().resolveHandStrikeCombat();
+
+        // Next turn: Hope can choose +1 stealth instead during a block attempt
+        t.advanceToNextUnlock(t.alice());
+        t.enterMinionPhase(t.alice());
+        bobBlocker.set(Attributes.LOCKED, false);
+        ActionView action2 = t.declareBleed(t.alice(), hope);
         t.passActionImpulse(t.alice()).declareBlock(t.bob(), bobBlocker).passActionImpulse(t.bob());
         assertThat(stealthEntry.definition().isUsable(t.game(), t.game().getView(stealthEntry.providerId()), t.alice())).isTrue();
         t.chooseAction(t.alice(), stealthEntry.definition().id(), t.alice(), t.game().getView(stealthEntry.providerId()));
-
-        assertThat(hope.blood()).isEqualTo(2);
-        assertThat(action.stealth()).isEqualTo(1);
-        assertThat(action.bleedAmount()).isEqualTo(2);
+        assertThat(action2.stealth()).isEqualTo(1);
+        assertThat(bleedEntry.definition().isUsable(t.game(), t.game().getView(bleedEntry.providerId()), t.alice())).isFalse();
     }
 
     @Test

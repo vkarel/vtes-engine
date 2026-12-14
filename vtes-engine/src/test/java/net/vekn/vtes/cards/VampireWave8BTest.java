@@ -70,6 +70,8 @@ class VampireWave8BTest {
         t.startCombatAtStep(aggStriker, merrill, CombatStep.CHOOSE_STRIKES, t.alice());
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
+        t.passCombatImpulseTo(t.bob());
+        t.playAction(t.bob(), "200979:treat_agg_as_normal", merrill, merrill);
         t.finishCombat();
 
         // Merrill took 1 agg converted to normal -> stays READY (4 blood) instead of going to torpor!

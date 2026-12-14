@@ -276,12 +276,38 @@ public final class EntityChoiceArgument implements GameActionArgument {
     }
 
     private ArgumentPromptSpec.EntityChoiceSpec computeSpec(GameActionView actionView) {
-        List<UUID> raw = candidatesSupplier.apply(actionView);
+        final List<UUID>[] holder = new List[1];
+        net.vekn.vtes.views.View evalSubject = null;
+        String evalCardId = null;
+        if (actionView != null && actionView.game().hasView(actionView.id())) {
+            evalSubject = actionView.subject()
+                    .orElseGet(actionView::controller);
+            evalCardId = actionView.definition().cardId()
+                    .or(() -> actionView.provider()
+                            .flatMap(p -> p.optionalString(net.vekn.vtes.views.Attributes.CARD_ID)))
+                    .orElse(null);
+        }
+        if (evalSubject != null) {
+            net.vekn.vtes.cards.CardRequirements.evaluateWithPlayAsVampire(
+                    actionView.game(),
+                    evalSubject,
+                    evalCardId,
+                    actionView.definition().type(),
+                    () -> {
+                        holder[0] = candidatesSupplier.apply(actionView);
+                        return true;
+                    });
+        } else {
+            holder[0] = candidatesSupplier.apply(actionView);
+        }
+        List<UUID> raw = holder[0];
         List<UUID> deduplicated = raw != null
                 ? List.copyOf(new LinkedHashSet<>(raw))
                 : List.of();
         if ((net.vekn.vtes.views.Attributes.TARGET_MINION.equals(name)
-                || net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(name))
+                || net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(name)
+                || net.vekn.vtes.views.Attributes.TARGET_CARD.equals(name)
+                || net.vekn.vtes.views.Attributes.TARGET_CARD_2.equals(name))
                 && !deduplicated.isEmpty()) {
             deduplicated = deduplicated.stream()
                     .filter(id -> actionView.game().views()

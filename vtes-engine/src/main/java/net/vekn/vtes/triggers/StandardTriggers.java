@@ -71,8 +71,13 @@ public final class StandardTriggers {
         player.controlledPermanents().stream()
                 .filter(v -> v.isInPlay() && v.optionalBoolean(Attributes.LOCKED, false))
                 .forEach(StandardTriggers::attemptNormalUnlock);
-        // Clear SKIP_NEXT_UNLOCK on any controlled permanent that was already unlocked before unlock phase
-        player.controlledPermanents().forEach(v -> v.set(Attributes.SKIP_NEXT_UNLOCK, (String) null));
+        // Clear SKIP_NEXT_UNLOCK and STUN_COUNTERS on any controlled permanent that was already unlocked
+        player.controlledPermanents().forEach(v -> {
+            v.set(Attributes.SKIP_NEXT_UNLOCK, (String) null);
+            if (!v.optionalBoolean(Attributes.LOCKED, false)) {
+                v.set(Attributes.STUN_COUNTERS, (String) null);
+            }
+        });
     }
 
     private static void attemptNormalUnlock(View v) {
@@ -89,7 +94,7 @@ public final class StandardTriggers {
         }
         int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
         if (stuns > 0) {
-            v.set(Attributes.STUN_COUNTERS, stuns > 1 ? String.valueOf(stuns - 1) : null);
+            v.set(Attributes.STUN_COUNTERS, (String) null);
         } else {
             v.set(Attributes.LOCKED, false);
         }
@@ -259,11 +264,16 @@ public final class StandardTriggers {
                             int permanentTransferBonus = permanentInfluenceTransferBonus(game, player);
                             int bonusTransfers = player.optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0);
                             player.set(Attributes.BONUS_TRANSFERS_THIS_TURN, (String) null);
-                            player.set(
-                                    Attributes.TRANSFERS,
-                                    game.view().consumeNextInfluenceTransfers()
-                                            + permanentTransferBonus
-                                            + bonusTransfers);
+                            int nextTransfers = game.view().consumeNextInfluenceTransfers()
+                                    + permanentTransferBonus
+                                    + bonusTransfers;
+                            if (player.optionalBoolean(
+                                    net.vekn.vtes.cards.crypt.CryptCardsL.LEANDRO_LOSE_TRANSFERS, false)) {
+                                player.set(net.vekn.vtes.cards.crypt.CryptCardsL.LEANDRO_LOSE_TRANSFERS, (String) null);
+                                player.set(Attributes.TRANSFERS, 0);
+                            } else {
+                                player.set(Attributes.TRANSFERS, nextTransfers);
+                            }
                             StandardGameActions.applyInfluencePhaseArchetypes(game, player);
                         }))
                 .build();
@@ -362,7 +372,8 @@ public final class StandardTriggers {
 
     private static void lockUnlockedRoys(PlayerView player) {
         player.controlledPermanents().stream()
-                .filter(v -> !v.isContested()
+                .filter(v -> !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(player.game(), v)
                         && "201684".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                 || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)

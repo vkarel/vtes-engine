@@ -2,7 +2,7 @@ package net.vekn.vtes.effects;
 
 import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
 import net.vekn.vtes.cards.crypt.CryptCardsD;
-import net.vekn.vtes.cards.crypt.CryptCardsMaToMe;
+import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,6 +61,22 @@ public interface ActionModifier {
     default Optional<String> validateActionAnnouncement(
             Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
         return Optional.empty();
+    }
+
+    /**
+     * Computes additional blood required from {@code actingMinion} to announce {@code action}
+     * (paid upon announcement if the action card is not canceled as played; e.g., {@code Hazimel}).
+     *
+     * @param game           current game instance
+     * @param action         newly constructed action view
+     * @param source         uncontested in-play entity providing this modifier
+     * @param actingMinion   acting minion view
+     * @param actingPlayerId acting Methuselah UUID
+     * @return non-negative extra blood cost to announce the action
+     */
+    default int announcementBloodCost(
+            Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
+        return 0;
     }
 
     /**
@@ -254,6 +270,12 @@ public interface ActionModifier {
     // Static Aggregation Helpers
     // =========================================================================
 
+    private static boolean isActiveModifierSource(Game game, View source) {
+        return source.isInPlay()
+                && !source.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, source);
+    }
+
     private static List<ActionModifier> modifiersOf(View source) {
         List<ActionModifier> primary = source.optionalCard()
                 .map(Card::actionModifiers)
@@ -288,7 +310,7 @@ public interface ActionModifier {
             return Optional.empty();
         }
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -322,7 +344,7 @@ public interface ActionModifier {
             return Optional.empty();
         }
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -334,6 +356,37 @@ public interface ActionModifier {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Aggregates additional blood required from {@code actingMinion} to announce {@code action}
+     * across all active uncontested in-play {@link ActionModifier}s (e.g., {@code Hazimel}).
+     *
+     * @param game           current game instance
+     * @param action         newly constructed action view
+     * @param actingMinion   acting minion view
+     * @param actingPlayerId acting Methuselah UUID
+     * @return non-negative total extra blood required to announce {@code action}
+     */
+    static int announcementBloodCost(
+            Game game, ActionView action, View actingMinion, UUID actingPlayerId) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
+        Objects.requireNonNull(actingPlayerId, "actingPlayerId is null");
+        if (actingMinion.isContested()) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                total += Math.max(0, mod.announcementBloodCost(game, action, source, actingMinion, actingPlayerId));
+            }
+        }
+        return total;
     }
 
     /**
@@ -353,7 +406,7 @@ public interface ActionModifier {
             return false;
         }
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -382,7 +435,7 @@ public interface ActionModifier {
             return false;
         }
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -412,8 +465,7 @@ public interface ActionModifier {
         Objects.requireNonNull(actingPlayerId, "actingPlayerId is null");
         for (View source : game.views().toList()) {
             Region sourceRegion = source.optionalEnum(Attributes.REGION, Region.class, null);
-            if (!source.isInPlay()
-                    || source.isContested()
+            if (!isActiveModifierSource(game, source)
                     || sourceRegion == Region.TORPOR
                     || sourceRegion == Region.INCAPACITATED) {
                 continue;
@@ -442,7 +494,7 @@ public interface ActionModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(candidateBlocker, "candidateBlocker is null");
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -481,7 +533,7 @@ public interface ActionModifier {
         }
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -510,7 +562,7 @@ public interface ActionModifier {
         }
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -539,7 +591,7 @@ public interface ActionModifier {
         }
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -550,10 +602,15 @@ public interface ActionModifier {
         for (ActionModifier mod : actionCardModifiers(game, action, actionSource)) {
             total += mod.blockerInterceptDelta(game, action, actionSource, actor, blocker);
         }
-        if (action.optionalId(CryptCardsMaToMe.MARCIANA_INTERCEPT_RECIPIENT)
+        if (action.optionalId(CryptCardsMaToMar.MARCIANA_INTERCEPT_RECIPIENT)
                 .map(blocker.id()::equals)
                 .orElse(false)) {
-            total += action.optionalInteger(CryptCardsMaToMe.MARCIANA_INTERCEPT_BONUS, 0);
+            total += action.optionalInteger(CryptCardsMaToMar.MARCIANA_INTERCEPT_BONUS, 0);
+        }
+        if (action.optionalId(Attributes.OSKAR_INTERCEPT_RECIPIENT)
+                .map(blocker.id()::equals)
+                .orElse(false)) {
+            total += action.optionalInteger(Attributes.OSKAR_INTERCEPT_BONUS, 0);
         }
         return total;
     }
@@ -575,7 +632,7 @@ public interface ActionModifier {
         }
         int clamped = totalIntercept;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -604,7 +661,7 @@ public interface ActionModifier {
         }
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -634,7 +691,7 @@ public interface ActionModifier {
         Objects.requireNonNull(actingMinion, "actingMinion is null");
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -664,7 +721,7 @@ public interface ActionModifier {
         Objects.requireNonNull(actingMinion, "actingMinion is null");
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -690,7 +747,7 @@ public interface ActionModifier {
         Objects.requireNonNull(blocker, "blocker is null");
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -716,7 +773,7 @@ public interface ActionModifier {
         Objects.requireNonNull(blocker, "blocker is null");
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!isActiveModifierSource(game, source)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -749,7 +806,7 @@ public interface ActionModifier {
      */
     static boolean isWildcardBloodBrotherCircle(View minion) {
         return minion != null
-                && !minion.isContested()
+                && !minion.isAnyContested()
                 && minion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && minion.booleanValue(Attributes.WILDCARD_BLOOD_BROTHER_CIRCLE, false).value();
     }
@@ -757,7 +814,8 @@ public interface ActionModifier {
     /**
      * Tests whether {@code a} and {@code b} count as members of the same Blood Brother circle
      * when playing cards requiring Sanguinus {@code [san]}, honoring wildcard circle abilities
-     * such as {@code Angelo} ({@code 200094}).
+     * such as {@code Angelo} ({@code 200094}) and {@code New Blood} ({@code 201052}) circle
+     * assignments (including unique circles of one per {@code [ANK 20211113]}).
      *
      * @param a first minion view, may be null
      * @param b second minion view, may be null
@@ -767,12 +825,79 @@ public interface ActionModifier {
         if (a == null || b == null) {
             return false;
         }
+        if (a.id().equals(b.id())) {
+            return true;
+        }
         if (isWildcardBloodBrotherCircle(a) || isWildcardBloodBrotherCircle(b)) {
             return true;
+        }
+        String circleA = explicitBloodBrotherCircle(a);
+        String circleB = explicitBloodBrotherCircle(b);
+        if (circleA != null && circleA.regionMatches(true, 0, "unique:", 0, 7)) {
+            if (circleA.substring(7).trim().equalsIgnoreCase(b.id().toString())) {
+                return true;
+            }
+        }
+        if (circleB != null && circleB.regionMatches(true, 0, "unique:", 0, 7)) {
+            if (circleB.substring(7).trim().equalsIgnoreCase(a.id().toString())) {
+                return true;
+            }
+        }
+        if (circleA != null && circleB != null) {
+            return circleA.equalsIgnoreCase(circleB);
+        }
+        if (circleA != null) {
+            return matchesExplicitCircle(circleA, b);
+        }
+        if (circleB != null) {
+            return matchesExplicitCircle(circleB, a);
         }
         int ca = a.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);
         int cb = b.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);
         return ca >= 0 && ca == cb;
+    }
+
+    private static String explicitBloodBrotherCircle(View v) {
+        String raw = v.optionalString(Attributes.NEW_BLOOD_CIRCLE)
+                .filter(s -> !s.isBlank())
+                .or(() -> v.optionalString(Card.SUBTYPE).filter(s -> !s.isBlank()))
+                .orElse(null);
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if ("Unique".equalsIgnoreCase(trimmed)) {
+            return "unique:" + v.id();
+        }
+        return trimmed;
+    }
+
+    private static boolean matchesExplicitCircle(String explicitCircle, View other) {
+        if (explicitCircle.regionMatches(true, 0, "unique:", 0, 7)) {
+            String targetId = explicitCircle.substring(7).trim();
+            return targetId.equalsIgnoreCase(other.id().toString());
+        }
+        int explicitGroup = mapCircleNameToGroup(explicitCircle);
+        int otherGroup = other.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);
+        return explicitGroup >= 0 && explicitGroup == otherGroup;
+    }
+
+    private static int mapCircleNameToGroup(String circle) {
+        int parsed = parseCircleInt(circle);
+        if (parsed >= 0) {
+            return parsed;
+        }
+        String lower = circle.toLowerCase(java.util.Locale.ROOT);
+        if (lower.startsWith("group ")) {
+            return parseCircleInt(lower.substring(6));
+        }
+        return switch (lower) {
+            case "torrance", "torrance circle", "chicago", "chicago circle" -> 2;
+            case "new york", "new york circle", "new orleans", "new orleans circle" -> 3;
+            case "washington", "washington circle", "atlanta", "atlanta circle" -> 4;
+            case "detroit", "detroit circle", "pittsburgh", "pittsburgh circle" -> 5;
+            default -> -1;
+        };
     }
 
     private static int parseCircleInt(String raw) {

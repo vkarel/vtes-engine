@@ -217,12 +217,15 @@ class VampireWave10ITest {
         t.advanceReferendumTo(ReferendumState.POLLING);
         ReferendumView ref = t.currentReferendum();
         assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, mithras)).isEqualTo(2);
-        // Verify Karsh (ADV) blood hunt vote bonus directly on a blood-hunt referendum flag too
+        // Verify Karsh (ADV) blood hunt vote bonus + merged Imperator title (3 + 3 = 6 total votes)
         ref.setBloodHunt(true);
         CardView karshCheck = t.spawnVampire(t.alice(), "200758", 10);
         assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, karshCheck)).isEqualTo(3);
+        assertThat(ref.totalVotesForMinion(karshCheck)).isEqualTo(3);
         karshCheck.set(Attributes.MERGED, true);
-        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, karshCheck)).isEqualTo(6);
+        assertThat(karshCheck.enumValue(Attributes.TITLE, Title.class).value()).isEqualTo(Title.IMPERATOR);
+        assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, karshCheck)).isEqualTo(3);
+        assertThat(ref.totalVotesForMinion(karshCheck)).isEqualTo(6);
         ref.setBloodHunt(false);
         karshCheck.burn(Region.REMOVED);
         t.game().reconcile();
@@ -240,6 +243,7 @@ class VampireWave10ITest {
         assertThat(ref.effectiveVotesFor()).isEqualTo(votesForBeforeMichael + 2);
         assertThat(ref.effectiveVotesAgainst()).isZero();
         t.passReferendumImpulse(t.alice());
+        t.passReferendumImpulse(t.bob());
         t.passReferendumImpulse(t.alice());
         t.passReferendumImpulse(t.bob());
 

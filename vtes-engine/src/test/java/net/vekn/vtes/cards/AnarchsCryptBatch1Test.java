@@ -186,8 +186,15 @@ class AnarchsCryptBatch1Test {
         t.passActionImpulse(t.bob()).declareBlocked(t.alice()).passAllActionImpulse().resolveHandStrikeCombat();
         assertThat(t.game().view().optionalId(Attributes.EDGE_HOLDER)).contains(t.alice().id());
 
-        // Unblocked action burns the Edge and enters combat with target
+        // NRA: even if unlocked on the same turn after being blocked, cannot repeat 200608:enter_combat
         hrothulf.set(Attributes.LOCKED, false);
+        assertThat(hrothulf.usableGameActions())
+                .noneMatch(d -> "200608:enter_combat".equals(d.id()));
+
+        // Next turn: unblocked action burns the Edge and enters combat with target
+        t.advanceToNextUnlock(t.alice());
+        t.enterMinionPhase(t.alice());
+        t.game().view().set(Attributes.EDGE_HOLDER, t.alice().id());
         t.playAction(t.alice(), "200608:enter_combat", hrothulf, hrothulf,
                 Arg.of(Attributes.TARGET_MINION, bobTarget.id()));
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);

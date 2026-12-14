@@ -199,16 +199,27 @@ public class GameActionView extends View {
                             set(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, true);
                             delayed = true;
                         }
-                        if (this.definition.delayReplacementAfterCombat()) {
-                            player.addDelayedCombatReplacement(delayed ? null : drawCtx);
-                            set(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, true);
-                            delayed = true;
+                        boolean nedalCombatDelay = actionType() == GameActionType.COMBAT
+                                && subject()
+                                        .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                && !s.isAnyContested()
+                                                && "201040".equals(s.optionalString(Attributes.CARD_ID).orElse(null))
+                                                && player.id().equals(s.controllerId()))
+                                        .isPresent();
+                        if (this.definition.delayReplacementAfterCombat() || nedalCombatDelay) {
+                            if (!delayed) {
+                                player.addDelayedCombatReplacement(drawCtx);
+                                set(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, true);
+                                delayed = true;
+                            }
+                            if (nedalCombatDelay) {
+                                set(Attributes.EXTERNAL_COMBAT_DELAY_APPLIED, true);
+                            }
                         }
                         if (!delayed
                                 && game().view().optionalId(Attributes.ACTIVE_PLAYER)
                                         .map(player.id()::equals)
-                                        .orElse(false)
-                                && game().view().phase() != net.vekn.vtes.enums.Phase.DISCARD) {
+                                        .orElse(false)) {
                             List<View> unlockedHagars = game().views()
                                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                     .filter(v -> !v.isContested())
@@ -419,20 +430,29 @@ public class GameActionView extends View {
         if (!validator.test(currentArg)) {
             return context.leave(false);
         }
-        if ((Attributes.TARGET_MINION.equals(argumentName) || Attributes.TARGET_MINION_2.equals(argumentName))
+        if ((Attributes.TARGET_MINION.equals(argumentName)
+                || Attributes.TARGET_MINION_2.equals(argumentName)
+                || Attributes.TARGET_CARD.equals(argumentName)
+                || Attributes.TARGET_CARD_2.equals(argumentName))
                 && canonicalValue != null && !canonicalValue.isBlank()) {
-            try {
-                UUID targetId = UUID.fromString(canonicalValue.trim());
-                boolean blocked = game().views()
-                        .filter(v -> targetId.equals(v.id()))
-                        .findFirst()
-                        .map(v -> net.vekn.vtes.cards.CardRequirements.isBlockedByTargetingImmunity(this, v))
-                        .orElse(false);
-                if (blocked) {
-                    return context.leave(false);
+            for (String rawToken : canonicalValue.split(",")) {
+                String token = rawToken.trim();
+                if (token.isEmpty()) {
+                    continue;
                 }
-            } catch (IllegalArgumentException ignored) {
-                // Non-UUID argument handled by validator
+                try {
+                    UUID targetId = UUID.fromString(token);
+                    boolean blocked = game().views()
+                            .filter(v -> targetId.equals(v.id()))
+                            .findFirst()
+                            .map(v -> net.vekn.vtes.cards.CardRequirements.isBlockedByTargetingImmunity(this, v))
+                            .orElse(false);
+                    if (blocked) {
+                        return context.leave(false);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // Non-UUID argument handled by validator
+                }
             }
         }
         set(argumentName, canonicalValue);
@@ -559,7 +579,9 @@ public class GameActionView extends View {
                 hadDelayed = true;
             }
             if (optionalBoolean(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, false)) {
-                player.removeDelayedCombatReplacement(playedCardId);
+                if (!optionalBoolean(Attributes.EXTERNAL_COMBAT_DELAY_APPLIED, false)) {
+                    player.removeDelayedCombatReplacement(playedCardId);
+                }
                 hadDelayed = true;
             }
             if (optionalBoolean(Attributes.DELAYED_HAGAR_REPLACEMENT_ADDED, false)) {
@@ -602,6 +624,7 @@ public class GameActionView extends View {
     public void cancelParent() {
         GameActionView p = parent();
         if (p != null) {
+            p.set(Attributes.CANCELING_PLAYER, controllerId());
             p.cancel();
         }
     }
@@ -649,7 +672,9 @@ public class GameActionView extends View {
             return Optional.empty();
         }
         boolean checkMinionImmunity = Attributes.TARGET_MINION.equals(argName)
-                || Attributes.TARGET_MINION_2.equals(argName);
+                || Attributes.TARGET_MINION_2.equals(argName)
+                || Attributes.TARGET_CARD.equals(argName)
+                || Attributes.TARGET_CARD_2.equals(argName);
         List<UUID> candidateIds = List.copyOf(new LinkedHashSet<>(game().views()
                 .filter(v -> entityTypes.contains(v.type()))
                 .filter(v -> !checkMinionImmunity

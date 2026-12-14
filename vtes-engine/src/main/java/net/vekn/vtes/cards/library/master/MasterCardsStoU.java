@@ -855,7 +855,12 @@ public final class MasterCardsStoU {
                                                         return provider != null && host != null
                                                                         && host.id().equals(provider
                                                                                         .optionalId(Attributes.GRAND_BALL_LOCKED_VAMPIRE)
-                                                                                        .orElse(null));
+                                                                                        .orElse(null))
+                                                                        && net.vekn.vtes.cards.CardRequirements
+                                                                                        .evaluateWithoutPlayAsAliases(
+                                                                                                        () -> hasClan("Toreador")
+                                                                                                                        .test(host.game(),
+                                                                                                                                        host));
                                                 }
 
                                                 @Override

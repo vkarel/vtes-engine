@@ -1566,6 +1566,18 @@ public final class MinionActionResolvers {
                 .map(e -> e.getKey() + ":" + e.getValue())
                 .collect(java.util.stream.Collectors.joining(","));
         minion.set(Attributes.CORRUPTION_COUNTERS, serialized.isEmpty() ? null : serialized);
+        // Per [PIB 20141026-2], if a minion gains a corruption counter during polling after casting
+        // votes/ballots AGAINST a referendum forbidding corrupted minions from voting against (e.g.,
+        // Khay'tall, Snake of Eden), cancel their cast votes/ballots and force them to abstain.
+        Game game = minion.game();
+        if (game != null) {
+            game.view().currentReferendum().ifPresent(ref -> {
+                if (net.vekn.vtes.effects.ReferendumModifier.isMinionForbiddenFromVotingAgainst(game, ref, minion)
+                        && ref.primaryVoteSideOfMinion(minion.id()) == net.vekn.vtes.enums.VoteSide.AGAINST) {
+                    ref.cancelMinionVotesAndAbstain(minion.id(), "Corruption counter");
+                }
+            });
+        }
     }
 
     /**
@@ -2433,31 +2445,65 @@ public final class MinionActionResolvers {
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
                         Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .description("Choose whether to look at hand and discard a random card")
-                        .options(av -> List.of(
-                                new ArgumentPromptSpec.OptionItem(
-                                        "DISCARD", "Look at hand and discard 1 card at random"),
-                                new ArgumentPromptSpec.OptionItem("PASS", "Decline")))
+                        .description("Choose whether to look at hand and optionally discard a random card")
+                        .options(av -> av.optionalBoolean(Attributes.ILONKA_HAND_PEEKED, false)
+                                ? List.of(
+                                        new ArgumentPromptSpec.OptionItem(
+                                                "DISCARD", "Discard 1 card at random from peeked hand"),
+                                        new ArgumentPromptSpec.OptionItem("PASS", "Keep hand unchanged"))
+                                : List.of(
+                                        new ArgumentPromptSpec.OptionItem(
+                                                "LOOK", "Look at hand first"),
+                                        new ArgumentPromptSpec.OptionItem(
+                                                "DISCARD", "Look at hand and discard 1 card at random"),
+                                        new ArgumentPromptSpec.OptionItem("PASS", "Decline")))
                         .build())
                 .evaluate((game, actionView) -> {
                     String choice = actionView.optionalString(Attributes.OPTION).orElse("PASS");
-                    if (!"DISCARD".equalsIgnoreCase(choice)) {
-                        return;
-                    }
+                    boolean alreadyPeeked = actionView.optionalBoolean(Attributes.ILONKA_HAND_PEEKED, false);
                     View ilonka = actionView.subject().orElse(null);
                     UUID targetPlayerId = actionView.optionalId(Attributes.TARGET_PLAYER).orElse(null);
-                    if (ilonka == null || targetPlayerId == null || ilonka.isUsedThisTurn("201673:discard")) {
+                    if (ilonka == null || targetPlayerId == null
+                            || ilonka.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || ilonka.isContested()) {
+                        return;
+                    }
+                    if (!alreadyPeeked && ilonka.isUsedThisTurn("201673:discard")) {
+                        return;
+                    }
+                    if ("PASS".equalsIgnoreCase(choice)) {
+                        if (alreadyPeeked) {
+                            ilonka.set(Attributes.PRIVATE_PEEK_VIEWER, (UUID) null);
+                            ilonka.set(Attributes.PRIVATE_PEEK_HAND_TARGET, (UUID) null);
+                        }
                         return;
                     }
                     PlayerView targetPlayer = game.view().player(targetPlayerId);
-                    if (targetPlayer.hand().isEmpty()) {
+                    if (targetPlayer == null || targetPlayer.isOusted() || targetPlayer.hand().isEmpty()) {
                         return;
                     }
-                    ilonka.markUsedThisTurn("201673:discard");
                     List<CardView> hand = targetPlayer.hand();
                     String seenNames = hand.stream()
                             .map(c -> c.optionalCard().map(card -> card.get(Card.NAME)).orElse("card"))
                             .collect(Collectors.joining(", "));
+                    if ("LOOK".equalsIgnoreCase(choice) && !alreadyPeeked) {
+                        ilonka.markUsedThisTurn("201673:discard");
+                        ilonka.set(Attributes.PRIVATE_PEEK_VIEWER, ilonka.controllerId());
+                        ilonka.set(Attributes.PRIVATE_PEEK_HAND_TARGET, targetPlayerId);
+                        actionView.optionalId(Attributes.ACTION_LOG_ID).ifPresent(logId ->
+                                game.view().appendActionLogDetail(logId, "Ilonka looked at opponent's hand"));
+                        openFollowUpPrompt(game, ILONKA_BLEED_RESPONSE, ilonka.controllerId(), ilonka.id(), null,
+                                Map.of(
+                                        Attributes.TARGET_PLAYER, targetPlayerId.toString(),
+                                        Attributes.ILONKA_HAND_PEEKED, "true"));
+                        return;
+                    }
+                    if (!"DISCARD".equalsIgnoreCase(choice)) {
+                        return;
+                    }
+                    ilonka.markUsedThisTurn("201673:discard");
+                    ilonka.set(Attributes.PRIVATE_PEEK_VIEWER, (UUID) null);
+                    ilonka.set(Attributes.PRIVATE_PEEK_HAND_TARGET, (UUID) null);
                     CardView discarded = hand.get(ThreadLocalRandom.current().nextInt(hand.size()));
                     String discardedName = discarded.optionalCard()
                             .map(card -> card.get(Card.NAME))

@@ -224,10 +224,17 @@ class VampireWave11GTest {
         kemintiriAdv.set(Attributes.MERGED, true);
         assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, kemintiriAdv)).isEqualTo(3);
         assertThat(CardRequirements.isTitled().test(t.game(), kemintiriAdv)).isTrue();
-        assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), kemintiriAdv)).isTrue();
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), kemintiriAdv)).isTrue();
-        assertThat(CardRequirements.meetsClanRequirement("Ventrue").test(t.game(), kemintiriAdv)).isTrue();
-        assertThat(CardRequirements.hasTitle(Title.JUSTICAR).test(t.game(), kemintiriAdv)).isTrue();
+        // Per [LSJ 20050128-2] & [RTR 20070707], merged Kemintiri (ADV) is NOT seen as Camarilla,
+        // Ventrue, or Justicar outside playing a minion card, but CAN play minion cards requiring them.
+        assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), kemintiriAdv)).isFalse();
+        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), kemintiriAdv)).isFalse();
+        assertThat(CardRequirements.hasTitle(Title.JUSTICAR).test(t.game(), kemintiriAdv)).isFalse();
+        assertThat(CardRequirements.hasActualTitle(Title.JUSTICAR).test(t.game(), kemintiriAdv)).isFalse();
+        // Playing a Justicar or Ventrue minion card succeeds via active minion card play scoping
+        assertThat(t.game().cards().byId("100364").gameActions(t.game())
+                .anyMatch(def -> def.isAssignable(t.game(), kemintiriAdv))).isTrue(); // Closed Session (Justicar)
+        assertThat(t.game().cards().byId("100619").gameActions(t.game())
+                .anyMatch(def -> def.isAssignable(t.game(), kemintiriAdv))).isTrue(); // Elder Kindred Network (Ventrue)
         t.resolveReferendumFor(t.alice(), klaus);
 
         // Klaus van der Veken (200788): cancel one of prey's hunting grounds during prey's unlock phase

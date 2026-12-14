@@ -133,14 +133,17 @@ class VampireWave7ATest {
         assertThat(grants).hasSize(1);
         assertThat(grants.getFirst().grant().bloodCost()).isEqualTo(1);
 
-        // Marty Lechtansi: burns 1 blood in PRESS step -> immediately presses to CONTINUE
+        // Marty Lechtansi: innate press grant with blood cost 1 in PRESS step -> presses to CONTINUE ([PIB 20150121])
         combat.setStep(CombatStep.PRESS);
         combat.setImpulsePlayer(t.bob().id());
-        t.playAction(t.bob(), "200945:press_ability", marty, null);
+        var pressGrants = combat.availablePressGrants(marty.id());
+        assertThat(pressGrants).hasSize(1);
+        assertThat(pressGrants.getFirst().grant().bloodCost()).isEqualTo(1);
+        t.press(t.bob(), pressGrants.getFirst().sourceId(), pressGrants.getFirst().grant().grantId(),
+                net.vekn.vtes.enums.PressDirection.CONTINUE);
         assertThat(marty.blood()).isEqualTo(5);
         assertThat(combat.pressContinues()).isTrue();
-        assertThat(t.game().gameActionDefinitions().byId("200945:press_ability")
-                .isUsable(t.game(), marty)).isFalse();
+        assertThat(combat.availablePressGrants(marty.id())).isEmpty();
 
         // Gunther: burns 1 blood during Alice's discard phase to unlock
         t.passCombatStep();

@@ -1528,6 +1528,7 @@ public final class AllyCardsRtoZ {
         add(cards, CardBuilder.create("102144")
                                         .name("War Ghoul")
                                         .type("Ally")
+                                        .subtype("Ghoul")
                                         .life(5)
                                         .strength(4)
                                         .bleed(0)

@@ -3031,6 +3031,8 @@ private static BiPredicate<Game, View> notUsedThisRound(String cardId) {
      */
     private static CardBuilder theJones(String id) {
         BiPredicate<Game, View> vsAllyOrYounger = (game, subject) -> CombatCardHelpers.opposingCombatant(game, subject)
+                .filter(opp -> opp.isContested()
+                        || !"200712".equals(opp.optionalString(Attributes.CARD_ID).orElse(null)))
                 .map(opp -> isAlly().test(game, opp)
                         || (isVampire().test(game, opp) && CombatCardHelpers.capacityOf(opp) < CombatCardHelpers.capacityOf(subject)))
                 .orElse(false);

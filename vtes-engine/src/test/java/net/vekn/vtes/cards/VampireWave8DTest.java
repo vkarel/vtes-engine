@@ -104,14 +104,16 @@ class VampireWave8DTest {
                 t.game(), locCard, null, GameActionType.MASTER, t.alice(), t.alice(), null, 0, 2, 0, 0)).poolCost())
                 .isEqualTo(1);
 
-        // Mikael: +1 hand size (7 -> 8), cannot use Celerity, searches first Aim in combat
+        // Mikael: +1 hand size (7 -> 8), cannot use Celerity, uses first Aim from library free on gun strike
         assertThat(t.alice().effectiveHandSize()).isEqualTo(8);
         mikael.set(Disciplines.CELERITY, "SUPERIOR");
         assertThat(CardRequirements.hasDiscipline("cel").test(t.game(), mikael)).isFalse();
+        t.attachInPlayCard(t.alice(), mikael, CARD_MAGNUM);
         t.startCombatAtStep(mikael, defender, CombatStep.CHOOSE_STRIKES, t.alice());
         t.playAction(t.alice(), "200988:search_aim", t.alice(), mikael);
-        assertThat(aim.region()).isEqualTo(Region.HAND);
-        t.discardDownToHandSize(t.alice(), aim);
+        assertThat(aim.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.currentCombat().attachedEffects().stream()
+                .anyMatch(e -> "101942:aim".equals(e.definitionId()))).isTrue();
         t.resolveHandStrikeCombat();
 
         // Nitidas: lock (even in torpor) for +1 hand size until EOT (8 -> 9, restored after discard phase)

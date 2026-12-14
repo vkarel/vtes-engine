@@ -60,6 +60,17 @@ public interface AttributeEffect {
     }
 
     /**
+     * Returns {@code true} if this player-level passive attribute effect (e.g., {@link Attributes#HAND_SIZE})
+     * provided by a minion still applies while that minion is in {@link net.vekn.vtes.enums.Region#TORPOR}
+     * (per {@code [LSJ 20011022]}, e.g., {@code Khin Aye} {@code 201760}).
+     *
+     * @return {@code true} if active in torpor as well as ready
+     */
+    default boolean appliesInTorpor() {
+        return false;
+    }
+
+    /**
      * The name of the specific attribute targeted by this effect, or {@code null} if generic.
      *
      * @return the target attribute name

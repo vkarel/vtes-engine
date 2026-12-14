@@ -2019,8 +2019,26 @@ private static List<UUID> eligibleKinTargets(Game game, View actor) {
                 .name("Imperator")
                 .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
                 .unique()
-                .attributeEffect(NumericAttributeEffect.delta(
-                        Attributes.VOTES, 3, "Imperator (+3 votes)"))
+                .attributeEffect(Attributes.TITLE, Title.IMPERATOR)
+                .referendumModifier(new net.vekn.vtes.effects.ReferendumModifier() {
+                    @Override
+                    public int minionVoteBonus(
+                            Game game,
+                            ReferendumView ref,
+                            View source,
+                            View minion) {
+                        if (ref == null || source == null || minion == null
+                                || !source.isInPlay() || source.isContested()
+                                || !source.attachedToId().filter(minion.id()::equals).isPresent()) {
+                            return 0;
+                        }
+                        if (!minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                                && ref.isBloodHunt()) {
+                            return 3;
+                        }
+                        return 0;
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -2030,7 +2048,10 @@ private static List<UUID> eligibleKinTargets(Game game, View actor) {
                                         .build())
                                 .resolvePassed((game, ref) -> ref.optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView).map(game::getView)
-                                        .ifPresent(v -> PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v))))
+                                        .ifPresent(v -> {
+                                            PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v);
+                                            game.checkTitleContest(v);
+                                        })))
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))));
     }

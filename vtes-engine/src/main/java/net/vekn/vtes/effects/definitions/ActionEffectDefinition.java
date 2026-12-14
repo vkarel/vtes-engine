@@ -7,8 +7,11 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.ActionResolutionTiming;
@@ -156,6 +159,17 @@ public interface ActionEffectDefinition {
      */
     default boolean wakesSubject() {
         return false;
+    }
+
+    /**
+     * Returns the lowercase discipline keys to which reaction-card plays are restricted when
+     * woken by this effect (e.g., {@code ["aus"]} for {@code Helena}). An empty set means the
+     * wake is unrestricted for all reaction cards.
+     *
+     * @return unmodifiable set of permitted reaction discipline keys, or empty if unrestricted
+     */
+    default Set<String> wakeReactionDisciplines() {
+        return Set.of();
     }
 
     /**
@@ -354,6 +368,7 @@ public interface ActionEffectDefinition {
         private boolean requiresBlockDeclaration;
         private boolean limitedBleed;
         private boolean wakesSubject;
+        private final Set<String> wakeReactionDisciplines = new LinkedHashSet<>();
         private boolean ignoresBlockingRestrictions;
         private boolean asActionIsAnnounced;
         private boolean usableByNonActingMinion;
@@ -684,6 +699,25 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this effect as waking its subject minion to attempt to block and/or play reaction
+         * cards requiring one of {@code disciplines} (e.g., {@code Helena}'s {@code [aus]}-only wake).
+         *
+         * @param disciplines discipline keys permitted for reaction-card plays while woken
+         * @return this builder
+         */
+        public Builder wakeReactionDisciplines(String... disciplines) {
+            this.wakesSubject = true;
+            if (disciplines != null) {
+                for (String d : disciplines) {
+                    if (d != null && !d.isBlank()) {
+                        this.wakeReactionDisciplines.add(d.trim().toLowerCase(Locale.ROOT));
+                    }
+                }
+            }
+            return this;
+        }
+
+        /**
          * Marks this reaction as ignoring normal prey, predator, or target restrictions for
          * blocking actions.
          *
@@ -860,6 +894,7 @@ public interface ActionEffectDefinition {
             final boolean forceBlock = this.requiresBlockDeclaration;
             final boolean isLimitedBleedMod = this.limitedBleed;
             final boolean isWakingSubject = this.wakesSubject;
+            final Set<String> wakeDiscs = Set.copyOf(this.wakeReactionDisciplines);
             final boolean ignoresRestrictions = this.ignoresBlockingRestrictions;
             final boolean isAnnouncementModifier = this.asActionIsAnnounced;
             final boolean nonActingModifier = this.usableByNonActingMinion;
@@ -944,6 +979,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean wakesSubject() {
                     return isWakingSubject;
+                }
+
+                @Override
+                public Set<String> wakeReactionDisciplines() {
+                    return wakeDiscs;
                 }
 
                 @Override

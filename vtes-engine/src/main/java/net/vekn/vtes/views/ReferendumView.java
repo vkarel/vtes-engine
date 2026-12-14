@@ -711,10 +711,14 @@ public class ReferendumView extends View {
             return 0;
         }
         int base = availableVotesForMinion(minion);
-        if (minion == null || side != VoteSide.AGAINST) {
+        if (minion == null || side == null) {
             return base;
         }
-        return base + actionEffectAgainstOnlyVoteBonus(minion.id());
+        int sideBonus = game() != null
+                ? net.vekn.vtes.effects.ReferendumModifier.minionVoteBonusForSide(game(), this, minion, side)
+                : 0;
+        int againstOnlyBonus = side == VoteSide.AGAINST ? actionEffectAgainstOnlyVoteBonus(minion.id()) : 0;
+        return Math.max(0, base + sideBonus + againstOnlyBonus);
     }
 
     private boolean isForbiddenFromVotingAgainst(View minion, VoteSide side) {
@@ -998,6 +1002,13 @@ public class ReferendumView extends View {
             Set<Sect> allowed = parseSects(allowedRaw);
             boolean matchesAllowed = allowed.stream()
                     .anyMatch(s -> CardRequirements.hasSect(s).test(game(), minion));
+            if (!matchesAllowed
+                    && allowed.contains(Sect.CAMARILLA)
+                    && optionalId(Attributes.CAMARILLA_ALIAS_VOTER)
+                            .filter(minion.id()::equals)
+                            .isPresent()) {
+                matchesAllowed = true;
+            }
             if (!matchesAllowed) {
                 return false;
             }
@@ -1151,6 +1162,7 @@ public class ReferendumView extends View {
         int politicalActionVote = actionId().isPresent() ? 1 : 0;
         return Math.max(0, politicalActionVote + initialVotesFor() + castVotesFor() + priscusVotesFor()
                 + doubledActingVotesForSide(VoteSide.FOR)
+                + multipliedMinionVotesDeltaForSide(VoteSide.FOR)
                 - unexpectedCoalitionVoidedBonus(VoteSide.FOR));
     }
 
@@ -1180,7 +1192,23 @@ public class ReferendumView extends View {
     public int effectiveVotesAgainst() {
         return Math.max(0, initialVotesAgainst() + castVotesAgainst() + priscusVotesAgainst()
                 + doubledActingVotesForSide(VoteSide.AGAINST)
+                + multipliedMinionVotesDeltaForSide(VoteSide.AGAINST)
                 - unexpectedCoalitionVoidedBonus(VoteSide.AGAINST));
+    }
+
+    private int multipliedMinionVotesDeltaForSide(VoteSide side) {
+        int bonus = 0;
+        for (VoteEntry entry : parseCastVotes()) {
+            if (entry.kind() == VoteKind.MINION && entry.side() == side
+                    && entry.sourceId() != null && game().hasView(entry.sourceId())) {
+                View minion = game().getView(entry.sourceId());
+                int mult = net.vekn.vtes.effects.ReferendumModifier.voteMultiplier(game(), this, minion);
+                if (mult > 1) {
+                    bonus += entry.amount() * (mult - 1);
+                }
+            }
+        }
+        return bonus;
     }
 
     private int doubledActingVotesForSide(VoteSide side) {
@@ -1189,6 +1217,11 @@ public class ReferendumView extends View {
         }
         UUID actingId = action().map(ActionView::actingMinionId).or(this::callingMinionId).orElse(null);
         if (actingId == null) {
+            return 0;
+        }
+        if (game().hasView(actingId)
+                && net.vekn.vtes.effects.ReferendumModifier.forbidsOtherVoteMultipliers(
+                        game(), this, game().getView(actingId))) {
             return 0;
         }
         return parseCastVotes().stream()
@@ -1544,7 +1577,8 @@ public class ReferendumView extends View {
             }
             int edgeVotes = 1
                     + (hasReadyUncontestedVampire(playerId, "201616") ? 1 : 0)
-                    + (hasReadyUncontestedVampire(playerId, "201448") ? 1 : 0);
+                    + (hasReadyUncontestedVampire(playerId, "201448") ? 1 : 0)
+                    + net.vekn.vtes.effects.ReferendumModifier.edgeVoteBonus(game(), this, playerId);
             entries.add(new VoteEntry(VoteKind.EDGE, playerId, playerId, side, edgeVotes));
         } else {
             context.require(() -> sourceId != null, "Vote source ID is required when not burning The Edge");
@@ -1907,8 +1941,36 @@ public class ReferendumView extends View {
      * {@link ResolveReferendumEvent}.
      */
     public void cancel() {
+        cancel(null);
+    }
+
+    /**
+     * Cancels an active referendum during {@link ReferendumState#PRE_POLLING} or
+     * {@link ReferendumState#POLLING}, recording {@code cancelingPlayerId} when known (used by
+     * effects such as {@code Johannes Castelein} {@code 200713} that punish the Methuselah
+     * canceling the referendum).
+     *
+     * @param cancelingPlayerId optional UUID of the Methuselah canceling the referendum
+     */
+    public void cancel(UUID cancelingPlayerId) {
         ReferendumState current = state();
         if (current == ReferendumState.PRE_POLLING || current == ReferendumState.POLLING) {
+            if (cancelingPlayerId != null) {
+                set(Attributes.CANCELING_PLAYER, cancelingPlayerId);
+                // Johannes Castelein (200713): if a referendum he calls is canceled,
+                // the Methuselah canceling it burns 2 pool.
+                View caller = callingMinion().orElse(null);
+                if (caller != null && caller.isInPlay() && !caller.isContested()
+                        && "200713".equals(caller.optionalString(Attributes.CARD_ID).orElse(null))
+                        && game() != null) {
+                    findPlayerView(game(), cancelingPlayerId)
+                            .filter(canceler -> !canceler.isOusted())
+                            .ifPresent(canceler -> {
+                                net.vekn.vtes.effects.standard.StandardGameActions.payPool(game(), canceler, 2);
+                                GameEventHandler.enqueueCheckGameState(game());
+                            });
+                }
+            }
             enterResolving(ReferendumOutcome.CANCELLED);
         }
     }
@@ -2441,6 +2503,8 @@ public class ReferendumView extends View {
         if (reason != null && !reason.isBlank()) {
             recordForcedVoteReason(vampireId, reason);
         }
+        // Per [LSJ 20100311], forcing a vampire to abstain also cancels already-cast votes and ballots.
+        cancelMinionVotesAndAbstain(vampireId, reason);
         if (isForcedToAbstain(vampireId)) {
             return;
         }

@@ -209,7 +209,10 @@ public final class ClientStateSerializer {
                     }
                 }
             }
-            if (isVisibleToViewer(game, type, region, controllerId, viewerPlayerId)) {
+            boolean privatelyPeekedCard = region == Region.HAND
+                    && viewerPlayerId != null
+                    && viewerPlayerId.equals(view.optionalId(Attributes.PRIVATE_PEEK_VIEWER).orElse(null));
+            if (isVisibleToViewer(game, type, region, controllerId, viewerPlayerId) || privatelyPeekedCard) {
                 tableCandidates.add(view);
             }
         }
@@ -726,20 +729,27 @@ public final class ClientStateSerializer {
         switch (region) {
             case HAND -> plainAttrs = projectPlainAttributes(view, profile.handAttributes());
             case ASH_HEAP -> plainAttrs = projectPlainAttributes(view, profile.ashHeapAttributes());
-            case REMOVED -> plainAttrs = projectPlainAttributes(view, profile.removedAttributes());
+            case REMOVED -> {
+                if (view.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false) && !isSelf) {
+                    cardId = null;
+                }
+                plainAttrs = projectPlainAttributes(view, profile.removedAttributes());
+            }
             case AS_IS_PLAYED -> plainAttrs = projectPlainAttributes(view, profile.asIsPlayedAttributes());
             case UNCONTROLLED -> {
                 boolean isFaceUpUncontrolled = view.optionalCard()
                         .map(net.vekn.vtes.cards.Card::isAlly)
                         .orElse(false)
                         || view.optionalId(Attributes.ATTACHED_TO).isPresent();
+                boolean privatelyRevealedToViewer = viewerPlayerId != null
+                        && viewerPlayerId.equals(view.optionalId(Attributes.PRIVATE_PEEK_VIEWER).orElse(null));
                 if (isSelf) {
                     plainAttrs = projectPlainAttributes(view, profile.uncontrolledSelfAttributes());
                     usableActions = viewerCanAct
                             ? collectSelfAssignedActions(game, view, hasOngoingAction, minionMandatoryOnly)
                             : List.of();
                 } else {
-                    if (!isFaceUpUncontrolled) {
+                    if (!isFaceUpUncontrolled && !privatelyRevealedToViewer) {
                         cardId = null;
                     }
                     plainAttrs = projectPlainAttributes(view, profile.uncontrolledOtherAttributes());
@@ -1507,6 +1517,19 @@ public final class ClientStateSerializer {
                         .forEach(def -> actions.add(toChooseAction(game, minion, def, handCard.id())));
             }
         }
+        for (View attached : minion.attachedViews()) {
+            if (!attached.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)) {
+                continue;
+            }
+            Optional<Card> cardOpt = attached.optionalCard();
+            if (cardOpt.isPresent()) {
+                cardOpt.get().gameActions(game)
+                        .filter(def -> isActionAllowedNow(def, hasOngoingAction))
+                        .filter(def -> !minionMandatoryOnly || def.isMandatory(game, attached, minion))
+                        .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, attached, minion))
+                        .forEach(def -> actions.add(toChooseAction(game, minion, def, attached.id())));
+            }
+        }
         return List.copyOf(actions);
     }
 
@@ -1603,9 +1626,20 @@ public final class ClientStateSerializer {
         return switch (region) {
             case LIBRARY, CRYPT, GAME -> false;
             case HAND -> (viewerPlayerId != null && viewerPlayerId.equals(controllerId))
-                    || isHandOpenInCombat(game, controllerId);
+                    || isHandOpenInCombat(game, controllerId)
+                    || isHandPrivatelyRevealedToViewer(game, controllerId, viewerPlayerId);
             case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> true;
         };
+    }
+
+    private static boolean isHandPrivatelyRevealedToViewer(Game game, UUID controllerId, UUID viewerPlayerId) {
+        if (game == null || controllerId == null || viewerPlayerId == null) {
+            return false;
+        }
+        return game.views()
+                .anyMatch(v -> v.isInPlay()
+                        && viewerPlayerId.equals(v.optionalId(Attributes.PRIVATE_PEEK_VIEWER).orElse(null))
+                        && controllerId.equals(v.optionalId(Attributes.PRIVATE_PEEK_HAND_TARGET).orElse(null)));
     }
 
     private static boolean isHandOpenInCombat(Game game, UUID controllerId) {

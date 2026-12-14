@@ -408,6 +408,9 @@ public class PlayerView extends View {
             return 0;
         }
         set(Attributes.DELAYED_ACTION_REPLACEMENTS, (String) null);
+        if (deferDelayedReplacementsToHagarIfActive("ACTION", current)) {
+            return 0;
+        }
         promoteDelayedDrawContexts("ACTION");
         return current;
     }
@@ -463,6 +466,9 @@ public class PlayerView extends View {
             return 0;
         }
         set(Attributes.DELAYED_COMBAT_REPLACEMENTS, (String) null);
+        if (deferDelayedReplacementsToHagarIfActive("COMBAT", current)) {
+            return 0;
+        }
         promoteDelayedDrawContexts("COMBAT");
         return current;
     }
@@ -484,7 +490,11 @@ public class PlayerView extends View {
             return 0;
         }
         writeDelayedReplacements(counts);
-        promoteDelayedDrawContexts("PHASE:" + phase.name());
+        String bucket = "PHASE:" + phase.name();
+        if (deferDelayedReplacementsToHagarIfActive(bucket, released)) {
+            return 0;
+        }
+        promoteDelayedDrawContexts(bucket);
         return released;
     }
 
@@ -701,6 +711,46 @@ public class PlayerView extends View {
         }
     }
 
+    private boolean deferDelayedReplacementsToHagarIfActive(String fromBucket, int count) {
+        if (count <= 0
+                || !game().view().optionalId(Attributes.ACTIVE_PLAYER).map(id()::equals).orElse(false)) {
+            return false;
+        }
+        List<View> unlockedHagars = game().views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isContested())
+                .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
+                .filter(v -> id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> "200560".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList();
+        if (unlockedHagars.isEmpty()) {
+            return false;
+        }
+        unlockedHagars.forEach(h -> h.set(net.vekn.vtes.cards.crypt.CryptCardsHtoI.HAGAR_DELAYED_DRAW, true));
+        int existing = optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0);
+        set(Attributes.DELAYED_HAGAR_REPLACEMENTS, existing + count);
+        transferDelayedDrawContexts(fromBucket, "HAGAR");
+        return true;
+    }
+
+    private void transferDelayedDrawContexts(String fromBucket, String toBucket) {
+        String raw = optionalString(Attributes.DELAYED_DRAW_CONTEXTS).orElse("");
+        if (raw.isBlank()) {
+            return;
+        }
+        String fromPrefix = fromBucket + "=";
+        String toPrefix = toBucket + "=";
+        List<String> updated = new ArrayList<>();
+        for (String item : raw.split(";")) {
+            if (item.startsWith(fromPrefix)) {
+                updated.add(toPrefix + item.substring(fromPrefix.length()));
+            } else if (!item.isBlank()) {
+                updated.add(item);
+            }
+        }
+        set(Attributes.DELAYED_DRAW_CONTEXTS, updated.isEmpty() ? (String) null : String.join(";", updated));
+    }
+
     private void promoteDelayedDrawContexts(String bucket) {
         String raw = optionalString(Attributes.DELAYED_DRAW_CONTEXTS).orElse("");
         if (raw.isBlank()) {
@@ -844,39 +894,45 @@ public class PlayerView extends View {
         List<AttributeEffect> effects = new ArrayList<>();
         List<View> attached = attachedViews();
         for (View v : game().views().toList()) {
-            if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+            Region viewRegion = v.optionalEnum(Attributes.REGION, Region.class, null);
+            boolean isReady = viewRegion == Region.READY;
+            boolean isTorpor = viewRegion == Region.TORPOR;
+            if ((isReady || isTorpor)
                     && !v.isContested()
                     && id().equals(v.controllerId())
                     && !attached.contains(v)) {
                 for (AttributeEffect eff : v.providedAttributeEffects(this)) {
-                    if (Attributes.HAND_SIZE.equals(eff.attribute())
-                            || Attributes.EXTRA_DISCARD_PHASE_ACTIONS.equals(eff.attribute())) {
+                    if ((Attributes.HAND_SIZE.equals(eff.attribute())
+                            || Attributes.EXTRA_DISCARD_PHASE_ACTIONS.equals(eff.attribute()))
+                            && (isReady || eff.appliesInTorpor())) {
                         effects.add(eff);
                     }
                 }
-                for (View att : v.attachedViews()) {
-                    if (att.isContested()) {
-                        continue;
-                    }
-                    for (AttributeEffect eff : att.providedAttributeEffects(v)) {
-                        if (Attributes.HAND_SIZE.equals(eff.attribute())
-                                && eff.appliesTo(Attributes.HAND_SIZE, att, v)) {
-                            effects.add(new AttributeEffect() {
-                                @Override
-                                public String attribute() {
-                                    return Attributes.HAND_SIZE;
-                                }
+                if (isReady) {
+                    for (View att : v.attachedViews()) {
+                        if (att.isContested()) {
+                            continue;
+                        }
+                        for (AttributeEffect eff : att.providedAttributeEffects(v)) {
+                            if (Attributes.HAND_SIZE.equals(eff.attribute())
+                                    && eff.appliesTo(Attributes.HAND_SIZE, att, v)) {
+                                effects.add(new AttributeEffect() {
+                                    @Override
+                                    public String attribute() {
+                                        return Attributes.HAND_SIZE;
+                                    }
 
-                                @Override
-                                public Value<String> alter(Value<String> current) {
-                                    return eff.alter(v, current);
-                                }
+                                    @Override
+                                    public Value<String> alter(Value<String> current) {
+                                        return eff.alter(v, current);
+                                    }
 
-                                @Override
-                                public Value<String> alter(View host, Value<String> current) {
-                                    return eff.alter(v, current);
-                                }
-                            });
+                                    @Override
+                                    public Value<String> alter(View host, Value<String> current) {
+                                        return eff.alter(v, current);
+                                    }
+                                });
+                            }
                         }
                     }
                 }
@@ -1095,6 +1151,7 @@ public class PlayerView extends View {
         List<CardView> modifiable = new ArrayList<>(cards);
         Collections.shuffle(modifiable);
         IntStream.range(0, modifiable.size()).forEach(i -> modifiable.get(i).set(Attributes.INDEX, i));
+        reconcile();
     }
 
     /**

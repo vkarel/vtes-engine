@@ -818,6 +818,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
@@ -838,6 +839,7 @@ public final class MasterLocationActions {
                     View provider = providerOpt.get();
                     if (!provider.isInPlay()
                             || provider.isContested()
+                            || provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                             || !isControlledBy(provider, actionView.controllerId())
                             || provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
                         return;
@@ -881,6 +883,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
@@ -922,6 +925,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
                         && subject instanceof PlayerView player
@@ -985,6 +989,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
                         && provider.optionalInteger(Attributes.HUNTING_GROUND_USED,
@@ -1849,6 +1854,7 @@ public final class MasterLocationActions {
         return GameActionDefinitionBuilder.create(THE_LINE_PAY_BLOOD)
                 .name("The Line: Reduce Blood Cost by 1")
                 .use()
+                .usableInPayCost()
                 .assignable(isPlayer())
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
                 .usable((game, provider, subject) -> {
@@ -1941,6 +1947,7 @@ public final class MasterLocationActions {
         return GameActionDefinitionBuilder.create(actionId)
                 .name(name)
                 .use()
+                .usableInPayCost()
                 .assignable(isPlayer())
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST), controlsEdge()))
                 .usable((game, provider, subject) -> provider != null
@@ -2086,6 +2093,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && provider.controllerId().equals(subject.id()))
@@ -2111,6 +2119,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
                         && subject != null
@@ -2142,6 +2151,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
+                        && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0
                         && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
@@ -2920,6 +2930,7 @@ public final class MasterLocationActions {
         return GameActionDefinitionBuilder.create(actionId)
                 .name(name)
                 .use()
+                .usableInPayCost()
                 .assignable(isPlayer())
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
                 .usable((game, provider, subject) -> provider != null
@@ -3045,6 +3056,7 @@ public final class MasterLocationActions {
         return GameActionDefinitionBuilder.create(RAVNOS_CARNIVAL_PAY_BLOOD)
                 .name("Ravnos Carnival: Pay Action Blood Cost")
                 .use()
+                .usableInPayCost()
                 .assignable(isPlayer())
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
                 .usable((game, provider, subject) -> provider != null
@@ -3411,6 +3423,7 @@ public final class MasterLocationActions {
                 .name("Burn Powerbase: Munich")
                 .action(ActionDefinition.builder()
                         .directed(true)
+                        .burnsLocation()
                         .variableBloodCost((g, a) -> 1)
                         .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
                                 .or(() -> action.optionalId(Attributes.PROVIDER))

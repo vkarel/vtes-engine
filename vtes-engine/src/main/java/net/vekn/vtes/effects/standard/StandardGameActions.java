@@ -1472,8 +1472,10 @@ public final class StandardGameActions {
                 .use()
                 .assignable(isVampire())
                 .usable((game, subject) -> isUnresolvedTitleContestDuringUnlock(game, subject)
+                        && !mustYieldTitleContest(game, subject)
                         && subject.optionalInteger(Attributes.BLOOD, 0) >= game.titleContestBloodCost(subject))
-                .mandatory(StandardGameActions::isUnresolvedTitleContestDuringUnlock)
+                .mandatory((game, subject) -> isUnresolvedTitleContestDuringUnlock(game, subject)
+                        && !mustYieldTitleContest(game, subject))
                 .evaluate((game, actionView) -> actionView.subject().ifPresent(vampire -> {
                     int cost = game.titleContestBloodCost(vampire);
                     int currentBlood = vampire.optionalInteger(Attributes.BLOOD, 0);
@@ -1694,7 +1696,9 @@ public final class StandardGameActions {
             }
             return referendum.canBurnEdgeForVote(player.id()) ? 1 : 0;
         }
-        return referendum.availableVotesForMinion(subject);
+        return Math.max(
+                referendum.availableVotesForMinion(subject, VoteSide.FOR),
+                referendum.availableVotesForMinion(subject, VoteSide.AGAINST));
     }
 
     /**
@@ -1754,7 +1758,7 @@ public final class StandardGameActions {
                         throw new net.vekn.vtes.exceptions.EngineInvalidArgumentException(
                                 "Minion cannot cast votes against a blood hunt referendum", null);
                     }
-                    int amount = referendum.availableVotesForMinion(subject);
+                    int amount = referendum.availableVotesForMinion(subject, side);
                     game.queue().push(Events.castVotes(
                             actionView.controllerId(),
                             subject.id(),
@@ -3148,6 +3152,19 @@ public final class StandardGameActions {
                 || !action.canMinionPayBlockAttemptCosts(candidate)) {
             return false;
         }
+        // [ANK 20260317]: Forced-block reaction cards replace BEFORE burning top of library
+        // for Parijat-style library burn costs, so library must cover replacement draw + burn.
+        int libraryBurnCost = net.vekn.vtes.effects.ActionModifier.blockAttemptLibraryBurnCost(
+                game, action, action.actingMinion(), candidate);
+        if (libraryBurnCost > 0) {
+            PlayerView ctrl = game.view().player(controllerId);
+            if (ctrl != null) {
+                int replacementNeeded = ctrl.hand().size() <= ctrl.handSize() ? 1 : 0;
+                if (ctrl.library().size() < libraryBurnCost + replacementNeeded) {
+                    return false;
+                }
+            }
+        }
         return Optional.of(controllerId).equals(action.currentBlockingPlayerId())
                 || (action.isCrossTableBlockWindowOpen() && action.allowsPassiveCrossTableBlock(candidate));
     }
@@ -3819,6 +3836,9 @@ public final class StandardGameActions {
     /** Standard round-duration combat effect treating aggravated damage suffered by the subject as normal. */
     public static final String ROUND_TREAT_AGGRAVATED_AS_NORMAL = "std:round_treat_aggravated_as_normal";
 
+    /** Standard round-duration combat effect granting the subject 1 optional maneuver this round. */
+    public static final String ROUND_OPTIONAL_MANEUVER = "std:round_optional_maneuver";
+
     public static CombatEffectDefinitions combatEffectDefinitions(Cards cards) {
         Objects.requireNonNull(cards, "Cards is null");
         List<CombatEffectDefinition> defs = new ArrayList<>(cards.combatEffectDefinitions());
@@ -3832,6 +3852,13 @@ public final class StandardGameActions {
         defs.add(CombatEffectDefinition.builder(ROUND_TREAT_AGGRAVATED_AS_NORMAL)
                 .duration(CombatEffectDuration.ROUND)
                 .treatAggravatedAsNormal(true)
+                .build());
+        defs.add(CombatEffectDefinition.builder(ROUND_OPTIONAL_MANEUVER)
+                .duration(CombatEffectDuration.ROUND)
+                .maneuverGrant(net.vekn.vtes.effects.combat.ManeuverGrant.builder("std:round_optional_maneuver")
+                        .direction(net.vekn.vtes.enums.CombatRangeDirection.EITHER)
+                        .usage(net.vekn.vtes.enums.CombatGrantUsage.ONCE_PER_COMBAT)
+                        .build())
                 .build());
         return new CombatEffectDefinitionsRepository(defs);
     }
@@ -3862,12 +3889,38 @@ public final class StandardGameActions {
         View targetMinion = game.getView(targetMinionId);
         if (!isMinion().test(game, targetMinion)
                 || targetMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                || targetMinion.isContested()) {
+                || targetMinion.isContested()
+                || Objects.equals(action.actingPlayerId(), targetMinion.optionalId(Attributes.CONTROLLER).orElse(null))) {
             context.leave();
             return;
         }
         CombatView.createFromAction(game, action, targetMinionId, false);
         context.leave();
+    }
+
+    private static boolean mustYieldTitleContest(Game game, View vampire) {
+        if (game == null || vampire == null || !vampire.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            return false;
+        }
+        String myTitle = vampire.value(Attributes.TITLE, "").value();
+        if (myTitle == null || myTitle.isBlank()) {
+            return false;
+        }
+        String myCity = vampire.optionalString(Attributes.CITY).orElse("");
+        String myClan = vampire.value(Attributes.CLAN, "").value();
+        return game.views()
+                .filter(other -> !other.id().equals(vampire.id()))
+                .filter(other -> other.isInPlay()
+                        && !other.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, other))
+                .filter(other -> Boolean.parseBoolean(other.value(Attributes.TITLE_CONTEST_FORCE_YIELD, "false").value()))
+                .filter(other -> myTitle.equalsIgnoreCase(other.value(Attributes.TITLE, "").value()))
+                .anyMatch(other -> {
+                    if (!myCity.isBlank()) {
+                        return myCity.equalsIgnoreCase(other.optionalString(Attributes.CITY).orElse(""));
+                    }
+                    return myClan != null && myClan.equalsIgnoreCase(other.value(Attributes.CLAN, "").value());
+                });
     }
 
     /**

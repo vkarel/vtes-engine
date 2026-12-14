@@ -80,7 +80,7 @@ final class AttributeEffectPipeline {
      * @return unmodifiable list of provided attribute effects
      */
     List<AttributeEffect> providedEffects(View host) {
-        if (owner.isContested()
+        if (owner.isAnyContested()
                 || (owner.optionalEnum(Attributes.REGION, Region.class, null) != null && !owner.isInPlay())
                 || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(owner.game(), owner)) {
             return List.of();
@@ -108,7 +108,7 @@ final class AttributeEffectPipeline {
      * @return list of all applicable attribute effects
      */
     List<AttributeEffect> allEffects() {
-        if (owner.isContested()) {
+        if (owner.isAnyContested()) {
             return List.of();
         }
         List<AttributeEffect> all = new ArrayList<>(directEffects);
@@ -131,7 +131,7 @@ final class AttributeEffectPipeline {
                 .requireNonNull(attribute, "attribute is null");
 
         Value<String> current = resolveBaseValue(attribute, defaultValue);
-        if (owner.isContested()) {
+        if (owner.isAnyContested()) {
             return current;
         }
         for (AttributeEffect effect : directEffects) {

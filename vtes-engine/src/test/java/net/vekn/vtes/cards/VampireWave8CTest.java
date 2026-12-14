@@ -255,7 +255,7 @@ class VampireWave8CTest {
 
         // Jean Lisle: burn 1 blood for aggravated hand strikes this round
         CombatView combat = t.startCombatAtStep(jean, defender, CombatStep.CHOOSE_STRIKES, t.alice());
-        t.playAction(t.alice(), "200685:agg_hand", jean, null);
+        t.playAction(t.alice(), "200685:agg_hand", t.alice(), jean);
         assertThat(jean.blood()).isEqualTo(7);
         assertThat(combat.handStrikeDamageType(jean.id())).isEqualTo(DamageType.AGGRAVATED);
         t.resolveHandStrikeCombat();

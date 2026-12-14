@@ -336,11 +336,14 @@ class VampireWave10HTest {
         bobAshCard.moveTo(Region.ASH_HEAP);
         t.game().reconcile();
 
-        // Jara Drory (200677): unlock phase burn 1 blood to swap random card in predator's hand with predator's ash heap
+        // Jara Drory (200677): unlock phase free random peek, then optional burn 1 blood to swap with predator's ash heap
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.alice().id());
         t.game().view().set(Attributes.PHASE, Phase.UNLOCK);
         jara.set(CryptCardsJ.JARA_FORCED_HAND_CARD, bobHandCard.id());
         int jaraBloodBefore = jara.blood();
+        assertThat(isProvidedUsable(t, jara, "200677:unlock_look_predator", t.alice())).isTrue();
+        t.playAction(t.alice(), "200677:unlock_look_predator", t.alice(), jara);
+        assertThat(jara.blood()).isEqualTo(jaraBloodBefore);
         assertThat(isProvidedUsable(t, jara, "200677:unlock_swap_predator", t.alice())).isTrue();
         t.playAction(t.alice(), "200677:unlock_swap_predator", t.alice(), jara,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobAshCard));

@@ -92,6 +92,8 @@ public class GameActionDefinitionBuilder {
     private boolean cancelWindow;
     private boolean postActionUse;
     private boolean preStrikeResolutionUse;
+    private boolean usableInPayCost;
+    private boolean allowOutOfPlayProvider;
     private Phase delayedReplacementUntil;
     private boolean delayReplacementAfterAction;
     private boolean delayReplacementAfterCombat;
@@ -795,6 +797,29 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks this {@link GameActionType#USE} action as an explicit alternate-payment sub-action
+     * eligible to open and be invoked during {@link GameWindow#PAY_COST}.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder usableInPayCost() {
+        this.usableInPayCost = true;
+        return this;
+    }
+
+    /**
+     * Allows this provided action to be assigned to eligible {@link net.vekn.vtes.enums.EntityType#PLAYER}
+     * targets even when its provider entity is out of play (e.g. {@code Region.ASH_HEAP}) or
+     * contested (e.g. {@code Qufur am-Heru}, {@code Porphyrion} {@code [LSJ 20080526]}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder allowOutOfPlayProvider() {
+        this.allowOutOfPlayProvider = true;
+        return this;
+    }
+
+    /**
      * Appends an argument definition to the action.
      *
      * @param argument the action argument
@@ -1245,7 +1270,8 @@ public class GameActionDefinitionBuilder {
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
                 actionType, this.outOfTurn, this.outOfTurnAllowOwnTurn, this.nonCombatant, this.cancelWindow,
                 actionId, actionCardId.orElse(null),
-                effectiveLimitedBleed, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef);
+                effectiveLimitedBleed, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef,
+                this.requiredDisciplines);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
             actionUsability = baselineUsability.and(this.usability);
@@ -1258,6 +1284,8 @@ public class GameActionDefinitionBuilder {
         final boolean delayAfterCombat = this.delayReplacementAfterCombat;
         final boolean postActionUseFlag = this.postActionUse;
         final boolean preStrikeResolutionUseFlag = this.preStrikeResolutionUse;
+        final boolean usableInPayCostFlag = this.usableInPayCost;
+        final boolean allowOutOfPlayProviderFlag = this.allowOutOfPlayProvider;
         final boolean replacementMandatory = this.drawReplacementMandatory;
         final boolean replacementSelfDeclinable = this.drawReplacementSelfDeclinable;
         final Set<DrawCause> actionDrawCauses = this.drawCauses;
@@ -1380,6 +1408,16 @@ public class GameActionDefinitionBuilder {
             }
 
             @Override
+            public boolean isUsableInPayCost() {
+                return usableInPayCostFlag;
+            }
+
+            @Override
+            public boolean allowOutOfPlayProvider() {
+                return allowOutOfPlayProviderFlag;
+            }
+
+            @Override
             public List<GameActionArgument> arguments() {
                 return actionArgs;
             }
@@ -1393,6 +1431,19 @@ public class GameActionDefinitionBuilder {
 
             @Override
             public boolean isUsable(Game game, View subject) {
+                if (subject != null && subject.isInPlay()
+                        && net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject)) {
+                    return false;
+                }
+                if ((actionType == GameActionType.REACTION
+                        || (actionType == GameActionType.USE && isReactionCardPlay(game, actionCardId.orElse(null))))
+                        && subject != null
+                        && (subject.booleanValue(Attributes.CANNOT_PLAY_REACTION_CARDS, false).value()
+                                || subject.optionalCard()
+                                        .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_PLAY_REACTION_CARDS)))
+                                        .orElse(false))) {
+                    return false;
+                }
                 if (actionType == GameActionType.ACTION
                         && resolvedActionDef != null
                         && resolvedActionDef.actionKind() == ActionKind.POLITICAL
@@ -1410,6 +1461,10 @@ public class GameActionDefinitionBuilder {
 
             @Override
             public boolean isUsable(Game game, View provider, View subject) {
+                if (provider != null && provider.isInPlay()
+                        && net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)) {
+                    return false;
+                }
                 if (!isUsable(game, subject)) {
                     return false;
                 }
@@ -1697,7 +1752,8 @@ public class GameActionDefinitionBuilder {
             boolean limitedBleed,
             ActionDefinition actionDef,
             ActionEffectDefinition effectDef,
-            CombatEffectDefinition combatEffectDef) {
+            CombatEffectDefinition combatEffectDef,
+            List<String> requiredDisciplines) {
         if (cancelWindow && (actionType == GameActionType.COMBAT
                 || actionType == GameActionType.MODIFIER
                 || actionType == GameActionType.REACTION)) {
@@ -1822,7 +1878,8 @@ public class GameActionDefinitionBuilder {
                                     .orElse(false));
                 }
                 if (cardId != null && !cardId.isBlank()) {
-                    base = base.and(CardRequirements.notPlayedModifierInAction(cardId));
+                    base = base.and((game, subject) -> !isModifierCardPlay(game, cardId)
+                            || CardRequirements.notPlayedModifierInAction(cardId).test(game, subject));
                 }
                 if (limitedBleed) {
                     base = base.and(CardRequirements.notPlayedLimitedBleedModifier());
@@ -1905,6 +1962,32 @@ public class GameActionDefinitionBuilder {
                 base = base.and((game, subject) -> subject == null
                         || !isReactionCardPlay(game, cardId)
                         || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));
+                if (!wakesSubject) {
+                    List<String> declaredReqDiscs = requiredDisciplines != null
+                            ? List.copyOf(requiredDisciplines)
+                            : List.of();
+                    base = base.and((game, subject) -> {
+                        if (game == null || subject == null
+                                || !isReactionCardPlay(game, cardId)
+                                || !subject.optionalBoolean(Attributes.LOCKED, false)) {
+                            return true;
+                        }
+                        List<String> effectiveDiscs = declaredReqDiscs;
+                        if (effectiveDiscs.isEmpty() && cardId != null && game.cards() != null) {
+                            net.vekn.vtes.cards.Card card = game.cards().byId(cardId);
+                            if (card != null) {
+                                effectiveDiscs = net.vekn.vtes.cards.Disciplines.ALL.stream()
+                                        .filter(d -> card.get(d) != null)
+                                        .toList();
+                            }
+                        }
+                        List<String> finalDiscs = effectiveDiscs;
+                        return game.view().currentAction()
+                                .map(action -> !action.isAwakeForAction(subject.id())
+                                        || action.isAwakeForReaction(subject.id(), finalDiscs))
+                                .orElse(true);
+                    });
+                }
                 yield cardId != null && !cardId.isBlank()
                         ? base.and((game, subject) -> !isReactionCardPlay(game, cardId)
                                 || CardRequirements.notPlayedReactionInAction(cardId).test(game, subject))
@@ -2360,6 +2443,28 @@ public class GameActionDefinitionBuilder {
                 "actionDesc.withQualifiers",
                 Map.of("base", base, "qualifiers", joined),
                 base.fallback() + " (" + joinedFallback + ")");
+    }
+
+    private static boolean isModifierCardPlay(Game game, String cardId) {
+        if (cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        if (game == null || game.cards() == null) {
+            return true;
+        }
+        try {
+            net.vekn.vtes.cards.Card card = game.cards().byId(cardId);
+            if (card == null) {
+                return true;
+            }
+            if (card.isCrypt()) {
+                return false;
+            }
+            String type = card.get(net.vekn.vtes.cards.Card.TYPE);
+            return type == null || type.toLowerCase(java.util.Locale.ROOT).contains("modifier");
+        } catch (java.util.NoSuchElementException e) {
+            return true;
+        }
     }
 
     private static boolean isReactionCardPlay(Game game, String cardId) {

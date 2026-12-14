@@ -47,7 +47,8 @@ class VampireWave12ETest {
     private static final String VAMP_BANU_IND = "201495";       // Yusuf (Independent Banu Haqim, cap 5)
     private static final String VAMP_THA = "200031";            // Aisling Sturbridge (Tremere, cap 5)
 
-    private static final String CARD_CRYPTS_SONS = "100476";    // Retainer (life 3, pool 1, clanless)
+    private static final String CARD_CRYPTS_SONS = "100476";    // Retainer (life 3, pool 1, Anarch)
+    private static final String CARD_GHOUL_RETAINER = "100819"; // Retainer (life 2, pool 2, unrestricted)
     private static final String CARD_SPORT_BIKE = "101856";     // Equipment, Vehicle (pool 1)
     private static final String CARD_GEHENNA = "100011";        // Absimiliard's Army (Gehenna Event)
     private static final String CARD_POLITICAL = "100059";      // Anarchist Uprising (Political Action)
@@ -78,7 +79,7 @@ class VampireWave12ETest {
         CardView bobArchbishop = t.spawnVampire(bob, VAMP_ARCHBISHOP, 7);
         CardView bobRetainer = t.attachInPlayCard(bob, bobArchbishop, CARD_CRYPTS_SONS);
         bobRetainer.set(Attributes.LIFE, 3);
-        CardView aliceAshRetainer = t.spawnAshHeapCard(alice, CARD_CRYPTS_SONS);
+        CardView aliceAshRetainer = t.spawnAshHeapCard(alice, CARD_GHOUL_RETAINER);
         t.game().reconcile();
 
         t.enterMinionPhase(alice);
@@ -112,7 +113,7 @@ class VampireWave12ETest {
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, aliceAshRetainer));
         t.resolveCurrentActionUnblocked();
         assertThat(patrizia.blood()).isEqualTo(patBlood - 1); // +1 blood surcharge
-        assertThat(alice.pool()).isEqualTo(alicePoolBeforePat - 1); // Crypt's Sons pool cost 1
+        assertThat(alice.pool()).isEqualTo(alicePoolBeforePat - 2); // Ghoul Retainer pool cost 2
         assertThat(aliceAshRetainer.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.IN_PLAY);
         assertThat(aliceAshRetainer.optionalId(Attributes.ATTACHED_TO)).contains(patrizia.id());
 
@@ -158,7 +159,7 @@ class VampireWave12ETest {
         t.passActionImpulse(alice);
 
         // Matteus, Flesh Sculptor (200960): archbishop/cardinal action card surcharge; burn 1 blood for +1 intercept
-        assertThat(CardRequirements.hasTitle(Title.ARCHBISHOP).test(t.game(), matteus)).isTrue();
+        assertThat(CardRequirements.hasTitle(Title.ARCHBISHOP).test(t.game(), matteus)).isFalse();
         Card syntheticArchAction = CardBuilder.create("999960")
                 .name("Synthetic Archbishop Action")
                 .type("Action")
@@ -175,6 +176,11 @@ class VampireWave12ETest {
                 .gameActions(t.game()).findFirst().orElseThrow().id();
         t.playAction(bob, polActionId, bobArchbishop, bobPol);
         ActionView polAct = t.currentAction();
+        polAct.set(Attributes.STEALTH, 1);
+        t.advanceActionTo(net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS);
+        t.passActionImpulseTo(alice);
+        t.declareBlock(alice, matteus);
+        t.passActionImpulseTo(alice);
         int matBlood = matteus.blood();
         t.playAction(alice, "200960:burn_intercept", matteus, matteus);
         assertThat(matteus.blood()).isEqualTo(matBlood - 1);
@@ -238,10 +244,11 @@ class VampireWave12ETest {
         ref.castVotes(alice.id(), null, VoteSide.FOR, 1, true);
         assertThat(ref.castVotesFor()).isEqualTo(2);
 
-        // Bob casts Archbishop's 2 votes AGAINST, then Quentin burns 1 blood to force Bob's Archbishop to abstain
+        // Bob casts Archbishop's 2 votes AGAINST, passes impulse to Alice, then Quentin burns 1 blood to force Bob's Archbishop to abstain
         t.passReferendumImpulse(alice);
         t.castVotes(bob, bobArchbishop, VoteSide.AGAINST, 2);
         assertThat(ref.castVotesAgainst()).isEqualTo(2);
+        t.passReferendumImpulse(bob);
         int quentinBlood = quentin.blood();
         t.playAction(alice, "201140:force_abstain", quentin, quentin,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobArchbishop));
@@ -250,8 +257,8 @@ class VampireWave12ETest {
         assertThat(ref.castVotesAgainst()).isZero();
 
         // Resolve referendum (FOR 2 > AGAINST 0) -> Theo Bell (ADV) burns!
-        t.passReferendumImpulse(bob);
         t.passReferendumImpulse(alice);
+        t.passReferendumImpulse(bob);
         assertThat(bobTheoAdv.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
     }
 

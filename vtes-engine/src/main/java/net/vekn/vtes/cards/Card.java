@@ -192,6 +192,25 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     }
 
     /**
+     * Checks whether this card is a minion library card (any library card other than a Master,
+     * Event, or Conviction card).
+     *
+     * @return {@code true} if minion library card, {@code false} otherwise
+     */
+    default boolean isMinionCard() {
+        if (isCrypt()) {
+            return false;
+        }
+        String type = get(TYPE);
+        if (type == null || type.isBlank()) {
+            return false;
+        }
+        return !"Master".equalsIgnoreCase(type)
+                && !"Event".equalsIgnoreCase(type)
+                && !"Conviction".equalsIgnoreCase(type);
+    }
+
+    /**
      * Checks whether this card is permanently prohibited from taking actions (e.g. "cannot act").
      *
      * @return {@code true} if cannot act, {@code false} otherwise

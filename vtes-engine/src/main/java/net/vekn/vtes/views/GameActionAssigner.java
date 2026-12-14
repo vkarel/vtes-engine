@@ -171,16 +171,27 @@ final class GameActionAssigner {
             return;
         }
         revokeProvided();
-        if (!owner.isInPlay() || owner.isContested()) {
-            return;
-        }
+        boolean providerActiveInPlay = owner.isInPlay() && !owner.isContested();
         List<GameActionDefinition> provided = new ArrayList<>();
         owner.optionalCard().ifPresent(card -> card.providedGameActions(game).forEach(provided::add));
         owner.optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game).forEach(provided::add));
+        if (!providerActiveInPlay) {
+            provided.removeIf(def -> !def.allowOutOfPlayProvider());
+        }
         if (provided.isEmpty()) {
             return;
         }
         UUID ownerId = owner.id();
+        if (!providerActiveInPlay) {
+            for (View target : game.views().toList()) {
+                if (target.type() == EntityType.PLAYER && target.canReceiveProvidedGameActions()) {
+                    provided.stream()
+                            .filter(def -> def.isAssignable(game, target))
+                            .forEach(def -> target.gameActionAssigner().add(ownerId, def));
+                }
+            }
+            return;
+        }
         Optional<UUID> hostId = owner.attachedToId();
         boolean attachedToNonPlayer = isAttachedToNonPlayer(game, hostId);
         if (attachedToNonPlayer) {
@@ -232,7 +243,22 @@ final class GameActionAssigner {
             return;
         }
         for (View provider : game.views().toList()) {
-            if (provider.id().equals(ownerId) || !provider.isInPlay() || provider.isContested()) {
+            if (provider.id().equals(ownerId)) {
+                continue;
+            }
+            boolean providerActiveInPlay = provider.isInPlay() && !provider.isContested();
+            if (!providerActiveInPlay) {
+                if (owner.type() != EntityType.PLAYER) {
+                    continue;
+                }
+                provider.optionalCard().ifPresent(card -> card.providedGameActions(game)
+                        .filter(GameActionDefinition::allowOutOfPlayProvider)
+                        .filter(def -> def.isAssignable(game, owner))
+                        .forEach(def -> gameActions.add(provider.id(), def)));
+                provider.optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game)
+                        .filter(GameActionDefinition::allowOutOfPlayProvider)
+                        .filter(def -> def.isAssignable(game, owner))
+                        .forEach(def -> gameActions.add(provider.id(), def)));
                 continue;
             }
             Optional<UUID> attachedTarget = provider.attachedToId();

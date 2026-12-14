@@ -255,9 +255,9 @@ class VampireWave12ATest {
         t.currentCombat().enterEndOfCombat();
         t.finishCombat();
 
-        // Nettie Hale (201051): +1 stealth employing retainer
+        // Nettie Hale (201051): +1 stealth employing retainer (+1 base on Raven Spy + 1 Nettie = 2)
         t.playCardAction(t.alice(), ravenSpy, 0, nettie);
-        assertThat(t.currentAction().stealth()).isEqualTo(1);
+        assertThat(t.currentAction().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
         // Lisette Vizquel (200842): +1 intercept during diablerie actions;

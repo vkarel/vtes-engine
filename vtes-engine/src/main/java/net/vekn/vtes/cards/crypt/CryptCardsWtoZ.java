@@ -1644,6 +1644,7 @@ private static TriggerDefinitionBuilder yusufBanuEquipUnlockTrigger() {
         return GameActionDefinitionBuilder.create("201504:pay_location_pool")
                 .name("Zelios: Lock to Pay Location Pool Cost with Blood")
                 .use()
+                .usableInPayCost()
                 .assignable(isPlayer())
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
                 .usable((game, provider, subject) -> {

@@ -242,14 +242,15 @@ class VampireWave9BTest {
         CardView kabede = t.spawnVampire(t.bob(), "200741", 9);
         CardView kalila = t.spawnVampire(t.alice(), "200744", 3);
         CardView bobEquip = t.attachInPlayCard(t.bob(), kabede, CARD_MAGNUM);
-        CardView bobLoc = t.spawnInPlayCard(t.bob(), CARD_LOCATION);
+        CardView bobLoc = t.spawnHandCard(t.bob(), CARD_LOCATION);
         CardView arsonCard = t.spawnHandCard(t.alice(), CARD_ARSON);
         CardView polCard = t.spawnHandCard(t.alice(), CARD_POLITICAL);
         t.game().reconcile();
 
         // Joseph DiGiaccomo: unlocks when a master location enters play
-        t.game().queue().push(Events.checkGameState());
-        t.game().handleAllEvents();
+        assertThat(joseph.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        bobLoc.moveTo(Region.IN_PLAY);
+        t.game().reconcile();
         assertThat(joseph.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
         // Izhim abd Azrael: [qui] cards cost -1 blood; weapons cost -1 blood or pool

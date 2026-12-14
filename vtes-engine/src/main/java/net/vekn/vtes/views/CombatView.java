@@ -279,24 +279,27 @@ public class CombatView extends View {
 
     private static void attachPermanentCombatEffects(Game game, CombatView combat, UUID combatantId) {
         View minion = game.getView(combatantId);
-        minion.optionalCard().ifPresent(card -> {
-            for (CombatEffectDefinition def : card.definedCombatEffectDefinitions()) {
-                if (def.usableSteps().isEmpty()) {
-                    promoteCarryover(game, combat, def.id(), combatantId,
-                            minion.id(), card.id(), minion.effectLevel().orElse(null));
+        if (!minion.isAnyContested() && !CombatModifier.isPermanentSuppressed(game, minion)) {
+            minion.optionalCard().ifPresent(card -> {
+                for (CombatEffectDefinition def : card.definedCombatEffectDefinitions()) {
+                    if (def.usableSteps().isEmpty()) {
+                        promoteCarryover(game, combat, def.id(), combatantId,
+                                minion.id(), card.id(), minion.effectLevel().orElse(null));
+                    }
                 }
-            }
-        });
-        minion.optionalMergedCard().ifPresent(mergedCard -> {
-            for (CombatEffectDefinition def : mergedCard.definedCombatEffectDefinitions()) {
-                if (def.usableSteps().isEmpty()) {
-                    promoteCarryover(game, combat, def.id(), combatantId,
-                            minion.id(), mergedCard.id(), minion.effectLevel().orElse(null));
+            });
+            minion.optionalMergedCard().ifPresent(mergedCard -> {
+                for (CombatEffectDefinition def : mergedCard.definedCombatEffectDefinitions()) {
+                    if (def.usableSteps().isEmpty()) {
+                        promoteCarryover(game, combat, def.id(), combatantId,
+                                minion.id(), mergedCard.id(), minion.effectLevel().orElse(null));
+                    }
                 }
-            }
-        });
+            });
+        }
         for (View attached : minion.attachedViews()) {
-            if (attached.isInPlay() && !attached.isContested()) {
+            if (attached.isInPlay() && !attached.isAnyContested()
+                    && !CombatModifier.isPermanentSuppressed(game, attached)) {
                 attached.optionalCard().ifPresent(card -> {
                     for (CombatEffectDefinition def : card.definedCombatEffectDefinitions()) {
                         if (def.usableSteps().isEmpty()) {
@@ -861,16 +864,20 @@ public class CombatView extends View {
         if (packet.damageType() == DamageType.NORMAL && target != null) {
             boolean upgradeToAggravated = optionalBoolean(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, false)
                     && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), target);
-            if (!upgradeToAggravated) {
+            if (!upgradeToAggravated && !packet.sourceKind().isEnvironmental()) {
                 View sourceMinion = findViewById(packet.sourceEntityId()).orElse(null);
-                String aggClans = sourceMinion != null ? sourceMinion.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN)
-                        : null;
-                String targetClan = target.get(net.vekn.vtes.cards.Card.CLAN);
-                if (aggClans != null && !aggClans.isBlank() && targetClan != null) {
-                    for (String token : aggClans.split(",")) {
-                        if (targetClan.equalsIgnoreCase(token.trim())) {
-                            upgradeToAggravated = true;
-                            break;
+                if (sourceMinion != null
+                        && !sourceMinion.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game(), sourceMinion)) {
+                    String aggClans = sourceMinion.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN);
+                    if (aggClans != null && !aggClans.isBlank()) {
+                        for (String token : aggClans.split(",")) {
+                            String trimmed = token.trim();
+                            if (!trimmed.isEmpty()
+                                    && net.vekn.vtes.cards.CardRequirements.hasClan(trimmed).test(game(), target)) {
+                                upgradeToAggravated = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -888,13 +895,17 @@ public class CombatView extends View {
                         packet.sourceCardId(),
                         DamageType.AGGRAVATED,
                         packet.initialAmount(),
-                        packet.preventedAmount());
+                        packet.preventedAmount(),
+                        packet.fortitudeUnpreventable(),
+                        packet.unpreventable());
             }
         }
         View striker = findViewById(packet.sourceEntityId()).orElse(null);
         if (striker != null
-                && !striker.isContested()
+                && !striker.isAnyContested()
                 && "201785".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
+                && effectivePacket.initialAmount() > 0
+                && !striker.id().equals(effectivePacket.targetMinionId())
                 && !effectivePacket.sourceKind().isEnvironmental()
                 && isDeclaredRangedStrike(striker.id())) {
             effectivePacket = new DamagePacket(
@@ -1422,6 +1433,7 @@ public class CombatView extends View {
         set(Attributes.HAND_MELEE_DAMAGE_DEALT_BY_DEFENDING, false);
         set(Attributes.ACTING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
         set(Attributes.DEFENDING_WEAPON_DAMAGE_SUPPRESSED_ROUND, false);
+        set(Attributes.MARIEL_DAMAGE_AFTER_COMBAT, false);
         getEntity().set(Attributes.LAST_MANEUVER_MINION, null);
         getEntity().set(Attributes.LAST_PRESS_MINION, null);
         getEntity().set(Attributes.ACTING_COMMITTED_STRIKE_SOURCE, null);
@@ -1811,7 +1823,7 @@ public class CombatView extends View {
             return DamageType.AGGRAVATED;
         }
         View minion = game().views().filter(v -> minionId.equals(v.id())).findFirst().orElse(null);
-        if (minion != null && !minion.isContested()
+        if (minion != null && !minion.isAnyContested()
                 && minion.booleanValue(Attributes.AGGRAVATED_HAND_DAMAGE, false).value()) {
             return DamageType.AGGRAVATED;
         }
@@ -2147,7 +2159,10 @@ public class CombatView extends View {
         if (direction == PressDirection.CONTINUE
                 && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), minion)) {
             View opponent = game().getView(opposingMinionId(minionId));
-            int burnOnContinue = opponent.optionalInteger(Attributes.BURN_BLOOD_ON_OPPONENT_CONTINUE_PRESS, 0);
+            int burnOnContinue = (!opponent.isAnyContested()
+                    && !CombatModifier.isPermanentSuppressed(game(), opponent))
+                            ? opponent.optionalInteger(Attributes.BURN_BLOOD_ON_OPPONENT_CONTINUE_PRESS, 0)
+                            : 0;
             if (burnOnContinue > 0) {
                 net.vekn.vtes.effects.standard.StandardGameActions.payBlood(minion, burnOnContinue);
             }
@@ -2505,6 +2520,9 @@ public class CombatView extends View {
                     if (isGrantUsageAvailable(spec.usage(), token)) {
                         List<Integer> matchingPacketIds = new ArrayList<>();
                         for (DamagePacket packet : targetPackets) {
+                            // [LSJ 20040812-2] [PIB 20130327]: Effects that treat aggravated damage as
+                            // normal for mending do NOT make aggravated damage preventable by
+                            // non-aggravated-only prevention effects.
                             if (spec.matches(packet)) {
                                 matchingPacketIds.add(packet.packetId());
                             }
@@ -2547,6 +2565,25 @@ public class CombatView extends View {
                 : Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE);
     }
 
+    private boolean isEquipmentLockedUntilNextRound(View equip) {
+        if (equip == null) {
+            return false;
+        }
+        String stamp = id() + ":" + round();
+        return stamp.equals(equip.optionalString(Attributes.STOLEN_EQUIPMENT_ROUND).orElse(null));
+    }
+
+    private boolean canAffordStrikeDeclarationSurcharge(View striker, View opponent, StrikeCandidate candidate) {
+        int extra = CombatModifier.strikeDeclarationExtraCost(game(), this, striker, opponent, candidate);
+        if (extra <= 0) {
+            return true;
+        }
+        if (net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), striker)) {
+            return striker.optionalInteger(Attributes.BLOOD, 0) >= extra;
+        }
+        return striker.optionalInteger(Attributes.LIFE, 0) >= extra;
+    }
+
     public List<StrikeCandidate> legalStrikeCandidates(UUID minionId) {
         TraceContext context = TraceContext.of(this, "legalStrikeCandidates")
                 .argument("minionId", minionId)
@@ -2570,6 +2607,9 @@ public class CombatView extends View {
                 if (attached.isInPlay() && !attached.isContested()
                         && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)) {
                     attached.optionalCard().flatMap(Card::weaponDefinition).ifPresent(weapon -> {
+                        if (isEquipmentLockedUntilNextRound(attached)) {
+                            return;
+                        }
                         if ("101235".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
                                 && attached.optionalInteger(Attributes.MOLOTOV_EQUIPPED_ROUND, 0) == round()) {
                             return;
@@ -2633,10 +2673,20 @@ public class CombatView extends View {
             candidates.removeIf(c -> !committedSourceId.equals(c.weaponCardId())
                     && !committedSourceId.equals(c.sourceCardId()));
         }
+        UUID oppIdForCost = opposingMinionId(minionId);
+        View oppViewForCost = oppIdForCost != null && game().hasView(oppIdForCost)
+                ? game().getView(oppIdForCost)
+                : null;
+        if (oppViewForCost != null) {
+            candidates.removeIf(c -> !canAffordStrikeDeclarationSurcharge(striker, oppViewForCost, c));
+        }
 
-        if (candidates.isEmpty()) {
+        boolean optionalNoStrike = committedSourceId == null
+                && oppViewForCost != null
+                && CombatModifier.allowsOptionalNoStrike(game(), this, striker, oppViewForCost);
+        if (candidates.isEmpty() || optionalNoStrike) {
             StrikeCandidate none = StrikeCandidate.builder(StrikeKind.NONE).build();
-            if (committedSourceId != null || strikeRestrictionReason(minionId, none).isEmpty()) {
+            if (committedSourceId != null || optionalNoStrike || strikeRestrictionReason(minionId, none).isEmpty()) {
                 candidates.add(none);
             }
         }
@@ -2895,7 +2945,16 @@ public class CombatView extends View {
                 }
             }
             case NONE -> {
+                View strikerView = game().getView(minionId);
+                UUID oppIdForNone = opposingMinionId(minionId);
+                View oppViewForNone = oppIdForNone != null && game().hasView(oppIdForNone)
+                        ? game().getView(oppIdForNone)
+                        : null;
+                boolean optionalNoStrike = committedStrikeSource(minionId).isEmpty()
+                        && oppViewForNone != null
+                        && CombatModifier.allowsOptionalNoStrike(game(), this, strikerView, oppViewForNone);
                 boolean allowNone = strikePass() > 0
+                        || optionalNoStrike
                         || legalStrikeCandidates(minionId).stream().allMatch(c -> c.kind() == StrikeKind.NONE);
                 context.require(() -> allowNone,
                         "Cannot declare NONE when a legal strike option is available");
@@ -2907,9 +2966,38 @@ public class CombatView extends View {
         }
 
         if (kind != StrikeKind.NONE) {
+            View strikerView = game().getView(minionId);
             Optional<String> forbiddenReason = strikeRestrictionReason(minionId, candidate);
             if (forbiddenReason.isPresent()) {
                 throw context.invalidArgument(forbiddenReason.get()).build();
+            }
+            UUID oppIdForSurcharge = opposingMinionId(minionId);
+            View oppViewForSurcharge = oppIdForSurcharge != null && game().hasView(oppIdForSurcharge)
+                    ? game().getView(oppIdForSurcharge)
+                    : null;
+            if (oppViewForSurcharge != null) {
+                int extraCost = CombatModifier.strikeDeclarationExtraCost(
+                        game(), this, strikerView, oppViewForSurcharge, candidate);
+                if (extraCost > 0) {
+                    if (net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), strikerView)) {
+                        context.require(() -> strikerView.optionalInteger(Attributes.BLOOD, 0) >= extraCost,
+                                "Insufficient blood to pay strike declaration surcharge");
+                        net.vekn.vtes.effects.standard.StandardGameActions.payBlood(strikerView, extraCost);
+                    } else {
+                        int life = strikerView.optionalInteger(Attributes.LIFE, 0);
+                        context.require(() -> life >= extraCost,
+                                "Insufficient life to pay strike declaration surcharge");
+                        int remaining = life - extraCost;
+                        strikerView.set(Attributes.LIFE, remaining);
+                        if (remaining <= 0) {
+                            Region dest = net.vekn.vtes.cards.CardRequirements.isImbued().test(game(), strikerView)
+                                    ? Region.INCAPACITATED
+                                    : Region.ASH_HEAP;
+                            recordPendingRegionChange(
+                                    new PendingRegionChange(minionId, dest, RegionChangeCause.ZERO_LIFE));
+                        }
+                    }
+                }
             }
         }
 
@@ -3163,11 +3251,26 @@ public class CombatView extends View {
         if (strikePass() == 0) {
             for (CombatEffectView effect : List.copyOf(attachedEffects())) {
                 if (game().views().anyMatch(v -> effect.id().equals(v.id()))) {
-                    effect.definition().onStrikeResolve(game(), this, effect);
+                    boolean suppressedSource = effect.sourceCardId()
+                            .filter(id -> game().hasView(id))
+                            .map(game()::getView)
+                            .map(v -> CombatModifier.isPermanentSuppressed(game(), v))
+                            .orElse(false);
+                    if (!suppressedSource) {
+                        effect.definition().onStrikeResolve(game(), this, effect);
+                    }
                 }
             }
             applyAttachedRetainerCombatDamage(actingMinionId(), defendingMinionId());
             applyAttachedRetainerCombatDamage(defendingMinionId(), actingMinionId());
+            if (!hasResolvedEndCombatAfterStrike()) {
+                if (defendingView != null) {
+                    CombatModifier.applyNormalStrikeEnvironmentalDamage(game(), this, defendingView);
+                }
+                if (actingView != null) {
+                    CombatModifier.applyNormalStrikeEnvironmentalDamage(game(), this, actingView);
+                }
+            }
         }
 
         cleanupStrikePassState();
@@ -3248,7 +3351,7 @@ public class CombatView extends View {
                             set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(snapshot));
                         } else {
                             int weaponBonus = weaponOpt
-                                    .map(w -> CombatModifier.weaponStrikeDamageBonus(game(), this, striker, w))
+                                    .map(w -> CombatModifier.weaponStrikeDamageBonus(game(), this, striker, weaponView, w))
                                     .orElse(0);
                             if (weaponBonus != 0) {
                                 List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
@@ -3320,30 +3423,35 @@ public class CombatView extends View {
         strikeDef.ifPresent(def -> {
             def.resolve(game(), this, striker, sourceView, declared, opposing);
             int effectBonus = CombatModifier.effectStrikeDamageBonus(game(), this, striker, def);
-            if (effectBonus != 0) {
+            UUID opposingMinionId = opposingMinionId(striker.id());
+            if (effectBonus != 0 && opposingMinionId != null) {
                 List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
-                if (after.size() > snapshot.size()) {
-                    int idx = after.size() - 1;
-                    DamagePacket last = after.get(idx);
-                    if (last.initialAmount() > 0) {
-                        int adjusted = Math.max(0, last.initialAmount() + effectBonus);
+                boolean modified = false;
+                for (int i = snapshot.size(); i < after.size(); i++) {
+                    DamagePacket pkt = after.get(i);
+                    if (opposingMinionId.equals(pkt.targetMinionId()) && pkt.initialAmount() > 0) {
+                        int adjusted = Math.max(0, pkt.initialAmount() + effectBonus);
                         if (adjusted == 0) {
-                            after.remove(idx);
+                            after.remove(i);
+                            i--;
                         } else {
-                            after.set(idx, new DamagePacket(
-                                    last.packetId(),
-                                    last.targetMinionId(),
-                                    last.sourceKind(),
-                                    last.sourceEntityId(),
-                                    last.sourceCardId(),
-                                    last.damageType(),
+                            after.set(i, new DamagePacket(
+                                    pkt.packetId(),
+                                    pkt.targetMinionId(),
+                                    pkt.sourceKind(),
+                                    pkt.sourceEntityId(),
+                                    pkt.sourceCardId(),
+                                    pkt.damageType(),
                                     adjusted,
-                                    last.preventedAmount(),
-                                    last.fortitudeUnpreventable(),
-                                    last.unpreventable()));
+                                    pkt.preventedAmount(),
+                                    pkt.fortitudeUnpreventable(),
+                                    pkt.unpreventable()));
                         }
-                        set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(after));
+                        modified = true;
                     }
+                }
+                if (modified) {
+                    set(Attributes.PENDING_DAMAGE_PACKETS, DamagePacket.encodeList(after));
                 }
             }
         });
@@ -3591,7 +3699,7 @@ public class CombatView extends View {
             return;
         }
         pendingDamagePackets().stream()
-                .filter(p -> p.packetId() == packetId && p.remaining() > 0)
+                .filter(p -> p.packetId() == packetId && p.remaining() > 0 && !p.unpreventable())
                 .findFirst()
                 .ifPresent(packet -> {
                     int applied = Math.min(amount, packet.remaining());
@@ -3601,6 +3709,8 @@ public class CombatView extends View {
                                     + " damage (packet #" + packetId + ")");
                     if (!hasUnpreventedDamage()) {
                         completeDamageResolution();
+                    } else if (applied > 0) {
+                        set(Attributes.CONSECUTIVE_PASSES, 0);
                     }
                 });
     }
@@ -4232,12 +4342,15 @@ public class CombatView extends View {
         }
         return game().getView(minionId).attachedViews().stream()
                 .anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game(), v)
                         && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     private boolean hasInnateGunFirstStrike(View striker, View weaponView, WeaponDefinition weaponDef) {
-        if (striker == null || weaponView == null || weaponDef == null || striker.isContested()) {
+        if (striker == null || weaponView == null || weaponDef == null
+                || striker.isAnyContested()
+                || CombatModifier.isPermanentSuppressed(game(), striker)) {
             return false;
         }
         if (striker.integerValue(Attributes.GUN_FIRST_STRIKE, 0).value() <= 0) {
@@ -4307,6 +4420,23 @@ public class CombatView extends View {
                 continue;
             }
             effect.subjectId().ifPresent(subjectId -> {
+                if ("201112:round2_env_damage".equals(def.id()) && round() >= 2 && isCombatant(subjectId)) {
+                    View petaniqua = game().hasView(subjectId) ? game().getView(subjectId) : null;
+                    UUID oppId = opposingMinionId(subjectId);
+                    if (petaniqua != null && !petaniqua.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game(), petaniqua)
+                            && oppId != null && game().hasView(oppId)) {
+                        addPendingDamagePacket(DamagePacket.builder()
+                                .packetId(nextDamageSequence())
+                                .targetMinionId(oppId)
+                                .sourceKind(DamageSourceKind.CARD)
+                                .sourceEntityId(subjectId)
+                                .sourceCardId("201112")
+                                .damageType(DamageType.NORMAL)
+                                .initialAmount(2)
+                                .build());
+                    }
+                }
                 if (def.limitedAdditionalStrike()) {
                     if (canGainLimitedAdditionalStrike(subjectId)) {
                         addLimitedAdditionalStrikes(subjectId, Math.max(1, def.additionalStrikes()));
@@ -4420,6 +4550,12 @@ public class CombatView extends View {
         if (isEquipmentForbidden(minionId)) {
             return true;
         }
+        boolean selfForbidden = attachedEffects().stream()
+                .filter(e -> minionId.equals(e.subjectId().orElse(null)))
+                .anyMatch(e -> e.definition().selfWeaponsForbidden());
+        if (selfForbidden) {
+            return true;
+        }
         UUID oppId = isCombatant(minionId) ? opposingMinionId(minionId) : null;
         if (oppId == null) {
             return false;
@@ -4473,6 +4609,17 @@ public class CombatView extends View {
         if (minionId == null) {
             return false;
         }
+        if (game().hasView(minionId)) {
+            View minion = game().getView(minionId);
+            if (minion.booleanValue(Attributes.CANNOT_MANEUVER_TO_LONG, false).value()
+                    || (!minion.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game(), minion)
+                            && minion.optionalCard()
+                                    .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_MANEUVER_TO_LONG)))
+                                    .orElse(false))) {
+                return true;
+            }
+        }
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
                 .anyMatch(e -> e.definition().maneuverToLongForbidden());
@@ -4488,6 +4635,17 @@ public class CombatView extends View {
     public boolean isPressToEndForbidden(UUID minionId) {
         if (minionId == null) {
             return false;
+        }
+        if (game().hasView(minionId)) {
+            View minion = game().getView(minionId);
+            if (minion.booleanValue(Attributes.CANNOT_PRESS_TO_END, false).value()
+                    || (!minion.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game(), minion)
+                            && minion.optionalCard()
+                                    .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_PRESS_TO_END)))
+                                    .orElse(false))) {
+                return true;
+            }
         }
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
@@ -4516,12 +4674,15 @@ public class CombatView extends View {
         View strikerView = game().hasView(strikerId) ? game().getView(strikerId) : null;
         View opponentView = opponentId != null && game().hasView(opponentId) ? game().getView(opponentId) : null;
         boolean clanAgg = false;
-        if (strikerView != null && opponentView != null) {
+        if (strikerView != null && opponentView != null
+                && !strikerView.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game(), strikerView)) {
             String aggClans = strikerView.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN);
-            String targetClan = opponentView.optionalCard().map(c -> c.get(Card.CLAN)).orElse(null);
-            if (aggClans != null && !aggClans.isBlank() && targetClan != null) {
+            if (aggClans != null && !aggClans.isBlank()) {
                 for (String token : aggClans.split(",")) {
-                    if (targetClan.equalsIgnoreCase(token.trim())) {
+                    String trimmed = token.trim();
+                    if (!trimmed.isEmpty()
+                            && net.vekn.vtes.cards.CardRequirements.hasClan(trimmed).test(game(), opponentView)) {
                         clanAgg = true;
                         break;
                     }
@@ -4657,6 +4818,16 @@ public class CombatView extends View {
     public boolean isPressToContinueForbidden(UUID minionId) {
         if (minionId == null) {
             return false;
+        }
+        if (game().hasView(minionId)) {
+            View minion = game().getView(minionId);
+            if (!minion.isAnyContested()
+                    && (minion.booleanValue(Attributes.CANNOT_PRESS_TO_CONTINUE, false).value()
+                            || minion.optionalCard()
+                                    .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_PRESS_TO_CONTINUE)))
+                                    .orElse(false))) {
+                return true;
+            }
         }
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
@@ -5165,6 +5336,9 @@ public class CombatView extends View {
                 p.set(Attributes.HAND_SIZE, p.optionalInteger(Attributes.HAND_SIZE, 7) + amount);
                 p.set(Attributes.NAR_SHEPTHA_HAND_BONUS,
                         p.optionalInteger(Attributes.NAR_SHEPTHA_HAND_BONUS, 0) + amount);
+                if (!p.isOusted() && p.hand().size() < p.effectiveHandSize() && !p.library().isEmpty()) {
+                    game.queue().push(Events.drawToHandsize(p.id()));
+                }
             }
         }
 

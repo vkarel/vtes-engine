@@ -3,10 +3,12 @@ package net.vekn.vtes.effects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
@@ -78,6 +80,23 @@ public interface ReferendumModifier {
     }
 
     /**
+     * Computes side-specific bonus votes granted to (or subtracted from) {@code minion} in
+     * {@code referendum} when casting votes on {@code side} (e.g., {@code Jason "Son" Newberry}
+     * {@code 201628} getting +2 votes when casting votes against blood hunt referendums).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param source     uncontested in-play entity providing this modifier
+     * @param minion     voting minion view
+     * @param side       vote side being cast ({@link VoteSide#FOR} or {@link VoteSide#AGAINST})
+     * @return signed side-specific vote delta
+     */
+    default int minionVoteBonusForSide(
+            Game game, ReferendumView referendum, View source, View minion, VoteSide side) {
+        return 0;
+    }
+
+    /**
      * Tests whether {@code minion} must burn 1 blood to cast votes against {@code referendum}.
      *
      * @param game       current game instance
@@ -87,6 +106,49 @@ public interface ReferendumModifier {
      * @return {@code true} if {@code minion} must burn 1 blood to vote against
      */
     default boolean requiresBloodToVoteAgainst(
+            Game game, ReferendumView referendum, View source, View minion) {
+        return false;
+    }
+
+    /**
+     * Computes additional votes granted when {@code playerId} burns the Edge for a vote in
+     * {@code referendum} (e.g., {@code Nkule Galadima} {@code 201064} granting +2 additional votes).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param source     uncontested in-play entity providing this modifier
+     * @param playerId   Methuselah burning the Edge
+     * @return non-negative extra votes added to the Edge vote
+     */
+    default int edgeVoteBonus(Game game, ReferendumView referendum, View source, UUID playerId) {
+        return 0;
+    }
+
+    /**
+     * Computes a vote tally multiplier for {@code minion}'s cast votes when referendum results are
+     * tallied (e.g., {@code Orlando Oriundus} {@code 201084} doubling controller's vampires' votes).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param source     uncontested in-play entity providing this modifier
+     * @param minion     voting minion view
+     * @return vote multiplier ({@code 1} for no change, {@code 2} for doubled)
+     */
+    default int voteMultiplier(Game game, ReferendumView referendum, View source, View minion) {
+        return 1;
+    }
+
+    /**
+     * Tests whether other vote-multiplier effects are forbidden from being played on or applied to
+     * {@code minion} during {@code referendum} (e.g., {@code Orlando Oriundus} {@code 201084}).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param source     uncontested in-play entity providing this modifier
+     * @param minion     target minion view
+     * @return {@code true} if other vote multipliers are forbidden for {@code minion}
+     */
+    default boolean forbidsOtherVoteMultipliers(
             Game game, ReferendumView referendum, View source, View minion) {
         return false;
     }
@@ -224,6 +286,37 @@ public interface ReferendumModifier {
     }
 
     /**
+     * Sums side-specific bonus votes granted to (or subtracted from) {@code minion} in
+     * {@code referendum} when casting votes on {@code side} across all active uncontested in-play
+     * {@link ReferendumModifier}s.
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param minion     voting minion view
+     * @param side       vote side being cast
+     * @return signed side-specific vote delta
+     */
+    static int minionVoteBonusForSide(Game game, ReferendumView referendum, View minion, VoteSide side) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(minion, "minion is null");
+        Objects.requireNonNull(side, "side is null");
+        if (minion.isContested()) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isContested()) {
+                continue;
+            }
+            for (ReferendumModifier mod : modifiersOf(source)) {
+                total += mod.minionVoteBonusForSide(game, referendum, source, minion, side);
+            }
+        }
+        return total;
+    }
+
+    /**
      * Tests whether any active uncontested in-play {@link ReferendumModifier} requires
      * {@code minion} to burn 1 blood to cast votes against {@code referendum}.
      *
@@ -238,13 +331,88 @@ public interface ReferendumModifier {
         Objects.requireNonNull(minion, "minion is null");
         for (View source : game.views().toList()) {
             Region sourceRegion = source.optionalEnum(Attributes.REGION, Region.class, null);
-            if (!source.isInPlay() || source.isContested()
-                    || sourceRegion == Region.TORPOR
+            if (!source.isInPlay() || source.isAnyContested()
                     || sourceRegion == Region.INCAPACITATED) {
                 continue;
             }
             for (ReferendumModifier mod : modifiersOf(source)) {
                 if (mod.requiresBloodToVoteAgainst(game, referendum, source, minion)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sums extra votes granted to {@code playerId} when burning the Edge in {@code referendum}
+     * across all active uncontested in-play {@link ReferendumModifier}s.
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param playerId   Methuselah burning the Edge
+     * @return non-negative cumulative extra Edge votes
+     */
+    static int edgeVoteBonus(Game game, ReferendumView referendum, UUID playerId) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(playerId, "playerId is null");
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isAnyContested()) {
+                continue;
+            }
+            for (ReferendumModifier mod : modifiersOf(source)) {
+                total += Math.max(0, mod.edgeVoteBonus(game, referendum, source, playerId));
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Returns the effective vote tally multiplier for {@code minion} across all active uncontested
+     * in-play {@link ReferendumModifier}s (returns the highest multiplier &gt;= 1).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param minion     voting minion view
+     * @return effective vote multiplier (&gt;= 1)
+     */
+    static int voteMultiplier(Game game, ReferendumView referendum, View minion) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(minion, "minion is null");
+        int best = 1;
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isAnyContested()) {
+                continue;
+            }
+            for (ReferendumModifier mod : modifiersOf(source)) {
+                best = Math.max(best, mod.voteMultiplier(game, referendum, source, minion));
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Tests whether any active uncontested in-play {@link ReferendumModifier} forbids other vote
+     * multipliers on {@code minion} during {@code referendum}.
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param minion     target minion view
+     * @return {@code true} if other vote multipliers are forbidden
+     */
+    static boolean forbidsOtherVoteMultipliers(Game game, ReferendumView referendum, View minion) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(minion, "minion is null");
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isAnyContested()) {
+                continue;
+            }
+            for (ReferendumModifier mod : modifiersOf(source)) {
+                if (mod.forbidsOtherVoteMultipliers(game, referendum, source, minion)) {
                     return true;
                 }
             }

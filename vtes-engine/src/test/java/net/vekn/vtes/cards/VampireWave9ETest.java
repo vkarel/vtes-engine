@@ -172,6 +172,9 @@ class VampireWave9ETest {
         t.declareBlocked(t.alice());
         t.passAllActionImpulse();
         assertThat(t.game().view().currentCombat()).isPresent();
+        // [ANK 20170930]: 1 environmental damage before range (preventable; resolves as combat exits BEFORE_RANGE)
+        assertThat(portia.blood()).isEqualTo(portiaBloodBefore);
+        t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
         assertThat(portia.blood()).isEqualTo(portiaBloodBefore - 1);
         t.resolveHandStrikeCombat();
         bobPotVamp.set(Attributes.REGION, Region.READY);

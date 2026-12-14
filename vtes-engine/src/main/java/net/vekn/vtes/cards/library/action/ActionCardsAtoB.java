@@ -1056,6 +1056,7 @@ private static List<View> ailingSpiritTargets(Game game) {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .directed(true)
+                                .burnsLocation()
                                 .resolveAction((game, action) -> ActionCardHelpers.burnTargetCard(game, action)))
                         .delayReplacementAfterAction()
                         .argument(ActionCardHelpers.inPlayCardArgument(isLocationPermanent()))

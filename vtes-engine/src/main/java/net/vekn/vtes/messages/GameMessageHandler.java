@@ -519,7 +519,9 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         CombatView combat = requireActiveCombat(context);
         requireNoOpenGameActionOrCancelWindow(context);
         CombatStep current = combat.step();
-        context.require(() -> combat.isInteractiveImpulseStep(current),
+        boolean awaitingPreStrikeResolution = current == CombatStep.RESOLVE_STRIKES
+                && (combat.actingDeclaredStrike().isPresent() || combat.defendingDeclaredStrike().isPresent());
+        context.require(() -> combat.isInteractiveImpulseStep(current) || awaitingPreStrikeResolution,
                 "Cannot pass combat impulse in step " + current);
         context.require(() -> Optional.of(message.playerId()).equals(combat.impulsePlayerId()),
                 "Player does not hold combat impulse");

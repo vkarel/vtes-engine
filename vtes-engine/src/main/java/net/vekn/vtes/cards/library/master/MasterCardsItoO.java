@@ -296,6 +296,9 @@ public final class MasterCardsItoO {
                                                         .usable((game, provider, subject) -> provider != null
                                                                         && provider.isInPlay()
                                                                         && !provider.isContested()
+                                                                        && !provider.optionalBoolean(
+                                                                                        Attributes.HUNTING_GROUND_CANCELLED,
+                                                                                        false)
                                                                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                                                                         && subject != null
                                                                         && provider.controllerId()
@@ -539,6 +542,9 @@ public final class MasterCardsItoO {
                                                         .usable((game, provider, subject) -> provider != null
                                                                         && provider.isInPlay()
                                                                         && !provider.isContested()
+                                                                        && !provider.optionalBoolean(
+                                                                                        Attributes.HUNTING_GROUND_CANCELLED,
+                                                                                        false)
                                                                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                                                                         && subject != null
                                                                         && provider.controllerId()
@@ -584,6 +590,9 @@ public final class MasterCardsItoO {
                                                         .usable((game, provider, subject) -> provider != null
                                                                         && provider.isInPlay()
                                                                         && !provider.isContested()
+                                                                        && !provider.optionalBoolean(
+                                                                                        Attributes.HUNTING_GROUND_CANCELLED,
+                                                                                        false)
                                                                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                                                                         && subject != null
                                                                         && subject.id().equals(provider.controllerId())
@@ -897,6 +906,9 @@ public final class MasterCardsItoO {
                                                         .usable((game, provider, subject) -> provider != null
                                                                         && provider.isInPlay()
                                                                         && !provider.isContested()
+                                                                        && !provider.optionalBoolean(
+                                                                                        Attributes.HUNTING_GROUND_CANCELLED,
+                                                                                        false)
                                                                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                                                                         && subject != null
                                                                         && provider.controllerId()

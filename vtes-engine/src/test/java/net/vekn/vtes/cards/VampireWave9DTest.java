@@ -55,6 +55,7 @@ class VampireWave9DTest {
         CardView bobCap3 = t.spawnVampire(t.bob(), VAMP_CAP3, 3);
         CardView bobGio = t.spawnVampire(t.bob(), VAMP_GIOVANNI, 8);
         t.game().reconcile();
+        t.pushAndHandle(Events.checkGameState());
 
         // Paolo Sardenzo: gains 1 blood when a wraith enters play; Giovanni get +1 intercept vs Paolo
         int paoloBloodBefore = paolo.blood();
@@ -76,7 +77,7 @@ class VampireWave9DTest {
 
         // Lady Vadislava: burn 1 blood to make hand strikes aggravated this round
         CombatView vadCombat = t.startCombatAtStep(vadislava, bobCap8, CombatStep.BEFORE_STRIKES, t.alice());
-        t.playAction(t.alice(), "201516:agg_hand", vadislava, vadislava);
+        t.playAction(t.alice(), "201516:agg_hand", t.alice(), vadislava);
         assertThat(vadislava.blood()).isEqualTo(8);
         assertThat(vadCombat.handStrikeDamageType(vadislava.id())).isEqualTo(DamageType.AGGRAVATED);
         t.resolveHandStrikeCombat();

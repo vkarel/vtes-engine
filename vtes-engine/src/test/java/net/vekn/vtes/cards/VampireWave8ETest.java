@@ -96,13 +96,33 @@ class VampireWave8ETest {
         assertThat(mickey.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(2);
         t.resolveHandStrikeCombat();
 
-        // Regina Blake (even in torpor) pays 1 blood to reduce next location card cost by 1
+        // Regina Blake (even in torpor) contributes 1 blood during PAY_COST toward a location card
+        CardView locHand = t.spawnHandCard(t.alice(), CARD_LOCATION);
+        Card loc = t.game().cards().byId(CARD_LOCATION);
+        assertThat(CardCostCalculator.canPayEffectiveCost(new CostModifier.CostContext(
+                t.game(), loc, locHand, GameActionType.MASTER, null, t.alice(), null, 0, 2, 0, 0))).isTrue();
+        net.vekn.vtes.model.Entity reginaPay = net.vekn.vtes.model.Entity.builder()
+                .id(java.util.UUID.randomUUID())
+                .type(net.vekn.vtes.enums.EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.GAME_ACTION_ID, CardCostCalculator.PAY_COST_ACTION_ID)
+                .attribute(Attributes.BLOOD_COST_REMAINING, "0")
+                .attribute(Attributes.POOL_COST_REMAINING, "2")
+                .attribute(Attributes.COST_PAYING_PLAYER, t.alice().id())
+                .attribute(Attributes.COST_SOURCE_CARD, locHand.id())
+                .build();
+        t.game().registerEntity(reginaPay);
+        t.game().view().set(Attributes.GAME_ACTION, reginaPay.id());
+        t.game().view().setWindow(GameWindow.PAY_COST);
+        t.game().reconcile();
+        int alicePoolBeforeLoc = t.alice().pool();
         t.playAction(t.alice(), "201648:pay_location_blood", t.alice(), regina);
         assertThat(regina.blood()).isEqualTo(4);
-        Card loc = t.game().cards().byId(CARD_LOCATION);
-        assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t.game(), loc, null, GameActionType.MASTER, t.alice(), t.alice(), null, 0, 2, 0, 0)).poolCost())
-                .isEqualTo(1);
+        // After Regina pays 1 blood, auto-complete pays the remaining 1 pool from Alice (instead of 2)
+        assertThat(t.alice().pool()).isEqualTo(alicePoolBeforeLoc - 1);
+        t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
+        t.game().reconcile();
 
         // Daria locks to give another Nosferatu +1 stealth when blocked; directed action by Daria costs +1 blood
         t.enterMinionPhase(t.alice());

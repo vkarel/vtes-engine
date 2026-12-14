@@ -622,11 +622,15 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 checkTitleContest(enteringView);
                 return context.leave(false);
             }
-            // Anarch Convert (200076) [LSJ 20080526]: "as enters play" removal ability may be used
-            // before entering contest with another Anarch Convert already in play.
-            if ("200076".equals(cardId)
+            // Anarch Convert (200076), Erlik (200434), Inez (200632) [LSJ 20080526]: "as enters play"
+            // pre-contest abilities may resolve before entering contest.
+            if (("200076".equals(cardId)
                     && enteringView.optionalBoolean(
-                            net.vekn.vtes.cards.crypt.CryptCardsAmToAz.ANARCH_CONVERT_ENTER_PLAY_PENDING, false)) {
+                            net.vekn.vtes.cards.crypt.CryptCardsAmToAz.ANARCH_CONVERT_ENTER_PLAY_PENDING, false))
+                    || ("200434".equals(cardId)
+                            && enteringView.optionalBoolean(Attributes.ERLIK_ENTER_PLAY_PENDING, false))
+                    || ("200632".equals(cardId)
+                            && enteringView.optionalBoolean(Attributes.INEZ_ENTER_PLAY_PENDING, false))) {
                 return context.leave(false);
             }
             boolean twoPlayerVampire = view().gameMode() == GameMode.TWO_PLAYER && card.isVampire();

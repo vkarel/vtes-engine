@@ -249,8 +249,7 @@ class VampireWave11ETest {
         // Kalinda (200745): +1 stealth, +1 bleed D bleed action costing 2 blood
         t.enterMinionPhase(t.alice());
         int bobPoolBefore = t.bob().pool();
-        t.playAction(t.alice(), CryptCardsK.KALINDA_BLEED_ACTION, kalinda, kalinda,
-                CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, t.bob()));
+        t.playAction(t.alice(), CryptCardsK.KALINDA_BLEED_ACTION, kalinda, kalinda);
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         assertThat(t.currentAction().bleedAmount()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
