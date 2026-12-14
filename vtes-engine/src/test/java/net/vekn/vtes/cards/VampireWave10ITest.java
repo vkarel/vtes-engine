@@ -1,6 +1,6 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.cards.crypt.CryptCardsS;
+import net.vekn.vtes.cards.crypt.CryptCardsShToSz;
 
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
@@ -329,22 +329,40 @@ class VampireWave10ITest {
         t.game().reconcile();
 
         // Vlad Tepes (201456): uses/plays cards requiring any title or sect while remaining Independent/untitled
+        // ([PIB 20150304]: alias applies only when playing/using cards, never outside card play)
         assertThat(vlad.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.INDEPENDENT);
         assertThat(vlad.enumValue(Attributes.TITLE, Title.class, null).value()).isNull();
-        assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), vlad)).isTrue();
-        assertThat(CardRequirements.hasSect(Sect.SABBAT).test(t.game(), vlad)).isTrue();
-        assertThat(CardRequirements.hasAnySect(Sect.ANARCH, Sect.LAIBON).test(t.game(), vlad)).isTrue();
-        assertThat(CardRequirements.hasTitle(Title.PRINCE).test(t.game(), vlad)).isTrue();
-        assertThat(CardRequirements.hasAnyTitle(Title.JUSTICAR, Title.CARDINAL).test(t.game(), vlad)).isTrue();
-        assertThat(CardRequirements.isTitled().test(t.game(), vlad)).isTrue();
+        assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), vlad)).isFalse();
+        assertThat(CardRequirements.hasTitle(Title.PRINCE).test(t.game(), vlad)).isFalse();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), vlad, "100928",
+                net.vekn.vtes.enums.GameActionType.ACTION,
+                () -> CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), vlad))).isTrue();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), vlad, "100928",
+                net.vekn.vtes.enums.GameActionType.ACTION,
+                () -> CardRequirements.hasSect(Sect.SABBAT).test(t.game(), vlad))).isTrue();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), vlad, "100928",
+                net.vekn.vtes.enums.GameActionType.ACTION,
+                () -> CardRequirements.hasAnySect(Sect.ANARCH, Sect.LAIBON).test(t.game(), vlad))).isTrue();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), vlad, "100928",
+                net.vekn.vtes.enums.GameActionType.ACTION,
+                () -> CardRequirements.hasTitle(Title.PRINCE).test(t.game(), vlad))).isTrue();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), vlad, "100928",
+                net.vekn.vtes.enums.GameActionType.ACTION,
+                () -> CardRequirements.hasAnyTitle(Title.JUSTICAR, Title.CARDINAL).test(t.game(), vlad))).isTrue();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), vlad, "100928",
+                net.vekn.vtes.enums.GameActionType.ACTION,
+                () -> CardRequirements.isTitled().test(t.game(), vlad))).isTrue();
 
-        // Yseult (201492): cannot block vampires cap 5+; after replacing a [mel] card Yseult played, draw 1 extra card
+        // Yseult (201492): cannot block vampires cap 5+; after replacing a [mel] card Yseult played (using [mel]), draw 1 extra card
         assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobPrince, yseult)).isTrue();
         assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobSmall, yseult)).isFalse();
         t.enterMinionPhase(t.alice());
         t.declareBleed(t.alice(), yseult);
         int libBeforeEcho = t.alice().library().size();
-        t.playFirstUsableAction(t.alice(), yseult, aliceEcho);
+        String echoMelActionId = aliceEcho.card().gameActions(t.game())
+                .filter(d -> d.requiredDisciplines().stream().anyMatch("mel"::equalsIgnoreCase))
+                .findFirst().orElseThrow().id();
+        t.playAction(t.alice(), echoMelActionId, yseult, aliceEcho);
         assertThat(t.alice().library().size()).isEqualTo(libBeforeEcho - 1); // replaced Echo of Harmonies
         assertThat(isProvidedUsable(t, yseult, "201492:mel_extra_draw", t.alice())).isTrue();
         int handBeforeExtra = t.alice().hand().size();
@@ -377,14 +395,14 @@ class VampireWave10ITest {
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.advanceCombatTo(CombatStep.PRESS);
-        assertThat(bobPrince.optionalInteger(CryptCardsS.SMALLPOX_POX_COUNTERS, 0)).isZero();
+        assertThat(bobPrince.optionalInteger(CryptCardsShToSz.SMALLPOX_POX_COUNTERS, 0)).isZero();
         // Advance into Round 2 and deal hand damage again
         poxCombat.startNewRoundFromEndOfCombat();
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.advanceCombatTo(CombatStep.PRESS);
-        assertThat(bobPrince.optionalInteger(CryptCardsS.SMALLPOX_POX_COUNTERS, 0)).isEqualTo(1);
+        assertThat(bobPrince.optionalInteger(CryptCardsShToSz.SMALLPOX_POX_COUNTERS, 0)).isEqualTo(1);
         poxCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -399,7 +417,7 @@ class VampireWave10ITest {
 
         smallpox.moveTo(Region.TORPOR);
         t.pushAndHandle(Events.checkGameState());
-        assertThat(bobPrince.optionalInteger(CryptCardsS.SMALLPOX_POX_COUNTERS, 0)).isZero();
+        assertThat(bobPrince.optionalInteger(CryptCardsShToSz.SMALLPOX_POX_COUNTERS, 0)).isZero();
 
         // Rachel Brandywine (201148): end of discard phase shuffle cards discarded during that discard phase into library
         t.enterDiscardPhase(t.alice());

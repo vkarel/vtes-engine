@@ -1451,6 +1451,22 @@ public class GameActionDefinitionBuilder {
                         && Boolean.parseBoolean(subject.get(Attributes.CANNOT_PERFORM_POLITICAL_ACTIONS))) {
                     return false;
                 }
+                if (subject != null && !resolvedDisciplines.isEmpty()
+                        && (actionType == GameActionType.MODIFIER
+                                || actionType == GameActionType.COMBAT
+                                || actionType == GameActionType.REACTION
+                                || actionType == GameActionType.ACTION)) {
+                    boolean discForbidden = CardRequirements.evaluateWithPlayAsVampire(
+                            game, subject, actionCardId.orElse(null), actionType,
+                            () -> resolvedDisciplines.stream()
+                                    .map(d -> net.vekn.vtes.cards.DisciplineHelper.toDiscipline(
+                                            d.toLowerCase(java.util.Locale.ROOT)))
+                                    .filter(Objects::nonNull)
+                                    .anyMatch(key -> CardRequirements.isDisciplineUsageForbidden(game, subject, key)));
+                    if (discForbidden) {
+                        return false;
+                    }
+                }
                 if (actionUsability != null) {
                     return CardRequirements.evaluateWithPlayAsVampire(
                             game, subject, actionCardId.orElse(null), actionType,

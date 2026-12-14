@@ -1425,7 +1425,11 @@ public class GameView extends View {
                 .requireNonNull(playerId, "PlayerId is null");
         PlayerView holder = player(playerId);
         context.require(() -> !holder.isOusted(), "Ousted player cannot hold The Edge");
+        UUID previousHolder = optionalId(Attributes.EDGE_HOLDER).orElse(null);
         set(Attributes.EDGE_HOLDER, playerId);
+        if (previousHolder != null && !previousHolder.equals(playerId)) {
+            notifyEdgeLost(previousHolder);
+        }
     }
 
     /**
@@ -1433,10 +1437,37 @@ public class GameView extends View {
      * is ousted).
      */
     public void clearEdge() {
-        optionalId(Attributes.EDGE_HOLDER).ifPresent(id -> {
+        optionalId(Attributes.EDGE_HOLDER).ifPresent(previousHolder -> {
             getEntity().set(Attributes.EDGE_HOLDER, null);
             markDirty();
+            notifyEdgeLost(previousHolder);
         });
+    }
+
+    private void notifyEdgeLost(UUID loserPlayerId) {
+        if (loserPlayerId == null || game() == null) {
+            return;
+        }
+        UUID activeId = optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+        PlayerView loser = game().hasView(loserPlayerId) ? player(loserPlayerId) : null;
+        String handCsv = loser == null ? "" : loser.hand().stream()
+                .map(c -> c.id().toString())
+                .collect(java.util.stream.Collectors.joining(","));
+        // Sennadurek (201263): whenever a Methuselah loses The Edge during another Methuselah's
+        // turn, Sennadurek unlocks and her controller may look at that Methuselah's hand.
+        game().views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isAnyContested())
+                .filter(v -> !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v))
+                .filter(v -> "201263".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.optionalId(Attributes.CONTROLLER).isPresent()
+                        && !v.optionalId(Attributes.CONTROLLER).get().equals(activeId))
+                .forEach(sennadurek -> {
+                    sennadurek.set(Attributes.LOCKED, false);
+                    sennadurek.set(Attributes.SENNADUREK_REVEALED_HAND, handCsv);
+                    sennadurek.set(Attributes.PRIVATE_PEEK_VIEWER, sennadurek.controllerId());
+                    sennadurek.set(Attributes.PRIVATE_PEEK_HAND_TARGET, loserPlayerId);
+                });
     }
 
     /**

@@ -897,8 +897,79 @@ public class PlayerView extends View {
             Region viewRegion = v.optionalEnum(Attributes.REGION, Region.class, null);
             boolean isReady = viewRegion == Region.READY;
             boolean isTorpor = viewRegion == Region.TORPOR;
+            if (isReady
+                    && !v.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                    && "201268".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                    && !isOusted()) {
+                // Servius Marius Pustula (201268): each Methuselah gets +X hand size,
+                // where X is the number of ready vampires with capacity above 7 they control.
+                int bigVamps = (int) game().views()
+                        .filter(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(m -> !m.isAnyContested())
+                        .filter(m -> id().equals(m.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(m -> net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), m))
+                        .filter(m -> m.integerValue(Attributes.CAPACITY, 0).value() > 7)
+                        .count();
+                if (bigVamps > 0) {
+                    int bonus = bigVamps;
+                    effects.add(new AttributeEffect() {
+                        @Override
+                        public String attribute() {
+                            return Attributes.HAND_SIZE;
+                        }
+
+                        @Override
+                        public Value<String> alter(Value<String> current) {
+                            int base = current != null && current.value() != null
+                                    ? Integer.parseInt(current.value())
+                                    : 7;
+                            return (current != null ? current : Value.of(Integer.toString(base)))
+                                    .alter(Integer.toString(base + bonus),
+                                            "+" + bonus + " hand size from Servius Marius Pustula");
+                        }
+                    });
+                }
+            }
+            if (isReady
+                    && !v.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                    && "201379".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                    && !isOusted()) {
+                // Tomaine (201379): while Tomaine is ready and your prey controls a ready Sabbat vampire,
+                // your prey gets +1 hand size.
+                UUID tomaineCtrlId = v.optionalId(Attributes.CONTROLLER).orElse(null);
+                PlayerView tomaineCtrl = tomaineCtrlId != null ? game().view().player(tomaineCtrlId) : null;
+                PlayerView tomainePrey = tomaineCtrl != null && !tomaineCtrl.isOusted() ? tomaineCtrl.prey() : null;
+                if (tomainePrey != null && id().equals(tomainePrey.id())) {
+                    boolean preyControlsReadySabbat = game().views()
+                            .filter(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                            .filter(m -> !m.isAnyContested())
+                            .filter(m -> id().equals(m.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .anyMatch(m -> net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), m)
+                                    && net.vekn.vtes.cards.CardRequirements.hasSect(net.vekn.vtes.enums.Sect.SABBAT)
+                                            .test(game(), m));
+                    if (preyControlsReadySabbat) {
+                        effects.add(new AttributeEffect() {
+                            @Override
+                            public String attribute() {
+                                return Attributes.HAND_SIZE;
+                            }
+
+                            @Override
+                            public Value<String> alter(Value<String> current) {
+                                int base = current != null && current.value() != null
+                                        ? Integer.parseInt(current.value())
+                                        : 7;
+                                return (current != null ? current : Value.of(Integer.toString(base)))
+                                        .alter(Integer.toString(base + 1), "+1 hand size from Tomaine");
+                            }
+                        });
+                    }
+                }
+            }
             if ((isReady || isTorpor)
-                    && !v.isContested()
+                    && !v.isAnyContested()
                     && id().equals(v.controllerId())
                     && !attached.contains(v)) {
                 for (AttributeEffect eff : v.providedAttributeEffects(this)) {

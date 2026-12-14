@@ -1306,6 +1306,22 @@ public class ActionView extends View {
         if (candidateMinion == null) {
             return false;
         }
+        if (!isBlockingForbiddenDirect(candidateMinion)) {
+            return false;
+        }
+        // Sonja Blue (201306): "May block as an ally" ([LSJ 20050224-1] / [LSJ 20060503]).
+        // Re-evaluate block restrictions treating Sonja Blue as an ally; does not grant
+        // ally-only intercept or alter her vampire status in combat.
+        if ("201306".equals(candidateMinion.optionalString(Attributes.CARD_ID).orElse(null))
+                && !candidateMinion.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), candidateMinion)) {
+            return CardRequirements.withBlockAsAllyCandidate(
+                    candidateMinion.id(), () -> isBlockingForbiddenDirect(candidateMinion));
+        }
+        return true;
+    }
+
+    private boolean isBlockingForbiddenDirect(View candidateMinion) {
         if (TimedMinionRestrictions.hasRestriction(candidateMinion, MinionRestriction.CANNOT_BLOCK)) {
             return true;
         }
@@ -1329,13 +1345,13 @@ public class ActionView extends View {
             }
         }
         String excludedClans = candidateMinion.get(Attributes.CANNOT_BLOCK_CLAN);
-        if (excludedClans != null && !excludedClans.isBlank()) {
-            String actorClan = actor.get(Card.CLAN);
-            if (actorClan != null) {
-                for (String token : excludedClans.split(",")) {
-                    if (actorClan.equalsIgnoreCase(token.trim())) {
-                        return true;
-                    }
+        if (excludedClans != null && !excludedClans.isBlank()
+                && !candidateMinion.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), candidateMinion)) {
+            for (String token : excludedClans.split(",")) {
+                String trimmed = token.trim();
+                if (!trimmed.isEmpty() && CardRequirements.hasClan(trimmed).test(game(), actor)) {
+                    return true;
                 }
             }
         }

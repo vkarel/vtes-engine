@@ -525,7 +525,8 @@ public final class StandardMinionLifecycleActions {
         }
         long otherSameClanInPlay = game.views()
                 .filter(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
                         && !v.id().equals(subject.id())
                         && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && isVampire().test(game, v)
@@ -576,6 +577,11 @@ public final class StandardMinionLifecycleActions {
                         payPool(game, player, scarceCost);
                     }
                     card.moveTo(Region.READY);
+                    // Cap blood immediately upon entering play to effective capacity (e.g., Tariq [ANK 20190522])
+                    int effectiveCap = card.integerValue(Attributes.CAPACITY, 0).value();
+                    if (effectiveCap > 0 && card.optionalInteger(Attributes.BLOOD, 0) > effectiveCap) {
+                        card.set(Attributes.BLOOD, effectiveCap);
+                    }
                     player.reconcile();
                     game.checkContest(card);
                     if (card.optionalCard().map(Card::isImbued).orElse(false)
@@ -1285,6 +1291,31 @@ public final class StandardMinionLifecycleActions {
             if (entitySect != null && advPrintedSect != null && !advPrintedSect.equalsIgnoreCase(basePrintedSect)) {
                 inPlay.set(Attributes.SECT, (String) null);
             }
+            if (advPrintedSect != null && !advPrintedSect.equalsIgnoreCase(basePrintedSect)) {
+                // Sect changed on merge ([ANK 20180524]): burn attached Anarch-making cards if no longer Anarch
+                // and strip sect-incompatible titles.
+                Sect targetSect = null;
+                try {
+                    targetSect = Sect.valueOf(advPrintedSect.trim().toUpperCase(java.util.Locale.ROOT));
+                } catch (IllegalArgumentException ignored) {
+                    targetSect = null;
+                }
+                if (targetSect != null && targetSect != Sect.ANARCH) {
+                    for (View attached : List.copyOf(inPlay.attachedViews())) {
+                        if (attached.optionalCard().map(Card::makesAnarch).orElse(false)) {
+                            attached.burn();
+                        }
+                    }
+                }
+                if (targetSect != null) {
+                    net.vekn.vtes.enums.Title existingTitle = inPlay.optionalEnum(
+                            Attributes.TITLE, net.vekn.vtes.enums.Title.class, null);
+                    if (existingTitle != null && existingTitle.sect() != targetSect) {
+                        inPlay.set(Attributes.TITLE, (String) null);
+                        inPlay.set(Attributes.CITY, (String) null);
+                    }
+                }
+            }
             if (entityClan != null && advPrintedClan != null && !advPrintedClan.equalsIgnoreCase(basePrintedClan)) {
                 inPlay.set(Attributes.CLAN, (String) null);
             }
@@ -1296,6 +1327,42 @@ public final class StandardMinionLifecycleActions {
         inPlay.set(Attributes.MERGED, true);
         inPlay.set(Attributes.MERGED_CARD_ID, baseCard.id());
         inPlay.set(Attributes.MERGED_ENTITY_ID, incoming.id());
+        // Tariq, The Silent (ADV) (201345) [MERGED]: becomes Independent and burns any Anarch status ([ANK 20180523]).
+        if ("201345".equals(advCard.id())) {
+            inPlay.set(Attributes.SECT, Sect.INDEPENDENT.name());
+            net.vekn.vtes.enums.Title existingTitle = inPlay.optionalEnum(
+                    Attributes.TITLE, net.vekn.vtes.enums.Title.class, null);
+            if (existingTitle != null && existingTitle.sect() != Sect.INDEPENDENT) {
+                inPlay.set(Attributes.TITLE, (String) null);
+                inPlay.set(Attributes.CITY, (String) null);
+            }
+        }
+        // Valerius Maior, Hell's Fool (ADV) (201422) [MERGED]: Independent, non-infernal, non-Red List, cap -2.
+        if ("201422".equals(advCard.id())) {
+            inPlay.set(Attributes.SECT, Sect.INDEPENDENT.name());
+            inPlay.set(net.vekn.vtes.cards.Card.INFERNAL, false);
+            inPlay.set(net.vekn.vtes.cards.Card.RED_LIST, false);
+            net.vekn.vtes.enums.Title existingTitle = inPlay.optionalEnum(
+                    Attributes.TITLE, net.vekn.vtes.enums.Title.class, null);
+            if (existingTitle != null && existingTitle.sect() != Sect.INDEPENDENT) {
+                inPlay.set(Attributes.TITLE, (String) null);
+                inPlay.set(Attributes.CITY, (String) null);
+            }
+            int mergedCap = inPlay.integerValue(Attributes.CAPACITY, 0).value();
+            if (mergedCap > 0 && inPlay.optionalInteger(Attributes.BLOOD, 0) > mergedCap) {
+                inPlay.set(Attributes.BLOOD, mergedCap);
+            }
+        }
+        // Yazid Tamari (ADV) (201486) [MERGED]: becomes Anarch and strips non-Anarch titles (keeps Black Hand & Seraph).
+        if ("201486".equals(advCard.id())) {
+            inPlay.set(Attributes.SECT, Sect.ANARCH.name());
+            net.vekn.vtes.enums.Title existingTitle = inPlay.optionalEnum(
+                    Attributes.TITLE, net.vekn.vtes.enums.Title.class, null);
+            if (existingTitle != null && existingTitle.sect() != Sect.ANARCH) {
+                inPlay.set(Attributes.TITLE, (String) null);
+                inPlay.set(Attributes.CITY, (String) null);
+            }
+        }
         incoming.moveTo(Region.REMOVED);
         game.checkTitleContest(inPlay);
         inPlay.reconcile();
@@ -1625,7 +1692,9 @@ public final class StandardMinionLifecycleActions {
         }
         if (game != null) {
             for (View source : game.views().toList()) {
-                if (!source.isInPlay() || source.isContested()) {
+                if (!source.isInPlay()
+                        || source.isAnyContested()
+                        || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, source)) {
                     continue;
                 }
                 List<CostModifier.RescueCostModifier> modifiers = source.optionalCard()

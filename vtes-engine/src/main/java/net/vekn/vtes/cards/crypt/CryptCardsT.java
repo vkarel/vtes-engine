@@ -2,8 +2,10 @@ package net.vekn.vtes.cards.crypt;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
@@ -13,12 +15,15 @@ import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.combat.ManeuverGrant;
 import net.vekn.vtes.effects.combat.PressGrant;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.combat.StrikeDefinition;
@@ -32,14 +37,19 @@ import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.enums.GameActionType;
+import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.RegionChangeCause;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerDefinition;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
@@ -48,6 +58,7 @@ import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.Value;
@@ -56,20 +67,19 @@ import net.vekn.vtes.views.View;
 import static net.vekn.vtes.cards.CardRequirements.allOf;
 import static net.vekn.vtes.cards.CardRequirements.canGainLimitedAdditionalStrike;
 import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.hasAnyTitle;
+import static net.vekn.vtes.cards.CardRequirements.hasActualTitle;
+import static net.vekn.vtes.cards.CardRequirements.hasAnyActualTitle;
 import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasCombatImpulse;
 import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inCombatStep;
 import static net.vekn.vtes.cards.CardRequirements.inPhase;
+import static net.vekn.vtes.cards.CardRequirements.inWindow;
 import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
 import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isCombatant;
+import static net.vekn.vtes.cards.CardRequirements.isImbued;
 import static net.vekn.vtes.cards.CardRequirements.isMinion;
 import static net.vekn.vtes.cards.CardRequirements.isPlayer;
 import static net.vekn.vtes.cards.CardRequirements.isReady;
 import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isTitled;
 import static net.vekn.vtes.cards.CardRequirements.isVampire;
 import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
 import static net.vekn.vtes.cards.crypt.CryptCardHelpers.add;
@@ -95,8 +105,9 @@ public final class CryptCardsT {
                         .clan("Gangrel")
                         .capacity(3)
                         .group(4)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("cel for"));
+                        .sect(Sect.INDEPENDENT)
+                        .disciplines("cel for")
+                        .providedGameAction(tjCancelReferendum()));
 
         add(cards, CardBuilder.create("201335")
                         .name("Tabitha Fisk (G3)")
@@ -116,7 +127,7 @@ public final class CryptCardsT {
                         .group(5)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("for ANI NEC PRO")
-                        .providedGameAction(talbotDiscardMasterRush()));
+                        .gameAction(talbotDiscardMasterRush()));
 
         add(cards, CardBuilder.create("201337")
                         .name("Talley, The Hound (G2)")
@@ -154,7 +165,9 @@ public final class CryptCardsT {
                         .capacity(7)
                         .group(4)
                         .sect(Sect.INDEPENDENT)
-                        .disciplines("ani nec pot OBF THN"));
+                        .disciplines("ani nec pot OBF THN")
+                        .combatModifier(tangineSalubriStrikeRestriction())
+                        .gameAction(tangineInflictDamageAction()));
 
         add(cards, CardBuilder.create("201340")
                         .name("Tansu Bekir (G2)")
@@ -184,7 +197,8 @@ public final class CryptCardsT {
                         .capacity(4)
                         .group(4)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("aus nec tha"));
+                        .disciplines("aus nec tha")
+                        .costModifier(tarautasBloodDollMinionTapSurcharge()));
 
         add(cards, CardBuilder.create("201343")
                         .name("Tarbaby Jack (G3)")
@@ -207,8 +221,8 @@ public final class CryptCardsT {
                         .sect(Sect.INDEPENDENT)
                         .disciplines("cel AUS FOR OBF QUI")
                         .cannotCallBloodHunt()
-                        .attributeEffect(tariqCapacityReduction(false))
-                        .providedGameAction(CryptCardHelpers.enterCombatAction(
+                        .attributeEffect(tariqCapacityReduction())
+                        .gameAction(CryptCardHelpers.enterCombatAction(
                                 "201344", "Tariq: Enter Combat with a Vampire", 0, 0,
                                 (actor, cand) -> !actor.id().equals(cand.id())
                                         && isVampire().test(actor.game(), cand))));
@@ -224,7 +238,7 @@ public final class CryptCardsT {
                         .advanced()
                         .blackHand()
                         .redList()
-                        .attributeEffect(tariqCapacityReduction(true))
+                        .attributeEffect(tariqCapacityReduction())
                         .combatEffect(tariqAdvRangedStealStrike()));
 
         add(cards, CardBuilder.create("201346")
@@ -255,7 +269,9 @@ public final class CryptCardsT {
                         .capacity(7)
                         .group(4)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("ani for obf CHI PRE"));
+                        .disciplines("ani for obf CHI PRE")
+                        .playAsClan("Brujah")
+                        .playAsClan("Gangrel"));
 
         add(cards, CardBuilder.create("201349")
                         .name("Tatu Sawosa (G4)")
@@ -295,7 +311,8 @@ public final class CryptCardsT {
                         .disciplines("pre AUS CEL FOR QUI")
                         .bloodCursed()
                         .strength(2)
-                        .providedGameAction(tegyriusPutAllegianceCounter()));
+                        .providedGameAction(tegyriusPutAllegianceCounter())
+                        .gameAction("201352:put_allegiance"));
 
         add(cards, CardBuilder.create("201353")
                         .name("Tegyrius, Vizier (G2 ADV)")
@@ -307,8 +324,9 @@ public final class CryptCardsT {
                         .disciplines("AUS CEL FOR PRE QUI")
                         .bloodCursed()
                         .advanced()
-                        .referendumModifier(CryptCardHelpers.mergedVoteBonus(Title.JUSTICAR.votes(), true))
-                        .providedGameAction(tegyriusAdvCamarillaBanuVote()));
+                        .attributeEffect(tegyriusAdvMergedJusticarEffect())
+                        .providedGameAction(tegyriusAdvCamarillaBanuVote())
+                        .gameAction("201353:camarilla_banu_vote"));
 
         add(cards, CardBuilder.create("201654")
                         .name("Tegyrius, Vizier (G6)")
@@ -319,7 +337,8 @@ public final class CryptCardsT {
                         .sect(Sect.CAMARILLA)
                         .title(Title.VOTES_2)
                         .disciplines("AUS CEL FOR PRE THA")
-                        .strength(2));
+                        .strength(2)
+                        .referendumModifier(tegyriusG6VictoriaAshVotes()));
 
         add(cards, CardBuilder.create("201354")
                         .name("Teresita, The Godmother (G3)")
@@ -344,7 +363,6 @@ public final class CryptCardsT {
                         .city("Curitiba")
                         .path("Power and the Inner Voice")
                         .disciplines("for DOM POT PRE")
-                        .path("Power and the Inner Voice")
                         .strength(2));
 
         add(cards, CardBuilder.create("201355")
@@ -355,7 +373,7 @@ public final class CryptCardsT {
                         .group(2)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("ani aus pot CHI FOR")
-                        .providedGameAction(terezaStealEdge()));
+                        .gameAction(terezaStealEdge()));
 
         add(cards, CardBuilder.create("201356")
                         .name("Terrell Harding (G3)")
@@ -385,7 +403,8 @@ public final class CryptCardsT {
                         .sect(Sect.SABBAT)
                         .title(Title.ARCHBISHOP)
                         .city("Detroit")
-                        .disciplines("cel obt ANI AUS FOR VIC"));
+                        .disciplines("cel obt ANI AUS FOR VIC")
+                        .gameAction(terrifistoPostTallyDamage()));
 
         add(cards, CardBuilder.create("201359")
                         .name("Terry (G2)")
@@ -397,7 +416,13 @@ public final class CryptCardsT {
                         .sect(Sect.SABBAT)
                         .disciplines("aus dom san POT")
                         .sterile()
-                        .providedGameAction(terryCombatPress()));
+                        .combatEffect(CombatEffectDefinition.builder("201359:combat")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .pressGrant(PressGrant.builder("201359:press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                                        .bloodCost(1)
+                                        .build())));
 
         add(cards, CardBuilder.create("201818")
                         .name("Tharmas (G6)")
@@ -432,7 +457,7 @@ public final class CryptCardsT {
                         .group(5)
                         .sect(Sect.CAMARILLA)
                         .disciplines("pre AUS CEL FOR POT")
-                        .providedGameAction(themistoclesBurnLocationAction()));
+                        .gameAction(themistoclesBurnLocationAction()));
 
         add(cards, CardBuilder.create("201362")
                         .name("Theo Bell (G2)")
@@ -443,7 +468,7 @@ public final class CryptCardsT {
                         .sect(Sect.CAMARILLA)
                         .disciplines("cel dom pre POT")
                         .trigger(theoBellForbidBloodHuntTrigger())
-                        .providedGameAction(CryptCardHelpers.enterCombatAction(
+                        .gameAction(CryptCardHelpers.enterCombatAction(
                                 "201362", "Theo Bell: Enter Combat with Any Ready Minion", 0, 0,
                                 (actor, cand) -> !actor.controllerId().equals(cand.controllerId())
                                         && isMinion().test(actor.game(), cand))));
@@ -468,7 +493,10 @@ public final class CryptCardsT {
                         .group(6)
                         .sect(Sect.ANARCH)
                         .disciplines("aus dom CEL POT PRE")
-                        .strength(2));
+                        .strength(2)
+                        .gameAction(CryptCardHelpers.enterCombatAction(
+                                "201613", "Theo Bell: Enter Combat with a Minion", 0, 0,
+                                (actor, cand) -> isMinion().test(actor.game(), cand))));
     }
 
     /**
@@ -485,7 +513,7 @@ public final class CryptCardsT {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .disciplines("for obt AUS DEM OBF")
-                        .providedGameAction(theronPutDerangementCounter()));
+                        .gameAction(theronPutDerangementCounter()));
 
         add(cards, CardBuilder.create("201365")
                         .name("Thetmes, Caliph of Alamut (G2)")
@@ -515,11 +543,14 @@ public final class CryptCardsT {
                                         .directed(true)
                                         .resolveAction((game, action) -> {
                                             View actor = action.actingMinion();
-                                            if (actor == null) {
+                                            if (actor == null || actor.optionalInteger(Attributes.BLOOD, 0) < 1) {
                                                 return;
                                             }
                                             StandardGameActions.payBlood(actor, 1);
-                                            action.targetMinion().ifPresent(target -> target.set(Attributes.LOCKED, true));
+                                            action.targetMinion()
+                                                    .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                            && !t.isAnyContested())
+                                                    .ifPresent(target -> target.set(Attributes.LOCKED, true));
                                         })
                                         .build())
                                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -528,11 +559,11 @@ public final class CryptCardsT {
                                         .candidates(av -> {
                                             UUID ctrlId = av.controllerId();
                                             return av.game().views()
-                                                    .filter(target -> !target.isContested()
+                                                    .filter(target -> !target.isAnyContested()
                                                             && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                                             && !target.optionalBoolean(Attributes.LOCKED, false)
                                                             && isVampire().test(av.game(), target)
-                                                            && isTitled().test(av.game(), target)
+                                                            && hasAnyActualTitle().test(av.game(), target)
                                                             && ctrlId != null
                                                             && !ctrlId.equals(target.controllerId()))
                                                     .map(View::id)
@@ -542,13 +573,16 @@ public final class CryptCardsT {
                                 .assignable(isVampire())
                                 .usable(allOf(
                                         readyWithBlood(1),
-                                        (game, subject) -> subject != null && game.views().anyMatch(v ->
-                                                !v.isContested()
-                                                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                        && !v.optionalBoolean(Attributes.LOCKED, false)
-                                                        && isVampire().test(game, v)
-                                                        && isTitled().test(game, v)
-                                                        && !subject.controllerId().equals(v.controllerId()))))));
+                                        (game, subject) -> subject != null
+                                                && !subject.isAnyContested()
+                                                && !CombatModifier.isPermanentSuppressed(game, subject)
+                                                && game.views().anyMatch(v ->
+                                                        !v.isAnyContested()
+                                                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                                && !v.optionalBoolean(Attributes.LOCKED, false)
+                                                                && isVampire().test(game, v)
+                                                                && hasAnyActualTitle().test(game, v)
+                                                                && !subject.controllerId().equals(v.controllerId()))))));
 
         add(cards, CardBuilder.create("201366")
                         .name("Thomas De Lutrius (G4)")
@@ -562,9 +596,11 @@ public final class CryptCardsT {
                         .trigger(TriggerDefinitionBuilder.create("201366:torpor_burn")
                                 .name("Thomas De Lutrius: Torpor Pool Burn")
                                 .type(TriggerType.MINION_ENTER_TORPOR)
-                                .subjectScope(net.vekn.vtes.triggers.TriggerSubjectScope.SELF)
+                                .subjectScope(TriggerSubjectScope.SELF)
                                 .matchSubject(true)
                                 .effect((game, trigger, source) -> trigger.subject(game)
+                                        .filter(v -> !v.isAnyContested()
+                                                && !CombatModifier.isPermanentSuppressed(game, v))
                                         .map(View::controller)
                                         .filter(PlayerView.class::isInstance)
                                         .map(PlayerView.class::cast)
@@ -578,7 +614,7 @@ public final class CryptCardsT {
                         .group(2)
                         .sect(Sect.SABBAT)
                         .disciplines("ani aus val")
-                        .providedGameAction(thomasSteedSearchMeleeWeapon()));
+                        .gameAction(thomasSteedSearchMeleeWeapon()));
 
         add(cards, CardBuilder.create("201368")
                         .name("Thomas Thorne (G1)")
@@ -595,8 +631,9 @@ public final class CryptCardsT {
                         .clan("Giovanni")
                         .capacity(4)
                         .group(4)
-                        .sect(Sect.LAIBON)
-                        .disciplines("pot NEC"));
+                        .sect(Sect.INDEPENDENT)
+                        .disciplines("pot NEC")
+                        .providedGameAction(thomassoUnlockLaibonBlood()));
 
         add(cards, CardBuilder.create("201370")
                         .name("Thucimia (G4)")
@@ -607,7 +644,9 @@ public final class CryptCardsT {
                         .sect(Sect.INDEPENDENT)
                         .title(Title.VOTES_1)
                         .disciplines("for pro CEL DEM OBF QUI")
-                        .bloodCursed());
+                        .bloodCursed()
+                        .attributeEffect(thucimiaPlusOneHandSize())
+                        .providedGameAction(thucimiaBleedHandSizeBoost()));
 
         add(cards, CardBuilder.create("201371")
                         .name("Tiberius, The Scandalmonger (G1)")
@@ -647,7 +686,8 @@ public final class CryptCardsT {
                         .group(4)
                         .sect(Sect.SABBAT)
                         .disciplines("for AUS DOM OBF")
-                        .strength(2));
+                        .strength(2)
+                        .gameAction(titusStealEquipmentAction()));
 
         add(cards, CardBuilder.create("201375")
                         .name("Tobias Smith (G3)")
@@ -666,7 +706,8 @@ public final class CryptCardsT {
                         .capacity(5)
                         .group(4)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("ani obf pre"));
+                        .disciplines("ani obf pre")
+                        .providedGameAction(tobyAnarchBleedBoost()));
 
         add(cards, CardBuilder.create("201377")
                         .name("Tock (G3)")
@@ -710,12 +751,17 @@ public final class CryptCardsT {
                         .providedGameAction(GameActionDefinitionBuilder.create("201728:end_combat")
                                 .name("Tommaso Sforza: Burn 1 Blood to End Wraith/Zombie Combat")
                                 .use()
+                                .allowOutOfTurn()
                                 .assignable(isPlayer())
                                 .usable((game, provider, subject) -> {
-                                    if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    if (provider == null || !provider.isInPlay() || provider.isAnyContested()
+                                            || CombatModifier.isPermanentSuppressed(game, provider)
                                             || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                                             || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                                            || subject == null || !subject.id().equals(provider.controllerId())) {
+                                            || subject == null || !subject.id().equals(provider.controllerId())
+                                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                                            || game.view().currentWindow() == GameWindow.PAY_COST
+                                            || game.view().currentGameAction().isPresent()) {
                                         return false;
                                     }
                                     int round = game.view().optionalInteger(Attributes.ROUND, 0);
@@ -723,21 +769,21 @@ public final class CryptCardsT {
                                         return false;
                                     }
                                     CombatView combat = game.view().currentCombat().orElse(null);
-                                    if (combat == null || combat.step() != CombatStep.BEFORE_RANGE) {
+                                    if (combat == null || combat.step() != CombatStep.BEFORE_RANGE
+                                            || !Optional.of(subject.id()).equals(combat.impulsePlayerId())) {
                                         return false;
                                     }
                                     return isControlledWraithOrZombie(game, combat.actingMinion(), subject.id())
                                             || isControlledWraithOrZombie(game, combat.defendingMinion(), subject.id());
                                 })
-                                .evaluate((game, actionView) -> actionView.provider().ifPresent(tommaso ->
-                                        {
-                                            CombatView combat = game.view().mandatoryCurrentCombat();
-                                            StandardGameActions.payBlood(tommaso, 1);
-                                            tommaso.set(Attributes.TOMMASO_END_COMBAT_ROUND,
-                                                    game.view().optionalInteger(Attributes.ROUND, 0));
-                                            combat.enterEndOfCombat();
-                                            game.reconcile();
-                                        }))));
+                                .evaluate((game, actionView) -> actionView.provider().ifPresent(tommaso -> {
+                                    CombatView combat = game.view().mandatoryCurrentCombat();
+                                    StandardGameActions.payBlood(tommaso, 1);
+                                    tommaso.set(Attributes.TOMMASO_END_COMBAT_ROUND,
+                                            game.view().optionalInteger(Attributes.ROUND, 0));
+                                    combat.enterEndOfCombat();
+                                    game.reconcile();
+                                }))));
 
         add(cards, CardBuilder.create("201380")
                         .name("Tommy (G2)")
@@ -764,7 +810,8 @@ public final class CryptCardsT {
                         .capacity(7)
                         .group(4)
                         .sect(Sect.CAMARILLA)
-                        .disciplines("ani for qui OBF POT"));
+                        .disciplines("ani for qui OBF POT")
+                        .providedGameAction(topazPreyEquipSwap()));
 
         add(cards, CardBuilder.create("201383")
                         .name("Tori Longwood (G2)")
@@ -803,7 +850,8 @@ public final class CryptCardsT {
                                         })))
                                 .assignable(isVampire())
                                 .usable((game, subject) -> subject != null
-                                        && !subject.isContested()
+                                        && !subject.isAnyContested()
+                                        && !CombatModifier.isPermanentSuppressed(game, subject)
                                         && isReady().test(game, subject)
                                         && canGainLimitedAdditionalStrike().test(game, subject)
                                         && game.view().currentCombat()
@@ -816,17 +864,17 @@ public final class CryptCardsT {
                                 .action(ActionDefinition.builder("201820:enter_combat")
                                         .enterCombat()
                                         .directed(true)
-                                        .resolveAction((game, action) -> action.sourceCard()
-                                                .ifPresent(torque -> CombatView.createFromAction(
-                                                        game, action, torque.id(), false)))
+                                        .resolveAction(StandardGameActions::resolveEnterCombatAction)
                                         .build())
-                                .assignable(allOf(isVampire(), isTitled()))
+                                .assignable(isVampire())
                                 .usable((game, provider, subject) -> provider != null
                                         && provider.isInPlay()
-                                        && !provider.isContested()
+                                        && !provider.isAnyContested()
+                                        && !CombatModifier.isPermanentSuppressed(game, provider)
                                         && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                         && subject != null
                                         && !subject.id().equals(provider.id())
+                                        && hasAnyActualTitle().test(game, subject)
                                         && provider.optionalId(Attributes.CONTROLLER).isPresent()
                                         && !provider.optionalId(Attributes.CONTROLLER)
                                                 .equals(subject.optionalId(Attributes.CONTROLLER))
@@ -862,7 +910,8 @@ public final class CryptCardsT {
                         .clan("Martyr")
                         .capacity(5)
                         .group(4)
-                        .disciplines("mar def"));
+                        .disciplines("mar def")
+                        .gameAction(travisTransferBloodToImbued()));
 
         add(cards, CardBuilder.create("201572")
                         .name("Trevon Parker (G6)")
@@ -881,7 +930,9 @@ public final class CryptCardsT {
                         .group(4)
                         .sect(Sect.INDEPENDENT)
                         .disciplines("obf pot AUS FOR NEC THN")
-                        .strength(2));
+                        .strength(2)
+                        .trigger(troglodytiaMasterPlayedTrigger())
+                        .providedGameAction(troglodytiaPeekHand()));
 
         add(cards, CardBuilder.create("201388")
                         .name("Troius (G4)")
@@ -925,7 +976,9 @@ public final class CryptCardsT {
                         .sect(Sect.CAMARILLA)
                         .title(Title.PRINCE)
                         .city("Rome")
-                        .disciplines("AUS DEM DOM OBF POT"));
+                        .disciplines("AUS DEM DOM OBF POT")
+                        .actionModifier(tryphosaMalkavianBleedStealth())
+                        .costModifier(tryphosaMalkavianBleedBloodCost()));
 
         add(cards, CardBuilder.create("201391")
                         .name("Tsigane (G2)")
@@ -962,13 +1015,15 @@ public final class CryptCardsT {
                                 .use()
                                 .assignable(isPlayer())
                                 .usable((game, provider, subject) -> {
-                                    if (provider == null || !provider.isInPlay() || provider.isContested()
+                                    if (provider == null || !provider.isInPlay() || provider.isAnyContested()
+                                            || CombatModifier.isPermanentSuppressed(game, provider)
                                             || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                                             || subject == null || !subject.id().equals(provider.controllerId())) {
                                         return false;
                                     }
                                     ReferendumView ref = game.view().currentReferendum()
                                             .filter(r -> r.state() == ReferendumState.POLLING)
+                                            .filter(r -> !r.optionalBoolean(Attributes.AUTO_PASSED, false))
                                             .orElse(null);
                                     if (ref == null || ref.hasUsedPollingAbility(provider.id(), "201821:polling_crypt")) {
                                         return false;
@@ -992,6 +1047,7 @@ public final class CryptCardsT {
                                     if (top == null) {
                                         return;
                                     }
+                                    game.view().set(Attributes.LAST_REVEALED_CARD, top.id());
                                     int maxIdx = crypt.stream()
                                             .mapToInt(c -> c.optionalInteger(Attributes.INDEX, 0))
                                             .max()
@@ -1007,8 +1063,8 @@ public final class CryptCardsT {
                                         }
                                     }
                                     int tubaraoCap = tubarao.integerValue(Attributes.CAPACITY, 0).value();
-                                    if (topCap > tubaraoCap) {
-                                        ref.addPlayerBonusVotes(playerId, 1);
+                                    if (top.card().isVampire() && topCap > tubaraoCap) {
+                                        ref.addMinionBonusVotes(tubarao.id(), 1);
                                     }
                                     ref.markPollingAbilityUsed(tubarao.id(), "201821:polling_crypt");
                                     game.reconcile();
@@ -1104,13 +1160,16 @@ public final class CryptCardsT {
 /** Boolean flag on {@code Tori Longwood} ({@code 201383}) recording whether she acted this turn. */
     private static final String TORI_ACTED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("toriActedThisTurn");
 
-/** Boolean flag on {@code Tori Longwood} ({@code 201383}) recording whether post-minion lock check already ran. */
-    private static final String TORI_POST_MINION_CHECKED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("toriPostMinionChecked");
-
 private static final String TYLER_ONCE_PER_TURN = "201397:once_per_turn";
 
-private static ActionModifier cannotPerformActions(String message) {
+    private static ActionModifier cannotPerformActions(String message) {
         return new ActionModifier() {
+            @Override
+            public Optional<String> actionDefinitionProhibitionReason(
+                    Game game, View source, View actingMinion, String actionDefId) {
+                return source.id().equals(actingMinion.id()) ? Optional.of(message) : Optional.empty();
+            }
+
             @Override
             public Optional<String> validateActionAnnouncement(
                     Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
@@ -1119,11 +1178,32 @@ private static ActionModifier cannotPerformActions(String message) {
         };
     }
 
-private static List<UUID> findBishopCandidates(Game game, View tobias) {
+    private static boolean isPreResolutionBleedAction(Game game, ActionView action) {
+        if (action == null || action.actionKind() != ActionKind.BLEED
+                || game.view().currentCombat().isPresent()) {
+            return false;
+        }
+        ActionState st = action.state();
+        return st == ActionState.DECLARED
+                || st == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                || st == ActionState.MODIFY_ACTION
+                || st == ActionState.SELECT_BLOCKERS
+                || st == ActionState.BLOCK_ATTEMPT
+                || st == ActionState.BLOCKS_DECLINED;
+    }
+
+    private static boolean isNotInCancelOrPayCostWindow(Game game) {
+        GameWindow w = game.view().currentWindow();
+        return w != GameWindow.CANCEL_WINDOW
+                && w != GameWindow.PAY_COST
+                && game.view().currentGameAction().isEmpty();
+    }
+
+    private static List<UUID> findBishopCandidates(Game game, View tobias) {
         UUID ctrlId = tobias.controllerId();
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
+                .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.id().equals(tobias.id()))
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
@@ -1134,22 +1214,21 @@ private static List<UUID> findBishopCandidates(Game game, View tobias) {
                 .toList();
     }
 
-private static List<UUID> findControlledArchbishopsWithBlood(Game game, View tabitha) {
+    private static List<UUID> findControlledArchbishopsWithBlood(Game game, View tabitha) {
         UUID ctrlId = tabitha.controllerId();
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
+                .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.id().equals(tabitha.id()))
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> !v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
-                .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.ARCHBISHOP)
+                .filter(v -> hasActualTitle(Title.ARCHBISHOP).test(game, v))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                 .map(View::id)
                 .toList();
     }
 
-private static List<UUID> findOtherEdgeHolder(Game game, View tereza) {
+    private static List<UUID> findOtherEdgeHolder(Game game, View tereza) {
         UUID holder = game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null);
         if (holder == null || holder.equals(tereza.controllerId())) {
             return List.of();
@@ -1157,21 +1236,23 @@ private static List<UUID> findOtherEdgeHolder(Game game, View tereza) {
         return List.of(holder);
     }
 
-private static List<UUID> findOtherReadyMinions(Game game, View self) {
+    private static List<UUID> findOtherReadyMinions(Game game, View self) {
+        UUID ctrlId = self.controllerId();
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
+                .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.id().equals(self.id()))
+                .filter(v -> !Objects.equals(ctrlId, v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isMinion().test(game, v))
                 .map(View::id)
                 .toList();
     }
 
-private static List<UUID> findReadyYoungerVampires(Game game, View ref) {
+    private static List<UUID> findReadyYoungerVampires(Game game, View ref) {
         int cap = ref.integerValue(Attributes.CAPACITY, 0).value();
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
+                .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.id().equals(ref.id()))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
                 .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() < cap)
@@ -1179,7 +1260,7 @@ private static List<UUID> findReadyYoungerVampires(Game game, View ref) {
                 .toList();
     }
 
-private static ActionModifier interceptDirectedAtOtherControlledMinion(int delta) {
+    private static ActionModifier interceptDirectedAtOtherControlledMinion(int delta) {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -1187,9 +1268,18 @@ private static ActionModifier interceptDirectedAtOtherControlledMinion(int delta
                     return 0;
                 }
                 UUID ctrlId = blocker.controllerId();
-                boolean matches = action.targetMinion()
-                        .filter(t -> !t.id().equals(blocker.id()) && ctrlId.equals(t.controllerId()))
-                        .isPresent();
+                List<Optional<UUID>> targetIds = List.of(
+                        action.optionalId(Attributes.TARGET_MINION),
+                        action.optionalId(Attributes.TARGET_MINION_2),
+                        action.optionalId(Attributes.TARGET),
+                        action.optionalId(Attributes.TARGET_CARD));
+                boolean matches = targetIds.stream()
+                        .flatMap(Optional::stream)
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .anyMatch(t -> isMinion().test(game, t)
+                                && !t.id().equals(blocker.id())
+                                && ctrlId.equals(t.optionalId(Attributes.CONTROLLER).orElse(null)));
                 return matches ? delta : 0;
             }
         };
@@ -1201,7 +1291,61 @@ private static boolean isMasterCard(View v) {
                 .orElse(false);
     }
 
-/**
+    /**
+     * Builds the referendum-cancel ability of {@code T.J.} ({@code 201334}): lock and burn 2 blood
+     * to cancel a referendum called by a titled Camarilla vampire (usable while in torpor per
+     * {@code [LSJ 20011022]}, requires unlocked and at least 2 blood per {@code [ANK 20200508-2]}).
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder tjCancelReferendum() {
+        return GameActionDefinitionBuilder.create("201334:cancel_referendum")
+                .name("T.J.: Lock and Burn 2 Blood to Cancel Camarilla Titled Referendum")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null || subject == null
+                            || !subject.id().equals(provider.controllerId())
+                            || !provider.isInPlay()
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
+                            || provider.optionalBoolean(Attributes.LOCKED, false)
+                            || provider.optionalInteger(Attributes.BLOOD, 0) < 2
+                            || !isNotInCancelOrPayCostWindow(game)) {
+                        return false;
+                    }
+                    Region reg = provider.optionalEnum(Attributes.REGION, Region.class, null);
+                    if (reg != Region.READY && reg != Region.TORPOR) {
+                        return false;
+                    }
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (ref == null || ref.optionalBoolean(Attributes.AUTO_PASSED, false)) {
+                        return false;
+                    }
+                    ReferendumState st = ref.state();
+                    if (st != ReferendumState.PRE_POLLING && st != ReferendumState.POLLING) {
+                        return false;
+                    }
+                    View caller = ref.callingMinion().orElse(null);
+                    return caller != null
+                            && isVampire().test(game, caller)
+                            && hasSect(Sect.CAMARILLA).test(game, caller)
+                            && hasAnyActualTitle().test(game, caller);
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(tj -> {
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (ref == null || tj.optionalBoolean(Attributes.LOCKED, false)
+                            || tj.optionalInteger(Attributes.BLOOD, 0) < 2) {
+                        return;
+                    }
+                    tj.set(Attributes.LOCKED, true);
+                    StandardGameActions.payBlood(tj, 2);
+                    ref.cancel(tj.controllerId());
+                }));
+    }
+
+    /**
      * Builds the unlock-phase blood-transfer ability of {@code Tabitha Fisk} ({@code 201335}):
      * during your unlock phase, an archbishop you control can move 1 blood to Tabitha.
      *
@@ -1213,6 +1357,7 @@ private static boolean isMasterCard(View v) {
                 .name("Tabitha Fisk: Move 1 Blood from Controlled Archbishop to Tabitha")
                 .use()
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready archbishop you control with at least 1 blood")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.provider()
@@ -1222,7 +1367,9 @@ private static boolean isMasterCard(View v) {
                 .assignable(isPlayer())
                 .usable((game, provider, subject) -> provider != null
                         && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
+                        && isNotInCancelOrPayCostWindow(game)
                         && subject != null
                         && subject.id().equals(provider.controllerId())
                         && subject.id().equals(game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null))
@@ -1241,7 +1388,7 @@ private static boolean isMasterCard(View v) {
                         })));
     }
 
-/**
+    /**
      * Builds the discard-master-to-rush action of {@code Talbot} ({@code 201336}): discard a
      * master card from hand to attempt to enter combat with a ready minion as a +1 stealth Ⓓ
      * action.
@@ -1258,6 +1405,7 @@ private static boolean isMasterCard(View v) {
                         .enterCombat()
                         .resolveAction(StandardGameActions::resolveEnterCombatAction))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a master card from your hand to discard")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.HAND)
                         .candidates(av -> av.subject().map(actor -> av.game().view().player(actor.controllerId())
@@ -1267,13 +1415,16 @@ private static boolean isMasterCard(View v) {
                                 .toList()).orElse(List.of()))
                         .build())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose an opposing ready minion to enter combat with")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.subject().map(actor -> av.game().views()
-                                .filter(v -> v.isInPlay() && !v.isContested())
+                                .filter(v -> v.isInPlay() && !v.isAnyContested())
                                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                 .filter(v -> !v.id().equals(actor.id()))
-                                .filter(v -> isVampire().test(av.game(), v) || isAlly().test(av.game(), v))
+                                .filter(v -> !Objects.equals(actor.controllerId(),
+                                        v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> isMinion().test(av.game(), v))
                                 .map(View::id)
                                 .toList()).orElse(List.of()))
                         .build())
@@ -1281,28 +1432,167 @@ private static boolean isMasterCard(View v) {
                 .usable(allOf(
                         inPhase(Phase.MINION),
                         isActivePlayer(),
+                        inWindow(GameWindow.MINION_PHASE_ACTION),
                         isReadyAndUnlocked(),
                         (game, actor) -> actor != null
+                                && !actor.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, actor)
+                                && game.view().currentGameAction().isEmpty()
                                 && game.view().player(actor.controllerId()).hand().stream()
                                         .anyMatch(CryptCardsT::isMasterCard)
                                 && game.views().anyMatch(v -> v.isInPlay()
-                                        && !v.isContested()
+                                        && !v.isAnyContested()
                                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                         && !v.id().equals(actor.id())
-                                        && (isVampire().test(game, v) || isAlly().test(game, v)))))
+                                        && !Objects.equals(actor.controllerId(),
+                                                v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && isMinion().test(game, v))))
                 .evaluate((game, av) -> av.subject().ifPresent(actor -> av.optionalId(Attributes.TARGET_CARD)
                         .filter(game::hasView)
                         .map(id -> game.getView(id, CardView.class))
                         .ifPresent(masterCard -> {
                             PlayerView ctrl = game.view().player(actor.controllerId());
+                            String defId = masterCard.optionalString(Attributes.CARD_ID).orElse(null);
                             ctrl.discardCard(masterCard);
-                            if (!ctrl.library().isEmpty()) {
-                                net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, ctrl.id(), 1);
-                            }
+                            ctrl.enqueueDrawContext(DrawContext.discardReplacement(masterCard.id(), defId));
+                            GameEventHandler.enqueueDrawToHandSize(game, ctrl.id());
                         })));
     }
 
-/**
+    /**
+     * Builds the Salubri combat strike restriction of {@code Tanginé} ({@code 201339}): when in
+     * combat with a Salubri, Tanginé cannot strike except to dodge or end combat.
+     *
+     * @return configured {@link CombatModifier}
+     */
+    private static CombatModifier tangineSalubriStrikeRestriction() {
+        return new CombatModifier() {
+            @Override
+            public Optional<String> strikeDeclarationProhibitionReason(
+                    Game game, CombatView combat, View source, View striker, StrikeCandidate candidate) {
+                if (!source.id().equals(striker.id()) || candidate == null) {
+                    return Optional.empty();
+                }
+                if (candidate.kind() == StrikeKind.DODGE
+                        || candidate.kind() == StrikeKind.COMBAT_ENDS
+                        || candidate.kind() == StrikeKind.NONE) {
+                    return Optional.empty();
+                }
+                UUID oppId = combat.opposingMinionId(striker.id());
+                if (oppId == null || !game.hasView(oppId)) {
+                    return Optional.empty();
+                }
+                View opp = game.getView(oppId);
+                if (isVampire().test(game, opp) && hasClan("Salubri").test(game, opp)) {
+                    return Optional.of("Tangin\u00e9 cannot strike a Salubri except to dodge or end combat");
+                }
+                return Optional.empty();
+            }
+        };
+    }
+
+    private static List<UUID> findTangineDamageTargets(Game game, View tangine) {
+        UUID ctrlId = tangine.controllerId();
+        return game.views()
+                .filter(v -> v.isInPlay() && !v.isAnyContested())
+                .filter(v -> !v.id().equals(tangine.id()))
+                .filter(v -> !Objects.equals(ctrlId, v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> {
+                    if (isMinion().test(game, v)) {
+                        return v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && (!isVampire().test(game, v) || !hasClan("Salubri").test(game, v));
+                    }
+                    return v.optionalCard()
+                            .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                            .orElse(false);
+                })
+                .map(View::id)
+                .toList();
+    }
+
+    /**
+     * Builds the directed 1-damage action of {@code Tanginé} ({@code 201339}): inflict 1 damage
+     * on any non-Salubri minion or retainer as a Ⓓ action.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder tangineInflictDamageAction() {
+        String actionId = "201339:inflict_damage";
+        return GameActionDefinitionBuilder.create(actionId)
+                .name("Tangin\u00e9: Inflict 1 Damage on Non-Salubri Minion or Retainer (D)")
+                .action(ActionDefinition.builder(actionId)
+                        .directed(true)
+                        .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .filter(v -> v.isInPlay() && !v.isAnyContested())
+                                .ifPresent(target -> {
+                                    if (isMinion().test(game, target)) {
+                                        CryptCardHelpers.applyOneDamageToMinion(game, target);
+                                    } else {
+                                        int life = target.optionalInteger(Attributes.LIFE, 0);
+                                        if (life <= 1) {
+                                            target.set(Attributes.LIFE, 0);
+                                            target.burn(Region.ASH_HEAP);
+                                        } else {
+                                            target.set(Attributes.LIFE, life - 1);
+                                        }
+                                        game.reconcile();
+                                    }
+                                })))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a non-Salubri minion or retainer to inflict 1 damage")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.IN_PLAY)
+                        .candidates(av -> av.subject()
+                                .map(t -> findTangineDamageTargets(av.game(), t))
+                                .orElse(List.of()))
+                        .build())
+                .assignable(isVampire())
+                .usable(allOf(
+                        inPhase(Phase.MINION),
+                        isActivePlayer(),
+                        inWindow(GameWindow.MINION_PHASE_ACTION),
+                        isReadyAndUnlocked(),
+                        (game, actor) -> actor != null
+                                && !actor.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, actor)
+                                && game.view().currentGameAction().isEmpty()
+                                && !findTangineDamageTargets(game, actor).isEmpty()));
+    }
+
+    /**
+     * Builds the global cost surcharge of {@code Tarautas} ({@code 201342}): while Tarautas is
+     * ready, {@code Blood Doll} ({@code 100199}) and {@code Minion Tap} ({@code 101217}) cost an
+     * additional pool.
+     *
+     * @return configured {@link CostModifier}
+     */
+    private static CostModifier tarautasBloodDollMinionTapSurcharge() {
+        return new CostModifier() {
+            @Override
+            public CostDelta delta(CostContext ctx) {
+                return CostDelta.ZERO;
+            }
+
+            @Override
+            public CostDelta delta(View source, CostContext ctx) {
+                if (source == null || ctx == null || ctx.card() == null
+                        || ctx.actionType() == GameActionType.USE
+                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || source.isAnyContested()
+                        || CombatModifier.isPermanentSuppressed(ctx.game(), source)) {
+                    return CostDelta.ZERO;
+                }
+                String cid = ctx.card().id();
+                return ("100199".equals(cid) || "101217".equals(cid))
+                        ? CostDelta.pool(1)
+                        : CostDelta.ZERO;
+            }
+        };
+    }
+
+    /**
      * Builds the once-per-combat optional maneuver combat effect of {@code Tammy Walenski}
      * ({@code 201338}).
      *
@@ -1317,7 +1607,7 @@ private static boolean isMasterCard(View v) {
                         .build());
     }
 
-/**
+    /**
      * Builds the innate ranged steal-1-blood-or-life combat strike of {@code Tariq, The Silent
      * (ADV)} ({@code 201345}).
      *
@@ -1326,7 +1616,6 @@ private static boolean isMasterCard(View v) {
     private static CombatEffectDefinition.Builder tariqAdvRangedStealStrike() {
         return CombatEffectDefinition.builder("201345:combat")
                 .duration(CombatEffectDuration.COMBAT)
-                .usableSteps(CombatStep.CHOOSE_STRIKES)
                 .strikeDefinition(StrikeDefinition.builder("201345:steal", StrikeKind.SPECIAL)
                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                         .resolver((game, combat, striker, source, declared, opposing) -> {
@@ -1338,15 +1627,25 @@ private static boolean isMasterCard(View v) {
                                 return;
                             }
                             View opponent = game.getView(oppId);
-                            boolean oppAlly = isAlly().test(game, opponent);
-                            int available = oppAlly
-                                    ? opponent.optionalInteger(Attributes.LIFE, 0)
-                                    : opponent.optionalInteger(Attributes.BLOOD, 0);
+                            boolean oppVampire = isVampire().test(game, opponent);
+                            int available = oppVampire
+                                    ? opponent.optionalInteger(Attributes.BLOOD, 0)
+                                    : opponent.optionalInteger(Attributes.LIFE, 0);
                             if (available >= 1) {
-                                if (oppAlly) {
-                                    opponent.set(Attributes.LIFE, available - 1);
-                                } else {
+                                if (oppVampire) {
                                     StandardGameActions.payBlood(opponent, 1);
+                                } else {
+                                    int remaining = available - 1;
+                                    opponent.set(Attributes.LIFE, remaining);
+                                    if (remaining <= 0) {
+                                        if (isImbued().test(game, opponent)) {
+                                            game.queue().push(Events.changeMinionRegion(
+                                                    opponent.id(), Region.INCAPACITATED,
+                                                    RegionChangeCause.ZERO_LIFE));
+                                        } else {
+                                            opponent.burn(Region.ASH_HEAP);
+                                        }
+                                    }
                                 }
                                 StandardGameActions.gainBloodCapped(striker, 1);
                             }
@@ -1354,16 +1653,14 @@ private static boolean isMasterCard(View v) {
                         .build());
     }
 
-/**
+    /**
      * Builds the {@code -4} capacity modifier for {@code Tariq, The Silent} ({@code 201344} base
-     * and {@code 201345} ADV when not merged): while Tariq is controlled, he gets {@code -4}
-     * capacity.
+     * and {@code 201345} ADV when not merged): while Tariq is controlled and not merged, he gets
+     * {@code -4} capacity.
      *
-     * @param skipWhenMerged {@code true} for {@code Tariq (ADV)} ({@code 201345}) whose merged text
-     *                       removes the capacity penalty
      * @return configured {@link AttributeEffect}
      */
-    private static AttributeEffect tariqCapacityReduction(boolean skipWhenMerged) {
+    private static AttributeEffect tariqCapacityReduction() {
         return new AttributeEffect() {
             @Override
             public String attribute() {
@@ -1377,10 +1674,12 @@ private static boolean isMasterCard(View v) {
 
             @Override
             public Value<String> alter(View host, Value<String> value) {
-                if (host == null || host.isContested() || !host.isInPlay()) {
+                if (host == null || !host.isInPlay()
+                        || host.isAnyContested()
+                        || (host.game() != null && CombatModifier.isPermanentSuppressed(host.game(), host))) {
                     return value;
                 }
-                if (skipWhenMerged && host.optionalBoolean(Attributes.MERGED, false)) {
+                if (host.optionalBoolean(Attributes.MERGED, false)) {
                     return value;
                 }
                 int current = CryptCardHelpers.parseIntSafe(value != null ? value.value() : null, 0);
@@ -1391,10 +1690,43 @@ private static boolean isMasterCard(View v) {
         };
     }
 
-/**
+    /**
+     * Builds the merged Justicar title effect of {@code Tegyrius, Vizier (ADV)} ({@code 201353}):
+     * grants {@link Title#JUSTICAR} while merged, uncontested, unsuppressed, and Camarilla.
+     *
+     * @return configured {@link AttributeEffect}
+     */
+    private static AttributeEffect tegyriusAdvMergedJusticarEffect() {
+        return new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return Attributes.TITLE;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> value) {
+                return value;
+            }
+
+            @Override
+            public Value<String> alter(View host, Value<String> value) {
+                if (host == null || !host.isInPlay()
+                        || host.isAnyContested()
+                        || !host.optionalBoolean(Attributes.MERGED, false)
+                        || (host.game() != null && CombatModifier.isPermanentSuppressed(host.game(), host))
+                        || host.enumValue(Attributes.SECT, Sect.class).value() != Sect.CAMARILLA) {
+                    return value;
+                }
+                return (value != null ? value : Value.of((String) null))
+                        .alter(Title.JUSTICAR.name(), "Tegyrius, Vizier (ADV) [MERGED]: Banu Haqim Justicar");
+            }
+        };
+    }
+
+    /**
      * Builds the polling-step vote ability provided by ready {@code Tegyrius, Vizier (ADV)}
-     * ({@code 201353}): each Camarilla Banu Haqim can burn 1 blood to get {@code +1} vote during
-     * the polling step of any referendum.
+     * ({@code 201353}): each Camarilla Banu Haqim can burn 1 blood (once per referendum) to get
+     * {@code +1} vote during the polling step of any referendum.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -1407,30 +1739,78 @@ private static boolean isMasterCard(View v) {
                 .usable((game, provider, subject) -> {
                     if (provider == null
                             || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
                             || subject == null
                             || !isReady().test(game, subject)
-                            || subject.isContested()
+                            || subject.isAnyContested()
                             || subject.optionalInteger(Attributes.BLOOD, 0) < 1
                             || !hasClan("Banu Haqim").test(game, subject)
-                            || !hasSect(Sect.CAMARILLA).test(game, subject)) {
+                            || !hasSect(Sect.CAMARILLA).test(game, subject)
+                            || !isNotInCancelOrPayCostWindow(game)) {
                         return false;
                     }
-                    return game.view().currentReferendum()
-                            .filter(ref -> ref.state() == ReferendumState.POLLING)
-                            .isPresent();
+                    ReferendumView ref = game.view().currentReferendum()
+                            .filter(r -> r.state() == ReferendumState.POLLING)
+                            .filter(r -> !r.optionalBoolean(Attributes.AUTO_PASSED, false))
+                            .orElse(null);
+                    if (ref == null) {
+                        return false;
+                    }
+                    UUID ctrlId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    if (ctrlId == null || !Optional.of(ctrlId).equals(ref.impulsePlayerId())) {
+                        return false;
+                    }
+                    return !ref.id().toString().equals(
+                            subject.optionalString(Attributes.TEGYRIUS_ADV_VOTE_USED_REF).orElse(null));
                 })
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     ReferendumView ref = game.view().mandatoryCurrentReferendum();
-                    if (ref == null || vamp.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                    if (vamp.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
                     }
                     StandardGameActions.payBlood(vamp, 1);
+                    vamp.set(Attributes.TEGYRIUS_ADV_VOTE_USED_REF, ref.id().toString());
                     ref.addMinionBonusVotes(vamp.id(), 1);
+                    ref.set(Attributes.CONSECUTIVE_PASSES, 0);
                 }));
     }
 
-/**
+    /**
+     * Builds the referendum vote bonus of {@code Tegyrius, Vizier (G6)} ({@code 201654}): while
+     * {@code Victoria Ash} is in controller's ready region, Tegyrius gets {@code +2} votes.
+     *
+     * @return configured {@link ReferendumModifier}
+     */
+    private static ReferendumModifier tegyriusG6VictoriaAshVotes() {
+        return new ReferendumModifier() {
+            @Override
+            public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
+                if (!source.id().equals(minion.id())
+                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || source.isAnyContested()
+                        || CombatModifier.isPermanentSuppressed(game, source)) {
+                    return 0;
+                }
+                UUID ctrlId = source.optionalId(Attributes.CONTROLLER).orElse(null);
+                if (ctrlId == null) {
+                    return 0;
+                }
+                boolean hasVictoria = game.views().anyMatch(v ->
+                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isAnyContested()
+                                && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && isVampire().test(game, v)
+                                && v.optionalCard()
+                                        .map(c -> "201444".equals(c.id()) || "201619".equals(c.id())
+                                                || (c.name() != null && c.name().startsWith("Victoria Ash")))
+                                        .orElse(false));
+                return hasVictoria ? 2 : 0;
+            }
+        };
+    }
+
+    /**
      * Builds the global Banu Haqim allegiance action provided by ready {@code Tegyrius, Vizier}
      * ({@code 201352}): any Banu Haqim can put 1 allegiance counter on themselves as a {@code +1}
      * stealth action (making them considered Camarilla).
@@ -1446,19 +1826,21 @@ private static boolean isMasterCard(View v) {
                         .resolveAction((game, action) -> {
                             View actor = action.actingMinion();
                             actor.set(
-                                TEGYRIUS_ALLEGIANCE_COUNTERS,
-                                actor.optionalInteger(TEGYRIUS_ALLEGIANCE_COUNTERS, 0) + 1);
+                                    TEGYRIUS_ALLEGIANCE_COUNTERS,
+                                    actor.optionalInteger(TEGYRIUS_ALLEGIANCE_COUNTERS, 0) + 1);
                         }))
                 .assignable(isVampire())
                 .usable((game, provider, subject) -> provider != null
                         && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
                         && subject != null
+                        && !subject.isAnyContested()
                         && isReadyAndUnlocked().test(game, subject)
                         && hasClan("Banu Haqim").test(game, subject));
     }
 
-/**
+    /**
      * Builds the directed action of {@code Tereza Rostas} ({@code 201355}): cost 2 blood; steal
      * the Edge from another Methuselah.
      *
@@ -1475,9 +1857,10 @@ private static boolean isMasterCard(View v) {
                                 return;
                             }
                             StandardGameActions.payBlood(tereza, 2);
-                            game.view().set(Attributes.EDGE_HOLDER, tereza.controllerId());
+                            game.view().setEdgeHolder(tereza.controllerId());
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                        .description("Choose the Methuselah controlling the Edge")
                         .entityTypes(EntityType.PLAYER)
                         .candidates(av -> av.subject()
                                 .map(t -> findOtherEdgeHolder(av.game(), t))
@@ -1485,14 +1868,19 @@ private static boolean isMasterCard(View v) {
                         .build())
                 .assignable(isVampire())
                 .usable(allOf(
+                        inPhase(Phase.MINION),
+                        isActivePlayer(),
+                        inWindow(GameWindow.MINION_PHASE_ACTION),
                         isReadyAndUnlocked(),
                         (game, subject) -> subject != null
-                                && !subject.isContested()
+                                && !subject.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, subject)
+                                && game.view().currentGameAction().isEmpty()
                                 && subject.optionalInteger(Attributes.BLOOD, 0) >= 2
                                 && !findOtherEdgeHolder(game, subject).isEmpty()));
     }
 
-/**
+    /**
      * Builds the blood-stealing action of {@code Terrell Harding} ({@code 201356}): steal 1 blood
      * from a younger vampire as a +1 stealth directed action.
      *
@@ -1507,14 +1895,19 @@ private static boolean isMasterCard(View v) {
                         .baseStealth(1)
                         .resolveAction((game, action) -> {
                             View terrell = action.actingMinion();
-                            action.targetMinion().ifPresent(target -> {
-                                    if (target.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                                        StandardGameActions.payBlood(target, 1);
-                                        StandardGameActions.gainBloodCapped(terrell, 1);
-                                    }
-                                });
+                            action.targetMinion()
+                                    .filter(t -> t.isInPlay()
+                                            && !t.isAnyContested()
+                                            && t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .ifPresent(target -> {
+                                        if (target.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                            StandardGameActions.payBlood(target, 1);
+                                            StandardGameActions.gainBloodCapped(terrell, 1);
+                                        }
+                                    });
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready younger vampire to steal 1 blood from")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.subject().map(t -> findReadyYoungerVampires(av.game(), t))
@@ -1525,43 +1918,92 @@ private static boolean isMasterCard(View v) {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, actor) -> actor != null && !findReadyYoungerVampires(game, actor).isEmpty()));
+                        (game, actor) -> actor != null
+                                && !actor.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, actor)
+                                && !findReadyYoungerVampires(game, actor).isEmpty()));
     }
 
-/**
-     * Builds the once-per-combat press ability of {@code Terry} ({@code 201359}): burn 1 blood
-     * to get a press.
+    private static List<UUID> findTerrifistoAgainstVampires(Game game, ReferendumView ref) {
+        if (ref == null) {
+            return List.of();
+        }
+        return game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isAnyContested())
+                .filter(v -> isVampire().test(game, v))
+                .filter(v -> ref.hasMinionVotedOrCastBallotAgainst(v.id()))
+                .map(View::id)
+                .toList();
+    }
+
+    /**
+     * Builds the post-tally damage ability of {@code Terrifisto} ({@code 201358}): during a
+     * referendum he called, once results are tallied, burn 1 blood to inflict 2 damage on a ready
+     * vampire who cast votes or ballots against the referendum.
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
-    private static GameActionDefinitionBuilder terryCombatPress() {
-        String actionId = "201359:combat_press";
-        return GameActionDefinitionBuilder.create(actionId)
-                .name("Terry: Burn 1 Blood for a Press")
-                .combat(CombatEffectDefinition.builder("201359:press_effect")
-                        .duration(CombatEffectDuration.ROUND)
-                        .usableSteps(CombatStep.PRESS)
-                        .pressGrant(PressGrant.builder("201359:press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+    private static GameActionDefinitionBuilder terrifistoPostTallyDamage() {
+        return GameActionDefinitionBuilder.create("201358:post_tally_damage")
+                .name("Terrifisto: Burn 1 Blood to Inflict 2 Damage on Against Voter")
+                .use()
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready vampire who voted or cast ballots against the referendum")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(av -> av.game().view().currentReferendum()
+                                .map(ref -> findTerrifistoAgainstVampires(av.game(), ref))
+                                .orElse(List.of()))
+                        .build())
                 .assignable(isVampire())
-                .usable(allOf(
-                        isReady(),
-                        isCombatant(),
-                        hasCombatImpulse(),
-                        inCombatStep(CombatStep.PRESS),
-                        (game, subject) -> subject != null
-                                && !subject.isContested()
-                                && !subject.isUsedInCombat(actionId)
-                                && subject.optionalInteger(Attributes.BLOOD, 0) >= 1))
-                .evaluate((game, av) -> av.subject().ifPresent(terry -> {
-                    StandardGameActions.payBlood(terry, 1);
-                    terry.markUsedInCombat(actionId);
+                .usable((game, subject) -> {
+                    if (subject == null
+                            || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || subject.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, subject)
+                            || subject.optionalInteger(Attributes.BLOOD, 0) < 1
+                            || !isNotInCancelOrPayCostWindow(game)) {
+                        return false;
+                    }
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (ref == null
+                            || ref.state() != ReferendumState.POST_REFERENDUM
+                            || ref.optionalBoolean(Attributes.AUTO_PASSED, false)
+                            || ref.optionalBoolean(Attributes.TERRIFISTO_POST_TALLY_USED, false)
+                            || !Optional.of(subject.id()).equals(ref.callingMinionId())) {
+                        return false;
+                    }
+                    UUID ctrlId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    if (ctrlId == null || !Optional.of(ctrlId).equals(ref.impulsePlayerId())) {
+                        return false;
+                    }
+                    return !findTerrifistoAgainstVampires(game, ref).isEmpty();
+                })
+                .evaluate((game, av) -> av.subject().ifPresent(terrifisto -> {
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (ref == null || terrifisto.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                        return;
+                    }
+                    av.optionalId(Attributes.TARGET_MINION)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !t.isAnyContested()
+                                    && ref.hasMinionVotedOrCastBallotAgainst(t.id()))
+                            .ifPresent(target -> {
+                                StandardGameActions.payBlood(terrifisto, 1);
+                                ref.set(Attributes.TERRIFISTO_POST_TALLY_USED, true);
+                                ref.set(Attributes.CONSECUTIVE_PASSES, 0);
+                                CryptCardHelpers.applyOneDamageToMinion(game, target);
+                                if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                    CryptCardHelpers.applyOneDamageToMinion(game, target);
+                                }
+                            });
                 }));
     }
 
-/**
+    /**
      * Builds the burn-location action of {@code Themistocles} ({@code 201361}): burn a location
      * as a Ⓓ action that costs 1 blood.
      *
@@ -1574,36 +2016,54 @@ private static boolean isMasterCard(View v) {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            StandardGameActions.payBlood(action.actingMinion(), 1);
-                            action.targetCard().ifPresent(target -> {
-                                target.burn(Region.ASH_HEAP);
-                                game.reconcile();
-                            });
+                            View actor = action.actingMinion();
+                            if (actor == null || actor.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                                return;
+                            }
+                            StandardGameActions.payBlood(actor, 1);
+                            action.targetCard()
+                                    .filter(t -> t.isInPlay() && !t.isAnyContested())
+                                    .ifPresent(target -> {
+                                        target.burn(Region.ASH_HEAP);
+                                        game.reconcile();
+                                    });
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a location to burn")
                         .entityTypes(EntityType.CARD)
-                        .candidates(av -> av.subject().map(actor -> av.game().views()
-                                .filter(View::isInPlay)
+                        .candidates(av -> av.game().views()
+                                .filter(v -> v.isInPlay() && !v.isAnyContested())
                                 .filter(v -> v.optionalCard().map(Card::isLocation).orElse(false))
-                                .filter(v -> !actor.controllerId()
-                                        .equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                 .map(View::id)
-                                .toList()).orElse(List.of()))
+                                .toList())
                         .build())
                 .assignable(isVampire())
                 .usable(allOf(
                         inPhase(Phase.MINION),
                         isActivePlayer(),
+                        inWindow(GameWindow.MINION_PHASE_ACTION),
                         isReadyAndUnlocked(),
                         canPayBlood(1),
-                        (game, actor) -> actor != null && game.views().anyMatch(v ->
-                                v.isInPlay()
-                                        && v.optionalCard().map(Card::isLocation).orElse(false)
-                                        && !actor.controllerId()
-                                                .equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))));
+                        (game, actor) -> actor != null
+                                && !actor.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, actor)
+                                && game.view().currentGameAction().isEmpty()
+                                && game.views().anyMatch(v ->
+                                        v.isInPlay()
+                                                && !v.isAnyContested()
+                                                && v.optionalCard().map(Card::isLocation).orElse(false))));
     }
 
-/**
+    private static void sendTheoAdvReferendumCallerToTorpor(Game game, ReferendumView ref) {
+        ref.callingMinionId()
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(View::isInPlay)
+                .ifPresent(caller -> game.queue().push(Events.changeMinionRegion(
+                        caller.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT)));
+    }
+
+    /**
      * Builds the Gehenna referendum action provided on {@code Theo Bell (ADV)} ({@code 201363}):
      * while any Gehenna card is in play, any justicar or Inner Circle member can call a referendum
      * to burn Theo as a {@code +1} stealth political action; if it fails or is canceled, the acting
@@ -1617,36 +2077,34 @@ private static boolean isMasterCard(View v) {
                 .action(ActionDefinition.builder().political().baseStealth(1))
                 .political(ReferendumDefinition.builder("201363:ref")
                         .resolvePassed((game, ref) -> game.views()
-                                .filter(View::isInPlay)
+                                .filter(v -> v.isInPlay() && !v.isAnyContested())
                                 .filter(v -> "201363".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                                 .toList()
                                 .forEach(View::burn))
-                        .resolveFailed((game, ref) -> ref.callingMinionId()
-                                .filter(game::hasView)
-                                .map(game::getView)
-                                .filter(View::isInPlay)
-                                .ifPresent(caller -> {
-                                    caller.moveTo(Region.TORPOR);
-                                    caller.set(Attributes.LOCKED, true);
-                                    game.reconcile();
-                                })))
+                        .resolveFailed(CryptCardsT::sendTheoAdvReferendumCallerToTorpor)
+                        .resolveCancelled(CryptCardsT::sendTheoAdvReferendumCallerToTorpor))
                 .assignable(isVampire())
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
                         && subject != null
+                        && !subject.isAnyContested()
                         && isReadyAndUnlocked().test(game, subject)
-                        && hasAnyTitle(Title.JUSTICAR, Title.INNER_CIRCLE).test(game, subject)
+                        && hasActualTitle(Title.JUSTICAR, Title.INNER_CIRCLE).test(game, subject)
                         && game.views().anyMatch(v -> v.isInPlay()
+                                && !v.isAnyContested()
                                 && v.optionalCard().map(Card::isGehenna).orElse(false)));
     }
 
-private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
+    private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
         return TriggerDefinitionBuilder.create("201362:no_blood_hunt_with_prince_or_justicar")
                 .name("Theo Bell: No Blood Hunt While Controlling Ready Prince or Justicar")
                 .onBloodHuntStart()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> v.isInPlay()
+                                && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(theo -> {
                             if (!context.diableristId().filter(theo.id()::equals).isPresent()) {
                                 return;
@@ -1657,10 +2115,10 @@ private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
                             }
                             boolean hasPrinceOrJusticar = game.views().anyMatch(v ->
                                     v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                            && !v.isContested()
+                                            && !v.isAnyContested()
                                             && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                             && CardRequirements.isVampire().test(game, v)
-                                            && CardRequirements.hasAnyTitle(Title.PRINCE, Title.JUSTICAR).test(game, v));
+                                            && hasActualTitle(Title.PRINCE, Title.JUSTICAR).test(game, v));
                             if (hasPrinceOrJusticar) {
                                 ReferendumView ref = CryptCardHelpers.resolveCandidateReferendum(game, context);
                                 if (ref != null) {
@@ -1670,7 +2128,7 @@ private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
                         }));
     }
 
-/**
+    /**
      * Builds the directed derangement-counter action of {@code Theron} ({@code 201364}): put 1
      * derangement counter on a vampire as a {@code Ⓓ} action (when counters {@code >=} capacity,
      * that vampire is considered Malkavian antitribu).
@@ -1683,27 +2141,34 @@ private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> action.targetMinion()
-                                .filter(View::isInPlay)
+                                .filter(v -> v.isInPlay() && !v.isAnyContested())
                                 .ifPresent(target -> target.set(
                                         THERON_DERANGEMENT_COUNTERS,
                                         target.optionalInteger(THERON_DERANGEMENT_COUNTERS, 0) + 1))))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready vampire to put a derangement counter on")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.game().views()
                                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                                .filter(v -> !v.isContested())
+                                .filter(v -> !v.isAnyContested())
                                 .filter(v -> isVampire().test(av.game(), v))
                                 .map(View::id)
                                 .toList())
                         .build())
                 .assignable(isVampire())
                 .usable(allOf(
+                        inPhase(Phase.MINION),
+                        isActivePlayer(),
+                        inWindow(GameWindow.MINION_PHASE_ACTION),
                         isReadyAndUnlocked(),
-                        (game, subject) -> subject != null && !subject.isContested()));
+                        (game, subject) -> subject != null
+                                && !subject.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, subject)
+                                && game.view().currentGameAction().isEmpty()));
     }
 
-/**
+    /**
      * Builds the {@code +1} stealth library-search action of {@code Thomas Steed, The Angry}
      * ({@code 201367}): search library for a melee weapon, move to hand, discard down, shuffle.
      *
@@ -1719,10 +2184,141 @@ private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
                         .orElse(false));
     }
 
-/**
+    private static List<UUID> findControlledLaibonWithBlood(Game game, View thomasso) {
+        UUID ctrlId = thomasso.controllerId();
+        return game.views()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> !v.isAnyContested())
+                .filter(v -> !v.id().equals(thomasso.id()))
+                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> isVampire().test(game, v))
+                .filter(v -> hasSect(Sect.LAIBON).test(game, v))
+                .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                .map(View::id)
+                .toList();
+    }
+
+    /**
+     * Builds the unlock-phase blood-move ability of {@code Thomasso Ghiberti} ({@code 201369}):
+     * during controller's unlock phase, move 1 blood from a controlled Laibon to Thomasso.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder thomassoUnlockLaibonBlood() {
+        String actionId = "201369:unlock_laibon_blood";
+        return GameActionDefinitionBuilder.create(actionId)
+                .name("Thomasso Ghiberti: Move 1 Blood from Controlled Laibon to Thomasso")
+                .use()
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready Laibon you control with at least 1 blood")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(av -> av.provider()
+                                .map(t -> findControlledLaibonWithBlood(av.game(), t))
+                                .orElse(List.of()))
+                        .build())
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> provider != null
+                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
+                        && isNotInCancelOrPayCostWindow(game)
+                        && subject != null
+                        && subject.id().equals(provider.controllerId())
+                        && subject.id().equals(game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null))
+                        && game.view().phase() == Phase.UNLOCK
+                        && !provider.isUsedThisTurn(actionId)
+                        && !findControlledLaibonWithBlood(game, provider).isEmpty())
+                .evaluate((game, av) -> av.provider().ifPresent(thomasso -> av.optionalId(Attributes.TARGET_MINION)
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .ifPresent(laibon -> {
+                            if (laibon.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                StandardGameActions.payBlood(laibon, 1);
+                                StandardGameActions.gainBloodCapped(thomasso, 1);
+                                thomasso.markUsedThisTurn(actionId);
+                            }
+                        })));
+    }
+
+    /**
+     * Builds the passive {@code +1} hand size effect of {@code Thucimia} ({@code 201370}).
+     *
+     * @return configured {@link AttributeEffect}
+     */
+    private static AttributeEffect thucimiaPlusOneHandSize() {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.HAND_SIZE;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> value) {
+                return value;
+            }
+
+            @Override
+            public Value<String> alter(View provider, View host, Value<String> value) {
+                if (provider == null || host == null
+                        || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || provider.isAnyContested()
+                        || (provider.game() != null && CombatModifier.isPermanentSuppressed(provider.game(), provider))
+                        || !host.id().equals(provider.controllerId())) {
+                    return value;
+                }
+                int base = CryptCardHelpers.parseIntSafe(value != null ? value.value() : null, 7);
+                return (value != null ? value : Value.of(Integer.toString(base)))
+                        .alter(Integer.toString(base + 1), "+1 hand size from Thucimia");
+            }
+        };
+    }
+
+    /**
+     * Builds the bleed-action ability of {@code Thucimia} ({@code 201370}): during a bleed action
+     * before Action Resolution ({@code [ANK 20231124]}), give controller {@code -2} hand size until
+     * their next unlock phase to get {@code +1} bleed.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder thucimiaBleedHandSizeBoost() {
+        return GameActionDefinitionBuilder.create("201370:bleed_hand_size_boost")
+                .name("Thucimia: -2 Hand Size Until Next Unlock for +1 Bleed")
+                .use()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null || subject == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
+                            || !subject.id().equals(provider.controllerId())
+                            || !isNotInCancelOrPayCostWindow(game)) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    return action != null
+                            && provider.id().equals(action.actingMinionId())
+                            && isPreResolutionBleedAction(game, action);
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(thucimia -> {
+                    ActionView action = game.view().mandatoryCurrentAction();
+                    PlayerView ctrl = game.view().player(thucimia.controllerId());
+                    ctrl.set(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK,
+                            ctrl.optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0) - 2);
+                    action.set(Attributes.BLEED_AMOUNT,
+                            action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
+                }));
+    }
+
+    /**
      * Builds the unlock-phase library-peek ability of {@code Tiberius, The Scandalmonger}
      * ({@code 201371}): if Tiberius is ready during controller's unlock phase, look at the top card
-     * in controller's prey's library.
+     * in controller's prey's library (once per unlock phase).
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -1731,23 +2327,106 @@ private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
                 .name("Tiberius: Look at Top Card of Prey's Library")
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && inPhase(Phase.UNLOCK).test(game, subject)
-                        && isActivePlayer().test(game, subject)
-                        && !game.view().player(subject.id()).prey().library().isEmpty())
+                .usable((game, provider, subject) -> {
+                    if (provider == null || subject == null
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
+                            || provider.optionalBoolean(Attributes.TIBERIUS_PEEKED_UNLOCK, false)
+                            || !isNotInCancelOrPayCostWindow(game)
+                            || !subject.id().equals(provider.controllerId())
+                            || !inPhase(Phase.UNLOCK).test(game, subject)
+                            || !isActivePlayer().test(game, subject)) {
+                        return false;
+                    }
+                    PlayerView ctrl = game.view().player(subject.id());
+                    PlayerView prey = ctrl != null && !ctrl.isOusted() ? ctrl.prey() : null;
+                    return prey != null && !prey.isOusted() && !prey.library().isEmpty();
+                })
                 .evaluate((game, av) -> av.provider().ifPresent(tiberius -> {
-                    List<CardView> preyLib = game.view().player(tiberius.controllerId()).prey().library();
-                    if (!preyLib.isEmpty()) {
-                        game.view().set(Attributes.LAST_REVEALED_CARD, preyLib.getFirst().id());
+                    PlayerView ctrl = game.view().player(tiberius.controllerId());
+                    PlayerView prey = ctrl != null && !ctrl.isOusted() ? ctrl.prey() : null;
+                    if (prey != null && !prey.isOusted() && !prey.library().isEmpty()) {
+                        UUID topId = prey.library().getFirst().id();
+                        tiberius.set(Attributes.TIBERIUS_PEEKED_UNLOCK, true);
+                        tiberius.set(Attributes.TIBERIUS_PEEKED_CARD, topId);
+                        tiberius.set(Attributes.PRIVATE_PEEK_VIEWER, ctrl.id());
+                        game.view().set(Attributes.LAST_REVEALED_CARD, topId);
                     }
                 }));
     }
 
-/**
+    private static List<UUID> findTitusStealableEquipment(Game game, View titus) {
+        PlayerView ctrl = game.view().player(titus.controllerId());
+        if (ctrl == null || ctrl.isOusted()) {
+            return List.of();
+        }
+        PlayerView pred = ctrl.predator();
+        PlayerView prey = ctrl.prey();
+        UUID predId = pred != null && !pred.isOusted() ? pred.id() : null;
+        UUID preyId = prey != null && !prey.isOusted() ? prey.id() : null;
+        return game.views()
+                .filter(v -> v.isInPlay() && !v.isAnyContested())
+                .filter(v -> v.optionalCard()
+                        .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                        .orElse(false))
+                .filter(v -> v.attachedTo()
+                        .filter(host -> host.isInPlay() && isMinion().test(game, host))
+                        .map(host -> {
+                            UUID hostCtrl = host.optionalId(Attributes.CONTROLLER).orElse(null);
+                            return hostCtrl != null && (hostCtrl.equals(predId) || hostCtrl.equals(preyId));
+                        })
+                        .orElse(false))
+                .map(View::id)
+                .toList();
+    }
+
+    /**
+     * Builds the directed equipment-steal action of {@code Titus Camille} ({@code 201374}): steal
+     * equipment from a minion controlled by controller's predator or prey as a Ⓓ action.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder titusStealEquipmentAction() {
+        String actionId = "201374:steal_equipment";
+        return GameActionDefinitionBuilder.create(actionId)
+                .name("Titus Camille: Steal Equipment from Predator or Prey Minion (D)")
+                .action(ActionDefinition.builder(actionId)
+                        .directed(true)
+                        .resolveAction((game, action) -> {
+                            View titus = action.actingMinion();
+                            action.targetCard()
+                                    .filter(eq -> eq.isInPlay() && !eq.isAnyContested())
+                                    .filter(eq -> findTitusStealableEquipment(game, titus).contains(eq.id()))
+                                    .ifPresent(eq -> {
+                                        eq.attachedTo().ifPresent(oldHost -> oldHost.detachView(eq));
+                                        eq.set(Attributes.CONTROLLER, titus.controllerId());
+                                        titus.attachView(eq);
+                                        game.reconcile();
+                                    });
+                        }))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose an equipment on a predator or prey minion to steal")
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.IN_PLAY)
+                        .candidates(av -> av.subject()
+                                .map(t -> findTitusStealableEquipment(av.game(), t))
+                                .orElse(List.of()))
+                        .build())
+                .assignable(isVampire())
+                .usable(allOf(
+                        inPhase(Phase.MINION),
+                        isActivePlayer(),
+                        inWindow(GameWindow.MINION_PHASE_ACTION),
+                        isReadyAndUnlocked(),
+                        (game, actor) -> actor != null
+                                && !actor.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, actor)
+                                && game.view().currentGameAction().isEmpty()
+                                && !findTitusStealableEquipment(game, actor).isEmpty()));
+    }
+
+    /**
      * Builds the Bishop-granting action of {@code Tobias Smith} ({@code 201375}): give another
      * non-titled Sabbat vampire you control with capacity 6 or more the title of Bishop.
      *
@@ -1759,13 +2438,17 @@ private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
                 .name("Tobias Smith: Give Another Non-Titled Sabbat Vampire (Cap >= 6) Title of Bishop")
                 .action(ActionDefinition.builder(actionId)
                         .directed(false)
-                        .resolveAction((game, action) -> action.targetMinion()
-                                .filter(View::isInPlay)
-                                .ifPresent(target -> {
-                                    target.set(Attributes.TITLE, Title.BISHOP);
-                                    game.checkTitleContest(target);
-                                })))
+                        .resolveAction((game, action) -> {
+                            View tobias = action.actingMinion();
+                            action.targetMinion()
+                                    .filter(t -> findBishopCandidates(game, tobias).contains(t.id()))
+                                    .ifPresent(target -> {
+                                        target.set(Attributes.TITLE, Title.BISHOP);
+                                        game.checkTitleContest(target);
+                                    });
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose another non-titled Sabbat vampire you control with capacity 6 or more")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.subject().map(tobias -> findBishopCandidates(av.game(), tobias))
@@ -1776,63 +2459,217 @@ private static TriggerDefinitionBuilder theoBellForbidBloodHuntTrigger() {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, actor) -> actor != null && !findBishopCandidates(game, actor).isEmpty()));
+                        (game, actor) -> actor != null
+                                && !actor.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, actor)
+                                && !findBishopCandidates(game, actor).isEmpty()));
     }
 
-/**
+    /**
+     * Builds the bleed-boost ability of {@code Toby} ({@code 201376}): during a bleed action before
+     * Action Resolution ({@code [ANK 20231124]}), burn 1 blood (usable locked or in torpor per
+     * {@code [ANK 20220705] [LSJ 20100705]}) to give an acting anarch {@code +1} bleed.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder tobyAnarchBleedBoost() {
+        return GameActionDefinitionBuilder.create("201376:anarch_bleed_boost")
+                .name("Toby: Burn 1 Blood to Give Acting Anarch +1 Bleed")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null || subject == null
+                            || !subject.id().equals(provider.controllerId())
+                            || !provider.isInPlay()
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
+                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
+                            || !isNotInCancelOrPayCostWindow(game)) {
+                        return false;
+                    }
+                    Region reg = provider.optionalEnum(Attributes.REGION, Region.class, null);
+                    if (reg != Region.READY && reg != Region.TORPOR) {
+                        return false;
+                    }
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (!isPreResolutionBleedAction(game, action)) {
+                        return false;
+                    }
+                    View actor = action.actingMinion();
+                    return actor != null && hasSect(Sect.ANARCH).test(game, actor);
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(toby -> {
+                    ActionView action = game.view().mandatoryCurrentAction();
+                    if (toby.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                        StandardGameActions.payBlood(toby, 1);
+                        action.set(Attributes.BLEED_AMOUNT,
+                                action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
+                    }
+                }));
+    }
+
+    /**
      * Cost modifier for {@code Tom} ({@code 201378}): cards that require Sanguinus ({@code [san]})
      * cost Tom 1 additional blood.
      *
      * @return configured {@link CostModifier}
      */
     private static CostModifier tomSanguinusSurcharge() {
-        return ctx -> {
-            if (ctx == null || ctx.card() == null || ctx.payingMinion() == null
-                    || ctx.payingMinion().isContested()
-                    || !"201378".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
-                return CostModifier.CostDelta.ZERO;
+        return new CostModifier() {
+            @Override
+            public CostDelta delta(CostContext ctx) {
+                return CostDelta.ZERO;
             }
-            String san = ctx.card().get(Disciplines.SANGUINUS);
-            return (san != null && !san.isBlank())
-                    ? CostModifier.CostDelta.blood(1)
-                    : CostModifier.CostDelta.ZERO;
+
+            @Override
+            public CostDelta delta(View source, CostContext ctx) {
+                if (source == null || ctx == null || ctx.card() == null || ctx.payingMinion() == null
+                        || !source.id().equals(ctx.payingMinion().id())
+                        || source.isAnyContested()
+                        || CombatModifier.isPermanentSuppressed(ctx.game(), source)) {
+                    return CostDelta.ZERO;
+                }
+                String san = ctx.card().get(Disciplines.SANGUINUS);
+                return (san != null && !san.isBlank())
+                        ? CostDelta.blood(1)
+                        : CostDelta.ZERO;
+            }
         };
     }
 
-private static TriggerDefinitionBuilder toriLongwoodActedTrigger() {
+    private static List<UUID> findPreyHandEquipment(Game game, View topaz) {
+        PlayerView ctrl = game.view().player(topaz.controllerId());
+        PlayerView prey = ctrl != null && !ctrl.isOusted() ? ctrl.prey() : null;
+        if (prey == null || prey.isOusted()) {
+            return List.of();
+        }
+        return prey.hand().stream()
+                .filter(c -> c.optionalCard()
+                        .map(card -> "Equipment".equalsIgnoreCase(card.get(Card.TYPE)))
+                        .orElse(false))
+                .map(CardView::id)
+                .toList();
+    }
+
+    /**
+     * Builds the equip-replacement ability of {@code Topaz} ({@code 201382}): after successfully
+     * equipping from controller's hand (including non-normal equips such as Concealed Weapon per
+     * {@code [PIB 20150105-2]}), look at prey's hand and optionally take an equipment from it
+     * instead without paying its costs or requirements ({@code [LSJ 20080702-4]}), discarding the
+     * original equipment card.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder topazPreyEquipSwap() {
+        return GameActionDefinitionBuilder.create("201382:prey_equip_swap")
+                .name("Topaz: Look at Prey's Hand and Optionally Swap Equipment")
+                .use()
+                .allowOutOfTurn()
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose an equipment card from your prey's hand to take instead (optional)")
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.HAND)
+                        .selections(0, 1)
+                        .candidates(av -> av.provider()
+                                .map(t -> findPreyHandEquipment(av.game(), t))
+                                .orElse(List.of()))
+                        .build())
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null || subject == null
+                            || !subject.id().equals(provider.controllerId())
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
+                            || !isNotInCancelOrPayCostWindow(game)) {
+                        return false;
+                    }
+                    UUID origId = provider.optionalId(Attributes.TOPAZ_EQUIP_ORIGINAL_CARD).orElse(null);
+                    if (origId == null || !game.hasView(origId)) {
+                        return false;
+                    }
+                    View orig = game.getView(origId);
+                    if (!orig.isInPlay() || !Optional.of(provider.id()).equals(orig.attachedToId())) {
+                        return false;
+                    }
+                    PlayerView ctrl = game.view().player(subject.id());
+                    PlayerView prey = ctrl != null && !ctrl.isOusted() ? ctrl.prey() : null;
+                    return prey != null && !prey.isOusted();
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(topaz -> {
+                    UUID origId = topaz.optionalId(Attributes.TOPAZ_EQUIP_ORIGINAL_CARD).orElse(null);
+                    topaz.set(Attributes.TOPAZ_EQUIP_ORIGINAL_CARD, (String) null);
+                    PlayerView ctrl = game.view().player(topaz.controllerId());
+                    PlayerView prey = ctrl != null && !ctrl.isOusted() ? ctrl.prey() : null;
+                    if (prey == null || prey.isOusted()) {
+                        return;
+                    }
+                    String peekCsv = prey.hand().stream()
+                            .map(c -> c.id().toString())
+                            .collect(Collectors.joining(","));
+                    topaz.set(Attributes.TOPAZ_PEEKED_HAND, peekCsv);
+                    topaz.set(Attributes.PRIVATE_PEEK_VIEWER, ctrl.id());
+                    topaz.set(Attributes.PRIVATE_PEEK_HAND_TARGET, prey.id());
+
+                    UUID chosenId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
+                    if (chosenId != null && game.hasView(chosenId) && origId != null && game.hasView(origId)) {
+                        View chosen = game.getView(chosenId);
+                        View orig = game.getView(origId);
+                        boolean isPreyHandEquipment = chosen.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                && prey.id().equals(chosen.ownerId())
+                                && chosen.optionalCard()
+                                        .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                                        .orElse(false);
+                        if (isPreyHandEquipment && orig.isInPlay()
+                                && Optional.of(topaz.id()).equals(orig.attachedToId())) {
+                            topaz.detachView(orig);
+                            orig.moveTo(Region.ASH_HEAP);
+                            chosen.set("topazSwappedIn", true);
+                            chosen.moveTo(Region.IN_PLAY);
+                            chosen.set("topazSwappedIn", (String) null);
+                            chosen.set(Attributes.CONTROLLER, ctrl.id());
+                            topaz.attachView(chosen);
+                            ctrl.reconcile();
+                            prey.reconcile();
+                            game.reconcile();
+                            GameEventHandler.enqueueDrawToHandSize(game, prey.id());
+                        }
+                    }
+                }));
+    }
+
+    private static TriggerDefinitionBuilder toriLongwoodActedTrigger() {
         return TriggerDefinitionBuilder.create("201383:record_acted")
                 .name("Tori Longwood: Record Action Performed This Turn")
                 .onActionDeclared()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> v.isInPlay() && !v.isAnyContested())
                         .ifPresent(tori -> tori.set(TORI_ACTED_THIS_TURN, true)));
     }
 
-private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
+    private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
         return TriggerDefinitionBuilder.create("201383:post_minion_lock")
                 .name("Tori Longwood: Lock After Minion Phase If Did Not Act")
-                .onStateCheck()
+                .onPhaseEnd(Phase.MINION)
+                .subjectScope(TriggerSubjectScope.CONTROLLER)
+                .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested())
+                        .filter(v -> v.isInPlay()
+                                && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(tori -> {
-                            Phase curPhase = game.view().phase();
-                            if (curPhase != Phase.INFLUENCE && curPhase != Phase.DISCARD) {
-                                return;
-                            }
                             UUID activeId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
                             if (activeId == null
                                     || !activeId.equals(tori.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    || tori.optionalBoolean(TORI_ACTED_THIS_TURN, false)
-                                    || tori.optionalBoolean(TORI_POST_MINION_CHECKED, false)) {
+                                    || tori.optionalBoolean(TORI_ACTED_THIS_TURN, false)) {
                                 return;
                             }
                             tori.set(Attributes.LOCKED, true);
-                            tori.set(TORI_POST_MINION_CHECKED, true);
                         }));
     }
 
-/**
+    /**
      * Builds the Edge-burning unlock ability of {@code Torvus Bloodbeard} ({@code 201384}): during
      * any Methuselah's minion phase, burn The Edge to unlock Torvus.
      *
@@ -1846,7 +2683,8 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 .assignable(isPlayer())
                 .usable((game, provider, subject) -> provider != null
                         && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
                         && provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && subject.id().equals(provider.controllerId())
@@ -1854,15 +2692,237 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                         && game.view().phase() == Phase.MINION)
                 .evaluate((game, av) -> av.provider().ifPresent(torvus -> {
                     if (torvus.controllerId().equals(game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null))) {
-                        game.view().set(Attributes.EDGE_HOLDER, (UUID) null);
+                        game.view().clearEdge();
                         torvus.set(Attributes.LOCKED, false);
                     }
                 }));
     }
 
-/**
+    private static List<UUID> findAttachedConvictions(View imbued) {
+        return imbued.attachedViews().stream()
+                .filter(v -> v.isInPlay()
+                        && v.optionalCard()
+                                .map(c -> "Conviction".equalsIgnoreCase(c.get(Card.TYPE)))
+                                .orElse(false))
+                .map(View::id)
+                .toList();
+    }
+
+    private static List<UUID> findControlledUncontrolledImbued(Game game, UUID ctrlId) {
+        PlayerView ctrl = game.view().player(ctrlId);
+        if (ctrl == null) {
+            return List.of();
+        }
+        return ctrl.uncontrolled().stream()
+                .filter(c -> c.optionalCard().map(Card::isImbued).orElse(false))
+                .map(View::id)
+                .toList();
+    }
+
+    /**
+     * Builds the conviction-powered blood-transfer action of {@code Travis "Traveler72" Miller}
+     * ({@code 201386}): {@code +1} stealth action costing 1 announced conviction
+     * ({@code [RTR 20111202]}) to move 2 blood from the blood bank to an uncontrolled imbued you
+     * control.
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder travisTransferBloodToImbued() {
+        String actionId = "201386:transfer_blood_uncontrolled_imbued";
+        return GameActionDefinitionBuilder.create(actionId)
+                .name("Travis: Burn 1 Conviction to Move 2 Blood to Uncontrolled Imbued (+1 Stealth)")
+                .action(ActionDefinition.builder(actionId)
+                        .directed(false)
+                        .baseStealth(1)
+                        .resolveAction((game, action) -> {
+                            View travis = action.actingMinion();
+                            View conv = action.optionalId(Attributes.TARGET_CARD)
+                                    .filter(game::hasView)
+                                    .map(game::getView)
+                                    .filter(c -> c.isInPlay()
+                                            && Optional.of(travis.id()).equals(c.attachedToId()))
+                                    .orElse(null);
+                            View target = action.optionalId(Attributes.TARGET_MINION)
+                                    .filter(game::hasView)
+                                    .map(game::getView)
+                                    .filter(u -> u.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                            && travis.controllerId().equals(u.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && u.optionalCard().map(Card::isImbued).orElse(false))
+                                    .orElse(null);
+                            if (conv == null || target == null) {
+                                return;
+                            }
+                            travis.detachView(conv);
+                            conv.burn(Region.ASH_HEAP);
+                            target.set(Attributes.BLOOD, target.optionalInteger(Attributes.BLOOD, 0) + 2);
+                            game.reconcile();
+                        }))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a conviction on Travis to burn as the cost of this action")
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.IN_PLAY)
+                        .candidates(av -> av.subject()
+                                .map(CryptCardsT::findAttachedConvictions)
+                                .orElse(List.of()))
+                        .build())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose an imbued in your uncontrolled region to receive 2 blood")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.UNCONTROLLED)
+                        .candidates(av -> av.subject()
+                                .map(t -> findControlledUncontrolledImbued(av.game(), t.controllerId()))
+                                .orElse(List.of()))
+                        .build())
+                .assignable(isImbued())
+                .usable(allOf(
+                        inPhase(Phase.MINION),
+                        isActivePlayer(),
+                        inWindow(GameWindow.MINION_PHASE_ACTION),
+                        isReadyAndUnlocked(),
+                        (game, actor) -> actor != null
+                                && !actor.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, actor)
+                                && game.view().currentGameAction().isEmpty()
+                                && !findAttachedConvictions(actor).isEmpty()
+                                && !findControlledUncontrolledImbued(game, actor.controllerId()).isEmpty()));
+    }
+
+    /**
+     * Builds the master-play trigger of {@code Troglodytia} ({@code 201387}): arms optional hand
+     * peek on the Methuselah who played a master card (after immediate replacement draw, or without
+     * replacement if delayed per {@code [ANK 20180512]}).
+     *
+     * @return configured {@link TriggerDefinitionBuilder}
+     */
+    private static TriggerDefinitionBuilder troglodytiaMasterPlayedTrigger() {
+        return TriggerDefinitionBuilder.create("201387:master_played_arm")
+                .name("Troglodytia: Arm Hand Peek After Master Card Played")
+                .onCardPlayed()
+                .subjectScope(TriggerSubjectScope.SELF)
+                .matchSubject(false)
+                .effect((game, trigger, context) -> trigger.source(game)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v))
+                        .ifPresent(trog -> {
+                            if (context.gameActionType().orElse(null) != GameActionType.MASTER) {
+                                return;
+                            }
+                            context.actingPlayerId().ifPresent(pid ->
+                                    trog.set(Attributes.TROGLODYTIA_MASTER_PEEK_TARGET, pid));
+                        }));
+    }
+
+    /**
+     * Builds the optional hand-peek ability of {@code Troglodytia} ({@code 201387}).
+     *
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    private static GameActionDefinitionBuilder troglodytiaPeekHand() {
+        return GameActionDefinitionBuilder.create("201387:peek_master_hand")
+                .name("Troglodytia: Look at Master Player's Hand")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, provider, subject) -> {
+                    if (provider == null || subject == null
+                            || !subject.id().equals(provider.controllerId())
+                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
+                            || !isNotInCancelOrPayCostWindow(game)) {
+                        return false;
+                    }
+                    UUID targetId = provider.optionalId(Attributes.TROGLODYTIA_MASTER_PEEK_TARGET).orElse(null);
+                    if (targetId == null) {
+                        return false;
+                    }
+                    PlayerView target = game.view().player(targetId);
+                    return target != null && !target.isOusted();
+                })
+                .evaluate((game, av) -> av.provider().ifPresent(trog -> {
+                    UUID targetId = trog.optionalId(Attributes.TROGLODYTIA_MASTER_PEEK_TARGET).orElse(null);
+                    trog.set(Attributes.TROGLODYTIA_MASTER_PEEK_TARGET, (String) null);
+                    if (targetId == null) {
+                        return;
+                    }
+                    PlayerView target = game.view().player(targetId);
+                    if (target == null || target.isOusted()) {
+                        return;
+                    }
+                    String csv = target.hand().stream()
+                            .map(c -> c.id().toString())
+                            .collect(Collectors.joining(","));
+                    trog.set(Attributes.TROGLODYTIA_PEEKED_HAND, csv);
+                    trog.set(Attributes.PRIVATE_PEEK_VIEWER, trog.controllerId());
+                    trog.set(Attributes.PRIVATE_PEEK_HAND_TARGET, target.id());
+                }));
+    }
+
+    /**
+     * Builds the global Malkavian bleed stealth aura of {@code Tryphosa} ({@code 201390}): while
+     * Tryphosa is ready, any Malkavian's bleed actions get {@code +1} stealth.
+     *
+     * @return configured {@link ActionModifier}
+     */
+    private static ActionModifier tryphosaMalkavianBleedStealth() {
+        return new ActionModifier() {
+            @Override
+            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
+                if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || action == null
+                        || action.actionKind() != ActionKind.BLEED
+                        || actingMinion == null
+                        || !isVampire().test(game, actingMinion)
+                        || !hasClan("Malkavian").test(game, actingMinion)) {
+                    return 0;
+                }
+                return 1;
+            }
+        };
+    }
+
+    /**
+     * Builds the global Malkavian bleed blood-cost aura of {@code Tryphosa} ({@code 201390}): while
+     * Tryphosa is ready, any Malkavian's bleed actions cost 1 additional blood (not paid if the
+     * action does not succeed per {@code [PIB 20121031]}).
+     *
+     * @return configured {@link CostModifier}
+     */
+    private static CostModifier tryphosaMalkavianBleedBloodCost() {
+        return new CostModifier() {
+            @Override
+            public CostDelta delta(CostContext ctx) {
+                return CostDelta.ZERO;
+            }
+
+            @Override
+            public CostDelta delta(View source, CostContext ctx) {
+                if (source == null || ctx == null || ctx.game() == null
+                        || ctx.actionType() != GameActionType.ACTION
+                        || ctx.payingMinion() == null
+                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || source.isAnyContested()
+                        || CombatModifier.isPermanentSuppressed(ctx.game(), source)) {
+                    return CostDelta.ZERO;
+                }
+                boolean isActiveMalkavianBleed = ctx.game().view().currentAction()
+                        .filter(a -> a.actionKind() == ActionKind.BLEED
+                                && ctx.payingMinion().id().equals(a.actingMinionId()))
+                        .isPresent();
+                if (!isActiveMalkavianBleed
+                        || !isVampire().test(ctx.game(), ctx.payingMinion())
+                        || !hasClan("Malkavian").test(ctx.game(), ctx.payingMinion())) {
+                    return CostDelta.ZERO;
+                }
+                return CostDelta.blood(1);
+            }
+        };
+    }
+
+    /**
      * Builds the end-of-minion-phase burn trigger of {@code Tupdog} ({@code 201393}): after the
-     * end of your minion phase, burn Tupdog and move the top card of your crypt to your
+     * end of your minion phase, burn ready Tupdog and move the top card of your crypt to your
      * uncontrolled region.
      *
      * @return configured {@link TriggerDefinition}
@@ -1874,7 +2934,9 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(View::isInPlay)
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(tupdog -> {
                             UUID ctrlId = tupdog.optionalId(Attributes.CONTROLLER).orElse(null);
                             UUID activeId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
@@ -1893,7 +2955,7 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 .build();
     }
 
-/**
+    /**
      * Builds the enter-combat directed action of {@code Tupdog} ({@code 201393}): enter combat
      * with any ready minion as a directed action.
      *
@@ -1908,6 +2970,7 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                         .directed(true)
                         .resolveAction(StandardGameActions::resolveEnterCombatAction))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose an opposing ready minion to enter combat with")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.subject().map(td -> findOtherReadyMinions(av.game(), td))
@@ -1918,10 +2981,13 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, actor) -> actor != null && !findOtherReadyMinions(game, actor).isEmpty()));
+                        (game, actor) -> actor != null
+                                && !actor.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, actor)
+                                && !findOtherReadyMinions(game, actor).isEmpty()));
     }
 
-/**
+    /**
      * Builds the action-declaration stealth ability of {@code Tusk, The Talebearer (ADV)}
      * ({@code 201396}): during the declaration of Tusk's action, burn the top card of controller's
      * library; if it requires Obfuscate ({@code obf}), Tusk gets +1 stealth for the current action;
@@ -1938,6 +3004,9 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 .usable(allOf(
                         isReady(),
                         (game, subject) -> subject != null
+                                && !subject.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, subject)
+                                && isNotInCancelOrPayCostWindow(game)
                                 && game.view().currentAction()
                                         .filter(a -> subject.id().equals(a.actingMinionId()))
                                         .filter(a -> a.state() == ActionState.DECLARED
@@ -1968,7 +3037,7 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 }));
     }
 
-/**
+    /**
      * Builds the library-peek ability of {@code Tusk, The Talebearer} ({@code 201395}): while Tusk
      * is ready, look at the top card of controller's library.
      *
@@ -1981,7 +3050,8 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 .assignable(isPlayer())
                 .usable((game, provider, subject) -> provider != null
                         && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
                         && subject != null
                         && subject.id().equals(provider.controllerId())
                         && !game.view().player(subject.id()).library().isEmpty())
@@ -1993,9 +3063,10 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 }));
     }
 
-/**
+    /**
      * Builds the once-per-turn bleed boost of {@code Tyler} ({@code 201397}): burn 1 blood for
-     * {@code +1} bleed (shares once-per-turn limit with {@link #tylerBurnBloodForVote()}).
+     * {@code +1} bleed during a bleed action before Action Resolution ({@code [ANK 20231124]})
+     * (shares once-per-turn limit with {@link #tylerBurnBloodForVote()}).
      *
      * @return configured {@link GameActionDefinitionBuilder}
      */
@@ -2007,31 +3078,31 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 .usable((game, provider, subject) -> {
                     if (provider == null
                             || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
                             || provider.optionalInteger(Attributes.BLOOD, 0) < 1
                             || provider.isUsedThisTurn(TYLER_ONCE_PER_TURN)
                             || subject == null
-                            || !subject.id().equals(provider.controllerId())) {
+                            || !subject.id().equals(provider.controllerId())
+                            || !isNotInCancelOrPayCostWindow(game)) {
                         return false;
                     }
                     ActionView action = game.view().currentAction().orElse(null);
                     return action != null
-                            && action.actionKind() == ActionKind.BLEED
                             && provider.id().equals(action.actingMinionId())
-                            && action.state() != ActionState.RESOLVING
-                            && action.state() != ActionState.RESOLVED;
+                            && isPreResolutionBleedAction(game, action);
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(tyler -> {
-    ActionView action = game.view().mandatoryCurrentAction();
-                            if (tyler.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                                StandardGameActions.payBlood(tyler, 1);
-                                tyler.markUsedThisTurn(TYLER_ONCE_PER_TURN);
-                                action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
-                            }
-                        }));
+                    ActionView action = game.view().mandatoryCurrentAction();
+                    if (tyler.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                        StandardGameActions.payBlood(tyler, 1);
+                        tyler.markUsedThisTurn(TYLER_ONCE_PER_TURN);
+                        action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
+                    }
+                }));
     }
 
-/**
+    /**
      * Builds the once-per-turn vote boost of {@code Tyler} ({@code 201397}): burn 1 blood for
      * {@code +1} vote during the polling step of a referendum (shares once-per-turn limit with
      * {@link #tylerBurnBloodForBleed()}).
@@ -2047,7 +3118,8 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                 .usable((game, provider, subject) -> {
                     if (provider == null
                             || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
                             || provider.optionalInteger(Attributes.BLOOD, 0) < 1
                             || provider.isUsedThisTurn(TYLER_ONCE_PER_TURN)
                             || subject == null
@@ -2060,21 +3132,23 @@ private static TriggerDefinitionBuilder toriLongwoodPostMinionLockTrigger() {
                             && !ref.optionalBoolean(Attributes.AUTO_PASSED, false);
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(tyler -> {
-    ReferendumView ref = game.view().mandatoryCurrentReferendum();
-                            if (tyler.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                                StandardGameActions.payBlood(tyler, 1);
-                                tyler.markUsedThisTurn(TYLER_ONCE_PER_TURN);
-                                ref.addMinionBonusVotes(tyler.id(), 1);
-                            }
-                        }));
+                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
+                    if (tyler.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                        StandardGameActions.payBlood(tyler, 1);
+                        tyler.markUsedThisTurn(TYLER_ONCE_PER_TURN);
+                        ref.addMinionBonusVotes(tyler.id(), 1);
+                    }
+                }));
     }
 
-private static TriggerDefinitionBuilder tylerDiablerieTrigger() {
+    private static TriggerDefinitionBuilder tylerDiablerieTrigger() {
         return TriggerDefinitionBuilder.create("201397:diablerie_unlock_and_blood")
                 .name("Tyler: Unlock and Gain 1 Blood on Diablerie")
                 .onDiablerieCompleted()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> !v.isContested())
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(tyler -> {
                             tyler.set(Attributes.LOCKED, false);
                             StandardGameActions.gainBloodCapped(tyler, 1);

@@ -279,7 +279,7 @@ class VampireWave8BTest {
         // Zack North (ADV) [MERGED]: burn 1 blood for aggravated hand strikes this round
         CombatView combat = t.startCombatAtStep(zack, defender, CombatStep.CHOOSE_STRIKES, t.alice());
         assertThat(combat.handStrikeDamageType(zack.id())).isEqualTo(DamageType.NORMAL);
-        t.playAction(t.alice(), "201499:merged_agg_hand", zack, null);
+        t.playAction(t.alice(), "201499:merged_agg_hand", t.alice(), zack);
         assertThat(zack.blood()).isEqualTo(5);
         assertThat(combat.handStrikeDamageType(zack.id())).isEqualTo(DamageType.AGGRAVATED);
     }

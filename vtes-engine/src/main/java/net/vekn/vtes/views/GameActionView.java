@@ -155,6 +155,17 @@ public class GameActionView extends View {
                         if (!player.id().equals(game().view().activePlayerId())) {
                             player.set(Attributes.OUT_OF_TURN_MASTER_USED, true);
                             set(Attributes.OUT_OF_TURN_MASTER_FLAGGED, true);
+                            // Synesios (201331): "As you play an out-of-turn master card, you may burn 1 pool..."
+                            game().views()
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> !v.isAnyContested())
+                                    .filter(v -> !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v))
+                                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> "201331".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .forEach(syn -> {
+                                        syn.set(Attributes.SYNESIOS_OOT_READY, true);
+                                        set(Attributes.SYNESIOS_OOT_ARMED, true);
+                                    });
                         }
                     }
                     if (controller() instanceof PlayerView player) {
@@ -164,8 +175,11 @@ public class GameActionView extends View {
                                 .filter(s -> !s.id().equals(card.id()))
                                 .map(View::id)
                                 .orElse(null);
+                        String usedDiscs = this.definition.requiredDisciplines().isEmpty()
+                                ? null
+                                : String.join(",", this.definition.requiredDisciplines());
                         DrawContext drawCtx = DrawContext.cardPlayReplacement(
-                                card.id(), cardDefId, playingMinionId);
+                                card.id(), cardDefId, playingMinionId, usedDiscs);
                         boolean delayed = false;
                         if (this.definition.delayedReplacementUntil() != null) {
                             player.addDelayedReplacement(this.definition.delayedReplacementUntil(), drawCtx);
@@ -176,7 +190,8 @@ public class GameActionView extends View {
                                 .map(ActionView::actingMinion)
                                 .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null)
                                         == Region.READY
-                                        && !actor.isContested()
+                                        && !actor.isAnyContested()
+                                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), actor)
                                         && "201295".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
                                         && player.id().equals(actor.controllerId()))
                                 .isPresent();
@@ -184,7 +199,8 @@ public class GameActionView extends View {
                                 && subject()
                                         .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null)
                                                 == Region.READY
-                                                && !actor.isContested()
+                                                && !actor.isAnyContested()
+                                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), actor)
                                                 && "201295".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
                                                 && player.id().equals(actor.controllerId()))
                                         .isPresent();
@@ -195,9 +211,11 @@ public class GameActionView extends View {
                                         && game().view().currentAction()
                                                 .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
                                                 .orElse(false))) {
-                            player.addDelayedActionReplacement(delayed ? null : drawCtx);
-                            set(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, true);
-                            delayed = true;
+                            if (!delayed) {
+                                player.addDelayedActionReplacement(drawCtx);
+                                set(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, true);
+                                delayed = true;
+                            }
                         }
                         boolean nedalCombatDelay = actionType() == GameActionType.COMBAT
                                 && subject()
@@ -565,6 +583,13 @@ public class GameActionView extends View {
         if (optionalBoolean(Attributes.OUT_OF_TURN_MASTER_FLAGGED, false)
                 && controller() instanceof PlayerView player) {
             player.set(Attributes.OUT_OF_TURN_MASTER_USED, (String) null);
+        }
+        if (optionalBoolean(Attributes.SYNESIOS_OOT_ARMED, false)
+                && controller() instanceof PlayerView player) {
+            game().views()
+                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> "201331".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .forEach(syn -> syn.set(Attributes.SYNESIOS_OOT_READY, (String) null));
         }
         UUID playedCardId = optionalId(Attributes.PLAYED_FROM_HAND_CARD).orElse(null);
         if (controller() instanceof PlayerView player) {

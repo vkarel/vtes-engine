@@ -960,6 +960,32 @@ public final class MasterCardsStoU {
                                         .poolCost(1)
                                         .gameAction(GameActionDefinitionBuilder.create()
                                                         .master()
+                                                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                                                        .description("Choose a Sabbat vampire with capacity below 4 to burn")
+                                                                        .entityTypes(EntityType.MINION)
+                                                                        .regions(Region.READY, Region.TORPOR)
+                                                                        .candidates(av -> av.game().views()
+                                                                                        .filter(v -> v.isInPlay()
+                                                                                                        && !v.isAnyContested()
+                                                                                                        && isVampire().test(av.game(), v)
+                                                                                                        && hasSect(Sect.SABBAT).test(av.game(), v)
+                                                                                                        && v.integerValue(Attributes.CAPACITY, 0).value() < 4
+                                                                                                        && !("201385".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                                                                                                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(av.game(), v)))
+                                                                                        .map(View::id)
+                                                                                        .toList())
+                                                                        .build())
+                                                        .evaluate((game, actionView) -> actionView.optionalId(Attributes.TARGET_MINION)
+                                                                        .filter(game::hasView)
+                                                                        .map(game::getView)
+                                                                        .filter(v -> v.isInPlay()
+                                                                                        && !v.isAnyContested()
+                                                                                        && isVampire().test(game, v)
+                                                                                        && hasSect(Sect.SABBAT).test(game, v)
+                                                                                        && v.integerValue(Attributes.CAPACITY, 0).value() < 4
+                                                                                        && !("201385".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                                                                                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)))
+                                                                        .ifPresent(v -> v.burn(Region.ASH_HEAP)))
                                                         .usable(allOf(
                                                                 canPayPool(1),
                                                                 controlsMinionMatching(
@@ -967,7 +993,14 @@ public final class MasterCardsStoU {
                                                                                                         isReady(),
                                                                                                         isVampire(),
                                                                                                         hasSect(Sect.SABBAT),
-                                                                                                        hasMinCapacity(5)))))));
+                                                                                                        hasMinCapacity(5))),
+                                                                (game, subject) -> game.views().anyMatch(v -> v.isInPlay()
+                                                                                && !v.isAnyContested()
+                                                                                && isVampire().test(game, v)
+                                                                                && hasSect(Sect.SABBAT).test(game, v)
+                                                                                && v.integerValue(Attributes.CAPACITY, 0).value() < 4
+                                                                                && !("201385".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                                                                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)))))));
 
         add(cards, CardBuilder.create("102005")
                                         .name("Traditionalist")

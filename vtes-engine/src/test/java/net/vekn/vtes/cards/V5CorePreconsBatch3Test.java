@@ -254,6 +254,8 @@ class V5CorePreconsBatch3Test {
                     .gameId(t.game().id()).playerId(imp).build());
             t.game().handleAllEvents();
         }
+        assertThat(sybren.optionalBoolean(Attributes.SYBREN_UNLOCK_READY, false)).isTrue();
+        chooseAction(t, t.aliceExt(), t.alice(), "201570:unlock", t.alice().id(), sybren.id());
         assertThat(sybren.optionalBoolean(Attributes.LOCKED, true)).isFalse();
     }
 

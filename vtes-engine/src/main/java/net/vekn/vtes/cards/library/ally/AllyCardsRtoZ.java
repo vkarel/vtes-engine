@@ -424,6 +424,7 @@ public final class AllyCardsRtoZ {
         add(cards, CardBuilder.create("101737")
                                         .name("Shadow Court Satyr")
                                         .type("Ally")
+                                        .subtype("Changeling")
                                         .life(3)
                                         .strength(1)
                                         .bleed(1)

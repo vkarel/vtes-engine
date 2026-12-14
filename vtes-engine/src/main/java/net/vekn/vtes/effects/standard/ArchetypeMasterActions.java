@@ -876,10 +876,11 @@ public final class ArchetypeMasterActions {
         }
         if (outcome == ReferendumOutcome.PASSED) {
             referendum.callingMinion()
-                    .filter(caller -> !caller.isContested())
+                    .filter(caller -> !caller.isAnyContested())
+                    .filter(caller -> !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, caller))
                     .filter(caller -> "201570".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
                     .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                    .ifPresent(caller -> caller.set(Attributes.LOCKED, false));
+                    .ifPresent(caller -> caller.set(Attributes.SYBREN_UNLOCK_READY, true));
             referendum.callingMinion()
                     .filter(caller -> !caller.isContested())
                     .filter(caller -> "201698".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))

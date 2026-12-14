@@ -129,6 +129,16 @@ public interface ReferendumDefinition {
     }
 
     /**
+     * Executes any referendum-specific effect when the referendum resolves as
+     * {@link net.vekn.vtes.enums.ReferendumOutcome#CANCELLED} (e.g., {@code Theo Bell (ADV)}).
+     *
+     * @param game       the current game instance
+     * @param referendum the cancelled referendum view
+     */
+    default void resolveCancelled(Game game, ReferendumView referendum) {
+    }
+
+    /**
      * Creates a new empty {@link Builder} for constructing a {@link ReferendumDefinition}.
      *
      * @return a new builder
@@ -158,6 +168,7 @@ public interface ReferendumDefinition {
         private BiConsumer<Game, ReferendumView> startHandler;
         private BiConsumer<Game, ReferendumView> passedResolver;
         private BiConsumer<Game, ReferendumView> failedResolver;
+        private BiConsumer<Game, ReferendumView> cancelledResolver;
         private String bonusVoteClan;
 
         private Builder() {
@@ -347,6 +358,18 @@ public interface ReferendumDefinition {
         }
 
         /**
+         * Configures the callback executed when the referendum is cancelled before resolution.
+         *
+         * @param resolver the cancellation consumer, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code resolver} is null
+         */
+        public Builder resolveCancelled(BiConsumer<Game, ReferendumView> resolver) {
+            this.cancelledResolver = Objects.requireNonNull(resolver, "Cancelled resolver is null");
+            return this;
+        }
+
+        /**
          * Returns {@code true} if this builder configures at least one passed or failed outcome
          * resolver rather than being a bare political stub.
          *
@@ -374,6 +397,7 @@ public interface ReferendumDefinition {
             final BiConsumer<Game, ReferendumView> onStart = this.startHandler;
             final BiConsumer<Game, ReferendumView> passed = this.passedResolver;
             final BiConsumer<Game, ReferendumView> failed = this.failedResolver;
+            final BiConsumer<Game, ReferendumView> cancelled = this.cancelledResolver;
             final String voteClan = this.bonusVoteClan;
 
             return new ReferendumDefinition() {
@@ -425,6 +449,13 @@ public interface ReferendumDefinition {
                 public void resolveFailed(Game game, ReferendumView referendum) {
                     if (failed != null) {
                         failed.accept(game, referendum);
+                    }
+                }
+
+                @Override
+                public void resolveCancelled(Game game, ReferendumView referendum) {
+                    if (cancelled != null) {
+                        cancelled.accept(game, referendum);
                     }
                 }
             };

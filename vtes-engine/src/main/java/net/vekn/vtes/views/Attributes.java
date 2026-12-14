@@ -1217,4 +1217,78 @@ public interface Attributes {
     String REGINA_PAY_COST_ID = "reginaPayCostId";
     /** Post-hunt boolean flag on {@code Rabbat, The Sewer Goddess} ({@code 201147}) allowing 1 hunt blood transfer to pool. */
     String RABBAT_HUNT_POOL_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("rabbatHuntPoolReady");
+    /** Final {@link net.vekn.vtes.enums.CombatRange} of the previous round stored on {@code CombatView} (e.g., {@code Seren Sukardi} {@code 201265}). */
+    String PREV_ROUND_RANGE = "prevRoundRange";
+    /** Action-scoped boolean flag marking {@code Spleen, Georgio Gutterpunk} ({@code 201311}) pre-block-resolution blood burn has already fired. */
+    String SPLEEN_PRE_BLOCK_BURNED = "spleenPreBlockBurned";
+    /** Action-scoped boolean flag marking that the acting minion equipped an electronic equipment card from controller's hand during this action ({@code Synner-G} {@code 201332}). */
+    String SYNNER_G_ELECTRONIC_EQUIP_FROM_HAND = "synnerGElectronicEquipFromHand";
+    /** Transient action UUID placed on an electronic equipment card when it leaves {@code HAND}/{@code AS_IS_PLAYED} for {@code IN_PLAY} so {@code attachView} can attribute it to the active action. */
+    String EQUIPPED_FROM_HAND_ACTION_ID = "equippedFromHandActionId";
+    /** Action-scoped boolean flag marking {@code Schuyler} ({@code 201252}) prey ash-heap-to-library return has been used for this block. */
+    String SCHUYLER_PREY_RETURN_USED = "schuylerPreyReturnUsed";
+    /** Turn-scoped boolean flag on {@code Sybren van Oosten} ({@code 201570}) armed when his referendum passes so controller may optionally unlock him. */
+    String SYBREN_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("sybrenUnlockReady");
+    /** Private card-ID / name reveal recorded on {@code Slag} ({@code 201298}) for controller without leaking to public action log. */
+    String SLAG_PEEKED_CARD = "slagPeekedCard";
+    /** Private CSV of hand card UUIDs recorded on {@code Sennadurek} ({@code 201263}) when a Methuselah loses The Edge on another player's turn. */
+    String SENNADUREK_REVEALED_HAND = "sennadurekRevealedHand";
+    /** Boolean flag on {@code Seterpenre} ({@code 201269}) armed when entering play (including contested per {@code [LSJ 20080526]}) awaiting up to 4 Discipline card placements. */
+    String SETERPENRE_ENTER_PENDING = "seterpenreEnterPending";
+    /** Persistent in-play flag on {@code Seterpenre} ({@code 201269}) recording that his enter-play ability has been armed for the current play lifetime (cleared on leaving play). */
+    String SETERPENRE_ENTER_SEEN = "seterpenreEnterSeen";
+    /** Transient boolean flag on {@code GameActionView} recording that playing an out-of-turn Master armed {@code Synesios} ({@code 201331}) so cancelling argument gathering can roll it back. */
+    String SYNESIOS_OOT_ARMED = "synesiosOotArmed";
+    /** Turn-scoped boolean flag on {@code Synesios} ({@code 201331}) armed as controller plays an out-of-turn master card. */
+    String SYNESIOS_OOT_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("synesiosOotReady");
+    /** Action-scoped boolean flag marking {@code Tears, The Dark Pierrot} ({@code 201351}) pre-combat 1-blood burn has fired. */
+    String TEARS_BLOCKED_BURNED = "tearsBlockedBurned";
+    /** Referendum-scoped boolean flag marking {@code Terrifisto} ({@code 201358}) post-tally 2-damage ability has been used. */
+    String TERRIFISTO_POST_TALLY_USED = "terrifistoPostTallyUsed";
+    /** Transient player UUID placed on an equipment card moving from {@code HAND}/{@code AS_IS_PLAYED} to {@code IN_PLAY} so {@code View.attachView} can trigger {@code Topaz} ({@code 201382}). */
+    String EQUIPPED_FROM_HAND_CONTROLLER = "equippedFromHandController";
+    /** Turn-scoped equipment card UUID on {@code Topaz} ({@code 201382}) awaiting optional prey-hand equipment swap. */
+    String TOPAZ_EQUIP_ORIGINAL_CARD = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("topazEquipOriginalCard");
+    /** Turn-scoped CSV of prey hand card UUIDs privately peeked by {@code Topaz} ({@code 201382}). */
+    String TOPAZ_PEEKED_HAND = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("topazPeekedHand");
+    /** Turn-scoped Methuselah UUID on {@code Troglodytia} ({@code 201387}) armed after any Methuselah plays a master card. */
+    String TROGLODYTIA_MASTER_PEEK_TARGET = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("troglodytiaMasterPeekTarget");
+    /** Turn-scoped CSV of hand card UUIDs privately peeked by {@code Troglodytia} ({@code 201387}). */
+    String TROGLODYTIA_PEEKED_HAND = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("troglodytiaPeekedHand");
+    /** Unlock-phase-scoped boolean flag on {@code Tiberius, The Scandalmonger} ({@code 201371}) enforcing once per unlock phase. */
+    String TIBERIUS_PEEKED_UNLOCK = MarkerLifetime.UNLOCK_PHASE_END.key("tiberiusPeekedUnlock");
+    /** Unlock-phase-scoped top prey library card UUID privately peeked by {@code Tiberius, The Scandalmonger} ({@code 201371}). */
+    String TIBERIUS_PEEKED_CARD = MarkerLifetime.UNLOCK_PHASE_END.key("tiberiusPeekedCard");
+    /** Referendum UUID stored on a Camarilla Banu Haqim marking it already used {@code Tegyrius (ADV)} ({@code 201353})'s +1 vote ability in that referendum. */
+    String TEGYRIUS_ADV_VOTE_USED_REF = "tegyriusAdvVoteUsedRef";
+    /** Action-scoped boolean flag marking {@code The unnamed} ({@code 201411}) successfully bled and controller may optionally gain 2 pool. */
+    String UNNAMED_BLEED_POOL_READY = "unnamedBleedPoolReady";
+    /** Round-scoped boolean flag on {@code CombatView} marking {@code Valerius Maior} ({@code 201421}) struck with a Blood Sorcery ({@code [tha]}) strike this round. */
+    String VALERIUS_THA_STRUCK = "valeriusThaStruck";
+    /** Round-scoped minion UUID on {@code CombatView} restricting its limited additional strike to strikes requiring Blood Sorcery ({@code [tha]}). */
+    String VALERIUS_THA_ONLY_STRIKE = "valeriusThaOnlyStrike";
+    /** Action-scoped boolean flag forbidding the acting minion from playing action modifier or combat cards requiring {@code [chi]} or {@code [obf]} ({@code Valerius Maior (ADV)} {@code 201422}, {@code [LSJ 20050607-1]}). */
+    String VALERIUS_ADV_FORBID_CHI_OBF = "valeriusAdvForbidChiObf";
+    /** Boolean flag on {@code Victor Pelletier} ({@code 201440}) armed when entering play (before contest per {@code [LSJ 20080526]}) awaiting optional title purchase. */
+    String VICTOR_PELLETIER_ENTER_PENDING = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("victorPelletierEnterPending");
+    /** Persistent in-play flag on {@code Victor Pelletier} ({@code 201440}) recording his enter-play title offer was armed for the current play lifetime (cleared on leaving play). */
+    String VICTOR_PELLETIER_ENTER_SEEN = "victorPelletierEnterSeen";
+    /** Boolean flag on a played library card marking that when it would be burned it must be moved to {@link net.vekn.vtes.enums.Region#REMOVED} instead ({@code Vestgeir} {@code 201437}). */
+    String REMOVE_FROM_GAME_WHEN_BURNED = "removeFromGameWhenBurned";
+    /** Action-scoped boolean flag marking {@code Vasiliy Vasilevich} ({@code 201429}) successfully bled controller's prey for at least 1 pool. */
+    String VASILIY_BLED_PREY = "vasiliyBledPrey";
+    /** Action-scoped boolean flag marking the acting minion equipped a vehicle from controller's hand during this action ({@code Vulture} {@code 201460}). */
+    String VULTURE_VEHICLE_EQUIP_FROM_HAND = "vultureVehicleEquipFromHand";
+    /** Transient card entity UUID on {@code GameView} recording the played {@code Golconda: Inner Peace} card awaiting cancel-prompt resolution ({@code Victor Donaldson} {@code 201438}). */
+    String PENDING_GOLCONDA_CARD_ID = "pendingGolcondaCardId";
+    /** Transient player UUID on {@code GameView} recording the Methuselah who played {@code Golconda: Inner Peace} awaiting cancel-prompt resolution ({@code Victor Donaldson} {@code 201438}). */
+    String PENDING_GOLCONDA_PLAYER = "pendingGolcondaPlayer";
+    /** Action-scoped boolean flag marking {@code Xian "DziDzat155" Quan} ({@code 201481}) successfully blocked a monster during this action. */
+    String XIAN_BLOCKED_MONSTER = "xianBlockedMonster";
+    /** Turn-scoped integer count of optional extra draws armed by {@code Yseult} ({@code 201492}) after replacing cards requiring Melpominee ({@code [mel]}). */
+    String YSEULT_EXTRA_DRAWS_PENDING = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("yseultExtraDrawsPending");
+    /** Action-scoped integer count of additional allies/retainers {@code Zhenga} ({@code 201506}) may recruit/employ from hand after her announced recruit/employ action succeeds. */
+    String ZHENGA_EXTRA_DEPLOYS = "zhengaExtraDeploys";
+    /** Action-scoped Methuselah UUID recording who {@code Zygodat} ({@code 201511}) successfully bled for pool loss so she may optionally burn 2 cards from their library. */
+    String ZYGODAT_BLED_PLAYER = "zygodatBledPlayer";
 }

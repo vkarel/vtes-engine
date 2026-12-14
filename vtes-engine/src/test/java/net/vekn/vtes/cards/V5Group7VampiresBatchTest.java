@@ -431,7 +431,8 @@ class V5Group7VampiresBatchTest {
         var provider = t.game().getView(entry.providerId());
         t.chooseAction(t.alice(), entry.definition().id(), t.alice(), provider);
 
-        assertThat(ref.availableVotesForPlayer(t.alice())).isEqualTo(1);
+        assertThat(ref.availableVotesForPlayer(t.alice())).isEqualTo(0);
+        assertThat(ref.availableVotesForMinion(tubarao)).isEqualTo(3); // Baron (2) + Tubarão bonus (1)
         assertThat(olderCrypt.optionalInteger(Attributes.INDEX, 0)).isEqualTo(2);
         assertThat(entry.definition().isUsable(t.game(), provider, t.alice())).isFalse();
     }

@@ -1369,6 +1369,16 @@ public class CombatView extends View {
     }
 
     /**
+     * Returns the final {@link CombatRange} of the previous round of this combat, or
+     * {@link Optional#empty()} during round 1.
+     *
+     * @return previous round's final combat range
+     */
+    public Optional<CombatRange> prevRoundRange() {
+        return Optional.ofNullable(optionalEnum(Attributes.PREV_ROUND_RANGE, CombatRange.class, null));
+    }
+
+    /**
      * Evaluates the effective combat strength of {@code minionId}, combining its
      * minion strength
      * (base card/entity strength plus equipment/card attribute effects) with
@@ -1444,6 +1454,8 @@ public class CombatView extends View {
         getEntity().set(Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON, null);
         getEntity().set(Attributes.ANTICIPATION_WEAPON, null);
         getEntity().set(Attributes.KISS_OF_CATHARI_STUN_TARGET, null);
+        set(Attributes.VALERIUS_THA_STRUCK, false);
+        getEntity().set(Attributes.VALERIUS_THA_ONLY_STRIKE, null);
         set(Attributes.ACTING_CANNOT_PRESS_ROUND, false);
         set(Attributes.DEFENDING_CANNOT_PRESS_ROUND, false);
         clearDeclaredStrikes();
@@ -1824,6 +1836,7 @@ public class CombatView extends View {
         }
         View minion = game().views().filter(v -> minionId.equals(v.id())).findFirst().orElse(null);
         if (minion != null && !minion.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game(), minion)
                 && minion.booleanValue(Attributes.AGGRAVATED_HAND_DAMAGE, false).value()) {
             return DamageType.AGGRAVATED;
         }
@@ -2294,6 +2307,34 @@ public class CombatView extends View {
         return isActingMinion(minionId) ? actingDeclaredStrike() : defendingDeclaredStrike();
     }
 
+    private boolean isBloodSorceryStrikeCandidate(StrikeCandidate candidate) {
+        if (candidate == null || candidate.kind() == StrikeKind.NONE) {
+            return false;
+        }
+        String thaAttr = net.vekn.vtes.cards.DisciplineHelper.toDiscipline("tha");
+        if (candidate.sourceCardId() != null && game().hasView(candidate.sourceCardId())) {
+            Card srcCard = game().getView(candidate.sourceCardId()).optionalCard().orElse(null);
+            if (srcCard != null && (srcCard.get(thaAttr) != null || srcCard.get("tha") != null)) {
+                return true;
+            }
+        }
+        String defId = candidate.strikeDefinitionId();
+        if (defId != null && !defId.isBlank()) {
+            String prefix = defId.contains(":") ? defId.substring(0, defId.indexOf(':')) : defId;
+            if (game().cards() != null) {
+                Card defCard = game().cards().byId(prefix);
+                if (defCard != null && (defCard.get(thaAttr) != null || defCard.get("tha") != null)) {
+                    return true;
+                }
+            }
+            String lower = defId.toLowerCase(Locale.ROOT);
+            if (lower.contains(":tha") || lower.contains("_tha") || lower.contains("blood_sorcery")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Evaluates all attached {@link StrikeRestrictionPredicate}s for
      * {@code strikerId} declaring
@@ -2309,6 +2350,10 @@ public class CombatView extends View {
         Objects.requireNonNull(strikerId, "strikerId is null");
         Objects.requireNonNull(candidate, "StrikeCandidate is null");
         if (strikePass() > 0 && candidate.kind() != StrikeKind.NONE) {
+            if (optionalId(Attributes.VALERIUS_THA_ONLY_STRIKE).filter(strikerId::equals).isPresent()
+                    && !isBloodSorceryStrikeCandidate(candidate)) {
+                return Optional.of("Additional strike from Valerius Maior is restricted to strikes requiring Blood Sorcery");
+            }
             String restrictedKey = isActingMinion(strikerId)
                     ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
                     : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON;
@@ -2970,6 +3015,14 @@ public class CombatView extends View {
             Optional<String> forbiddenReason = strikeRestrictionReason(minionId, candidate);
             if (forbiddenReason.isPresent()) {
                 throw context.invalidArgument(forbiddenReason.get()).build();
+            }
+            if (strikePass() == 0
+                    && ("201421".equals(strikerView.optionalString(Attributes.CARD_ID).orElse(null))
+                            || "201421".equals(strikerView.optionalString(Attributes.MERGED_CARD_ID).orElse(null)))
+                    && !strikerView.isAnyContested()
+                    && !CombatModifier.isPermanentSuppressed(game(), strikerView)
+                    && isBloodSorceryStrikeCandidate(candidate)) {
+                set(Attributes.VALERIUS_THA_STRUCK, true);
             }
             UUID oppIdForSurcharge = opposingMinionId(minionId);
             View oppViewForSurcharge = oppIdForSurcharge != null && game().hasView(oppIdForSurcharge)
@@ -4220,6 +4273,7 @@ public class CombatView extends View {
                 && isCombatantReadyAndStaying(actingMinionId())
                 && isCombatantReadyAndStaying(defendingMinionId());
         if (canContinue) {
+            set(Attributes.PREV_ROUND_RANGE, range());
             set(Attributes.COMBAT_ROUND, round() + 1);
             setRange(CombatRange.CLOSE);
             clearRoundTrackers();
@@ -4404,6 +4458,7 @@ public class CombatView extends View {
         removeEffectsByDuration(CombatEffectDuration.STRIKE);
         removeEffectsByDuration(CombatEffectDuration.ROUND);
         reconcile();
+        set(Attributes.PREV_ROUND_RANGE, range());
         set(Attributes.COMBAT_ROUND, round() + 1);
         setRange(CombatRange.CLOSE);
         clearRoundTrackers();
@@ -4591,6 +4646,14 @@ public class CombatView extends View {
     public boolean isManeuverToCloseForbidden(UUID minionId) {
         if (minionId == null) {
             return false;
+        }
+        if (game().hasView(minionId) && isCombatant(minionId)) {
+            View minion = game().getView(minionId);
+            UUID oppId = opposingMinionId(minionId);
+            View opp = oppId != null && game().hasView(oppId) ? game().getView(oppId) : null;
+            if (CombatModifier.isManeuverToCloseForbidden(game(), this, minion, opp)) {
+                return true;
+            }
         }
         return attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
@@ -4826,6 +4889,9 @@ public class CombatView extends View {
                             || minion.optionalCard()
                                     .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_PRESS_TO_CONTINUE)))
                                     .orElse(false))) {
+                return true;
+            }
+            if (CombatModifier.forbidsOpposingPressToContinue(game(), this, minion)) {
                 return true;
             }
         }

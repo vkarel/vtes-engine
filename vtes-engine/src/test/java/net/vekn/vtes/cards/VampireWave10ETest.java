@@ -325,13 +325,15 @@ class VampireWave10ETest {
         xaviar.set(Attributes.LOCKED, true);
         assertThat(isProvidedUsable(t, xaviar, "201478:post_ref_unlock", t.alice())).isFalse();
 
-        // Yazid Tamari (ADV) (201486): +1 stealth during directed actions; MERGED Anarch
+        // Yazid Tamari (ADV) (201486): +1 stealth during directed actions; MERGED Anarch (retaining base Seraph)
         ActionView yazidBleed = t.declareBleed(t.alice(), yazid);
         assertThat(yazidBleed.stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(yazid.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.SABBAT);
-        yazid.set(Attributes.MERGED, true);
+        CardView yazidBase = t.spawnVampire(t.alice(), "201485", 8);
+        net.vekn.vtes.effects.standard.StandardMinionLifecycleActions.performVampireMerge(t.game(), yazid, yazidBase);
         assertThat(yazid.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.ANARCH);
+        assertThat(yazid.booleanValue(net.vekn.vtes.cards.Card.SERAPH, false).value()).isTrue();
 
         // Zayyat, The Sandstorm (201502): +1 stealth transfer up to 3 blood to younger uncontrolled + once/turn burn 2 for +2 stealth
         int zayyatBefore = zayyat.blood();

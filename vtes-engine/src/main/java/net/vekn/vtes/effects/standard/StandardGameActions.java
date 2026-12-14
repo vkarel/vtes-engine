@@ -1754,7 +1754,9 @@ public final class StandardGameActions {
                             .trim().toUpperCase(java.util.Locale.ROOT));
                     if (side == VoteSide.AGAINST
                             && referendum.isBloodHunt()
-                            && Boolean.parseBoolean(subject.get(Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT))) {
+                            && !subject.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject)
+                            && subject.booleanValue(Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT, false).value()) {
                         throw new net.vekn.vtes.exceptions.EngineInvalidArgumentException(
                                 "Minion cannot cast votes against a blood hunt referendum", null);
                     }
@@ -1822,7 +1824,9 @@ public final class StandardGameActions {
                             () -> new EngineNoSuchElementException("No active referendum for Cast Ballot"));
                     if (side == VoteSide.AGAINST
                             && referendum.isBloodHunt()
-                            && Boolean.parseBoolean(subject.get(Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT))) {
+                            && !subject.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject)
+                            && subject.booleanValue(Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT, false).value()) {
                         throw new net.vekn.vtes.exceptions.EngineInvalidArgumentException(
                                 "Minion cannot cast ballots against a blood hunt referendum", null);
                     }
@@ -2939,7 +2943,8 @@ public final class StandardGameActions {
         }
         View actor = action.actingMinion();
         if (!actor.isInPlay()
-                || actor.isContested()
+                || actor.isAnyContested()
+                || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, actor)
                 || !"201776".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
             return;
         }
@@ -3889,7 +3894,7 @@ public final class StandardGameActions {
         View targetMinion = game.getView(targetMinionId);
         if (!isMinion().test(game, targetMinion)
                 || targetMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                || targetMinion.isContested()
+                || targetMinion.isAnyContested()
                 || Objects.equals(action.actingPlayerId(), targetMinion.optionalId(Attributes.CONTROLLER).orElse(null))) {
             context.leave();
             return;

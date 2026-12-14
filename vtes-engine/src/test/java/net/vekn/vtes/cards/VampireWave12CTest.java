@@ -2,7 +2,8 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
-import net.vekn.vtes.cards.crypt.CryptCardsS;
+import net.vekn.vtes.cards.crypt.CryptCardsSaToSe;
+import net.vekn.vtes.cards.crypt.CryptCardsShToSz;
 import net.vekn.vtes.cards.crypt.CryptCardsUtoV;
 import net.vekn.vtes.cards.crypt.CryptCardsWtoZ;
 
@@ -134,11 +135,17 @@ class VampireWave12CTest {
                 () -> CardRequirements.hasAnyClan("Ventrue", "Toreador").test(t.game(), philip))).isTrue();
 
         // Victor Gerard (201439): Anarch; plays cards requiring Camarilla, and while Baron also Prince
+        // ([LSJ 20050119]: alias applies only during normal card play, never outside card play)
         assertThat(victor.optionalEnum(Attributes.SECT, Sect.class, null)).isEqualTo(Sect.ANARCH);
-        assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), victor)).isTrue();
-        assertThat(CardRequirements.hasTitle(Title.PRINCE).test(t.game(), victor)).isFalse();
+        assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), victor)).isFalse();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), victor, "100928", GameActionType.ACTION,
+                () -> CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), victor))).isTrue();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), victor, "100928", GameActionType.ACTION,
+                () -> CardRequirements.hasTitle(Title.PRINCE).test(t.game(), victor))).isFalse();
         victor.set(Attributes.TITLE, Title.BARON);
-        assertThat(CardRequirements.hasTitle(Title.PRINCE).test(t.game(), victor)).isTrue();
+        assertThat(CardRequirements.hasTitle(Title.PRINCE).test(t.game(), victor)).isFalse();
+        assertThat(CardRequirements.evaluateWithPlayAsVampire(t.game(), victor, "100928", GameActionType.ACTION,
+                () -> CardRequirements.hasTitle(Title.PRINCE).test(t.game(), victor))).isTrue();
     }
 
     @Test
@@ -297,7 +304,7 @@ class VampireWave12CTest {
         CombatView wolfVsMinistry = t.startStandaloneCombat(wolf, bobMinistry);
         wolfVsMinistry.set(Attributes.COMBAT_STEP, CombatStep.PRESS);
         wolfVsMinistry.set(Attributes.IMPULSE_PLAYER, alice.id());
-        assertThat(wolf.card().providedGameActions(t.game())
+        assertThat(wolf.card().gameActions(t.game())
                 .filter(a -> "201473:tremere_press".equals(a.id()))
                 .findFirst().orElseThrow()
                 .isUsable(t.game(), wolf, wolf)).isFalse();
@@ -325,7 +332,7 @@ class VampireWave12CTest {
         String lifeBoonActionId = t.game().cards().byId(CARD_OOT_MASTER)
                 .gameActions(t.game()).findFirst().orElseThrow().id();
         t.playAction(alice, lifeBoonActionId, alice, lifeBoon);
-        assertThat(synesios.optionalBoolean(CryptCardsS.SYNESIOS_OOT_READY, false)).isTrue();
+        assertThat(synesios.optionalBoolean(CryptCardsShToSz.SYNESIOS_OOT_READY, false)).isTrue();
         int alicePoolBeforeSyn = alice.pool();
         t.playAction(alice, "201331:oot_bonus_master_action", alice, synesios);
         assertThat(alice.pool()).isEqualTo(alicePoolBeforeSyn - 1);
@@ -378,7 +385,7 @@ class VampireWave12CTest {
         t.playAction(alice, serActionId, saqqaf, concordance);
         t.resolveCurrentActionUnblocked();
         assertThat(alice.pool()).isEqualTo(alicePoolBeforeSaq + 1);
-        assertThat(saqqaf.optionalBoolean(CryptCardsS.SAQQAF_POOL_USED, false)).isTrue();
+        assertThat(saqqaf.optionalBoolean(CryptCardsSaToSe.SAQQAF_POOL_USED, false)).isTrue();
 
         // Sela (201259): after becoming an archbishop, each ready bishop controlled by prey burns 1 blood
         int b1Blood = bobBishop.blood();
@@ -387,7 +394,7 @@ class VampireWave12CTest {
         t.pushAndHandle(Events.checkGameState());
         assertThat(bobBishop.blood()).isEqualTo(b1Blood - 1);
         assertThat(bobBishop2.blood()).isEqualTo(b2Blood - 1);
-        assertThat(sela.optionalBoolean(CryptCardsS.SELA_ARCHBISHOP_FIRED, false)).isTrue();
+        assertThat(sela.optionalBoolean(CryptCardsSaToSe.SELA_ARCHBISHOP_FIRED, false)).isTrue();
 
         // Spleen (201311): if blocked by an older vampire, burns 1 blood before block resolution
         int spleenBlood = spleen.blood();

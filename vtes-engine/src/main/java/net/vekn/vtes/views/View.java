@@ -312,6 +312,92 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 }
             }
         }
+        // Sonja Blue (201306): when moved to ready region during controller's influence phase,
+        // controller gains 4 pool (even if immediately contested per [LSJ 20070829-2]).
+        // If Sonja leaves play (including contesting), remove her from the game.
+        if ("201306".equals(optionalString(Attributes.CARD_ID).orElse(null)) && game() != null) {
+            if (currentRegion == Region.UNCONTROLLED && region == Region.READY
+                    && game().view().phase() == net.vekn.vtes.enums.Phase.INFLUENCE) {
+                UUID ctrlId = optionalId(Attributes.CONTROLLER).orElse(null);
+                if (ctrlId != null && ctrlId.equals(game().view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null))) {
+                    PlayerView ctrl = game().view().player(ctrlId);
+                    if (ctrl != null && !ctrl.isOusted()) {
+                        ctrl.set(Attributes.POOL, ctrl.pool() + 4);
+                    }
+                }
+            }
+            if ((currentRegion == Region.READY || currentRegion == Region.TORPOR)
+                    && region != Region.READY && region != Region.TORPOR && region != Region.REMOVED) {
+                region = Region.REMOVED;
+                if (optionalBoolean(Attributes.LOCKED, false)) {
+                    set(Attributes.LOCKED, false);
+                }
+                if (optionalInteger(Attributes.BLOOD, 0) != 0) {
+                    set(Attributes.BLOOD, 0);
+                }
+                for (View stale : List.copyOf(attachedViews())) {
+                    detachView(stale);
+                    stale.burn(Region.ASH_HEAP);
+                }
+                revokeProvidedGameActions();
+            }
+        }
+        // Seterpenre (201269): arm enter-play Discipline placement (including contested per [LSJ 20080526])
+        // and reset tracking whenever Seterpenre leaves play.
+        if ("201269".equals(optionalString(Attributes.CARD_ID).orElse(null))) {
+            boolean enteringFromOutOfPlay = region == Region.READY
+                    && currentRegion != Region.READY
+                    && currentRegion != Region.TORPOR
+                    && currentRegion != Region.CONTESTED;
+            boolean leavingPlay = region != Region.READY
+                    && region != Region.TORPOR
+                    && region != Region.CONTESTED;
+            if (enteringFromOutOfPlay && !optionalBoolean(Attributes.SETERPENRE_ENTER_SEEN, false)) {
+                set(Attributes.SETERPENRE_ENTER_SEEN, true);
+                set(Attributes.SETERPENRE_ENTER_PENDING, true);
+            } else if (leavingPlay) {
+                set(Attributes.SETERPENRE_ENTER_SEEN, (String) null);
+                set(Attributes.SETERPENRE_ENTER_PENDING, (String) null);
+            }
+        }
+        // Victor Pelletier (201440): [LSJ 20080526] arm enter-play title purchase BEFORE contest
+        if ("201440".equals(optionalString(Attributes.CARD_ID).orElse(null))) {
+            boolean enteringFromOutOfPlay = (region == Region.READY || region == Region.TORPOR || region == Region.CONTESTED)
+                    && currentRegion != Region.READY
+                    && currentRegion != Region.TORPOR
+                    && currentRegion != Region.CONTESTED;
+            boolean leavingPlay = region != Region.READY
+                    && region != Region.TORPOR
+                    && region != Region.CONTESTED;
+            if (enteringFromOutOfPlay && !optionalBoolean(Attributes.VICTOR_PELLETIER_ENTER_SEEN, false)) {
+                set(Attributes.VICTOR_PELLETIER_ENTER_SEEN, true);
+                set(Attributes.VICTOR_PELLETIER_ENTER_PENDING, true);
+            } else if (leavingPlay) {
+                set(Attributes.VICTOR_PELLETIER_ENTER_SEEN, (String) null);
+                set(Attributes.VICTOR_PELLETIER_ENTER_PENDING, (String) null);
+            }
+        }
+        // Synner-G (201332), Topaz (201382), & Vulture (201460): mark equipment cards moving from
+        // HAND/AS_IS_PLAYED to IN_PLAY so attachView attributes both standard and non-normal hand equips ([PIB 20150105-2]).
+        if ((currentRegion == Region.HAND || currentRegion == Region.AS_IS_PLAYED)
+                && region == Region.IN_PLAY
+                && game() != null
+                && optionalCard()
+                        .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                        .orElse(false)) {
+            if (optionalCard().map(c -> c.isElectronic() || c.isVehicle()).orElse(false)) {
+                game().view().currentAction()
+                        .ifPresent(act -> set(Attributes.EQUIPPED_FROM_HAND_ACTION_ID, act.id()));
+            }
+            if (!optionalBoolean("topazSwappedIn", false)) {
+                UUID handCtrl = optionalId(Attributes.CONTROLLER)
+                        .or(() -> optionalId(Attributes.OWNER))
+                        .orElse(null);
+                if (handCtrl != null) {
+                    set(Attributes.EQUIPPED_FROM_HAND_CONTROLLER, handCtrl);
+                }
+            }
+        }
         // Erlik (200434): [LSJ 20080526] arm enter-play pre-contest blood distribution
         if (region == Region.READY && currentRegion != Region.READY
                 && "200434".equals(optionalString(Attributes.CARD_ID).orElse(null))
@@ -521,7 +607,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             set(Attributes.CONTESTED_TITLE, false);
         }
         moveTo(Region.CONTESTED);
-        set(Attributes.CONTESTED, true);
+        if (optionalEnum(Attributes.REGION, Region.class, null) == Region.CONTESTED) {
+            set(Attributes.CONTESTED, true);
+        }
         context.fine("Marked as contested");
         context.leave();
     }
@@ -572,6 +660,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .enter();
         if (targetRegion == null) {
             throw context.invalidArgument("Target region must not be null").build();
+        }
+        if (targetRegion == Region.ASH_HEAP && optionalBoolean(Attributes.REMOVE_FROM_GAME_WHEN_BURNED, false)) {
+            targetRegion = Region.REMOVED;
         }
         Region currentRegion = optionalEnum(Attributes.REGION, Region.class, null);
         if (currentRegion == Region.ASH_HEAP || currentRegion == Region.REMOVED || currentRegion == targetRegion) {
@@ -815,6 +906,35 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         view.set(Attributes.ATTACHED_TO, id());
         if (!attachedViews.contains(view)) {
             attachedViews.add(view);
+        }
+        if (game() != null) {
+            view.optionalId(Attributes.EQUIPPED_FROM_HAND_ACTION_ID).ifPresent(equipActionId -> {
+                view.set(Attributes.EQUIPPED_FROM_HAND_ACTION_ID, (String) null);
+                game().view().currentAction()
+                        .filter(act -> equipActionId.equals(act.id()) && id().equals(act.actingMinionId()))
+                        .ifPresent(act -> {
+                            if (view.optionalCard().map(Card::isElectronic).orElse(false)) {
+                                act.set(Attributes.SYNNER_G_ELECTRONIC_EQUIP_FROM_HAND, true);
+                            }
+                            if (view.optionalCard().map(Card::isVehicle).orElse(false)) {
+                                act.set(Attributes.VULTURE_VEHICLE_EQUIP_FROM_HAND, true);
+                            }
+                        });
+            });
+            view.optionalId(Attributes.EQUIPPED_FROM_HAND_CONTROLLER).ifPresent(equipCtrlId -> {
+                view.set(Attributes.EQUIPPED_FROM_HAND_CONTROLLER, (String) null);
+                if ("201382".equals(optionalString(Attributes.CARD_ID).orElse(null))
+                        && optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), this)
+                        && equipCtrlId.equals(controllerId())) {
+                    PlayerView ctrl = game().view().player(equipCtrlId);
+                    PlayerView prey = ctrl != null && !ctrl.isOusted() ? ctrl.prey() : null;
+                    if (prey != null && !prey.isOusted()) {
+                        set(Attributes.TOPAZ_EQUIP_ORIGINAL_CARD, view.id());
+                    }
+                }
+            });
         }
         view.gameActionAssigner().assignProvided();
         gameActionAssigner.refresh();

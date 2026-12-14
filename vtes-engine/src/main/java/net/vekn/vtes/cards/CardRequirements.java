@@ -413,37 +413,44 @@ public final class CardRequirements {
                 && "200036".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
-    private static boolean isMergedSaschaAdv(View subject) {
-        return subject != null
-                && !subject.isContested()
-                && subject.optionalBoolean(Attributes.MERGED, false)
-                && "201245".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
-    }
+    private static final ThreadLocal<UUID> BLOCK_AS_ALLY_CANDIDATE = new ThreadLocal<>();
 
-    private static boolean isMergedTegyriusAdv(View subject) {
-        return subject != null
-                && !subject.isContested()
-                && subject.optionalBoolean(Attributes.MERGED, false)
-                && "201353".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
-    }
-
-    private static boolean isMergedTariqAdv(View subject) {
-        return subject != null
-                && !subject.isContested()
-                && subject.optionalBoolean(Attributes.MERGED, false)
-                && "201345".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    /**
+     * Evaluates {@code check} while treating {@code candidateId} as an ally instead of a vampire
+     * exclusively for block-restriction eligibility ({@code Sonja Blue} {@code 201306},
+     * {@code [LSJ 20050224-1]} / {@code [LSJ 20060503]}).
+     *
+     * @param candidateId candidate blocker UUID, must not be null
+     * @param check       block-restriction predicate invocation
+     * @return result of {@code check}
+     */
+    public static boolean withBlockAsAllyCandidate(
+            UUID candidateId, java.util.function.BooleanSupplier check) {
+        Objects.requireNonNull(candidateId, "candidateId is null");
+        Objects.requireNonNull(check, "check is null");
+        UUID previous = BLOCK_AS_ALLY_CANDIDATE.get();
+        BLOCK_AS_ALLY_CANDIDATE.set(candidateId);
+        try {
+            return check.getAsBoolean();
+        } finally {
+            if (previous == null) {
+                BLOCK_AS_ALLY_CANDIDATE.remove();
+            } else {
+                BLOCK_AS_ALLY_CANDIDATE.set(previous);
+            }
+        }
     }
 
     private static boolean isTegyriusAllegianceCamarilla(View subject) {
         return subject != null
-                && !subject.isContested()
+                && !subject.isAnyContested()
                 && subject.optionalInteger(
                         net.vekn.vtes.cards.crypt.CryptCardsT.TEGYRIUS_ALLEGIANCE_COUNTERS, 0) > 0
                 && "Banu Haqim".equals(subject.value(Attributes.CLAN).value());
     }
 
     private static boolean isTheronDerangedMalkavianAnti(View subject) {
-        if (subject == null || subject.isContested()) {
+        if (subject == null || subject.isAnyContested()) {
             return false;
         }
         int counters = subject.optionalInteger(
@@ -509,6 +516,23 @@ public final class CardRequirements {
                 && subject.id().equals(activePlay.subjectId());
     }
 
+    private static boolean isWinterlichChangelingRecruit(Game game, View subject) {
+        if (subject == null
+                || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || subject.isAnyContested()
+                || (game != null && net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject))
+                || !"201471".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return false;
+        }
+        ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+        return activePlay != null
+                && activePlay.card() != null
+                && !activePlay.card().isCrypt()
+                && "Ally".equalsIgnoreCase(activePlay.card().get(Card.TYPE))
+                && activePlay.card().hasSubtype("Changeling")
+                && subject.id().equals(activePlay.subjectId());
+    }
+
     private static boolean canPlayBasicNecromancyViaPhagian(Game game, View subject, String disciplineKey) {
         if (game == null
                 || subject == null
@@ -564,10 +588,37 @@ public final class CardRequirements {
         return trimmed;
     }
 
-    private static boolean isVictorGerard(View subject) {
+    private static boolean isNormalCardPlayFor(View subject, ActiveCardPlay activePlay, boolean allowControllerMaster) {
+        if (subject == null || activePlay == null
+                || Boolean.TRUE.equals(SUPPRESS_PLAY_AS_ALIASES.get())
+                || activePlay.card() == null
+                || activePlay.card().isCrypt()) {
+            return false;
+        }
+        boolean isMaster = "Master".equals(activePlay.card().get(Card.TYPE));
+        if (isMaster) {
+            return allowControllerMaster
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && activePlay.subjectId().equals(subject.controllerId());
+        }
+        return subject.id().equals(activePlay.subjectId());
+    }
+
+    private static boolean isVictorGerard(Game game, View subject) {
         return subject != null
-                && !subject.isContested()
-                && "201439".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+                && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !subject.isAnyContested()
+                && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject))
+                && "201439".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                && isNormalCardPlayFor(subject, ACTIVE_CARD_PLAY.get(), true);
+    }
+
+    private static boolean isVladMeetsSectOrTitle(Game game, View subject) {
+        return subject != null
+                && !subject.isAnyContested()
+                && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject))
+                && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)
+                && isNormalCardPlayFor(subject, ACTIVE_CARD_PLAY.get(), false);
     }
 
     /**
@@ -735,6 +786,7 @@ public final class CardRequirements {
      */
     public static BiPredicate<Game, View> isVampire() {
         return (game, subject) -> subject != null
+                && !subject.id().equals(BLOCK_AS_ALLY_CANDIDATE.get())
                 && (activePlayAsVampire(subject) != null
                         || (subject.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
                                 && isBecameVampireActiveRegion(subject))
@@ -771,7 +823,9 @@ public final class CardRequirements {
      * @return ally requirement predicate
      */
     public static BiPredicate<Game, View> isAlly() {
-        return (game, subject) -> subject != null && "Ally".equals(subject.get(Card.TYPE));
+        return (game, subject) -> subject != null
+                && (subject.id().equals(BLOCK_AS_ALLY_CANDIDATE.get())
+                        || "Ally".equals(subject.get(Card.TYPE)));
     }
 
     /**
@@ -790,7 +844,8 @@ public final class CardRequirements {
                 && (effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE
                         || canPlayCardsAsBasicDiscipline(subject)
                         || canPlayBasicNecromancyViaPhagian(game, subject, key)
-                        || isPetaniquaAdvWerewolfRecruit(subject));
+                        || isPetaniquaAdvWerewolfRecruit(subject)
+                        || isWinterlichChangelingRecruit(game, subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, false)));
     }
 
@@ -822,7 +877,8 @@ public final class CardRequirements {
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
                 && !isDisciplineUsageForbidden(game, subject, key)
                 && (effectiveDisciplineLevel(subject, key) == DisciplineLevel.SUPERIOR
-                        || isPetaniquaAdvWerewolfRecruit(subject));
+                        || isPetaniquaAdvWerewolfRecruit(subject)
+                        || isWinterlichChangelingRecruit(game, subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, true)));
     }
 
@@ -838,7 +894,8 @@ public final class CardRequirements {
      * @return {@code true} if {@code subject} cannot use cards requiring {@code disciplineKey}
      */
     public static boolean isDisciplineUsageForbidden(Game game, View subject, String disciplineKey) {
-        if (subject == null || disciplineKey == null || subject.isContested()) {
+        if (subject == null || disciplineKey == null || subject.isAnyContested()
+                || (game != null && net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject))) {
             return false;
         }
         if (cardForbidsDiscipline(subject.optionalCard().orElse(null), disciplineKey)
@@ -846,10 +903,21 @@ public final class CardRequirements {
             return true;
         }
         if (game != null) {
+            net.vekn.vtes.views.ActionView currentAction = game.view().currentAction().orElse(null);
+            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            if (currentAction != null
+                    && currentAction.optionalBoolean(Attributes.VALERIUS_ADV_FORBID_CHI_OBF, false)
+                    && subject.id().equals(currentAction.actingMinionId())
+                    && (Disciplines.CHIMERSTRY.equalsIgnoreCase(disciplineKey)
+                            || Disciplines.OBFUSCATE.equalsIgnoreCase(disciplineKey))
+                    && (activePlay == null
+                            || activePlay.actionType() == null
+                            || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.MODIFIER
+                            || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.COMBAT)) {
+                return true;
+            }
             net.vekn.vtes.views.CombatView combat = game.view().currentCombat().orElse(null);
             if (combat == null) {
-                net.vekn.vtes.views.ActionView currentAction = game.view().currentAction().orElse(null);
-                ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
                 boolean evaluatingModifierOrUnspecified = activePlay == null
                         || activePlay.actionType() == null
                         || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.MODIFIER;
@@ -1016,12 +1084,15 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
+            if (isTheronDerangedMalkavianAnti(subject)) {
+                return clansMatch("Malkavian antitribu", clan);
+            }
             if (clansMatch(clan, subject.value(Attributes.CLAN).value())
                     || (clansMatch("Ventrue", clan)
                             && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                    || (clansMatch("Malkavian antitribu", clan)
-                            && isTheronDerangedMalkavianAnti(subject))
-                    || isPetaniquaAdvWerewolfRecruit(subject)) {
+                    || isPetaniquaAdvWerewolfRecruit(subject)
+                    || isWinterlichChangelingRecruit(game, subject)
+                    || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, clan)) {
                 return true;
             }
             ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
@@ -1094,12 +1165,14 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
+            if (isTheronDerangedMalkavianAnti(subject)) {
+                return clansMatch("Malkavian antitribu", clan);
+            }
             if (clansMatch(clan, subject.value(Attributes.CLAN).value())
                     || (clansMatch("Ventrue", clan)
                             && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                    || (clansMatch("Malkavian antitribu", clan)
-                            && isTheronDerangedMalkavianAnti(subject))
                     || isPetaniquaAdvWerewolfRecruit(subject)
+                    || isWinterlichChangelingRecruit(game, subject)
                     || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, clan)) {
                 return true;
             }
@@ -1122,16 +1195,20 @@ public final class CardRequirements {
                 return false;
             }
             java.util.List<String> allowed = Arrays.asList(clans);
-            if (isPetaniquaAdvWerewolfRecruit(subject)) {
+            if (isPetaniquaAdvWerewolfRecruit(subject)
+                    || isWinterlichChangelingRecruit(game, subject)) {
                 return true;
             }
             if (allowed.stream().anyMatch(c -> clansMatch("Ventrue", c))
                     && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject)) {
                 return true;
             }
-            if (allowed.stream().anyMatch(c -> clansMatch("Malkavian antitribu", c))
-                    && isTheronDerangedMalkavianAnti(subject)) {
+            if (allowed.stream().anyMatch(c ->
+                    net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, c))) {
                 return true;
+            }
+            if (isTheronDerangedMalkavianAnti(subject)) {
+                return allowed.stream().anyMatch(c -> clansMatch("Malkavian antitribu", c));
             }
             String actualClan = subject.value(Attributes.CLAN).value();
             if (allowed.stream().anyMatch(c -> clansMatch(c, actualClan))) {
@@ -1214,11 +1291,10 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
-            if (isMergedTariqAdv(subject)) {
-                return sect == Sect.INDEPENDENT;
+            if (isTegyriusAllegianceCamarilla(subject)) {
+                return sect == Sect.CAMARILLA;
             }
-            if (!subject.isContested()
-                    && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
+            if (isVladMeetsSectOrTitle(game, subject)) {
                 return true;
             }
             if (net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsSect(subject, sect)) {
@@ -1226,12 +1302,12 @@ public final class CardRequirements {
             }
             if (sect == Sect.CAMARILLA
                     && ((isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                            || isVictorGerard(subject)
-                            || isTegyriusAllegianceCamarilla(subject))) {
+                            || isVictorGerard(game, subject))) {
                 return true;
             }
             if (matchesPlayAsAnyClanAndSect(subject, ACTIVE_CARD_PLAY.get())
-                    || isPetaniquaAdvWerewolfRecruit(subject)) {
+                    || isPetaniquaAdvWerewolfRecruit(subject)
+                    || isWinterlichChangelingRecruit(game, subject)) {
                 return true;
             }
             return subject.enumValue(Attributes.SECT, Sect.class).value() == sect;
@@ -1252,20 +1328,23 @@ public final class CardRequirements {
                 return false;
             }
             java.util.List<Sect> allowed = Arrays.asList(sects);
-            if (isMergedTariqAdv(subject)) {
-                return allowed.contains(Sect.INDEPENDENT);
+            if (isTegyriusAllegianceCamarilla(subject)) {
+                return allowed.contains(Sect.CAMARILLA);
             }
-            if (!subject.isContested()
-                    && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
+            if (isVladMeetsSectOrTitle(game, subject)) {
+                return true;
+            }
+            if (allowed.stream().anyMatch(s ->
+                    net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsSect(subject, s))) {
                 return true;
             }
             if (allowed.contains(Sect.CAMARILLA)
                     && ((isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                            || isVictorGerard(subject)
-                            || isTegyriusAllegianceCamarilla(subject))) {
+                            || isVictorGerard(game, subject))) {
                 return true;
             }
-            if (matchesPlayAsAnyClanAndSect(subject, ACTIVE_CARD_PLAY.get())) {
+            if (matchesPlayAsAnyClanAndSect(subject, ACTIVE_CARD_PLAY.get())
+                    || isWinterlichChangelingRecruit(game, subject)) {
                 return true;
             }
             Sect actual = subject.enumValue(Attributes.SECT, Sect.class).value();
@@ -1285,6 +1364,9 @@ public final class CardRequirements {
             if (subject == null) {
                 return false;
             }
+            if (isTegyriusAllegianceCamarilla(subject)) {
+                return sect != Sect.CAMARILLA;
+            }
             Sect actual = subject.enumValue(Attributes.SECT, Sect.class).value();
             return actual != null && actual != sect;
         };
@@ -1303,19 +1385,20 @@ public final class CardRequirements {
             if (subject == null || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
                 return false;
             }
-            if (!subject.isContested()
+            if (!subject.isAnyContested()
                     && (countsAsTitleForRequirements(subject, title)
-                            || (title == Title.PRINCE && isVictorGerard(subject)
+                            || (title == Title.PRINCE && isVictorGerard(game, subject)
                                     && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
                 return true;
             }
-            if (!subject.isContested()
-                    && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
+            if (isVladMeetsSectOrTitle(game, subject)) {
+                return true;
+            }
+            if (net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsTitle(subject, title)) {
                 return true;
             }
             if (title == Title.JUSTICAR
-                    && ((isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                            || isMergedTegyriusAdv(subject))) {
+                    && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject)) {
                 return true;
             }
             if ((title == Title.ARCHBISHOP || title == Title.CARDINAL)
@@ -1324,9 +1407,6 @@ public final class CardRequirements {
                 return true;
             }
             if (title == Title.INNER_CIRCLE && isMergedAlAshradAdv(subject)) {
-                return true;
-            }
-            if (title == Title.CARDINAL && isMergedSaschaAdv(subject)) {
                 return true;
             }
             return subject.enumValue(Attributes.TITLE, Title.class).value() == title;
@@ -1347,14 +1427,13 @@ public final class CardRequirements {
                 return false;
             }
             java.util.List<Title> allowed = Arrays.asList(titles);
-            if (!subject.isContested()
+            if (!subject.isAnyContested()
                     && (allowed.stream().anyMatch(t -> countsAsTitleForRequirements(subject, t))
-                            || (allowed.contains(Title.PRINCE) && isVictorGerard(subject)
+                            || (allowed.contains(Title.PRINCE) && isVictorGerard(game, subject)
                                     && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
                 return true;
             }
-            if (!subject.isContested()
-                    && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS)) {
+            if (isVladMeetsSectOrTitle(game, subject)) {
                 return true;
             }
             if (allowed.stream().anyMatch(t ->
@@ -1362,8 +1441,7 @@ public final class CardRequirements {
                 return true;
             }
             if (allowed.contains(Title.JUSTICAR)
-                    && ((isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                            || isMergedTegyriusAdv(subject))) {
+                    && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject)) {
                 return true;
             }
             if ((allowed.contains(Title.ARCHBISHOP) || allowed.contains(Title.CARDINAL))
@@ -1372,9 +1450,6 @@ public final class CardRequirements {
                 return true;
             }
             if (allowed.contains(Title.INNER_CIRCLE) && isMergedAlAshradAdv(subject)) {
-                return true;
-            }
-            if (allowed.contains(Title.CARDINAL) && isMergedSaschaAdv(subject)) {
                 return true;
             }
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
@@ -1398,13 +1473,7 @@ public final class CardRequirements {
             if (subject == null || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
                 return false;
             }
-            if (allowed.contains(Title.JUSTICAR) && isMergedTegyriusAdv(subject)) {
-                return true;
-            }
             if (allowed.contains(Title.INNER_CIRCLE) && isMergedAlAshradAdv(subject)) {
-                return true;
-            }
-            if (allowed.contains(Title.CARDINAL) && isMergedSaschaAdv(subject)) {
                 return true;
             }
             Title actual = subject.enumValue(Attributes.TITLE, Title.class).value();
@@ -1424,8 +1493,6 @@ public final class CardRequirements {
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && (isMergedKemintiriAdv(subject)
                         || isMergedAlAshradAdv(subject)
-                        || isMergedTegyriusAdv(subject)
-                        || isMergedSaschaAdv(subject)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
 
@@ -1437,12 +1504,10 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isTitled() {
         return (game, subject) -> subject != null
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                && ((!subject.isContested()
-                        && hasCardFlag(subject, Attributes.MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS))
+                && (isVladMeetsSectOrTitle(game, subject)
                         || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsAnyTitle(subject)
                         || isMergedKemintiriAdv(subject)
                         || isMergedAlAshradAdv(subject)
-                        || isMergedTegyriusAdv(subject)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
 
@@ -1476,7 +1541,6 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && !isMergedKemintiriAdv(subject)
                 && !isMergedAlAshradAdv(subject)
-                && !isMergedTegyriusAdv(subject)
                 && (subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                         || subject.enumValue(Attributes.TITLE, Title.class).value() == null);
     }

@@ -219,8 +219,7 @@ class VampireWave12ETest {
         CardView tegyriusAdv = t.spawnVampire(alice, "201353", 9);
         tegyriusAdv.set(Attributes.MERGED, true);
         assertThat(CardRequirements.hasTitle(Title.JUSTICAR).test(t.game(), tegyriusAdv)).isTrue();
-        assertThat(ReferendumModifier.minionVoteBonus(
-                t.game(), Mockito.mock(ReferendumView.class), tegyriusAdv)).isEqualTo(3);
+        assertThat(tegyriusAdv.enumValue(Attributes.TITLE, Title.class, null).value()).isEqualTo(Title.JUSTICAR);
 
         // Theo Bell (ADV) (201363) + Quentin (201140) + Tegyrius (ADV) (201353) + Vincent Day (201448)
         // Stanislava calls +1 stealth Gehenna referendum to burn Theo Bell (ADV)
@@ -305,13 +304,11 @@ class VampireWave12ETest {
         t.currentCombat().enterEndOfCombat();
         t.finishCombat();
 
-        // Replace base Tariq with Tariq (ADV) (201345): -4 cap unless MERGED; MERGED Independent; ranged steal 1 blood
-        tariq.burn();
-        t.pushAndHandle(Events.checkGameState());
+        // Merge Tariq (ADV) (201345) with base Tariq (201344): -4 cap unless MERGED; MERGED Independent; ranged steal 1 blood
         CardView tariqAdv = t.spawnVampire(alice, "201345", 3);
         assertThat(tariqAdv.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(3);
         assertThat(CardRequirements.hasSect(Sect.SABBAT).test(t.game(), tariqAdv)).isTrue();
-        tariqAdv.set(Attributes.MERGED, true);
+        net.vekn.vtes.effects.standard.StandardMinionLifecycleActions.performVampireMerge(t.game(), tariqAdv, tariq);
         assertThat(tariqAdv.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(7);
         assertThat(CardRequirements.hasSect(Sect.INDEPENDENT).test(t.game(), tariqAdv)).isTrue();
         assertThat(CardRequirements.hasSect(Sect.SABBAT).test(t.game(), tariqAdv)).isFalse();
@@ -330,9 +327,11 @@ class VampireWave12ETest {
 
         // Violet Tremain (201449): hand strike inflicting >= 2 damage reduces opposing vampire capacity by 1 at EOC
         int bobGioCap = bobGiovanni.integerValue(Attributes.CAPACITY, 0).value();
-        CombatView violetCombat = t.startStandaloneCombat(violet, bobGiovanni);
-        violetCombat.set(Attributes.ACTING_DECLARED_STRIKE, DeclaredStrike.handStrike().encode());
-        violetCombat.recordDamageInflicted(bobGiovanni.id(), 2);
+        violet.set(Attributes.STRENGTH, 2);
+        CombatView violetCombat = t.startCombatAtStep(violet, bobGiovanni, CombatStep.CHOOSE_STRIKES, alice);
+        t.chooseStrike(alice, StrikeKind.HAND_STRIKE);
+        t.chooseStrike(bob, StrikeKind.HAND_STRIKE);
+        t.advanceCombatTo(CombatStep.PRESS);
         violetCombat.enterEndOfCombat();
         t.finishCombat();
         assertThat(bobGiovanni.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(bobGioCap - 1);
@@ -355,17 +354,21 @@ class VampireWave12ETest {
 
         // Tori Longwood (201383): after Alice's minion phase ends, lock Tori if she did not act this turn
         assertThat(tori.optionalBoolean(Attributes.LOCKED, false)).isFalse();
-        t.enterPhase(alice, Phase.INFLUENCE);
-        t.pushAndHandle(Events.checkGameState());
+        t.game().view().set(Attributes.ACTIVE_PLAYER, alice.id());
+        t.game().view().set(Attributes.PHASE, Phase.MINION);
+        t.game().view().fireTriggersNow(
+                net.vekn.vtes.triggers.TriggerContext.phaseEnd(Phase.MINION, alice.id()));
         assertThat(tori.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
-        // Wilhelm Waldburg (201468): contested Prince of Berlin costs other contender +1 blood on their unlock phase
+        // Wilhelm Waldburg (201468): contested Prince of Berlin costs other contender +1 blood to contest (1 + 1 = 2)
         wilhelm.set(Attributes.CONTESTED_TITLE, true);
         bobGiovanni.set(Attributes.TITLE, Title.PRINCE);
         bobGiovanni.set(Attributes.CITY, "Berlin");
         bobGiovanni.set(Attributes.CONTESTED_TITLE, true);
+        assertThat(t.game().titleContestBloodCost(bobGiovanni)).isEqualTo(2);
         int bobGioBloodBeforeContest = bobGiovanni.blood();
         t.enterUnlockPhase(bob);
-        assertThat(bobGiovanni.blood()).isEqualTo(bobGioBloodBeforeContest - 1);
+        t.playAction(bob, StandardGameActions.PAY_TITLE_CONTEST, bobGiovanni, null);
+        assertThat(bobGiovanni.blood()).isEqualTo(bobGioBloodBeforeContest - 2);
     }
 }

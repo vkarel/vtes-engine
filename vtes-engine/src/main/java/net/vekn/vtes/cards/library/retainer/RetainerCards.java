@@ -211,6 +211,7 @@ public final class RetainerCards {
         add(cards, CardBuilder.create("100338")
                                         .name("Childling Muse")
                                         .type("Retainer")
+                                        .subtype("Changeling")
                                         .clan("Malkavian")
                                         .poolCost(1)
                                         .attributeEffect(Attributes.BLEED_AMOUNT, 1,

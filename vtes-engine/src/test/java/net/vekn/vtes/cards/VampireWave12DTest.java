@@ -4,7 +4,8 @@ import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.cards.crypt.CryptCardsL;
 import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
 import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
-import net.vekn.vtes.cards.crypt.CryptCardsS;
+import net.vekn.vtes.cards.crypt.CryptCardsSaToSe;
+import net.vekn.vtes.cards.crypt.CryptCardsShToSz;
 
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
@@ -243,7 +244,7 @@ class VampireWave12DTest {
         int sutBlood = sutekh.blood();
         int minBlood = aliceMinistry.blood();
         t.playAction(alice, "201327:unlock_move_blood", alice, sutekh,
-                CardTestHarness.Arg.of(CryptCardsS.SUTEKH_DIRECTION, "from_sutekh"),
+                CardTestHarness.Arg.of(CryptCardsShToSz.SUTEKH_DIRECTION, "from_sutekh"),
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, aliceMinistry));
         assertThat(sutekh.blood()).isEqualTo(sutBlood - 1);
         assertThat(aliceMinistry.blood()).isEqualTo(minBlood + 1);
@@ -301,7 +302,7 @@ class VampireWave12DTest {
         t.enterMasterPhase(bob, 1);
         CardView bobMaster = bob.hand().getFirst();
         t.playMaster(bob, bobMaster, CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobMinion));
-        assertThat(saschaAdv.optionalInteger(CryptCardsS.SASCHA_ADV_DRAW_COUNT, 0)).isEqualTo(1);
+        assertThat(saschaAdv.optionalInteger(CryptCardsSaToSe.SASCHA_ADV_DRAW_COUNT, 0)).isEqualTo(1);
         t.playAction(alice, "201245:draw_after_master", alice, saschaAdv);
         assertThat(aliceLibDraw.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         t.discardDownToHandSize(alice, aliceLibDraw);
@@ -309,8 +310,8 @@ class VampireWave12DTest {
         assertThat(CardRequirements.hasTitle(Title.CARDINAL).test(t.game(), saschaAdv)).isFalse();
         saschaAdv.set(Attributes.MERGED, true);
         assertThat(CardRequirements.hasTitle(Title.CARDINAL).test(t.game(), saschaAdv)).isTrue();
-        assertThat(ReferendumModifier.minionVoteBonus(
-                t.game(), Mockito.mock(ReferendumView.class), saschaAdv)).isEqualTo(1);
+        assertThat(saschaAdv.enumValue(Attributes.TITLE, Title.class).value()).isEqualTo(Title.CARDINAL);
+        assertThat(saschaAdv.enumValue(Attributes.TITLE, Title.class).value().votes()).isEqualTo(3);
 
         // Pariah cannot take undirected actions other than hunting (validateActionAnnouncement rejects)
         t.enterMinionPhase(alice);
@@ -351,14 +352,13 @@ class VampireWave12DTest {
         tremCombat.enterEndOfCombat();
         t.finishCombat();
 
-        // Terry (201359): once/combat burn 1 blood for a press
+        // Terry (201359): once/combat burn 1 blood for a press (innate CombatEffect PressGrant)
         CombatView terryCombat = t.startStandaloneCombat(terry, bobVamp);
         terryCombat.set(Attributes.COMBAT_STEP, CombatStep.PRESS);
         terryCombat.set(Attributes.IMPULSE_PLAYER, alice.id());
         int terryBlood = terry.blood();
-        t.playAction(alice, "201359:combat_press", terry, terry);
+        t.pressFromEffect(alice, "201359:combat", "201359:press", net.vekn.vtes.enums.PressDirection.CONTINUE);
         assertThat(terry.blood()).isEqualTo(terryBlood - 1);
-        assertThat(terry.isUsedInCombat("201359:combat_press")).isTrue();
         terryCombat.enterEndOfCombat();
         t.finishCombat();
 
@@ -376,7 +376,7 @@ class VampireWave12DTest {
         bobVamp.set(Attributes.LOCKED, true);
         saschaCombat.enterEndOfCombat();
         t.finishCombat();
-        assertThat(sascha.optionalBoolean(CryptCardsS.SASCHA_HAND_SIZE_READY, false)).isTrue();
+        assertThat(sascha.optionalBoolean(CryptCardsSaToSe.SASCHA_HAND_SIZE_READY, false)).isTrue();
         int baseHandSize = alice.handSize();
         t.playAction(alice, "201244:torpor_hand_size", alice, sascha);
         assertThat(alice.handSize()).isEqualTo(baseHandSize + 2);

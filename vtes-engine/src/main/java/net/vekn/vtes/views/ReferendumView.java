@@ -557,7 +557,7 @@ public class ReferendumView extends View {
         if (minion == null || game() == null || !CardRequirements.isMinion().test(game(), minion)) {
             return 0;
         }
-        if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isContested()) {
+        if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isAnyContested()) {
             return 0;
         }
         if (isMinionAbstaining(minion.id())) {
@@ -580,6 +580,8 @@ public class ReferendumView extends View {
         int minionVotes = minion.integerValue(Attributes.VOTES, 0).value();
         int bonusVotes = actionEffectVoteBonus(minion.id());
         int edgeBurnedBonus = optionalBoolean(Attributes.EDGE_BURNED, false)
+                && !minion.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), minion)
                 ? minion.optionalInteger(Attributes.BONUS_VOTES_AFTER_EDGE_BURNED, 0)
                 : 0;
         int nonPathPenalty = nonPathVotePenaltyForMinion(minion);
@@ -721,9 +723,37 @@ public class ReferendumView extends View {
         return Math.max(0, base + sideBonus + againstOnlyBonus);
     }
 
-    private boolean isForbiddenFromVotingAgainst(View minion, VoteSide side) {
-        if (minion == null || side != VoteSide.AGAINST || game() == null || minion.isContested()) {
+    /**
+     * Returns {@code true} if {@code minionId} cast at least one vote or Priscus ballot
+     * {@link VoteSide#AGAINST} this referendum (e.g., {@code Terrifisto} {@code 201358}).
+     *
+     * @param minionId the candidate minion UUID
+     * @return {@code true} if the minion cast votes or ballots against this referendum
+     */
+    public boolean hasMinionVotedOrCastBallotAgainst(UUID minionId) {
+        if (minionId == null) {
             return false;
+        }
+        boolean votedAgainst = parseCastVotes().stream()
+                .anyMatch(e -> e.kind() == VoteKind.MINION
+                        && minionId.equals(e.sourceId())
+                        && e.side() == VoteSide.AGAINST
+                        && e.amount() > 0);
+        if (votedAgainst) {
+            return true;
+        }
+        return parseCastBallots().stream()
+                .anyMatch(b -> minionId.equals(b.minionId()) && b.side() == VoteSide.AGAINST);
+    }
+
+    private boolean isForbiddenFromVotingAgainst(View minion, VoteSide side) {
+        if (minion == null || side != VoteSide.AGAINST || game() == null || minion.isAnyContested()) {
+            return false;
+        }
+        if (isBloodHunt()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), minion)
+                && minion.booleanValue(Attributes.CANNOT_VOTE_AGAINST_BLOOD_HUNT, false).value()) {
+            return true;
         }
         return net.vekn.vtes.effects.ReferendumModifier.isMinionForbiddenFromVotingAgainst(game(), this, minion);
     }
@@ -905,7 +935,7 @@ public class ReferendumView extends View {
         if (minion == null || game() == null || !CardRequirements.isVampire().test(game(), minion)) {
             return 0;
         }
-        if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isContested()) {
+        if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || minion.isAnyContested()) {
             return 0;
         }
         if (isMinionAbstaining(minion.id())) {
@@ -2282,7 +2312,7 @@ public class ReferendumView extends View {
     private boolean hasReadyUncontestedVampire(UUID playerId, String cardId) {
         return game().views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isContested()
+                        && !v.isAnyContested()
                         && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && CardRequirements.isVampire().test(game(), v)
                         && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));

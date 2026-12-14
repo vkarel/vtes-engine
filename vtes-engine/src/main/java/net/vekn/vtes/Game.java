@@ -730,6 +730,24 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         }
         List<View> holders = titleHolders(title, city, clan);
         if (holders.size() >= 2) {
+            // Victor Pelletier (201440): if his title would be contested, he immediately yields instead of contesting.
+            boolean yieldedVictor = false;
+            for (View holder : List.copyOf(holders)) {
+                if ("201440".equals(holder.optionalString(Attributes.CARD_ID).orElse(null))
+                        && !holder.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(this, holder)) {
+                    holder.set(Attributes.TITLE, "");
+                    holder.set(Attributes.CITY, (String) null);
+                    holder.set(Attributes.CONTESTED_TITLE, false);
+                    yieldedVictor = true;
+                }
+            }
+            if (yieldedVictor) {
+                holders = titleHolders(title, city, clan);
+                if (holders.size() < 2) {
+                    return false;
+                }
+            }
             for (View holder : holders) {
                 if (!holder.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
                     holder.set(Attributes.CONTESTED_TITLE, true);
@@ -852,7 +870,8 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         Objects.requireNonNull(contestingVampire, "contestingVampire is null");
         int cost = 1;
         for (View provider : views().toList()) {
-            if (!provider.isInPlay() || provider.isContested()) {
+            if (!provider.isInPlay() || provider.isAnyContested()
+                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(this, provider)) {
                 continue;
             }
             List<CostModifier.TitleContestCostModifier> modifiers = provider.optionalCard()

@@ -179,6 +179,7 @@ class VampireWave8DTest {
         t.enterMinionPhase(t.alice());
         ActionView bleed = t.declareBleed(t.alice(), porphyry);
         assertThat(bleed.bleedAmount()).isEqualTo(3);
+        t.passActionImpulse(t.alice());
         t.playAction(t.bob(), "201266:reduce_bleed", t.bob(), serenna);
         assertThat(serenna.blood()).isEqualTo(7);
         assertThat(bleed.bleedAmount()).isEqualTo(1);

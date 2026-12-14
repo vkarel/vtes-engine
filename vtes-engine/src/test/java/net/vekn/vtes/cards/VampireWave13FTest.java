@@ -3,7 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.cards.crypt.CryptCardsNtoO;
 import net.vekn.vtes.cards.crypt.CryptCardsPtoQ;
-import net.vekn.vtes.cards.crypt.CryptCardsS;
+import net.vekn.vtes.cards.crypt.CryptCardsSaToSe;
 import net.vekn.vtes.cards.crypt.CryptCardsUtoV;
 import net.vekn.vtes.cards.crypt.CryptCardsWtoZ;
 
@@ -159,13 +159,15 @@ class VampireWave13FTest {
         ActionView bleedForSergei = t.declareBleed(alice, porphyrion);
         t.advanceActionTo(ActionState.SELECT_BLOCKERS);
         t.declareBlock(bob, sergei);
+        t.passActionImpulse(bob);
+        t.declareBlocked(alice);
         int sergeiBefore = sergei.blood();
         assertThat(isProvidedUsable(t, sergei, "201267:block_discard_action", bob)).isTrue();
         t.playAction(bob, "201267:block_discard_action", bob, sergei,
                 Arg.of(Attributes.TARGET_CARD, aliceAction));
         assertThat(sergei.blood()).isEqualTo(sergeiBefore - 1);
         assertThat(aliceAction.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(sergei.optionalString(CryptCardsS.SERGEI_REVEALED_HAND)).isPresent();
+        assertThat(sergei.optionalString(CryptCardsSaToSe.SERGEI_REVEALED_HAND)).isPresent();
         t.game().view().clearCurrentAction();
         t.game().removeEntity(bleedForSergei.id());
 
@@ -231,35 +233,37 @@ class VampireWave13FTest {
         draconCombat.enterEndOfCombat();
         t.finishCombat();
 
-        // 11. Vasiliy Vasilevich (201429): optional unlock after successfully bleeding prey
+        // 11. Vasiliy Vasilevich (201429): optional unlock in POST_ACTION after successfully bleeding prey
         CardView vasiliy = t.spawnVampire(alice, "201429", 8);
         t.enterMinionPhase(alice);
         t.declareBleed(alice, vasiliy);
-        t.resolveCurrentActionUnblocked();
+        t.advanceActionTo(ActionState.POST_ACTION);
         assertThat(vasiliy.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(isProvidedUsable(t, vasiliy, "201429:post_bleed_unlock", alice)).isTrue();
         t.playAction(alice, "201429:post_bleed_unlock", alice, vasiliy);
         assertThat(vasiliy.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        t.resolveCurrentActionUnblocked();
 
         // 12. Vidal Jarbeaux (201446): once per requirement per game, meet clan/sect/title/non-infernal trait
         CardView vidal = t.spawnVampire(alice, "201446", 8);
-        assertThat(CardRequirements.meetsClanRequirement("Ventrue").test(t.game(), vidal)).isFalse();
+        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), vidal)).isFalse();
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
                 Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "clan:Ventrue"));
-        assertThat(CardRequirements.meetsClanRequirement("Ventrue").test(t.game(), vidal)).isTrue();
+        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), vidal)).isTrue();
         // Claiming a title also satisfies its underlying sect and isTitled
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
                 Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "title:ARCHBISHOP"));
         assertThat(CardRequirements.isTitled().test(t.game(), vidal)).isTrue();
-        assertThat(CardRequirements.hasAnyTitle(Title.ARCHBISHOP).test(t.game(), vidal)).isTrue();
+        assertThat(CardRequirements.hasTitle(Title.ARCHBISHOP).test(t.game(), vidal)).isTrue();
         assertThat(CardRequirements.hasSect(Sect.SABBAT).test(t.game(), vidal)).isTrue();
-        // Claiming a non-infernal trait works; re-claiming an already-used requirement does NOT re-activate it
+        // Claiming a non-infernal trait works; already-used requirement cannot be chosen again
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
                 Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "trait:blackHand"));
         assertThat(CardRequirements.isBlackHand().test(t.game(), vidal)).isTrue();
         vidal.set(CryptCardHelpers.VIDAL_ACTIVE_REQUIREMENT, (String) null);
-        t.playAction(alice, "201446:claim_requirement", alice, vidal,
-                Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "trait:blackHand"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> t.playAction(alice, "201446:claim_requirement",
+                alice, vidal, Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "trait:blackHand")));
+        t.game().view().currentGameAction().ifPresent(t.game()::removeGameAction);
         assertThat(CardRequirements.isBlackHand().test(t.game(), vidal)).isFalse();
 
         // 13. Xipe Totec (201482): +1 stealth D action costing 1 blood to steal an ally or retainer

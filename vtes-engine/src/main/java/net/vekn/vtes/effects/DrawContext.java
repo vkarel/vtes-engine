@@ -19,19 +19,35 @@ import net.vekn.vtes.enums.DrawCause;
  * @param sourceCardDefId optional KRCG card definition ID of the card being replaced
  * @param playingMinionId optional entity UUID of the minion that played the card being replaced
  * @param delayed         whether this replacement was promoted from a delayed replacement window
+ * @param usedDisciplines optional comma-separated discipline codes actually required by the played mode
  */
 public record DrawContext(
         DrawCause cause,
         UUID sourceCardId,
         String sourceCardDefId,
         UUID playingMinionId,
-        boolean delayed) {
+        boolean delayed,
+        String usedDisciplines) {
 
     /**
      * Validates non-null {@link DrawCause}.
      */
     public DrawContext {
         Objects.requireNonNull(cause, "DrawCause is null");
+        usedDisciplines = (usedDisciplines == null || usedDisciplines.isBlank()) ? null : usedDisciplines.trim();
+    }
+
+    /**
+     * Creates a {@link DrawContext} without explicit used-discipline metadata.
+     *
+     * @param cause           reason the draw is occurring, must not be null
+     * @param sourceCardId    optional entity UUID of the played or discarded card being replaced
+     * @param sourceCardDefId optional KRCG card definition ID of the card being replaced
+     * @param playingMinionId optional entity UUID of the minion that played the card being replaced
+     * @param delayed         whether this replacement was promoted from a delayed replacement window
+     */
+    public DrawContext(DrawCause cause, UUID sourceCardId, String sourceCardDefId, UUID playingMinionId, boolean delayed) {
+        this(cause, sourceCardId, sourceCardDefId, playingMinionId, delayed, null);
     }
 
     /**
@@ -43,7 +59,7 @@ public record DrawContext(
      * @param playingMinionId optional entity UUID of the minion that played the card being replaced
      */
     public DrawContext(DrawCause cause, UUID sourceCardId, String sourceCardDefId, UUID playingMinionId) {
-        this(cause, sourceCardId, sourceCardDefId, playingMinionId, false);
+        this(cause, sourceCardId, sourceCardDefId, playingMinionId, false, null);
     }
 
     /**
@@ -52,7 +68,7 @@ public record DrawContext(
      * @return delayed {@link DrawContext}
      */
     public DrawContext asDelayed() {
-        return delayed ? this : new DrawContext(cause, sourceCardId, sourceCardDefId, playingMinionId, true);
+        return delayed ? this : new DrawContext(cause, sourceCardId, sourceCardDefId, playingMinionId, true, usedDisciplines);
     }
 
     /**
@@ -64,7 +80,24 @@ public record DrawContext(
      * @return a new {@link DrawCause#CARD_PLAY_REPLACEMENT} context
      */
     public static DrawContext cardPlayReplacement(UUID sourceCardId, String sourceCardDefId, UUID playingMinionId) {
-        return new DrawContext(DrawCause.CARD_PLAY_REPLACEMENT, sourceCardId, sourceCardDefId, playingMinionId);
+        return new DrawContext(DrawCause.CARD_PLAY_REPLACEMENT, sourceCardId, sourceCardDefId, playingMinionId, false, null);
+    }
+
+    /**
+     * Creates a context for replacing a card played from hand, recording the discipline(s) actually
+     * required by the played mode (for triggers such as {@code Yseult} {@code 201492} per
+     * {@code [LSJ 20011204-3]}).
+     *
+     * @param sourceCardId    entity UUID of the played card, may be null
+     * @param sourceCardDefId KRCG definition ID of the played card, may be null
+     * @param playingMinionId entity UUID of the acting/playing minion, may be null
+     * @param usedDisciplines comma-separated discipline codes actually used, may be null
+     * @return a new {@link DrawCause#CARD_PLAY_REPLACEMENT} context
+     */
+    public static DrawContext cardPlayReplacement(
+            UUID sourceCardId, String sourceCardDefId, UUID playingMinionId, String usedDisciplines) {
+        return new DrawContext(
+                DrawCause.CARD_PLAY_REPLACEMENT, sourceCardId, sourceCardDefId, playingMinionId, false, usedDisciplines);
     }
 
     /**
@@ -115,6 +148,10 @@ public record DrawContext(
         String defIdStr = sourceCardDefId != null ? sourceCardDefId.replace("|", "").replace(";", "") : "";
         String minionIdStr = playingMinionId != null ? playingMinionId.toString() : "";
         String delayedStr = delayed ? "1" : "";
+        String discStr = usedDisciplines != null ? usedDisciplines.replace("|", "").replace(";", "") : "";
+        if (!discStr.isEmpty()) {
+            return cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr + "|" + delayedStr + "|" + discStr;
+        }
         return delayed
                 ? cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr + "|" + delayedStr
                 : cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr;
@@ -140,7 +177,8 @@ public record DrawContext(
             String defId = parts.length > 2 && !parts[2].isBlank() ? parts[2].trim() : null;
             UUID minionId = parts.length > 3 && !parts[3].isBlank() ? UUID.fromString(parts[3].trim()) : null;
             boolean isDelayed = parts.length > 4 && "1".equals(parts[4].trim());
-            return Optional.of(new DrawContext(parsedCause, cardId, defId, minionId, isDelayed));
+            String discs = parts.length > 5 && !parts[5].isBlank() ? parts[5].trim() : null;
+            return Optional.of(new DrawContext(parsedCause, cardId, defId, minionId, isDelayed, discs));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

@@ -84,7 +84,7 @@ class VampireWave7BTest {
         t.passAllActionImpulse();
         t.resolveHandStrikeCombat();
 
-        // Veejay Vinod burns 2 blood for +1 stealth once per action
+        // Veejay Vinod burns 2 blood for +1 stealth once per action ("During an action...")
         blocker.set(Attributes.LOCKED, false);
         ActionView b2 = t.declareBleed(t.alice(), veejay);
         t.passActionImpulseTo(t.bob());

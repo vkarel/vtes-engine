@@ -301,6 +301,19 @@ final class AttributeEffectPipeline {
                 String cardName = card.name() != null ? card.name() : owner.optionalString(Attributes.CARD_ID).orElse("");
                 return Value.of(cardValue, "Base from card " + cardName);
             }
+            if (mergedCard != null
+                    && (Attributes.CANNOT_CALL_BLOOD_HUNT.equals(attribute)
+                            || Card.SERAPH.equals(attribute)
+                            || Card.BLACK_HAND.equals(attribute)
+                            || Card.STERILE.equals(attribute)
+                            || Card.SCARCE.equals(attribute)
+                            || Card.BLOOD_CURSED.equals(attribute))) {
+                String mergedValue = mergedCard.get(attribute);
+                if (mergedValue != null) {
+                    String mergedName = mergedCard.name() != null ? mergedCard.name() : mergedCard.id();
+                    return Value.of(mergedValue, "Base from merged card " + mergedName);
+                }
+            }
         }
 
         return Value.of(defaultValue, defaultValue != null ? "Default value" : null);

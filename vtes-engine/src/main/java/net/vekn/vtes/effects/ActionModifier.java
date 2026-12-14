@@ -1048,7 +1048,7 @@ public interface ActionModifier {
     static boolean controlsReadyClanVampire(Game game, UUID playerId, String clan) {
         return game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isContested()
+                        && !v.isAnyContested()
                         && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && CardRequirements.isVampire().test(game, v)
                         && CardRequirements.hasClan(clan).test(game, v));

@@ -110,6 +110,8 @@ public record TriggerContext(
     public static final String META_BLOCKER_ID = "blockerId";
     /** Metadata key for positive pool lost during a {@link TriggerType#BLEED_RESOLVED} trigger. */
     public static final String META_BLEED_POOL_LOST = "bleedPoolLost";
+    /** Metadata key recording comma-separated discipline codes actually required by the played mode being replaced. */
+    public static final String META_USED_DISCIPLINES = "usedDisciplines";
 
     /**
      * Validates mandatory trigger context fields and copies metadata immutably.
@@ -245,6 +247,9 @@ public record TriggerContext(
         }
         if (ctx.sourceCardDefId() != null && !ctx.sourceCardDefId().isBlank()) {
             meta.put(META_SOURCE_CARD_DEF_ID, ctx.sourceCardDefId());
+        }
+        if (ctx.usedDisciplines() != null && !ctx.usedDisciplines().isBlank()) {
+            meta.put(META_USED_DISCIPLINES, ctx.usedDisciplines());
         }
         return new TriggerContext(TriggerType.CARD_PUT_IN_HAND, null, cardId, meta);
     }
@@ -1091,6 +1096,17 @@ public record TriggerContext(
             return 0;
         }
         return Integer.parseInt(raw);
+    }
+
+    /**
+     * Returns the optional comma-separated discipline codes actually used by the card play being
+     * replaced during a {@link TriggerType#CARD_PUT_IN_HAND} trigger.
+     *
+     * @return optional used-discipline string
+     */
+    public Optional<String> usedDisciplines() {
+        String raw = metadata.get(META_USED_DISCIPLINES);
+        return raw == null || raw.isBlank() ? Optional.empty() : Optional.of(raw);
     }
 
     private static Optional<UUID> parseUuid(String raw) {

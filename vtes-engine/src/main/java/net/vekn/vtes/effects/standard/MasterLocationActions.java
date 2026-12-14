@@ -2448,6 +2448,9 @@ public final class MasterLocationActions {
                     if (targetCtrl.pool() >= 2) {
                         game.view().set(Attributes.PENDING_GOLCONDA_TARGET, target.id());
                         game.view().set(Attributes.PENDING_GOLCONDA_CONTROLLER, targetCtrl.id());
+                        actionView.provider().ifPresent(card ->
+                                game.view().set(Attributes.PENDING_GOLCONDA_CARD_ID, card.id()));
+                        game.view().set(Attributes.PENDING_GOLCONDA_PLAYER, actionView.controllerId());
                     } else {
                         resolveGolcondaRemoval(game, target, targetCtrl);
                     }
@@ -2474,8 +2477,29 @@ public final class MasterLocationActions {
                     if (!(actionView.controller() instanceof PlayerView targetCtrl)) {
                         return;
                     }
+                    UUID golcondaCardId = game.view().optionalId(Attributes.PENDING_GOLCONDA_CARD_ID).orElse(null);
+                    UUID golcondaPlayerId = game.view().optionalId(Attributes.PENDING_GOLCONDA_PLAYER).orElse(null);
+                    game.view().set(Attributes.PENDING_GOLCONDA_CARD_ID, (UUID) null);
+                    game.view().set(Attributes.PENDING_GOLCONDA_PLAYER, (UUID) null);
                     if ("CANCEL".equals(choice) && targetCtrl.pool() >= 2) {
                         payPool(game, targetCtrl, 2);
+                        if (golcondaCardId != null && game.hasView(golcondaCardId)) {
+                            View golcondaCard = game.getView(golcondaCardId);
+                            String cardName = golcondaCard.optionalCard().map(Card::name).orElse(null);
+                            UUID ownerId = golcondaCard.ownerId();
+                            if (cardName != null && ownerId != null
+                                    && (golcondaPlayerId == null || golcondaPlayerId.equals(ownerId))) {
+                                game.views()
+                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                && !v.isAnyContested()
+                                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v))
+                                        .filter(v -> ownerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                        .filter(v -> v.optionalString(Attributes.RECYCLE_CANCELLED_CARD_NAME)
+                                                .map(n -> n.equalsIgnoreCase(cardName))
+                                                .orElse(false))
+                                        .forEach(v -> v.set(Attributes.RECYCLABLE_ASH_HEAP_CARD, golcondaCardId));
+                            }
+                        }
                         return;
                     }
                     actionView.subject().ifPresent(target -> resolveGolcondaRemoval(game, target, targetCtrl));

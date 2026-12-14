@@ -437,6 +437,10 @@ public final class CryptCardHelpers {
                 || !isAlly().test(game, minion)) {
             return false;
         }
+        String entitySub = minion.get(Card.SUBTYPE);
+        if ("Wraith".equalsIgnoreCase(entitySub) || "Zombie".equalsIgnoreCase(entitySub)) {
+            return true;
+        }
         return minion.optionalCard()
                 .map(c -> {
                     String sub = c.get(Card.SUBTYPE);
@@ -907,39 +911,6 @@ public final class CryptCardHelpers {
                         }));
     }
 
-    static TriggerDefinitionBuilder wilhelmContestedTitleSurchargeTrigger() {
-        return TriggerDefinitionBuilder.create("201468:contested_title_surcharge")
-                .name("Wilhelm Waldburg: Extra Contest Cost for Berlin Prince")
-                .onPhaseBegin(Phase.UNLOCK)
-                .subjectScope(TriggerSubjectScope.SELF)
-                .matchSubject(false)
-                .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay() && !v.isContested()
-                                && v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
-                        .ifPresent(wilhelm -> {
-                            if (context.subjectId() == null) {
-                                return;
-                            }
-                            PlayerView activePlayer = game.view().player(context.subjectId());
-                            activePlayer.controlledPermanents().stream()
-                                    .filter(v -> v.isInPlay() && !v.isContested())
-                                    .filter(v -> !v.id().equals(wilhelm.id()))
-                                    .filter(v -> v.optionalBoolean(Attributes.CONTESTED_TITLE, false))
-                                    .filter(v -> v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE
-                                            && "Berlin".equalsIgnoreCase(v.optionalString(Attributes.CITY).orElse("").trim()))
-                                    .toList()
-                                    .forEach(other -> {
-                                        if (other.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                                            StandardGameActions.payBlood(other, 1);
-                                        } else {
-                                            other.set(Attributes.TITLE, (String) null);
-                                            other.set(Attributes.CITY, (String) null);
-                                            other.set(Attributes.CONTESTED_TITLE, false);
-                                        }
-                                    });
-                        }));
-    }
-
     static TriggerDefinitionBuilder egothhaPreyLibraryBurnTrigger() {
         return TriggerDefinitionBuilder.create("200405:prey_library_burn")
                 .name("Egothha: Prey Burns Top Library Card")
@@ -1211,7 +1182,9 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> v.isInPlay()
+                                && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(unre -> {
                             if (!context.wasMinion()
                                     || !context.combatOpponentId().filter(unre.id()::equals).isPresent()) {
@@ -1252,10 +1225,14 @@ public final class CryptCardHelpers {
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested())
+                                && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(slag -> {
                             UUID drawnId = context.subjectId();
-                            if (drawnId == null || !context.isReplacementDraw()
+                            DrawCause cause = context.drawCause().orElse(null);
+                            boolean cardOrDiscardReplacement = cause == DrawCause.CARD_PLAY_REPLACEMENT
+                                    || cause == DrawCause.DISCARD_REPLACEMENT;
+                            if (drawnId == null || !cardOrDiscardReplacement
                                     || game.view().currentReferendum().isEmpty()
                                     || !game.hasView(drawnId)) {
                                 return;
@@ -1264,13 +1241,9 @@ public final class CryptCardHelpers {
                             String drawnName = drawn.optionalCard().map(Card::name).orElse(drawnId.toString());
                             slag.set(SLAG_LAST_REVEALED_CARD, drawnId);
                             slag.set(SLAG_LAST_REVEALED_NAME, drawnName);
+                            slag.set(Attributes.SLAG_PEEKED_CARD, drawnName);
                             slag.optionalId(Attributes.CONTROLLER).ifPresent(slagCtrl ->
-                                    game.view().recordActionStatusLog(
-                                            slagCtrl,
-                                            slag.id(),
-                                            "slag_reveal_replacement",
-                                            "Slag: referendum replacement revealed",
-                                            drawnName));
+                                    slag.set(Attributes.PRIVATE_PEEK_VIEWER, slagCtrl));
                         }));
     }
 
@@ -1282,25 +1255,44 @@ public final class CryptCardHelpers {
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested())
+                                && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(yseult -> {
                             UUID drawingPlayerId = context.drawingPlayerId().orElse(null);
                             if (drawingPlayerId == null
                                     || !context.isReplacementDraw()
-                                    || !drawingPlayerId.equals(yseult.controllerId())) {
+                                    || !drawingPlayerId.equals(yseult.controllerId())
+                                    || context.drawCause().orElse(null) != DrawCause.CARD_PLAY_REPLACEMENT
+                                    || !context.playingMinionId().filter(yseult.id()::equals).isPresent()) {
                                 return;
                             }
-                            boolean matchedByContext = context.drawCause().orElse(null) == DrawCause.CARD_PLAY_REPLACEMENT
-                                    && context.playingMinionId().filter(yseult.id()::equals).isPresent()
-                                    && context.sourceCardDefId()
-                                            .map(defId -> game.cards().byId(defId))
-                                            .map(card -> card.get(Disciplines.MELPOMINEE))
-                                            .filter(mel -> !mel.isBlank())
-                                            .isPresent();
-                            if (matchedByContext
-                                    || yseult.optionalBoolean(YSEULT_MEL_PLAYED, false)) {
-                                yseult.set(YSEULT_MEL_PLAYED, (String) null);
-                                yseult.set(CryptCardsWtoZ.YSEULT_EXTRA_DRAW_READY, true);
+                            // [LSJ 20011204-3]: Multi-discipline cards only trigger if actually played using [mel].
+                            boolean usedMel = false;
+                            String usedDiscs = context.usedDisciplines().orElse(null);
+                            if (usedDiscs != null && !usedDiscs.isBlank()) {
+                                for (String tok : usedDiscs.split(",")) {
+                                    String trimmed = tok.trim();
+                                    if ("mel".equalsIgnoreCase(trimmed)
+                                            || Disciplines.MELPOMINEE.equalsIgnoreCase(trimmed)) {
+                                        usedMel = true;
+                                        break;
+                                    }
+                                }
+                            } else {
+                                Card played = context.sourceCardDefId()
+                                        .map(game.cards()::byId)
+                                        .orElse(null);
+                                if (played != null && played.get(Disciplines.MELPOMINEE) != null
+                                        && !played.get(Disciplines.MELPOMINEE).isBlank()) {
+                                    long discCount = Disciplines.ALL.stream()
+                                            .filter(d -> played.get(d) != null && !played.get(d).isBlank())
+                                            .count();
+                                    usedMel = discCount == 1;
+                                }
+                            }
+                            if (usedMel) {
+                                int pending = yseult.optionalInteger(Attributes.YSEULT_EXTRA_DRAWS_PENDING, 0);
+                                yseult.set(Attributes.YSEULT_EXTRA_DRAWS_PENDING, pending + 1);
                             }
                         }));
     }
@@ -1616,9 +1608,6 @@ public static final String GRANT_ACTIVE_ATTR = "wave10eGrantActive";
     public static final String VIDAL_ACTIVE_REQUIREMENT =
             MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("vidalActiveRequirement");
 
-/** Serialized vampire flag set when {@code Yseult} ({@code 201492}) plays a {@code [mel]} card awaiting replacement. */
-    public static final String YSEULT_MEL_PLAYED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("yseultMelPlayed");
-
     /**
      * Shared crypt card helper (actionDefBleedBonus).
      */
@@ -1696,11 +1685,12 @@ public static ActionModifier actionDefBleedBonus(String actionDefId, int delta, 
                         minion.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
             }
         } else {
-            int life = minion.optionalInteger(Attributes.LIFE, 0) - 1;
+            int life = Math.max(0, minion.optionalInteger(Attributes.LIFE, 0) - 1);
+            minion.set(Attributes.LIFE, life);
             if (life <= 0) {
-                minion.burn(Region.ASH_HEAP);
-            } else {
-                minion.set(Attributes.LIFE, life);
+                boolean isImbued = minion.optionalCard().map(Card::isImbued).orElse(false);
+                game.queue().push(Events.changeMinionRegion(
+                        minion.id(), isImbued ? Region.INCAPACITATED : Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
             }
         }
     }
@@ -2383,6 +2373,7 @@ public static void drawTopLibraryCard(PlayerView player) {
                 isReadyAndUnlocked(),
                 (game, subject) -> subject != null
                         && !subject.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, subject)
                         && game.view().currentGameAction().isEmpty()
                         && !subject.isUsedThisTurn(actionId)
                         && game.views().anyMatch(v -> v.isInPlay()
@@ -2698,6 +2689,7 @@ public static GameActionDefinitionBuilder librarySearchToHandAction(
                             View found = action.optionalId(SEARCH_LIBRARY_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
+                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY)
                                     .orElse(null);
                             if (actor == null || found == null) {
                                 return;
@@ -2723,7 +2715,8 @@ public static GameActionDefinitionBuilder librarySearchToHandAction(
                 .usable(allOf(
                         isReadyAndUnlocked(),
                         (game, subject) -> subject != null
-                                && !subject.isContested()
+                                && !subject.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, subject)
                                 && !findLibraryCardsMatching(game, subject.controllerId(), matcher).isEmpty()));
     }
 
@@ -3069,6 +3062,26 @@ public static List<UUID> parseUuidList(String raw) {
      */
     public static GameActionDefinitionBuilder pollingBurnBloodForVote(
             String actionId, String label, String usedRefAttr, boolean requireMerged) {
+        return pollingBurnBloodForVote(actionId, label, usedRefAttr, requireMerged, false);
+    }
+
+    /**
+     * Builds a polling-step ability allowing a ready vampire to burn 1 blood for {@code +1} vote
+     * during a non-auto-passing referendum.
+     *
+     * @param actionId            unique game action identifier
+     * @param label               human-readable action name
+     * @param usedRefAttr         serialized vampire attribute storing the referendum UUID once used
+     * @param requireMerged       {@code true} if the ability is gated on {@link Attributes#MERGED}
+     * @param politicalActionOnly {@code true} if restricted to political action referendums (excluding Blood Hunts)
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder pollingBurnBloodForVote(
+            String actionId,
+            String label,
+            String usedRefAttr,
+            boolean requireMerged,
+            boolean politicalActionOnly) {
         return GameActionDefinitionBuilder.create(actionId)
                 .name(label)
                 .use()
@@ -3077,17 +3090,20 @@ public static List<UUID> parseUuidList(String raw) {
                 .usable((game, provider, subject) -> {
                     if (provider == null
                             || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, provider)
                             || (requireMerged && !provider.optionalBoolean(Attributes.MERGED, false))
                             || provider.optionalInteger(Attributes.BLOOD, 0) < 1
                             || subject == null
                             || !subject.id().equals(provider.controllerId())
                             || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
+                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                            || game.view().currentWindow() == GameWindow.PAY_COST) {
                         return false;
                     }
                     ReferendumView ref = game.view().currentReferendum().orElse(null);
                     if (ref == null
+                            || (politicalActionOnly && ref.isBloodHunt())
                             || ref.state() != ReferendumState.POLLING
                             || ref.optionalBoolean(Attributes.AUTO_PASSED, false)
                             || !Optional.of(subject.id()).equals(ref.impulsePlayerId())) {
@@ -3096,8 +3112,15 @@ public static List<UUID> parseUuidList(String raw) {
                     return !ref.id().toString().equals(provider.optionalString(usedRefAttr).orElse(null));
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(vamp -> {
-                    ReferendumView ref = game.view().mandatoryCurrentReferendum();
-                    if (vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (ref != null
+                            && ref.state() == ReferendumState.POLLING
+                            && (!politicalActionOnly || !ref.isBloodHunt())
+                            && !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
+                            && vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !vamp.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, vamp)
+                            && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                         StandardGameActions.payBlood(vamp, 1);
                         vamp.set(usedRefAttr, ref.id().toString());
                         ref.addMinionBonusVotes(vamp.id(), 1);
@@ -3593,16 +3616,19 @@ public static Card safeCardById(Game game, String id) {
             }
 
             private CostDelta evaluate(View source, CostContext ctx) {
-                if (ctx == null || ctx.card() == null || ctx.payingMinion() == null) {
+                if (ctx == null || ctx.card() == null || ctx.payingMinion() == null
+                        || ctx.actionType() == GameActionType.USE) {
                     return CostDelta.ZERO;
                 }
                 if (source != null) {
                     if (source.isAnyContested()
+                            || (ctx.game() != null && CombatModifier.isPermanentSuppressed(ctx.game(), source))
                             || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else if (ctx.payingMinion().isAnyContested()
+                        || (ctx.game() != null && CombatModifier.isPermanentSuppressed(ctx.game(), ctx.payingMinion()))
                         || ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                         || !cardId.equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
                     return CostDelta.ZERO;
@@ -3833,7 +3859,14 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
                         && CardRequirements.hasAnyClan(clans).test(game, opp));
     }
 
-/**
+    private static boolean isVidalActive(View subject) {
+        return subject != null
+                && !subject.isAnyContested()
+                && (subject.game() == null || !CombatModifier.isPermanentSuppressed(subject.game(), subject))
+                && "201446".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
+    /**
      * Tests whether {@code subject} is {@code Vidal Jarbeaux} ({@code 201446}) currently meeting
      * any title requirement.
      *
@@ -3841,14 +3874,13 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
      * @return {@code true} if Vidal is actively meeting a title
      */
     public static boolean vidalMeetsAnyTitle(View subject) {
-        if (subject == null || subject.isContested()
-                || !"201446".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (!isVidalActive(subject)) {
             return false;
         }
         return subject.optionalString(VIDAL_ACTIVE_REQUIREMENT).orElse("").startsWith("title:");
     }
 
-/**
+    /**
      * Tests whether {@code subject} is {@code Vidal Jarbeaux} ({@code 201446}) currently meeting
      * the specified clan requirement.
      *
@@ -3857,15 +3889,17 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
      * @return {@code true} if Vidal is actively meeting {@code clan}
      */
     public static boolean vidalMeetsClan(View subject, String clan) {
-        if (subject == null || clan == null || subject.isContested()
-                || !"201446".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (clan == null || !isVidalActive(subject)) {
             return false;
         }
         String active = subject.optionalString(VIDAL_ACTIVE_REQUIREMENT).orElse("");
-        return active.equalsIgnoreCase("clan:" + clan);
+        if (!active.startsWith("clan:")) {
+            return false;
+        }
+        return CardRequirements.clansMatch(active.substring("clan:".length()), clan);
     }
 
-/**
+    /**
      * Tests whether {@code subject} is {@code Vidal Jarbeaux} ({@code 201446}) currently meeting
      * the specified sect requirement (directly or via an active title's underlying sect).
      *
@@ -3874,15 +3908,14 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
      * @return {@code true} if Vidal is actively meeting {@code sect}
      */
     public static boolean vidalMeetsSect(View subject, Sect sect) {
-        if (subject == null || sect == null || subject.isContested()
-                || !"201446".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (sect == null || !isVidalActive(subject)) {
             return false;
         }
         String active = subject.optionalString(VIDAL_ACTIVE_REQUIREMENT).orElse("");
         if (active.equalsIgnoreCase("sect:" + sect.name())) {
             return true;
         }
-        if (active.startsWith("title:")) {
+        if (active.startsWith("title:") && !"title:VOTES_GENERIC".equals(active)) {
             try {
                 Title t = Title.valueOf(active.substring("title:".length()));
                 return t.sect() == sect;
@@ -3893,7 +3926,7 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
         return false;
     }
 
-/**
+    /**
      * Tests whether {@code subject} is {@code Vidal Jarbeaux} ({@code 201446}) currently meeting
      * the specified title requirement.
      *
@@ -3902,14 +3935,17 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
      * @return {@code true} if Vidal is actively meeting {@code title}
      */
     public static boolean vidalMeetsTitle(View subject, Title title) {
-        if (subject == null || title == null || subject.isContested()
-                || !"201446".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (title == null || !isVidalActive(subject)) {
             return false;
         }
-        return ("title:" + title.name()).equals(subject.optionalString(VIDAL_ACTIVE_REQUIREMENT).orElse(""));
+        String active = subject.optionalString(VIDAL_ACTIVE_REQUIREMENT).orElse("");
+        if ("title:VOTES_GENERIC".equals(active)) {
+            return title == Title.VOTES_1 || title == Title.VOTES_2;
+        }
+        return ("title:" + title.name()).equals(active);
     }
 
-/**
+    /**
      * Tests whether {@code subject} is {@code Vidal Jarbeaux} ({@code 201446}) currently meeting
      * the specified non-infernal vampire trait requirement.
      *
@@ -3918,13 +3954,17 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
      * @return {@code true} if Vidal is actively meeting {@code traitAttribute}
      */
     public static boolean vidalMeetsTrait(View subject, String traitAttribute) {
-        if (subject == null || traitAttribute == null || "infernal".equalsIgnoreCase(traitAttribute)
-                || subject.isContested()
-                || !"201446".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (traitAttribute == null || "infernal".equalsIgnoreCase(traitAttribute)
+                || !isVidalActive(subject)) {
             return false;
         }
-        return ("trait:" + traitAttribute).equalsIgnoreCase(
-                subject.optionalString(VIDAL_ACTIVE_REQUIREMENT).orElse(""));
+        String active = subject.optionalString(VIDAL_ACTIVE_REQUIREMENT).orElse("");
+        if ("trait:slave".equalsIgnoreCase(active)
+                && ("slave".equalsIgnoreCase(traitAttribute)
+                        || Card.SLAVE_CLAN.equalsIgnoreCase(traitAttribute))) {
+            return true;
+        }
+        return ("trait:" + traitAttribute).equalsIgnoreCase(active);
     }
 
     /**

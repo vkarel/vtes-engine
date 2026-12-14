@@ -227,6 +227,21 @@ public interface CombatModifier {
     }
 
     /**
+     * Tests whether {@code pressingMinion} is forbidden from pressing to continue combat
+     * by {@code source} (e.g., {@code Sayshila} {@code 201250}).
+     *
+     * @param game           current game instance
+     * @param combat         active combat view
+     * @param source         uncontested in-play entity providing this modifier
+     * @param pressingMinion minion attempting to press to continue combat
+     * @return {@code true} if pressing to continue combat is forbidden
+     */
+    default boolean forbidsOpposingPressToContinue(
+            Game game, CombatView combat, View source, View pressingMinion) {
+        return false;
+    }
+
+    /**
      * Tests whether a normal damage {@code packet} inflicted on {@code target} should be upgraded
      * to aggravated damage.
      *
@@ -679,6 +694,23 @@ public interface CombatModifier {
     }
 
     /**
+     * Tests whether {@code minion} is forbidden from using maneuvers to maneuver to close range
+     * against {@code opponent} during {@code combat} due to {@code source} (e.g.,
+     * {@code Ysador the Foul} {@code 201491}).
+     *
+     * @param game     current game instance
+     * @param combat   active combat view
+     * @param source   uncontested in-play entity providing this modifier
+     * @param minion   combatant attempting to maneuver to close range
+     * @param opponent opposing combatant view, may be null
+     * @return {@code true} if maneuvering to close range is forbidden
+     */
+    default boolean isManeuverToCloseForbidden(
+            Game game, CombatView combat, View source, View minion, View opponent) {
+        return false;
+    }
+
+    /**
      * Tests whether {@code strikingMinion}'s {@code COMBAT_ENDS} strike is negated against
      * {@code opposingMinion} during {@code combat}.
      *
@@ -839,6 +871,34 @@ public interface CombatModifier {
     }
 
     /**
+     * Tests whether {@code minion} is forbidden from using maneuvers to maneuver to close range
+     * against {@code opponent} by any active uncontested in-play {@link CombatModifier}.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view
+     * @param minion   combatant attempting to maneuver to close range
+     * @param opponent opposing combatant view, may be null
+     * @return {@code true} if any active combat modifier forbids maneuvering to close range
+     */
+    static boolean isManeuverToCloseForbidden(
+            Game game, CombatView combat, View minion, View opponent) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(minion, "minion is null");
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.isManeuverToCloseForbidden(game, combat, source, minion, opponent)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Tests whether {@code strikingMinion}'s {@code COMBAT_ENDS} strike is negated against
      * {@code opposingMinion} by any active uncontested in-play {@link CombatModifier}.
      *
@@ -962,6 +1022,35 @@ public interface CombatModifier {
             }
             for (CombatModifier mod : modifiersOf(source)) {
                 if (mod.allowsOptionalNoStrike(game, combat, source, striker, opponent)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether any active in-play {@link CombatModifier} forbids {@code pressingMinion}
+     * from pressing to continue combat.
+     *
+     * @param game           current game instance
+     * @param combat         active combat view
+     * @param pressingMinion minion attempting to press to continue combat
+     * @return {@code true} if pressing to continue combat is forbidden
+     */
+    static boolean forbidsOpposingPressToContinue(
+            Game game, CombatView combat, View pressingMinion) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        if (pressingMinion == null) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.forbidsOpposingPressToContinue(game, combat, source, pressingMinion)) {
                     return true;
                 }
             }

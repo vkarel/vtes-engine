@@ -235,7 +235,8 @@ public final class StandardTriggers {
             return 0;
         }
         return game.views()
-                .filter(v -> !v.isContested()
+                .filter(v -> !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
                         && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> {
                     Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
