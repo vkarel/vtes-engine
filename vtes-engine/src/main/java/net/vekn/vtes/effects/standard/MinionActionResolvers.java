@@ -1,80 +1,31 @@
 package net.vekn.vtes.effects.standard;
 
-import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
-import net.vekn.vtes.Game;
-import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.exceptions.TraceContext;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
-
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
-import static net.vekn.vtes.effects.standard.StandardGameActions.BREAK_THE_BONDS_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.BREAK_THE_BONDS_LOCK;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_AUGURY_OF_DOOM;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_TIER_OF_SOULS;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ENTHRALL_DRAW_CRYPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.FIENDISH_TONGUE_UNLOCK;
-import static net.vekn.vtes.effects.standard.StandardGameActions.GAME_OF_MALKAV_CHOOSE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.HUNTING_THE_BEAST_ADD_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.PLATINUM_PROTOCOL_CORRUPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.PROPAGANDA_LOCK_MINION;
-import static net.vekn.vtes.effects.standard.StandardGameActions.SHROUD_OF_DECAY_DISCARD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.finishParentFollowUp;
-import static net.vekn.vtes.effects.standard.StandardGameActions.gainBloodCapped;
-import static net.vekn.vtes.effects.standard.StandardGameActions.hasAttachedCard;
-import static net.vekn.vtes.effects.standard.StandardGameActions.minionTargetValidator;
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.effects.standard.ActionModifierReactionHelpers.parentActionTargetPlayerId;
 import static net.vekn.vtes.effects.standard.ActionModifierReactionHelpers.resolveParentAction;
-import static net.vekn.vtes.effects.standard.StandardGameActions.parseCardStat;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
-import static net.vekn.vtes.effects.standard.StandardGameActions.resolveBleedAction;
-import static net.vekn.vtes.effects.standard.StandardGameActions.uncontrolledVampireTargetValidator;
+import static net.vekn.vtes.effects.standard.StandardGameActions.*;
 
 /**
  * Domain helpers, target validators, corruption counters, and resolvers for standard minion actions.
@@ -423,11 +374,11 @@ public final class MinionActionResolvers {
                     return game.views()
                             .filter(v -> v.id().equals(subjectId)
                                     || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                            && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                            && isAlly().test(game, v)
-                                            && v.optionalCard()
-                                                    .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
-                                                    .orElse(false)))
+                                    && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && isAlly().test(game, v)
+                                    && v.optionalCard()
+                                    .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                                    .orElse(false)))
                             .map(View::id)
                             .toList();
                 })
@@ -1043,7 +994,7 @@ public final class MinionActionResolvers {
                 if (vals.length == 2) {
                     result.put(
                             UUID.fromString(parts[0].trim()),
-                            new int[] { Integer.parseInt(vals[0].trim()), Integer.parseInt(vals[1].trim()) });
+                            new int[]{Integer.parseInt(vals[0].trim()), Integer.parseInt(vals[1].trim())});
                 }
             }
         }
@@ -1069,8 +1020,8 @@ public final class MinionActionResolvers {
                 .orElseThrow(() -> context.invalidArgument("Deep Song [ANI] requires target vampire").build());
         View targetVampire = game.getView(targetMinionId);
         context.require(() -> isVampire().test(game, targetVampire)
-                && targetVampire.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !targetVampire.isContested(),
+                        && targetVampire.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !targetVampire.isContested(),
                 "Target for Deep Song [ANI] must be an uncontested ready vampire");
         targetVampire.set(Attributes.LOCKED, true);
         CombatView.createFromAction(game, action, targetMinionId, action.actingMinionId(), false);
@@ -1333,8 +1284,8 @@ public final class MinionActionResolvers {
             PlayerView prey = ctrl.prey();
             boolean preyHasTorpor = prey != null && !prey.isOusted()
                     && game.views().anyMatch(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
-                            && isVampire().test(game, v));
+                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                    && isVampire().test(game, v));
             if (!preyHasTorpor) {
                 UUID ownerId = augury.optionalId(Attributes.OWNER).orElse(null);
                 augury.moveTo(Region.ASH_HEAP);
@@ -2237,8 +2188,8 @@ public final class MinionActionResolvers {
                             && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                             && isAlly().test(actionView.game(), v)
                             && v.optionalCard()
-                                    .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
-                                    .orElse(false));
+                            .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                            .orElse(false));
         };
     }
 
@@ -2322,9 +2273,13 @@ public final class MinionActionResolvers {
         return true;
     }
 
-    /** Internal follow-up prompt ID for {@code Eulogio Sánchez de los Reyes} library reordering. */
+    /**
+     * Internal follow-up prompt ID for {@code Eulogio Sánchez de los Reyes} library reordering.
+     */
     public static final String EULOGIO_REORDER_LIBRARY = "201750:reorder_prompt";
-    /** Internal follow-up prompt ID for {@code Ilonka} post-bleed hand reveal & random discard. */
+    /**
+     * Internal follow-up prompt ID for {@code Ilonka} post-bleed hand reveal & random discard.
+     */
     public static final String ILONKA_BLEED_RESPONSE = "201673:bleed_response";
 
     /**
@@ -2444,19 +2399,19 @@ public final class MinionActionResolvers {
                 .assignable(isVampire())
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
-                        Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose whether to look at hand and optionally discard a random card")
                         .options(av -> av.optionalBoolean(Attributes.ILONKA_HAND_PEEKED, false)
                                 ? List.of(
-                                        new ArgumentPromptSpec.OptionItem(
-                                                "DISCARD", "Discard 1 card at random from peeked hand"),
-                                        new ArgumentPromptSpec.OptionItem("PASS", "Keep hand unchanged"))
+                                new ArgumentPromptSpec.OptionItem(
+                                        "DISCARD", "Discard 1 card at random from peeked hand"),
+                                new ArgumentPromptSpec.OptionItem("PASS", "Keep hand unchanged"))
                                 : List.of(
-                                        new ArgumentPromptSpec.OptionItem(
-                                                "LOOK", "Look at hand first"),
-                                        new ArgumentPromptSpec.OptionItem(
-                                                "DISCARD", "Look at hand and discard 1 card at random"),
-                                        new ArgumentPromptSpec.OptionItem("PASS", "Decline")))
+                                new ArgumentPromptSpec.OptionItem(
+                                        "LOOK", "Look at hand first"),
+                                new ArgumentPromptSpec.OptionItem(
+                                        "DISCARD", "Look at hand and discard 1 card at random"),
+                                new ArgumentPromptSpec.OptionItem("PASS", "Decline")))
                         .build())
                 .evaluate((game, actionView) -> {
                     String choice = actionView.optionalString(Attributes.OPTION).orElse("PASS");

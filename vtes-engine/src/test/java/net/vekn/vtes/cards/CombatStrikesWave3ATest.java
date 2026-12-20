@@ -1,8 +1,5 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.stream.Stream;
-
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.StrikeKind;
@@ -14,6 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

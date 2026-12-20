@@ -1,9 +1,9 @@
 package net.vekn.vtes.protocol;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Structured error payload returned across service HTTP endpoints and WebSocket error frames.

@@ -1,9 +1,9 @@
 package net.vekn.vtes.events;
 
+import net.vekn.vtes.Game;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import net.vekn.vtes.Game;
 
 /**
  * Internal event queued when an active minion action enters {@code RESOLVING} state

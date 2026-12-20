@@ -1,15 +1,16 @@
 package net.vekn.vtes.utils;
 
+import net.vekn.vtes.exceptions.ValueFormatException;
+
 import java.util.Optional;
 import java.util.UUID;
-
-import net.vekn.vtes.exceptions.ValueFormatException;
 
 /**
  * Utility methods for parsing serialized attribute strings into strongly typed values.
  */
 public final class Conversions {
-    private Conversions() { }
+    private Conversions() {
+    }
 
     /**
      * Parses a string value into an {@link Integer}.
@@ -21,8 +22,7 @@ public final class Conversions {
     public static Integer toInteger(String value) {
         try {
             return Integer.valueOf(value);
-        }
-        catch(NumberFormatException e) {
+        } catch (NumberFormatException e) {
             throw new ValueFormatException(value, Integer.class, e);
         }
     }
@@ -57,8 +57,7 @@ public final class Conversions {
         }
         try {
             return UUID.fromString(value);
-        }
-        catch(IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             throw new ValueFormatException(value, UUID.class, e);
         }
     }
@@ -83,8 +82,8 @@ public final class Conversions {
     /**
      * Parses a string value into an enum constant of the specified enum class.
      *
-     * @param <T> the enum type
-     * @param value the string name of the enum constant
+     * @param <T>       the enum type
+     * @param value     the string name of the enum constant
      * @param enumClass the class of the enum
      * @return the matching enum constant
      * @throws ValueFormatException if {@code value} does not match any constant in the enum
@@ -95,8 +94,7 @@ public final class Conversions {
         }
         try {
             return Enum.valueOf(enumClass, value);
-        }
-        catch(IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             throw new ValueFormatException(value, enumClass, e);
         }
     }
@@ -104,8 +102,8 @@ public final class Conversions {
     /**
      * Attempts to parse a string value into an enum constant, returning empty on null or parse failure.
      *
-     * @param <T> the enum type
-     * @param value the string name of the enum constant
+     * @param <T>       the enum type
+     * @param value     the string name of the enum constant
      * @param enumClass the class of the enum
      * @return an optional containing the matching enum constant, or empty if parsing fails
      */

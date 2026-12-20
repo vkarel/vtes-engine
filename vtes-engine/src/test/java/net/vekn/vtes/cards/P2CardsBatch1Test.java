@@ -1,34 +1,17 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.triggers.TriggerContext;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.VoteSide;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.triggers.TriggerContext;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.MinionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Comprehensive unit and integration tests for all 21 Priority 2 (P2) Batch 1 cards.
@@ -178,11 +161,11 @@ class P2CardsBatch1Test {
 
         MinionView alicePol = addVampire(t, t.alice(), 5, 5, Map.of(), "Toreador", Region.READY);
         t.playCardAction(t.alice(), polCard, 0, alicePol)
-                .playCardAction(t.alice(), scorn, 0, alicePol)
                 .resolveCurrentActionUnblocked()
                 .provideArg(t.alice(), Attributes.CLAN, "Brujah");
 
         ReferendumView ref = t.advanceReferendumTo(ReferendumState.POLLING);
+        t.playCardAction(t.alice(), scorn, 0, alicePol);
         t.passReferendumImpulse(t.alice());
         ref.castDirectVotes(t.bob().id(), t.bob().id(), VoteSide.AGAINST, 1);
         t.resolveReferendum(null, null, VoteSide.FOR, 0);

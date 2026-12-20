@@ -1,14 +1,5 @@
 package net.vekn.vtes.views;
 
-import java.util.logging.Logger;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.Function;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.AttributeEffect;
@@ -21,15 +12,14 @@ import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.exceptions.ValueFormatException;
-import net.vekn.vtes.model.AttributeProvider;
-import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.model.GameActionMap;
-import net.vekn.vtes.model.GameProvider;
-import net.vekn.vtes.model.IdProvider;
-import net.vekn.vtes.model.LoggerProvider;
+import net.vekn.vtes.model.*;
 import net.vekn.vtes.triggers.Trigger;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.utils.Conversions;
+
+import java.util.*;
+import java.util.function.Function;
+import java.util.logging.Logger;
 
 /**
  * Base abstract view representing a typed domain projection over an underlying
@@ -143,8 +133,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (Attributes.BLOOD.equals(attribute) && current != null && value != null
                 && isInPlay() && !isContested()
                 && attachedViews.stream().anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
-                        && "101518".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                && !v.isContested()
+                && "101518".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
             try {
                 if (Integer.parseInt(value) > Integer.parseInt(current)) {
                     return;
@@ -206,8 +196,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (Attributes.LOCKED.equals(attribute) && !value && game() != null
                 && net.vekn.vtes.cards.CardRequirements.isMinion().test(game(), this)
                 && game().view().currentAction()
-                        .map(a -> a.optionalBoolean(Attributes.MINIONS_CANNOT_UNLOCK, false))
-                        .orElse(false)) {
+                .map(a -> a.optionalBoolean(Attributes.MINIONS_CANNOT_UNLOCK, false))
+                .orElse(false)) {
             return;
         }
         set(attribute, String.valueOf(value));
@@ -383,8 +373,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 && region == Region.IN_PLAY
                 && game() != null
                 && optionalCard()
-                        .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
-                        .orElse(false)) {
+                .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false)) {
             if (optionalCard().map(c -> c.isElectronic() || c.isVehicle()).orElse(false)) {
                 game().view().currentAction()
                         .ifPresent(act -> set(Attributes.EQUIPPED_FROM_HAND_ACTION_ID, act.id()));
@@ -492,8 +482,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 && currentRegion != Region.CONTESTED
                 && game() != null
                 && optionalCard()
-                        .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)) && c.isLocation())
-                        .orElse(false)) {
+                .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)) && c.isLocation())
+                .orElse(false)) {
             game().views()
                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                     .filter(v -> !v.isContested())
@@ -506,15 +496,15 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     .orElse(null);
             int nextIndex = ownerId == null ? 0
                     : game().views()
-                            .filter(v -> !v.id().equals(id()))
-                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
-                            .filter(v -> v.optionalId(Attributes.OWNER)
-                                    .or(() -> v.optionalId(Attributes.CONTROLLER))
-                                    .map(ownerId::equals)
-                                    .orElse(false))
-                            .mapToInt(v -> v.optionalInteger(Attributes.INDEX, -1))
-                            .max()
-                            .orElse(-1) + 1;
+                    .filter(v -> !v.id().equals(id()))
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                    .filter(v -> v.optionalId(Attributes.OWNER)
+                            .or(() -> v.optionalId(Attributes.CONTROLLER))
+                            .map(ownerId::equals)
+                            .orElse(false))
+                    .mapToInt(v -> v.optionalInteger(Attributes.INDEX, -1))
+                    .max()
+                    .orElse(-1) + 1;
             set(Attributes.INDEX, nextIndex);
         }
         set(Attributes.REGION, region);
@@ -1085,9 +1075,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (Attributes.TITLE.equals(attribute)
                 && !isContested()
                 && (optionalBoolean(Attributes.CANNOT_RECEIVE_TITLE, false)
-                        || optionalCard()
-                                .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_RECEIVE_TITLE)))
-                                .orElse(false))) {
+                || optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_RECEIVE_TITLE)))
+                .orElse(false))) {
             return Value.of(defaultValue);
         }
         return attributeEffectPipeline.evaluate(attribute, defaultValue);
@@ -1149,9 +1139,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (Attributes.TITLE.equals(attribute)
                 && !isContested()
                 && (optionalBoolean(Attributes.CANNOT_RECEIVE_TITLE, false)
-                        || optionalCard()
-                                .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_RECEIVE_TITLE)))
-                                .orElse(false))) {
+                || optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_RECEIVE_TITLE)))
+                .orElse(false))) {
             return Value.of(defaultValue);
         }
         return attributeEffectPipeline.evaluateEnum(attribute, enumClass, defaultValue);
@@ -1308,7 +1298,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      * player).
      *
      * @return {@code true} if this view can receive provided game actions;
-     *         {@code false} otherwise
+     * {@code false} otherwise
      */
     protected boolean canReceiveProvidedGameActions() {
         return (isInPlay() && !isContested())

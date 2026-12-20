@@ -666,35 +666,6 @@
     "abstain": "Zdržel se"
   },
   "actionDesc": {
-    "withQualifiers": "{{base}} ({{qualifiers}})",
-    "strike": {
-      "dodge": "Úhyb",
-      "combatEnds": "Konec boje",
-      "handStrike": "Úder rukou",
-      "handStrikeFor": "Úder rukou za {{amount}}",
-      "handStrikeForAggravated": "Úder rukou za {{amount}} agravované",
-      "weaponStrike": "Úder zbraní",
-      "weaponStrikeFor": "Úder zbraní za {{amount}}",
-      "weaponStrikeForAggravated": "Úder zbraní za {{amount}} agravované",
-      "generic": "Úder",
-      "aggravatedAmount": "{{amount}} agravované"
-    },
-    "qualifier": {
-      "aggravated": "agravované",
-      "undodgeable": "nelze uhnout",
-      "firstStrike": "první úder"
-    },
-    "combat": {
-      "maneuver": "Manévr",
-      "press": "Tlak (Press)",
-      "preventDamage": "Prevence zranění",
-      "additionalStrikeOne": "+1 další úder",
-      "additionalStrikeMany": "+{{count}} další údery",
-      "limitedAdditionalStrike": "+1 omezený další úder",
-      "limitedAdditionalStrikeMany": "+{{count}} omezené další údery",
-      "additionalStrike": "Další úder",
-      "effect": "Bojový efekt"
-    },
     "modifier": {
       "reaction": "Reakce",
       "actionModifier": "Modifikátor akce"

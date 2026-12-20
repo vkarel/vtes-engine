@@ -1,9 +1,9 @@
 package net.vekn.vtes.events;
 
+import net.vekn.vtes.Game;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import net.vekn.vtes.Game;
 
 /**
  * Event representing the end of a player's turn.

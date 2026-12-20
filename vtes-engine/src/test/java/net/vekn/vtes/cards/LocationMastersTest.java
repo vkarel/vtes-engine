@@ -1,35 +1,20 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.messages.*;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
-import net.vekn.vtes.Environment;
-import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.DeclareBlock;
-import net.vekn.vtes.messages.DeclineBlocks;
-import net.vekn.vtes.messages.PassActionImpulse;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
-import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
-
-import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -266,7 +251,7 @@ class LocationMastersTest {
         f.game().view().setActivePlayer(f.bob().id());
         f.bob().set(Attributes.POOL, 1);
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                playMasterFromHand(f.game(), f.bob(), f.bobExtId(), bobParthenon))
+                        playMasterFromHand(f.game(), f.bob(), f.bobExtId(), bobParthenon))
                 .isInstanceOf(RuntimeException.class);
     }
 

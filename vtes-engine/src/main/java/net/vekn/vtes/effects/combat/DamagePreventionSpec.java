@@ -1,13 +1,13 @@
 package net.vekn.vtes.effects.combat;
 
-import java.util.EnumSet;
-import java.util.Objects;
-import java.util.Set;
-
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+
+import java.util.EnumSet;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Specification describing a damage-prevention capability from a combat card, armor/equipment,

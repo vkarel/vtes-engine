@@ -3,17 +3,7 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -46,7 +36,7 @@ class ReactionWave25Test {
     @Test
     void shouldMarkAllSevenFinalReactionCardsImplemented() {
         CardTestHarness t = CardTestHarness.threePlayer();
-        for (String id : new String[] { "100432", "100534", "100621", "100815", "101049", "101058", "102186" }) {
+        for (String id : new String[]{"100432", "100534", "100621", "100815", "101049", "101058", "102186"}) {
             assertThat(t.cards().byId(id).isImplemented()).as("card %s implemented", id).isTrue();
         }
     }

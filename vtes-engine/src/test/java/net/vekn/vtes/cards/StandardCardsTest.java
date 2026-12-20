@@ -1,42 +1,22 @@
 package net.vekn.vtes.cards;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.MinionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
-
+import net.vekn.vtes.views.*;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -162,7 +142,7 @@ class StandardCardsTest {
             "102381, 2", // Hálito Negro: [obl] or [tha], [OBL] or [THA]
             "100575, 3", // Donate: modifier/reaction/combat
             "100395, 3", // Concordance: [ser], [dai]+infernal, [DAI]+infernal
-            "100878, 4", // Hall of Hades' Court: [dom], [tem] cancel, [TEM] mod/react multiplier
+            "100878, 5", // Hall of Hades' Court: [dom], [tem] cancel mod/react, [TEM] mod/react multiplier
             "100022, 3", // Adhocracy: ani / chi / pot
             "102247, 1"  // Break the Bonds: single multi-discipline action (ani/obf/pre)
     })

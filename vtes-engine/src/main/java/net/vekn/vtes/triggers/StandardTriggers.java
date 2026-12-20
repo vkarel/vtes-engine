@@ -1,15 +1,12 @@
 package net.vekn.vtes.triggers;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Cards;
-import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
@@ -18,25 +15,44 @@ import net.vekn.vtes.views.MarkerLifetimes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Factory and repository builder for built-in VTES engine phase triggers and card-defined triggers.
  */
 public final class StandardTriggers {
-    /** Built-in unlock-phase begin trigger that unlocks the active Methuselah's locked in-play permanents. */
+    /**
+     * Built-in unlock-phase begin trigger that unlocks the active Methuselah's locked in-play permanents.
+     */
     public static final String UNLOCK_PHASE_BEGIN_UNLOCK = "standard_unlock_phase_begin_unlock";
-    /** Built-in unlock-phase begin trigger that resets per-unlock-phase Edge pool usage. */
+    /**
+     * Built-in unlock-phase begin trigger that resets per-unlock-phase Edge pool usage.
+     */
     public static final String UNLOCK_PHASE_BEGIN_RESET_EDGE = "standard_unlock_phase_begin_reset_edge";
-    /** Built-in unlock-phase end trigger that clears temporary hunting ground usage and blood-gain counters. */
+    /**
+     * Built-in unlock-phase end trigger that clears temporary hunting ground usage and blood-gain counters.
+     */
     public static final String UNLOCK_PHASE_END_CLEAR_HUNTING_GROUNDS = "standard_unlock_phase_end_clear_hunting_grounds";
-    /** Built-in master-phase end trigger that refills a Methuselah's master phase actions. */
+    /**
+     * Built-in master-phase end trigger that refills a Methuselah's master phase actions.
+     */
     public static final String MASTER_PHASE_END_REFILL = "standard_master_phase_end_refill";
-    /** Built-in influence-phase begin trigger that grants the active Methuselah's influence transfers. */
+    /**
+     * Built-in influence-phase begin trigger that grants the active Methuselah's influence transfers.
+     */
     public static final String INFLUENCE_PHASE_BEGIN_TRANSFERS = "standard_influence_phase_begin_transfers";
-    /** Built-in influence-phase begin trigger that moves controlled allies from uncontrolled to ready. */
+    /**
+     * Built-in influence-phase begin trigger that moves controlled allies from uncontrolled to ready.
+     */
     public static final String INFLUENCE_PHASE_BEGIN_READY_ALLIES = "standard_influence_phase_begin_ready_allies";
-    /** Built-in discard-phase begin trigger that grants the active Methuselah their discard phase action. */
+    /**
+     * Built-in discard-phase begin trigger that grants the active Methuselah their discard phase action.
+     */
     public static final String DISCARD_PHASE_BEGIN_ACTIONS = "standard_discard_phase_begin_actions";
-    /** Built-in discard-phase end trigger that clears temporary turn-end flags and unlocks marked minions. */
+    /**
+     * Built-in discard-phase end trigger that clears temporary turn-end flags and unlocks marked minions.
+     */
     public static final String DISCARD_PHASE_END_CLEAR_TEMP_FLAGS = "discard_phase_end_clear_temp_flags";
 
     private StandardTriggers() {
@@ -60,7 +76,6 @@ public final class StandardTriggers {
                         .ifPresent(player -> {
                             unlockControlledPermanents(player);
                             StandardGameActions.returnTemporaryControlMinions(game);
-                            resolveClotCounters(game, player);
                             clearTurnStartFlags(game, player);
                             resolveUncontestedPermanentsAndTitles(game, player);
                         }))
@@ -98,23 +113,6 @@ public final class StandardTriggers {
         } else {
             v.set(Attributes.LOCKED, false);
         }
-    }
-
-    private static void resolveClotCounters(Game game, PlayerView player) {
-        game.views()
-                .filter(v -> v.isInPlay()
-                        && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && v.optionalInteger(Attributes.CLOT_COUNTERS, 0) > 0)
-                .toList()
-                .forEach(v -> {
-                    if (CardRequirements.isVampire().test(game, v)) {
-                        if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
-                            v.moveTo(Region.TORPOR);
-                        }
-                    } else {
-                        v.burn(Region.ASH_HEAP);
-                    }
-                });
     }
 
     private static void clearTurnStartFlags(Game game, PlayerView player) {
@@ -359,9 +357,16 @@ public final class StandardTriggers {
                             });
                     MarkerLifetimes.expireAll(game, MarkerLifetime.DISCARD_PHASE_END_GLOBAL);
                     game.views().toList().forEach(v -> {
+                        if (v.optionalInteger(Attributes.FUTURE_ACTION_STEALTH_CHARGES, 0) > 0) {
+                            v.set(Attributes.FUTURE_ACTION_STEALTH_CHARGES, (String) null);
+                        }
+                        if (v.optionalInteger(Attributes.EXTRA_BLEED_ACTIONS_THIS_TURN, 0) > 0) {
+                            v.set(Attributes.EXTRA_BLEED_ACTIONS_THIS_TURN, (String) null);
+                        }
                         if (v.optionalBoolean(Attributes.UNLOCK_AT_END_OF_TURN, false)) {
                             v.set(Attributes.UNLOCK_AT_END_OF_TURN, (String) null);
-                            if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                            Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                            if (r == Region.READY || r == Region.TORPOR) {
                                 v.set(Attributes.LOCKED, false);
                             }
                         }
@@ -377,7 +382,7 @@ public final class StandardTriggers {
                         && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(player.game(), v)
                         && "201684".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
                         && !v.optionalBoolean(Attributes.LOCKED, false))
                 .forEach(v -> v.set(Attributes.LOCKED, true));
     }

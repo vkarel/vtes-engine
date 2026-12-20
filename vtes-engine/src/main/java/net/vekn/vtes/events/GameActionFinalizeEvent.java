@@ -1,9 +1,9 @@
 package net.vekn.vtes.events;
 
+import net.vekn.vtes.Game;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import net.vekn.vtes.Game;
 
 /**
  * Event representing the finalization and cleanup of a game action.

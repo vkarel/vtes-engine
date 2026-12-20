@@ -1,123 +1,33 @@
 package net.vekn.vtes.cards.library.reaction;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.definitions.ActionResolutionEffect;
 import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.PressGrant;
+import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.ActionResolutionEffect;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionResolutionTiming;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.actingMinionMatches;
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canDeclareCrossTableBlock;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.canPayConviction;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveAction;
-import static net.vekn.vtes.cards.CardRequirements.hasActivePoliticalReferendum;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveReferendum;
-import static net.vekn.vtes.cards.CardRequirements.hasAnySect;
-import static net.vekn.vtes.cards.CardRequirements.hasBleedRedirectTarget;
-import static net.vekn.vtes.cards.CardRequirements.hasBlockingMinion;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasPath;
-import static net.vekn.vtes.cards.CardRequirements.hasPriority;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.imbuedWith;
-import static net.vekn.vtes.cards.CardRequirements.inActionState;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isAwakeForCurrentAction;
-import static net.vekn.vtes.cards.CardRequirements.isBlackHand;
-import static net.vekn.vtes.cards.CardRequirements.isBleedAction;
-import static net.vekn.vtes.cards.CardRequirements.isBlockingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isDirectedAtController;
-import static net.vekn.vtes.cards.CardRequirements.isHuntAction;
-import static net.vekn.vtes.cards.CardRequirements.isImbued;
-import static net.vekn.vtes.cards.CardRequirements.isInfernal;
-import static net.vekn.vtes.cards.CardRequirements.isLocked;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isNonTitled;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isPoliticalAction;
-import static net.vekn.vtes.cards.CardRequirements.isPredatorActing;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isReadyToReact;
-import static net.vekn.vtes.cards.CardRequirements.isTitled;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
-import static net.vekn.vtes.cards.CardRequirements.readyToReactWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAll;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAllSuperior;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAny;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAnySuperior;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithTitle;
+import java.util.*;
+import java.util.function.BiPredicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
 
 /**
@@ -141,34 +51,34 @@ public final class ReactionCardsAtoK {
         add(cards, babble("100122"));
 
         add(cards, CardBuilder.create("102218")
-                        .name("Bait and Switch")
-                        .type("Reaction")
-                        .title(Title.BARON)
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
-                                .assignable(vampireWithTitle(Title.BARON))
-                                .usable(allOf(
-                                        isReadyToReact(),
-                                        inActionState(ActionState.BLOCKS_DECLINED),
-                                        isBleedAction(),
-                                        isDirectedAtController(),
-                                        hasBleedRedirectTarget()))
-                                .argument(StandardGameActions.bleedRedirectTargetArgument())));
+                .name("Bait and Switch")
+                .type("Reaction")
+                .title(Title.BARON)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
+                        .assignable(vampireWithTitle(Title.BARON))
+                        .usable(allOf(
+                                isReadyToReact(),
+                                inActionState(ActionState.BLOCKS_DECLINED),
+                                isBleedAction(),
+                                isDirectedAtController(),
+                                hasBleedRedirectTarget()))
+                        .argument(StandardGameActions.bleedRedirectTargetArgument())));
 
         add(cards, CardBuilder.create("100132")
-                        .name("Banner of Neutrality")
-                        .type("Reaction")
-                        .sect(Sect.INDEPENDENT, Sect.ANARCH)
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Banner of Neutrality"))
-                                .assignable(allOf(isVampire(), hasAnySect(Sect.INDEPENDENT, Sect.ANARCH)))
-                                .usable(allOf(
-                                        isReadyToReact(),
-                                        isBleedAction(),
-                                        isDirectedAtController(),
-                                        actingMinionMatches(allOf(isVampire(), hasAnySect(Sect.CAMARILLA, Sect.SABBAT)))))));
+                .name("Banner of Neutrality")
+                .type("Reaction")
+                .sect(Sect.INDEPENDENT, Sect.ANARCH)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Banner of Neutrality"))
+                        .assignable(allOf(isVampire(), hasAnySect(Sect.INDEPENDENT, Sect.ANARCH)))
+                        .usable(allOf(
+                                isReadyToReact(),
+                                isBleedAction(),
+                                isDirectedAtController(),
+                                actingMinionMatches(allOf(isVampire(), hasAnySect(Sect.CAMARILLA, Sect.SABBAT)))))));
 
         add(cards, bindTheNightWalker("100161"));
 
@@ -187,21 +97,21 @@ public final class ReactionCardsAtoK {
         add(cards, cardinalSinInsubordination("100296"));
 
         add(cards, CardBuilder.create("100308")
-                        .name("Cats' Guidance")
-                        .type("Reaction")
-                        .disciplines("ani")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .usableAfterBlocking()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false))))
-                                .assignable(vampireWith("ani"))
-                                .usable(allOf(isReady(), isLocked())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Cats' Guidance"))
-                                .assignable(vampireWithSuperior("ani"))
-                                .usable(allOf(isReadyToReact(), canGainIntercept()))));
+                .name("Cats' Guidance")
+                .type("Reaction")
+                .disciplines("ani")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .usableAfterBlocking()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
+                        .assignable(vampireWith("ani"))
+                        .usable(allOf(isReady(), isLocked())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Cats' Guidance"))
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, conflictOfInterests("100404"));
 
@@ -216,71 +126,71 @@ public final class ReactionCardsAtoK {
         add(cards, theDeadliestSin("100505"));
 
         add(cards, CardBuilder.create("102219")
-                        .name("Deep Ecology")
-                        .type("Reaction")
-                        .sect(Sect.ANARCH)
-                        .disciplines("ani for pro")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 2, "+2 intercept from Deep Ecology"))
-                                .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
-                                .usable(allOf(isReadyToReact(), canGainIntercept(), isDirectedAtController())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Deep Ecology"))
-                                .assignable(allOf(vampireWith("for"), hasSect(Sect.ANARCH)))
-                                .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false))))
-                                .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))
-                                .usable(allOf(isReady(), isLocked(), canPayBlood(1)))
-                                .variableBloodCost((game, av) -> 1)));
+                .name("Deep Ecology")
+                .type("Reaction")
+                .sect(Sect.ANARCH)
+                .disciplines("ani for pro")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Deep Ecology"))
+                        .assignable(allOf(vampireWith("ani"), hasSect(Sect.ANARCH)))
+                        .usable(allOf(isReadyToReact(), canGainIntercept(), isDirectedAtController())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.BLEED_AMOUNT, -2, "-2 bleed from Deep Ecology"))
+                        .assignable(allOf(vampireWith("for"), hasSect(Sect.ANARCH)))
+                        .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
+                        .assignable(allOf(vampireWith("pro"), hasSect(Sect.ANARCH)))
+                        .usable(allOf(isReady(), isLocked(), canPayBlood(1)))
+                        .variableBloodCost((game, av) -> 1)));
 
         add(cards, CardBuilder.create("100518")
-                        .name("Deflection")
-                        .type("Reaction")
-                        .disciplines("dom")
-                        .bloodCost(1)
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
-                                .assignable(vampireWith("dom"))
-                                .usable(allOf(
-                                        readyToReactWithBlood(1),
-                                        inActionState(ActionState.BLOCKS_DECLINED),
-                                        isBleedAction(),
-                                        isDirectedAtController(),
-                                        hasBleedRedirectTarget()))
-                                .argument(StandardGameActions.bleedRedirectTargetArgument()))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .onAttach(StandardGameActions.redirectBleedOnAttach(false)))
-                                .assignable(vampireWithSuperior("dom"))
-                                .usable(allOf(
-                                        readyToReactWithBlood(1),
-                                        inActionState(ActionState.BLOCKS_DECLINED),
-                                        isBleedAction(),
-                                        isDirectedAtController(),
-                                        hasBleedRedirectTarget()))
-                                .argument(StandardGameActions.bleedRedirectTargetArgument())));
+                .name("Deflection")
+                .type("Reaction")
+                .disciplines("dom")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(true)))
+                        .assignable(vampireWith("dom"))
+                        .usable(allOf(
+                                readyToReactWithBlood(1),
+                                inActionState(ActionState.BLOCKS_DECLINED),
+                                isBleedAction(),
+                                isDirectedAtController(),
+                                hasBleedRedirectTarget()))
+                        .argument(StandardGameActions.bleedRedirectTargetArgument()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach(StandardGameActions.redirectBleedOnAttach(false)))
+                        .assignable(vampireWithSuperior("dom"))
+                        .usable(allOf(
+                                readyToReactWithBlood(1),
+                                inActionState(ActionState.BLOCKS_DECLINED),
+                                isBleedAction(),
+                                isDirectedAtController(),
+                                hasBleedRedirectTarget()))
+                        .argument(StandardGameActions.bleedRedirectTargetArgument())));
 
         add(cards, CardBuilder.create("100519")
-                        .name("Delaying Tactics")
-                        .type("Reaction")
-                        .bloodCost(1)
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .onAttach((game, action, effect) -> game.view().currentReferendum()
-                                                .ifPresent(ref -> ref.cancel(effect.subject()
-                                                        .flatMap(s -> s.optionalId(Attributes.CONTROLLER))
-                                                        .orElse(null)))))
-                                .assignable(isVampire())
-                                .usable(allOf(
-                                        readyToReactWithBlood(1),
-                                        hasActivePoliticalReferendum(),
-                                        inReferendumState(ReferendumState.POLLING)))));
+                .name("Delaying Tactics")
+                .type("Reaction")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> game.view().currentReferendum()
+                                        .ifPresent(ref -> ref.cancel(effect.subject()
+                                                .flatMap(s -> s.optionalId(Attributes.CONTROLLER))
+                                                .orElse(null)))))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                readyToReactWithBlood(1),
+                                hasActivePoliticalReferendum(),
+                                inReferendumState(ReferendumState.POLLING)))));
 
         add(cards, detectAuthority("100532"));
 
@@ -289,88 +199,88 @@ public final class ReactionCardsAtoK {
         add(cards, diabolicLure("100542"));
 
         add(cards, CardBuilder.create("102353")
-                        .name("Dogged Pursuit")
-                        .type("Reaction")
-                        .clan("Ravnos")
-                        .disciplines("ani")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .requiresBlock()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false)))
-                                        .resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ALWAYS,
-                                                (game, action, effect) -> StandardGameActions.applyDoggedPursuitResolution(
-                                                        game, action, effect, false))))
-                                .assignable(allOf(vampireWith("ani"), hasClan("Ravnos")))
-                                .usable(StandardGameActions::canMinionAttemptUnlockBlock)
-                                .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .requiresBlock()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false)))
-                                        .resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ALWAYS,
-                                                (game, action, effect) -> StandardGameActions.applyDoggedPursuitResolution(
-                                                        game, action, effect, true))))
-                                .assignable(allOf(vampireWithSuperior("ani"), hasClan("Ravnos")))
-                                .usable(StandardGameActions::canMinionAttemptUnlockBlock)
-                                .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
-                        .gameAction(GameActionDefinitionBuilder.create(StandardGameActions.DOGGED_PURSUIT_INTERCEPT)
-                                .name("Dogged Pursuit: Burn for +1 Intercept")
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Dogged Pursuit")
-                                        .onAttach((game, action, effect) -> effect.optionalId(Attributes.SOURCE_CARD)
-                                                .map(game::getView)
-                                                .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
-                                .assignable(isVampire())
-                                .usable(allOf(isReadyToReact(), canGainIntercept()))
-                                .usable((game, provider, subject) -> provider != null
-                                        && provider.isInPlay()
-                                        && !provider.isContested()
-                                        && subject != null
-                                        && Optional.of(subject.id()).equals(provider.attachedToId()))));
+                .name("Dogged Pursuit")
+                .type("Reaction")
+                .clan("Ravnos")
+                .disciplines("ani")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .requiresBlock()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false)))
+                                .resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ALWAYS,
+                                        (game, action, effect) -> StandardGameActions.applyDoggedPursuitResolution(
+                                                game, action, effect, false))))
+                        .assignable(allOf(vampireWith("ani"), hasClan("Ravnos")))
+                        .usable(StandardGameActions::canMinionAttemptUnlockBlock)
+                        .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .requiresBlock()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false)))
+                                .resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ALWAYS,
+                                        (game, action, effect) -> StandardGameActions.applyDoggedPursuitResolution(
+                                                game, action, effect, true))))
+                        .assignable(allOf(vampireWithSuperior("ani"), hasClan("Ravnos")))
+                        .usable(StandardGameActions::canMinionAttemptUnlockBlock)
+                        .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
+                .gameAction(GameActionDefinitionBuilder.create(StandardGameActions.DOGGED_PURSUIT_INTERCEPT)
+                        .name("Dogged Pursuit: Burn for +1 Intercept")
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Dogged Pursuit")
+                                .onAttach((game, action, effect) -> effect.optionalId(Attributes.SOURCE_CARD)
+                                        .map(game::getView)
+                                        .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
+                        .assignable(isVampire())
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && Optional.of(subject.id()).equals(provider.attachedToId()))));
 
         add(cards, dreadGaze("100586"));
 
         add(cards, CardBuilder.create("100598")
-                        .name("Eagle's Sight")
-                        .type("Reaction")
-                        .disciplines("aus")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Eagle's Sight"))
-                                .assignable(vampireWith("aus"))
-                                .usable(allOf(isReadyToReact(), canGainIntercept())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .requiresBlock()
-                                        .ignoresBlockingRestrictions())
-                                .assignable(vampireWithSuperior("aus"))
-                                .usable(canDeclareCrossTableBlock())));
+                .name("Eagle's Sight")
+                .type("Reaction")
+                .disciplines("aus")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Eagle's Sight"))
+                        .assignable(vampireWith("aus"))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .requiresBlock()
+                                .ignoresBlockingRestrictions())
+                        .assignable(vampireWithSuperior("aus"))
+                        .usable(canDeclareCrossTableBlock())));
 
         add(cards, earsOfTheHare("100599"));
 
         add(cards, ecstasy("100610"));
 
         add(cards, CardBuilder.create("100618")
-                        .name("Elder Intervention")
-                        .type("Reaction")
-                        .bloodCost(1)
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 2, "+2 intercept from Elder Intervention"))
-                                .delayReplacementAfterAction()
-                                .assignable(isVampire())
-                                .usable(allOf(
-                                        readyToReactWithBlood(1),
-                                        canGainIntercept(),
-                                        isBleedAction(),
-                                        isDirectedAtController(),
-                                        (game, subject) -> game != null && game.view().currentAction()
-                                                .map(a -> a.attachedEffects().stream().noneMatch(e ->
-                                                        java.util.Optional.of(subject.id()).equals(e.subjectId())
-                                                                && "101343".equals(e.optionalCardId().orElse(null))))
-                                                .orElse(false)))));
+                .name("Elder Intervention")
+                .type("Reaction")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Elder Intervention"))
+                        .delayReplacementAfterAction()
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                readyToReactWithBlood(1),
+                                canGainIntercept(),
+                                isBleedAction(),
+                                isDirectedAtController(),
+                                (game, subject) -> game != null && game.view().currentAction()
+                                        .map(a -> a.attachedEffects().stream().noneMatch(e ->
+                                                java.util.Optional.of(subject.id()).equals(e.subjectId())
+                                                        && "101343".equals(e.optionalCardId().orElse(null))))
+                                        .orElse(false)))));
 
         add(cards, elderKindredNetwork("100619"));
 
@@ -388,77 +298,77 @@ public final class ReactionCardsAtoK {
         add(cards, emboldenedCouncilor("102379"));
 
         add(cards, CardBuilder.create("100644")
-                        .name("Enhanced Senses")
-                        .type("Reaction")
-                        .disciplines("aus")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Enhanced Senses"))
-                                .assignable(vampireWith("aus"))
-                                .usable(allOf(isReadyToReact(), canGainIntercept())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 2, "+2 intercept from Enhanced Senses"))
-                                .assignable(vampireWithSuperior("aus"))
-                                .usable(allOf(isReadyToReact(), canGainIntercept()))));
+                .name("Enhanced Senses")
+                .type("Reaction")
+                .disciplines("aus")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Enhanced Senses"))
+                        .assignable(vampireWith("aus"))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Enhanced Senses"))
+                        .assignable(vampireWithSuperior("aus"))
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("102319")
-                        .name("Ensnare a Beast")
-                        .type("Reaction")
-                        .path("Caine")
-                        .disciplines("ani cel")
-                        .combatEffect(CombatEffectDefinition.builder("102319:combat")
-                                .duration(CombatEffectDuration.COMBAT)
-                                .costModifier(context -> {
-                                    if (context == null || context.game() == null || context.payingMinion() == null
-                                            || context.card() == null) {
-                                        return CostModifier.CostDelta.ZERO;
-                                    }
-                                    boolean isStrikeCard = context.card().definedCombatEffectDefinitions().stream()
-                                            .anyMatch(d -> d.strikeDefinition().isPresent());
-                                    if (!isStrikeCard) {
-                                        return CostModifier.CostDelta.ZERO;
-                                    }
-                                    boolean affected = context.game().view().currentCombat()
-                                            .map(c -> c.attachedEffects().stream().anyMatch(e ->
-                                                    "102319:combat".equals(e.definition().id())
-                                                            && Optional.of(context.payingMinion().id()).equals(e.subjectId())))
-                                            .orElse(false);
-                                    return affected ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
-                                }))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Ensnare a Beast"))
-                                .assignable(allOf(vampireWithAny("ani", "cel"), hasPath("Caine")))
-                                .usable(allOf(isReadyToReact(), canGainIntercept())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Ensnare a Beast")
-                                        .combatCarryover(CombatCarryoverSpec.onBlocked(
-                                                CombatCarryoverSpec.Target.ACTING_MINION, "102319:combat")))
-                                .assignable(allOf(vampireWithAnySuperior("ani", "cel"), hasPath("Caine")))
-                                .usable(allOf(isReadyToReact(), canGainIntercept()))));
+                .name("Ensnare a Beast")
+                .type("Reaction")
+                .path("Caine")
+                .disciplines("ani cel")
+                .combatEffect(CombatEffectDefinition.builder("102319:combat")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .costModifier(context -> {
+                            if (context == null || context.game() == null || context.payingMinion() == null
+                                    || context.card() == null) {
+                                return CostModifier.CostDelta.ZERO;
+                            }
+                            boolean isStrikeCard = context.card().definedCombatEffectDefinitions().stream()
+                                    .anyMatch(d -> d.strikeDefinition().isPresent());
+                            if (!isStrikeCard) {
+                                return CostModifier.CostDelta.ZERO;
+                            }
+                            boolean affected = context.game().view().currentCombat()
+                                    .map(c -> c.attachedEffects().stream().anyMatch(e ->
+                                            "102319:combat".equals(e.definition().id())
+                                                    && Optional.of(context.payingMinion().id()).equals(e.subjectId())))
+                                    .orElse(false);
+                            return affected ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
+                        }))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Ensnare a Beast"))
+                        .assignable(allOf(vampireWithAny("ani", "cel"), hasPath("Caine")))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Ensnare a Beast")
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.ACTING_MINION, "102319:combat")))
+                        .assignable(allOf(vampireWithAnySuperior("ani", "cel"), hasPath("Caine")))
+                        .usable(allOf(isReadyToReact(), canGainIntercept()))));
 
         add(cards, extortion("100675"));
 
         add(cards, CardBuilder.create("100680")
-                        .name("Eyes of Argus")
-                        .type("Reaction")
-                        .disciplines("aus")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 2, "+2 intercept from Eyes of Argus"))
-                                .assignable(vampireWith("aus"))
-                                .usable(allOf(isReadyToReact(), canGainIntercept(), isDirectedAtController())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .wakesSubject())
-                                .assignable(vampireWithSuperior("aus"))
-                                .usable(allOf(
-                                        isReady(),
-                                        isLocked(),
-                                        not(isAwakeForCurrentAction()),
-                                        not(inReferendumState(ReferendumState.POST_REFERENDUM))))));
+                .name("Eyes of Argus")
+                .type("Reaction")
+                .disciplines("aus")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 2, "+2 intercept from Eyes of Argus"))
+                        .assignable(vampireWith("aus"))
+                        .usable(allOf(isReadyToReact(), canGainIntercept(), isDirectedAtController())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .wakesSubject())
+                        .assignable(vampireWithSuperior("aus"))
+                        .usable(allOf(
+                                isReady(),
+                                isLocked(),
+                                not(isAwakeForCurrentAction()),
+                                not(inReferendumState(ReferendumState.POST_REFERENDUM))))));
 
         add(cards, eyesOfTheBeast("100683"));
 
@@ -467,49 +377,49 @@ public final class ReactionCardsAtoK {
         add(cards, eyesOfTheNight("100685"));
 
         add(cards, CardBuilder.create("102222")
-                        .name("Eyes of the Wild")
-                        .type("Reaction")
-                        .clan("Gangrel")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .requiresBlock()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false)))
-                                        .resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ALWAYS,
-                                                (game, action, effect) -> {
-                                                    boolean blockedByThis = action.outcome().orElse(ActionOutcome.FAILED)
-                                                            == ActionOutcome.BLOCKED
-                                                            && effect.subjectId().equals(action.blockingMinionId());
-                                                    if (!blockedByThis) {
-                                                        effect.subject().ifPresent(s -> s.set(Attributes.LOCKED, true));
-                                                    }
-                                                })))
-                                .assignable(vampireOfClan("Gangrel"))
-                                .usable(StandardGameActions::canMinionAttemptUnlockBlock)));
+                .name("Eyes of the Wild")
+                .type("Reaction")
+                .clan("Gangrel")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .requiresBlock()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false)))
+                                .resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ALWAYS,
+                                        (game, action, effect) -> {
+                                            boolean blockedByThis = action.outcome().orElse(ActionOutcome.FAILED)
+                                                    == ActionOutcome.BLOCKED
+                                                    && effect.subjectId().equals(action.blockingMinionId());
+                                            if (!blockedByThis) {
+                                                effect.subject().ifPresent(s -> s.set(Attributes.LOCKED, true));
+                                            }
+                                        })))
+                        .assignable(vampireOfClan("Gangrel"))
+                        .usable(StandardGameActions::canMinionAttemptUnlockBlock)));
 
         add(cards, faerieWards("100690"));
 
         add(cards, CardBuilder.create("100694")
-                        .name("Falcon's Eye")
-                        .type("Reaction")
-                        .disciplines("spi ani")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Falcon's Eye"))
-                                .assignable(vampireWith("ani"))
-                                .usable(allOf(readyToReactWithBlood(1), canGainIntercept()))
-                                .variableBloodCost((game, av) -> 1))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Falcon's Eye"))
-                                .assignable(vampireWith("spi"))
-                                .usable(allOf(isReadyToReact(), canGainIntercept())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .requiresBlock()
-                                        .ignoresBlockingRestrictions())
-                                .assignable(vampireWithSuperior("spi"))
-                                .usable(canDeclareCrossTableBlock())));
+                .name("Falcon's Eye")
+                .type("Reaction")
+                .disciplines("spi ani")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Falcon's Eye"))
+                        .assignable(vampireWith("ani"))
+                        .usable(allOf(readyToReactWithBlood(1), canGainIntercept()))
+                        .variableBloodCost((game, av) -> 1))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Falcon's Eye"))
+                        .assignable(vampireWith("spi"))
+                        .usable(allOf(isReadyToReact(), canGainIntercept())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .requiresBlock()
+                                .ignoresBlockingRestrictions())
+                        .assignable(vampireWithSuperior("spi"))
+                        .usable(canDeclareCrossTableBlock())));
 
         add(cards, familialBond("100699"));
 
@@ -524,45 +434,45 @@ public final class ReactionCardsAtoK {
         add(cards, followTheBlood("100757"));
 
         add(cards, CardBuilder.create("100760")
-                        .name("Forced Awakening")
-                        .type("Reaction")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .wakesSubject()
-                                        .onResolution((game, action, effect) -> {
-                                            boolean blockedBySubject = action.outcome()
-                                                    .map(outcome -> outcome == ActionOutcome.BLOCKED)
-                                                    .orElse(false)
-                                                    && effect.subjectId().equals(action.blockingMinionId());
-                                            if (!blockedBySubject) {
-                                                effect.subject().ifPresent(subject -> StandardGameActions.payBlood(subject, 1));
-                                            }
-                                        }))
-                                .assignable(isVampire())
-                                .usable(allOf(
-                                        isReady(),
-                                        isLocked(),
-                                        not(isAwakeForCurrentAction()),
-                                        not(inReferendumState(ReferendumState.POST_REFERENDUM))))));
+                .name("Forced Awakening")
+                .type("Reaction")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .wakesSubject()
+                                .onResolution((game, action, effect) -> {
+                                    boolean blockedBySubject = action.outcome()
+                                            .map(outcome -> outcome == ActionOutcome.BLOCKED)
+                                            .orElse(false)
+                                            && effect.subjectId().equals(action.blockingMinionId());
+                                    if (!blockedBySubject) {
+                                        effect.subject().ifPresent(subject -> StandardGameActions.payBlood(subject, 1));
+                                    }
+                                }))
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReady(),
+                                isLocked(),
+                                not(isAwakeForCurrentAction()),
+                                not(inReferendumState(ReferendumState.POST_REFERENDUM))))));
 
         add(cards, CardBuilder.create("100762")
-                        .name("Forced Vigilance")
-                        .type("Reaction")
-                        .disciplines("for")
-                        .bloodCost(1)
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .usableAfterBlocking()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false))))
-                                .assignable(vampireWith("for"))
-                                .usable(allOf(isReady(), isLocked(), canPayBlood(1))))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false))))
-                                .assignable(vampireWithSuperior("for"))
-                                .usable(allOf(isReady(), isLocked(), canPayBlood(1), isDirectedAtController()))));
+                .name("Forced Vigilance")
+                .type("Reaction")
+                .disciplines("for")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .usableAfterBlocking()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
+                        .assignable(vampireWith("for"))
+                        .usable(allOf(isReady(), isLocked(), canPayBlood(1))))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(allOf(isReady(), isLocked(), canPayBlood(1), isDirectedAtController()))));
 
         add(cards, foulBlood("100778"));
 
@@ -575,30 +485,30 @@ public final class ReactionCardsAtoK {
         add(cards, glareOfLies("100835"));
 
         add(cards, CardBuilder.create("100863")
-                        .name("Guard Dogs")
-                        .type("Reaction")
-                        .disciplines("ani")
-                        .combatEffect(CombatEffectDefinition.builder("100863:maneuver")
-                                .duration(CombatEffectDuration.UNTIL_USED)
-                                .initialUses(1)
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build()))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false))))
-                                .assignable(vampireWith("ani"))
-                                .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .onAttach((game, action, effect) -> effect.subject()
-                                                .ifPresent(s -> s.set(Attributes.LOCKED, false)))
-                                        .combatCarryover(CombatCarryoverSpec.onBlocked(
-                                                CombatCarryoverSpec.Target.EFFECT_SUBJECT, "100863:maneuver")))
-                                .assignable(vampireWithSuperior("ani"))
-                                .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController()))));
+                .name("Guard Dogs")
+                .type("Reaction")
+                .disciplines("ani")
+                .combatEffect(CombatEffectDefinition.builder("100863:maneuver")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false))))
+                        .assignable(vampireWith("ani"))
+                        .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .onAttach((game, action, effect) -> effect.subject()
+                                        .ifPresent(s -> s.set(Attributes.LOCKED, false)))
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "100863:maneuver")))
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(allOf(isReady(), isLocked(), isBleedAction(), isDirectedAtController()))));
 
         add(cards, guardianVigil("100868"));
 
@@ -611,28 +521,28 @@ public final class ReactionCardsAtoK {
         add(cards, immaculateVitae("100957"));
 
         add(cards, CardBuilder.create("100995")
-                        .name("Instinctive Reaction")
-                        .type("Reaction")
-                        .disciplines("ani")
-                        .combatEffect(CombatEffectDefinition.builder("100995:maneuver")
-                                .duration(CombatEffectDuration.UNTIL_USED)
-                                .initialUses(1)
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build()))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Instinctive Reaction"))
-                                .assignable(vampireWith("ani"))
-                                .usable(allOf(isReadyToReact(), isPredatorActing(), canGainIntercept())))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .reaction(ActionEffectDefinition.reaction()
-                                        .delta(Attributes.INTERCEPT, 1, "+1 intercept from Instinctive Reaction")
-                                        .combatCarryover(CombatCarryoverSpec.onBlocked(
-                                                CombatCarryoverSpec.Target.EFFECT_SUBJECT, "100995:maneuver")))
-                                .assignable(vampireWithSuperior("ani"))
-                                .usable(allOf(isReadyToReact(), isPredatorActing(), canGainIntercept()))));
+                .name("Instinctive Reaction")
+                .type("Reaction")
+                .disciplines("ani")
+                .combatEffect(CombatEffectDefinition.builder("100995:maneuver")
+                        .duration(CombatEffectDuration.UNTIL_USED)
+                        .initialUses(1)
+                        .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Instinctive Reaction"))
+                        .assignable(vampireWith("ani"))
+                        .usable(allOf(isReadyToReact(), isPredatorActing(), canGainIntercept())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .reaction(ActionEffectDefinition.reaction()
+                                .delta(Attributes.INTERCEPT, 1, "+1 intercept from Instinctive Reaction")
+                                .combatCarryover(CombatCarryoverSpec.onBlocked(
+                                        CombatCarryoverSpec.Target.EFFECT_SUBJECT, "100995:maneuver")))
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(allOf(isReadyToReact(), isPredatorActing(), canGainIntercept()))));
 
         add(cards, internalRecursion("100998"));
 
@@ -654,24 +564,24 @@ public final class ReactionCardsAtoK {
         add(cards, kingsFavor("101058"));
     }
 
-private static final String KERRIE_CARD_ID = "101040";
+    private static final String KERRIE_CARD_ID = "101040";
 
-private static void applyDiabolicLurePact(Game game, ActionView action, boolean burnControllerPool) {
+    private static void applyDiabolicLurePact(Game game, ActionView action, boolean burnControllerPool) {
         View actor = action.actingMinion();
-            int counters = actor.optionalInteger(Attributes.COUNTERS, 0) + 4;
-            int threshold = ReactionCardHelpers.capacityOrCostOf(game, actor);
-            if (threshold > 0 && counters >= threshold) {
-                actor.set(Attributes.COUNTERS, 0);
-                actor.set(Card.INFERNAL, "true");
-            } else {
-                actor.set(Attributes.COUNTERS, counters);
-            }
-            if (burnControllerPool) {
-                ReactionCardHelpers.burnPool(game, game.view().player(actor.controllerId()), 1);
-            }
+        int counters = actor.optionalInteger(Attributes.COUNTERS, 0) + 4;
+        int threshold = ReactionCardHelpers.capacityOrCostOf(game, actor);
+        if (threshold > 0 && counters >= threshold) {
+            actor.set(Attributes.COUNTERS, 0);
+            actor.set(Card.INFERNAL, "true");
+        } else {
+            actor.set(Attributes.COUNTERS, counters);
+        }
+        if (burnControllerPool) {
+            ReactionCardHelpers.burnPool(game, game.view().player(actor.controllerId()), 1);
+        }
     }
 
-/**
+    /**
      * Builds {@code Army of Apparitions} ({@code 100092}): usable locked; {@code [chi]} polling
      * step +3 votes; {@code [CHI]} when ally or younger vampire performs action directed at a
      * minion you control, burn 2 blood to make action fail.
@@ -686,8 +596,8 @@ private static void applyDiabolicLurePact(Game game, ActionView action, boolean 
                     View actor = a.actingMinion();
                     return isAlly().test(game, actor)
                             || (isVampire().test(game, actor)
-                                    && actor.integerValue(Attributes.CAPACITY, 0).value()
-                                            < s.integerValue(Attributes.CAPACITY, 0).value());
+                            && actor.integerValue(Attributes.CAPACITY, 0).value()
+                            < s.integerValue(Attributes.CAPACITY, 0).value());
                 })
                 .flatMap(ActionView::targetMinion)
                 .map(t -> s.controllerId().equals(t.controllerId()))
@@ -713,7 +623,7 @@ private static void applyDiabolicLurePact(Game game, ActionView action, boolean 
                         .usable(allOf(isReady(), canPayBlood(2), directedAtControlledMinionByAllyOrYounger)));
     }
 
-private static List<View> ashHeapActionModifiers(Game game, UUID playerId) {
+    private static List<View> ashHeapActionModifiers(Game game, UUID playerId) {
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
                 .filter(v -> playerId.equals(v.optionalId(Attributes.OWNER)
@@ -725,13 +635,13 @@ private static List<View> ashHeapActionModifiers(Game game, UUID playerId) {
                 .toList();
     }
 
-private static void attachImmaculateVitae(Game game, ActionView action, ActionEffectView eff) {
+    private static void attachImmaculateVitae(Game game, ActionView action, ActionEffectView eff) {
         View actor = action.actingMinion();
-            LibraryCardSupport.attachEffectCardTo(game, eff, actor, eff.effectPlayerId().orElse(eff.controllerId()));
-            eff.subjectId().ifPresent(sid -> actor.set(Attributes.OPTION, "cannot_block:" + sid));
+        LibraryCardSupport.attachEffectCardTo(game, eff, actor, eff.effectPlayerId().orElse(eff.controllerId()));
+        eff.subjectId().ifPresent(sid -> actor.set(Attributes.OPTION, "cannot_block:" + sid));
     }
 
-private static void attachReactionCardToSubject(Game game, View eff) {
+    private static void attachReactionCardToSubject(Game game, View eff) {
         eff.optionalId(Attributes.SOURCE_CARD)
                 .filter(game::hasView)
                 .map(game::getView)
@@ -745,7 +655,7 @@ private static void attachReactionCardToSubject(Game game, View eff) {
                         }));
     }
 
-/**
+    /**
      * Builds {@code Aversion} ({@code 100118}): 1 blood; {@code [cel]} reduce bleed against you by
      * 1; {@code [val]} burn X pool to reduce bleed against you by 2X+1; {@code [VAL]} attach to
      * acting minion (-1 bleed when bleeding controller; any minion may burn as +1 stealth Ⓓ).
@@ -818,13 +728,13 @@ private static void attachReactionCardToSubject(Game game, View eff) {
                                 .onAttach((game, action, eff) -> {
                                     View actor = action.actingMinion();
                                     eff.optionalId(Attributes.SOURCE_CARD)
-                                                .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
-                                                .ifPresent(card -> {
-                                                    card.moveTo(Region.IN_PLAY);
-                                                    card.set(Attributes.CONTROLLER, eff.effectPlayerId().orElse(eff.controllerId()));
-                                                    card.set(Attributes.ATTACHED_TO, actor.id());
-                                                    game.reconcile();
-                                                });
+                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .ifPresent(card -> {
+                                                card.moveTo(Region.IN_PLAY);
+                                                card.set(Attributes.CONTROLLER, eff.effectPlayerId().orElse(eff.controllerId()));
+                                                card.set(Attributes.ATTACHED_TO, actor.id());
+                                                game.reconcile();
+                                            });
                                 }))
                         .assignable(vampireWithSuperior("val"))
                         .usable(allOf(readyToReactWithBlood(1), isBleedAction(), isDirectedAtController(),
@@ -834,7 +744,7 @@ private static void attachReactionCardToSubject(Game game, View eff) {
                 .providedGameAction(burnPermanentDirectedAction(id + ":burn", "Burn Aversion", isMinion(), 1));
     }
 
-/**
+    /**
      * Builds {@code Babble} ({@code 100122}): {@code [dem]} give another ready minion +1 intercept;
      * {@code [DEM]} not usable by blocking minion: lock this vampire to unlock another ready minion.
      *
@@ -879,7 +789,7 @@ private static void attachReactionCardToSubject(Game game, View eff) {
                                         && v.optionalBoolean(Attributes.LOCKED, false)))));
     }
 
-/**
+    /**
      * Builds {@code Bind the Night-Walker} ({@code 100161}): requires a minion with a Kerrie
      * (usable locked); during an action directed at this minion or a card on them by a vampire
      * without Auspex, the action ends unsuccessfully (once per turn per minion).
@@ -904,13 +814,13 @@ private static void attachReactionCardToSubject(Game game, View eff) {
                                         && ReactionCardHelpers.hasAttachedCardId(subject, KERRIE_CARD_ID)
                                         && isDirectedAtMinionOrAttached(game, subject)
                                         && game.view().currentAction()
-                                                .map(ActionView::actingMinion)
-                                                .map(actor -> isVampire().test(game, actor)
-                                                        && !LibraryCardSupport.hasDisciplineLevel(actor, "aus", false))
-                                                .orElse(false))));
+                                        .map(ActionView::actingMinion)
+                                        .map(actor -> isVampire().test(game, actor)
+                                                && !LibraryCardSupport.hasDisciplineLevel(actor, "aus", false))
+                                        .orElse(false))));
     }
 
-/**
+    /**
      * Builds {@code Black Sunrise} ({@code 100171}): locked vampire only; {@code [qui]} directed
      * at you/your card: unlock and attempt to block; {@code [QUI]} unlock and attempt to block.
      *
@@ -932,7 +842,7 @@ private static void attachReactionCardToSubject(Game game, View eff) {
                         .usable(StandardGameActions::canMinionAttemptUnlockBlock));
     }
 
-/**
+    /**
      * Builds {@code Bloodstorm of Chorazin} ({@code 100224}): Baali (burn option); when this
      * Baali blocks an ally or younger vampire (before block resolution), lock this Baali, inflict
      * 1 unpreventable damage on acting minion and each retainer on acting minion, and end action.
@@ -953,24 +863,24 @@ private static void attachReactionCardToSubject(Game game, View eff) {
                                     eff.subjectId().flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
                                             .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     View actor = action.actingMinion();
-                                        LibraryCardSupport.applyUnpreventableDamage(game, actor, 1);
-                                        for (View att : List.copyOf(actor.attachedViews())) {
-                                            if (att.optionalCard().map(c -> hasCardType(c, "Retainer")).orElse(false)) {
-                                                int life = att.optionalInteger(Attributes.LIFE, 0);
-                                                if (life <= 1) {
-                                                    StandardGameActions.burnPermanentToAshHeap(game, att);
-                                                } else {
-                                                    att.set(Attributes.LIFE, life - 1);
-                                                }
+                                    LibraryCardSupport.applyUnpreventableDamage(game, actor, 1);
+                                    for (View att : List.copyOf(actor.attachedViews())) {
+                                        if (att.optionalCard().map(c -> hasCardType(c, "Retainer")).orElse(false)) {
+                                            int life = att.optionalInteger(Attributes.LIFE, 0);
+                                            if (life <= 1) {
+                                                StandardGameActions.burnPermanentToAshHeap(game, att);
+                                            } else {
+                                                att.set(Attributes.LIFE, life - 1);
                                             }
                                         }
+                                    }
                                     action.failFromEffect();
                                 }))
                         .assignable(vampireOfClan("Baali"))
                         .usable(allOf(isReadyToReact(), isBlockingMinion(), ReactionCardHelpers.actingMinionIsAllyOrYounger())));
     }
 
-private static GameActionDefinitionBuilder burnPermanentDirectedAction(
+    private static GameActionDefinitionBuilder burnPermanentDirectedAction(
             String actionId, String actionName, BiPredicate<Game, View> actorFilter, int baseStealth) {
         return GameActionDefinitionBuilder.create(actionId)
                 .name(actionName)
@@ -987,7 +897,7 @@ private static GameActionDefinitionBuilder burnPermanentDirectedAction(
                         && provider.isInPlay() && !provider.isContested() && subject != null);
     }
 
-private static GameActionDefinitionBuilder burnPermanentDirectedAction_Wave24(
+    private static GameActionDefinitionBuilder burnPermanentDirectedAction_Wave24(
             String actionId, String actionName, BiPredicate<Game, View> actorFilter, int baseStealth) {
         return GameActionDefinitionBuilder.create(actionId)
                 .name(actionName)
@@ -1004,7 +914,7 @@ private static GameActionDefinitionBuilder burnPermanentDirectedAction_Wave24(
                         && provider.isInPlay() && !provider.isContested() && subject != null);
     }
 
-/**
+    /**
      * Builds {@code Burnt Offerings} ({@code 100272}): cost 1; {@code [aus]} +1 intercept;
      * {@code [AUS]} if predator's minion successfully bleeds you, predator burns 1 pool.
      *
@@ -1035,7 +945,7 @@ private static GameActionDefinitionBuilder burnPermanentDirectedAction_Wave24(
                         .usable(allOf(readyToReactWithBlood(1), LibraryCardSupport.isActionSucceeded(), predatorBledController)));
     }
 
-/**
+    /**
      * Builds {@code Camaraderie} ({@code 100283}): {@code [san]} reduce bleed against you by 1;
      * {@code [SAN]} if you control another ready unlocked Blood Brother of same circle, reduce
      * bleed against you by 3.
@@ -1051,7 +961,7 @@ private static GameActionDefinitionBuilder burnPermanentDirectedAction_Wave24(
                         && !v.optionalBoolean(Attributes.LOCKED, false)
                         && hasClan("Blood Brother").test(game, v)
                         && s.optionalCard().map(c -> c.get(Card.GROUP)).equals(
-                                v.optionalCard().map(c -> c.get(Card.GROUP))));
+                        v.optionalCard().map(c -> c.get(Card.GROUP))));
         return CardBuilder.create(id)
                 .name("Camaraderie")
                 .type(ReactionCardHelpers.REACTION_TYPE)
@@ -1069,7 +979,7 @@ private static GameActionDefinitionBuilder burnPermanentDirectedAction_Wave24(
                                 hasOtherUnlockedSameCircleBB)));
     }
 
-private static BiPredicate<Game, View> canPlayFastReaction() {
+    private static BiPredicate<Game, View> canPlayFastReaction() {
         return (game, subject) -> game.view().currentCombat()
                 .filter(c -> c.step() == CombatStep.END_OF_COMBAT
                         && !c.isCombatant(subject.id())
@@ -1079,7 +989,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                 .orElse(false);
     }
 
-/**
+    /**
      * Builds {@code Car Bomb} ({@code 100293}): Anarch, as action is announced: lock reacting
      * Anarch; if acting minion has a vehicle, burn vehicle, inflict 2 unpreventable damage, and
      * action fails; otherwise -1 stealth.
@@ -1118,7 +1028,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         .usable(allOf(isReadyAndUnlocked(), hasActiveAction())));
     }
 
-/**
+    /**
      * Builds {@code Cardinal Sin: Failure of Mission} ({@code 100295}): 2 blood, ready
      * Archbishop/Cardinal/Regent; when blocking a non-titled Sabbat vampire before block
      * resolution, attach to them (you keep control); other Methuselahs' Sabbat may enter combat
@@ -1138,7 +1048,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                                 .onAttach((game, action, eff) -> {
                                     View actor = action.actingMinion();
                                     LibraryCardSupport.attachEffectCardTo(game, eff, actor,
-                                                eff.effectPlayerId().orElse(eff.controllerId()));
+                                            eff.effectPlayerId().orElse(eff.controllerId()));
                                 }))
                         .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.REGENT))
                         .usable(allOf(readyToReactWithBlood(2), isBlockingMinion(),
@@ -1166,15 +1076,15 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                                 && !provider.isContested()
                                 && subject != null
                                 && provider.optionalId(Attributes.ATTACHED_TO)
-                                        .flatMap(hid -> LibraryCardSupport.findView_ReactionWave18(game, hid))
-                                        .map(host -> isReady().test(game, host)
-                                                && !host.controllerId().equals(subject.controllerId()))
-                                        .orElse(false)))
+                                .flatMap(hid -> LibraryCardSupport.findView_ReactionWave18(game, hid))
+                                .map(host -> isReady().test(game, host)
+                                        && !host.controllerId().equals(subject.controllerId()))
+                                .orElse(false)))
                 .providedGameAction(burnPermanentDirectedAction_Wave24(
                         id + ":burn", "Burn Cardinal Sin: Failure of Mission", vampireOfSect(Sect.SABBAT), 0));
     }
 
-/**
+    /**
      * Builds {@code Cardinal Sin: Insubordination} ({@code 100296}): ready
      * Archbishop/Priscus/Cardinal/Regent (usable locked); after combat with a ready non-titled
      * Sabbat vampire, send that opposing vampire to torpor.
@@ -1207,7 +1117,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         }));
     }
 
-/**
+    /**
      * Builds {@code Conflict of Interests} ({@code 100404}): during a referendum, cancel votes and
      * ballots of a vampire belonging to the same clan as this reacting minion.
      *
@@ -1247,7 +1157,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                                 .build()));
     }
 
-/**
+    /**
      * Builds {@code Confusion of the Eye} ({@code 100406}): {@code [obf]} reduce younger vampire's
      * or ally's bleed against you by 1; {@code [OBF]} during referendum before votes cast, acting
      * vampire cannot cast votes (and if referendum requires a titled vampire, referendum fails).
@@ -1283,7 +1193,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                                 inReferendumState(ReferendumState.POLLING))));
     }
 
-/**
+    /**
      * Builds {@code Coterie Tactics} ({@code 100432}): Reaction — choose another ready unlocked
      * vampire you control of the same sect; both attempt to block using the sum of their
      * intercept. If the block succeeds, both lock and the reacting vampire becomes the blocker.
@@ -1314,9 +1224,9 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                 UUID otherId = Objects.equals(blockerId, targetId) ? subjectId : targetId;
                 int extraIntercept = otherId != null && source.game().hasView(otherId)
                         ? Optional.of(source.game().getView(otherId))
-                                .filter(v -> v.isInPlay() && !v.isContested())
-                                .map(v -> Math.max(0, v.integerValue(Attributes.INTERCEPT, 0).value()))
-                                .orElse(0)
+                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .map(v -> Math.max(0, v.integerValue(Attributes.INTERCEPT, 0).value()))
+                        .orElse(0)
                         : 0;
                 if (extraIntercept <= 0) {
                     return current;
@@ -1366,7 +1276,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                                         && !sameSectUnlockedPartnerVampires(game, subject).isEmpty())));
     }
 
-/**
+    /**
      * Builds {@code Covincraft} ({@code 100437}): Kiasyd; reduce bleed against you by 1, or during a
      * referendum gain 4 votes.
      *
@@ -1388,7 +1298,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         .usable(allOf(isReady(), LibraryCardSupport.referendumVotingWindow())));
     }
 
-/**
+    /**
      * Builds {@code Darksight} ({@code 100498}): 1 blood; {@code [obt]} +1 intercept; {@code [OBT]}
      * +1 intercept and if this vampire blocks, attach to acting minion (-1 stealth when bleeding
      * controller; any minion can burn as +1 stealth action).
@@ -1442,13 +1352,13 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                                 .onBlocked((game, action, eff) -> {
                                     if (eff.subjectId().equals(action.blockingMinionId())) {
                                         eff.optionalId(Attributes.SOURCE_CARD)
-                                                        .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
-                                                        .ifPresent(card -> {
-                                                            card.moveTo(Region.IN_PLAY);
-                                                            card.set(Attributes.CONTROLLER, eff.effectPlayerId().orElse(eff.controllerId()));
-                                                            card.set(Attributes.ATTACHED_TO, action.actingMinion().id());
-                                                            game.reconcile();
-                                                        });
+                                                .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                                .ifPresent(card -> {
+                                                    card.moveTo(Region.IN_PLAY);
+                                                    card.set(Attributes.CONTROLLER, eff.effectPlayerId().orElse(eff.controllerId()));
+                                                    card.set(Attributes.ATTACHED_TO, action.actingMinion().id());
+                                                    game.reconcile();
+                                                });
                                     }
                                 }))
                         .assignable(vampireWithSuperior("obt"))
@@ -1456,7 +1366,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                 .providedGameAction(burnPermanentDirectedAction(id + ":burn", "Burn Darksight", isMinion(), 1));
     }
 
-/**
+    /**
      * Builds {@code Detect Authority} ({@code 100532}): Anarch; {@code [ani]} directed at your
      * minion or location: action fails unless acting minion burns 2 blood; {@code [ser]} +1
      * intercept; {@code [tha]} reduce bleed against you by 2.
@@ -1469,12 +1379,12 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                 .filter(ActionView::isDirected)
                 .map(a -> a.targetMinion().map(m -> s.controllerId().equals(m.controllerId())).orElse(false)
                         || a.optionalId(Attributes.TARGET_CARD)
-                                .filter(game::hasView)
-                                .map(game::getView)
-                                .map(c -> s.controllerId().equals(c.controllerId())
-                                        && c.optionalCard().map(card -> Boolean.parseBoolean(card.get(Card.LOCATION)))
-                                                .orElse(false))
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .map(c -> s.controllerId().equals(c.controllerId())
+                                && c.optionalCard().map(card -> Boolean.parseBoolean(card.get(Card.LOCATION)))
                                 .orElse(false))
+                        .orElse(false))
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Detect Authority")
@@ -1506,7 +1416,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController())));
     }
 
-/**
+    /**
      * Builds {@code Determine} ({@code 100534}): {@code [viz]} Reaction (1 conviction) — either
      * lock this reacting Imbued when a monster controlled by your predator bleeds you after
      * blocks are declined to bounce the bleed to your predator's predator, OR lock this Imbued
@@ -1578,7 +1488,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         }));
     }
 
-/**
+    /**
      * Builds {@code Diabolic Lure} ({@code 100542}): {@code [aus]} reduce bleed against you by 1;
      * {@code [dai]} infernal vampire blocks before block resolution: put 4 pact counters on acting
      * minion (if {@code >=} capacity/cost, burn counters and make infernal); {@code [DAI]} same
@@ -1611,7 +1521,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         .usable(allOf(isReadyToReact(), isBlockingMinion())));
     }
 
-/**
+    /**
      * Builds {@code Dread Gaze} ({@code 100586}): during referendum,
      * {@code [pre]} +2 votes; {@code [PRE]} +4 votes.
      *
@@ -1632,7 +1542,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         .usable(allOf(isReady(), LibraryCardSupport.referendumVotingWindow())));
     }
 
-/**
+    /**
      * Builds {@code Ears of the Hare} ({@code 100599}): {@code [pro]} burn 1 blood for +1 intercept;
      * {@code [spi]} +1 intercept; {@code [SPI]} +2 intercept.
      *
@@ -1660,7 +1570,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         .usable(allOf(isReadyToReact(), canGainIntercept())));
     }
 
-/**
+    /**
      * Builds {@code Ecstasy} ({@code 100610}): {@code [ser]} reduce bleed against you by 1;
      * {@code [SER]} reduce bleed by 1, and if bleed resolves for 0 or less, acting minion burns 1 blood/life.
      *
@@ -1685,19 +1595,19 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                                 .onSuccess((game, action, effect) -> {
                                     if (action.bleedAmount() <= 0) {
                                         View actor = action.actingMinion();
-                                            if (isAlly().test(game, actor)) {
-                                                int life = actor.optionalInteger(Attributes.LIFE, 0);
-                                                actor.set(Attributes.LIFE, Math.max(0, life - 1));
-                                            } else {
-                                                StandardGameActions.payBlood(actor, 1);
-                                            }
+                                        if (isAlly().test(game, actor)) {
+                                            int life = actor.optionalInteger(Attributes.LIFE, 0);
+                                            actor.set(Attributes.LIFE, Math.max(0, life - 1));
+                                        } else {
+                                            StandardGameActions.payBlood(actor, 1);
+                                        }
                                     }
                                 }))
                         .assignable(vampireWithSuperior("ser"))
                         .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController(), notTargetingJohann)));
     }
 
-/**
+    /**
      * Builds {@code Elder Kindred Network} ({@code 100619}): Ventrue, during a referendum before
      * any votes or ballots are cast; if the referendum fails, the calling Methuselah burns 1 pool
      * plus 1 additional pool per vote difference.
@@ -1723,7 +1633,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         .usable(allOf(isReadyToReact(), ReactionCardHelpers.beforeAnyVotesOrBallotsCast())));
     }
 
-/**
+    /**
      * Builds {@code Elder Michaelis's Hold} ({@code 100621}): Reaction (1 blood) — lock reacting
      * vampire, give this card to the acting Methuselah (max 1 per Methuselah), and move an
      * Action Modifier from their ash heap onto this card. Copies of that action modifier cost
@@ -1837,7 +1747,7 @@ private static BiPredicate<Game, View> canPlayFastReaction() {
                         }));
     }
 
-private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) {
+    private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) {
         if (game == null || reacting == null || !hasClan("Blood Brothers").test(game, reacting)) {
             return List.of();
         }
@@ -1858,7 +1768,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
         return result;
     }
 
-/**
+    /**
      * Builds {@code Eluding the Arms of Morpheus} ({@code 100628}): cost 1, locked vampire only;
      * unlock and attempt to block.
      *
@@ -1876,7 +1786,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(canPayBlood(1), StandardGameActions::canMinionAttemptUnlockBlock)));
     }
 
-/**
+    /**
      * Builds {@code Emboldened Councilor} ({@code 102379}): requires Primogen; +1 intercept, or
      * locked Primogen unlocks and attempts to block.
      *
@@ -1899,7 +1809,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(isReady(), isLocked())));
     }
 
-/**
+    /**
      * Builds {@code Extortion} ({@code 100675}): 1 blood, usable locked by a vampire who blocked;
      * {@code [ser]} attach to acting minion (must burn +1 blood to unlock; burn Edge to burn all
      * Extortion); {@code [SER]} put in play under acting minion's controller (mandatory unlock
@@ -1919,11 +1829,11 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                                 .onlyWhenBlocked()
                                 .onAttach((game, action, eff) -> {
                                     View actor = action.actingMinion();
-                                            LibraryCardSupport.attachEffectCardTo(game, eff, actor, actor.controllerId());
-                                            eff.optionalId(Attributes.SOURCE_CARD)
-                                                    .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
-                                                    .ifPresent(c -> c.set(Attributes.OPTION, "INF"));
-                                        }))
+                                    LibraryCardSupport.attachEffectCardTo(game, eff, actor, actor.controllerId());
+                                    eff.optionalId(Attributes.SOURCE_CARD)
+                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .ifPresent(c -> c.set(Attributes.OPTION, "INF"));
+                                }))
                         .assignable(vampireWith("ser"))
                         .usable(allOf(isReady(), canPayBlood(1), isBlockingMinion())))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1998,7 +1908,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         }));
     }
 
-/**
+    /**
      * Builds {@code Eyes of the Beast} ({@code 100683}): {@code [pro]} +1 intercept and attach to
      * self (-1 stealth, burn during discard phase); {@code [PRO]} as above with 1 optional maneuver
      * round 1 if this vampire blocks.
@@ -2045,7 +1955,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(isReadyToReact(), canGainIntercept())));
     }
 
-/**
+    /**
      * Builds {@code Eyes of the Dead} ({@code 100684}): when blocking a diablerie against one of your
      * vampires, {@code [nec]} +1 intercept; {@code [NEC]} +2 intercept.
      *
@@ -2056,10 +1966,10 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
         BiPredicate<Game, View> diablerieAgainstController = (game, subject) -> game != null
                 && subject != null
                 && game.view().currentAction()
-                        .filter(a -> a.actionKind() == ActionKind.DIABLERIE)
-                        .flatMap(ActionView::targetMinion)
-                        .filter(victim -> subject.controllerId().equals(victim.controllerId()))
-                        .isPresent();
+                .filter(a -> a.actionKind() == ActionKind.DIABLERIE)
+                .flatMap(ActionView::targetMinion)
+                .filter(victim -> subject.controllerId().equals(victim.controllerId()))
+                .isPresent();
         return ReactionCardHelpers.reactionCard(id, "Eyes of the Dead", "nec", 0)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2073,7 +1983,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(isReadyToReact(), canGainIntercept(), diablerieAgainstController)));
     }
 
-/**
+    /**
      * Builds {@code Eyes of the Night} ({@code 100685}): {@code [obt]} +1 intercept;
      * {@code [OBT]} +1 intercept + optional maneuver or press in resulting combat if blocks.
      *
@@ -2106,7 +2016,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(isReadyToReact(), canGainIntercept())));
     }
 
-/**
+    /**
      * Builds {@code Faerie Wards} ({@code 100690}): 2 blood, ally or younger vampire taking action
      * directed at you or your card: {@code [aus]} +2 intercept; {@code [myt]} action fails & lock
      * reacting vampire; {@code [MYT]} also acting minion skips next unlock.
@@ -2149,7 +2059,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                                 isDirectedAtController(), ReactionCardHelpers.actingMinionIsAllyOrYounger())));
     }
 
-/**
+    /**
      * Builds {@code Familial Bond} ({@code 100699}): 1 blood, Laibon; on action directed at
      * another Laibon you control or bleed against you: +1 intercept; if the action succeeds, this
      * Laibon locks after resolution to enter combat with the acting minion.
@@ -2179,7 +2089,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                                         || isDirectedAtOtherControlledLaibon(game, subject))));
     }
 
-/**
+    /**
      * Builds {@code Fast Reaction} ({@code 100705}): after a combat between another blocking
      * minion you control and the acting minion: {@code [aus]} lock this vampire and enter combat
      * with the acting minion (acting minion cannot strike round 1); {@code [AUS]} as above with an
@@ -2229,7 +2139,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         }));
     }
 
-/**
+    /**
      * Builds {@code Fillip} ({@code 100729}): vampire (usable by locked vampire), once per turn:
      * chosen younger locked vampire you control can play reactions and block as though unlocked
      * this action.
@@ -2251,9 +2161,9 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(isReady(), hasActiveAction(),
                                 (game, subject) -> !subject.isUsedThisTurn("fillip:" + id)
                                         && game.views().anyMatch(v -> Objects.equals(subject.controllerId(), v.controllerId())
-                                                && isReady().test(game, v)
-                                                && isLocked().test(game, v)
-                                                && LibraryCardSupport.isYoungerVampire(game, v, subject))))
+                                        && isReady().test(game, v)
+                                        && isLocked().test(game, v)
+                                        && LibraryCardSupport.isYoungerVampire(game, v, subject))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
@@ -2270,7 +2180,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                                 .build()));
     }
 
-/**
+    /**
      * Builds {@code Final Loosening} ({@code 100730}): Anarch: {@code [dem]} polling step +4
      * votes; {@code [for]} if ally is acting, action fails, ally takes 1 environmental damage, and
      * lock this Anarch.
@@ -2306,7 +2216,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                                         .orElse(false))));
     }
 
-/**
+    /**
      * Builds {@code Folderol} ({@code 100755}): {@code [aus]} burn 1 blood to reduce bleed against you by 1;
      * {@code [myt]} reduce bleed against you by 1; {@code [MYT]} reduce bleed against any Methuselah by 1.
      *
@@ -2334,7 +2244,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(isReadyToReact(), isBleedAction())));
     }
 
-/**
+    /**
      * Builds {@code Follow the Blood} ({@code 100757}): Black Hand; when a hunt action succeeds,
      * lock this Black Hand vampire to enter combat with the acting vampire (with an optional
      * maneuver or press).
@@ -2374,7 +2284,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(isReadyAndUnlocked(), isHuntAction())));
     }
 
-/**
+    /**
      * Builds {@code Foul Blood} ({@code 100778}): 1 blood; when a vampire would successfully hunt:
      * {@code [qui]} lock reacting vampire, -1 hunt, and 1 unpreventable environmental damage after
      * resolution; {@code [QUI]} same without locking.
@@ -2410,7 +2320,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(readyToReactWithBlood(1), isHuntAction())));
     }
 
-/**
+    /**
      * Builds {@code Friend of Mine} ({@code 100792}): Anarch, cost 1; {@code [for]} reduce bleed
      * against you by 2; {@code [nec]} +1 intercept; {@code [obt]} after a vampire successfully
      * bleeds you, acting vampire burns 2 blood.
@@ -2422,9 +2332,9 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
         BiPredicate<Game, View> vampBledYou = (game, s) -> isBleedAction().test(game, s)
                 && isDirectedAtController().test(game, s)
                 && game.view().currentAction()
-                        .map(ActionView::actingMinion)
-                        .map(actor -> isVampire().test(game, actor))
-                        .orElse(false);
+                .map(ActionView::actingMinion)
+                .map(actor -> isVampire().test(game, actor))
+                .orElse(false);
         return CardBuilder.create(id)
                 .name("Friend of Mine")
                 .type(ReactionCardHelpers.REACTION_TYPE)
@@ -2452,7 +2362,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                         .usable(allOf(readyToReactWithBlood(1), LibraryCardSupport.isActionSucceeded(), vampBledYou)));
     }
 
-/**
+    /**
      * Builds {@code Funeral Wake} ({@code 100797}): cost 1, usable locked; {@code [nec]} unlock a
      * mummy, wraith, or zombie ally you control; {@code [NEC]} unlock up to 2.
      *
@@ -2506,7 +2416,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                                 (game, s) -> !undeadAllies(game, s.controllerId()).isEmpty())));
     }
 
-/**
+    /**
      * Builds {@code Gestalt} ({@code 100815}): {@code [san]} Reaction — choose X ready Blood
      * Brothers you control in the same circle (including this vampire); each burns 1 blood.
      * {@code [san]} +X intercept; {@code [SAN]} +X intercept and this vampire may play cards
@@ -2554,7 +2464,7 @@ private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) 
                 .gameAction(gestaltAction(id + ":sup", "Gestalt [SAN]", true, dynamicIntercept));
     }
 
-private static GameActionDefinitionBuilder gestaltAction(
+    private static GameActionDefinitionBuilder gestaltAction(
             String defId, String name, boolean superior, AttributeEffect dynamicIntercept) {
         ActionEffectDefinition.Builder effBuilder = ActionEffectDefinition.reaction()
                 .attributeEffect(dynamicIntercept)
@@ -2627,7 +2537,7 @@ private static GameActionDefinitionBuilder gestaltAction(
                                 && !eligibleCircleBloodBrothers(game, subject).isEmpty()));
     }
 
-/**
+    /**
      * Builds {@code Glare of Lies} ({@code 100835}): when a minion is bleeding you:
      * {@code [aus][obe]} look at acting controller's hand; {@code [AUS][OBE]} also reduce bleed by
      * 1 for each Action Modifier card in their hand.
@@ -2670,7 +2580,7 @@ private static GameActionDefinitionBuilder gestaltAction(
                         .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController())));
     }
 
-/**
+    /**
      * Builds {@code Guardian Vigil} ({@code 100868}): Anarch: {@code [aus]} +1 intercept;
      * {@code [cel]} 1 optional maneuver during resulting combat if blocked; {@code [for]} does not
      * lock for blocking.
@@ -2700,7 +2610,7 @@ private static GameActionDefinitionBuilder gestaltAction(
                                         (game, action, eff) -> eff.effectDisciplines().contains("aus"))
                                 .combatCarryovers((game, eff) -> eff.effectDisciplines().contains("cel")
                                         ? List.of(CombatCarryoverSpec.onBlocked(
-                                                CombatCarryoverSpec.Target.DEFENDING_MINION, manId))
+                                        CombatCarryoverSpec.Target.DEFENDING_MINION, manId))
                                         : List.of())
                                 .skipsBlockerLock((game, action, eff) -> eff.effectDisciplines().contains("for")
                                         && eff.subjectId().equals(action.blockingMinionId())))
@@ -2711,7 +2621,7 @@ private static GameActionDefinitionBuilder gestaltAction(
                         .usable(allOf(isReadyToReact(), hasActiveAction())));
     }
 
-/**
+    /**
      * Builds {@code Hard Case} ({@code 100887}): 1 blood; when blocking an ally or younger
      * vampire: {@code [for]} cancel the resulting combat; {@code [FOR]} as above and destroy a
      * weapon or vehicle on the acting minion.
@@ -2749,12 +2659,12 @@ private static GameActionDefinitionBuilder gestaltAction(
                         .usable(allOf(readyToReactWithBlood(1), isBlockingMinion(), ReactionCardHelpers.actingMinionIsAllyOrYounger())));
     }
 
-private static boolean hasCardType(Card c, String expectedType) {
+    private static boolean hasCardType(Card c, String expectedType) {
         String type = c.get(Card.TYPE);
         return type != null && type.toLowerCase().contains(expectedType.toLowerCase());
     }
 
-/**
+    /**
      * Builds {@code Hide the Heart} ({@code 100920}): {@code [aus]} reduce bleed against you by 1;
      * {@code [val]} once per action, action fails unless acting minion burns 1 blood; {@code [VAL]}
      * reduce bleed against you by 2 (or lock to reduce bleed against any Methuselah by 2).
@@ -2804,7 +2714,7 @@ private static boolean hasCardType(Card c, String expectedType) {
                         .usable(allOf(isReadyToReact(), isBleedAction())));
     }
 
-/**
+    /**
      * Builds {@code Ignis Fatuus} ({@code 100948}): cost 1; {@code [chi]} acting minion gets -1
      * stealth this action; {@code [CHI]} reduce a bleed against any Methuselah by 1.
      *
@@ -2829,7 +2739,7 @@ private static boolean hasCardType(Card c, String expectedType) {
                         .usable(allOf(readyToReactWithBlood(1), isBleedAction())));
     }
 
-/**
+    /**
      * Builds {@code Immaculate Vitae} ({@code 100957}): 2 blood; when another Methuselah's vampire
      * hunts: {@code [qui]} attach to them (cannot block this reacting vampire; burn if enters
      * torpor); {@code [QUI]} as above, and acting vampire gains 0 blood from the hunt.
@@ -2840,8 +2750,8 @@ private static boolean hasCardType(Card c, String expectedType) {
     private static CardBuilder immaculateVitae(String id) {
         BiPredicate<Game, View> opponentHunting = (game, subject) -> isHuntAction().test(game, subject)
                 && game.view().currentAction()
-                        .map(a -> !subject.controllerId().equals(a.actingPlayerId()))
-                        .orElse(false);
+                .map(a -> !subject.controllerId().equals(a.actingPlayerId()))
+                .orElse(false);
         return CardBuilder.create(id)
                 .name("Immaculate Vitae")
                 .type(ReactionCardHelpers.REACTION_TYPE)
@@ -2877,7 +2787,7 @@ private static boolean hasCardType(Card c, String expectedType) {
                         .usable(allOf(readyToReactWithBlood(2), opponentHunting)));
     }
 
-/**
+    /**
      * Builds {@code Internal Recursion} ({@code 100998}): 1 blood; before block resolution:
      * {@code [pre]} carryover strike: combat ends (and unlock if acting minion is ally or younger);
      * {@code [tem]} set range on round 1; {@code [TEM]} acting minion does not unlock next unlock
@@ -2940,7 +2850,7 @@ private static boolean hasCardType(Card c, String expectedType) {
                         .usable(allOf(readyToReactWithBlood(1), isBlockingMinion())));
     }
 
-/**
+    /**
      * Builds {@code Iron Heart} ({@code 101009}): 1 blood; {@code [pot][pre]} cancel an action
      * modifier requiring {@code [pre]} as played; {@code [POT][PRE]} cancel an action modifier
      * requiring {@code [dom]} as played.
@@ -2976,7 +2886,7 @@ private static boolean hasCardType(Card c, String expectedType) {
                         }));
     }
 
-/**
+    /**
      * Builds {@code Irregular Protocol} ({@code 101010}): 1 blood; during a referendum, lock
      * reacting vampire to force acting vampire to abstain.
      *
@@ -3005,7 +2915,7 @@ private static boolean hasCardType(Card c, String expectedType) {
                                 isPoliticalAction(), hasActiveReferendum())));
     }
 
-private static boolean isDetermineCancelTarget(Game game, View imbued) {
+    private static boolean isDetermineCancelTarget(Game game, View imbued) {
         if (game == null || imbued == null) {
             return false;
         }
@@ -3027,7 +2937,7 @@ private static boolean isDetermineCancelTarget(Game game, View imbued) {
         return fromPredator || fromPrey;
     }
 
-private static boolean isDirectedAtMinionOrAttached(Game game, View subject) {
+    private static boolean isDirectedAtMinionOrAttached(Game game, View subject) {
         ActionView action = game.view().currentAction().orElse(null);
         if (action == null) {
             return false;
@@ -3039,7 +2949,7 @@ private static boolean isDirectedAtMinionOrAttached(Game game, View subject) {
         return targetCardId != null && subject.attachedViews().stream().anyMatch(v -> targetCardId.equals(v.id()));
     }
 
-private static boolean isDirectedAtOtherControlledLaibon(Game game, View subject) {
+    private static boolean isDirectedAtOtherControlledLaibon(Game game, View subject) {
         ActionView action = game.view().currentAction().orElse(null);
         if (action == null) {
             return false;
@@ -3051,7 +2961,7 @@ private static boolean isDirectedAtOtherControlledLaibon(Game game, View subject
                 .orElse(false);
     }
 
-private static boolean isWeaponOrVehicle(View v) {
+    private static boolean isWeaponOrVehicle(View v) {
         return v.optionalCard()
                 .map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE))
                         || c.weaponDefinition().isPresent()
@@ -3059,7 +2969,7 @@ private static boolean isWeaponOrVehicle(View v) {
                 .orElse(false);
     }
 
-/**
+    /**
      * Builds {@code Keep it Simple} ({@code 101038}): cost 1; reduce bleed against you by 1 for each
      * point of stealth the acting minion currently has.
      *
@@ -3080,7 +2990,7 @@ private static boolean isWeaponOrVehicle(View v) {
                         .usable(allOf(readyToReactWithBlood(1), isBleedAction(), isDirectedAtController())));
     }
 
-/**
+    /**
      * Builds {@code Kindred Coercion} ({@code 101049}): {@code [dom]} Reaction (X blood) —
      * only usable during a referendum. {@code [dom]} force X vampires not older than this
      * vampire to abstain (canceling their votes/ballots); {@code [DOM]} take control of X
@@ -3144,7 +3054,7 @@ private static boolean isWeaponOrVehicle(View v) {
                                 inReferendumState(ReferendumState.POLLING),
                                 (game, subject) -> maxKindredCoercionSelections(game, subject, id) >= 1))
                         .evaluate((game, av) -> {
-    ReferendumView ref = game.view().mandatoryCurrentReferendum();
+                            ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             List<UUID> targets = parseUuidList(
                                     av.optionalString(Attributes.TARGET_MINIONS).orElse(""));
                             for (UUID tid : targets) {
@@ -3180,7 +3090,7 @@ private static boolean isWeaponOrVehicle(View v) {
                                 inReferendumState(ReferendumState.POLLING),
                                 (game, subject) -> maxKindredCoercionSelections(game, subject, id) >= 1))
                         .evaluate((game, av) -> {
-    ReferendumView ref = game.view().mandatoryCurrentReferendum();
+                            ReferendumView ref = game.view().mandatoryCurrentReferendum();
                             UUID controllerId = av.controllerId();
                             VoteSide chosenSide = "AGAINST".equals(av.optionalString(Attributes.OPTION).orElse("FOR"))
                                     ? VoteSide.AGAINST
@@ -3198,7 +3108,7 @@ private static boolean isWeaponOrVehicle(View v) {
                         }));
     }
 
-private static List<View> kindredCoercionTargets(Game game, View reacting) {
+    private static List<View> kindredCoercionTargets(Game game, View reacting) {
         if (game == null || reacting == null) {
             return List.of();
         }
@@ -3211,7 +3121,7 @@ private static List<View> kindredCoercionTargets(Game game, View reacting) {
                 .toList();
     }
 
-/**
+    /**
      * Builds {@code King's Favor} ({@code 101058}): Guruhi Reaction (Boon) — only usable
      * during a referendum. Grants +3 votes. If this Guruhi casts votes in favor and the
      * referendum passes by at most the votes cast by this Guruhi, put this card in play:
@@ -3233,9 +3143,9 @@ private static List<View> kindredCoercionTargets(Game game, View reacting) {
                             Game game, ActionView action, View source, View actor, View candidateBlocker) {
                         return actor != null
                                 && Optional.of(candidateBlocker.id())
-                                        .equals(source.optionalId(Attributes.KINGS_FAVOR_ACTING_VAMPIRE))
+                                .equals(source.optionalId(Attributes.KINGS_FAVOR_ACTING_VAMPIRE))
                                 && Optional.of(actor.id())
-                                        .equals(source.optionalId(Attributes.KINGS_FAVOR_BENEFICIARY));
+                                .equals(source.optionalId(Attributes.KINGS_FAVOR_BENEFICIARY));
                     }
                 })
                 .gameAction(GameActionDefinitionBuilder.create(id)
@@ -3283,15 +3193,15 @@ private static List<View> kindredCoercionTargets(Game game, View reacting) {
                                 && subject.id().equals(provider.controllerId())
                                 && inPhase(Phase.UNLOCK).test(game, subject)
                                 && provider.optionalId(Attributes.KINGS_FAVOR_ACTING_VAMPIRE)
-                                        .filter(game::hasView)
-                                        .map(game::getView)
-                                        .filter(View::isInPlay)
-                                        .isPresent()
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .filter(View::isInPlay)
+                                .isPresent()
                                 && provider.optionalId(Attributes.KINGS_FAVOR_BENEFICIARY)
-                                        .filter(game::hasView)
-                                        .map(game::getView)
-                                        .filter(View::isInPlay)
-                                        .isPresent())
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .filter(View::isInPlay)
+                                .isPresent())
                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
                             View actingVamp = provider.optionalId(Attributes.KINGS_FAVOR_ACTING_VAMPIRE)
                                     .filter(game::hasView).map(game::getView).orElse(null);
@@ -3309,7 +3219,7 @@ private static List<View> kindredCoercionTargets(Game game, View reacting) {
                         })));
     }
 
-private static List<View> matchingHandCopiesForHold(Game game, View hold) {
+    private static List<View> matchingHandCopiesForHold(Game game, View hold) {
         String targetName = hold.attachedViews().stream()
                 .map(View::optionalCard)
                 .flatMap(Optional::stream)
@@ -3331,7 +3241,7 @@ private static List<View> matchingHandCopiesForHold(Game game, View hold) {
                 .toList();
     }
 
-private static List<UUID> parseUuidList(String csv) {
+    private static List<UUID> parseUuidList(String csv) {
         List<UUID> out = new ArrayList<>();
         if (csv == null || csv.isBlank()) {
             return out;
@@ -3349,14 +3259,14 @@ private static List<UUID> parseUuidList(String csv) {
         return out;
     }
 
-private static boolean playerHasInPlayCard(Game game, UUID playerId, String cardId) {
+    private static boolean playerHasInPlayCard(Game game, UUID playerId, String cardId) {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested())
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .anyMatch(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
-private static void resolveFastReaction(Game game, GameActionView av, String id, boolean withPress) {
+    private static void resolveFastReaction(Game game, GameActionView av, String id, boolean withPress) {
         View reactor = av.subject().orElse(null);
         CombatView combat = game.view().currentCombat().orElse(null);
         if (reactor == null || combat == null) {
@@ -3371,7 +3281,7 @@ private static void resolveFastReaction(Game game, GameActionView av, String id,
         }
     }
 
-private static List<View> sameSectUnlockedPartnerVampires(Game game, View subject) {
+    private static List<View> sameSectUnlockedPartnerVampires(Game game, View subject) {
         if (game == null || subject == null) {
             return List.of();
         }
@@ -3391,7 +3301,7 @@ private static List<View> sameSectUnlockedPartnerVampires(Game game, View subjec
                 .toList();
     }
 
-/**
+    /**
      * Builds {@code The Deadliest Sin} ({@code 100505}): requires ready vampire during diablerie;
      * +2 intercept and +2 strength in resulting combat if blocks.
      *
@@ -3401,8 +3311,8 @@ private static List<View> sameSectUnlockedPartnerVampires(Game game, View subjec
     private static CardBuilder theDeadliestSin(String id) {
         BiPredicate<Game, View> isDiablerie = (game, subject) -> game != null
                 && game.view().currentAction()
-                        .map(a -> a.actionKind() == ActionKind.DIABLERIE)
-                        .orElse(false);
+                .map(a -> a.actionKind() == ActionKind.DIABLERIE)
+                .orElse(false);
         return ReactionCardHelpers.reactionCard(id, "The Deadliest Sin", null, 0)
                 .combatEffect(CombatEffectDefinition.builder(id + ":str")
                         .duration(CombatEffectDuration.COMBAT)
@@ -3416,7 +3326,7 @@ private static List<View> sameSectUnlockedPartnerVampires(Game game, View subjec
                         .usable(allOf(isReadyToReact(), canGainIntercept(), isDiablerie)));
     }
 
-private static List<UUID> undeadAllies(Game game, UUID controllerId) {
+    private static List<UUID> undeadAllies(Game game, UUID controllerId) {
         return game.views()
                 .filter(v -> controllerId.equals(v.controllerId())
                         && isAlly().test(game, v)

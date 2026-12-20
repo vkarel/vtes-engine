@@ -1,9 +1,9 @@
 package net.vekn.vtes.protocol;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Request sent to {@code vtes-registry} to obtain or atomically claim a live {@code vtes-backend}

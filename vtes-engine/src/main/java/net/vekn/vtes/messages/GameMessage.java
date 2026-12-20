@@ -1,11 +1,11 @@
 package net.vekn.vtes.messages;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Base interface for client-originated inbound and engine-originated outbound messages

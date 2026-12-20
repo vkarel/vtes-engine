@@ -1,41 +1,18 @@
 package net.vekn.vtes.client;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.combat.DeclaredStrike;
 import net.vekn.vtes.effects.combat.PendingRegionChange;
 import net.vekn.vtes.effects.combat.StrikeCandidate;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.Value;
+import org.junit.jupiter.api.Test;
+
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

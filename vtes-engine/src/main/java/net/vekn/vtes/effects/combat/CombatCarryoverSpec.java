@@ -26,6 +26,12 @@ public record CombatCarryoverSpec(
         ON_BLOCKED,
 
         /**
+         * Promoted only on the first combat resulting from a block during this action (does not
+         * re-promote on subsequent queued or re-blocked combats).
+         */
+        ON_FIRST_BLOCKED,
+
+        /**
          * Promoted only when the host enter-combat action succeeds ({@code ActionOutcome.SUCCESSFUL}).
          */
         ON_ENTER_COMBAT,
@@ -43,7 +49,7 @@ public record CombatCarryoverSpec(
          */
         public boolean matches(boolean fromBlock) {
             return switch (this) {
-                case ON_BLOCKED -> fromBlock;
+                case ON_BLOCKED, ON_FIRST_BLOCKED -> fromBlock;
                 case ON_ENTER_COMBAT -> !fromBlock;
                 case ANY_COMBAT -> true;
             };
@@ -91,6 +97,19 @@ public record CombatCarryoverSpec(
      */
     public static CombatCarryoverSpec onBlocked(Target target, String combatEffectDefinitionId) {
         return new CombatCarryoverSpec(Timing.ON_BLOCKED, target, combatEffectDefinitionId);
+    }
+
+    /**
+     * Creates a first-block-only carryover specification that promotes only on the first combat
+     * resulting from a block during the action and does not re-promote on subsequent queued or
+     * re-blocked combats.
+     *
+     * @param target                   beneficiary minion binding, must not be null
+     * @param combatEffectDefinitionId static combat effect definition ID, must not be blank
+     * @return configured {@link CombatCarryoverSpec}
+     */
+    public static CombatCarryoverSpec onFirstBlocked(Target target, String combatEffectDefinitionId) {
+        return new CombatCarryoverSpec(Timing.ON_FIRST_BLOCKED, target, combatEffectDefinitionId);
     }
 
     /**

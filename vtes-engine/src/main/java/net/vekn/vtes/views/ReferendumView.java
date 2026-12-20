@@ -1,17 +1,5 @@
 package net.vekn.vtes.views;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
@@ -19,17 +7,7 @@ import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.ResolveReferendumEvent;
@@ -40,6 +18,8 @@ import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.triggers.Trigger;
 import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.utils.Conversions;
+
+import java.util.*;
 
 /**
  * View projection representing an active political referendum or Blood Hunt vote
@@ -199,7 +179,7 @@ public class ReferendumView extends View {
         PlayerView callerPlayer = findPlayerView(game, callingPlayerId).orElse(null);
         boolean diaAutoPass = callerPlayer != null
                 && callerPlayer.optionalInteger(Attributes.DIA_DE_LOS_MUERTOS_ROUND, -1)
-                        == game.view().optionalInteger(Attributes.ROUND, 0)
+                == game.view().optionalInteger(Attributes.ROUND, 0)
                 && callingMinionId != null
                 && game.hasView(callingMinionId)
                 && CardRequirements.isVampire().test(game, game.getView(callingMinionId))
@@ -563,12 +543,17 @@ public class ReferendumView extends View {
         if (isMinionAbstaining(minion.id())) {
             return 0;
         }
+        if (optionalBoolean(Attributes.EMISSARY_CANCELLED, false)
+                && Optional.of(minion.id()).equals(optionalId(Attributes.EMISSARY_ANARCH))) {
+            return 0;
+        }
         if (!isMinionEligibleToVote(minion)) {
             return 0;
         }
         int titleVotes = 0;
         if (CardRequirements.isVampire().test(game(), minion)
-                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+                && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && !CardRequirements.hasTwoNoConfidence(minion)) {
             Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
             if (title != null) {
                 titleVotes = title.votes();
@@ -607,15 +592,26 @@ public class ReferendumView extends View {
             }
         }
         int modifierVoteBonus = net.vekn.vtes.effects.ReferendumModifier.minionVoteBonus(game(), this, minion);
-        int unexpectedCoalitionBonus = optionalId(Attributes.UNEXPECTED_COALITION_SUBJECT).isPresent()
-                && CardRequirements.hasClan("Brujah antitribu").test(game(), minion)
-                ? 1
+        int unexpectedCoalitionBonus = CardRequirements.hasClan("Brujah antitribu").test(game(), minion)
+                ? unexpectedCoalitionSubjects().size()
                 : 0;
+        int auraBonus = Optional.of(minion.id()).equals(callingMinionId())
+                ? minion.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "100112".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .mapToInt(att -> att.optionalInteger(Attributes.COUNTERS, 0))
+                .sum()
+                : 0;
+        int thoseWhoEndureBonus = action()
+                .filter(a -> a.optionalBoolean("thoseWhoEndureJudgeVotes", false)
+                        && minion.id().equals(a.actingMinionId()))
+                .isPresent() ? 2 : 0;
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
                         + versaillesBonus + modifierVoteBonus
-                        + unexpectedCoalitionBonus - nonPathPenalty);
+                        + unexpectedCoalitionBonus + auraBonus + thoseWhoEndureBonus - nonPathPenalty);
     }
 
     /**
@@ -895,6 +891,11 @@ public class ReferendumView extends View {
                 result.add(entry.playerId());
             }
         }
+        for (BallotEntry ballot : parseCastBallots()) {
+            if (ballot.side() == side) {
+                result.add(ballot.playerId());
+            }
+        }
         return Collections.unmodifiableSet(result);
     }
 
@@ -914,7 +915,7 @@ public class ReferendumView extends View {
      *
      * @param playerId the Methuselah UUID to check
      * @return {@code true} if in {@link ReferendumState#POLLING}, The Edge has not been burned
-     *         this referendum, and {@code playerId} holds The Edge
+     * this referendum, and {@code playerId} holds The Edge
      */
     public boolean canBurnEdgeForVote(UUID playerId) {
         return playerId != null
@@ -939,6 +940,10 @@ public class ReferendumView extends View {
             return 0;
         }
         if (isMinionAbstaining(minion.id())) {
+            return 0;
+        }
+        if (optionalBoolean(Attributes.EMISSARY_CANCELLED, false)
+                && Optional.of(minion.id()).equals(optionalId(Attributes.EMISSARY_ANARCH))) {
             return 0;
         }
         if (!isMinionEligibleToVote(minion)) {
@@ -1019,8 +1024,8 @@ public class ReferendumView extends View {
         }
         boolean bruceBlocksCamarilla = optionalBoolean(Attributes.BRUCE_DE_GUY_BLOCK_CAMARILLA_VOTES, false)
                 || action()
-                        .map(a -> a.optionalBoolean(Attributes.BRUCE_DE_GUY_BLOCK_CAMARILLA_VOTES, false))
-                        .orElse(false);
+                .map(a -> a.optionalBoolean(Attributes.BRUCE_DE_GUY_BLOCK_CAMARILLA_VOTES, false))
+                .orElse(false);
         if (bruceBlocksCamarilla && CardRequirements.hasSect(Sect.CAMARILLA).test(game(), minion)) {
             return false;
         }
@@ -1035,8 +1040,8 @@ public class ReferendumView extends View {
             if (!matchesAllowed
                     && allowed.contains(Sect.CAMARILLA)
                     && optionalId(Attributes.CAMARILLA_ALIAS_VOTER)
-                            .filter(minion.id()::equals)
-                            .isPresent()) {
+                    .filter(minion.id()::equals)
+                    .isPresent()) {
                 matchesAllowed = true;
             }
             if (!matchesAllowed) {
@@ -1193,7 +1198,9 @@ public class ReferendumView extends View {
         return Math.max(0, politicalActionVote + initialVotesFor() + castVotesFor() + priscusVotesFor()
                 + doubledActingVotesForSide(VoteSide.FOR)
                 + multipliedMinionVotesDeltaForSide(VoteSide.FOR)
-                - unexpectedCoalitionVoidedBonus(VoteSide.FOR));
+                - nonPathPenaltyExcessForSide(VoteSide.FOR)
+                - unexpectedCoalitionVoidedBonus(VoteSide.FOR)
+                - cancelledEmissaryVotesForSide(VoteSide.FOR));
     }
 
     /**
@@ -1223,7 +1230,58 @@ public class ReferendumView extends View {
         return Math.max(0, initialVotesAgainst() + castVotesAgainst() + priscusVotesAgainst()
                 + doubledActingVotesForSide(VoteSide.AGAINST)
                 + multipliedMinionVotesDeltaForSide(VoteSide.AGAINST)
-                - unexpectedCoalitionVoidedBonus(VoteSide.AGAINST));
+                - nonPathPenaltyExcessForSide(VoteSide.AGAINST)
+                - unexpectedCoalitionVoidedBonus(VoteSide.AGAINST)
+                - cancelledEmissaryVotesForSide(VoteSide.AGAINST));
+    }
+
+    private int cancelledEmissaryVotesForSide(VoteSide side) {
+        if (!optionalBoolean(Attributes.EMISSARY_CANCELLED, false)) {
+            return 0;
+        }
+        UUID anarchId = optionalId(Attributes.EMISSARY_ANARCH).orElse(null);
+        if (anarchId == null) {
+            return 0;
+        }
+        return parseCastVotes().stream()
+                .filter(e -> e.kind() == VoteKind.MINION
+                        && anarchId.equals(e.sourceId())
+                        && e.side() == side)
+                .mapToInt(VoteEntry::amount)
+                .sum();
+    }
+
+    private int nonPathPenaltyExcessForSide(VoteSide side) {
+        if (optionalString(Attributes.NON_PATH_VOTE_PENALTIES).orElse("").isBlank()) {
+            return 0;
+        }
+        Map<UUID, Integer> totalCastByMinion = new LinkedHashMap<>();
+        Map<UUID, Integer> sideCastByMinion = new LinkedHashMap<>();
+        for (VoteEntry entry : parseCastVotes()) {
+            if (entry.kind() == VoteKind.MINION && entry.sourceId() != null) {
+                totalCastByMinion.merge(entry.sourceId(), entry.amount(), Integer::sum);
+                if (entry.side() == side) {
+                    sideCastByMinion.merge(entry.sourceId(), entry.amount(), Integer::sum);
+                }
+            }
+        }
+        int reduction = 0;
+        for (Map.Entry<UUID, Integer> e : sideCastByMinion.entrySet()) {
+            UUID minionId = e.getKey();
+            int sideCast = e.getValue();
+            if (sideCast <= 0 || !game().hasView(minionId)) {
+                continue;
+            }
+            View minion = game().getView(minionId);
+            if (nonPathVotePenaltyForMinion(minion) <= 0) {
+                continue;
+            }
+            int available = totalVotesForMinion(minion);
+            int totalCast = totalCastByMinion.getOrDefault(minionId, sideCast);
+            int excess = Math.max(0, totalCast - available);
+            reduction += Math.min(sideCast, excess);
+        }
+        return reduction;
     }
 
     private int multipliedMinionVotesDeltaForSide(VoteSide side) {
@@ -1251,7 +1309,7 @@ public class ReferendumView extends View {
         }
         if (game().hasView(actingId)
                 && net.vekn.vtes.effects.ReferendumModifier.forbidsOtherVoteMultipliers(
-                        game(), this, game().getView(actingId))) {
+                game(), this, game().getView(actingId))) {
             return 0;
         }
         return parseCastVotes().stream()
@@ -1260,51 +1318,105 @@ public class ReferendumView extends View {
                 .sum();
     }
 
+    /**
+     * Records a Brujah antitribu subject playing {@code Unexpected Coalition} ({@code 102070})
+     * in this referendum (supports multiple stacking copies from distinct Brujah antitribu).
+     *
+     * @param subjectId Brujah antitribu minion UUID
+     */
+    public void addUnexpectedCoalitionSubject(UUID subjectId) {
+        if (subjectId == null) {
+            return;
+        }
+        String raw = optionalString(Attributes.UNEXPECTED_COALITION_SUBJECT).orElse("");
+        if (raw.isBlank()) {
+            set(Attributes.UNEXPECTED_COALITION_SUBJECT, subjectId.toString());
+        } else {
+            set(Attributes.UNEXPECTED_COALITION_SUBJECT, raw + "," + subjectId);
+        }
+    }
+
+    private List<UUID> unexpectedCoalitionSubjects() {
+        String raw = optionalString(Attributes.UNEXPECTED_COALITION_SUBJECT).orElse("");
+        if (raw.isBlank()) {
+            return List.of();
+        }
+        List<UUID> ids = new ArrayList<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (!trimmed.isEmpty()) {
+                try {
+                    ids.add(UUID.fromString(trimmed));
+                } catch (IllegalArgumentException ignored) {
+                    // ignore malformed token
+                }
+            }
+        }
+        return ids;
+    }
+
     private int unexpectedCoalitionVoidedBonus(VoteSide side) {
-        UUID subjectId = optionalId(Attributes.UNEXPECTED_COALITION_SUBJECT).orElse(null);
-        if (subjectId == null || state() != ReferendumState.RESOLVING) {
+        List<UUID> subjects = unexpectedCoalitionSubjects();
+        if (subjects.isEmpty() || state() != ReferendumState.RESOLVING) {
             return 0;
         }
-        VoteSide subjectSide = primaryVoteSideOfMinion(subjectId);
-        boolean coalitionBroken = subjectSide == null;
-        if (!coalitionBroken) {
-            for (VoteEntry e : parseCastVotes()) {
-                if (e.kind() == VoteKind.MINION && e.sourceId() != null && e.side() != subjectSide
-                        && game().hasView(e.sourceId())
-                        && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(e.sourceId()))) {
-                    coalitionBroken = true;
-                    break;
+        int brokenCopies = 0;
+        for (UUID subjectId : subjects) {
+            VoteSide subjectSide = primaryVoteSideOfMinion(subjectId);
+            boolean coalitionBroken = subjectSide == null;
+            if (!coalitionBroken) {
+                for (VoteEntry e : parseCastVotes()) {
+                    if (e.kind() == VoteKind.MINION && e.sourceId() != null && e.side() != subjectSide
+                            && game().hasView(e.sourceId())
+                            && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(e.sourceId()))) {
+                        coalitionBroken = true;
+                        break;
+                    }
                 }
             }
-        }
-        if (!coalitionBroken) {
-            for (BallotEntry b : parseCastBallots()) {
-                if (b.minionId() != null && b.side() != subjectSide
-                        && game().hasView(b.minionId())
-                        && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(b.minionId()))) {
-                    coalitionBroken = true;
-                    break;
+            if (!coalitionBroken) {
+                for (BallotEntry b : parseCastBallots()) {
+                    if (b.minionId() != null && b.side() != subjectSide
+                            && game().hasView(b.minionId())
+                            && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(b.minionId()))) {
+                        coalitionBroken = true;
+                        break;
+                    }
                 }
             }
+            if (coalitionBroken) {
+                brokenCopies++;
+            }
         }
-        if (!coalitionBroken) {
+        if (brokenCopies == 0) {
             return 0;
         }
-        Set<UUID> brujahOnSide = new LinkedHashSet<>();
+        Map<UUID, Integer> brujahCastOnSide = new LinkedHashMap<>();
         for (VoteEntry e : parseCastVotes()) {
             if (e.kind() == VoteKind.MINION && e.sourceId() != null && e.side() == side && e.amount() > 0
                     && game().hasView(e.sourceId())
                     && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(e.sourceId()))) {
-                brujahOnSide.add(e.sourceId());
+                brujahCastOnSide.merge(e.sourceId(), e.amount(), Integer::sum);
             }
         }
         int voided = 0;
-        for (UUID bid : brujahOnSide) {
+        for (Map.Entry<UUID, Integer> entry : brujahCastOnSide.entrySet()) {
+            UUID bid = entry.getKey();
+            int castOnThisSide = entry.getValue();
             int castTotal = votesCastByMinion(bid);
-            int maxWithCoalition = totalVotesForMinion(game().getView(bid));
-            int maxWithoutCoalition = Math.max(0, maxWithCoalition - 1);
-            if (castTotal > maxWithoutCoalition) {
-                voided += 1;
+            View bView = game().getView(bid);
+            int maxWithCoalition = bView.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    ? totalVotesForMinion(bView)
+                    : castTotal;
+            int maxWithoutBroken = Math.max(0, maxWithCoalition - brokenCopies);
+            int totalExcess = Math.max(0, castTotal - maxWithoutBroken);
+            // Attribute voided excess strictly up to votes actually cast on this side (no double voiding).
+            if (totalExcess > 0) {
+                int castOnOtherSide = Math.max(0, castTotal - castOnThisSide);
+                int voidedOnSide = side == VoteSide.FOR
+                        ? Math.min(castOnThisSide, totalExcess)
+                        : Math.max(0, Math.min(castOnThisSide, totalExcess - Math.min(castOnOtherSide, totalExcess)));
+                voided += voidedOnSide;
             }
         }
         return voided;
@@ -1591,6 +1703,9 @@ public class ReferendumView extends View {
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold referendum impulse");
         context.require(() -> amount >= 1, "Vote amount must be at least 1");
+        if (optionalBoolean(Attributes.MOB_RULE_ACTIVE, false)) {
+            set(Attributes.MOB_RULE_ACTIVE, false);
+        }
 
         List<VoteEntry> entries = new ArrayList<>(parseCastVotes());
         if (burnEdge) {
@@ -1642,6 +1757,15 @@ public class ReferendumView extends View {
                     StandardGameActions.payBlood(minion, 1);
                 }
                 markMinionCastVoteOrBallot(sourceId);
+                String disarmMode = optionalString(Attributes.DISARMING_PRESENCE_MODE).orElse(null);
+                if (disarmMode != null && CardRequirements.isVampire().test(game(), minion)) {
+                    boolean exempt = "OTHERS".equals(disarmMode)
+                            && Optional.ofNullable(minion.optionalId(Attributes.CONTROLLER).orElse(null))
+                            .equals(optionalId(Attributes.DISARMING_PRESENCE_CONTROLLER));
+                    if (!exempt) {
+                        minion.set(Attributes.LOCKED, true);
+                    }
+                }
                 entries.add(new VoteEntry(VoteKind.MINION, sourceId, playerId, side, amount));
             }
         }
@@ -1679,6 +1803,9 @@ public class ReferendumView extends View {
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold referendum impulse");
         context.require(() -> amount >= 1, "Vote amount must be at least 1");
+        if (optionalBoolean(Attributes.MOB_RULE_ACTIVE, false)) {
+            set(Attributes.MOB_RULE_ACTIVE, false);
+        }
 
         List<VoteEntry> entries = new ArrayList<>(parseCastVotes());
         entries.add(new VoteEntry(VoteKind.PLAYER, sourceId, playerId, side, amount));
@@ -1799,9 +1926,9 @@ public class ReferendumView extends View {
         String label = isBloodHunt()
                 ? "Blood Hunt"
                 : optionalCardId()
-                        .map(id -> game().cards().byId(id))
-                        .map(Card::name)
-                        .orElse(definition().id());
+                .map(id -> game().cards().byId(id))
+                .map(Card::name)
+                .orElse(definition().id());
         String targetDetail = targetMinion()
                 .flatMap(View::optionalCard)
                 .map(Card::name)
@@ -1900,8 +2027,8 @@ public class ReferendumView extends View {
         requireNoOpenGameActionOrCancelWindow(context);
         ReferendumState current = state();
         context.require(() -> current == ReferendumState.PRE_POLLING
-                || current == ReferendumState.POLLING
-                || current == ReferendumState.POST_REFERENDUM,
+                        || current == ReferendumState.POLLING
+                        || current == ReferendumState.POST_REFERENDUM,
                 "Cannot pass referendum impulse in state ${this.referendumState}");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold referendum impulse");
@@ -1921,8 +2048,26 @@ public class ReferendumView extends View {
         switch (current) {
             case PRE_POLLING -> {
                 PlayerView caller = callingPlayer();
+                int autoPassThisTurn = caller.optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM_THIS_TURN, 0);
+                boolean callerIsControlledVampire = callingMinionId()
+                        .filter(game()::hasView)
+                        .map(game()::getView)
+                        .map(v -> CardRequirements.isVampire().test(game(), v)
+                                && caller.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .orElse(false);
                 int autoPass = caller.optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0);
-                if (autoPass > 0) {
+                if (autoPassThisTurn > 0 && callerIsControlledVampire) {
+                    caller.set(Attributes.AUTO_PASS_NEXT_REFERENDUM_THIS_TURN,
+                            autoPassThisTurn > 1 ? String.valueOf(autoPassThisTurn - 1) : null);
+                    set(Attributes.AUTO_PASSED, true);
+                    set(Attributes.REFERENDUM_OUTCOME, ReferendumOutcome.PASSED);
+                    set(Attributes.PASSED_BY, 0);
+                    set(Attributes.REFERENDUM_STATE, ReferendumState.RESOLVING);
+                    set(Attributes.IMPULSE_PLAYER, (UUID) null);
+                    set(Attributes.CONSECUTIVE_PASSES, 0);
+                    syncGameWindow();
+                    game().queue().push(Events.resolveReferendum(id()));
+                } else if (autoPass > 0) {
                     caller.set(Attributes.AUTO_PASS_NEXT_REFERENDUM, autoPass > 1 ? String.valueOf(autoPass - 1) : null);
                     set(Attributes.REFERENDUM_OUTCOME, ReferendumOutcome.PASSED);
                     set(Attributes.PASSED_BY, 1);
@@ -1983,8 +2128,24 @@ public class ReferendumView extends View {
      * @param cancelingPlayerId optional UUID of the Methuselah canceling the referendum
      */
     public void cancel(UUID cancelingPlayerId) {
+        cancel(cancelingPlayerId, true);
+    }
+
+    /**
+     * Cancels an active referendum during {@link ReferendumState#PRE_POLLING} or
+     * {@link ReferendumState#POLLING}, recording {@code cancelingPlayerId} and specifying whether
+     * any parent action's acting minion should be unlocked (true for {@code Delaying Tactics},
+     * false for {@code Telepathic Vote Counting [aus]}).
+     *
+     * @param cancelingPlayerId  optional UUID of the Methuselah canceling the referendum
+     * @param unlockActingMinion {@code true} to unlock the acting minion on cleanup
+     */
+    public void cancel(UUID cancelingPlayerId, boolean unlockActingMinion) {
         ReferendumState current = state();
         if (current == ReferendumState.PRE_POLLING || current == ReferendumState.POLLING) {
+            if (!unlockActingMinion) {
+                set("cancelSkipActorUnlock", true);
+            }
             if (cancelingPlayerId != null) {
                 set(Attributes.CANCELING_PLAYER, cancelingPlayerId);
                 // Johannes Castelein (200713): if a referendum he calls is canceled,
@@ -2043,9 +2204,30 @@ public class ReferendumView extends View {
                     .ifPresent(diablerist -> diablerist.burn(Region.ASH_HEAP));
         }
         Optional<ActionView> parentAction = action();
+        boolean refPassed = outcome().orElse(null) == ReferendumOutcome.PASSED;
+        int refPassedBy = passedBy();
         cleanupReferendumEntity();
         if (parentAction.isPresent()) {
-            parentAction.get().enterResolving(ActionOutcome.SUCCESSFUL);
+            ActionView parent = parentAction.get();
+            parent.set("lastReferendumPassed", refPassed);
+            parent.set("lastReferendumPassedBy", refPassedBy);
+            parent.enterResolving(ActionOutcome.SUCCESSFUL);
+        } else {
+            restoreMinionPhaseWindowIfReferendum();
+            GameEventHandler.enqueueCheckGameState(game());
+        }
+    }
+
+    /**
+     * Ends this referendum unsuccessfully and immediately ends any parent political action without
+     * unlocking the acting minion or returning the political action card to hand (e.g.,
+     * {@code Promise of 1528} per {@code [RTR 20180719] [ANK 20200207]}).
+     */
+    public void endUnsuccessfullyAndCleanup() {
+        Optional<ActionView> parentAction = action();
+        cleanupReferendumEntity();
+        if (parentAction.isPresent()) {
+            parentAction.get().endImmediatelyUnsuccessfully();
         } else {
             restoreMinionPhaseWindowIfReferendum();
             GameEventHandler.enqueueCheckGameState(game());
@@ -2060,9 +2242,12 @@ public class ReferendumView extends View {
      */
     public void finishCancelledAndCleanup() {
         Optional<ActionView> parentAction = action();
+        boolean skipActorUnlock = optionalBoolean("cancelSkipActorUnlock", false);
         if (parentAction.isPresent()) {
             ActionView actionView = parentAction.get();
-            actionView.actingMinion().set(Attributes.LOCKED, false);
+            if (!skipActorUnlock) {
+                actionView.actingMinion().set(Attributes.LOCKED, false);
+            }
             actionView.sourceCard().ifPresent(card -> {
                 if (card.type() == EntityType.CARD
                         && card.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED) {
@@ -2235,6 +2420,44 @@ public class ReferendumView extends View {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Forces {@code minionId} to cast votes and ballots only on {@code side} for this referendum
+     * and rewrites any votes or ballots already cast by {@code minionId} to {@code side} (e.g.,
+     * {@code Kindred Manipulation 101051}, {@code Igoli's Loyalty 100950}).
+     *
+     * @param minionId target vampire UUID, must not be null
+     * @param side     forced vote side, must not be null
+     */
+    public void setForcedVoteSideAndRewriteExisting(UUID minionId, VoteSide side) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        Objects.requireNonNull(side, "side is null");
+        recordForcedVoteSide(minionId, side);
+        List<VoteEntry> votes = new ArrayList<>(parseCastVotes());
+        boolean votesChanged = false;
+        for (int i = 0; i < votes.size(); i++) {
+            VoteEntry e = votes.get(i);
+            if (e.kind() == VoteKind.MINION && minionId.equals(e.sourceId()) && e.side() != side) {
+                votes.set(i, new VoteEntry(e.kind(), e.sourceId(), e.playerId(), side, e.amount()));
+                votesChanged = true;
+            }
+        }
+        if (votesChanged) {
+            writeCastVotes(votes);
+        }
+        List<BallotEntry> ballots = new ArrayList<>(parseCastBallots());
+        boolean ballotsChanged = false;
+        for (int i = 0; i < ballots.size(); i++) {
+            BallotEntry b = ballots.get(i);
+            if (minionId.equals(b.minionId()) && b.side() != side) {
+                ballots.set(i, new BallotEntry(b.minionId(), b.playerId(), side));
+                ballotsChanged = true;
+            }
+        }
+        if (ballotsChanged) {
+            writeCastBallots(ballots);
+        }
     }
 
     private void recordForcedVoteSide(UUID minionId, VoteSide side) {

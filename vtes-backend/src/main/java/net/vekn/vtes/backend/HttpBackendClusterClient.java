@@ -1,5 +1,15 @@
 package net.vekn.vtes.backend;
 
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.context.Context;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import net.vekn.vtes.protocol.*;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.MDC;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -11,25 +21,6 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.slf4j.MDC;
-
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-
-import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.context.Context;
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.ClaimGameRequest;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.OutboundMessageEnvelope;
-import net.vekn.vtes.protocol.PlayerRoute;
-import net.vekn.vtes.protocol.TraceHeaders;
 
 /**
  * JDK {@link HttpClient}-backed implementation of {@link BackendClusterClient} communicating with

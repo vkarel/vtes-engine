@@ -1,7 +1,5 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
@@ -12,6 +10,8 @@ import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.ReferendumView;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,8 +24,8 @@ class ModifierReactionWave18Test {
     // Verified test vampires & helper cards
     private static final String VAMP_BANU_QUI = "200035";       // Al-Ashrad (cap 9, QUI AUS THA)
     private static final String VAMP_YOUNG = "200003";          // Aaron Duggan (cap 2, Lasombra, Sabbat)
-    private static final String VAMP_BB_1 = "200628";           // Ilse (cap 6, Blood Brother, POT SAN)
-    private static final String VAMP_BB_2 = "200170";           // Barry (cap 5, Blood Brother, san)
+    private static final String VAMP_BB_1 = "200628";           // Ilse (cap 6, Blood Brother, Torrance Circle, POT SAN)
+    private static final String VAMP_BB_2 = "200652";           // Jack (cap 5, Blood Brother, Torrance Circle, cel for pot san)
     private static final String VAMP_SERAPH = "200165";         // Banjoko (cap 5, Sabbat, Seraph, DOM obt)
     private static final String VAMP_ANARCH_PRO = "201499";     // Zack North (cap 6, Anarch, ANI PRO for pot)
     private static final String VAMP_ANARCH_DEM = "201121";     // Philip van Vermeer IV (cap 7, Anarch, AUS DEM OBF dom)
@@ -119,12 +119,14 @@ class ModifierReactionWave18Test {
         t3.passActionImpulse(t3.alice());
         t3.declareBlock(t3.bob(), blocker3);
         t3.passActionImpulseTo(t3.alice());
+        t3.declareBlocked(t3.alice());
+        t3.passActionImpulse(t3.bob());
         t3.playCardAction(t3.alice(), ctb, 1, bb1);
         assertThat(isLocked(blocker3)).isTrue();
         assertThat(isLocked(bb2)).isFalse();
         assertThat(t3.game().view().currentAction()).isEmpty();
 
-        // 4. Command (100380) [DOM]: fails blocking ally, locks it, and marks skipNextUnlock
+        // 4. Command (100380) [DOM]: fails blocking ally, locks it, and attaches Command (DOES_NOT_UNLOCK)
         CardTestHarness t4 = CardTestHarness.twoPlayer();
         CardView dom = t4.spawnVampire(t4.alice(), VAMP_SERAPH, 5);
         CardView ally = t4.spawnAlly(t4.bob(), ALLY_BRIGITTE, 2);
@@ -136,7 +138,9 @@ class ModifierReactionWave18Test {
         t4.passActionImpulseTo(t4.alice());
         t4.playCardAction(t4.alice(), cmd, 1, dom);
         assertThat(isLocked(ally)).isTrue();
-        assertThat(ally.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)).isTrue();
+        assertThat(cmd.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(cmd.attachedToId()).contains(ally.id());
+        assertThat(ally.integerValue(Attributes.DOES_NOT_UNLOCK, 0).value()).isGreaterThan(0);
         assertThat(act4.blockingMinionId()).isEmpty();
 
         // 5. Council of Seraphim (100433): Sabbat blocker's attempt fails
@@ -152,12 +156,14 @@ class ModifierReactionWave18Test {
         t5.playCardAction(t5.alice(), cos, 0, seraph);
         assertThat(act5.blockingMinionId()).isEmpty();
 
-        // 6. CrimethInc. (100446) [pro]: unlocks acting Anarch after successful action
+        // 6. CrimethInc. (100446) [pro]: unlocks acting Anarch after successful Anarch action
         CardTestHarness t6 = CardTestHarness.twoPlayer();
         CardView anPro = t6.spawnVampire(t6.alice(), VAMP_ANARCH_PRO, 5);
         CardView ci = t6.spawnHandCard(t6.alice(), "100446");
+        CardView cr = t6.spawnHandCard(t6.alice(), "100416");
         t6.enterMinionPhase(t6.alice());
-        ActionView act6 = t6.declareBleed(t6.alice(), anPro);
+        t6.playCardAction(t6.alice(), cr, 0, anPro);
+        ActionView act6 = t6.game().view().currentAction().orElseThrow();
         act6.set(Attributes.ACTION_STEP, ActionState.POST_ACTION);
         act6.set(Attributes.ACTION_OUTCOME, ActionOutcome.SUCCESSFUL);
         anPro.set(Attributes.LOCKED, true);
@@ -284,7 +290,10 @@ class ModifierReactionWave18Test {
         t16.passActionImpulse(t16.alice());
         t16.declareBlock(t16.bob(), blocker16);
         t16.passActionImpulseTo(t16.alice());
+        t16.declareBlocked(t16.alice());
+        t16.passActionImpulseTo(t16.alice());
         t16.playCardAction(t16.alice(), mae, 0, guruhi);
+        assertThat(isLocked(blocker16)).isTrue();
         assertThat(laibon.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(blocker16.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(t16.game().view().currentAction()).isEmpty();
@@ -358,7 +367,7 @@ class ModifierReactionWave18Test {
         t21.passActionImpulse(t21.alice());
         t21.declareBlock(t21.bob(), b21);
         t21.passActionImpulseTo(t21.alice());
-        t21.playCardAction(t21.alice(), ns, 1, obt21);
+        t21.playCardAction(t21.alice(), ns, 1, obt21, Arg.of(Attributes.TARGET_MINION, b21.id()));
         assertThat(act21.intercept()).isEqualTo(1);
 
         // 22. Patterns in the Chaos (101378) [DEM]: peeks target's hand after successful bleed
@@ -404,6 +413,8 @@ class ModifierReactionWave18Test {
         ActionView act25 = t25.declareBleed(t25.alice(), dai);
         t25.passActionImpulse(t25.alice());
         t25.declareBlock(t25.bob(), young25);
+        t25.passActionImpulseTo(t25.alice());
+        t25.declareBlocked(t25.alice());
         t25.passActionImpulseTo(t25.alice());
         t25.playCardAction(t25.alice(), psy, 2, dai);
         assertThat(young25.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);

@@ -1,8 +1,8 @@
 package net.vekn.vtes.protocol;
 
-import java.util.Objects;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.Objects;
 
 /**
  * Heartbeat and instance registration payload sent by a {@code vtes-backend} service to

@@ -1,12 +1,12 @@
 package net.vekn.vtes.views;
 
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
+
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * View projection for a serialized {@link net.vekn.vtes.enums.EntityType#ACTION_LOG} entry

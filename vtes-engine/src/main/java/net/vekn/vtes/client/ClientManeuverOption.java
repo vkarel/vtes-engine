@@ -1,12 +1,11 @@
 package net.vekn.vtes.client;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Viewer-scoped legal maneuver option available for {@code DeclareManeuver} in

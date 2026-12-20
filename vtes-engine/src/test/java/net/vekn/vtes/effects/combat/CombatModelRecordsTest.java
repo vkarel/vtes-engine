@@ -1,29 +1,11 @@
 package net.vekn.vtes.effects.combat;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-
+import net.vekn.vtes.enums.*;
 import org.junit.jupiter.api.Test;
 
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantObligation;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Unit tests verifying Batch 1c combat model records, codecs, builders, and predicates.

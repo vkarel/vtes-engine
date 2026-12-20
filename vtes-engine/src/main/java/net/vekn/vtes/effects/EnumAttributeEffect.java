@@ -1,12 +1,12 @@
 package net.vekn.vtes.effects;
 
-import java.util.Objects;
-import java.util.function.Predicate;
-import java.util.function.UnaryOperator;
-
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
+
+import java.util.Objects;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * Attribute effect record that applies a typed unary operator to an enum-backed attribute value.

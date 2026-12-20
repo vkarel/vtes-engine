@@ -1,15 +1,14 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
+import net.vekn.vtes.enums.CombatRange;
+import net.vekn.vtes.enums.StrikeKind;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
-
-import net.vekn.vtes.effects.combat.StrikeCandidate;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.StrikeKind;
 
 /**
  * Viewer-scoped legal strike option available for {@code ChooseStrike} during

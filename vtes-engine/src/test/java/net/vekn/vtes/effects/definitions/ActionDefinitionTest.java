@@ -1,18 +1,9 @@
 package net.vekn.vtes.effects.definitions;
 
-import net.vekn.vtes.effects.standard.StandardGameActions;
-
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
@@ -21,6 +12,13 @@ import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.Views;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

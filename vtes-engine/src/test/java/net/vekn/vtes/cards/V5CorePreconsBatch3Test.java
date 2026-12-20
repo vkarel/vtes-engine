@@ -1,35 +1,18 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.VoteSide;
-import net.vekn.vtes.messages.CastVotes;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.ChooseStrike;
-import net.vekn.vtes.messages.DeclareBlock;
-import net.vekn.vtes.messages.PassActionImpulse;
-import net.vekn.vtes.messages.PassReferendumImpulse;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.messages.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Tests for Batch V5-1C (Core V5 precon vampires: 201538, 201547, 201570,
@@ -117,7 +100,7 @@ class V5CorePreconsBatch3Test {
     }
 
     private static void chooseAction(Table t, UUID ext, PlayerView player, String actionId,
-            UUID subjectId, UUID providerId) {
+                                     UUID subjectId, UUID providerId) {
         t.game().input().receive(ext, ChooseGameAction.builder()
                 .gameId(t.game().id())
                 .playerId(player.id())

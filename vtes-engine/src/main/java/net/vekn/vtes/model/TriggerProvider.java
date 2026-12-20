@@ -1,11 +1,11 @@
 package net.vekn.vtes.model;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.triggers.TriggerDefinition;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-
-import net.vekn.vtes.Game;
-import net.vekn.vtes.triggers.TriggerDefinition;
 
 /**
  * Provider interface for objects (such as cards) that declare reactive triggers registered

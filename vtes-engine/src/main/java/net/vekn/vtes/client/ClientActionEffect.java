@@ -1,15 +1,9 @@
 package net.vekn.vtes.client;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.enums.GameActionType;
+
+import java.util.*;
 
 /**
  * Projected snapshot of an applied action modifier or reaction effect attached to an ongoing

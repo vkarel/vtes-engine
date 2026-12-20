@@ -1,87 +1,34 @@
 package net.vekn.vtes.cards.crypt;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.effects.CombatModifier;
+import net.vekn.vtes.effects.*;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.StrikeCandidate;
-import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.effects.combat.StrikeCandidate;
 import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.MarkerLifetime;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.controlsEdge;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isAwakeForCurrentAction;
-import static net.vekn.vtes.cards.CardRequirements.isLocked;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isTitled;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.crypt.CryptCardHelpers.add;
 
 /**
@@ -99,542 +46,533 @@ public final class CryptCardsG {
      */
     public static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200487")
-                        .name("Gabi (G6)")
-                        .type("Vampire")
-                        .subtype("Budapest")
-                        .clan("Blood Brother")
-                        .capacity(5)
-                        .group(6)
-                        .sect(Sect.SABBAT)
-                        .disciplines("for SAN VIC")
-                        .sterile()
-                        .combatModifier(gabiRoundOneNoOpposingDodge()));
+                .name("Gabi (G6)")
+                .type("Vampire")
+                .subtype("Budapest")
+                .clan("Blood Brother")
+                .capacity(5)
+                .group(6)
+                .sect(Sect.SABBAT)
+                .disciplines("for SAN VIC")
+                .sterile()
+                .combatModifier(gabiRoundOneNoOpposingDodge()));
 
         add(cards, CardBuilder.create("200488")
-                        .name("Gabriel de Cambrai (G4)")
-                        .type("Vampire")
-                        .clan("Toreador antitribu")
-                        .capacity(5)
-                        .group(4)
-                        .sect(Sect.SABBAT)
-                        .disciplines("aus cel dem obf pre")
-                        .blackHand());
+                .name("Gabriel de Cambrai (G4)")
+                .type("Vampire")
+                .clan("Toreador antitribu")
+                .capacity(5)
+                .group(4)
+                .sect(Sect.SABBAT)
+                .disciplines("aus cel dem obf pre")
+                .blackHand());
 
         add(cards, CardBuilder.create("201527")
-                        .name("Gabriel Tremblay (G6)")
-                        .type("Vampire")
-                        .clan("Caitiff")
-                        .capacity(4)
-                        .group(6)
-                        .sect(Sect.ANARCH)
-                        .disciplines("aus pot pro")
-                        .stealth(-1)
-                        .attributeEffect(gabrielTremblayCombatStrengthEffect())
-                        .providedGameAction(gabrielTremblayDiscardAnarchForStrength()));
+                .name("Gabriel Tremblay (G6)")
+                .type("Vampire")
+                .clan("Caitiff")
+                .capacity(4)
+                .group(6)
+                .sect(Sect.ANARCH)
+                .disciplines("aus pot pro")
+                .stealth(-1)
+                .attributeEffect(gabrielTremblayCombatStrengthEffect())
+                .providedGameAction(gabrielTremblayDiscardAnarchForStrength()));
 
         add(cards, CardBuilder.create("200489")
-                        .name("Gabrielle di Righetti (G5)")
-                        .type("Vampire")
-                        .clan("Tremere")
-                        .capacity(10)
-                        .group(5)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.JUSTICAR)
-                        .disciplines("obf pot ANI AUS DOM THA")
-                        .gameAction(gabrielleStealBloodOrLifeAction()));
+                .name("Gabrielle di Righetti (G5)")
+                .type("Vampire")
+                .clan("Tremere")
+                .capacity(10)
+                .group(5)
+                .sect(Sect.CAMARILLA)
+                .title(Title.JUSTICAR)
+                .disciplines("obf pot ANI AUS DOM THA")
+                .gameAction(gabrielleStealBloodOrLifeAction()));
 
         add(cards, CardBuilder.create("200490")
-                        .name("Gabrin (G2)")
-                        .type("Vampire")
-                        .clan("Ravnos")
-                        .capacity(8)
-                        .group(2)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("dom for ANI CHI")
-                        .costModifier(CryptCardHelpers.selfDisciplineCostMinusOne("200490", "chi", false))
-                        .gameAction(gabrinLockAllyOrYoungerAction()));
+                .name("Gabrin (G2)")
+                .type("Vampire")
+                .clan("Ravnos")
+                .capacity(8)
+                .group(2)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("dom for ANI CHI")
+                .costModifier(CryptCardHelpers.selfDisciplineCostMinusOne("200490", "chi", false))
+                .gameAction(gabrinLockAllyOrYoungerAction()));
 
         add(cards, CardBuilder.create("200491")
-                        .name("Ga\u00ebl Pilet (G2)")
-                        .type("Vampire")
-                        .clan("Daughter of Cacophony")
-                        .capacity(6)
-                        .group(2)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("chi pre FOR MEL")
-                        .actionModifier(maxInterceptCap(1)));
+                .name("Ga\u00ebl Pilet (G2)")
+                .type("Vampire")
+                .clan("Daughter of Cacophony")
+                .capacity(6)
+                .group(2)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("chi pre FOR MEL")
+                .actionModifier(maxInterceptCap(1)));
 
         add(cards, CardBuilder.create("200492")
-                        .name("Ganesh (G5)")
-                        .type("Vampire")
-                        .clan("Ravnos")
-                        .capacity(6)
-                        .group(5)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("CHI DEM FOR")
-                        .actionModifier(CryptCardHelpers.bleedVsTargetWithReadyClan("Giovanni", 1)));
+                .name("Ganesh (G5)")
+                .type("Vampire")
+                .clan("Ravnos")
+                .capacity(6)
+                .group(5)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("CHI DEM FOR")
+                .actionModifier(CryptCardHelpers.bleedVsTargetWithReadyClan("Giovanni", 1)));
 
         add(cards, CardBuilder.create("200493")
-                        .name("Ganhuru (G4)")
-                        .type("Vampire")
-                        .clan("Ishtarri")
-                        .capacity(7)
-                        .group(4)
-                        .sect(Sect.LAIBON)
-                        .disciplines("cel pro FOR PRE")
-                        .trigger(ganhuruUbendeBleedPoolTrigger())
-                        .combatEffect(ganhuruCombatEffect().build()));
+                .name("Ganhuru (G4)")
+                .type("Vampire")
+                .clan("Ishtarri")
+                .capacity(7)
+                .group(4)
+                .sect(Sect.LAIBON)
+                .disciplines("cel pro FOR PRE")
+                .trigger(ganhuruUbendeBleedPoolTrigger())
+                .combatEffect(ganhuruCombatEffect().build()));
 
         add(cards, CardBuilder.create("200494")
-                        .name("Garret (G4)")
-                        .type("Vampire")
-                        .clan("Brujah")
-                        .capacity(3)
-                        .group(4)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("pot pre"));
+                .name("Garret (G4)")
+                .type("Vampire")
+                .clan("Brujah")
+                .capacity(3)
+                .group(4)
+                .sect(Sect.CAMARILLA)
+                .disciplines("pot pre"));
 
         add(cards, CardBuilder.create("200495")
-                        .name("Gaspare Giovanni (G2)")
-                        .type("Vampire")
-                        .clan("Giovanni")
-                        .capacity(6)
-                        .group(2)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("cel nec POT")
-                        .strength(2)
-                        .providedGameAction(gaspareReturnVampireToCrypt()));
+                .name("Gaspare Giovanni (G2)")
+                .type("Vampire")
+                .clan("Giovanni")
+                .capacity(6)
+                .group(2)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("cel nec POT")
+                .strength(2)
+                .providedGameAction(gaspareReturnVampireToCrypt()));
 
         add(cards, CardBuilder.create("201672")
-                        .name("Gathii (G7)")
-                        .type("Vampire")
-                        .clan("Ravnos")
-                        .capacity(5)
-                        .group(7)
-                        .sect(Sect.ANARCH)
-                        .disciplines("obf ANI PRE")
-                        .providedGameAction(GameActionDefinitionBuilder.create("201672:reveal_top")
-                                .name("Gathii: Reveal Top of Library")
-                                .use()
-                                .assignable(CardRequirements.isPlayer())
-                                .usable((game, provider, subject) -> {
-                                    if (provider == null || !provider.isInPlay() || provider.isContested()
-                                            || subject == null || !provider.controllerId().equals(subject.id())
-                                            || game.view().currentGameAction().isPresent()
-                                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                                        return false;
-                                    }
-                                    ActionView action = game.view().currentAction().orElse(null);
-                                    if (action == null
-                                            || !provider.id().equals(action.actingMinionId())
-                                            || !(action.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                                                    || action.state() == ActionState.MODIFY_ACTION
-                                                    || action.state() == ActionState.SELECT_BLOCKERS
-                                                    || action.state() == ActionState.BLOCK_ATTEMPT)
-                                            || !Optional.of(subject.id()).equals(action.impulsePlayerId())
-                                            || action.id().equals(provider.optionalId(Attributes.GATHII_REVEAL_ACTION_ID).orElse(null))) {
-                                        return false;
-                                    }
-                                    PlayerView ctrl = game.getView(subject.id(), PlayerView.class);
-                                    return !ctrl.library().isEmpty();
-                                })
-                                .evaluate((game, actionView) -> {
-                                    View provider = actionView.provider().orElse(null);
-                                    UUID playerId = actionView.subject().map(View::id).orElse(null);
-                                    ActionView action = game.view().mandatoryCurrentAction();
-                                    if (provider == null || playerId == null) {
-                                        return;
-                                    }
-                                    PlayerView ctrl = game.getView(playerId, PlayerView.class);
-                                    List<CardView> lib = ctrl.library();
-                                    if (lib.isEmpty()) {
-                                        return;
-                                    }
-                                    CardView top = lib.getFirst();
-                                    game.view().set(Attributes.LAST_REVEALED_CARD, top.id());
-                                    if ("Master".equals(top.card().get(Card.TYPE))) {
-                                        StandardGameActions.payBlood(provider, 1);
-                                        game.view().appendCurrentActionLogDetail(
-                                                "Gathii reveals " + top.card().name() + " (Master) and burns 1 blood");
-                                    } else {
-                                        // Ruling [ANK 20231031]: usable when stealth not yet needed, but stealth is only gained when needed
-                                        boolean stealthNeeded = action.state() == ActionState.BLOCK_ATTEMPT
-                                                && action.blockingMinionId().isPresent()
-                                                && action.intercept() >= action.stealth();
-                                        if (stealthNeeded) {
-                                            action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
-                                        }
-                                        game.view().appendCurrentActionLogDetail(
-                                                "Gathii reveals " + top.card().name()
-                                                        + (stealthNeeded ? " (+1 stealth)" : " (stealth not needed)"));
-                                    }
-                                    provider.set(Attributes.GATHII_REVEAL_ACTION_ID, action.id());
-                                    action.set(Attributes.CONSECUTIVE_PASSES, 0);
-                                })));
+                .name("Gathii (G7)")
+                .type("Vampire")
+                .clan("Ravnos")
+                .capacity(5)
+                .group(7)
+                .sect(Sect.ANARCH)
+                .disciplines("obf ANI PRE")
+                .providedGameAction(GameActionDefinitionBuilder.create("201672:reveal_top")
+                        .name("Gathii: Reveal Top of Library")
+                        .use()
+                        .assignable(CardRequirements.isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                hasCardsInLibrary(),
+                                inActionState(
+                                        ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        ActionState.MODIFY_ACTION,
+                                        ActionState.SELECT_BLOCKERS,
+                                        ActionState.BLOCK_ATTEMPT),
+                                hasImpulse()))
+                        .usable(providerAllOf(
+                                providerControlledBySubject(),
+                                providerMatches(isActingMinion()),
+                                (game, provider, subject) -> game.view().currentAction()
+                                        .map(action -> !action.id()
+                                                .equals(provider.optionalId(Attributes.GATHII_REVEAL_ACTION_ID)
+                                                        .orElse(null)))
+                                        .orElse(false)))
+                        .evaluate((game, actionView) -> {
+                            View provider = actionView.provider().orElse(null);
+                            UUID playerId = actionView.subject().map(View::id).orElse(null);
+                            ActionView action = game.view().mandatoryCurrentAction();
+                            if (provider == null || playerId == null) {
+                                return;
+                            }
+                            PlayerView ctrl = game.getView(playerId, PlayerView.class);
+                            List<CardView> lib = ctrl.library();
+                            if (lib.isEmpty()) {
+                                return;
+                            }
+                            CardView top = lib.getFirst();
+                            game.view().set(Attributes.LAST_REVEALED_CARD, top.id());
+                            if ("Master".equals(top.card().get(Card.TYPE))) {
+                                StandardGameActions.payBlood(provider, 1);
+                                game.view().appendCurrentActionLogDetail(
+                                        "Gathii reveals " + top.card().name() + " (Master) and burns 1 blood");
+                            } else {
+                                // Ruling [ANK 20231031]: usable when stealth not yet needed, but stealth is only gained when needed
+                                boolean stealthNeeded = action.state() == ActionState.BLOCK_ATTEMPT
+                                        && action.blockingMinionId().isPresent()
+                                        && action.intercept() >= action.stealth();
+                                if (stealthNeeded) {
+                                    action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                                }
+                                game.view().appendCurrentActionLogDetail(
+                                        "Gathii reveals " + top.card().name()
+                                                + (stealthNeeded ? " (+1 stealth)" : " (stealth not needed)"));
+                            }
+                            provider.set(Attributes.GATHII_REVEAL_ACTION_ID, action.id());
+                            action.set(Attributes.CONSECUTIVE_PASSES, 0);
+                        })));
 
         add(cards, CardBuilder.create("200496")
-                        .name("Gatjil Munyarryun (G5)")
-                        .type("Vampire")
-                        .clan("Brujah antitribu")
-                        .capacity(5)
-                        .group(5)
-                        .sect(Sect.SABBAT)
-                        .disciplines("cel obt pre POT")
-                        .blackHand());
+                .name("Gatjil Munyarryun (G5)")
+                .type("Vampire")
+                .clan("Brujah antitribu")
+                .capacity(5)
+                .group(5)
+                .sect(Sect.SABBAT)
+                .disciplines("cel obt pre POT")
+                .blackHand());
 
         add(cards, CardBuilder.create("200497")
-                        .name("Gavrylo (G5)")
-                        .type("Vampire")
-                        .subtype("Kiev")
-                        .clan("Blood Brother")
-                        .capacity(4)
-                        .group(5)
-                        .sect(Sect.SABBAT)
-                        .disciplines("pot pro san")
-                        .sterile()
-                        .actionModifier(alliesOrYoungerBlockersInterceptDelta(-1)));
+                .name("Gavrylo (G5)")
+                .type("Vampire")
+                .subtype("Kiev")
+                .clan("Blood Brother")
+                .capacity(4)
+                .group(5)
+                .sect(Sect.SABBAT)
+                .disciplines("pot pro san")
+                .sterile()
+                .actionModifier(alliesOrYoungerBlockersInterceptDelta(-1)));
 
         add(cards, CardBuilder.create("201718")
-                        .name("Gebeyehu Abdu (G6)")
-                        .type("Vampire")
-                        .clan("Hecata")
-                        .capacity(5)
-                        .group(6)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("for AUS OBL"));
+                .name("Gebeyehu Abdu (G6)")
+                .type("Vampire")
+                .clan("Hecata")
+                .capacity(5)
+                .group(6)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("for AUS OBL"));
 
         add(cards, CardBuilder.create("201548")
-                        .name("Gelasia Fotiou (G6)")
-                        .type("Vampire")
-                        .clan("Malkavian")
-                        .capacity(6)
-                        .group(6)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("obf pre AUS DOM"));
+                .name("Gelasia Fotiou (G6)")
+                .type("Vampire")
+                .clan("Malkavian")
+                .capacity(6)
+                .group(6)
+                .sect(Sect.CAMARILLA)
+                .disciplines("obf pre AUS DOM"));
 
         add(cards, CardBuilder.create("200498")
-                        .name("Gem Ghastly (G5)")
-                        .type("Vampire")
-                        .clan("Malkavian")
-                        .capacity(6)
-                        .group(5)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRIMOGEN)
-                        .disciplines("aus DEM OBF")
-                        .playAsClan("Ventrue"));
+                .name("Gem Ghastly (G5)")
+                .type("Vampire")
+                .clan("Malkavian")
+                .capacity(6)
+                .group(5)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRIMOGEN)
+                .disciplines("aus DEM OBF")
+                .playAsClan("Ventrue"));
 
         add(cards, CardBuilder.create("200499")
-                        .name("Gemini (G3)")
-                        .type("Vampire")
-                        .clan("Nosferatu")
-                        .capacity(5)
-                        .group(3)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("ani obt pot OBF")
-                        .providedGameAction(geminiUnlockMoveBloodToPool()));
+                .name("Gemini (G3)")
+                .type("Vampire")
+                .clan("Nosferatu")
+                .capacity(5)
+                .group(3)
+                .sect(Sect.CAMARILLA)
+                .disciplines("ani obt pot OBF")
+                .providedGameAction(geminiUnlockMoveBloodToPool()));
 
         add(cards, CardBuilder.create("200500")
-                        .name("General Perfidio D\u00edos (G3)")
-                        .type("Vampire")
-                        .clan("Malkavian antitribu")
-                        .capacity(5)
-                        .group(3)
-                        .sect(Sect.SABBAT)
-                        .title(Title.BISHOP)
-                        .disciplines("dem obf AUS")
-                        .providedGameAction(perfidioUnlockToBlockLocation()));
+                .name("General Perfidio D\u00edos (G3)")
+                .type("Vampire")
+                .clan("Malkavian antitribu")
+                .capacity(5)
+                .group(3)
+                .sect(Sect.SABBAT)
+                .title(Title.BISHOP)
+                .disciplines("dem obf AUS")
+                .providedGameAction(perfidioUnlockToBlockLocation()));
 
         add(cards, CardBuilder.create("200501")
-                        .name("Genevieve (G2)")
-                        .type("Vampire")
-                        .clan("Gangrel antitribu")
-                        .capacity(10)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .title(Title.PRISCUS)
-                        .disciplines("aus dom ANI FOR PRO")
-                        .referendumModifier(politicalActionVoteBonus(1)));
+                .name("Genevieve (G2)")
+                .type("Vampire")
+                .clan("Gangrel antitribu")
+                .capacity(10)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .title(Title.PRISCUS)
+                .disciplines("aus dom ANI FOR PRO")
+                .referendumModifier(politicalActionVoteBonus(1)));
 
         add(cards, CardBuilder.create("200502")
-                        .name("Gengis (G3)")
-                        .type("Vampire")
-                        .clan("Brujah")
-                        .capacity(3)
-                        .group(3)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("aus cel pot")
-                        .providedGameAction(GameActionDefinitionBuilder.create("200502:take_control")
-                                .name("Gengis: Unlock and Take Control Until End of Turn")
-                                .action(ActionDefinition.builder("200502:take_control")
-                                        .directed(true)
-                                        .onBlocked((game, action, blocker) ->
-                                                action.actingMinion().markUsedThisTurn("200502:take_control"))
-                                        .resolveAction((game, action) -> {
-                                            action.actingMinion().markUsedThisTurn("200502:take_control");
-                                            action.sourceCard()
-                                                    .filter(g -> g.optionalEnum(Attributes.REGION, Region.class, null)
-                                                            == Region.READY && !g.isContested())
-                                                    .ifPresent(gengis -> {
-                                                        UUID prevCtrlId = gengis.optionalId(Attributes.CONTROLLER).orElse(null);
-                                                        UUID newCtrlId = action.actingPlayerId();
-                                                        gengis.set(Attributes.LOCKED, false);
-                                                        if (prevCtrlId != null && !prevCtrlId.equals(newCtrlId)) {
-                                                            if (gengis.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).isEmpty()) {
-                                                                gengis.set(Attributes.TEMPORARY_CONTROL_RETURN_TO, prevCtrlId);
-                                                            }
-                                                            gengis.set(Attributes.CONTROLLER, newCtrlId);
-                                                            game.checkContest(gengis);
-                                                            game.view().player(prevCtrlId).reconcile();
-                                                            game.view().player(newCtrlId).reconcile();
-                                                        }
-                                                        gengis.reconcile();
-                                                    });
-                                        }))
-                                .assignable(vampireOfClan("Brujah"))
-                                .usable((game, provider, subject) -> game != null
-                                        && provider != null
-                                        && subject != null
-                                        && provider.isInPlay()
-                                        && !provider.isContested()
-                                        && isReady().test(game, provider)
-                                        && isReadyAndUnlocked().test(game, subject)
-                                        && !subject.isUsedThisTurn("200502:take_control")
-                                        && !subject.controllerId().equals(provider.controllerId()))));
+                .name("Gengis (G3)")
+                .type("Vampire")
+                .clan("Brujah")
+                .capacity(3)
+                .group(3)
+                .sect(Sect.CAMARILLA)
+                .disciplines("aus cel pot")
+                .providedGameAction(GameActionDefinitionBuilder.create("200502:take_control")
+                        .name("Gengis: Unlock and Take Control Until End of Turn")
+                        .action(ActionDefinition.builder("200502:take_control")
+                                .directed(true)
+                                .onBlocked((game, action, blocker) ->
+                                        action.actingMinion().markUsedThisTurn("200502:take_control"))
+                                .resolveAction((game, action) -> {
+                                    action.actingMinion().markUsedThisTurn("200502:take_control");
+                                    action.sourceCard()
+                                            .filter(g -> g.optionalEnum(Attributes.REGION, Region.class, null)
+                                                    == Region.READY && !g.isContested())
+                                            .ifPresent(gengis -> {
+                                                UUID prevCtrlId = gengis.optionalId(Attributes.CONTROLLER).orElse(null);
+                                                UUID newCtrlId = action.actingPlayerId();
+                                                gengis.set(Attributes.LOCKED, false);
+                                                if (prevCtrlId != null && !prevCtrlId.equals(newCtrlId)) {
+                                                    if (gengis.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).isEmpty()) {
+                                                        gengis.set(Attributes.TEMPORARY_CONTROL_RETURN_TO, prevCtrlId);
+                                                    }
+                                                    gengis.set(Attributes.CONTROLLER, newCtrlId);
+                                                    game.checkContest(gengis);
+                                                    game.view().player(prevCtrlId).reconcile();
+                                                    game.view().player(newCtrlId).reconcile();
+                                                }
+                                                gengis.reconcile();
+                                            });
+                                }))
+                        .assignable(vampireOfClan("Brujah"))
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                notUsedThisTurn("200502:take_control")))
+                        .usable(providerAllOf(
+                                providerReady(),
+                                (game, provider, subject) -> !subject.controllerId().equals(provider.controllerId())))));
 
         add(cards, CardBuilder.create("200503")
-                        .name("Gengis (G3 ADV)")
-                        .type("Vampire")
-                        .clan("Brujah")
-                        .capacity(3)
-                        .group(3)
-                        .sect(Sect.ANARCH)
-                        .disciplines("aus cel pot")
-                        .advanced()
-                        .trigger(gengisAdvBlockedSkipUnlockTrigger())
-                        .attributeEffect(mergedDisciplineLevelUpEffect(
-                                Disciplines.AUSPEX, "Gengis (MERGED: +1 Auspex)"))
-                        .attributeEffect(mergedDisciplineLevelUpEffect(
-                                Disciplines.CELERITY, "Gengis (MERGED: +1 Celerity)")));
+                .name("Gengis (G3 ADV)")
+                .type("Vampire")
+                .clan("Brujah")
+                .capacity(3)
+                .group(3)
+                .sect(Sect.ANARCH)
+                .disciplines("aus cel pot")
+                .advanced()
+                .trigger(gengisAdvBlockedSkipUnlockTrigger())
+                .attributeEffect(mergedDisciplineLevelUpEffect(
+                        Disciplines.AUSPEX, "Gengis (MERGED: +1 Auspex)"))
+                .attributeEffect(mergedDisciplineLevelUpEffect(
+                        Disciplines.CELERITY, "Gengis (MERGED: +1 Celerity)")));
 
         add(cards, CardBuilder.create("200504")
-                        .name("Genina, The Red Poet (G3)")
-                        .type("Vampire")
-                        .clan("Samedi")
-                        .capacity(8)
-                        .group(3)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("aus cel for CHI OBF THN")
-                        .redList()
-                        .bloodHuntSendsToTorpor()
-                        .actionModifier(geninaDiablerieOrUndirectedStealth()));
+                .name("Genina, The Red Poet (G3)")
+                .type("Vampire")
+                .clan("Samedi")
+                .capacity(8)
+                .group(3)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("aus cel for CHI OBF THN")
+                .redList()
+                .bloodHuntSendsToTorpor()
+                .actionModifier(geninaDiablerieOrUndirectedStealth()));
 
         add(cards, CardBuilder.create("200505")
-                        .name("Gentha Shale (G4)")
-                        .type("Vampire")
-                        .clan("Ahrimane")
-                        .capacity(6)
-                        .group(4)
-                        .sect(Sect.SABBAT)
-                        .disciplines("pot spi ANI PRE")
-                        .sterile()
-                        .actionModifier(CryptCardHelpers.bleedVsTargetWithReadyClan("Ministry", 1)));
+                .name("Gentha Shale (G4)")
+                .type("Vampire")
+                .clan("Ahrimane")
+                .capacity(6)
+                .group(4)
+                .sect(Sect.SABBAT)
+                .disciplines("pot spi ANI PRE")
+                .sterile()
+                .actionModifier(CryptCardHelpers.bleedVsTargetWithReadyClan("Ministry", 1)));
 
         add(cards, CardBuilder.create("200506")
-                        .name("George Frederick (G2)")
-                        .type("Vampire")
-                        .clan("Samedi")
-                        .capacity(6)
-                        .group(2)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("nec obf FOR THN"));
+                .name("George Frederick (G2)")
+                .type("Vampire")
+                .clan("Samedi")
+                .capacity(6)
+                .group(2)
+                .sect(Sect.CAMARILLA)
+                .disciplines("nec obf FOR THN"));
 
         add(cards, CardBuilder.create("200507")
-                        .name("Gerald FitzGerald (G5)")
-                        .type("Vampire")
-                        .clan("Tremere antitribu")
-                        .capacity(7)
-                        .group(5)
-                        .sect(Sect.SABBAT)
-                        .disciplines("AUS DOM THA")
-                        .blackHand()
-                        .seraph()
-                        .providedGameAction(geraldMakeBlackHand()));
+                .name("Gerald FitzGerald (G5)")
+                .type("Vampire")
+                .clan("Tremere antitribu")
+                .capacity(7)
+                .group(5)
+                .sect(Sect.SABBAT)
+                .disciplines("AUS DOM THA")
+                .blackHand()
+                .seraph()
+                .providedGameAction(geraldMakeBlackHand()));
 
         add(cards, CardBuilder.create("200508")
-                        .name("Gerald Windham (G5)")
-                        .type("Vampire")
-                        .clan("Tremere")
-                        .capacity(9)
-                        .group(5)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("AUS DOM FOR THA")
-                        .stealth(1)
-                        .referendumModifier(geraldWindhamUntitledVotes()));
+                .name("Gerald Windham (G5)")
+                .type("Vampire")
+                .clan("Tremere")
+                .capacity(9)
+                .group(5)
+                .sect(Sect.CAMARILLA)
+                .disciplines("AUS DOM FOR THA")
+                .stealth(1)
+                .referendumModifier(geraldWindhamUntitledVotes()));
 
         add(cards, CardBuilder.create("200509")
-                        .name("Gerard (G2)")
-                        .type("Vampire")
-                        .clan("Ventrue antitribu")
-                        .capacity(5)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .disciplines("aus dom for obt"));
+                .name("Gerard (G2)")
+                .type("Vampire")
+                .clan("Ventrue antitribu")
+                .capacity(5)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .disciplines("aus dom for obt"));
 
         add(cards, CardBuilder.create("200510")
-                        .name("Gerard Rafin (G3)")
-                        .type("Vampire")
-                        .clan("Nosferatu")
-                        .capacity(6)
-                        .group(3)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("ani for OBF POT")
-                        .providedGameAction(GameActionDefinitionBuilder.create("200510:look_prey_hand")
-                                .name("Gerard Rafin: Look at Random Card from Prey's Hand")
-                                .use()
-                                .assignable(isPlayer())
-                                .usable((game, provider, subject) -> game != null
-                                        && provider != null
-                                        && isReady().test(game, provider)
-                                        && !provider.isContested()
-                                        && subject instanceof PlayerView player
-                                        && provider.controllerId().equals(player.id())
-                                        && game.view().phase() == Phase.UNLOCK
-                                        && game.view().currentWindow() == GameWindow.UNLOCK_PHASE
-                                        && game.view().currentGameAction().isEmpty()
-                                        && player.id().equals(game.view().activePlayerId())
-                                        && !provider.isUsedThisTurn("200510:look")
-                                        && player.prey() != null
-                                        && !player.prey().isOusted()
-                                        && !player.prey().id().equals(player.id())
-                                        && !player.prey().hand().isEmpty())
-                                .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                                    if (!(actionView.controller() instanceof PlayerView player)
-                                            || player.prey() == null
-                                            || player.prey().isOusted()) {
-                                        return;
-                                    }
-                                    List<CardView> preyHand = player.prey().hand();
-                                    if (preyHand.isEmpty()) {
-                                        return;
-                                    }
-                                    CardView chosen = preyHand.get(
-                                            ThreadLocalRandom.current().nextInt(preyHand.size()));
-                                    provider.markUsedThisTurn("200510:look");
-                                    provider.set(Attributes.LAST_REVEALED_CARD, chosen.id());
-                                    game.view().appendCurrentActionLogDetail(
-                                            "Gerard Rafin looks at 1 random card in prey's hand");
-                                }))));
+                .name("Gerard Rafin (G3)")
+                .type("Vampire")
+                .clan("Nosferatu")
+                .capacity(6)
+                .group(3)
+                .sect(Sect.CAMARILLA)
+                .disciplines("ani for OBF POT")
+                .providedGameAction(GameActionDefinitionBuilder.create("200510:look_prey_hand")
+                        .name("Gerard Rafin: Look at Random Card from Prey's Hand")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction(),
+                                (game, subject) -> {
+                                    PlayerView player = subject.as(PlayerView.class);
+                                    return player.prey() != null
+                                            && !player.prey().isOusted()
+                                            && !player.prey().id().equals(player.id())
+                                            && !player.prey().hand().isEmpty();
+                                }))
+                        .usable(providerAllOf(
+                                providerReadyControlledBySubject(),
+                                providerNotUsedThisTurn("200510:look")))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
+                            if (!(actionView.controller() instanceof PlayerView player)
+                                    || player.prey() == null
+                                    || player.prey().isOusted()) {
+                                return;
+                            }
+                            List<CardView> preyHand = player.prey().hand();
+                            if (preyHand.isEmpty()) {
+                                return;
+                            }
+                            CardView chosen = preyHand.get(
+                                    ThreadLocalRandom.current().nextInt(preyHand.size()));
+                            provider.markUsedThisTurn("200510:look");
+                            provider.set(Attributes.LAST_REVEALED_CARD, chosen.id());
+                            game.view().appendCurrentActionLogDetail(
+                                    "Gerard Rafin looks at 1 random card in prey's hand");
+                        }))));
 
         add(cards, CardBuilder.create("200511")
-                        .name("Gharston Roland (G4)")
-                        .type("Vampire")
-                        .clan("Ravnos")
-                        .capacity(4)
-                        .group(4)
-                        .sect(Sect.SABBAT)
-                        .disciplines("ani pot CHI")
-                        .actionModifier(gharstonRolandFirstActionOnly()));
+                .name("Gharston Roland (G4)")
+                .type("Vampire")
+                .clan("Ravnos")
+                .capacity(4)
+                .group(4)
+                .sect(Sect.SABBAT)
+                .disciplines("ani pot CHI")
+                .actionModifier(gharstonRolandFirstActionOnly()));
 
         add(cards, CardBuilder.create("200512")
-                        .name("Ghede (G6)")
-                        .type("Vampire")
-                        .clan("Ministry")
-                        .capacity(10)
-                        .group(6)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("FOR OBF POT PRE SER")
-                        .gameAction(ghedeRush())
-                        .costModifier(ghedeSerpentisCombatDiscount()));
+                .name("Ghede (G6)")
+                .type("Vampire")
+                .clan("Ministry")
+                .capacity(10)
+                .group(6)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("FOR OBF POT PRE SER")
+                .gameAction(ghedeRush())
+                .costModifier(ghedeSerpentisCombatDiscount()));
 
         add(cards, CardBuilder.create("200513")
-                        .name("Ghivran Dalaal, The Dead God (G2)")
-                        .type("Vampire")
-                        .clan("Ravnos")
-                        .capacity(5)
-                        .group(2)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("ani aus chi FOR"));
+                .name("Ghivran Dalaal, The Dead God (G2)")
+                .type("Vampire")
+                .clan("Ravnos")
+                .capacity(5)
+                .group(2)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("ani aus chi FOR"));
 
         add(cards, CardBuilder.create("200514")
-                        .name("Giangaleazzo, The Traitor (G4)")
-                        .type("Vampire")
-                        .clan("Lasombra")
-                        .capacity(8)
-                        .group(4)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRINCE)
-                        .city("Milan")
-                        .disciplines("dom OBT POT PRE")
-                        .providedGameAction(giangaleazzoLasombraEnterCombat())
-                        .gameAction(giangaleazzoGehennaDiscardUnlock()));
+                .name("Giangaleazzo, The Traitor (G4)")
+                .type("Vampire")
+                .clan("Lasombra")
+                .capacity(8)
+                .group(4)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRINCE)
+                .city("Milan")
+                .disciplines("dom OBT POT PRE")
+                .providedGameAction(giangaleazzoLasombraEnterCombat())
+                .gameAction(giangaleazzoGehennaDiscardUnlock()));
 
         add(cards, CardBuilder.create("200515")
-                        .name("Gianmaria Giovanni (G5)")
-                        .type("Vampire")
-                        .clan("Giovanni")
-                        .capacity(5)
-                        .group(5)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("dom nec obt POT"));
+                .name("Gianmaria Giovanni (G5)")
+                .type("Vampire")
+                .clan("Giovanni")
+                .capacity(5)
+                .group(5)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("dom nec obt POT"));
 
         add(cards, CardBuilder.create("201798")
-                        .name("Gianni D'Angelo (G7)")
-                        .type("Vampire")
-                        .clan("Nosferatu")
-                        .capacity(5)
-                        .group(7)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("dom obf pot ANI")
-                        .providedGameAction(GameActionDefinitionBuilder.create("201798:intercept")
-                                .name("Gianni D'Angelo: Burn 1 Blood for +1 Intercept to Another Camarilla Vampire")
-                                .use()
-                                .allowOutOfTurn()
-                                .assignable(isPlayer())
-                                .usable((game, provider, subject) -> {
-                                    if (provider == null || !provider.isInPlay() || provider.isContested()
-                                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                                            || subject == null || !subject.id().equals(provider.controllerId())
-                                            || game.view().currentGameAction().isPresent()
-                                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                                        return false;
-                                    }
+                .name("Gianni D'Angelo (G7)")
+                .type("Vampire")
+                .clan("Nosferatu")
+                .capacity(5)
+                .group(7)
+                .sect(Sect.CAMARILLA)
+                .disciplines("dom obf pot ANI")
+                .providedGameAction(GameActionDefinitionBuilder.create("201798:intercept")
+                        .name("Gianni D'Angelo: Burn 1 Blood for +1 Intercept to Another Camarilla Vampire")
+                        .use()
+                        .allowOutOfTurn()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inActionState(ActionState.BLOCK_ATTEMPT),
+                                hasImpulse(),
+                                blockingMinionControlledByController()))
+                        .usable(providerAllOf(
+                                providerReadyControlledBySubject(),
+                                providerMatches(hasBlood(1)),
+                                (game, provider, subject) -> {
                                     int round = game.view().optionalInteger(Attributes.ROUND, 0);
                                     if (provider.optionalInteger(Attributes.GIANNI_INTERCEPT_ROUND, -1) == round) {
                                         return false;
                                     }
                                     return game.view().currentAction()
-                                            .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
-                                            .filter(a -> Optional.of(subject.id()).equals(a.impulsePlayerId()))
                                             .filter(a -> a.stealth() > a.intercept())
                                             .flatMap(ActionView::blockingMinion)
                                             .filter(b -> !b.id().equals(provider.id()))
-                                            .filter(b -> subject.id().equals(b.controllerId()))
                                             .filter(b -> isVampire().test(game, b)
                                                     && hasSect(Sect.CAMARILLA).test(game, b))
                                             .isPresent();
-                                })
-                                .evaluate((game, actionView) -> actionView.provider().ifPresent(gianni -> {
-                                    ActionView action = game.view().mandatoryCurrentAction();
-                                    if (gianni.optionalInteger(Attributes.BLOOD, 0) < 1) {
-                                        return;
-                                    }
-                                    StandardGameActions.payBlood(gianni, 1);
-                                    action.set(Attributes.INTERCEPT,
-                                            action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
-                                    action.set(Attributes.CONSECUTIVE_PASSES, 0);
-                                    gianni.set(Attributes.GIANNI_INTERCEPT_ROUND,
-                                            game.view().optionalInteger(Attributes.ROUND, 0));
-                                }))));
+                                }))
+                        .evaluate((game, actionView) -> actionView.provider().ifPresent(gianni -> {
+                            ActionView action = game.view().mandatoryCurrentAction();
+                            if (gianni.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                                return;
+                            }
+                            StandardGameActions.payBlood(gianni, 1);
+                            action.set(Attributes.INTERCEPT,
+                                    action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
+                            action.set(Attributes.CONSECUTIVE_PASSES, 0);
+                            gianni.set(Attributes.GIANNI_INTERCEPT_ROUND,
+                                    game.view().optionalInteger(Attributes.ROUND, 0));
+                        }))));
 
         add(cards, CardBuilder.create("200516")
-                        .name("Gideon Fontaine (G1)")
-                        .type("Vampire")
-                        .clan("Ventrue")
-                        .capacity(3)
-                        .group(1)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("PRE"));
+                .name("Gideon Fontaine (G1)")
+                .type("Vampire")
+                .clan("Ventrue")
+                .capacity(3)
+                .group(1)
+                .sect(Sect.CAMARILLA)
+                .disciplines("PRE"));
     }
 
     /**
@@ -644,387 +582,387 @@ public final class CryptCardsG {
      */
     public static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("200517")
-                        .name("Gilbert Duane (G1)")
-                        .type("Vampire")
-                        .clan("Malkavian")
-                        .capacity(7)
-                        .group(1)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRINCE)
-                        .city("Miami")
-                        .disciplines("AUS DOM OBF"));
+                .name("Gilbert Duane (G1)")
+                .type("Vampire")
+                .clan("Malkavian")
+                .capacity(7)
+                .group(1)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRINCE)
+                .city("Miami")
+                .disciplines("AUS DOM OBF"));
 
         add(cards, CardBuilder.create("201617")
-                        .name("Gilbert Duane (G6)")
-                        .type("Vampire")
-                        .clan("Malkavian")
-                        .capacity(7)
-                        .group(6)
-                        .sect(Sect.ANARCH)
-                        .title(Title.BARON)
-                        .city("Miami")
-                        .disciplines("AUS DOM OBF")
-                        .providedGameAction(gilbertInfluenceAnarchAbility()));
+                .name("Gilbert Duane (G6)")
+                .type("Vampire")
+                .clan("Malkavian")
+                .capacity(7)
+                .group(6)
+                .sect(Sect.ANARCH)
+                .title(Title.BARON)
+                .city("Miami")
+                .disciplines("AUS DOM OBF")
+                .providedGameAction(gilbertInfluenceAnarchAbility()));
 
         add(cards, CardBuilder.create("200518")
-                        .name("Gillespi Giovanni (G2)")
-                        .type("Vampire")
-                        .clan("Giovanni")
-                        .capacity(7)
-                        .group(2)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("aus DOM NEC POT")
-                        .actionModifier(CryptCardHelpers.bleedVsTargetWithReadySect(Sect.CAMARILLA, 1)));
+                .name("Gillespi Giovanni (G2)")
+                .type("Vampire")
+                .clan("Giovanni")
+                .capacity(7)
+                .group(2)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("aus DOM NEC POT")
+                .actionModifier(CryptCardHelpers.bleedVsTargetWithReadySect(Sect.CAMARILLA, 1)));
 
         add(cards, CardBuilder.create("200519")
-                        .name("Gillian Krader (G2)")
-                        .type("Vampire")
-                        .clan("Pander")
-                        .capacity(2)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .disciplines("ani dem")
-                        .actionModifier(cannotPerformActionKind(
-                                ActionKind.POLITICAL, "Gillian Krader cannot perform political actions")));
+                .name("Gillian Krader (G2)")
+                .type("Vampire")
+                .clan("Pander")
+                .capacity(2)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .disciplines("ani dem")
+                .actionModifier(cannotPerformActionKind(
+                        ActionKind.POLITICAL, "Gillian Krader cannot perform political actions")));
 
         add(cards, CardBuilder.create("200520")
-                        .name("Giotto Verducci (G2)")
-                        .type("Vampire")
-                        .clan("Baali")
-                        .capacity(7)
-                        .group(2)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("for pot pre DAI OBF")
-                        .infernal()
-                        .actionModifier(allVampireBlockersAttemptBloodCost(1))
-                        .providedGameAction(giottoOtherDiscardCycle()));
+                .name("Giotto Verducci (G2)")
+                .type("Vampire")
+                .clan("Baali")
+                .capacity(7)
+                .group(2)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("for pot pre DAI OBF")
+                .infernal()
+                .actionModifier(allVampireBlockersAttemptBloodCost(1))
+                .providedGameAction(giottoOtherDiscardCycle()));
 
         add(cards, CardBuilder.create("200521")
-                        .name("Giovanni del Georgio (G5)")
-                        .type("Vampire")
-                        .clan("Giovanni")
-                        .capacity(8)
-                        .group(5)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("DOM NEC POT PRO")
-                        .gameAction(giovanniAshHeapHuntAction()));
+                .name("Giovanni del Georgio (G5)")
+                .type("Vampire")
+                .clan("Giovanni")
+                .capacity(8)
+                .group(5)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("DOM NEC POT PRO")
+                .gameAction(giovanniAshHeapHuntAction()));
 
         add(cards, CardBuilder.create("200522")
-                        .name("Gisela Harden, The Winnower (G2)")
-                        .type("Vampire")
-                        .clan("Harbinger of Skulls")
-                        .capacity(7)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .title(Title.PRISCUS)
-                        .disciplines("aus dem FOR NEC")
-                        .gameAction(giselaBurnUncontrolledAction()));
+                .name("Gisela Harden, The Winnower (G2)")
+                .type("Vampire")
+                .clan("Harbinger of Skulls")
+                .capacity(7)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .title(Title.PRISCUS)
+                .disciplines("aus dem FOR NEC")
+                .gameAction(giselaBurnUncontrolledAction()));
 
         add(cards, CardBuilder.create("200523")
-                        .name("Gitane St. Claire (G1)")
-                        .type("Vampire")
-                        .clan("Gangrel")
-                        .capacity(7)
-                        .group(1)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRIMOGEN)
-                        .disciplines("ANI FOR PRO"));
+                .name("Gitane St. Claire (G1)")
+                .type("Vampire")
+                .clan("Gangrel")
+                .capacity(7)
+                .group(1)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRIMOGEN)
+                .disciplines("ANI FOR PRO"));
 
         add(cards, CardBuilder.create("200524")
-                        .name("Giuliano Vincenzi (G1)")
-                        .type("Vampire")
-                        .clan("Gangrel")
-                        .capacity(2)
-                        .group(1)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("for"));
+                .name("Giuliano Vincenzi (G1)")
+                .type("Vampire")
+                .clan("Gangrel")
+                .capacity(2)
+                .group(1)
+                .sect(Sect.CAMARILLA)
+                .disciplines("for"));
 
         add(cards, CardBuilder.create("201753")
-                        .name("Glissando (G6)")
-                        .type("Vampire")
-                        .clan("Toreador")
-                        .capacity(6)
-                        .group(6)
-                        .sect(Sect.SABBAT)
-                        .disciplines("obf pre AUS CEL")
-                        .path("Cathari"));
+                .name("Glissando (G6)")
+                .type("Vampire")
+                .clan("Toreador")
+                .capacity(6)
+                .group(6)
+                .sect(Sect.SABBAT)
+                .disciplines("obf pre AUS CEL")
+                .path("Cathari"));
 
         add(cards, CardBuilder.create("200525")
-                        .name("Gloria Giovanni (G2)")
-                        .type("Vampire")
-                        .clan("Giovanni")
-                        .capacity(4)
-                        .group(2)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("nec DOM"));
+                .name("Gloria Giovanni (G2)")
+                .type("Vampire")
+                .clan("Giovanni")
+                .capacity(4)
+                .group(2)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("nec DOM"));
 
         add(cards, CardBuilder.create("200526")
-                        .name("Glycon (G3)")
-                        .type("Vampire")
-                        .clan("Ministry")
-                        .capacity(8)
-                        .group(3)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("cel for OBF POT SER")
-                        .gameAction(CryptCardHelpers.enterCombatAction(
-                                "200526", "Glycon: Enter Combat with Locked Minion", 0, 0,
-                                (actor, target) -> isMinion().test(actor.game(), target)
-                                        && isLocked().test(actor.game(), target))));
+                .name("Glycon (G3)")
+                .type("Vampire")
+                .clan("Ministry")
+                .capacity(8)
+                .group(3)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("cel for OBF POT SER")
+                .gameAction(CryptCardHelpers.enterCombatAction(
+                        "200526", "Glycon: Enter Combat with Locked Minion", 0, 0,
+                        (actor, target) -> isMinion().test(actor.game(), target)
+                                && isLocked().test(actor.game(), target))));
 
         add(cards, CardBuilder.create("201712")
-                        .name("Gnaeus Aemilius Augustinus (G6)")
-                        .type("Vampire")
-                        .clan("Lasombra")
-                        .capacity(9)
-                        .group(6)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRINCE)
-                        .city("Lima")
-                        .disciplines("tha DOM OBL POT PRO"));
+                .name("Gnaeus Aemilius Augustinus (G6)")
+                .type("Vampire")
+                .clan("Lasombra")
+                .capacity(9)
+                .group(6)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRINCE)
+                .city("Lima")
+                .disciplines("tha DOM OBL POT PRO"));
 
         add(cards, CardBuilder.create("200527")
-                        .name("Gold Pan Dan (G5)")
-                        .type("Vampire")
-                        .clan("Brujah antitribu")
-                        .capacity(6)
-                        .group(5)
-                        .sect(Sect.SABBAT)
-                        .disciplines("cel POT PRE")
-                        .trigger(goldPanDanUnlockTrigger())
-                        .providedGameAction(goldPanDanUnlock()));
+                .name("Gold Pan Dan (G5)")
+                .type("Vampire")
+                .clan("Brujah antitribu")
+                .capacity(6)
+                .group(5)
+                .sect(Sect.SABBAT)
+                .disciplines("cel POT PRE")
+                .trigger(goldPanDanUnlockTrigger())
+                .providedGameAction(goldPanDanUnlock()));
 
         add(cards, CardBuilder.create("200528")
-                        .name("Goratrix (G2)")
-                        .type("Vampire")
-                        .clan("Tremere antitribu")
-                        .capacity(10)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .disciplines("vic ANI AUS DOM THA")
-                        .bleed(2)
-                        .combatEffect(goratrixRangedStealBloodEffect()));
+                .name("Goratrix (G2)")
+                .type("Vampire")
+                .clan("Tremere antitribu")
+                .capacity(10)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .disciplines("vic ANI AUS DOM THA")
+                .bleed(2)
+                .combatEffect(goratrixRangedStealBloodEffect()));
 
         add(cards, CardBuilder.create("200529")
-                        .name("Goratrix (G2 ADV)")
-                        .type("Vampire")
-                        .clan("Tremere")
-                        .capacity(10)
-                        .group(2)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("vic ANI AUS DOM THA")
-                        .advanced()
-                        .gameAction(goratrixAdvBurnTremereAntiAction())
-                        .providedGameAction(goratrixAdvMergedBurnBleed()));
+                .name("Goratrix (G2 ADV)")
+                .type("Vampire")
+                .clan("Tremere")
+                .capacity(10)
+                .group(2)
+                .sect(Sect.CAMARILLA)
+                .disciplines("vic ANI AUS DOM THA")
+                .advanced()
+                .gameAction(goratrixAdvBurnTremereAntiAction())
+                .providedGameAction(goratrixAdvMergedBurnBleed()));
 
         add(cards, CardBuilder.create("201754")
-                        .name("Gostoso (G6)")
-                        .type("Vampire")
-                        .clan("Ministry")
-                        .capacity(5)
-                        .group(6)
-                        .sect(Sect.SABBAT)
-                        .disciplines("for obf pot PRE")
-                        .path("Cathari"));
+                .name("Gostoso (G6)")
+                .type("Vampire")
+                .clan("Ministry")
+                .capacity(5)
+                .group(6)
+                .sect(Sect.SABBAT)
+                .disciplines("for obf pot PRE")
+                .path("Cathari"));
 
         add(cards, CardBuilder.create("200530")
-                        .name("Gotsdam, The Tired Warrior (G4)")
-                        .type("Vampire")
-                        .clan("Ventrue")
-                        .capacity(9)
-                        .group(4)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("ani AUS DOM FOR PRE")
-                        .frenzyImmune()
-                        .combatEffect(CombatEffectDefinition.builder("200530:agg_as_normal")
-                                .duration(CombatEffectDuration.COMBAT)
-                                .treatAggravatedAsNormal(true)
-                                .build())
-                        .gameAction(gotsdamCombatEndsStrike()));
+                .name("Gotsdam, The Tired Warrior (G4)")
+                .type("Vampire")
+                .clan("Ventrue")
+                .capacity(9)
+                .group(4)
+                .sect(Sect.CAMARILLA)
+                .disciplines("ani AUS DOM FOR PRE")
+                .frenzyImmune()
+                .combatEffect(CombatEffectDefinition.builder("200530:agg_as_normal")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .treatAggravatedAsNormal(true)
+                        .build())
+                .gameAction(gotsdamCombatEndsStrike()));
 
         add(cards, CardBuilder.create("200531")
-                        .name("Gracetius (G5)")
-                        .type("Vampire")
-                        .clan("Brujah")
-                        .capacity(10)
-                        .group(5)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("ANI CEL POT PRE QUI")
-                        .strength(2)
-                        .gameAction(gracetiusWakeWithEdge()));
+                .name("Gracetius (G5)")
+                .type("Vampire")
+                .clan("Brujah")
+                .capacity(10)
+                .group(5)
+                .sect(Sect.CAMARILLA)
+                .disciplines("ANI CEL POT PRE QUI")
+                .strength(2)
+                .gameAction(gracetiusWakeWithEdge()));
 
         add(cards, CardBuilder.create("200532")
-                        .name("Gracis Nostinus (G3)")
-                        .type("Vampire")
-                        .clan("Ventrue")
-                        .capacity(7)
-                        .group(3)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRIMOGEN)
-                        .disciplines("aus for DOM PRE")
-                        .trigger(gracisRecordFailedBlockerTrigger()));
+                .name("Gracis Nostinus (G3)")
+                .type("Vampire")
+                .clan("Ventrue")
+                .capacity(7)
+                .group(3)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRIMOGEN)
+                .disciplines("aus for DOM PRE")
+                .trigger(gracisRecordFailedBlockerTrigger()));
 
         add(cards, CardBuilder.create("200533")
-                        .name("Graham Gottesman (G5)")
-                        .type("Vampire")
-                        .clan("Ventrue")
-                        .capacity(7)
-                        .group(5)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRINCE)
-                        .city("Miami")
-                        .disciplines("obf pre tha DOM FOR"));
+                .name("Graham Gottesman (G5)")
+                .type("Vampire")
+                .clan("Ventrue")
+                .capacity(7)
+                .group(5)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRINCE)
+                .city("Miami")
+                .disciplines("obf pre tha DOM FOR"));
 
         add(cards, CardBuilder.create("200534")
-                        .name("Gratiano (G2)")
-                        .type("Vampire")
-                        .clan("Lasombra")
-                        .capacity(8)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .title(Title.PRISCUS)
-                        .disciplines("obf pot DOM OBT")
-                        .bleed(2)
-                        .referendumModifier(flatBallotBonus(1)));
+                .name("Gratiano (G2)")
+                .type("Vampire")
+                .clan("Lasombra")
+                .capacity(8)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .title(Title.PRISCUS)
+                .disciplines("obf pot DOM OBT")
+                .bleed(2)
+                .referendumModifier(flatBallotBonus(1)));
 
         add(cards, CardBuilder.create("200535")
-                        .name("Gravitnir (G4)")
-                        .type("Vampire")
-                        .clan("Malkavian antitribu")
-                        .capacity(10)
-                        .group(4)
-                        .sect(Sect.SABBAT)
-                        .title(Title.PRISCUS)
-                        .disciplines("AUS CEL DEM OBF VIC")
-                        .gameAction(gravitnirForceAbstain()));
+                .name("Gravitnir (G4)")
+                .type("Vampire")
+                .clan("Malkavian antitribu")
+                .capacity(10)
+                .group(4)
+                .sect(Sect.SABBAT)
+                .title(Title.PRISCUS)
+                .disciplines("AUS CEL DEM OBF VIC")
+                .gameAction(gravitnirForceAbstain()));
 
         add(cards, CardBuilder.create("201755")
-                        .name("Gra\u017cyna \"Butcher\" Olesi\u0144ska (G6)")
-                        .type("Vampire")
-                        .clan("Tzimisce")
-                        .capacity(5)
-                        .group(6)
-                        .sect(Sect.SABBAT)
-                        .title(Title.BISHOP)
-                        .disciplines("pro ANI THA")
-                        .path("Caine"));
+                .name("Gra\u017cyna \"Butcher\" Olesi\u0144ska (G6)")
+                .type("Vampire")
+                .clan("Tzimisce")
+                .capacity(5)
+                .group(6)
+                .sect(Sect.SABBAT)
+                .title(Title.BISHOP)
+                .disciplines("pro ANI THA")
+                .path("Caine"));
 
         add(cards, CardBuilder.create("200536")
-                        .name("Greensleeves (G4)")
-                        .type("Vampire")
-                        .clan("Nosferatu antitribu")
-                        .capacity(7)
-                        .group(4)
-                        .sect(Sect.SABBAT)
-                        .title(Title.PRISCUS)
-                        .disciplines("for pot ANI OBF")
-                        .gameAction(greensleevesBoostHumoBleed()));
+                .name("Greensleeves (G4)")
+                .type("Vampire")
+                .clan("Nosferatu antitribu")
+                .capacity(7)
+                .group(4)
+                .sect(Sect.SABBAT)
+                .title(Title.PRISCUS)
+                .disciplines("for pot ANI OBF")
+                .gameAction(greensleevesBoostHumoBleed()));
 
         add(cards, CardBuilder.create("200537")
-                        .name("Greer Worder (G6)")
-                        .type("Vampire")
-                        .clan("Kiasyd")
-                        .capacity(4)
-                        .group(6)
-                        .sect(Sect.SABBAT)
-                        .disciplines("obt MYT"));
+                .name("Greer Worder (G6)")
+                .type("Vampire")
+                .clan("Kiasyd")
+                .capacity(4)
+                .group(6)
+                .sect(Sect.SABBAT)
+                .disciplines("obt MYT"));
 
         add(cards, CardBuilder.create("201589")
-                        .name("Greg Mazouni (G6)")
-                        .type("Vampire")
-                        .clan("Banu Haqim")
-                        .capacity(4)
-                        .group(6)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("cel obf tha"));
+                .name("Greg Mazouni (G6)")
+                .type("Vampire")
+                .clan("Banu Haqim")
+                .capacity(4)
+                .group(6)
+                .sect(Sect.CAMARILLA)
+                .disciplines("cel obf tha"));
 
         add(cards, CardBuilder.create("200538")
-                        .name("Greger Anderssen (G2)")
-                        .type("Vampire")
-                        .clan("Malkavian")
-                        .capacity(7)
-                        .group(2)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRINCE)
-                        .city("Stockholm")
-                        .disciplines("dom pro AUS OBF"));
+                .name("Greger Anderssen (G2)")
+                .type("Vampire")
+                .clan("Malkavian")
+                .capacity(7)
+                .group(2)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRINCE)
+                .city("Stockholm")
+                .disciplines("dom pro AUS OBF"));
 
         add(cards, CardBuilder.create("200539")
-                        .name("Grendel the Worm-Eaten (G1)")
-                        .type("Vampire")
-                        .clan("Nosferatu")
-                        .capacity(5)
-                        .group(1)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("ani pot OBF")
-                        .providedGameAction(grendelPeekCrypt()));
+                .name("Grendel the Worm-Eaten (G1)")
+                .type("Vampire")
+                .clan("Nosferatu")
+                .capacity(5)
+                .group(1)
+                .sect(Sect.CAMARILLA)
+                .disciplines("ani pot OBF")
+                .providedGameAction(grendelPeekCrypt()));
 
         add(cards, CardBuilder.create("200540")
-                        .name("Greta Kircher (G2)")
-                        .type("Vampire")
-                        .clan("Toreador antitribu")
-                        .capacity(7)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .disciplines("obf AUS CEL PRE")
-                        .providedGameAction(gretaReduceBleed()));
+                .name("Greta Kircher (G2)")
+                .type("Vampire")
+                .clan("Toreador antitribu")
+                .capacity(7)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .disciplines("obf AUS CEL PRE")
+                .providedGameAction(gretaReduceBleed()));
 
         add(cards, CardBuilder.create("201522")
-                        .name("Grimgroth (G6)")
-                        .type("Vampire")
-                        .clan("Tremere")
-                        .capacity(10)
-                        .group(6)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("for AUS DOM PRE THA")
-                        .bleed(3)
-                        .costModifier(grimgrothTremereMageAllyDiscount()));
+                .name("Grimgroth (G6)")
+                .type("Vampire")
+                .clan("Tremere")
+                .capacity(10)
+                .group(6)
+                .sect(Sect.CAMARILLA)
+                .disciplines("for AUS DOM PRE THA")
+                .bleed(3)
+                .costModifier(grimgrothTremereMageAllyDiscount()));
 
         add(cards, CardBuilder.create("200541")
-                        .name("Grotesque (G6)")
-                        .type("Vampire")
-                        .clan("Gargoyle")
-                        .capacity(3)
-                        .group(6)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("for pot vis")
-                        .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
-                        .slave("Tremere")
-                        .nonUnique()
-                        .trigger(grotesqueBoundLocationTrigger())
-                        .providedGameAction(grotesqueBindLocation()));
+                .name("Grotesque (G6)")
+                .type("Vampire")
+                .clan("Gargoyle")
+                .capacity(3)
+                .group(6)
+                .sect(Sect.CAMARILLA)
+                .disciplines("for pot vis")
+                .discipline(Disciplines.FLIGHT, DisciplineLevel.INFERIOR)
+                .slave("Tremere")
+                .nonUnique()
+                .trigger(grotesqueBoundLocationTrigger())
+                .providedGameAction(grotesqueBindLocation()));
 
         add(cards, CardBuilder.create("200542")
-                        .name("Gualtiero Ghiberti (G4)")
-                        .type("Vampire")
-                        .clan("Giovanni")
-                        .capacity(7)
-                        .group(4)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("cel pot tha DOM NEC")
-                        .combatModifier(gualtieroStrikeDamageModifier())
-                        .providedGameAction(gualtieroBoostGiovanniNecAction())
-                        .providedGameAction(gualtieroBoostGiovanniNecStrike()));
+                .name("Gualtiero Ghiberti (G4)")
+                .type("Vampire")
+                .clan("Giovanni")
+                .capacity(7)
+                .group(4)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("cel pot tha DOM NEC")
+                .combatModifier(gualtieroStrikeDamageModifier())
+                .providedGameAction(gualtieroBoostGiovanniNecAction())
+                .providedGameAction(gualtieroBoostGiovanniNecStrike()));
 
         add(cards, CardBuilder.create("201641")
-                        .name("The Guardian (G6)")
-                        .type("Vampire")
-                        .clan("Nosferatu")
-                        .capacity(4)
-                        .group(6)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("ani cel pot")
-                        .actionModifier(guardianDirectedRequiresOlderUniqueNosferatu())
-                        .trigger(guardianRecordBleederTrigger())
-                        .providedGameAction(guardianRetaliateCombat()));
+                .name("The Guardian (G6)")
+                .type("Vampire")
+                .clan("Nosferatu")
+                .capacity(4)
+                .group(6)
+                .sect(Sect.CAMARILLA)
+                .disciplines("ani cel pot")
+                .actionModifier(guardianDirectedRequiresOlderUniqueNosferatu())
+                .trigger(guardianRecordBleederTrigger())
+                .providedGameAction(guardianRetaliateCombat()));
 
         add(cards, CardBuilder.create("200543")
-                        .name("Guedado (G4)")
-                        .type("Vampire")
-                        .clan("Tzimisce")
-                        .capacity(4)
-                        .group(4)
-                        .sect(Sect.LAIBON)
-                        .disciplines("aus obf vic"));
+                .name("Guedado (G4)")
+                .type("Vampire")
+                .clan("Tzimisce")
+                .capacity(4)
+                .group(4)
+                .sect(Sect.LAIBON)
+                .disciplines("aus obf vic"));
     }
 
     /**
@@ -1034,231 +972,237 @@ public final class CryptCardsG {
      */
     public static void registerPart3(Map<String, Card> cards) {
         add(cards, CardBuilder.create("201515")
-                        .name("Guggenheim (G5)")
-                        .type("Vampire")
-                        .clan("Toreador antitribu")
-                        .capacity(6)
-                        .group(5)
-                        .sect(Sect.SABBAT)
-                        .disciplines("AUS CEL PRE"));
+                .name("Guggenheim (G5)")
+                .type("Vampire")
+                .clan("Toreador antitribu")
+                .capacity(6)
+                .group(5)
+                .sect(Sect.SABBAT)
+                .disciplines("AUS CEL PRE"));
 
         add(cards, CardBuilder.create("200544")
-                        .name("Guido Lucciano (G2)")
-                        .type("Vampire")
-                        .clan("Lasombra")
-                        .capacity(5)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .disciplines("dom obf OBT"));
+                .name("Guido Lucciano (G2)")
+                .type("Vampire")
+                .clan("Lasombra")
+                .capacity(5)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .disciplines("dom obf OBT"));
 
         add(cards, CardBuilder.create("200545")
-                        .name("Guillaume Giovanni (G4)")
-                        .type("Vampire")
-                        .clan("Giovanni")
-                        .capacity(9)
-                        .group(4)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("obt CEL DOM NEC POT")
-                        .attributeEffect(guillaumeLocationHandSizeEffect())
-                        .actionModifier(guillaumeRecruitEmployStealth()));
+                .name("Guillaume Giovanni (G4)")
+                .type("Vampire")
+                .clan("Giovanni")
+                .capacity(9)
+                .group(4)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("obt CEL DOM NEC POT")
+                .attributeEffect(guillaumeLocationHandSizeEffect())
+                .actionModifier(guillaumeRecruitEmployStealth()));
 
         add(cards, CardBuilder.create("200546")
-                        .name("Guillermo Arsuaga (G4)")
-                        .type("Vampire")
-                        .clan("Toreador antitribu")
-                        .capacity(6)
-                        .group(4)
-                        .sect(Sect.SABBAT)
-                        .disciplines("aus for CEL PRE")
-                        .costModifier(guillermoHavenDiscount()));
+                .name("Guillermo Arsuaga (G4)")
+                .type("Vampire")
+                .clan("Toreador antitribu")
+                .capacity(6)
+                .group(4)
+                .sect(Sect.SABBAT)
+                .disciplines("aus for CEL PRE")
+                .costModifier(guillermoHavenDiscount()));
 
         add(cards, CardBuilder.create("200547")
-                        .name("Gunnar (G4)")
-                        .type("Vampire")
-                        .clan("Gangrel")
-                        .capacity(4)
-                        .group(4)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("for PRO"));
+                .name("Gunnar (G4)")
+                .type("Vampire")
+                .clan("Gangrel")
+                .capacity(4)
+                .group(4)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("for PRO"));
 
         add(cards, CardBuilder.create("200548")
-                        .name("Gunther, Beast Lord (G1)")
-                        .type("Vampire")
-                        .clan("Gangrel")
-                        .capacity(7)
-                        .group(1)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("aus for pro ANI")
-                        .gameAction(discardPhaseBurnBloodToUnlock("200548", "Gunther", 1)));
+                .name("Gunther, Beast Lord (G1)")
+                .type("Vampire")
+                .clan("Gangrel")
+                .capacity(7)
+                .group(1)
+                .sect(Sect.CAMARILLA)
+                .disciplines("aus for pro ANI")
+                .gameAction(discardPhaseBurnBloodToUnlock("200548", "Gunther", 1)));
 
         add(cards, CardBuilder.create("200549")
-                        .name("Gustaphe Brunnelle (G4)")
-                        .type("Vampire")
-                        .clan("Nosferatu")
-                        .capacity(8)
-                        .group(4)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRIMOGEN)
-                        .disciplines("obf ANI DOM POT")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .id("200549:enter_combat")
-                                .name("Gustaphe Brunnelle: Enter Combat")
-                                .action(ActionDefinition.builder()
-                                        .directed(true)
-                                        .enterCombat()
-                                        .onBlocked((game, action, blocker) ->
-                                                action.actingMinion().markUsedThisTurn("200549:enter_combat"))
-                                        .resolveAction((game, action) -> {
-                                            action.actingMinion().markUsedThisTurn("200549:enter_combat");
-                                            StandardGameActions.resolveEnterCombatAction(game, action);
-                                        }))
-                                .argument(net.vekn.vtes.effects.arguments.EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                                        .entityTypes(net.vekn.vtes.enums.EntityType.MINION,
-                                                net.vekn.vtes.enums.EntityType.CARD)
-                                        .regions(Region.READY)
-                                        .candidates(av -> {
-                                            if (!(av.controller() instanceof PlayerView ctrl)) {
-                                                return java.util.List.of();
-                                            }
-                                            UUID predId = ctrl.predatorId();
-                                            UUID preyId = ctrl.preyId();
-                                            return av.game().views()
-                                                    .filter(target -> !target.isContested()
-                                                            && target.optionalEnum(Attributes.REGION, Region.class, null)
-                                                                    == Region.READY
-                                                            && CardRequirements.isMinion().test(av.game(), target)
-                                                            && (target.controllerId().equals(predId)
-                                                                    || target.controllerId().equals(preyId)))
-                                                    .map(View::id)
-                                                    .toList();
-                                        })
-                                        .build())
-                                .assignable(isVampire())
-                                .usable(allOf(
-                                        isReadyAndUnlocked(),
-                                        (game, subject) -> {
-                                            if (!(subject.controller() instanceof PlayerView ctrl)
-                                                    || subject.isUsedThisTurn("200549:enter_combat")) {
-                                                return false;
-                                            }
-                                            return game.views()
-                                                    .filter(v -> !v.isContested()
-                                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                            && CardRequirements.isMinion().test(game, v))
-                                                    .anyMatch(v -> v.controllerId().equals(ctrl.predatorId())
-                                                            || v.controllerId().equals(ctrl.preyId()));
-                                        }))));
+                .name("Gustaphe Brunnelle (G4)")
+                .type("Vampire")
+                .clan("Nosferatu")
+                .capacity(8)
+                .group(4)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRIMOGEN)
+                .disciplines("obf ANI DOM POT")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .id("200549:enter_combat")
+                        .name("Gustaphe Brunnelle: Enter Combat")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .onBlocked((game, action, blocker) ->
+                                        action.actingMinion().markUsedThisTurn("200549:enter_combat"))
+                                .resolveAction((game, action) -> {
+                                    action.actingMinion().markUsedThisTurn("200549:enter_combat");
+                                    StandardGameActions.resolveEnterCombatAction(game, action);
+                                }))
+                        .argument(net.vekn.vtes.effects.arguments.EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(net.vekn.vtes.enums.EntityType.MINION,
+                                        net.vekn.vtes.enums.EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> {
+                                    if (!(av.controller() instanceof PlayerView ctrl)) {
+                                        return java.util.List.of();
+                                    }
+                                    UUID predId = ctrl.predatorId();
+                                    UUID preyId = ctrl.preyId();
+                                    return av.game().views()
+                                            .filter(target -> !target.isContested()
+                                                    && target.optionalEnum(Attributes.REGION, Region.class, null)
+                                                    == Region.READY
+                                                    && CardRequirements.isMinion().test(av.game(), target)
+                                                    && (target.controllerId().equals(predId)
+                                                    || target.controllerId().equals(preyId)))
+                                            .map(View::id)
+                                            .toList();
+                                })
+                                .build())
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                notUsedThisTurn("200549:enter_combat"),
+                                (game, subject) -> {
+                                    if (!(subject.controller() instanceof PlayerView ctrl)) {
+                                        return false;
+                                    }
+                                    return game.views()
+                                            .filter(v -> isReady().test(game, v) && isMinion().test(game, v))
+                                            .anyMatch(v -> v.controllerId().equals(ctrl.predatorId())
+                                                    || v.controllerId().equals(ctrl.preyId()));
+                                }))));
 
         add(cards, CardBuilder.create("200550")
-                        .name("Gustav Breidenstein (G4)")
-                        .type("Vampire")
-                        .clan("Ventrue")
-                        .capacity(10)
-                        .group(4)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRINCE)
-                        .city("Berlin")
-                        .disciplines("aus cel pot DOM FOR PRE")
-                        .bleed(2)
-                        .providedGameAction(gustavBreidensteinLockForVotes()));
+                .name("Gustav Breidenstein (G4)")
+                .type("Vampire")
+                .clan("Ventrue")
+                .capacity(10)
+                .group(4)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRINCE)
+                .city("Berlin")
+                .disciplines("aus cel pot DOM FOR PRE")
+                .bleed(2)
+                .providedGameAction(gustavBreidensteinLockForVotes()));
 
         add(cards, CardBuilder.create("200551")
-                        .name("Gustav Mallenhous (G2)")
-                        .type("Vampire")
-                        .clan("Ventrue antitribu")
-                        .capacity(8)
-                        .group(2)
-                        .sect(Sect.SABBAT)
-                        .title(Title.PRISCUS)
-                        .disciplines("for obt AUS DOM")
-                        .bleed(2)
-                        .gameAction(gustavRemoveTitleAction()));
+                .name("Gustav Mallenhous (G2)")
+                .type("Vampire")
+                .clan("Ventrue antitribu")
+                .capacity(8)
+                .group(2)
+                .sect(Sect.SABBAT)
+                .title(Title.PRISCUS)
+                .disciplines("for obt AUS DOM")
+                .bleed(2)
+                .gameAction(gustavRemoveTitleAction()));
 
         add(cards, CardBuilder.create("200552")
-                        .name("Gustavo Morales (G3)")
-                        .type("Vampire")
-                        .clan("Gangrel")
-                        .capacity(4)
-                        .group(3)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("ani cel for"));
+                .name("Gustavo Morales (G3)")
+                .type("Vampire")
+                .clan("Gangrel")
+                .capacity(4)
+                .group(3)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("ani cel for"));
 
         add(cards, CardBuilder.create("200553")
-                        .name("Gwen Brand (G5)")
-                        .type("Vampire")
-                        .clan("Ravnos")
-                        .capacity(3)
-                        .group(5)
-                        .sect(Sect.INDEPENDENT)
-                        .disciplines("aus chi")
-                        .providedGameAction(gwenBrandUnlockCounter())
-                        .attributeEffect(gwenNumericBonusEffect(Attributes.BLEED_AMOUNT, 1))
-                        .attributeEffect(gwenNumericBonusEffect(Attributes.CAPACITY, 3))
-                        .attributeEffect(gwenDisciplineBonusEffect(Disciplines.ANIMALISM))
-                        .attributeEffect(gwenDisciplineBonusEffect(Disciplines.AUSPEX))
-                        .attributeEffect(gwenDisciplineBonusEffect(Disciplines.CHIMERSTRY))
-                        .attributeEffect(gwenDisciplineBonusEffect(Disciplines.FORTITUDE)));
+                .name("Gwen Brand (G5)")
+                .type("Vampire")
+                .clan("Ravnos")
+                .capacity(3)
+                .group(5)
+                .sect(Sect.INDEPENDENT)
+                .disciplines("aus chi")
+                .providedGameAction(gwenBrandUnlockCounter())
+                .attributeEffect(gwenNumericBonusEffect(Attributes.BLEED_AMOUNT, 1))
+                .attributeEffect(gwenNumericBonusEffect(Attributes.CAPACITY, 3))
+                .attributeEffect(gwenDisciplineBonusEffect(Disciplines.ANIMALISM))
+                .attributeEffect(gwenDisciplineBonusEffect(Disciplines.AUSPEX))
+                .attributeEffect(gwenDisciplineBonusEffect(Disciplines.CHIMERSTRY))
+                .attributeEffect(gwenDisciplineBonusEffect(Disciplines.FORTITUDE)));
 
         add(cards, CardBuilder.create("200554")
-                        .name("Gwendolyn (G2)")
-                        .type("Vampire")
-                        .clan("Brujah")
-                        .capacity(11)
-                        .group(2)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.INNER_CIRCLE)
-                        .disciplines("aus tha CEL FOR POT PRE")
-                        .bleed(3));
+                .name("Gwendolyn (G2)")
+                .type("Vampire")
+                .clan("Brujah")
+                .capacity(11)
+                .group(2)
+                .sect(Sect.CAMARILLA)
+                .title(Title.INNER_CIRCLE)
+                .disciplines("aus tha CEL FOR POT PRE")
+                .bleed(3));
 
         add(cards, CardBuilder.create("200555")
-                        .name("Gwendolyn Fleming (G5)")
-                        .type("Vampire")
-                        .clan("Toreador")
-                        .capacity(6)
-                        .group(5)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("cel pro AUS PRE"));
+                .name("Gwendolyn Fleming (G5)")
+                .type("Vampire")
+                .clan("Toreador")
+                .capacity(6)
+                .group(5)
+                .sect(Sect.CAMARILLA)
+                .disciplines("cel pro AUS PRE"));
 
         add(cards, CardBuilder.create("201642")
-                        .name("Gwenllian Arwyn (G6)")
-                        .type("Vampire")
-                        .clan("Brujah")
-                        .capacity(9)
-                        .group(6)
-                        .sect(Sect.CAMARILLA)
-                        .disciplines("ani dom for CEL POT PRE")
-                        .strength(2)
-                        .gameAction(gwenllianReduceBlockerIntercept()));
+                .name("Gwenllian Arwyn (G6)")
+                .type("Vampire")
+                .clan("Brujah")
+                .capacity(9)
+                .group(6)
+                .sect(Sect.CAMARILLA)
+                .disciplines("ani dom for CEL POT PRE")
+                .strength(2)
+                .gameAction(gwenllianReduceBlockerIntercept()));
 
         add(cards, CardBuilder.create("200556")
-                        .name("Gwyedd (G4)")
-                        .type("Vampire")
-                        .clan("Gangrel")
-                        .capacity(10)
-                        .group(4)
-                        .sect(Sect.CAMARILLA)
-                        .title(Title.PRIMOGEN)
-                        .disciplines("tem ANI DEM FOR POT PRO")
-                        .trigger(gwyeddRecordFailedBlockerTrigger()));
+                .name("Gwyedd (G4)")
+                .type("Vampire")
+                .clan("Gangrel")
+                .capacity(10)
+                .group(4)
+                .sect(Sect.CAMARILLA)
+                .title(Title.PRIMOGEN)
+                .disciplines("tem ANI DEM FOR POT PRO")
+                .trigger(gwyeddRecordFailedBlockerTrigger()));
     }
 
-    /** Serialized boolean attribute on {@code Gold Pan Dan} when eligible to unlock after combat. */
+    /**
+     * Serialized boolean attribute on {@code Gold Pan Dan} when eligible to unlock after combat.
+     */
     public static final String GOLD_PAN_DAN_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("goldPanDanUnlockReady");
 
-private static final String GORATRIX_ADV_USED_ACTION = "goratrixAdvUsedAction";
+    private static final String GORATRIX_ADV_USED_ACTION = "goratrixAdvUsedAction";
 
-/** Serialized action attribute listing comma-separated younger failed blockers for {@code Gracis Nostinus} ({@code 200532}). */
+    /**
+     * Serialized action attribute listing comma-separated younger failed blockers for {@code Gracis Nostinus} ({@code 200532}).
+     */
     private static final String GRACIS_FAILED_BLOCKERS = "gracisFailedBlockers";
 
-/** Referendum flag tracking Gravitnir's ({@code 200535}) once-per-referendum abstain use. */
+    /**
+     * Referendum flag tracking Gravitnir's ({@code 200535}) once-per-referendum abstain use.
+     */
     private static final String GRAVITNIR_USED_IN_REF = "gravitnirUsedInRef";
 
-private static final String GRETA_USED_ACTION = "gretaUsedAction";
+    private static final String GRETA_USED_ACTION = "gretaUsedAction";
 
-/** Serialized integer attribute storing founder counters on {@code Gwen Brand}. */
+    /**
+     * Serialized integer attribute storing founder counters on {@code Gwen Brand}.
+     */
     public static final String GWEN_FOUNDER_COUNTERS = "gwenFounderCounters";
 
-private static ActionModifier allVampireBlockersAttemptBloodCost(int cost) {
+    private static ActionModifier allVampireBlockersAttemptBloodCost(int cost) {
         return new ActionModifier() {
             @Override
             public int blockAttemptBloodCost(
@@ -1273,7 +1217,7 @@ private static ActionModifier allVampireBlockersAttemptBloodCost(int cost) {
         };
     }
 
-private static ActionModifier alliesOrYoungerBlockersInterceptDelta(int delta) {
+    private static ActionModifier alliesOrYoungerBlockersInterceptDelta(int delta) {
         return new ActionModifier() {
             @Override
             public int actorInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -1282,14 +1226,14 @@ private static ActionModifier alliesOrYoungerBlockersInterceptDelta(int delta) {
                 }
                 boolean matches = CardRequirements.isAlly().test(game, blocker)
                         || (CardRequirements.isVampire().test(game, blocker)
-                                && blocker.integerValue(Attributes.CAPACITY, 0).value()
-                                        < actor.integerValue(Attributes.CAPACITY, 0).value());
+                        && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                        < actor.integerValue(Attributes.CAPACITY, 0).value());
                 return matches ? delta : 0;
             }
         };
     }
 
-private static ActionModifier cannotPerformActionKind(ActionKind kind, String message) {
+    private static ActionModifier cannotPerformActionKind(ActionKind kind, String message) {
         return new ActionModifier() {
             @Override
             public Optional<String> actionDefinitionProhibitionReason(
@@ -1329,7 +1273,7 @@ private static ActionModifier cannotPerformActionKind(ActionKind kind, String me
         };
     }
 
-/**
+    /**
      * Builds an innate discard-phase ability burning {@code bloodCost} blood to unlock this vampire
      * (e.g. {@code Gunther, Beast Lord}).
      *
@@ -1349,12 +1293,10 @@ private static ActionModifier cannotPerformActionKind(ActionKind kind, String me
                         inPhase(Phase.DISCARD),
                         inWindow(GameWindow.DISCARD_PHASE),
                         isActivePlayer(),
+                        noActiveGameAction(),
                         isLocked(),
                         canPayBlood(bloodCost),
-                        (game, subject) -> subject != null
-                                && subject.isInPlay()
-                                && !subject.isContested()
-                                && game.view().currentGameAction().isEmpty()))
+                        (game, subject) -> subject.isInPlay() && !subject.isContested()))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     if (vamp.optionalInteger(Attributes.BLOOD, 0) >= bloodCost) {
                         StandardGameActions.payBlood(vamp, bloodCost);
@@ -1363,7 +1305,7 @@ private static ActionModifier cannotPerformActionKind(ActionKind kind, String me
                 }));
     }
 
-private static List<UUID> duplicateCardsInPreyAshHeap(Game game, View actor) {
+    private static List<UUID> duplicateCardsInPreyAshHeap(Game game, View actor) {
         PlayerView ctrl = game.view().player(actor.controllerId());
         if (ctrl == null || ctrl.prey() == null || ctrl.prey().isOusted() || ctrl.prey().id().equals(ctrl.id())) {
             return List.of();
@@ -1379,7 +1321,7 @@ private static List<UUID> duplicateCardsInPreyAshHeap(Game game, View actor) {
                 .toList();
     }
 
-private static List<UUID> findGiselaUncontrolledTargets(Game game, View gisela) {
+    private static List<UUID> findGiselaUncontrolledTargets(Game game, View gisela) {
         PlayerView ctrl = game.view().player(gisela.controllerId());
         PlayerView prey = ctrl != null ? ctrl.prey() : null;
         if (prey == null || prey.isOusted() || prey.id().equals(ctrl.id())) {
@@ -1394,7 +1336,7 @@ private static List<UUID> findGiselaUncontrolledTargets(Game game, View gisela) 
                 .toList();
     }
 
-private static List<UUID> findPreyUncontrolledWithBlood(Game game, UUID ctrlId) {
+    private static List<UUID> findPreyUncontrolledWithBlood(Game game, UUID ctrlId) {
         PlayerView ctrl = game.view().player(ctrlId);
         PlayerView prey = ctrl != null ? ctrl.prey() : null;
         if (prey == null || prey.isOusted() || prey.id().equals(ctrl.id())) {
@@ -1409,7 +1351,7 @@ private static List<UUID> findPreyUncontrolledWithBlood(Game game, UUID ctrlId) 
                 .toList();
     }
 
-private static ReferendumModifier flatBallotBonus(int delta) {
+    private static ReferendumModifier flatBallotBonus(int delta) {
         return new ReferendumModifier() {
             @Override
             public int minionBallotBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -1418,7 +1360,7 @@ private static ReferendumModifier flatBallotBonus(int delta) {
         };
     }
 
-/**
+    /**
      * Builds the steal-blood-or-life action of {@code Gabrielle di Righetti} ({@code 200489}):
      * steal 2 blood or life (becoming blood) from a ready minion as a +1 stealth Ⓓ action.
      *
@@ -1487,17 +1429,13 @@ private static ReferendumModifier flatBallotBonus(int delta) {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, actor) -> actor != null
-                                && !actor.isContested()
-                                && !actor.isUsedThisTurn(actionId)
-                                && game.views().anyMatch(v -> v.isInPlay()
-                                        && !v.isContested()
-                                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                        && !actor.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                        && isMinion().test(game, v))));
+                        notUsedThisTurn(actionId),
+                        (game, actor) -> game.views().anyMatch(v -> isReady().test(game, v)
+                                && !actor.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && isMinion().test(game, v))));
     }
 
-/**
+    /**
      * Builds the {@code +1} stealth directed locking action of {@code Gabrin} ({@code 200490}):
      * lock a ready unlocked ally or younger vampire controlled by another Methuselah.
      *
@@ -1518,9 +1456,9 @@ private static ReferendumModifier flatBallotBonus(int delta) {
                                     .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                             && !t.isContested()
                                             && (CardRequirements.isAlly().test(game, t)
-                                                    || (CardRequirements.isVampire().test(game, t)
-                                                            && t.integerValue(Attributes.CAPACITY, 0).value()
-                                                                    < gabrin.integerValue(Attributes.CAPACITY, 0).value())))
+                                            || (CardRequirements.isVampire().test(game, t)
+                                            && t.integerValue(Attributes.CAPACITY, 0).value()
+                                            < gabrin.integerValue(Attributes.CAPACITY, 0).value())))
                                     .ifPresent(target -> target.set(Attributes.LOCKED, true));
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1542,13 +1480,11 @@ private static ReferendumModifier flatBallotBonus(int delta) {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, subject) -> subject != null
-                                && !subject.isContested()
-                                && !subject.isUsedThisTurn(actionId)
-                                && game.views().anyMatch(v -> isGabrinLockTarget(game, subject, v))));
+                        notUsedThisTurn(actionId),
+                        (game, subject) -> game.views().anyMatch(v -> isGabrinLockTarget(game, subject, v))));
     }
 
-/**
+    /**
      * Builds the innate once-per-combat damage prevention of {@code Ganhuru} ({@code 200493}):
      * prevent 1 non-aggravated damage each combat.
      *
@@ -1568,7 +1504,7 @@ private static ReferendumModifier flatBallotBonus(int delta) {
                         .build());
     }
 
-private static TriggerDefinitionBuilder ganhuruUbendeBleedPoolTrigger() {
+    private static TriggerDefinitionBuilder ganhuruUbendeBleedPoolTrigger() {
         return TriggerDefinitionBuilder.create("200493:ubende_bleed_pool")
                 .name("Ganhuru: Gain 1 Pool When Bleeding Prey While Ubende Is Ready")
                 .onActionResolved()
@@ -1598,7 +1534,7 @@ private static TriggerDefinitionBuilder ganhuruUbendeBleedPoolTrigger() {
                         }));
     }
 
-/**
+    /**
      * Builds the master-phase crypt-return ability of {@code Gaspare Giovanni} ({@code 200495}):
      * burn 2 blood to move a vampire from controller's ash heap to the top of controller's crypt.
      *
@@ -1627,23 +1563,17 @@ private static TriggerDefinitionBuilder ganhuruUbendeBleedPoolTrigger() {
                                     .toList();
                         })
                         .build())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 2
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().phase() != Phase.MASTER
-                            || game.view().currentWindow() != GameWindow.MASTER_PHASE
-                            || game.view().currentGameAction().isPresent()
-                            || !subject.id().equals(game.view().activePlayerId())) {
-                        return false;
-                    }
-                    PlayerView ctrl = game.view().player(provider.controllerId());
-                    return ctrl != null && ctrl.ashHeap().stream()
-                            .anyMatch(c -> c.optionalCard().map(Card::isVampire).orElse(false));
-                })
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.MASTER),
+                        inWindow(GameWindow.MASTER_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction(),
+                        (game, subject) -> subject.as(PlayerView.class).ashHeap().stream()
+                                .anyMatch(c -> c.optionalCard().map(Card::isVampire).orElse(false))))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(hasBlood(2))))
                 .evaluate((game, av) -> av.provider().ifPresent(gaspare -> {
                     UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
                     if (cardId == null || !game.hasView(cardId)
@@ -1669,7 +1599,7 @@ private static TriggerDefinitionBuilder ganhuruUbendeBleedPoolTrigger() {
                 }));
     }
 
-/**
+    /**
      * Builds the unlock-phase ability of {@code Gemini} ({@code 200499}): during your unlock phase,
      * if Gemini is ready, move 1 blood from a minion in your prey's uncontrolled region to prey's
      * pool.
@@ -1689,17 +1619,16 @@ private static TriggerDefinitionBuilder ganhuruUbendeBleedPoolTrigger() {
                                 .orElse(List.of()))
                         .build())
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && subject.id().equals(game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null))
-                        && game.view().phase() == Phase.UNLOCK
-                        && game.view().currentWindow() == GameWindow.UNLOCK_PHASE
-                        && game.view().currentGameAction().isEmpty()
-                        && !provider.isUsedThisTurn(actionId)
-                        && !findPreyUncontrolledWithBlood(game, provider.controllerId()).isEmpty())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction(),
+                        (game, subject) -> !findPreyUncontrolledWithBlood(game, subject.id()).isEmpty()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerNotUsedThisTurn(actionId)))
                 .evaluate((game, av) -> av.provider().ifPresent(gemini -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
@@ -1718,7 +1647,7 @@ private static TriggerDefinitionBuilder ganhuruUbendeBleedPoolTrigger() {
                         })));
     }
 
-private static TriggerDefinitionBuilder gengisAdvBlockedSkipUnlockTrigger() {
+    private static TriggerDefinitionBuilder gengisAdvBlockedSkipUnlockTrigger() {
         return TriggerDefinitionBuilder.create("200503:blocked_by_titled_skip_unlock")
                 .name("Gengis (ADV): Skip Next Unlock When Blocked by Titled Vampire")
                 .onBlockSucceeded()
@@ -1736,7 +1665,7 @@ private static TriggerDefinitionBuilder gengisAdvBlockedSkipUnlockTrigger() {
                         }));
     }
 
-private static ActionModifier geninaDiablerieOrUndirectedStealth() {
+    private static ActionModifier geninaDiablerieOrUndirectedStealth() {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -1748,7 +1677,7 @@ private static ActionModifier geninaDiablerieOrUndirectedStealth() {
         };
     }
 
-/**
+    /**
      * Builds the unlock-phase ability of {@code Gerald FitzGerald} ({@code 200507}): during your
      * unlock phase, burn 1 blood to make a younger non-titled Sabbat vampire you control Black
      * Hand.
@@ -1769,18 +1698,17 @@ private static ActionModifier geninaDiablerieOrUndirectedStealth() {
                                 .toList()).orElse(List.of()))
                         .build())
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && inPhase(Phase.UNLOCK).test(game, subject)
-                        && inWindow(GameWindow.UNLOCK_PHASE).test(game, subject)
-                        && isActivePlayer().test(game, subject)
-                        && game.view().currentGameAction().isEmpty()
-                        && !provider.isUsedThisTurn(actionId)
-                        && game.views().anyMatch(v -> isGeraldBlackHandTarget(game, provider, v)))
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(hasBlood(1)),
+                        providerNotUsedThisTurn(actionId),
+                        (game, provider, subject) -> game.views().anyMatch(v -> isGeraldBlackHandTarget(game, provider, v))))
                 .evaluate((game, av) -> av.provider().ifPresent(gerald -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
@@ -1794,7 +1722,7 @@ private static ActionModifier geninaDiablerieOrUndirectedStealth() {
                         })));
     }
 
-private static ReferendumModifier geraldWindhamUntitledVotes() {
+    private static ReferendumModifier geraldWindhamUntitledVotes() {
         return new ReferendumModifier() {
             @Override
             public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -1815,7 +1743,7 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
         };
     }
 
-/**
+    /**
      * Builds the enter-combat action of {@code Ghede} ({@code 200512}).
      *
      * @return configured {@link GameActionDefinitionBuilder}
@@ -1825,7 +1753,7 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                 "200512", "Ghede: Enter Combat with a Minion", 0, 0, (actor, cand) -> true);
     }
 
-/**
+    /**
      * Builds the Serpentis combat blood discount of {@code Ghede} ({@code 200512}): combat cards
      * requiring Serpentis cost him 1 fewer blood.
      *
@@ -1855,7 +1783,7 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
         };
     }
 
-/**
+    /**
      * Builds the influence-phase crypt-remove ability of {@code Gilbert Duane} ({@code 201617}):
      * during controller's influence phase, burn 1 blood to reveal and remove top card of crypt;
      * if it is a Malkavian, make a chosen non-titled controlled vampire Anarch.
@@ -1881,18 +1809,17 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                                 .toList()).orElse(List.of()))
                         .build())
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && inPhase(Phase.INFLUENCE).test(game, subject)
-                        && inWindow(GameWindow.INFLUENCE_PHASE).test(game, subject)
-                        && isActivePlayer().test(game, subject)
-                        && game.view().currentGameAction().isEmpty()
-                        && !provider.isUsedThisTurn(actionId)
-                        && !game.view().player(subject.id()).crypt().isEmpty())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.INFLUENCE),
+                        inWindow(GameWindow.INFLUENCE_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction(),
+                        hasCardsInCrypt()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(hasBlood(1)),
+                        providerNotUsedThisTurn(actionId)))
                 .evaluate((game, av) -> av.provider().ifPresent(gilbert -> {
                     PlayerView ctrl = game.view().player(gilbert.controllerId());
                     if (ctrl == null || ctrl.crypt().isEmpty() || gilbert.optionalInteger(Attributes.BLOOD, 0) < 1) {
@@ -1932,7 +1859,7 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                 }));
     }
 
-/**
+    /**
      * Builds the out-of-turn discard-phase cycling ability of {@code Giotto Verducci}
      * ({@code 200520}): during another Methuselah's discard phase, discard 1 card from hand and
      * draw up afterward.
@@ -1958,22 +1885,16 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                             return ctrl == null ? List.of() : ctrl.hand().stream().map(View::id).toList();
                         })
                         .build())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || provider.isUsedThisTurn(actionId)
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().phase() != Phase.DISCARD
-                            || game.view().currentWindow() != GameWindow.DISCARD_PHASE
-                            || game.view().currentGameAction().isPresent()
-                            || subject.id().equals(game.view().activePlayerId())) {
-                        return false;
-                    }
-                    PlayerView ctrl = game.view().player(provider.controllerId());
-                    return ctrl != null && !ctrl.hand().isEmpty();
-                })
+                .usable(allOf(
+                        isPlayer(),
+                        hasCardsInHand(),
+                        inPhase(Phase.DISCARD),
+                        inWindow(GameWindow.DISCARD_PHASE),
+                        not(isActivePlayer()),
+                        noActiveGameAction()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerNotUsedThisTurn(actionId)))
                 .evaluate((game, av) -> av.provider().ifPresent(giotto -> {
                     UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
                     PlayerView ctrl = game.view().player(giotto.controllerId());
@@ -1996,7 +1917,7 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                 }));
     }
 
-/**
+    /**
      * Builds the special hunt action of {@code Giovanni del Georgio} ({@code 200521}): remove two
      * copies of the same card in your prey's ash heap from the game to hunt with +2 hunt as a
      * +1 stealth undirected action (once per turn).
@@ -2052,13 +1973,11 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, actor) -> actor != null
-                                && !actor.isContested()
-                                && !actor.isUsedThisTurn(actionId)
-                                && !duplicateCardsInPreyAshHeap(game, actor).isEmpty()));
+                        notUsedThisTurn(actionId),
+                        (game, actor) -> !duplicateCardsInPreyAshHeap(game, actor).isEmpty()));
     }
 
-/**
+    /**
      * Builds the directed uncontrolled-burning action of {@code Gisela Harden, The Winnower}
      * ({@code 200522}): burn an uncontrolled minion in prey's uncontrolled region costing X blood
      * (where X is the blood on that minion), returning X blood to prey's pool.
@@ -2116,13 +2035,11 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, subject) -> subject != null
-                                && !subject.isContested()
-                                && !subject.isUsedThisTurn(actionId)
-                                && !findGiselaUncontrolledTargets(game, subject).isEmpty()));
+                        notUsedThisTurn(actionId),
+                        (game, subject) -> !findGiselaUncontrolledTargets(game, subject).isEmpty()));
     }
 
-/**
+    /**
      * Builds the post-combat unlock ability of {@code Gold Pan Dan} ({@code 200527}): once each
      * turn, after a combat involving Dan ends, if the opposing minion is not ready, Dan can burn
      * 1 blood to unlock.
@@ -2136,18 +2053,17 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && provider.optionalBoolean(Attributes.LOCKED, false)
-                        && provider.optionalBoolean(GOLD_PAN_DAN_UNLOCK_READY, false)
-                        && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
-                        && !provider.isUsedThisTurn(actionId)
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && game.view().currentCombat().isEmpty()
-                        && game.view().currentGameAction().isEmpty()
-                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW)
+                .usable(allOf(
+                        isPlayer(),
+                        not(hasActiveCombat()),
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(isLocked()),
+                        providerMatches(hasBlood(1)),
+                        providerNotUsedThisTurn(actionId),
+                        (game, provider, subject) -> provider.optionalBoolean(GOLD_PAN_DAN_UNLOCK_READY, false)))
                 .evaluate((game, av) -> av.provider().ifPresent(dan -> {
                     if (dan.optionalInteger(Attributes.BLOOD, 0) >= 1
                             && dan.optionalBoolean(Attributes.LOCKED, false)
@@ -2219,16 +2135,12 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, subject) -> subject != null
-                                && !subject.isContested()
-                                && !subject.isUsedThisTurn(actionId)
-                                && game.views().anyMatch(v ->
-                                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                && !v.isContested()
-                                                && !subject.controllerId().equals(
-                                                        v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                                && CardRequirements.isVampire().test(game, v)
-                                                && CardRequirements.hasClan("Tremere antitribu").test(game, v))));
+                        notUsedThisTurn(actionId),
+                        (game, subject) -> game.views().anyMatch(v -> isReady().test(game, v)
+                                && !subject.controllerId().equals(
+                                v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && isVampire().test(game, v)
+                                && hasClan("Tremere antitribu").test(game, v))));
     }
 
     private static GameActionDefinitionBuilder goratrixAdvMergedBurnBleed() {
@@ -2236,33 +2148,27 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                 .name("Goratrix (ADV) [MERGED]: Burn 1 Blood for +1 Bleed")
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || !provider.optionalBoolean(Attributes.MERGED, false)
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
-                            || game.view().currentCombat().isPresent()) {
-                        return false;
-                    }
-                    ActionView action = game.view().currentAction().orElse(null);
-                    return action != null
-                            && action.actionKind() == ActionKind.BLEED
-                            && action.outcome().isEmpty()
-                            && (action.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                                    || action.state() == ActionState.MODIFY_ACTION
-                                    || action.state() == ActionState.SELECT_BLOCKERS
-                                    || action.state() == ActionState.BLOCK_ATTEMPT
-                                    || action.state() == ActionState.BLOCKS_DECLINED)
-                            && provider.id().equals(action.actingMinionId())
-                            && Optional.of(subject.id()).equals(action.impulsePlayerId())
-                            && !action.id().toString().equals(
-                                    provider.optionalString(GORATRIX_ADV_USED_ACTION).orElse(null));
-                })
+                .usable(allOf(
+                        isPlayer(),
+                        not(hasActiveCombat()),
+                        isBleedAction(),
+                        inActionState(
+                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                ActionState.MODIFY_ACTION,
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED),
+                        hasImpulse()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(isMerged()),
+                        providerMatches(hasBlood(1)),
+                        providerMatches(isActingMinion()),
+                        (game, provider, subject) -> game.view().currentAction()
+                                .filter(action -> action.outcome().isEmpty())
+                                .filter(action -> !action.id().toString().equals(
+                                        provider.optionalString(GORATRIX_ADV_USED_ACTION).orElse(null)))
+                                .isPresent()))
                 .evaluate((game, av) -> av.provider().ifPresent(gor -> {
                     ActionView action = game.view().mandatoryCurrentAction();
                     if (gor.optionalInteger(Attributes.BLOOD, 0) >= 1 && action.outcome().isEmpty()) {
@@ -2319,7 +2225,7 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                 .strikeDefinition(strike);
     }
 
-/**
+    /**
      * Builds the Edge-gated wake ability of {@code Gracetius} ({@code 200531}): while controller
      * has The Edge, Gracetius can wake.
      *
@@ -2338,7 +2244,7 @@ private static ReferendumModifier geraldWindhamUntitledVotes() {
                         not(inReferendumState(ReferendumState.POST_REFERENDUM))));
     }
 
-private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
+    private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
         return TriggerDefinitionBuilder.create("200532:record_failed_blocker")
                 .name("Gracis Nostinus: Record Younger Vampire Failing to Block")
                 .onBlockFailed()
@@ -2353,7 +2259,7 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                             }
                             if (CardRequirements.isVampire().test(game, blocker)
                                     && blocker.integerValue(Attributes.CAPACITY, 0).value()
-                                            < gracis.integerValue(Attributes.CAPACITY, 0).value()) {
+                                    < gracis.integerValue(Attributes.CAPACITY, 0).value()) {
                                 String existing = action
                                         .optionalString(GRACIS_FAILED_BLOCKERS).orElse("");
                                 String token = blocker.id().toString();
@@ -2365,7 +2271,7 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                         }));
     }
 
-/**
+    /**
      * Builds the polling-step abstain ability of {@code Gravitnir} ({@code 200535}): during the
      * polling step of a political action, burn 1 blood to force the acting vampire to abstain.
      *
@@ -2380,27 +2286,15 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                 .usable(allOf(
                         isReady(),
                         canPayBlood(1),
-                        (game, subject) -> {
-                            if (subject == null
-                                    || subject.isContested()
-                                    || game.view().currentGameAction().isPresent()
-                                    || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                                return false;
-                            }
-                            ReferendumView ref = game.view().currentReferendum().orElse(null);
-                            if (ref == null
-                                    || ref.state() != ReferendumState.POLLING
-                                    || ref.isBloodHunt()
-                                    || ref.optionalBoolean(Attributes.AUTO_PASSED, false)
-                                    || !Optional.of(subject.controllerId()).equals(ref.impulsePlayerId())
-                                    || ref.optionalBoolean(GRAVITNIR_USED_IN_REF, false)) {
-                                return false;
-                            }
-                            return ref.callingMinion()
-                                    .filter(m -> isVampire().test(game, m))
-                                    .filter(m -> !ref.isMinionAbstaining(m.id()))
-                                    .isPresent();
-                        }))
+                        isPollingReferendum(),
+                        hasImpulse(),
+                        (game, subject) -> game.view().currentReferendum()
+                                .filter(ref -> !ref.isBloodHunt())
+                                .filter(ref -> !ref.optionalBoolean(GRAVITNIR_USED_IN_REF, false))
+                                .flatMap(ref -> ref.callingMinion()
+                                        .filter(m -> isVampire().test(game, m))
+                                        .filter(m -> !ref.isMinionAbstaining(m.id())))
+                                .isPresent()))
                 .evaluate((game, av) -> av.subject().ifPresent(gravitnir -> {
                     ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     if (gravitnir.optionalInteger(Attributes.BLOOD, 0) < 1
@@ -2416,7 +2310,7 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                 }));
     }
 
-/**
+    /**
      * Builds the crypt-peek ability of {@code Grendel the Worm-Eaten} ({@code 200539}): while
      * ready, look at the top card of controller's crypt.
      *
@@ -2428,14 +2322,12 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && game.view().currentGameAction().isEmpty()
-                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                        && !game.view().player(subject.id()).crypt().isEmpty())
+                .usable(allOf(
+                        isPlayer(),
+                        hasCardsInCrypt(),
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction()))
+                .usable(providerReadyControlledBySubject())
                 .evaluate((game, av) -> av.provider().ifPresent(grendel -> {
                     List<CardView> crypt = game.view().player(grendel.controllerId()).crypt();
                     if (!crypt.isEmpty()) {
@@ -2450,36 +2342,32 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                        return false;
-                    }
-                    ActionView action = game.view().currentAction().orElse(null);
-                    if (action == null
-                            || action.actionKind() != ActionKind.BLEED
-                            || !(action.state() == ActionState.SELECT_BLOCKERS
-                                    || action.state() == ActionState.BLOCK_ATTEMPT
-                                    || action.state() == ActionState.BLOCKS_DECLINED)
-                            || !Optional.of(subject.id()).equals(action.impulsePlayerId())
-                            || action.bleedAmount() <= 0
-                            || !provider.controllerId().equals(action.targetPlayerId().orElse(null))
-                            || action.id().toString().equals(
+                .usable(allOf(
+                        isPlayer(),
+                        isBleedAction(),
+                        inActionState(
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED),
+                        hasImpulse()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(hasBlood(1)),
+                        (game, provider, subject) -> {
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || action.bleedAmount() <= 0
+                                    || !provider.controllerId().equals(action.targetPlayerId().orElse(null))
+                                    || action.id().toString().equals(
                                     provider.optionalString(GRETA_USED_ACTION).orElse(null))) {
-                        return false;
-                    }
-                    View actor = action.actingMinion();
-                    return CardRequirements.isAlly().test(game, actor)
-                            || (CardRequirements.isVampire().test(game, actor)
+                                return false;
+                            }
+                            View actor = action.actingMinion();
+                            return isAlly().test(game, actor)
+                                    || (isVampire().test(game, actor)
                                     && actor.integerValue(Attributes.CAPACITY, 0).value()
-                                            < provider.integerValue(Attributes.CAPACITY, 0).value());
-                })
+                                    < provider.integerValue(Attributes.CAPACITY, 0).value());
+                        }))
                 .evaluate((game, av) -> av.provider().ifPresent(greta -> {
                     ActionView action = game.view().mandatoryCurrentAction();
                     if (greta.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -2487,7 +2375,7 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                             && greta.optionalInteger(Attributes.BLOOD, 0) >= 1
                             && action.bleedAmount() > 0
                             && !action.id().toString().equals(
-                                    greta.optionalString(GRETA_USED_ACTION).orElse(null))) {
+                            greta.optionalString(GRETA_USED_ACTION).orElse(null))) {
                         StandardGameActions.payBlood(greta, 1);
                         action.set(Attributes.BLEED_AMOUNT,
                                 action.optionalInteger(Attributes.BLEED_AMOUNT, 0) - 1);
@@ -2503,9 +2391,9 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                 .use()
                 .mandatory((game, subject) -> subject != null
                         && game.views().anyMatch(v -> v.isInPlay()
-                                && "200541".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                                && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && v.optionalBoolean(Attributes.GROTESQUE_BIND_PENDING, false)))
+                        && "200541".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && v.optionalBoolean(Attributes.GROTESQUE_BIND_PENDING, false)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
                         .candidates(av -> av.provider()
@@ -2513,13 +2401,14 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                                 .orElse(List.of()))
                         .build())
                 .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction()))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && provider.optionalId(Attributes.GROTESQUE_LOCATION).isEmpty()
-                        && subject != null
                         && subject.id().equals(provider.controllerId())
-                        && game.view().currentGameAction().isEmpty()
-                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
                         && hasEligibleGrotesqueLocation(game, provider))
                 .evaluate((game, av) -> av.provider().ifPresent(g -> {
                     UUID chosen = av.optionalId(Attributes.TARGET_CARD).orElse(null);
@@ -2563,7 +2452,7 @@ private static TriggerDefinitionBuilder gracisRecordFailedBlockerTrigger() {
                         }));
     }
 
-private static ActionModifier guardianDirectedRequiresOlderUniqueNosferatu() {
+    private static ActionModifier guardianDirectedRequiresOlderUniqueNosferatu() {
         return new ActionModifier() {
             @Override
             public Optional<String> validateActionAnnouncement(
@@ -2584,12 +2473,12 @@ private static ActionModifier guardianDirectedRequiresOlderUniqueNosferatu() {
                 return hasOlderUniqueNos
                         ? Optional.empty()
                         : Optional.of(
-                                "The Guardian cannot perform directed actions without a ready unique older Nosferatu");
+                        "The Guardian cannot perform directed actions without a ready unique older Nosferatu");
             }
         };
     }
 
-private static TriggerDefinitionBuilder guardianRecordBleederTrigger() {
+    private static TriggerDefinitionBuilder guardianRecordBleederTrigger() {
         return TriggerDefinitionBuilder.create("201641:record_retaliate_target")
                 .name("The Guardian: Record Minion That Successfully Bled Controller")
                 .onActionResolved()
@@ -2609,7 +2498,7 @@ private static TriggerDefinitionBuilder guardianRecordBleederTrigger() {
                         }));
     }
 
-/**
+    /**
      * Builds the post-bleed retaliation combat ability of {@code The Guardian} ({@code 201641}):
      * lock after resolution of a successful bleed against controller to enter combat with the
      * acting minion (who is the acting combatant).
@@ -2622,22 +2511,18 @@ private static TriggerDefinitionBuilder guardianRecordBleederTrigger() {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && !provider.optionalBoolean(Attributes.LOCKED, false)
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && game.view().currentAction().isEmpty()
-                        && game.view().currentCombat().isEmpty()
-                        && game.view().currentGameAction().isEmpty()
-                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                        && provider.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET)
-                                .filter(game::hasView)
-                                .map(game::getView)
-                                .filter(opp -> opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                        && !opp.isContested())
-                                .isPresent())
+                .usable(allOf(
+                        isPlayer(),
+                        not(hasActiveAction()),
+                        not(hasActiveCombat()),
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction()))
+                .usable(providerReadyUnlockedControlledBySubject())
+                .usable((game, provider, subject) -> provider.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET)
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .filter(opp -> isReady().test(game, opp))
+                        .isPresent())
                 .evaluate((game, av) -> av.provider().ifPresent(guardian -> {
                     UUID oppId = guardian.optionalId(Attributes.GUARDIAN_RETALIATE_TARGET).orElse(null);
                     guardian.set(Attributes.GUARDIAN_RETALIATE_TARGET, (UUID) null);
@@ -2689,10 +2574,8 @@ private static TriggerDefinitionBuilder guardianRecordBleederTrigger() {
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
-                        (game, subject) -> subject != null
-                                && !subject.isContested()
-                                && !subject.isUsedThisTurn(actionId)
-                                && game.views().anyMatch(v -> isGustavTitleTarget(game, subject, v))));
+                        notUsedThisTurn(actionId),
+                        (game, subject) -> game.views().anyMatch(v -> isGustavTitleTarget(game, subject, v))));
     }
 
     private static GameActionDefinitionBuilder gwenBrandUnlockCounter() {
@@ -2702,21 +2585,20 @@ private static TriggerDefinitionBuilder guardianRecordBleederTrigger() {
                 .use()
                 .mandatory()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && inPhase(Phase.UNLOCK).test(game, subject)
-                        && inWindow(GameWindow.UNLOCK_PHASE).test(game, subject)
-                        && isActivePlayer().test(game, subject)
-                        && !provider.isUsedThisTurn(actionId)
-                        && game.view().currentGameAction().isEmpty()
-                        && game.views().anyMatch(v -> v.isInPlay()
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction(),
+                        (game, subject) -> game.views().anyMatch(v -> v.isInPlay()
                                 && v.optionalCard()
-                                        .map(c -> c.isGehenna() && "Event".equalsIgnoreCase(c.get(Card.TYPE)))
-                                        .orElse(false)
-                                && !subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))))
+                                .map(c -> c.isGehenna() && "Event".equalsIgnoreCase(c.get(Card.TYPE)))
+                                .orElse(false)
+                                && !subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerNotUsedThisTurn(actionId)))
                 .evaluate((game, av) -> av.provider().ifPresent(gwen -> {
                     gwen.markUsedThisTurn(actionId);
                     gwen.set(GWEN_FOUNDER_COUNTERS, gwen.optionalInteger(GWEN_FOUNDER_COUNTERS, 0) + 1);
@@ -2777,7 +2659,7 @@ private static TriggerDefinitionBuilder guardianRecordBleederTrigger() {
         };
     }
 
-private static boolean isGabrinLockTarget(Game game, View gabrin, View candidate) {
+    private static boolean isGabrinLockTarget(Game game, View gabrin, View candidate) {
         if (candidate == null || candidate.isContested() || candidate.id().equals(gabrin.id())
                 || candidate.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                 || candidate.optionalBoolean(Attributes.LOCKED, false)) {
@@ -2791,10 +2673,10 @@ private static boolean isGabrinLockTarget(Game game, View gabrin, View candidate
         }
         return CardRequirements.isVampire().test(game, candidate)
                 && candidate.integerValue(Attributes.CAPACITY, 0).value()
-                        < gabrin.integerValue(Attributes.CAPACITY, 0).value();
+                < gabrin.integerValue(Attributes.CAPACITY, 0).value();
     }
 
-private static boolean isGeraldBlackHandTarget(Game game, View gerald, View v) {
+    private static boolean isGeraldBlackHandTarget(Game game, View gerald, View v) {
         return v != null
                 && v.isInPlay()
                 && !v.isContested()
@@ -2805,10 +2687,10 @@ private static boolean isGeraldBlackHandTarget(Game game, View gerald, View v) {
                 && hasSect(Sect.SABBAT).test(game, v)
                 && !isTitled().test(game, v)
                 && v.integerValue(Attributes.CAPACITY, 0).value()
-                        < gerald.integerValue(Attributes.CAPACITY, 0).value();
+                < gerald.integerValue(Attributes.CAPACITY, 0).value();
     }
 
-private static boolean isGustavTitleTarget(Game game, View gustav, View v) {
+    private static boolean isGustavTitleTarget(Game game, View gustav, View v) {
         if (v == null || v.isContested() || v.id().equals(gustav.id())
                 || v.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                 || !CardRequirements.isVampire().test(game, v)
@@ -2819,7 +2701,7 @@ private static boolean isGustavTitleTarget(Game game, View gustav, View v) {
         return title == Title.BISHOP || title == Title.ARCHBISHOP;
     }
 
-private static ActionModifier maxInterceptCap(int cap) {
+    private static ActionModifier maxInterceptCap(int cap) {
         return new ActionModifier() {
             @Override
             public int clampBlockerIntercept(
@@ -2829,7 +2711,7 @@ private static ActionModifier maxInterceptCap(int cap) {
         };
     }
 
-/**
+    /**
      * Builds a {@code [MERGED]} +1 discipline level {@link AttributeEffect} (promoting
      * {@code NONE -> INFERIOR} and {@code INFERIOR -> SUPERIOR}) for merged advanced vampires such
      * as {@code Gengis (ADV)} ({@code 200503}).
@@ -2870,7 +2752,7 @@ private static ActionModifier maxInterceptCap(int cap) {
         };
     }
 
-/**
+    /**
      * Builds the location-defense unlock ability of {@code General Perfidio Díos} ({@code 200500}):
      * burn 1 blood to unlock so he can attempt to block an action directed at a controlled location
      * (repeatable during the same action).
@@ -2883,35 +2765,30 @@ private static ActionModifier maxInterceptCap(int cap) {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || !provider.optionalBoolean(Attributes.LOCKED, false)
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                        return false;
-                    }
-                    ActionView action = game.view().currentAction().orElse(null);
-                    if (action == null
-                            || !action.isDirected()
-                            || action.state() != ActionState.SELECT_BLOCKERS
-                            || !Optional.of(subject.id()).equals(action.currentBlockingPlayerId())
-                            || !Optional.of(subject.id()).equals(action.impulsePlayerId())
-                            || action.isBlockingForbidden(provider)) {
-                        return false;
-                    }
-                    return action.targetCard()
-                            .or(action::sourceCard)
-                            .filter(t -> t.isInPlay() && !t.isContested())
-                            .filter(t -> provider.controllerId().equals(t.optionalId(Attributes.CONTROLLER).orElse(null)))
-                            .flatMap(View::optionalCard)
-                            .map(Card::isLocation)
-                            .orElse(false);
-                })
+                .usable(allOf(
+                        isPlayer(),
+                        isDirectedAction(),
+                        inActionState(ActionState.SELECT_BLOCKERS),
+                        isCurrentBlockingPlayer(),
+                        hasImpulse()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(isLocked()),
+                        providerMatches(hasBlood(1)),
+                        (game, provider, subject) -> {
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null || action.isBlockingForbidden(provider)) {
+                                return false;
+                            }
+                            return action.targetCard()
+                                    .or(action::sourceCard)
+                                    .filter(t -> t.isInPlay() && !t.isContested())
+                                    .filter(t -> provider.controllerId()
+                                            .equals(t.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .flatMap(View::optionalCard)
+                                    .map(Card::isLocation)
+                                    .orElse(false);
+                        }))
                 .evaluate((game, av) -> av.provider().ifPresent(perfidio -> {
                     ActionView action = game.view().mandatoryCurrentAction();
                     if (perfidio.optionalInteger(Attributes.BLOOD, 0) >= 1
@@ -2924,7 +2801,7 @@ private static ActionModifier maxInterceptCap(int cap) {
                 }));
     }
 
-private static ReferendumModifier politicalActionVoteBonus(int delta) {
+    private static ReferendumModifier politicalActionVoteBonus(int delta) {
         return new ReferendumModifier() {
             @Override
             public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -3070,23 +2947,18 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                         .candidates(av -> av.provider().map(g -> findAnarchHandCards(av.game(), g.controllerId()))
                                 .orElse(List.of()))
                         .build())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                        return false;
-                    }
-                    CombatView combat = game.view().currentCombat().orElse(null);
-                    return combat != null
-                            && combat.isCombatant(provider.id())
-                            && Optional.of(subject.id()).equals(combat.impulsePlayerId())
-                            && !combat.hasCombatUsedAction(actionId + ":" + provider.id())
-                            && !findAnarchHandCards(game, provider.controllerId()).isEmpty();
-                })
+                .usable(allOf(
+                        isPlayer(),
+                        hasCombatImpulse(),
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(isCombatant()),
+                        (game, provider, subject) -> game.view().currentCombat()
+                                .filter(combat -> !combat.hasCombatUsedAction(actionId + ":" + provider.id()))
+                                .isPresent()
+                                && !findAnarchHandCards(game, provider.controllerId()).isEmpty()))
                 .evaluate((game, av) -> av.provider().ifPresent(gabriel -> {
                     CombatView combat = game.view().mandatoryCurrentCombat();
                     UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
@@ -3171,16 +3043,14 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                                     });
                         }))
                 .assignable(vampireOfClan("Lasombra"))
-                .usable((game, provider, subject) -> game != null
-                        && provider != null
-                        && subject != null
-                        && !provider.isContested()
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && inPhase(Phase.MINION).test(game, subject)
-                        && isActivePlayer().test(game, subject)
-                        && isReadyAndUnlocked().test(game, subject)
-                        && !subject.isUsedThisTurn(actionId)
-                        && !subject.controllerId().equals(provider.controllerId()));
+                .usable(allOf(
+                        inPhase(Phase.MINION),
+                        isActivePlayer(),
+                        isReadyAndUnlocked(),
+                        notUsedThisTurn(actionId)))
+                .usable(providerAllOf(
+                        providerReady(),
+                        (game, provider, subject) -> !subject.controllerId().equals(provider.controllerId())));
     }
 
     private static GameActionDefinitionBuilder giangaleazzoGehennaDiscardUnlock() {
@@ -3193,18 +3063,16 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                         inPhase(Phase.DISCARD),
                         inWindow(GameWindow.DISCARD_PHASE),
                         isActivePlayer(),
+                        noActiveGameAction(),
                         isReady(),
                         isLocked(),
                         canPayBlood(1),
-                        (game, subject) -> subject != null
-                                && !subject.isContested()
-                                && !subject.isUsedThisTurn(actionId)
-                                && game.view().currentGameAction().isEmpty()
-                                && game.views().anyMatch(v -> v.isInPlay()
-                                        && !v.isContested()
-                                        && v.optionalCard()
-                                                .map(c -> c.isGehenna() && "Event".equalsIgnoreCase(c.get(Card.TYPE)))
-                                                .orElse(false))))
+                        notUsedThisTurn(actionId),
+                        (game, subject) -> game.views().anyMatch(v -> v.isInPlay()
+                                && !v.isContested()
+                                && v.optionalCard()
+                                .map(c -> c.isGehenna() && "Event".equalsIgnoreCase(c.get(Card.TYPE)))
+                                .orElse(false))))
                 .evaluate((game, av) -> av.subject().ifPresent(g -> {
                     if (g.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                         StandardGameActions.payBlood(g, 1);
@@ -3224,18 +3092,14 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                 .usable(allOf(
                         isReady(),
                         canPayBlood(1),
+                        isCombatant(),
+                        inCombatStep(CombatStep.CHOOSE_STRIKES),
+                        hasCombatImpulse(),
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction(),
                         (game, subject) -> {
-                            if (subject == null || subject.isContested()
-                                    || game.view().currentGameAction().isPresent()
-                                    || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                                return false;
-                            }
                             CombatView combat = game.view().currentCombat().orElse(null);
-                            if (combat == null
-                                    || combat.step() != CombatStep.CHOOSE_STRIKES
-                                    || !combat.isCombatant(subject.id())
-                                    || !Optional.of(subject.controllerId()).equals(combat.impulsePlayerId())
-                                    || combat.declaredStrike(subject.id()).isPresent()) {
+                            if (combat == null || combat.declaredStrike(subject.id()).isPresent()) {
                                 return false;
                             }
                             StrikeCandidate sce = StrikeCandidate.builder(StrikeKind.COMBAT_ENDS)
@@ -3269,29 +3133,22 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                 .usable(allOf(
                         isReady(),
                         canPayBlood(1),
+                        not(hasActiveCombat()),
+                        isBleedAction(),
+                        inActionState(
+                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                ActionState.MODIFY_ACTION,
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED),
+                        hasImpulse(),
                         (game, subject) -> {
-                            if (subject == null
-                                    || subject.isContested()
-                                    || game.view().currentGameAction().isPresent()
-                                    || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
-                                    || game.view().currentCombat().isPresent()) {
-                                return false;
-                            }
                             ActionView action = game.view().currentAction().orElse(null);
-                            if (action == null
-                                    || action.actionKind() != ActionKind.BLEED
-                                    || action.outcome().isPresent()
-                                    || !(action.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                                            || action.state() == ActionState.MODIFY_ACTION
-                                            || action.state() == ActionState.SELECT_BLOCKERS
-                                            || action.state() == ActionState.BLOCK_ATTEMPT
-                                            || action.state() == ActionState.BLOCKS_DECLINED)
-                                    || !Optional.of(subject.controllerId()).equals(action.impulsePlayerId())) {
+                            if (action == null || action.outcome().isPresent()) {
                                 return false;
                             }
                             View actor = action.actingMinion();
-                            return actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && !actor.isContested()
+                            return isReady().test(game, actor)
                                     && subject.controllerId().equals(actor.controllerId())
                                     && "200613".equals(actor.optionalString(Attributes.CARD_ID).orElse(null));
                         }))
@@ -3376,27 +3233,24 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                                 new ArgumentPromptSpec.OptionItem("STEALTH", "+1 Stealth"),
                                 new ArgumentPromptSpec.OptionItem("DAMAGE", "+1 Damage / Blood Burned")))
                         .build())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || provider.optionalBoolean(Attributes.GUALTIERO_USED_THIS_TURN, false)
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                        return false;
-                    }
-                    ActionView action = game.view().currentAction().orElse(null);
-                    if (action == null
-                            || action.state() != ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                            || !Optional.of(subject.id()).equals(action.impulsePlayerId())) {
-                        return false;
-                    }
-                    Card card = action.sourceCard().flatMap(View::optionalCard).orElse(null);
-                    return isOtherGiovanniWithNecCard(game, provider, action.actingMinion(), card);
-                })
+                .usable(allOf(
+                        isPlayer(),
+                        asActionIsAnnounced(),
+                        hasImpulse()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(hasBlood(1)),
+                        (game, provider, subject) -> {
+                            if (provider.optionalBoolean(Attributes.GUALTIERO_USED_THIS_TURN, false)) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null) {
+                                return false;
+                            }
+                            Card card = action.sourceCard().flatMap(View::optionalCard).orElse(null);
+                            return isOtherGiovanniWithNecCard(game, provider, action.actingMinion(), card);
+                        }))
                 .evaluate((game, av) -> av.provider().ifPresent(gualtiero -> {
                     ActionView action = game.view().mandatoryCurrentAction();
                     if (gualtiero.optionalInteger(Attributes.BLOOD, 0) < 1
@@ -3423,27 +3277,19 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || provider.optionalBoolean(Attributes.GUALTIERO_USED_THIS_TURN, false)
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                        return false;
-                    }
-                    CombatView combat = game.view().currentCombat().orElse(null);
-                    if (combat == null
-                            || !(combat.step() == CombatStep.CHOOSE_STRIKES
-                                    || combat.step() == CombatStep.RESOLVE_STRIKES)
-                            || !Optional.of(subject.id()).equals(combat.impulsePlayerId())) {
-                        return false;
-                    }
-                    return findNecStrikeGiovanni(game, combat, provider) != null;
-                })
+                .usable(allOf(
+                        isPlayer(),
+                        inCombatStep(CombatStep.CHOOSE_STRIKES, CombatStep.RESOLVE_STRIKES),
+                        hasCombatImpulse(),
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(hasBlood(1)),
+                        (game, provider, subject) -> !provider.optionalBoolean(Attributes.GUALTIERO_USED_THIS_TURN, false)
+                                && game.view().currentCombat()
+                                .filter(combat -> findNecStrikeGiovanni(game, combat, provider) != null)
+                                .isPresent()))
                 .evaluate((game, av) -> av.provider().ifPresent(gualtiero -> {
                     CombatView combat = game.view().mandatoryCurrentCombat();
                     UUID strikerId = findNecStrikeGiovanni(game, combat, gualtiero);
@@ -3598,24 +3444,15 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || provider.optionalBoolean(Attributes.LOCKED, false)
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                        return false;
-                    }
-                    ReferendumView ref = game.view().currentReferendum().orElse(null);
-                    return ref != null
-                            && ref.state() == ReferendumState.POLLING
-                            && !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
-                            && Optional.of(subject.id()).equals(ref.impulsePlayerId())
-                            && !ref.hasUsedPollingAbility(provider.id(), actionId);
-                })
+                .usable(allOf(
+                        isPlayer(),
+                        isPollingReferendum(),
+                        hasImpulse()))
+                .usable(providerAllOf(
+                        providerReadyUnlockedControlledBySubject(),
+                        (game, provider, subject) -> game.view().currentReferendum()
+                                .map(ref -> !ref.hasUsedPollingAbility(provider.id(), actionId))
+                                .orElse(false)))
                 .evaluate((game, av) -> av.provider().ifPresent(gustav -> {
                     ReferendumView ref = game.view().mandatoryCurrentReferendum();
                     if (gustav.optionalBoolean(Attributes.LOCKED, false)
@@ -3637,23 +3474,15 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                 .assignable(isVampire())
                 .usable(allOf(
                         canPayBlood(1),
-                        (game, subject) -> {
-                            if (subject == null
-                                    || !subject.isInPlay()
-                                    || subject.isContested()
-                                    || game.view().currentGameAction().isPresent()
-                                    || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                                return false;
-                            }
-                            ActionView action = game.view().currentAction().orElse(null);
-                            return action != null
-                                    && action.state() == ActionState.BLOCK_ATTEMPT
-                                    && subject.id().equals(action.actingMinionId())
-                                    && Optional.of(subject.controllerId()).equals(action.impulsePlayerId())
-                                    && action.blockingMinion()
-                                            .filter(b -> CardRequirements.isVampire().test(game, b))
-                                            .isPresent();
-                        }))
+                        inActionState(ActionState.BLOCK_ATTEMPT),
+                        isActingMinion(),
+                        hasImpulse(),
+                        (game, subject) -> subject.isInPlay()
+                                && !subject.isContested()
+                                && game.view().currentAction()
+                                .flatMap(ActionView::blockingMinion)
+                                .filter(b -> isVampire().test(game, b))
+                                .isPresent()))
                 .evaluate((game, av) -> av.subject().ifPresent(gwen -> {
                     ActionView action = game.view().mandatoryCurrentAction();
                     if (gwen.optionalInteger(Attributes.BLOOD, 0) < 1) {
@@ -3682,7 +3511,7 @@ private static ReferendumModifier politicalActionVoteBonus(int delta) {
                             }
                             if (CardRequirements.isVampire().test(game, blocker)
                                     && blocker.integerValue(Attributes.CAPACITY, 0).value()
-                                            < gwyedd.integerValue(Attributes.CAPACITY, 0).value()) {
+                                    < gwyedd.integerValue(Attributes.CAPACITY, 0).value()) {
                                 String existing = action
                                         .optionalString(Attributes.GWYEDD_FAILED_BLOCKERS).orElse("");
                                 String token = blocker.id().toString();

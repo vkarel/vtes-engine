@@ -1,18 +1,17 @@
 package net.vekn.vtes.views;
 
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
-import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
+
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * View projection representing an applied combat card effect or action-to-combat carryover

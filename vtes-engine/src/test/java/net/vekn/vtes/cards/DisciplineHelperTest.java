@@ -1,11 +1,11 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.Map;
-
 import net.vekn.vtes.cards.DisciplineHelper.DisciplineEntry;
 import net.vekn.vtes.enums.DisciplineLevel;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

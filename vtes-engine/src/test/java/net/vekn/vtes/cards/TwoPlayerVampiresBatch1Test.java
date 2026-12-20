@@ -1,29 +1,20 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Unit and integration tests for Batch V-1 (14 Crypt Vampires from {@code two-player-allowed-cards.txt}).

@@ -1,34 +1,16 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.cards.crypt.CryptCardsWtoZ;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -616,24 +598,41 @@ class CryptShard20AuditRegressionTest {
         CardView echoPre = t.spawnHandCard(alice, CARD_ECHO_HARMONIES);
         CardView echoMel1 = t.spawnHandCard(alice, CARD_ECHO_HARMONIES);
         CardView echoMel2 = t.spawnHandCard(alice, CARD_ECHO_HARMONIES);
+        CardView pol1 = t.spawnHandCard(alice, "100115"); // Autarkis Persecution (gains pool, no oust)
+        CardView pol2 = t.spawnHandCard(alice, "100564"); // Diversity (gains pool, no oust)
+        CardView pol3 = t.spawnHandCard(alice, "100151"); // Benefit Performance (gains pool, no oust)
         String preModeId = echoPre.card().gameActions(t.game())
                 .filter(d -> d.requiredDisciplines().stream().anyMatch("pre"::equalsIgnoreCase))
                 .findFirst().orElseThrow().id();
         String melModeId = echoPre.card().gameActions(t.game())
                 .filter(d -> d.requiredDisciplines().stream().anyMatch("mel"::equalsIgnoreCase))
                 .findFirst().orElseThrow().id();
-        t.declareBleed(alice, yseult);
+        t.playFirstUsableAction(alice, yseult, pol1);
+        t.resolveCurrentActionUnblocked();
+        t.advanceReferendumTo(ReferendumState.POLLING);
         t.playAction(alice, preModeId, yseult, echoPre);
         assertThat(yseult.optionalInteger(Attributes.YSEULT_EXTRA_DRAWS_PENDING, 0)).isZero();
         assertThat(isProvidedUsable(t, yseult, "201492:mel_extra_draw", alice)).isFalse();
-        t.resolveCurrentActionUnblocked();
-        // Play two separate [mel] Echo of Harmonies across two actions to verify integer counter queues 2 draws
+        t.passReferendumImpulse(alice).passReferendumImpulse(bob);
+        if (t.game().view().currentReferendum().isPresent()) {
+            t.passReferendumImpulse(alice).passReferendumImpulse(bob);
+        }
+        t.passAllActionImpulse();
+        // Play two separate [mel] Echo of Harmonies across two political actions to verify integer counter queues 2 draws
         yseult.set(Attributes.LOCKED, false);
-        t.declareBleed(alice, yseult);
+        t.playFirstUsableAction(alice, yseult, pol2);
+        t.resolveCurrentActionUnblocked();
+        t.advanceReferendumTo(ReferendumState.POLLING);
         t.playAction(alice, melModeId, yseult, echoMel1);
-        t.resolveCurrentActionUnblocked();
+        t.passReferendumImpulse(alice).passReferendumImpulse(bob);
+        if (t.game().view().currentReferendum().isPresent()) {
+            t.passReferendumImpulse(alice).passReferendumImpulse(bob);
+        }
+        t.passAllActionImpulse();
         yseult.set(Attributes.LOCKED, false);
-        t.declareBleed(alice, yseult);
+        t.playFirstUsableAction(alice, yseult, pol3);
+        t.resolveCurrentActionUnblocked();
+        t.advanceReferendumTo(ReferendumState.POLLING);
         t.playAction(alice, melModeId, yseult, echoMel2);
         assertThat(yseult.optionalInteger(Attributes.YSEULT_EXTRA_DRAWS_PENDING, 0)).isEqualTo(2);
         t.playAction(alice, "201492:mel_extra_draw", alice, yseult);
@@ -642,7 +641,11 @@ class CryptShard20AuditRegressionTest {
         t.playAction(alice, "201492:mel_extra_draw", alice, yseult);
         assertThat(yseult.optionalInteger(Attributes.YSEULT_EXTRA_DRAWS_PENDING, 0)).isZero();
         t.discardDownToHandSize(alice, alice.hand().getFirst());
-        t.resolveCurrentActionUnblocked();
+        t.passReferendumImpulse(alice).passReferendumImpulse(bob);
+        if (t.game().view().currentReferendum().isPresent()) {
+            t.passReferendumImpulse(alice).passReferendumImpulse(bob);
+        }
+        t.passAllActionImpulse();
 
         // Yusuf (201495): indirect equip of Banu Haqim equipment via Magic of the Smith arms unlock
         yusuf.set(Disciplines.THAUMATURGY, "INFERIOR");

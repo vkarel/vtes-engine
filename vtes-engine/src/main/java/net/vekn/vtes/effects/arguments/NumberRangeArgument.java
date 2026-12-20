@@ -1,16 +1,16 @@
 package net.vekn.vtes.effects.arguments;
 
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.messages.ArgumentValue;
+import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.GameActionView;
+
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
-
-import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.messages.ArgumentValue;
-import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.GameActionView;
 
 /**
  * {@link GameActionArgument} implementation that evaluates a bounded integer range

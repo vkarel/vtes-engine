@@ -1,12 +1,5 @@
 package net.vekn.vtes.cards.library.retainer;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -15,86 +8,30 @@ import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.library.LibraryActionModifiers;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.effects.combat.DeclaredStrike;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.PressGrant;
+import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.events.Events;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.existsViewMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasNotSect;
-import static net.vekn.vtes.cards.CardRequirements.hasPath;
-import static net.vekn.vtes.cards.CardRequirements.inActionState;
-import static net.vekn.vtes.cards.CardRequirements.inCombatStep;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isCombatant;
-import static net.vekn.vtes.cards.CardRequirements.isLocked;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.providerAttachedToSubject;
-import static net.vekn.vtes.cards.CardRequirements.providerUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.readyWithPool;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAll;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAllSuperior;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiPredicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
 
 /**
@@ -116,279 +53,279 @@ public final class RetainerCards {
         add(cards, chariggerTheAxe("100331"));
 
         add(cards, CardBuilder.create("100335")
-                                        .name("Charnas the Imp")
-                                        .type("Retainer")
-                                        .subtype("Demon")
-                                        .clan("Tremere")
-                                        .bloodCost(1)
-                                        .unique()
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .actionKind(ActionKind.EMPLOY)
-                                                                        .baseStealth(1)
-                                                                        .directed((game, action) -> action
-                                                                                        .optionalId(Attributes.TARGET_MINION)
-                                                                                        .map(game::getView)
-                                                                                        .map(target -> !target.controllerId()
-                                                                                                        .equals(action.actingPlayerId()))
-                                                                                        .orElse(false))
-                                                                        .resolveAction((game, action) -> {
-                                                                                View retainer = action.optionalId(
-                                                                                                Attributes.SOURCE_CARD)
-                                                                                                .flatMap(id -> game.views()
-                                                                                                                .filter(v -> id.equals(
-                                                                                                                                v.id()))
-                                                                                                                .findFirst())
-                                                                                                .orElse(null);
-                                                                                View target = action.optionalId(
-                                                                                                Attributes.TARGET_MINION)
-                                                                                                .flatMap(id -> game.views()
-                                                                                                                .filter(v -> id.equals(
-                                                                                                                                v.id()))
-                                                                                                                .findFirst())
-                                                                                                .orElse(null);
-                                                                                if (retainer != null && target != null) {
-                                                                                        retainer.set(Attributes.LIFE, 1);
-                                                                                        retainer.set(Attributes.CONTROLLER,
-                                                                                                        target.controllerId());
-                                                                                        retainer.moveTo(Region.IN_PLAY);
-                                                                                        target.attachView(retainer);
-                                                                                        game.checkContest(retainer);
-                                                                                }
-                                                                        }))
-                                                        .argument(StandardGameActions.minionTargetArgument(isReady(),
-                                                                        Region.READY))
-                                                        .assignable(vampireOfClan("Tremere"))
-                                                        .usable(allOf(
-                                                                readyWithBlood(1),
-                                                                (g, s) -> g != null && existsViewMatching(
-                                                                                        allOf(isMinion(), isReady()))
-                                                                                        .test(g, s)))
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("100335:unlock_damage")
-                                                        .name("Charnas the Imp: Deal 1 Damage to Employer")
-                                                        .use()
-                                                        .assignable(isMinion())
-                                                        .usable(allOf(inPhase(Phase.UNLOCK), isActivePlayer()))
-                                                        .usable((game, provider, subject) -> provider != null
-                                                                        && provider.isInPlay()
-                                                                        && !provider.isContested()
-                                                                        && !provider.optionalBoolean(Attributes.LOCKED, false)
-                                                                        && subject != null
-                                                                        && provider.attachedToId().map(subject.id()::equals)
-                                                                                        .orElse(false))
-                                                        .evaluate((game, actionView) -> actionView.provider()
-                                                                        .ifPresent(provider -> {
-                                                                                provider.set(Attributes.LOCKED, true);
-                                                                                actionView.subject().ifPresent(employer ->
-                                                                                                net.vekn.vtes.effects.standard.MinionActionResolvers
-                                                                                                                .inflictNonCombatDamage(
-                                                                                                                                game, provider, employer, 1, false));
-                                                                        })))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("100335:reattach")
-                                                        .name("Charnas the Imp: Choose New Employer")
-                                                        .use()
-                                                        .assignable(isPlayer())
-                                                        .usable((game, provider, subject) -> provider != null
-                                                                        && provider.isInPlay()
-                                                                        && !provider.isContested()
-                                                                        && provider.attachedToId().isEmpty()
-                                                                        && subject != null
-                                                                        && provider.controllerId().equals(subject.id())
-                                                                        && existsViewMatching(allOf(isMinion(), isReady()))
-                                                                                        .test(game, subject))
-                                                        .argument(StandardGameActions.minionTargetArgument(isReady(),
-                                                                        Region.READY))
-                                                        .evaluate((game, actionView) -> actionView.provider()
-                                                                        .ifPresent(provider -> {
-                                                                                View target = game.getView(actionView
-                                                                                                .mandatoryId(Attributes.TARGET_MINION));
-                                                                                provider.set(Attributes.CONTROLLER,
-                                                                                                target.controllerId());
-                                                                                target.attachView(provider);
-                                                                        }))));
+                .name("Charnas the Imp")
+                .type("Retainer")
+                .subtype("Demon")
+                .clan("Tremere")
+                .bloodCost(1)
+                .unique()
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed((game, action) -> action
+                                        .optionalId(Attributes.TARGET_MINION)
+                                        .map(game::getView)
+                                        .map(target -> !target.controllerId()
+                                                .equals(action.actingPlayerId()))
+                                        .orElse(false))
+                                .resolveAction((game, action) -> {
+                                    View retainer = action.optionalId(
+                                                    Attributes.SOURCE_CARD)
+                                            .flatMap(id -> game.views()
+                                                    .filter(v -> id.equals(
+                                                            v.id()))
+                                                    .findFirst())
+                                            .orElse(null);
+                                    View target = action.optionalId(
+                                                    Attributes.TARGET_MINION)
+                                            .flatMap(id -> game.views()
+                                                    .filter(v -> id.equals(
+                                                            v.id()))
+                                                    .findFirst())
+                                            .orElse(null);
+                                    if (retainer != null && target != null) {
+                                        retainer.set(Attributes.LIFE, 1);
+                                        retainer.set(Attributes.CONTROLLER,
+                                                target.controllerId());
+                                        retainer.moveTo(Region.IN_PLAY);
+                                        target.attachView(retainer);
+                                        game.checkContest(retainer);
+                                    }
+                                }))
+                        .argument(StandardGameActions.minionTargetArgument(isReady(),
+                                Region.READY))
+                        .assignable(vampireOfClan("Tremere"))
+                        .usable(allOf(
+                                readyWithBlood(1),
+                                (g, s) -> g != null && existsViewMatching(
+                                        allOf(isMinion(), isReady()))
+                                        .test(g, s)))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("100335:unlock_damage")
+                        .name("Charnas the Imp: Deal 1 Damage to Employer")
+                        .use()
+                        .assignable(isMinion())
+                        .usable(allOf(inPhase(Phase.UNLOCK), isActivePlayer()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && subject != null
+                                && provider.attachedToId().map(subject.id()::equals)
+                                .orElse(false))
+                        .evaluate((game, actionView) -> actionView.provider()
+                                .ifPresent(provider -> {
+                                    provider.set(Attributes.LOCKED, true);
+                                    actionView.subject().ifPresent(employer ->
+                                            net.vekn.vtes.effects.standard.MinionActionResolvers
+                                                    .inflictNonCombatDamage(
+                                                            game, provider, employer, 1, false));
+                                })))
+                .providedGameAction(GameActionDefinitionBuilder.create("100335:reattach")
+                        .name("Charnas the Imp: Choose New Employer")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.attachedToId().isEmpty()
+                                && subject != null
+                                && provider.controllerId().equals(subject.id())
+                                && existsViewMatching(allOf(isMinion(), isReady()))
+                                .test(game, subject))
+                        .argument(StandardGameActions.minionTargetArgument(isReady(),
+                                Region.READY))
+                        .evaluate((game, actionView) -> actionView.provider()
+                                .ifPresent(provider -> {
+                                    View target = game.getView(actionView
+                                            .mandatoryId(Attributes.TARGET_MINION));
+                                    provider.set(Attributes.CONTROLLER,
+                                            target.controllerId());
+                                    target.attachView(provider);
+                                }))));
 
         add(cards, CardBuilder.create("100338")
-                                        .name("Childling Muse")
-                                        .type("Retainer")
-                                        .subtype("Changeling")
-                                        .clan("Malkavian")
-                                        .poolCost(1)
-                                        .attributeEffect(Attributes.BLEED_AMOUNT, 1,
-                                                        host -> "Malkavian".equals(host.value(Attributes.CLAN).value()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 1, 1,
-                                                                                                        null)))
-                                                        .assignable(vampireOfClan("Malkavian"))
-                                                        .usable(readyWithPool(1))));
+                .name("Childling Muse")
+                .type("Retainer")
+                .subtype("Changeling")
+                .clan("Malkavian")
+                .poolCost(1)
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1,
+                        host -> "Malkavian".equals(host.value(Attributes.CLAN).value()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 1, 1,
+                                                null)))
+                        .assignable(vampireOfClan("Malkavian"))
+                        .usable(readyWithPool(1))));
 
         add(cards, corpseBalloon("100427"));
 
         add(cards, corpseMinion("100428"));
 
         add(cards, CardBuilder.create("100476")
-                                        .name("Crypt's Sons")
-                                        .type("Retainer")
-                                        .sect(Sect.ANARCH)
-                                        .subtype("Mortal")
-                                        .life(3)
-                                        .unique()
-                                        .poolCost(1)
-                                        .retainerCombatDamage(1, false)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .actionKind(ActionKind.EMPLOY)
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 1, 3,
-                                                                                                        null)))
-                                                        .assignable(vampireOfSect(Sect.ANARCH))
-                                                        .usable(readyWithPool(1))
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("100476:cancel_block")
-                                                        .name("Crypt's Sons: Burn 1 Life to Cancel Block")
-                                                        .use()
-                                                        .assignable(vampireOfSect(Sect.ANARCH))
-                                                        .usable(allOf(
-                                                                isActingMinion(),
-                                                                inActionState(ActionState.ACTION_BLOCKED)))
-                                                        .usable((game, provider, subject) -> provider != null
-                                                                        && subject != null
-                                                                        && provider.isInPlay()
-                                                                        && !provider.isContested()
-                                                                        && provider.optionalInteger(Attributes.LIFE, 0) >= 1
-                                                                        && subject.id().equals(provider
-                                                                                        .optionalId(Attributes.ATTACHED_TO)
-                                                                                        .orElse(null)))
-                                                        .evaluate((game, av) -> av.provider().ifPresent(retainer -> {
-                                                                int remaining = retainer.optionalInteger(Attributes.LIFE, 0) - 1;
-                                                                if (remaining > 0) {
-                                                                        retainer.set(Attributes.LIFE, remaining);
-                                                                } else {
-                                                                        retainer.set(Attributes.LIFE, 0);
-                                                                        StandardGameActions.burnPermanentToAshHeap(game, retainer);
-                                                                }
-                                                                game.view().currentAction().ifPresent(action -> {
-                                                                        action.blockingMinion()
-                                                                                        .ifPresent(blocker -> blocker.set(
-                                                                                                        Attributes.LOCKED, true));
-                                                                        action.failCurrentBlock();
-                                                                        game.view().appendActionLogDetail(
-                                                                                        av.optionalId(Attributes.ACTION_LOG_ID)
-                                                                                                        .orElse(null),
-                                                                                        "burned 1 life from Crypt's Sons to lock blocker and continue");
-                                                                });
-                                                        }))));
+                .name("Crypt's Sons")
+                .type("Retainer")
+                .sect(Sect.ANARCH)
+                .subtype("Mortal")
+                .life(3)
+                .unique()
+                .poolCost(1)
+                .retainerCombatDamage(1, false)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 1, 3,
+                                                null)))
+                        .assignable(vampireOfSect(Sect.ANARCH))
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("100476:cancel_block")
+                        .name("Crypt's Sons: Burn 1 Life to Cancel Block")
+                        .use()
+                        .assignable(vampireOfSect(Sect.ANARCH))
+                        .usable(allOf(
+                                isActingMinion(),
+                                inActionState(ActionState.ACTION_BLOCKED)))
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.optionalInteger(Attributes.LIFE, 0) >= 1
+                                && subject.id().equals(provider
+                                .optionalId(Attributes.ATTACHED_TO)
+                                .orElse(null)))
+                        .evaluate((game, av) -> av.provider().ifPresent(retainer -> {
+                            int remaining = retainer.optionalInteger(Attributes.LIFE, 0) - 1;
+                            if (remaining > 0) {
+                                retainer.set(Attributes.LIFE, remaining);
+                            } else {
+                                retainer.set(Attributes.LIFE, 0);
+                                StandardGameActions.burnPermanentToAshHeap(game, retainer);
+                            }
+                            game.view().currentAction().ifPresent(action -> {
+                                action.blockingMinion()
+                                        .ifPresent(blocker -> blocker.set(
+                                                Attributes.LOCKED, true));
+                                action.failCurrentBlock();
+                                game.view().appendActionLogDetail(
+                                        av.optionalId(Attributes.ACTION_LOG_ID)
+                                                .orElse(null),
+                                        "burned 1 life from Crypt's Sons to lock blocker and continue");
+                            });
+                        }))));
 
         add(cards, CardBuilder.create("100484")
-                                        .name("D'habi Revenant")
-                                        .type("Retainer")
-                                        .clan("Baali")
-                                        .burnOption()
-                                        .attributeEffect(Attributes.BLEED_AMOUNT, 1,
-                                                        host -> "Baali".equals(host.value(Attributes.CLAN).value()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 0, 2,
-                                                                                                        null)))
-                                                        .assignable(vampireOfClan("Baali"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("D'habi Revenant")
+                .type("Retainer")
+                .clan("Baali")
+                .burnOption()
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1,
+                        host -> "Baali".equals(host.value(Attributes.CLAN).value()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 0, 2,
+                                                null)))
+                        .assignable(vampireOfClan("Baali"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100568")
-                                        .name("Dog Pack")
-                                        .type("Retainer")
-                                        .subtype("Animal")
-                                        .life(1)
-                                        .clan("Gangrel")
-                                        .poolCost(2)
-                                        .combatModifier(LibraryActionModifiers.dogPackNegateCombatEnds())
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .actionKind(ActionKind.EMPLOY)
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 2, 1,
-                                                                                                        null)))
-                                                        .assignable(vampireOfClan("Gangrel"))
-                                                        .usable(readyWithPool(2))
-                                                        .usable(StandardGameActions.handProviderUsable())));
+                .name("Dog Pack")
+                .type("Retainer")
+                .subtype("Animal")
+                .life(1)
+                .clan("Gangrel")
+                .poolCost(2)
+                .combatModifier(LibraryActionModifiers.dogPackNegateCombatEnds())
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 2, 1,
+                                                null)))
+                        .assignable(vampireOfClan("Gangrel"))
+                        .usable(readyWithPool(2))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102317")
-                                        .name("Dread Mastiff")
-                                        .type("Retainer")
-                                        .path("Caine")
-                                        .subtype("Animal")
-                                        .life(2)
-                                        .disciplines("ani")
-                                        .bloodCost(1)
-                                        .retainerCombatDamage(1, true)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .actionKind(ActionKind.EMPLOY)
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 1, 0, 2,
-                                                                                                        Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                        .assignable(allOf(vampireWith("ani"), hasPath("Caine")))
-                                                        .usable(readyWithBlood(1))
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .actionKind(ActionKind.EMPLOY)
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 1, 0, 2,
-                                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                        .assignable(allOf(vampireWithSuperior("ani"), hasPath("Caine")))
-                                                        .usable(readyWithBlood(1))
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("102317:press")
-                                                        .name("Dread Mastiff: 1 Optional Press")
-                                                        .combat(CombatEffectDefinition.builder("102317:press_eff")
-                                                                        .duration(CombatEffectDuration.ROUND)
-                                                                        .initialUses(1)
-                                                                        .usableSteps(CombatStep.PRESS)
-                                                                        .pressGrant(PressGrant.builder("press")
-                                                                                        .direction(PressDirection.EITHER)
-                                                                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                                                                        .build())
-                                                                        .onAttach((game, combat, effect) -> effect
-                                                                                        .optionalId(Attributes.SOURCE_CARD)
-                                                                                        .filter(game::hasView)
-                                                                                        .map(game::getView)
-                                                                                        .ifPresent(retainer -> retainer
-                                                                                                        .markUsedInCombat("102317:press"))))
-                                                        .assignable(isMinion())
-                                                        .usable((game, provider, subject) -> provider != null
-                                                                        && subject != null
-                                                                        && provider.isInPlay()
-                                                                        && !provider.isContested()
-                                                                        && provider.optionalInteger(Attributes.LIFE, 0) > 0
-                                                                        && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                                                                                        provider.optionalString(
-                                                                                                        Attributes.EFFECT_LEVEL)
-                                                                                                        .orElse(null))
-                                                                        && subject.id().equals(provider
-                                                                                        .optionalId(Attributes.ATTACHED_TO)
-                                                                                        .orElse(null))
-                                                                        && !provider.isUsedInCombat("102317:press"))));
+                .name("Dread Mastiff")
+                .type("Retainer")
+                .path("Caine")
+                .subtype("Animal")
+                .life(2)
+                .disciplines("ani")
+                .bloodCost(1)
+                .retainerCombatDamage(1, true)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 1, 0, 2,
+                                                Attributes.EFFECT_LEVEL_INFERIOR)))
+                        .assignable(allOf(vampireWith("ani"), hasPath("Caine")))
+                        .usable(readyWithBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 1, 0, 2,
+                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
+                        .assignable(allOf(vampireWithSuperior("ani"), hasPath("Caine")))
+                        .usable(readyWithBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102317:press")
+                        .name("Dread Mastiff: 1 Optional Press")
+                        .combat(CombatEffectDefinition.builder("102317:press_eff")
+                                .duration(CombatEffectDuration.ROUND)
+                                .initialUses(1)
+                                .usableSteps(CombatStep.PRESS)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .build())
+                                .onAttach((game, combat, effect) -> effect
+                                        .optionalId(Attributes.SOURCE_CARD)
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .ifPresent(retainer -> retainer
+                                                .markUsedInCombat("102317:press"))))
+                        .assignable(isMinion())
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.optionalInteger(Attributes.LIFE, 0) > 0
+                                && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                                provider.optionalString(
+                                                Attributes.EFFECT_LEVEL)
+                                        .orElse(null))
+                                && subject.id().equals(provider
+                                .optionalId(Attributes.ATTACHED_TO)
+                                .orElse(null))
+                                && !provider.isUsedInCombat("102317:press"))));
 
         add(cards, dumaRafiki("100593"));
 
@@ -397,76 +334,76 @@ public final class RetainerCards {
         add(cards, faithfulServant("100692"));
 
         add(cards, CardBuilder.create("102249")
-                                        .name("Feral Hound")
-                                        .type("Retainer")
-                                        .subtype("Animal")
-                                        .clan("Ravnos")
-                                        .disciplines("ani")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> {
-                                                                                StandardGameActions.resolveEquipOrEmployAction(
-                                                                                                game, action, 0, 0, 1,
-                                                                                                Attributes.EFFECT_LEVEL_INFERIOR);
-                                                                                if (action.sourceCard()
-                                                                                                .map(View::isInPlay)
-                                                                                                .orElse(false)) {
-                                                                                        action.actingMinion().set(
-                                                                                                        Attributes.UNLOCK_NEXT_DISCARD_PHASE,
-                                                                                                        true);
-                                                                                }
-                                                                        }))
-                                                        .assignable(allOf(vampireWith("ani"), hasClan("Ravnos")))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> {
-                                                                                StandardGameActions.resolveEquipOrEmployAction(
-                                                                                                game, action, 0, 0, 1,
-                                                                                                Attributes.EFFECT_LEVEL_SUPERIOR);
-                                                                                if (action.sourceCard()
-                                                                                                .map(View::isInPlay)
-                                                                                                .orElse(false)) {
-                                                                                        action.actingMinion().set(
-                                                                                                        Attributes.LOCKED,
-                                                                                                        false);
-                                                                                }
-                                                                        }))
-                                                        .assignable(allOf(vampireWithSuperior("ani"), hasClan("Ravnos")))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("102249:intercept")
-                                                        .name("Feral Hound: Lock for +1 Intercept")
-                                                        .use()
-                                                        .assignable(isPlayer())
-                                                        .usable((game, provider, subject) -> {
-                                                                if (provider == null || !provider.isInPlay()
-                                                                                || provider.isContested()
-                                                                                || provider.optionalBoolean(Attributes.LOCKED, false)
-                                                                                || subject == null
-                                                                                || !subject.id().equals(provider.controllerId())) {
-                                                                        return false;
-                                                                }
-                                                                UUID bearerId = provider.attachedToId().orElse(null);
-                                                                ActionView action = game.view().currentAction().orElse(null);
-                                                                return bearerId != null && action != null
-                                                                                && action.state() == ActionState.BLOCK_ATTEMPT
-                                                                                && bearerId.equals(action.blockingMinionId()
-                                                                                                .orElse(null))
-                                                                                && action.stealth() > action.intercept();
-                                                        })
-                                                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
-                                                                ActionView action = game.view().mandatoryCurrentAction();
-                                                                if (action != null && !provider.optionalBoolean(Attributes.LOCKED,
-                                                                                false)) {
-                                                                        provider.set(Attributes.LOCKED, true);
-                                                                        action.set(Attributes.INTERCEPT, action.optionalInteger(
-                                                                                        Attributes.INTERCEPT, 0) + 1);
-                                                                }
-                                                        }))));
+                .name("Feral Hound")
+                .type("Retainer")
+                .subtype("Animal")
+                .clan("Ravnos")
+                .disciplines("ani")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    StandardGameActions.resolveAttachCard(
+                                            game, action, 0, 0, 1,
+                                            Attributes.EFFECT_LEVEL_INFERIOR);
+                                    if (action.sourceCard()
+                                            .map(View::isInPlay)
+                                            .orElse(false)) {
+                                        action.actingMinion().set(
+                                                Attributes.UNLOCK_NEXT_DISCARD_PHASE,
+                                                true);
+                                    }
+                                }))
+                        .assignable(allOf(vampireWith("ani"), hasClan("Ravnos")))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    StandardGameActions.resolveAttachCard(
+                                            game, action, 0, 0, 1,
+                                            Attributes.EFFECT_LEVEL_SUPERIOR);
+                                    if (action.sourceCard()
+                                            .map(View::isInPlay)
+                                            .orElse(false)) {
+                                        action.actingMinion().set(
+                                                Attributes.LOCKED,
+                                                false);
+                                    }
+                                }))
+                        .assignable(allOf(vampireWithSuperior("ani"), hasClan("Ravnos")))
+                        .usable(isReadyAndUnlocked()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102249:intercept")
+                        .name("Feral Hound: Lock for +1 Intercept")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay()
+                                    || provider.isContested()
+                                    || provider.optionalBoolean(Attributes.LOCKED, false)
+                                    || subject == null
+                                    || !subject.id().equals(provider.controllerId())) {
+                                return false;
+                            }
+                            UUID bearerId = provider.attachedToId().orElse(null);
+                            ActionView action = game.view().currentAction().orElse(null);
+                            return bearerId != null && action != null
+                                    && action.state() == ActionState.BLOCK_ATTEMPT
+                                    && bearerId.equals(action.blockingMinionId()
+                                    .orElse(null))
+                                    && action.stealth() > action.intercept();
+                        })
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            ActionView action = game.view().mandatoryCurrentAction();
+                            if (action != null && !provider.optionalBoolean(Attributes.LOCKED,
+                                    false)) {
+                                provider.set(Attributes.LOCKED, true);
+                                action.set(Attributes.INTERCEPT, action.optionalInteger(
+                                        Attributes.INTERCEPT, 0) + 1);
+                            }
+                        }))));
 
         add(cards, fortuneTeller("100776"));
 
@@ -481,76 +418,76 @@ public final class RetainerCards {
         add(cards, hatchTheViper("100891"));
 
         add(cards, CardBuilder.create("100932")
-                                        .name("Homunculus")
-                                        .type("Retainer")
-                                        .disciplines("pro")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 0, 1,
-                                                                                                        Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                        .assignable(vampireWith("pro"))
-                                                        .usable(isReadyAndUnlocked())
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 0, 2,
-                                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                        .assignable(vampireWithSuperior("pro"))
-                                                        .usable(isReadyAndUnlocked())
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("100932:unlock")
-                                                        .name("Homunculus: Burn 1 Blood to Unlock")
-                                                        .use()
-                                                        .assignable(isVampire())
-                                                        .usable(allOf(
-                                                                inPhase(Phase.UNLOCK),
-                                                                inWindow(GameWindow.UNLOCK_PHASE),
-                                                                isReady(),
-                                                                isLocked(),
-                                                                canPayBlood(1),
-                                                                (game, subject) -> game != null
-                                                                                        && game.view().currentGameAction()
-                                                                                                        .isEmpty()))
-                                                        .usable((game, provider, subject) -> provider != null
-                                                                        && provider.isInPlay()
-                                                                        && !provider.isContested()
-                                                                        && subject != null
-                                                                        && provider.optionalId(Attributes.ATTACHED_TO)
-                                                                                        .map(subject.id()::equals)
-                                                                                        .orElse(false))
-                                                        .evaluate((game, av) -> av.subject().ifPresent(employer -> {
-                                                                StandardGameActions.payBlood(employer, 1);
-                                                                employer.set(Attributes.LOCKED, false);
-                                                                game.reconcile();
-                                                        }))));
+                .name("Homunculus")
+                .type("Retainer")
+                .disciplines("pro")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 0, 1,
+                                                Attributes.EFFECT_LEVEL_INFERIOR)))
+                        .assignable(vampireWith("pro"))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 0, 2,
+                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("100932:unlock")
+                        .name("Homunculus: Burn 1 Blood to Unlock")
+                        .use()
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isReady(),
+                                isLocked(),
+                                canPayBlood(1),
+                                (game, subject) -> game != null
+                                        && game.view().currentGameAction()
+                                        .isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && subject != null
+                                && provider.optionalId(Attributes.ATTACHED_TO)
+                                .map(subject.id()::equals)
+                                .orElse(false))
+                        .evaluate((game, av) -> av.subject().ifPresent(employer -> {
+                            StandardGameActions.payBlood(employer, 1);
+                            employer.set(Attributes.LOCKED, false);
+                            game.reconcile();
+                        }))));
 
         add(cards, ilomba("100956"));
 
         add(cards, infernalFamiliar("100978"));
 
         add(cards, CardBuilder.create("101015")
-                                        .name("J. S. Simmons, Esq.")
-                                        .type("Retainer")
-                                        .unique()
-                                        .attributeEffect(Attributes.BLEED_AMOUNT, 1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 0, 1,
-                                                                                                        null)))
-                                                        .assignable(isMinion())
-                                                        .usable(isReadyAndUnlocked())));
+                .name("J. S. Simmons, Esq.")
+                .type("Retainer")
+                .unique()
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 0, 1,
+                                                null)))
+                        .assignable(isMinion())
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, jackal("101017"));
 
@@ -563,118 +500,118 @@ public final class RetainerCards {
         add(cards, masquer("101182"));
 
         add(cards, CardBuilder.create("101249")
-                                        .name("Mr. Winthrop")
-                                        .type("Retainer")
-                                        .unique()
-                                        .attributeEffect(Attributes.INTERCEPT, 1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 0, 1,
-                                                                                                        null)))
-                                                        .assignable(isMinion())
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Mr. Winthrop")
+                .type("Retainer")
+                .unique()
+                .attributeEffect(Attributes.INTERCEPT, 1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 0, 1,
+                                                null)))
+                        .assignable(isMinion())
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101254")
-                                        .name("Murder of Crows")
-                                        .type("Retainer")
-                                        .subtype("Animal")
-                                        .disciplines("ani")
-                                        .bloodCost(1)
-                                        .combatEffect(CombatEffectDefinition.builder("101254:strike")
-                                                        .duration(CombatEffectDuration.COMBAT)
-                                                        .onStrikeResolve((game, combat, effect) -> {
-                                                                View source = effect.sourceCardId()
-                                                                                .map(game::getView)
-                                                                                .orElse(null);
-                                                                if (source == null || !source.isInPlay()
-                                                                                || source.isContested()) {
-                                                                        return;
-                                                                }
-                                                                effect.subjectId().ifPresent(ownerMinionId -> {
-                                                                        if (!combat.isCombatant(ownerMinionId)) {
-                                                                                return;
-                                                                        }
-                                                                        combat.addPendingDamagePacket(DamagePacket.builder()
-                                                                                        .packetId(combat.nextDamageSequence())
-                                                                                        .targetMinionId(combat.opposingMinionId(
-                                                                                                        ownerMinionId))
-                                                                                        .sourceKind(DamageSourceKind.RETAINER)
-                                                                                        .sourceEntityId(source.id())
-                                                                                        .sourceCardId("101254")
-                                                                                        .damageType(DamageType.NORMAL)
-                                                                                        .initialAmount(1)
-                                                                                        .build());
-                                                                });
-                                                        }))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 1, 0, 1,
-                                                                                                        Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                        .assignable(vampireWith("ani"))
-                                                        .usable(readyWithBlood(1)))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 1, 0, 2,
-                                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                        .assignable(vampireWithSuperior("ani"))
-                                                        .usable(readyWithBlood(1))));
+                .name("Murder of Crows")
+                .type("Retainer")
+                .subtype("Animal")
+                .disciplines("ani")
+                .bloodCost(1)
+                .combatEffect(CombatEffectDefinition.builder("101254:strike")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .onStrikeResolve((game, combat, effect) -> {
+                            View source = effect.sourceCardId()
+                                    .map(game::getView)
+                                    .orElse(null);
+                            if (source == null || !source.isInPlay()
+                                    || source.isContested()) {
+                                return;
+                            }
+                            effect.subjectId().ifPresent(ownerMinionId -> {
+                                if (!combat.isCombatant(ownerMinionId)) {
+                                    return;
+                                }
+                                combat.addPendingDamagePacket(DamagePacket.builder()
+                                        .packetId(combat.nextDamageSequence())
+                                        .targetMinionId(combat.opposingMinionId(
+                                                ownerMinionId))
+                                        .sourceKind(DamageSourceKind.RETAINER)
+                                        .sourceEntityId(source.id())
+                                        .sourceCardId("101254")
+                                        .damageType(DamageType.NORMAL)
+                                        .initialAmount(1)
+                                        .build());
+                            });
+                        }))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 1, 0, 1,
+                                                Attributes.EFFECT_LEVEL_INFERIOR)))
+                        .assignable(vampireWith("ani"))
+                        .usable(readyWithBlood(1)))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 1, 0, 2,
+                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, narSheptha("101264"));
 
         add(cards, omaelKuman("101320"));
 
         add(cards, CardBuilder.create("101340")
-                                        .name("Owl Companion")
-                                        .type("Retainer")
-                                        .subtype("Animal")
-                                        .disciplines("ani")
-                                        .poolCost(1)
-                                        .attributeEffect(new AttributeEffect() {
-                                                @Override
-                                                public String attribute() {
-                                                        return Attributes.OPEN_OPPONENT_HAND_IN_COMBAT;
-                                                }
+                .name("Owl Companion")
+                .type("Retainer")
+                .subtype("Animal")
+                .disciplines("ani")
+                .poolCost(1)
+                .attributeEffect(new AttributeEffect() {
+                    @Override
+                    public String attribute() {
+                        return Attributes.OPEN_OPPONENT_HAND_IN_COMBAT;
+                    }
 
-                                                @Override
-                                                public net.vekn.vtes.views.Value<String> alter(
-                                                                net.vekn.vtes.views.Value<String> current) {
-                                                        return current.alter("true", "Owl Companion");
-                                                }
-                                        })
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 1, 1,
-                                                                                                        Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                        .assignable(vampireWith("ani"))
-                                                        .usable(readyWithPool(1))
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 1, 2,
-                                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                        .assignable(vampireWithSuperior("ani"))
-                                                        .usable(readyWithPool(1))
-                                                        .usable(StandardGameActions.handProviderUsable())));
+                    @Override
+                    public net.vekn.vtes.views.Value<String> alter(
+                            net.vekn.vtes.views.Value<String> current) {
+                        return current.alter("true", "Owl Companion");
+                    }
+                })
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 1, 1,
+                                                Attributes.EFFECT_LEVEL_INFERIOR)))
+                        .assignable(vampireWith("ani"))
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 1, 2,
+                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, priestessOfSekhmet("101484"));
     }
@@ -686,68 +623,68 @@ public final class RetainerCards {
      */
     public static void registerPart2(Map<String, Card> cards) {
         add(cards, CardBuilder.create("101545")
-                                        .name("Raptor")
-                                        .type("Retainer")
-                                        .subtype("Animal")
-                                        .life(1)
-                                        .disciplines("ani")
-                                        .bloodCost(2)
-                                        .attributeEffect(Attributes.INTERCEPT, 1)
-                                        .attributeEffect(LibraryActionModifiers.raptorOpposingHandSizePenalty())
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .actionKind(ActionKind.EMPLOY)
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 2, 0, 1,
-                                                                                                        Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                        .assignable(vampireWith("ani"))
-                                                        .usable(readyWithBlood(2))
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .actionKind(ActionKind.EMPLOY)
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 2, 0, 1,
-                                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                        .assignable(vampireWithSuperior("ani"))
-                                                        .usable(readyWithBlood(2))
-                                                        .usable(StandardGameActions.handProviderUsable())));
+                .name("Raptor")
+                .type("Retainer")
+                .subtype("Animal")
+                .life(1)
+                .disciplines("ani")
+                .bloodCost(2)
+                .attributeEffect(Attributes.INTERCEPT, 1)
+                .attributeEffect(LibraryActionModifiers.raptorOpposingHandSizePenalty())
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 2, 0, 1,
+                                                Attributes.EFFECT_LEVEL_INFERIOR)))
+                        .assignable(vampireWith("ani"))
+                        .usable(readyWithBlood(2))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 2, 0, 1,
+                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(readyWithBlood(2))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101550")
-                                        .name("Raven Spy")
-                                        .type("Retainer")
-                                        .subtype("Animal")
-                                        .life(1)
-                                        .superiorLife(2)
-                                        .disciplines("ani")
-                                        .bloodCost(1)
-                                        .attributeEffect(Attributes.INTERCEPT, 1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 1, 0, 1,
-                                                                                                        Attributes.EFFECT_LEVEL_INFERIOR)))
-                                                        .assignable(vampireWith("ani"))
-                                                        .usable(readyWithBlood(1)))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 1, 0, 2,
-                                                                                                        Attributes.EFFECT_LEVEL_SUPERIOR)))
-                                                        .assignable(vampireWithSuperior("ani"))
-                                                        .usable(readyWithBlood(1))));
+                .name("Raven Spy")
+                .type("Retainer")
+                .subtype("Animal")
+                .life(1)
+                .superiorLife(2)
+                .disciplines("ani")
+                .bloodCost(1)
+                .attributeEffect(Attributes.INTERCEPT, 1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 1, 0, 1,
+                                                Attributes.EFFECT_LEVEL_INFERIOR)))
+                        .assignable(vampireWith("ani"))
+                        .usable(readyWithBlood(1)))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 1, 0, 2,
+                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
+                        .assignable(vampireWithSuperior("ani"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, razorBat("101556"));
 
@@ -756,21 +693,21 @@ public final class RetainerCards {
         add(cards, resplendentProtector("101612"));
 
         add(cards, CardBuilder.create("101628")
-                                        .name("Revenant")
-                                        .type("Retainer")
-                                        .clan("Tzimisce")
-                                        .bloodCost(1)
-                                        .attributeEffect(Attributes.INTERCEPT, 1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 1, 0, 2,
-                                                                                                        null)))
-                                                        .assignable(vampireOfClan("Tzimisce"))
-                                                        .usable(readyWithBlood(1))));
+                .name("Revenant")
+                .type("Retainer")
+                .clan("Tzimisce")
+                .bloodCost(1)
+                .attributeEffect(Attributes.INTERCEPT, 1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 1, 0, 2,
+                                                null)))
+                        .assignable(vampireOfClan("Tzimisce"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, robertCarter("101644"));
 
@@ -785,234 +722,234 @@ public final class RetainerCards {
         add(cards, swarm("101914"));
 
         add(cards, CardBuilder.create("102360")
-                                        .name("Szlachta Assistant")
-                                        .type("Retainer")
-                                        .subtype("Ghoul")
-                                        .clan("Tzimisce")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 0, 2,
-                                                                                                        null)))
-                                                        .assignable(vampireOfClan("Tzimisce"))
-                                                        .usable(isReadyAndUnlocked())
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("102360:reduce_cost")
-                                                        .name("Szlachta Assistant: Reduce Ghoul Ally Cost (-2)")
-                                                        .use()
-                                                        .usableInPayCost()
-                                                        .assignable(isPlayer())
-                                                        .usable((game, provider, subject) -> {
-                                                                if (provider == null || !provider.isInPlay()
-                                                                                || provider.isContested()
-                                                                                || subject == null
-                                                                                || !subject.id().equals(provider.controllerId())
-                                                                                || game.view().currentWindow() != GameWindow.PAY_COST) {
-                                                                        return false;
-                                                                }
-                                                                GameActionView payCost = CardCostCalculator
-                                                                                .findActivePayCostView(game).orElse(null);
-                                                                if (payCost == null) {
-                                                                        return false;
-                                                                }
-                                                                UUID employerId = provider.attachedToId().orElse(null);
-                                                                UUID payingMinionId = payCost
-                                                                                .optionalId(Attributes.COST_PAYING_MINION)
-                                                                                .orElse(null);
-                                                                if (employerId == null || !employerId.equals(payingMinionId)) {
-                                                                        return false;
-                                                                }
-                                                                Card sourceCard = payCost
-                                                                                .optionalId(Attributes.COST_SOURCE_CARD)
-                                                                                .map(game::getView)
-                                                                                .flatMap(View::optionalCard)
-                                                                                .orElse(null);
-                                                                if (sourceCard == null || !sourceCard.isAlly()
-                                                                                || !"Ghoul".equalsIgnoreCase(
-                                                                                                sourceCard.get(Card.SUBTYPE))
-                                                                                || !"Tzimisce".equalsIgnoreCase(
-                                                                                                sourceCard.get(Card.CLAN))) {
-                                                                        return false;
-                                                                }
-                                                                return payCost.optionalInteger(Attributes.BLOOD_COST_REMAINING,
-                                                                                0) > 0
-                                                                                || payCost.optionalInteger(
-                                                                                                Attributes.POOL_COST_REMAINING,
-                                                                                                0) > 0;
-                                                        })
-                                                        .evaluate((game, av) -> {
-                                                                View provider = av.provider().orElse(null);
-                                                                GameActionView payCost = CardCostCalculator
-                                                                                .findActivePayCostView(game).orElse(null);
-                                                                if (!(provider instanceof CardView cv) || payCost == null) {
-                                                                        return;
-                                                                }
-                                                                int remBlood = payCost.optionalInteger(
-                                                                                Attributes.BLOOD_COST_REMAINING, 0);
-                                                                int remPool = payCost.optionalInteger(
-                                                                                Attributes.POOL_COST_REMAINING, 0);
-                                                                int reduceBlood = Math.min(2, remBlood);
-                                                                int reducePool = Math.min(2 - reduceBlood, remPool);
-                                                                cv.set(Attributes.ATTACHED_TO, (UUID) null);
-                                                                cv.moveTo(Region.ASH_HEAP);
-                                                                CardCostCalculator.reduceRemainingCost(game, reduceBlood,
-                                                                                reducePool);
-                                                        })));
+                .name("Szlachta Assistant")
+                .type("Retainer")
+                .subtype("Ghoul")
+                .clan("Tzimisce")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 0, 2,
+                                                null)))
+                        .assignable(vampireOfClan("Tzimisce"))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102360:reduce_cost")
+                        .name("Szlachta Assistant: Reduce Ghoul Ally Cost (-2)")
+                        .use()
+                        .usableInPayCost()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay()
+                                    || provider.isContested()
+                                    || subject == null
+                                    || !subject.id().equals(provider.controllerId())
+                                    || game.view().currentWindow() != GameWindow.PAY_COST) {
+                                return false;
+                            }
+                            GameActionView payCost = CardCostCalculator
+                                    .findActivePayCostView(game).orElse(null);
+                            if (payCost == null) {
+                                return false;
+                            }
+                            UUID employerId = provider.attachedToId().orElse(null);
+                            UUID payingMinionId = payCost
+                                    .optionalId(Attributes.COST_PAYING_MINION)
+                                    .orElse(null);
+                            if (employerId == null || !employerId.equals(payingMinionId)) {
+                                return false;
+                            }
+                            Card sourceCard = payCost
+                                    .optionalId(Attributes.COST_SOURCE_CARD)
+                                    .map(game::getView)
+                                    .flatMap(View::optionalCard)
+                                    .orElse(null);
+                            if (sourceCard == null || !sourceCard.isAlly()
+                                    || !"Ghoul".equalsIgnoreCase(
+                                    sourceCard.get(Card.SUBTYPE))
+                                    || !"Tzimisce".equalsIgnoreCase(
+                                    sourceCard.get(Card.CLAN))) {
+                                return false;
+                            }
+                            return payCost.optionalInteger(Attributes.BLOOD_COST_REMAINING,
+                                    0) > 0
+                                    || payCost.optionalInteger(
+                                    Attributes.POOL_COST_REMAINING,
+                                    0) > 0;
+                        })
+                        .evaluate((game, av) -> {
+                            View provider = av.provider().orElse(null);
+                            GameActionView payCost = CardCostCalculator
+                                    .findActivePayCostView(game).orElse(null);
+                            if (!(provider instanceof CardView cv) || payCost == null) {
+                                return;
+                            }
+                            int remBlood = payCost.optionalInteger(
+                                    Attributes.BLOOD_COST_REMAINING, 0);
+                            int remPool = payCost.optionalInteger(
+                                    Attributes.POOL_COST_REMAINING, 0);
+                            int reduceBlood = Math.min(2, remBlood);
+                            int reducePool = Math.min(2 - reduceBlood, remPool);
+                            cv.set(Attributes.ATTACHED_TO, (UUID) null);
+                            cv.moveTo(Region.ASH_HEAP);
+                            CardCostCalculator.reduceRemainingCost(game, reduceBlood,
+                                    reducePool);
+                        })));
 
         add(cards, CardBuilder.create("102361")
-                                        .name("Szlachta Bodyguard")
-                                        .type("Retainer")
-                                        .subtype("Ghoul")
-                                        .clan("Tzimisce")
-                                        .bloodCost(1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 1, 0, 2,
-                                                                                                        null)))
-                                                        .assignable(vampireOfClan("Tzimisce"))
-                                                        .usable(readyWithBlood(1))
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("102361:prevent")
-                                                        .name("Szlachta Bodyguard: Lock to Prevent 1 Damage")
-                                                        .use()
-                                                        .assignable(isPlayer())
-                                                        .usable((game, provider, subject) -> {
-                                                                if (provider == null || !provider.isInPlay()
-                                                                                || provider.isContested()
-                                                                                || provider.optionalBoolean(Attributes.LOCKED,
-                                                                                                false)
-                                                                                || subject == null || !subject.id().equals(
-                                                                                                provider.controllerId())) {
-                                                                        return false;
-                                                                }
-                                                                UUID employerId = provider.attachedToId().orElse(null);
-                                                                return employerId != null && game.view().currentCombat()
-                                                                                .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION)
-                                                                                .map(c -> c.pendingDamagePackets().stream()
-                                                                                                .anyMatch(p -> p.remaining() > 0
-                                                                                                                && !p.unpreventable()
-                                                                                                                && employerId.equals(
-                                                                                                                                p.targetMinionId())))
-                                                                                .orElse(false);
-                                                        })
-                                                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
-                                                                UUID employerId = provider.attachedToId().orElse(null);
-                                                                if (employerId == null) {
-                                                                        return;
-                                                                }
-                                                                game.view().currentCombat().ifPresent(combat -> {
-                                                                        DamagePacket targetPkt = combat.pendingDamagePackets()
-                                                                                        .stream()
-                                                                                        .filter(p -> p.remaining() > 0
-                                                                                                        && !p.unpreventable()
-                                                                                                        && employerId.equals(p
-                                                                                                                        .targetMinionId()))
-                                                                                        .findFirst()
-                                                                                        .orElse(null);
-                                                                        if (targetPkt != null) {
-                                                                                provider.set(Attributes.LOCKED, true);
-                                                                                combat.applyExternalPrevention(
-                                                                                                targetPkt.packetId(), 1);
-                                                                        }
-                                                                });
-                                                        })))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("102361:fail_action")
-                                                        .name("Szlachta Bodyguard: Burn to Fail Directed Action")
-                                                        .use()
-                                                        .assignable(isPlayer())
-                                                        .usable((game, provider, subject) -> {
-                                                                if (provider == null || !provider.isInPlay()
-                                                                                || provider.isContested()
-                                                                                || subject == null || !subject.id().equals(
-                                                                                                provider.controllerId())) {
-                                                                        return false;
-                                                                }
-                                                                return game.view().currentAction()
-                                                                                .filter(ActionView::isDirected)
-                                                                                .filter(a -> {
-                                                                                        ActionState st = a.state();
-                                                                                        return st == ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                                                                                                        || st == ActionState.MODIFY_ACTION
-                                                                                                        || st == ActionState.SELECT_BLOCKERS
-                                                                                                        || st == ActionState.BLOCK_ATTEMPT
-                                                                                                        || st == ActionState.BLOCKS_DECLINED;
-                                                                                })
-                                                                                .filter(a -> a.targetMinion()
-                                                                                                .map(tm -> subject.id().equals(
-                                                                                                                tm.controllerId()))
-                                                                                                .orElse(false))
-                                                                                .isPresent();
-                                                        })
-                                                        .evaluate((game, av) -> {
-                                                                View provider = av.provider().orElse(null);
-                                                                if (!(provider instanceof CardView cv)) {
-                                                                        return;
-                                                                }
-                                                                cv.set(Attributes.ATTACHED_TO, (UUID) null);
-                                                                cv.moveTo(Region.ASH_HEAP);
-                                                                game.view().currentAction().ifPresent(ActionView::failAction);
-                                                        })));
+                .name("Szlachta Bodyguard")
+                .type("Retainer")
+                .subtype("Ghoul")
+                .clan("Tzimisce")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 1, 0, 2,
+                                                null)))
+                        .assignable(vampireOfClan("Tzimisce"))
+                        .usable(readyWithBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102361:prevent")
+                        .name("Szlachta Bodyguard: Lock to Prevent 1 Damage")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay()
+                                    || provider.isContested()
+                                    || provider.optionalBoolean(Attributes.LOCKED,
+                                    false)
+                                    || subject == null || !subject.id().equals(
+                                    provider.controllerId())) {
+                                return false;
+                            }
+                            UUID employerId = provider.attachedToId().orElse(null);
+                            return employerId != null && game.view().currentCombat()
+                                    .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION)
+                                    .map(c -> c.pendingDamagePackets().stream()
+                                            .anyMatch(p -> p.remaining() > 0
+                                                    && !p.unpreventable()
+                                                    && employerId.equals(
+                                                    p.targetMinionId())))
+                                    .orElse(false);
+                        })
+                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
+                            UUID employerId = provider.attachedToId().orElse(null);
+                            if (employerId == null) {
+                                return;
+                            }
+                            game.view().currentCombat().ifPresent(combat -> {
+                                DamagePacket targetPkt = combat.pendingDamagePackets()
+                                        .stream()
+                                        .filter(p -> p.remaining() > 0
+                                                && !p.unpreventable()
+                                                && employerId.equals(p
+                                                .targetMinionId()))
+                                        .findFirst()
+                                        .orElse(null);
+                                if (targetPkt != null) {
+                                    provider.set(Attributes.LOCKED, true);
+                                    combat.applyExternalPrevention(
+                                            targetPkt.packetId(), 1);
+                                }
+                            });
+                        })))
+                .providedGameAction(GameActionDefinitionBuilder.create("102361:fail_action")
+                        .name("Szlachta Bodyguard: Burn to Fail Directed Action")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable((game, provider, subject) -> {
+                            if (provider == null || !provider.isInPlay()
+                                    || provider.isContested()
+                                    || subject == null || !subject.id().equals(
+                                    provider.controllerId())) {
+                                return false;
+                            }
+                            return game.view().currentAction()
+                                    .filter(ActionView::isDirected)
+                                    .filter(a -> {
+                                        ActionState st = a.state();
+                                        return st == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                                                || st == ActionState.MODIFY_ACTION
+                                                || st == ActionState.SELECT_BLOCKERS
+                                                || st == ActionState.BLOCK_ATTEMPT
+                                                || st == ActionState.BLOCKS_DECLINED;
+                                    })
+                                    .filter(a -> a.targetMinion()
+                                            .map(tm -> subject.id().equals(
+                                                    tm.controllerId()))
+                                            .orElse(false))
+                                    .isPresent();
+                        })
+                        .evaluate((game, av) -> {
+                            View provider = av.provider().orElse(null);
+                            if (!(provider instanceof CardView cv)) {
+                                return;
+                            }
+                            cv.set(Attributes.ATTACHED_TO, (UUID) null);
+                            cv.moveTo(Region.ASH_HEAP);
+                            game.view().currentAction().ifPresent(ActionView::failAction);
+                        })));
 
         add(cards, CardBuilder.create("101943")
-                                        .name("Tasha Morgan")
-                                        .type("Retainer")
-                                        .unique()
-                                        .attributeEffect(Attributes.BLEED_AMOUNT, 1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 0, 1,
-                                                                                                        null)))
-                                                        .assignable(isMinion())
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Tasha Morgan")
+                .type("Retainer")
+                .unique()
+                .attributeEffect(Attributes.BLEED_AMOUNT, 1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 0, 1,
+                                                null)))
+                        .assignable(isMinion())
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102344")
-                                        .name("Twisted Bloodhound")
-                                        .type("Retainer")
-                                        .path("Caine")
-                                        .subtype("Ghoul")
-                                        .life(3)
-                                        .poolCost(1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .actionKind(ActionKind.EMPLOY)
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> StandardGameActions
-                                                                                        .resolveEquipOrEmployAction(
-                                                                                                        game, action, 0, 1, 3,
-                                                                                                        null)))
-                                                        .assignable(allOf(isVampire(), hasPath("Caine")))
-                                                        .usable(readyWithPool(1))
-                                                        .usable(StandardGameActions.handProviderUsable()))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("102344:enter_combat")
-                                                        .name("Twisted Bloodhound: Enter Combat")
-                                                        .action(ActionDefinition.builder()
-                                                                        .directed(true)
-                                                                        .enterCombat()
-                                                                        .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                                                        .argument(StandardGameActions.otherControllerMinionTargetArgument(
-                                                                        isReady()))
-                                                        .assignable(isMinion())
-                                                        .usable(isReadyAndUnlocked())
-                                                        .usable((game, provider, subject) -> provider != null
-                                                                        && subject != null
-                                                                        && provider.isInPlay()
-                                                                        && !provider.isContested()
-                                                                        && provider.optionalInteger(Attributes.LIFE, 0) > 0
-                                                                        && subject.id().equals(provider
-                                                                                        .optionalId(Attributes.ATTACHED_TO)
-                                                                                        .orElse(null)))));
+                .name("Twisted Bloodhound")
+                .type("Retainer")
+                .path("Caine")
+                .subtype("Ghoul")
+                .life(3)
+                .poolCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EMPLOY)
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> StandardGameActions
+                                        .resolveAttachCard(
+                                                game, action, 0, 1, 3,
+                                                null)))
+                        .assignable(allOf(isVampire(), hasPath("Caine")))
+                        .usable(readyWithPool(1))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102344:enter_combat")
+                        .name("Twisted Bloodhound: Enter Combat")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .argument(StandardGameActions.otherControllerMinionTargetArgument(
+                                isReady()))
+                        .assignable(isMinion())
+                        .usable(isReadyAndUnlocked())
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.optionalInteger(Attributes.LIFE, 0) > 0
+                                && subject.id().equals(provider
+                                .optionalId(Attributes.ATTACHED_TO)
+                                .orElse(null)))));
 
         add(cards, vengefulSpirit("102107"));
 
@@ -1021,9 +958,9 @@ public final class RetainerCards {
         add(cards, zombie("102210"));
     }
 
-private static final String RETAINER_TYPE = "Retainer";
+    private static final String RETAINER_TYPE = "Retainer";
 
-/**
+    /**
      * Builds {@code Camarilla Vitae Slave} ({@code 100286}): Lasombra Retainer, cost 2 blood,
      * 1 life. Grants +1 capacity. During controller's master phase, may choose an inferior
      * Discipline on the employer to elevate to superior until controller's next master phase.
@@ -1060,10 +997,10 @@ private static final String RETAINER_TYPE = "Retainer";
                                 && inPhase(Phase.MASTER).test(game, subject)
                                 && isActivePlayer().test(game, subject)
                                 && provider.attachedTo()
-                                        .filter(host -> host.isInPlay()
-                                                && host.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).isEmpty()
-                                                && !inferiorDisciplinesOf(host).isEmpty())
-                                        .isPresent())
+                                .filter(host -> host.isInPlay()
+                                        && host.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).isEmpty()
+                                        && !inferiorDisciplinesOf(host).isEmpty())
+                                .isPresent())
                         .evaluate((game, av) -> av.provider().flatMap(View::attachedTo).ifPresent(host -> {
                             String disc = av.optionalString(Attributes.OPTION).orElse(null);
                             if (disc != null && !disc.isBlank()) {
@@ -1072,7 +1009,7 @@ private static final String RETAINER_TYPE = "Retainer";
                         })));
     }
 
-/**
+    /**
      * Builds {@code Charigger, The Axe} ({@code 100331}): Giovanni unique wraith Retainer, 1 life.
      * +1 stealth when hunting. Minions controlled by prey that would be burned are removed from
      * game instead with +1 soul counter on Charigger; employer gets +1 bleed per soul counter.
@@ -1143,7 +1080,7 @@ private static final String RETAINER_TYPE = "Retainer";
                 .gameAction(employRetainer(0, 0, 1, null, vampireOfClan("Giovanni"), isReadyAndUnlocked()));
     }
 
-/**
+    /**
      * Builds {@code Corpse Balloon} ({@code 100427}): Ghoul with 1 life, {@code [vic]};
      * {@code [vic]} 1 optional maneuver round 1 if employer blocks a directed action;
      * {@code [VIC]} as above and +1 intercept during directed actions.
@@ -1192,11 +1129,11 @@ private static final String RETAINER_TYPE = "Retainer";
                                         && cv.round() == 1
                                         && cv.isDefendingMinion(minion.id())
                                         && game.view().currentAction()
-                                                .map(a -> a.isDirected()
-                                                        && a.blockingMinion()
-                                                                .map(b -> minion.id().equals(b.id()))
-                                                                .orElse(false))
+                                        .map(a -> a.isDirected()
+                                                && a.blockingMinion()
+                                                .map(b -> minion.id().equals(b.id()))
                                                 .orElse(false))
+                                        .orElse(false))
                                 .build()))
                 .gameAction(employRetainerAction(0, 0, 1, Attributes.EFFECT_LEVEL_INFERIOR,
                         vampireWith("vic"), isReadyAndUnlocked()))
@@ -1204,7 +1141,7 @@ private static final String RETAINER_TYPE = "Retainer";
                         vampireWithSuperior("vic"), isReadyAndUnlocked()));
     }
 
-/**
+    /**
      * Builds {@code Corpse Minion} ({@code 100428}): Tremere, 1 pool, Ghoul with 1 life;
      * employer vampire may burn X blood to get +X intercept for the current action.
      *
@@ -1243,7 +1180,7 @@ private static final String RETAINER_TYPE = "Retainer";
                         .usable(providerAttachedToSubject()));
     }
 
-private static AttributeEffect deltaEffect(String attribute, int delta, String description) {
+    private static AttributeEffect deltaEffect(String attribute, int delta, String description) {
         return new AttributeEffect() {
             @Override
             public String attribute() {
@@ -1258,12 +1195,12 @@ private static AttributeEffect deltaEffect(String attribute, int delta, String d
         };
     }
 
-private static BiPredicate<Game, View> doesNotHaveAttachedCard(String cardId) {
+    private static BiPredicate<Game, View> doesNotHaveAttachedCard(String cardId) {
         return (game, s) -> s != null && s.attachedViews().stream()
                 .noneMatch(v -> v.isInPlay() && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
-/**
+    /**
      * Builds {@code Duma Rafiki} ({@code 100593}): Akunanse animal Retainer, cost 1 blood, 2 life.
      * During strike resolution at close range, burns a weapon controlled by the opposing minion
      * or inflicts 1 retainer damage on the opposing minion.
@@ -1323,7 +1260,7 @@ private static BiPredicate<Game, View> doesNotHaveAttachedCard(String cardId) {
                 .gameAction(employRetainer(1, 0, 2, null, vampireOfClan("Akunanse"), readyWithBlood(1)));
     }
 
-/**
+    /**
      * Builds {@code Elephant Guardian} ({@code 100626}): Laibon, 1 blood, Animal with 3 life,
      * max 1/minion; when in combat with an acting minion, inflicts 2 close-range damage during
      * strike resolution each round.
@@ -1343,7 +1280,7 @@ private static BiPredicate<Game, View> doesNotHaveAttachedCard(String cardId) {
                         allOf(readyWithBlood(1), doesNotHaveAttachedCard(id))));
     }
 
-private static GameActionDefinitionBuilder employOnAnyMinion(
+    private static GameActionDefinitionBuilder employOnAnyMinion(
             String cardId,
             int bloodCost,
             int life,
@@ -1352,7 +1289,7 @@ private static GameActionDefinitionBuilder employOnAnyMinion(
         return employOnAnyMinion(cardId, bloodCost, life, assignable, usable, null);
     }
 
-private static GameActionDefinitionBuilder employOnAnyMinion(
+    private static GameActionDefinitionBuilder employOnAnyMinion(
             String cardId,
             int bloodCost,
             int life,
@@ -1365,8 +1302,8 @@ private static GameActionDefinitionBuilder employOnAnyMinion(
                         .onBlocked(onBlocked)
                         .directed((game, action) -> action != null
                                 && action.targetMinion()
-                                        .map(t -> !action.actingPlayerId().equals(t.controllerId()))
-                                        .orElse(false))
+                                .map(t -> !action.actingPlayerId().equals(t.controllerId()))
+                                .orElse(false))
                         .resolveAction((game, action) -> {
                             View target = action.targetMinion().orElseGet(action::actingMinion);
                             View card = action.sourceCard().orElse(null);
@@ -1398,7 +1335,7 @@ private static GameActionDefinitionBuilder employOnAnyMinion(
                 .usable(StandardGameActions.handProviderUsable());
     }
 
-private static GameActionDefinitionBuilder employRetainer(
+    private static GameActionDefinitionBuilder employRetainer(
             int bloodCost,
             int poolCost,
             int life,
@@ -1410,14 +1347,14 @@ private static GameActionDefinitionBuilder employRetainer(
                         .actionKind(ActionKind.EMPLOY)
                         .baseStealth(1)
                         .directed(false)
-                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                        .resolveAction((game, action) -> StandardGameActions.resolveAttachCard(
                                 game, action, bloodCost, poolCost, life, effectLevel)))
                 .assignable(assignable)
                 .usable(usable)
                 .usable(StandardGameActions.handProviderUsable());
     }
 
-private static GameActionDefinitionBuilder employRetainerAction(
+    private static GameActionDefinitionBuilder employRetainerAction(
             int bloodCost,
             int poolCost,
             int life,
@@ -1429,14 +1366,14 @@ private static GameActionDefinitionBuilder employRetainerAction(
                         .actionKind(ActionKind.EMPLOY)
                         .baseStealth(1)
                         .directed(false)
-                        .resolveAction((game, action) -> StandardGameActions.resolveEquipOrEmployAction(
+                        .resolveAction((game, action) -> StandardGameActions.resolveAttachCard(
                                 game, action, bloodCost, poolCost, life, effectLevel)))
                 .assignable(assignable)
                 .usable(usable)
                 .usable(StandardGameActions.handProviderUsable());
     }
 
-/**
+    /**
      * Builds {@code Faithful Servant} ({@code 100692}): 2 blood, Mortal with 1 life; if employer
      * vampire is in torpor, gains 1 blood at the beginning of their minion phase.
      *
@@ -1467,7 +1404,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                                 .ifPresent(emp -> StandardGameActions.gainBloodCapped(emp, 1))));
     }
 
-/**
+    /**
      * Builds {@code Fortune Teller} ({@code 100776}): Ravnos mortal Retainer, cost 1 blood, 1 life.
      * During your minion phase, once per turn you may look at one random card from your prey's hand.
      *
@@ -1495,7 +1432,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                                 && inPhase(Phase.MINION).test(game, subject)
                                 && isActivePlayer().test(game, subject)
                                 && provider.optionalInteger(Attributes.CARD_PLAYED_THIS_ROUND, -1)
-                                        != game.view().optionalInteger(Attributes.ROUND, 0)
+                                != game.view().optionalInteger(Attributes.ROUND, 0)
                                 && !game.view().player(subject.id()).prey().hand().isEmpty())
                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
                             PlayerView ctrl = game.view().player(provider.controllerId());
@@ -1510,7 +1447,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                         })));
     }
 
-/**
+    /**
      * Builds {@code Ghoul Escort} ({@code 100817}): Ghoul Retainer, 4 life, requires a ready
      * vampire. When blocked, the vampire may burn this retainer and unlock instead of entering
      * combat (does not unlock the blocker).
@@ -1535,10 +1472,10 @@ private static GameActionDefinitionBuilder employRetainerAction(
                                 && subject != null
                                 && provider.attachedToId().map(subject.id()::equals).orElse(false)
                                 && game.view().currentAction()
-                                        .filter(a -> a.state() == ActionState.ACTION_BLOCKED)
-                                        .filter(a -> subject.id().equals(a.actingMinionId()))
-                                        .filter(a -> !a.definition().skipsCombatOnBlock())
-                                        .isPresent())
+                                .filter(a -> a.state() == ActionState.ACTION_BLOCKED)
+                                .filter(a -> subject.id().equals(a.actingMinionId()))
+                                .filter(a -> !a.definition().skipsCombatOnBlock())
+                                .isPresent())
                         .evaluate((game, av) -> {
                             View host = av.subject().orElse(null);
                             ActionView action = game.view().mandatoryCurrentAction();
@@ -1554,7 +1491,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                         }));
     }
 
-/**
+    /**
      * Builds {@code Ghoul Messenger} ({@code 100818}): Laibon Ghoul Retainer, 1 life. Employer
      * may move it to another ready vampire as a +1 stealth action (directed if controlled by
      * another Methuselah): on success, new employer gains 1 blood and actor unlocks at end of turn;
@@ -1585,8 +1522,8 @@ private static GameActionDefinitionBuilder employRetainerAction(
                                 })
                                 .directed((game, action) -> action != null
                                         && action.targetMinion()
-                                                .map(t -> !action.actingPlayerId().equals(t.controllerId()))
-                                                .orElse(false))
+                                        .map(t -> !action.actingPlayerId().equals(t.controllerId()))
+                                        .orElse(false))
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
                                     View target = action.targetMinion().orElse(null);
@@ -1622,7 +1559,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                                 && isReadyAndUnlocked().test(game, subject)));
     }
 
-/**
+    /**
      * Builds {@code Ghoul Retainer} ({@code 100819}): Ghoul Retainer, cost 2 pool, 2 life, 1
      * strength. During initial strike resolution each round, inflicts 1 damage at close range or
      * uses an unused weapon equipped on the employer.
@@ -1698,7 +1635,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                 .gameAction(employRetainer(0, 2, 2, null, isMinion(), readyWithPool(2)));
     }
 
-/**
+    /**
      * Builds {@code Giuseppe, Gravedigger} ({@code 100833}): Giovanni, unique mortal with 1 life;
      * employer gets +1 stealth during actions requiring Necromancy.
      *
@@ -1717,7 +1654,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                 .gameAction(employRetainerAction(0, 0, 1, null, vampireOfClan("Giovanni"), isReadyAndUnlocked()));
     }
 
-/**
+    /**
      * Builds {@code Hatch the Viper} ({@code 100891}): {@code [pro][ser]}, 1 blood, 1 life;
      * employer can prevent 1 damage each combat; inflicts 1 ({@code [pro][ser]}) or 2
      * ({@code [PRO][SER]}) close-range damage during strike resolution each round.
@@ -1774,7 +1711,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                         vampireWithAllSuperior("pro", "ser"), readyWithBlood(1)));
     }
 
-/**
+    /**
      * Builds {@code Ilomba} ({@code 100956}): Laibon animal Retainer, 1 life. Put on any ready
      * minion (+1 stealth Ⓓ if controlled by another Methuselah; max 1 per minion). If Ilomba
      * would burn life or be burned, the host minion burns blood/life instead (or burns).
@@ -1792,7 +1729,7 @@ private static GameActionDefinitionBuilder employRetainerAction(
                 .gameAction(employOnAnyMinion(id, 0, 1, vampireOfSect(Sect.LAIBON), isReadyAndUnlocked()));
     }
 
-private static List<String> inferiorDisciplinesOf(View vampire) {
+    private static List<String> inferiorDisciplinesOf(View vampire) {
         if (vampire == null) {
             return List.of();
         }
@@ -1802,7 +1739,7 @@ private static List<String> inferiorDisciplinesOf(View vampire) {
                 .toList();
     }
 
-/**
+    /**
      * Builds {@code Infernal Familiar} ({@code 100978}): {@code [tha]} Demon Retainer, cost 2
      * blood, 2 life. Allows employer to play a card requiring 1 missing basic Discipline, placing
      * an investment counter each time; burns employer if investment counters exceed capacity.
@@ -1821,7 +1758,7 @@ private static List<String> inferiorDisciplinesOf(View vampire) {
                 .gameAction(employRetainer(2, 0, 2, null, vampireWith("tha"), readyWithBlood(2)));
     }
 
-/**
+    /**
      * Builds {@code Jackal} ({@code 101017}): {@code [ani]}, 1 blood, Animal with 1 life;
      * if your prey controls a ready Ministry or Banu Haqim, employer gets +1 ({@code [ani]}) or
      * +2 ({@code [ANI]}) stealth.
@@ -1845,7 +1782,7 @@ private static List<String> inferiorDisciplinesOf(View vampire) {
                         vampireWithSuperior("ani"), readyWithBlood(1)));
     }
 
-private static AttributeEffect jackalStealth(String level, int bonus) {
+    private static AttributeEffect jackalStealth(String level, int bonus) {
         return new AttributeEffect() {
             @Override
             public String attribute() {
@@ -1866,7 +1803,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                 return host.game().views().anyMatch(v -> preyId.equals(v.controllerId())
                         && isReady().test(host.game(), v)
                         && (hasClan("Ministry").test(host.game(), v)
-                                || hasClan("Banu Haqim").test(host.game(), v)));
+                        || hasClan("Banu Haqim").test(host.game(), v)));
             }
 
             @Override
@@ -1877,7 +1814,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
         };
     }
 
-/**
+    /**
      * Builds {@code Jackie Therman} ({@code 101018}): Unique mortal with 1 life; employer gets
      * 1 optional maneuver each combat.
      *
@@ -1900,7 +1837,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                 .gameAction(employRetainerAction(0, 0, 1, null, isMinion(), isReadyAndUnlocked()));
     }
 
-/**
+    /**
      * Builds {@code Malajit Chandramouli} ({@code 101148}): non-Camarilla vampire, unique mortal
      * with 1 life, 1 pool; employer may lock him for +1 stealth; if that action is blocked, burn him.
      *
@@ -1940,7 +1877,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                         .evaluate((game, av) -> av.provider().ifPresent(mal -> mal.set(Attributes.LOCKED, true))));
     }
 
-/**
+    /**
      * Builds {@code Marijava Ghoul} ({@code 101164}): 2 blood, Ghoul with 2 life; employer gets
      * +1 stealth when attempting an action requiring Presence.
      *
@@ -1958,7 +1895,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                 .gameAction(employRetainerAction(2, 0, 2, null, isVampire(), readyWithBlood(2)));
     }
 
-/**
+    /**
      * Builds {@code Masquer} ({@code 101182}): {@code [nec]} Wraith Retainer, cost 1 blood, 1 life
      * ({@code [NEC]} 2 life). Immune to non-aggravated damage, +1 intercept to employer, and may
      * be burned during a block attempt to give any blocking minion +1 intercept.
@@ -1990,9 +1927,9 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                                 && subject != null
                                 && subject.id().equals(provider.controllerId())
                                 && game.view().currentAction()
-                                        .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
-                                        .filter(a -> a.blockingMinionId().isPresent())
-                                        .isPresent())
+                                .filter(a -> a.state() == ActionState.BLOCK_ATTEMPT)
+                                .filter(a -> a.blockingMinionId().isPresent())
+                                .isPresent())
                         .evaluate((game, av) -> {
                             ActionView action = game.view().mandatoryCurrentAction();
                             action.set(
@@ -2002,7 +1939,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                         }));
     }
 
-/**
+    /**
      * Builds {@code Nar-Sheptha} ({@code 101264}): Banu Haqim unique wraith Retainer, cost 1 pool,
      * 1 life. While this vampire is in combat, controller gets +2 hand size and opposing minion is
      * considered the acting minion.
@@ -2022,7 +1959,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                 .gameAction(employRetainer(0, 1, 1, null, vampireOfClan("Banu Haqim"), readyWithPool(1)));
     }
 
-/**
+    /**
      * Builds {@code Omael Kuman} ({@code 101320}): Banu Haqim, unique ghoul with 1 life, 1 pool;
      * employer can burn 1 blood before range is determined during round 1 to set range.
      *
@@ -2068,7 +2005,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                         .usable(providerAttachedToSubject()));
     }
 
-/**
+    /**
      * Builds {@code Priestess of Sekhmet} ({@code 101484}): Ministry mortal Retainer, cost 1 blood,
      * 1 life (max 1 per vampire). +1 bleed against a Methuselah controlling a ready Camarilla
      * vampire; while employer bleeds, Camarilla vampires get -1 intercept.
@@ -2079,8 +2016,8 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
     private static CardBuilder priestessOfSekhmet(String id) {
         BiPredicate<Game, View> noPriestessYet = (game, subject) -> subject != null
                 && subject.attachedViews().stream()
-                        .noneMatch(att -> att.isInPlay()
-                                && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .noneMatch(att -> att.isInPlay()
+                        && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
 
         return CardBuilder.create(id)
                 .name("Priestess of Sekhmet")
@@ -2144,7 +2081,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                         vampireOfClan("Ministry"), allOf(readyWithBlood(1), noPriestessYet)));
     }
 
-/**
+    /**
      * Builds {@code Razor Bat} ({@code 101556}): Gargoyle, 2 pool, Gargoyle creature with 2 life;
      * employer gets +1 intercept and inflicts 1R damage during initial strike resolution each round.
      *
@@ -2164,7 +2101,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                 .gameAction(employRetainerAction(0, 2, 2, null, vampireOfClan("Gargoyle"), readyWithPool(2)));
     }
 
-/**
+    /**
      * Builds {@code Redcap Wilder} ({@code 101576}): {@code [myt]} Changeling Retainer, cost 2
      * blood ({@code [MYT]} 1 blood), 2 life. Vampires with capacity less than 7 must burn 1 blood
      * to attempt to block the employer.
@@ -2200,7 +2137,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                         vampireWithSuperior("myt"), readyWithBlood(1)));
     }
 
-/**
+    /**
      * Builds {@code Resplendent Protector} ({@code 101612}): Toreador, Mortal with 1 life;
      * employer may prevent 1 damage each combat.
      *
@@ -2226,7 +2163,7 @@ private static AttributeEffect jackalStealth(String level, int bonus) {
                 .gameAction(employRetainerAction(0, 0, 1, null, vampireOfClan("Toreador"), isReadyAndUnlocked()));
     }
 
-private static CombatEffectDefinition.Builder retainerCombatDamage(
+    private static CombatEffectDefinition.Builder retainerCombatDamage(
             String defId,
             String cardId,
             int damage,
@@ -2266,7 +2203,7 @@ private static CombatEffectDefinition.Builder retainerCombatDamage(
                 });
     }
 
-/**
+    /**
      * Builds {@code Robert Carter} ({@code 101644}): 1 blood, Unique ghoul with 1 life; +2 bleed;
      * during controller's unlock phase employer burns 1 blood or Carter is burned.
      *
@@ -2304,7 +2241,7 @@ private static CombatEffectDefinition.Builder retainerCombatDamage(
                                 })));
     }
 
-/**
+    /**
      * Builds {@code Shade} ({@code 101734}): {@code [obt]}, 1 blood, Demon with 2 ({@code [obt]})
      * or 3 ({@code [OBT]}) life; inflicts 1 close-range damage during strike resolution each round.
      *
@@ -2326,7 +2263,7 @@ private static CombatEffectDefinition.Builder retainerCombatDamage(
                         vampireWithSuperior("obt"), readyWithBlood(1)));
     }
 
-/**
+    /**
      * Builds {@code Shaman} ({@code 101750}): Laibon, 1 blood, Unique mage with 2 life; +1
      * intercept; when acting, employer can shuffle Shaman into owner's library for +1 stealth.
      *
@@ -2353,7 +2290,7 @@ private static CombatEffectDefinition.Builder retainerCombatDamage(
                         .evaluate((game, av) -> av.provider().ifPresent(shaman -> LibraryCardSupport.shuffleIntoOwnerLibrary(game, shaman))));
     }
 
-/**
+    /**
      * Builds {@code Spiritual Protector} ({@code 101853}): Giovanni unique wraith Retainer, cost
      * 3 blood, 1 life. Immune to non-aggravated damage; minions blocking or blocked by employer
      * cannot use equipment during the resulting combat.
@@ -2390,7 +2327,7 @@ private static CombatEffectDefinition.Builder retainerCombatDamage(
                 .gameAction(employRetainer(3, 0, 1, null, vampireOfClan("Giovanni"), readyWithBlood(3)));
     }
 
-private static AttributeEffect stealthForDisciplineAction(String disciplineName, String sourceName) {
+    private static AttributeEffect stealthForDisciplineAction(String disciplineName, String sourceName) {
         return new AttributeEffect() {
             @Override
             public String attribute() {
@@ -2418,7 +2355,7 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
         };
     }
 
-/**
+    /**
      * Builds {@code Stone Dog} ({@code 101873}): Gargoyle, 3 pool, Gargoyle creature with 4 life;
      * employer can enter combat with another Methuselah's ready minion as a D action; inflicts
      * 1 close-range damage during strike resolution each round.
@@ -2463,7 +2400,7 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                         .usable(providerAttachedToSubject()));
     }
 
-/**
+    /**
      * Builds {@code Swarm} ({@code 101914}): Laibon animal Retainer, cost 1 blood, 1 life. Put on
      * any ready minion (+1 stealth Ⓓ if controlled by another Methuselah; max 1 per minion). If
      * blocked, attaches to acting minion immediately with no cost paid. During host's unlock phase,
@@ -2496,9 +2433,9 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                                 && !provider.isUsedThisTurn(id + ":unlock")
                                 && subject != null
                                 && provider.attachedTo()
-                                        .filter(host -> host.isInPlay()
-                                                && subject.id().equals(host.controllerId()))
-                                        .isPresent())
+                                .filter(host -> host.isInPlay()
+                                        && subject.id().equals(host.controllerId()))
+                                .isPresent())
                         .evaluate((game, av) -> av.provider().ifPresent(swarm -> {
                             swarm.markUsedThisTurn(id + ":unlock");
                             View host = swarm.attachedTo().orElse(null);
@@ -2526,21 +2463,21 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                         (game, action, blocker) -> {
                             View actor = action.actingMinion();
                             action.sourceCard().ifPresent(swarm -> {
-                                    boolean alreadyHasSwarm = actor.attachedViews().stream()
-                                            .anyMatch(att -> att.isInPlay()
-                                                    && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
-                                    if (!alreadyHasSwarm) {
-                                        swarm.set(Attributes.CONTROLLER, actor.controllerId());
-                                        swarm.set(Attributes.LIFE, 1);
-                                        swarm.moveTo(Region.IN_PLAY);
-                                        actor.attachView(swarm);
-                                        game.reconcile();
-                                    }
-                                });
+                                boolean alreadyHasSwarm = actor.attachedViews().stream()
+                                        .anyMatch(att -> att.isInPlay()
+                                                && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                                if (!alreadyHasSwarm) {
+                                    swarm.set(Attributes.CONTROLLER, actor.controllerId());
+                                    swarm.set(Attributes.LIFE, 1);
+                                    swarm.moveTo(Region.IN_PLAY);
+                                    actor.attachView(swarm);
+                                    game.reconcile();
+                                }
+                            });
                         }));
     }
 
-/**
+    /**
      * Builds {@code Vengeful Spirit} ({@code 102107}): Harbinger of Skulls, 1 blood, Wraith with
      * 2 life; employer gets +1 bleed; inflicts 1 close-range damage during strike resolution.
      *
@@ -2561,7 +2498,7 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                         vampireOfClan("Harbinger of Skulls"), readyWithBlood(1)));
     }
 
-/**
+    /**
      * Builds {@code Wolf Companion} ({@code 102191}): {@code [ani]}, 1 blood, Animal with 2
      * ({@code [ani]}) or 3 ({@code [ANI]}) life; inflicts 1 close-range damage during strike
      * resolution each round.
@@ -2584,7 +2521,7 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                         vampireWithSuperior("ani"), readyWithBlood(1)));
     }
 
-/**
+    /**
      * Builds {@code Zombie} ({@code 102210}): Giovanni, 1 blood, Zombie with 2 life; inflicts 1
      * close-range damage during strike resolution; employer vampire can burn Zombie as a +1 stealth
      * action to gain 2 blood.
@@ -2610,13 +2547,13 @@ private static AttributeEffect stealthForDisciplineAction(String disciplineName,
                                 .resolveAction((game, action) -> {
                                     View emp = action.actingMinion();
                                     action.optionalId(Attributes.PROVIDER)
-                                                .or(() -> action.optionalId(Attributes.SOURCE_CARD))
-                                                .filter(game::hasView)
-                                                .map(game::getView)
-                                                .ifPresent(z -> {
-                                                    StandardGameActions.burnPermanentToAshHeap(game, z);
-                                                    StandardGameActions.gainBloodCapped(emp, 2);
-                                                });
+                                            .or(() -> action.optionalId(Attributes.SOURCE_CARD))
+                                            .filter(game::hasView)
+                                            .map(game::getView)
+                                            .ifPresent(z -> {
+                                                StandardGameActions.burnPermanentToAshHeap(game, z);
+                                                StandardGameActions.gainBloodCapped(emp, 2);
+                                            });
                                 }))
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked()))

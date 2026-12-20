@@ -1,12 +1,12 @@
 package net.vekn.vtes.effects;
 
-import java.util.Objects;
-import java.util.function.IntUnaryOperator;
-import java.util.function.Predicate;
-
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
+
+import java.util.Objects;
+import java.util.function.IntUnaryOperator;
+import java.util.function.Predicate;
 
 /**
  * Attribute effect record that applies an integer unary operator or delta to a numeric attribute value.

@@ -1,22 +1,18 @@
 package net.vekn.vtes.cards;
 
-import java.util.stream.Stream;
-
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.DamageType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -106,7 +102,7 @@ class VampireWave7ATest {
 
     @Test
     void basiliaAndThetmesDealAggravatedHandDamageInCombat() {
-        for (String vampId : new String[] { "200174", "201365" }) {
+        for (String vampId : new String[]{"200174", "201365"}) {
             CardTestHarness t = CardTestHarness.twoPlayer();
             CardView agg = t.spawnVampire(t.alice(), vampId, 6);
             CardView def = t.spawnVampire(t.bob(), VAMP_VENTRUE_CAM, 5);

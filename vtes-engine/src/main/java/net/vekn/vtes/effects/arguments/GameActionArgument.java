@@ -2,14 +2,13 @@ package net.vekn.vtes.effects.arguments;
 
 import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.messages.ArgumentValue;
+import net.vekn.vtes.views.GameActionView;
 
 import java.util.Objects;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-
-import net.vekn.vtes.messages.ArgumentValue;
-import net.vekn.vtes.views.GameActionView;
 
 /**
  * Represents an argument requirement or parameter for a
@@ -475,7 +474,7 @@ public interface GameActionArgument {
      * @return a new game action argument instance
      */
     static GameActionArgument of(String name, Consumer<GameActionView> evaluator,
-            BiPredicate<GameActionView, String> validator) {
+                                 BiPredicate<GameActionView, String> validator) {
 
         Objects.requireNonNull(name, "Argument name is null");
         return new GameActionArgument() {

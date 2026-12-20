@@ -1,18 +1,13 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.combat.PendingRegionChange;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
-
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

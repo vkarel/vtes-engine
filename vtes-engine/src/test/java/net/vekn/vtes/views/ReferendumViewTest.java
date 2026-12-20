@@ -1,45 +1,29 @@
 package net.vekn.vtes.views;
 
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinitionsRepository;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionsRepository;
 import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.effects.definitions.ReferendumDefinitionsRepository;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

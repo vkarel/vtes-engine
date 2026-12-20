@@ -1,18 +1,14 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -250,8 +246,8 @@ class SV5PathOfCaineTest {
         t.passCombatImpulse(t.alice());
         var skinEff2 = t.findCombatEffectByCard(aaradhya, SKIN_OF_STEEL);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> combat2.preventDamage(
-                t.bob().id(), skinEff2.id(), "prevent",
-                t.damagePacketFor(aaradhya).packetId(), 2))
+                        t.bob().id(), skinEff2.id(), "prevent",
+                        t.damagePacketFor(aaradhya).packetId(), 2))
                 .hasMessageContaining("Fortitude");
         t.finishCombat();
         assertThat(aaradhya.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(aaradhyaBloodBefore - 3 - 1);

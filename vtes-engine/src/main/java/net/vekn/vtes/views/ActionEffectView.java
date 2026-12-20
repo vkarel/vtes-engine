@@ -1,21 +1,9 @@
 package net.vekn.vtes.views;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Region;
@@ -23,6 +11,8 @@ import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
+
+import java.util.*;
 
 /**
  * View projection representing an applied action modifier or reaction effect attached to an

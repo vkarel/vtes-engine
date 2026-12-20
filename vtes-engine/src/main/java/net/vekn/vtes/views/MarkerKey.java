@@ -1,8 +1,8 @@
 package net.vekn.vtes.views;
 
-import java.util.Objects;
-
 import net.vekn.vtes.enums.MarkerLifetime;
+
+import java.util.Objects;
 
 /**
  * Typed key for a temporary entity attribute whose automatic expiration boundary is encoded

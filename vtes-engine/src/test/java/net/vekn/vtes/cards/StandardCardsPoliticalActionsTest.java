@@ -1,40 +1,18 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionDefinitions;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinitions;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitions;
-import net.vekn.vtes.effects.definitions.ReferendumDefinition;
-import net.vekn.vtes.effects.definitions.ReferendumDefinitions;
+import net.vekn.vtes.effects.definitions.*;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -286,25 +264,30 @@ class StandardCardsPoliticalActionsTest {
         GameActionDefinition wake = s.gaDefs().byId("102137");
 
         assertThat(bribes.isUsable(s.game(), s.alicePrince())).isTrue();
-        assertThat(awe.isUsable(s.game(), s.alicePrince())).isTrue();
-        assertThat(bewitch.isUsable(s.game(), s.alicePrince())).isTrue();
+        assertThat(awe.isUsable(s.game(), s.alicePrince())).isFalse(); // only POLLING ([RTR 20040501])
+        assertThat(bewitch.isUsable(s.game(), s.alicePrince())).isFalse(); // only POLLING ([RTR 20040501])
         assertThat(scalpelMod.isUsable(s.game(), s.alicePrince())).isFalse();
         assertThat(delaying.isUsable(s.game(), s.bobYoungerVamp())).isFalse(); // only POLLING
         assertThat(voterCapInf.isUsable(s.game(), s.alicePrince())).isFalse(); // only POST_REFERENDUM
 
-        // In POLLING: Bribes unusable, Delaying Tactics usable, Scalpel Tongue awaits voted vampire
+        // In POLLING (before any votes are cast): Bribes, Awe & Bewitching Oration usable, Delaying Tactics usable
         ref.set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
         s.game().view().setWindow(GameWindow.REFERENDUM_POLLING);
-        assertThat(bribes.isUsable(s.game(), s.alicePrince())).isFalse();
+        assertThat(bribes.isUsable(s.game(), s.alicePrince())).isTrue();
+        assertThat(awe.isUsable(s.game(), s.alicePrince())).isTrue();
+        assertThat(bewitch.isUsable(s.game(), s.alicePrince())).isTrue();
         ref.set(Attributes.IMPULSE_PLAYER, s.bob().id());
         assertThat(delaying.isUsable(s.game(), s.bobYoungerVamp())).isTrue();
         assertThat(scalpel.isUsable(s.game(), s.bobYoungerVamp())).isFalse();
 
-        // After Charles casts a player/minion vote, check Scalpel Tongue target validator
+        // After Charles casts a player/minion vote, Bribes is no longer usable and check Scalpel Tongue target validator
         s.game().view().setWindow(GameWindow.REFERENDUM_POLLING);
         s.charlesPresenceVamp().set(Attributes.VOTES, 1);
         ref.set(Attributes.IMPULSE_PLAYER, s.charles().id());
         ref.castVotes(s.charles().id(), s.charlesPresenceVamp().id(), VoteSide.AGAINST, 1, false);
+        ref.set(Attributes.IMPULSE_PLAYER, s.alice().id());
+        assertThat(bribes.isUsable(s.game(), s.alicePrince())).isFalse();
+        ref.set(Attributes.IMPULSE_PLAYER, s.charles().id());
         ref.set(Attributes.IMPULSE_PLAYER, s.bob().id());
         assertThat(scalpel.isUsable(s.game(), s.bobYoungerVamp())).isTrue();
         ref.set(Attributes.IMPULSE_PLAYER, s.alice().id());

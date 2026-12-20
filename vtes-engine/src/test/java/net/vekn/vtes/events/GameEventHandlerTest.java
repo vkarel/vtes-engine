@@ -1,12 +1,5 @@
 package net.vekn.vtes.events;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
@@ -15,30 +8,23 @@ import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardsRepository;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.decks.Deck;
+import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionsRepository;
-import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.MinionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -214,7 +200,7 @@ class GameEventHandlerTest {
         Entity hand1 = indexedCard("100001", Region.HAND, p1.id(), 0);
         Entity hand2 = indexedCard("100002", Region.HAND, p1.id(), 1);
 
-        int[] counters = new int[] { 1 };
+        int[] counters = new int[]{1};
         GameActionDefinition capuchinReplacement = GameActionDefinitionBuilder.create("900010")
                 .name("Capuchin Burn Counter")
                 .use()
@@ -303,7 +289,7 @@ class GameEventHandlerTest {
         Entity lib2 = indexedCard("100002", Region.LIBRARY, p1.id(), 1);
         Entity hand1 = indexedCard("100001", Region.HAND, p1.id(), 0);
 
-        boolean[] pursuitActive = new boolean[] { true };
+        boolean[] pursuitActive = new boolean[]{true};
         GameActionDefinition pursuitDraw = GameActionDefinitionBuilder.create("900011")
                 .name("Infernal Pursuit Replacement")
                 .use()
@@ -610,7 +596,8 @@ class GameEventHandlerTest {
         Entity playerEntity = EntityUtils.player("Alice", gameId);
         GameActionDefinition def = GameActionDefinitionBuilder.create("action")
                 .use()
-                .argument(Attributes.AMOUNT, a -> {})
+                .argument(Attributes.AMOUNT, a -> {
+                })
                 .build();
 
         Game game = new Game.Builder()

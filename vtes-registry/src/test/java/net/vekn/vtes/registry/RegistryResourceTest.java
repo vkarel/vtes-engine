@@ -1,24 +1,14 @@
 package net.vekn.vtes.registry;
 
-import java.util.List;
-import java.util.UUID;
-
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
-
+import net.vekn.vtes.protocol.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import io.quarkus.test.junit.QuarkusTest;
-import io.restassured.http.ContentType;
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.ClaimGameRequest;
-import net.vekn.vtes.protocol.FrontendInstanceRegistration;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationResponse;
-import net.vekn.vtes.protocol.PlayerRoute;
-import net.vekn.vtes.protocol.TraceHeaders;
+import java.util.List;
+import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;

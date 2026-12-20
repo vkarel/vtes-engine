@@ -1,43 +1,15 @@
 package net.vekn.vtes.views;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.cards.Cards;
-import net.vekn.vtes.cards.CardsRepository;
-import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionDefinitionsRepository;
+import net.vekn.vtes.cards.*;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.combat.CombatEffectDefinitionsRepository;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionDefinitionsRepository;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.ChangeMinionRegionEvent;
 import net.vekn.vtes.events.CheckGameStateEvent;
 import net.vekn.vtes.events.GameEvent;
@@ -46,6 +18,14 @@ import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.messages.PassCombatImpulse;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.*;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Tests for Batch 6a: {@link CombatView#preventDamage}, VEKN damage mending and aggravated

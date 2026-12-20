@@ -1,14 +1,5 @@
 package net.vekn.vtes.effects;
 
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
@@ -16,22 +7,14 @@ import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.effects.CostModifier.AlternateCostSource;
 import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.effects.CostModifier.CostDelta;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
+
+import java.util.*;
 
 /**
  * Centralized cost calculation, automatic cost modifier aggregation, alternate
@@ -40,10 +23,14 @@ import net.vekn.vtes.views.View;
  */
 public final class CardCostCalculator {
 
-    /** GameActionDefinition ID for the internal {@code PAY_COST} window holder. */
+    /**
+     * GameActionDefinition ID for the internal {@code PAY_COST} window holder.
+     */
     public static final String PAY_COST_ACTION_ID = "payCost";
 
-    /** GameActionDefinition ID for paying remaining cost from default sources. */
+    /**
+     * GameActionDefinition ID for paying remaining cost from default sources.
+     */
     public static final String PAY_REMAINING_COST_ACTION_ID = "payRemainingCost";
 
     /**
@@ -78,11 +65,17 @@ public final class CardCostCalculator {
      * Outcome of initiating cost payment for a played card or successful action.
      */
     public enum PaymentStatus {
-        /** Cost was zero or automatically paid in full without prompting. */
+        /**
+         * Cost was zero or automatically paid in full without prompting.
+         */
         PAID_IMMEDIATELY,
-        /** An interactive {@code PAY_COST} window is open awaiting player choice. */
+        /**
+         * An interactive {@code PAY_COST} window is open awaiting player choice.
+         */
         AWAITING_PAYMENT,
-        /** Cost could not be paid and no alternate payment actions were usable. */
+        /**
+         * Cost could not be paid and no alternate payment actions were usable.
+         */
         FIZZLED
     }
 
@@ -453,7 +446,8 @@ public final class CardCostCalculator {
                 payingMinion,
                 payingPlayer,
                 effectLevel,
-                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST),
+                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST)
+                        + targetActionView.definition().bloodCostDelta(),
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetActionView.definition().variableBloodCost(game, targetActionView),
                 targetActionView.definition().variablePoolCost(game, targetActionView) + secureHavenSurcharge,
@@ -550,9 +544,9 @@ public final class CardCostCalculator {
         if (context.payingPlayer() != null
                 && context.card() != null
                 && (context.card().isLocation()
-                        || "Equipment".equalsIgnoreCase(context.card().get(Card.TYPE)))
+                || "Equipment".equalsIgnoreCase(context.card().get(Card.TYPE)))
                 && (context.baseBloodCost() + context.variableBloodCost() > 0
-                        || context.basePoolCost() + context.variablePoolCost() > 0)) {
+                || context.basePoolCost() + context.variablePoolCost() > 0)) {
             UUID payerId = context.payingPlayer().id();
             game.views()
                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY

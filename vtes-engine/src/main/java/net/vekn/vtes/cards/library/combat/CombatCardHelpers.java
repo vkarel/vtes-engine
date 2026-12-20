@@ -1,66 +1,23 @@
 package net.vekn.vtes.cards.library.combat;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-import java.util.function.Consumer;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.effects.combat.DeclaredStrike;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
-import net.vekn.vtes.effects.combat.PendingRegionChange;
-import net.vekn.vtes.effects.combat.PressGrant;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
+import java.util.*;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Shared templates, predicates, and helpers for Combat library cards.
@@ -70,27 +27,27 @@ public final class CombatCardHelpers {
     private CombatCardHelpers() {
     }
 
-static final String BLOOD_BROTHER_CLAN = "Blood Brother";
+    static final String BLOOD_BROTHER_CLAN = "Blood Brother";
 
-static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
+    static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
 
-static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
+    static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
 
-static final String COMBAT_REACT_TYPE = "Combat / Reaction";
+    static final String COMBAT_REACT_TYPE = "Combat / Reaction";
 
-static final String COMBAT_TYPE = "Combat";
+    static final String COMBAT_TYPE = "Combat";
 
-static final Set<CombatRange> LONG_ONLY = Set.of(CombatRange.LONG);
+    static final Set<CombatRange> LONG_ONLY = Set.of(CombatRange.LONG);
 
-static final String RETAINER_TYPE = "Retainer";
+    static final String RETAINER_TYPE = "Retainer";
 
-static void addBlood(View minion, int amount) {
+    static void addBlood(View minion, int amount) {
         if (amount > 0) {
             minion.set(Attributes.BLOOD, minion.optionalInteger(Attributes.BLOOD, 0) + amount);
         }
     }
 
-static void adjustNewMinionPackets(CombatView combat, int beforeSize, UUID strikerId, int bonus) {
+    static void adjustNewMinionPackets(CombatView combat, int beforeSize, UUID strikerId, int bonus) {
         if (bonus == 0) {
             return;
         }
@@ -127,22 +84,22 @@ static void adjustNewMinionPackets(CombatView combat, int beforeSize, UUID strik
         }
     }
 
-static BiPredicate<Game, View> atRange(CombatRange range) {
+    static BiPredicate<Game, View> atRange(CombatRange range) {
         return (game, subject) -> game != null
                 && game.view().currentCombat().map(c -> c.range() == range).orElse(false);
     }
 
-static BiPredicate<Game, View> atRange_Wave15(CombatRange range) {
+    static BiPredicate<Game, View> atRange_Wave15(CombatRange range) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> c.range() == range)
                 .orElse(false);
     }
 
-static BiPredicate<Game, View> atRange_Wave23(CombatRange range) {
+    static BiPredicate<Game, View> atRange_Wave23(CombatRange range) {
         return (g, s) -> g.view().currentCombat().map(c -> c.range() == range).orElse(false);
     }
 
-static void attachCombatCardToTarget(
+    static void attachCombatCardToTarget(
             Game game,
             View source,
             UUID targetId,
@@ -162,7 +119,7 @@ static void attachCombatCardToTarget(
         }
     }
 
-static void attachCombatCardToTarget_Wave23(
+    static void attachCombatCardToTarget_Wave23(
             Game game, View source, UUID targetId, Consumer<CardView> customizer) {
         if (source == null) {
             return;
@@ -180,7 +137,7 @@ static void attachCombatCardToTarget_Wave23(
         }
     }
 
-static CombatEffectView attachCombatSubEffect(
+    static CombatEffectView attachCombatSubEffect(
             Game game, CombatView combat, String defId, CombatEffectDuration duration, UUID subjectId, int uses) {
         CombatEffectView eff = CombatEffectView.builder(game)
                 .combatId(combat.id())
@@ -194,7 +151,7 @@ static CombatEffectView attachCombatSubEffect(
         return eff;
     }
 
-static CombatEffectView attachCombatSubEffect_Wave9(
+    static CombatEffectView attachCombatSubEffect_Wave9(
             Game game,
             CombatView combat,
             String defId,
@@ -213,7 +170,7 @@ static CombatEffectView attachCombatSubEffect_Wave9(
         return eff;
     }
 
-static CombatEffectDefinition.Builder attachOnStrikeEffect(
+    static CombatEffectDefinition.Builder attachOnStrikeEffect(
             String defId, int damage, String effectLevel, boolean burnIfMortal) {
         return CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.STRIKE)
@@ -253,7 +210,7 @@ static CombatEffectDefinition.Builder attachOnStrikeEffect(
                         .build());
     }
 
-static GameActionDefinitionBuilder burnAttachedSelfAction(String cardId, String cardName, int stealth) {
+    static GameActionDefinitionBuilder burnAttachedSelfAction(String cardId, String cardName, int stealth) {
         return GameActionDefinitionBuilder.create(cardId + ":burn_attached")
                 .name(cardName + ": Burn Attached Card")
                 .action(ActionDefinition.builder()
@@ -262,10 +219,10 @@ static GameActionDefinitionBuilder burnAttachedSelfAction(String cardId, String 
                         .resolveAction((game, action) -> {
                             View actor = action.actingMinion();
                             actor.attachedViews().stream()
-                                .filter(a -> a.isInPlay() && !a.isContested()
-                                        && cardId.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
-                                .findFirst()
-                                .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                                    .filter(a -> a.isInPlay() && !a.isContested()
+                                            && cardId.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .findFirst()
+                                    .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
                         }))
                 .assignable(isMinion())
                 .usable((game, provider, subject) -> game != null
@@ -274,7 +231,7 @@ static GameActionDefinitionBuilder burnAttachedSelfAction(String cardId, String 
                         && provider.attachedToId().map(subject.id()::equals).orElse(false));
     }
 
-static CombatEffectDefinition.Builder burnAttachedStrikeEffect(
+    static CombatEffectDefinition.Builder burnAttachedStrikeEffect(
             String id, boolean firstStrike, boolean allowEquipment, boolean allowRetainer) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
@@ -304,7 +261,7 @@ static CombatEffectDefinition.Builder burnAttachedStrikeEffect(
                         .build());
     }
 
-static void burnUpToBlood(View vampire, int amount) {
+    static void burnUpToBlood(View vampire, int amount) {
         int available = vampire.optionalInteger(Attributes.BLOOD, 0);
         int burn = Math.min(amount, available);
         if (burn > 0) {
@@ -312,14 +269,14 @@ static void burnUpToBlood(View vampire, int amount) {
         }
     }
 
-static void burnUpToBlood_Wave9(View vampire, int amount) {
+    static void burnUpToBlood_Wave9(View vampire, int amount) {
         int current = vampire.optionalInteger(Attributes.BLOOD, 0);
         if (current > 0) {
             vampire.set(Attributes.BLOOD, Math.max(0, current - amount));
         }
     }
 
-static GameActionDefinitionBuilder cancelFrenzyOnSelfAction(BiPredicate<Game, View> assignable) {
+    static GameActionDefinitionBuilder cancelFrenzyOnSelfAction(BiPredicate<Game, View> assignable) {
         return GameActionDefinitionBuilder.create()
                 .combat()
                 .reflex()
@@ -345,7 +302,7 @@ static GameActionDefinitionBuilder cancelFrenzyOnSelfAction(BiPredicate<Game, Vi
                 .evaluate((game, av) -> av.cancelParent());
     }
 
-static GameActionDefinitionBuilder cancelOpposingGrappleAction(
+    static GameActionDefinitionBuilder cancelOpposingGrappleAction(
             BiPredicate<Game, View> assignable,
             int bloodCost,
             java.util.function.BiConsumer<Game, GameActionView> extra) {
@@ -370,15 +327,15 @@ static GameActionDefinitionBuilder cancelOpposingGrappleAction(
                 });
     }
 
-static int capacityOf(View v) {
+    static int capacityOf(View v) {
         return v != null ? v.integerValue(Attributes.CAPACITY, 0).value() : 0;
     }
 
-static int capacityOf_Wave23(View minion) {
+    static int capacityOf_Wave23(View minion) {
         return minion.integerValue(Attributes.CAPACITY, 0).value();
     }
 
-static int circleOf(View minion) {
+    static int circleOf(View minion) {
         return minion.optionalCard()
                 .map(c -> {
                     String g = c.get(Card.GROUP);
@@ -391,7 +348,7 @@ static int circleOf(View minion) {
                 .orElse(-1);
     }
 
-static int circleOf_Wave23(View minion) {
+    static int circleOf_Wave23(View minion) {
         return minion.optionalCard().map(c -> {
             String g = c.get(Card.GROUP);
             try {
@@ -402,7 +359,7 @@ static int circleOf_Wave23(View minion) {
         }).orElse(-1);
     }
 
-static CardBuilder combatCard(String id, String name, String disciplines, int bloodCost) {
+    static CardBuilder combatCard(String id, String name, String disciplines, int bloodCost) {
         Objects.requireNonNull(id, "Card id is null");
         Objects.requireNonNull(name, "Card name is null");
         CardBuilder b = CardBuilder.create(id).name(name).type(COMBAT_TYPE);
@@ -415,7 +372,7 @@ static CardBuilder combatCard(String id, String name, String disciplines, int bl
         return b;
     }
 
-static CardBuilder combatCard(
+    static CardBuilder combatCard(
             String id, String name, String disciplines, String clan, int bloodCost,
             boolean frenzy, boolean reflex, boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
@@ -442,7 +399,7 @@ static CardBuilder combatCard(
         return b;
     }
 
-static CardBuilder combatCard_Wave19(
+    static CardBuilder combatCard_Wave19(
             String id,
             String name,
             String disciplines,
@@ -475,7 +432,7 @@ static CardBuilder combatCard_Wave19(
         return b;
     }
 
-static CardBuilder combatCard(
+    static CardBuilder combatCard(
             String id,
             String name,
             String disciplines,
@@ -500,7 +457,7 @@ static CardBuilder combatCard(
         return b;
     }
 
-static CardBuilder combatCard_Wave9(String id, String name, String disciplines, int bloodCost) {
+    static CardBuilder combatCard_Wave9(String id, String name, String disciplines, int bloodCost) {
         CardBuilder builder = CardBuilder.create(id).name(name).type(COMBAT_TYPE);
         if (disciplines != null && !disciplines.isBlank()) {
             builder.disciplines(disciplines);
@@ -511,14 +468,14 @@ static CardBuilder combatCard_Wave9(String id, String name, String disciplines, 
         return builder;
     }
 
-static List<CardView> combatCardsInAshHeap(PlayerView player) {
+    static List<CardView> combatCardsInAshHeap(PlayerView player) {
         return player.ashHeap().stream()
                 .filter(c -> c.optionalCard().map(cd -> cd.get(Card.TYPE) != null
                         && cd.get(Card.TYPE).contains(COMBAT_TYPE)).orElse(false))
                 .toList();
     }
 
-static Optional<GameActionView> currentOpposingGameAction(Game game, View subject) {
+    static Optional<GameActionView> currentOpposingGameAction(Game game, View subject) {
         if (game == null || subject == null || game.view().currentWindow() != GameWindow.CANCEL_WINDOW) {
             return Optional.empty();
         }
@@ -531,7 +488,7 @@ static Optional<GameActionView> currentOpposingGameAction(Game game, View subjec
                 .filter(ga -> ga.subjectId().map(oppId::equals).orElse(false));
     }
 
-static GameActionDefinitionBuilder discOption(
+    static GameActionDefinitionBuilder discOption(
             CombatEffectDefinition.Builder effect,
             String disc,
             boolean superior,
@@ -550,7 +507,7 @@ static GameActionDefinitionBuilder discOption(
         return b;
     }
 
-static GameActionDefinitionBuilder discOption_Wave15(
+    static GameActionDefinitionBuilder discOption_Wave15(
             CombatEffectDefinition.Builder effectBuilder,
             String disc,
             boolean superior,
@@ -569,7 +526,7 @@ static GameActionDefinitionBuilder discOption_Wave15(
         return b;
     }
 
-static CombatEffectDefinition.Builder dodgeEffect(
+    static CombatEffectDefinition.Builder dodgeEffect(
             String id,
             Set<CombatRange> ranges,
             boolean withManeuver,
@@ -613,7 +570,7 @@ static CombatEffectDefinition.Builder dodgeEffect(
         return b;
     }
 
-static CombatEffectDefinition.Builder dodgeEffect(String id, Set<CombatRange> ranges) {
+    static CombatEffectDefinition.Builder dodgeEffect(String id, Set<CombatRange> ranges) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -622,7 +579,7 @@ static CombatEffectDefinition.Builder dodgeEffect(String id, Set<CombatRange> ra
                         .build());
     }
 
-static Optional<View> findSameCircleCombatant(Game game, View subject) {
+    static Optional<View> findSameCircleCombatant(Game game, View subject) {
         return game.view().currentCombat().flatMap(c -> List.of(c.actingMinion(), c.defendingMinion()).stream()
                 .filter(m -> !m.id().equals(subject.id())
                         && Objects.equals(m.controllerId(), subject.controllerId())
@@ -631,7 +588,7 @@ static Optional<View> findSameCircleCombatant(Game game, View subject) {
                 .findFirst());
     }
 
-static Optional<View> findSubjectGun(Game game, CombatView combat, UUID subjectId) {
+    static Optional<View> findSubjectGun(Game game, CombatView combat, UUID subjectId) {
         Optional<View> declared = combat.declaredStrike(subjectId)
                 .flatMap(DeclaredStrike::optionalWeaponCardId)
                 .flatMap(wid -> LibraryCardSupport.findView(game, wid))
@@ -650,7 +607,7 @@ static Optional<View> findSubjectGun(Game game, CombatView combat, UUID subjectI
                 .findFirst();
     }
 
-static Optional<View> findUnlockedAye(View subject) {
+    static Optional<View> findUnlockedAye(View subject) {
         return subject.attachedViews().stream()
                 .filter(v -> v.isInPlay()
                         && "100120".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
@@ -658,17 +615,17 @@ static Optional<View> findUnlockedAye(View subject) {
                 .findFirst();
     }
 
-static Optional<View> findView(Game game, UUID id) {
+    static Optional<View> findView(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
-static Optional<View> findView_Wave23(Game game, UUID id) {
+    static Optional<View> findView_Wave23(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
-static StrikeDefinition.StrikeResolver fixedDamageResolver(
+    static StrikeDefinition.StrikeResolver fixedDamageResolver(
             int amount, DamageType damageType, boolean undodgeable, boolean unpreventable) {
         return (game, combat, striker, source, declared, opposing) -> {
             if (!undodgeable && opposing.kind() == StrikeKind.DODGE) {
@@ -687,7 +644,7 @@ static StrikeDefinition.StrikeResolver fixedDamageResolver(
         };
     }
 
-static CombatEffectDefinition fixedRangedStrike(
+    static CombatEffectDefinition fixedRangedStrike(
             String defId, String cardId, int dmg, DamageType damageType, boolean unpreventable) {
         return CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.STRIKE)
@@ -713,7 +670,7 @@ static CombatEffectDefinition fixedRangedStrike(
                 .build();
     }
 
-static CombatEffectDefinition.Builder fixedStrike(
+    static CombatEffectDefinition.Builder fixedStrike(
             String id, int dmg, DamageType type, Set<CombatRange> ranges, boolean unpreventable) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
@@ -738,7 +695,7 @@ static CombatEffectDefinition.Builder fixedStrike(
                         .build());
     }
 
-static CombatEffectDefinition.Builder fixedStrikeEffect(
+    static CombatEffectDefinition.Builder fixedStrikeEffect(
             String id,
             int baseAmount,
             DamageType damageType,
@@ -775,7 +732,7 @@ static CombatEffectDefinition.Builder fixedStrikeEffect(
         return wrapStrikeWithOptionalGrants(id, strike, withManeuver, pressDir);
     }
 
-static CombatEffectDefinition.Builder fixedStrikeEffect(
+    static CombatEffectDefinition.Builder fixedStrikeEffect(
             String id,
             int amount,
             DamageType damageType,
@@ -797,7 +754,7 @@ static CombatEffectDefinition.Builder fixedStrikeEffect(
                         .build());
     }
 
-static CombatEffectDefinition.Builder handBonusStrikeEffect(String id, int bonus) {
+    static CombatEffectDefinition.Builder handBonusStrikeEffect(String id, int bonus) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -806,7 +763,7 @@ static CombatEffectDefinition.Builder handBonusStrikeEffect(String id, int bonus
                         id, bonus, DamageType.NORMAL, false, false, false));
     }
 
-static CombatEffectDefinition.Builder handOrMeleeBonusStrikeEffect(String id, int bonusDamage) {
+    static CombatEffectDefinition.Builder handOrMeleeBonusStrikeEffect(String id, int bonusDamage) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -837,7 +794,7 @@ static CombatEffectDefinition.Builder handOrMeleeBonusStrikeEffect(String id, in
                         .build());
     }
 
-static CombatEffectDefinition.Builder handOrMeleeStrikeEffect(
+    static CombatEffectDefinition.Builder handOrMeleeStrikeEffect(
             String id,
             int handBonus,
             int meleeBonus,
@@ -904,7 +861,7 @@ static CombatEffectDefinition.Builder handOrMeleeStrikeEffect(
         return b;
     }
 
-static StrikeDefinition handStrikeDefinition(String defId, String cardId, int bonusDamage) {
+    static StrikeDefinition handStrikeDefinition(String defId, String cardId, int bonusDamage) {
         return StrikeDefinition.builder(defId, StrikeKind.HAND_STRIKE)
                 .allowedRanges(CLOSE_ONLY)
                 .bonusDamage(bonusDamage)
@@ -929,24 +886,24 @@ static StrikeDefinition handStrikeDefinition(String defId, String cardId, int bo
                 .build();
     }
 
-static boolean hasAttachedCard(View host, String cardId) {
+    static boolean hasAttachedCard(View host, String cardId) {
         return host.attachedViews().stream()
                 .anyMatch(att -> att.isInPlay() && cardId.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
-static BiPredicate<Game, View> hasFlight() {
+    static BiPredicate<Game, View> hasFlight() {
         return (game, subject) -> subject != null
                 && subject.enumValue(Disciplines.FLIGHT, DisciplineLevel.class).value() != null;
     }
 
-static BiPredicate<Game, View> hasUnusedAmmoGun() {
+    static BiPredicate<Game, View> hasUnusedAmmoGun() {
         return (game, subject) -> game.view().currentCombat()
                 .flatMap(c -> findSubjectGun(game, c, subject.id())
                         .filter(g -> !c.hasCombatUsedAction("ammo:" + g.id())))
                 .isPresent();
     }
 
-static boolean isBeingDiablerizedInAction(Game game, View subject) {
+    static boolean isBeingDiablerizedInAction(Game game, View subject) {
         if (game == null || subject == null || !subject.isInPlay() || subject.isContested()) {
             return false;
         }
@@ -960,49 +917,49 @@ static boolean isBeingDiablerizedInAction(Game game, View subject) {
                 .isPresent();
     }
 
-static BiPredicate<Game, View> isBlockingCombatant() {
+    static BiPredicate<Game, View> isBlockingCombatant() {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .map(c -> c.isDefendingMinion(subject.id()))
-                        .orElse(false)
+                .map(c -> c.isDefendingMinion(subject.id()))
+                .orElse(false)
                 && game.view().currentAction()
-                        .flatMap(ActionView::blockingMinion)
-                        .map(b -> subject.id().equals(b.id()))
-                        .orElse(false);
+                .flatMap(ActionView::blockingMinion)
+                .map(b -> subject.id().equals(b.id()))
+                .orElse(false);
     }
 
-static BiPredicate<Game, View> isCombatRound(int round) {
+    static BiPredicate<Game, View> isCombatRound(int round) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> c.round() == round)
                 .orElse(false);
     }
 
-static BiPredicate<Game, View> isCombatRound_Wave9(int expectedRound) {
+    static BiPredicate<Game, View> isCombatRound_Wave9(int expectedRound) {
         return (game, subject) -> game != null
                 && game.view().currentCombat().map(c -> c.round() == expectedRound).orElse(false);
     }
 
-static boolean isEquipmentView(View v) {
+    static boolean isEquipmentView(View v) {
         return v.optionalCard()
                 .map(c -> c.get(Card.TYPE))
                 .map(t -> t != null && t.contains("Equipment"))
                 .orElse(false);
     }
 
-static boolean isRetainerView(View v) {
+    static boolean isRetainerView(View v) {
         return v.optionalCard()
                 .map(c -> c.get(Card.TYPE))
                 .map(t -> t != null && t.contains("Retainer"))
                 .orElse(false);
     }
 
-static boolean isSubtype(View v, String subtype) {
+    static boolean isSubtype(View v, String subtype) {
         return v != null && v.optionalCard()
                 .map(c -> subtype.equalsIgnoreCase(c.get(Card.SUBTYPE)))
                 .orElse(false);
     }
 
-static CombatEffectDefinition.Builder maneuverEffect(String id, CombatRangeDirection dir) {
+    static CombatEffectDefinition.Builder maneuverEffect(String id, CombatRangeDirection dir) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.ROUND)
                 .usableSteps(CombatStep.DETERMINE_RANGE)
@@ -1012,55 +969,55 @@ static CombatEffectDefinition.Builder maneuverEffect(String id, CombatRangeDirec
                         .build());
     }
 
-static BiPredicate<Game, View> notUsedThisCombat(String key) {
+    static BiPredicate<Game, View> notUsedThisCombat(String key) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> !c.hasCombatUsedAction(subject.id() + ":" + key))
                 .orElse(true);
     }
 
-static BiPredicate<Game, View> notUsedThisCombat_Wave9(String cardId) {
+    static BiPredicate<Game, View> notUsedThisCombat_Wave9(String cardId) {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .map(c -> !c.hasCombatUsedAction(subject.id() + ":" + cardId))
-                        .orElse(false);
+                .map(c -> !c.hasCombatUsedAction(subject.id() + ":" + cardId))
+                .orElse(false);
     }
 
-static BiPredicate<Game, View> notUsedThisRound(String key) {
+    static BiPredicate<Game, View> notUsedThisRound(String key) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> !c.hasRoundUsedAction(subject.id() + ":" + key))
                 .orElse(true);
     }
 
-static BiPredicate<Game, View> notUsedThisRound_Wave9(String cardId) {
+    static BiPredicate<Game, View> notUsedThisRound_Wave9(String cardId) {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .map(c -> !c.hasRoundUsedAction(subject.id() + ":" + cardId))
-                        .orElse(false);
+                .map(c -> !c.hasRoundUsedAction(subject.id() + ":" + cardId))
+                .orElse(false);
     }
 
-static BiPredicate<Game, View> oncePerCombat(String key) {
+    static BiPredicate<Game, View> oncePerCombat(String key) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> !c.hasCombatUsedAction(subject.id() + ":" + key))
                 .orElse(false);
     }
 
-static BiPredicate<Game, View> oncePerCombat_Wave23(String key) {
+    static BiPredicate<Game, View> oncePerCombat_Wave23(String key) {
         return (g, s) -> g.view().currentCombat()
                 .map(c -> !c.hasCombatUsedAction(s.id() + ":" + key)).orElse(false);
     }
 
-static BiPredicate<Game, View> oncePerRound(String key) {
+    static BiPredicate<Game, View> oncePerRound(String key) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> !c.hasRoundUsedAction(subject.id() + ":" + key))
                 .orElse(false);
     }
 
-static BiPredicate<Game, View> oncePerRound_Wave23(String key) {
+    static BiPredicate<Game, View> oncePerRound_Wave23(String key) {
         return (g, s) -> g.view().currentCombat()
                 .map(c -> !c.hasRoundUsedAction(s.id() + ":" + key)).orElse(false);
     }
 
-static Optional<View> opposingCombatant(Game game, View subject) {
+    static Optional<View> opposingCombatant(Game game, View subject) {
         if (game == null || subject == null) {
             return Optional.empty();
         }
@@ -1069,13 +1026,13 @@ static Optional<View> opposingCombatant(Game game, View subject) {
                 .map(c -> game.getView(c.opposingMinionId(subject.id())));
     }
 
-static Optional<View> opposingCombatant_Wave23(Game game, View subject) {
+    static Optional<View> opposingCombatant_Wave23(Game game, View subject) {
         return game.view().currentCombat()
                 .filter(c -> c.isCombatant(subject.id()))
                 .map(c -> game.getView(c.opposingMinionId(subject.id())));
     }
 
-static EntityChoiceArgument opposingEquipmentArgument() {
+    static EntityChoiceArgument opposingEquipmentArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
@@ -1088,20 +1045,20 @@ static EntityChoiceArgument opposingEquipmentArgument() {
                 .build();
     }
 
-static BiPredicate<Game, View> opposingHasEquipment() {
+    static BiPredicate<Game, View> opposingHasEquipment() {
         return (game, subject) -> opposingCombatant(game, subject)
                 .map(opp -> opp.attachedViews().stream()
                         .anyMatch(v -> v.isInPlay() && !v.isContested() && isEquipmentView(v)))
                 .orElse(false);
     }
 
-static BiPredicate<Game, View> opposingIsVampire() {
+    static BiPredicate<Game, View> opposingIsVampire() {
         return (game, subject) -> opposingCombatant(game, subject)
                 .map(opp -> isVampire().test(game, opp))
                 .orElse(false);
     }
 
-static BiPredicate<Game, View> opposingPlayingGrapple() {
+    static BiPredicate<Game, View> opposingPlayingGrapple() {
         return (game, subject) -> currentOpposingGameAction(game, subject)
                 .flatMap(GameActionView::provider)
                 .flatMap(View::optionalCard)
@@ -1109,7 +1066,7 @@ static BiPredicate<Game, View> opposingPlayingGrapple() {
                 .orElse(false);
     }
 
-static BiPredicate<Game, View> opposingPlayingStrikeCard() {
+    static BiPredicate<Game, View> opposingPlayingStrikeCard() {
         return (game, subject) -> currentOpposingGameAction(game, subject)
                 .filter(ga -> ga.definition().combatEffectDefinition()
                         .flatMap(CombatEffectDefinition::strikeDefinition)
@@ -1117,7 +1074,7 @@ static BiPredicate<Game, View> opposingPlayingStrikeCard() {
                 .isPresent();
     }
 
-static EntityChoiceArgument optionalMeleeWeaponArgument() {
+    static EntityChoiceArgument optionalMeleeWeaponArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .entityTypes(EntityType.CARD)
                 .regions(Region.IN_PLAY)
@@ -1133,7 +1090,7 @@ static EntityChoiceArgument optionalMeleeWeaponArgument() {
                 .build();
     }
 
-static CombatEffectDefinition.Builder perRoundPreventEffect(
+    static CombatEffectDefinition.Builder perRoundPreventEffect(
             String id, int amount, boolean strikeOnly) {
         DamagePreventionSpec.Builder spec = DamagePreventionSpec.builder("prevent")
                 .amount(amount)
@@ -1150,7 +1107,7 @@ static CombatEffectDefinition.Builder perRoundPreventEffect(
                 .preventionSpec(spec.build());
     }
 
-static CombatEffectDefinition.Builder pressEffect(String id, PressDirection dir) {
+    static CombatEffectDefinition.Builder pressEffect(String id, PressDirection dir) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.ROUND)
                 .usableSteps(CombatStep.PRESS)
@@ -1160,7 +1117,7 @@ static CombatEffectDefinition.Builder pressEffect(String id, PressDirection dir)
                         .build());
     }
 
-static void preventDamageTo(CombatView combat, UUID targetId, int maxAmount) {
+    static void preventDamageTo(CombatView combat, UUID targetId, int maxAmount) {
         int remainingBudget = maxAmount;
         for (DamagePacket p : combat.pendingDamagePackets()) {
             if (remainingBudget <= 0) {
@@ -1176,7 +1133,7 @@ static void preventDamageTo(CombatView combat, UUID targetId, int maxAmount) {
         }
     }
 
-static CombatEffectDefinition.Builder preventEffect(
+    static CombatEffectDefinition.Builder preventEffect(
             String id, int amount, boolean allowAggravated, boolean strikeOnly) {
         DamagePreventionSpec.Builder spec = DamagePreventionSpec.builder("prevent")
                 .amount(amount)
@@ -1197,7 +1154,7 @@ static CombatEffectDefinition.Builder preventEffect(
                 .preventionSpec(spec.build());
     }
 
-static GameActionDefinitionBuilder reflexCancelFrenzy(String disc, int bloodCost) {
+    static GameActionDefinitionBuilder reflexCancelFrenzy(String disc, int bloodCost) {
         BiPredicate<Game, View> usable = bloodCost > 0
                 ? allOf(isReady(), canPayBlood(bloodCost), (g, s) -> g.view().currentCombat().isPresent())
                 : allOf(isReady(), (g, s) -> g.view().currentCombat().isPresent());
@@ -1213,7 +1170,7 @@ static GameActionDefinitionBuilder reflexCancelFrenzy(String disc, int bloodCost
                 .usable(usable);
     }
 
-static View resolveCardFromStrikeSource(Game game, View source) {
+    static View resolveCardFromStrikeSource(Game game, View source) {
         if (source == null) {
             return null;
         }
@@ -1222,25 +1179,25 @@ static View resolveCardFromStrikeSource(Game game, View source) {
                 .orElse(source);
     }
 
-static List<View> retainersOf(View host) {
+    static List<View> retainersOf(View host) {
         return host.attachedViews().stream()
                 .filter(a -> a.isInPlay() && !a.isContested()
                         && a.optionalCard().map(c -> RETAINER_TYPE.equalsIgnoreCase(c.get(Card.TYPE))).orElse(false))
                 .toList();
     }
 
-static BiPredicate<Game, View> roundAtLeast(int minRound) {
+    static BiPredicate<Game, View> roundAtLeast(int minRound) {
         return (game, subject) -> game != null
                 && game.view().currentCombat().map(c -> c.round() >= minRound).orElse(false);
     }
 
-static BiPredicate<Game, View> roundAtLeast_Wave15(int minRound) {
+    static BiPredicate<Game, View> roundAtLeast_Wave15(int minRound) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> c.round() >= minRound)
                 .orElse(false);
     }
 
-static CombatEffectDefinition.Builder sceContinueActionEffect(
+    static CombatEffectDefinition.Builder sceContinueActionEffect(
             String id, Set<CombatRange> ranges, boolean allowBleed, boolean allowPolitical) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
@@ -1266,7 +1223,7 @@ static CombatEffectDefinition.Builder sceContinueActionEffect(
                         .build());
     }
 
-static CombatEffectDefinition.Builder sceEffect(
+    static CombatEffectDefinition.Builder sceEffect(
             String id, boolean continueIfBlocked, boolean unlockSelf, boolean unlockOpponent) {
         StrikeDefinition.Builder strike = StrikeDefinition.builder(id, StrikeKind.COMBAT_ENDS)
                 .allowedRanges(BOTH_RANGES)
@@ -1291,7 +1248,7 @@ static CombatEffectDefinition.Builder sceEffect(
                 .strikeDefinition(strike.build());
     }
 
-static CombatEffectDefinition.Builder sceEffect(String id, Set<CombatRange> ranges) {
+    static CombatEffectDefinition.Builder sceEffect(String id, Set<CombatRange> ranges) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
@@ -1300,7 +1257,7 @@ static CombatEffectDefinition.Builder sceEffect(String id, Set<CombatRange> rang
                         .build());
     }
 
-static CombatEffectDefinition.Builder sceEffect(
+    static CombatEffectDefinition.Builder sceEffect(
             String id, Set<CombatRange> ranges, boolean continueAction) {
         return CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.STRIKE)
@@ -1312,7 +1269,7 @@ static CombatEffectDefinition.Builder sceEffect(
                         .build());
     }
 
-static CombatEffectDefinition.Builder sceWithPostCombatDamage(
+    static CombatEffectDefinition.Builder sceWithPostCombatDamage(
             String id,
             Set<CombatRange> ranges,
             int postCombatDamage,
@@ -1344,7 +1301,7 @@ static CombatEffectDefinition.Builder sceWithPostCombatDamage(
                 });
     }
 
-static BiPredicate<Game, View> selfReadyAndOpponentNotReady() {
+    static BiPredicate<Game, View> selfReadyAndOpponentNotReady() {
         return (game, subject) -> game.view().currentCombat()
                 .filter(c -> c.isCombatant(subject.id()))
                 .map(c -> {
@@ -1357,7 +1314,7 @@ static BiPredicate<Game, View> selfReadyAndOpponentNotReady() {
                 .orElse(false);
     }
 
-static CombatEffectDefinition.Builder setRangeEffect(
+    static CombatEffectDefinition.Builder setRangeEffect(
             String id, CombatRange targetRange, int extraBloodBurn, PressDirection pressDir) {
         CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(id)
                 .duration(CombatEffectDuration.ROUND)
@@ -1377,7 +1334,7 @@ static CombatEffectDefinition.Builder setRangeEffect(
         return b;
     }
 
-static CombatEffectDefinition.Builder stealBloodEffect(
+    static CombatEffectDefinition.Builder stealBloodEffect(
             String id, int amount, Set<CombatRange> ranges, boolean includeAllyLife) {
         StrikeDefinition strike = StrikeDefinition.builder(id, StrikeKind.SPECIAL)
                 .allowedRanges(ranges)
@@ -1418,7 +1375,7 @@ static CombatEffectDefinition.Builder stealBloodEffect(
                 .strikeDefinition(strike);
     }
 
-static CombatEffectDefinition.Builder strengthRangedStrikeEffect(
+    static CombatEffectDefinition.Builder strengthRangedStrikeEffect(
             String id, int bonusDamage, boolean undodgeable, boolean withManeuver, PressDirection pressDir) {
         StrikeDefinition strike = StrikeDefinition.builder(id, StrikeKind.SPECIAL)
                 .allowedRanges(BOTH_RANGES)
@@ -1446,7 +1403,7 @@ static CombatEffectDefinition.Builder strengthRangedStrikeEffect(
         return wrapStrikeWithOptionalGrants(id, strike, withManeuver, pressDir);
     }
 
-static void upgradeWeaponPackets(
+    static void upgradeWeaponPackets(
             CombatView combat, UUID weaponId, int delta, DamageType overrideType) {
         for (DamagePacket p : combat.pendingDamagePackets()) {
             if (weaponId.equals(p.sourceEntityId())) {
@@ -1468,20 +1425,20 @@ static void upgradeWeaponPackets(
         }
     }
 
-static List<View> weaponsOf(View host) {
+    static List<View> weaponsOf(View host) {
         return host.attachedViews().stream()
                 .filter(a -> a.isInPlay() && !a.isContested()
                         && a.optionalCard().flatMap(Card::weaponDefinition).isPresent())
                 .toList();
     }
 
-static List<View> weaponsOn(View subject) {
+    static List<View> weaponsOn(View subject) {
         return subject.attachedViews().stream()
                 .filter(v -> v.isInPlay() && v.optionalCard().flatMap(Card::weaponDefinition).isPresent())
                 .toList();
     }
 
-static CombatEffectDefinition.Builder wrapStrikeWithOptionalGrants(
+    static CombatEffectDefinition.Builder wrapStrikeWithOptionalGrants(
             String id, StrikeDefinition strike, boolean withManeuver, PressDirection pressDir) {
         CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(id).strikeDefinition(strike);
         if (withManeuver || pressDir != null) {

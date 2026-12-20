@@ -1,150 +1,28 @@
 package net.vekn.vtes.effects.standard;
 
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-
-import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.Cards;
-import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canGainStealth;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.canPayCardPool;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.controlsEdge;
-import static net.vekn.vtes.cards.CardRequirements.controlsMinionMatching;
-import static net.vekn.vtes.cards.CardRequirements.currentActionByOtherPlayer;
-import static net.vekn.vtes.cards.CardRequirements.currentActionType;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveReferendum;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
-import static net.vekn.vtes.cards.CardRequirements.inRegion;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isBleedAction;
-import static net.vekn.vtes.cards.CardRequirements.isBlockingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isDirectedAction;
-import static net.vekn.vtes.cards.CardRequirements.isDirectedAtController;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isTitled;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
-import static net.vekn.vtes.effects.standard.StandardGameActions.BLEED;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_BLOOD_DOLL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_CENTRALIZED_BACKGROUND_CHECK;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_CHARISMA;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_FORWARD_MOMENTUM;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_RAVNOS_CACHE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_RAVNOS_CARNIVAL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_THERBOLD_REALTY;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_THE_LINE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_THE_SHARD_LONDON;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_VENTRUE_HEADQUARTERS;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CARD_VILLEIN;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CHANNEL_10_INTERCEPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CLUB_ZOMBIE_GAIN_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CLUB_ZOMBIE_INTERCEPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CREEPSHOW_CASINO_STEALTH;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CREMATORIUM_BURN_VAMPIRE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CURSED_ABATTOIR_BLEED;
-import static net.vekn.vtes.effects.standard.StandardGameActions.DUMMY_CORPORATION_REDUCE_BLEED;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ECOTERRORISTS_ADD_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.FAILSAFE_BURN_FOR_POOL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.FLESHFORGE_STORE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.FORWARD_MOMENTUM_UNLOCK;
-import static net.vekn.vtes.effects.standard.StandardGameActions.FRAGMENT_DISCARD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.FRAGMENT_DRAW;
-import static net.vekn.vtes.effects.standard.StandardGameActions.GOLCONDA_CANCEL_PROMPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.KRCG_INTERCEPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.KRCG_INTERCEPT_OTHER;
-import static net.vekn.vtes.effects.standard.StandardGameActions.MAUSOLEUM_VENICE_VOTES;
-import static net.vekn.vtes.effects.standard.StandardGameActions.OXFORD_UNIVERSITY_VOTES;
-import static net.vekn.vtes.effects.standard.StandardGameActions.PARTHENON_EXTRA_MASTER;
-import static net.vekn.vtes.effects.standard.StandardGameActions.PAY_COST;
-import static net.vekn.vtes.effects.standard.StandardGameActions.POWERBASE_MUNICH_BURN;
-import static net.vekn.vtes.effects.standard.StandardGameActions.POWERBASE_MUNICH_TO_POOL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.POWERBASE_MUNICH_TO_VAMPIRE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RACK_GAIN_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RACK_STEAL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RAVNOS_CACHE_ADD_COUNTERS;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RAVNOS_CACHE_PAY_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RAVNOS_CACHE_PAY_POOL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RAVNOS_CARNIVAL_PAY_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RUMOR_MILL_CHOOSE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RUMOR_MILL_INTERCEPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.SLAUGHTERHOUSE_BURN_LIBRARY;
-import static net.vekn.vtes.effects.standard.StandardGameActions.STORAGE_ANNEX_EXCHANGE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.TENSION_IN_THE_RANKS_BURN;
-import static net.vekn.vtes.effects.standard.StandardGameActions.THE_COVEN_ADD_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.THE_LINE_PAY_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.THE_SHARD_PAY_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.THE_SHARD_PAY_POOL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.THREESTAR_ADD_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.THREESTAR_TO_POOL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.THREESTAR_TO_VAMPIRE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.VESSEL_BLOOD_TO_POOL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.VESSEL_POOL_TO_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WASSERSCHLOSS_ADD_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WASSERSCHLOSS_BURN;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WASSERSCHLOSS_TO_UNCONTROLLED;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WASTE_MANAGEMENT_RETURN;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WEEPING_STONE_BURN;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WEEPING_STONE_GAIN_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WIDER_VIEW_BURN_FOR_POOL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WIDER_VIEW_CYCLE_CRYPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.WMRH_INTERCEPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.discardPlayedMasterCard;
-import static net.vekn.vtes.effects.standard.StandardGameActions.gainBloodCapped;
-import static net.vekn.vtes.effects.standard.StandardGameActions.hasTransfers;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
-import static net.vekn.vtes.effects.standard.StandardGameActions.putPlayedMasterInPlay;
-import static net.vekn.vtes.effects.standard.StandardGameActions.transferPermanentControl;
+import java.util.*;
+import java.util.function.BiPredicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
+import static net.vekn.vtes.effects.standard.StandardGameActions.*;
 
 /**
  * Domain helpers and action builders for Master cards, Hunting Grounds, Locations, and resource-transfer permanents.
@@ -477,7 +355,7 @@ public final class MasterLocationActions {
                         && subject.controller() instanceof PlayerView ctrl
                         && ctrl.pool() >= 1
                         && subject.optionalInteger(Attributes.BLOOD, 0) < subject
-                                .optionalInteger(Attributes.CAPACITY, 0))
+                        .optionalInteger(Attributes.CAPACITY, 0))
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     provider.markUsedThisTurn();
                     actionView.subject().ifPresent(host -> {
@@ -508,12 +386,12 @@ public final class MasterLocationActions {
                         inPhase(Phase.MASTER),
                         (game, subject) -> subject instanceof PlayerView player
                                 && game.views().anyMatch(
-                                        v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                                && isVampire().test(game, v)
-                                                && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game,
-                                                        v)
-                                                && canPayBlood(1).test(game, v)
-                                                && player.pool() >= countAttachedCards(v, CARD_VILLEIN))))
+                                v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && isVampire().test(game, v)
+                                        && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game,
+                                        v)
+                                        && canPayBlood(1).test(game, v)
+                                        && player.pool() >= countAttachedCards(v, CARD_VILLEIN))))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
@@ -993,7 +871,7 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
                         && provider.optionalInteger(Attributes.HUNTING_GROUND_USED,
-                                0) < countOtherPlayersNonDerivativeHuntingGrounds(game, player.id())
+                        0) < countOtherPlayersNonDerivativeHuntingGrounds(game, player.id())
                         && !eligibleHuntingGroundTargets(game, player, anarchFilter).isEmpty())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1529,8 +1407,8 @@ public final class MasterLocationActions {
                         && subject != null
                         && provider.controllerId().equals(subject.id())
                         && game.views().anyMatch(v -> isVampire().test(game, v)
-                                && inRegion(Region.TORPOR).test(game, v)
-                                && v.optionalInteger(Attributes.BLOOD, 0) == 0))
+                        && inRegion(Region.TORPOR).test(game, v)
+                        && v.optionalInteger(Attributes.BLOOD, 0) == 0))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.TORPOR)
@@ -1575,9 +1453,9 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
                         && game.views().anyMatch(v -> isVampire().test(game, v)
-                                && hasClan("Gangrel").test(game, v)
-                                && inRegion(Region.UNCONTROLLED).test(game, v)
-                                && player.id().equals(v.controllerId())))
+                        && hasClan("Gangrel").test(game, v)
+                        && inRegion(Region.UNCONTROLLED).test(game, v)
+                        && player.id().equals(v.controllerId())))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.UNCONTROLLED)
@@ -1687,7 +1565,7 @@ public final class MasterLocationActions {
                             .anyMatch(v -> v.isInPlay()
                                     && !v.isContested()
                                     && CARD_VENTRUE_HEADQUARTERS
-                                            .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                                    .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
                     int votes = ventrueHqInPlay ? 1 : 2;
                     VoteSide side = VoteSide.valueOf(
                             actionView.mandatoryString(Attributes.VOTE_SIDE).toUpperCase());
@@ -1747,7 +1625,7 @@ public final class MasterLocationActions {
                     .anyMatch(v -> v.isInPlay()
                             && !v.isContested()
                             && CARD_CENTRALIZED_BACKGROUND_CHECK
-                                    .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                            .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
             return active ? CostModifier.CostDelta.pool(1) : CostModifier.CostDelta.ZERO;
         };
     }
@@ -1917,7 +1795,7 @@ public final class MasterLocationActions {
                         && isCardBeingPlayed(context.sourceCardView())
                         && controlsEdge().test(context.game(), context.payingPlayer())
                         && hasActiveUnlockedLocation(context.game(), context.payingPlayer().id(),
-                                CARD_THE_SHARD_LONDON);
+                        CARD_THE_SHARD_LONDON);
             }
         };
     }
@@ -1957,13 +1835,13 @@ public final class MasterLocationActions {
                         && subject != null
                         && provider.controllerId().equals(subject.id())
                         && CardCostCalculator.findActivePayCostView(game)
-                                .filter(pay -> subject.id()
-                                        .equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
-                                .filter(pay -> pay.optionalInteger(remAttr, 0) > 0)
-                                .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
-                                .map(game::getView)
-                                .filter(MasterLocationActions::isCardBeingPlayed)
-                                .isPresent())
+                        .filter(pay -> subject.id()
+                                .equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
+                        .filter(pay -> pay.optionalInteger(remAttr, 0) > 0)
+                        .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
+                        .map(game::getView)
+                        .filter(MasterLocationActions::isCardBeingPlayed)
+                        .isPresent())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     provider.set(Attributes.LOCKED, true);
                     CardCostCalculator.reduceRemainingCost(game, blood ? 2 : 0, blood ? 0 : 2);
@@ -1993,9 +1871,9 @@ public final class MasterLocationActions {
                             UUID selfId = actionView.subjectId().orElse(null);
                             return actionView.controller() instanceof PlayerView player
                                     ? player.hand().stream()
-                                            .map(View::id)
-                                            .filter(id -> !id.equals(selfId))
-                                            .toList()
+                                    .map(View::id)
+                                    .filter(id -> !id.equals(selfId))
+                                    .toList()
                                     : List.of();
                         })
                         .build())
@@ -2044,8 +1922,8 @@ public final class MasterLocationActions {
                         && subject != null
                         && provider.controllerId().equals(subject.id())
                         && game.views()
-                                .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
-                                        && provider.id().equals(v.attachedToId().orElse(null))))
+                        .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                                && provider.id().equals(v.attachedToId().orElse(null))))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.HAND)
@@ -2208,9 +2086,9 @@ public final class MasterLocationActions {
                         && subject != null
                         && provider.controllerId().equals(subject.id())
                         && game.views().anyMatch(v -> isReady().test(game, v)
-                                && isVampire().test(game, v)
-                                && isBlackHandVampire(v)
-                                && subject.id().equals(v.controllerId())))
+                        && isVampire().test(game, v)
+                        && isBlackHandVampire(v)
+                        && subject.id().equals(v.controllerId())))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.CARD)
                         .regions(Region.READY)
@@ -2373,7 +2251,7 @@ public final class MasterLocationActions {
                 .assignable(isPlayer())
                 .usable((game, subject) -> subject instanceof PlayerView player
                         && (player.optionalInteger(Attributes.HAND_SIZE).isPresent()
-                                || player.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false))
+                        || player.optionalBoolean(Attributes.FRAGMENT_DISCARD_PENDING, false))
                         && player.hand().size() > player.effectiveHandSize())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
@@ -2464,8 +2342,8 @@ public final class MasterLocationActions {
                 .assignable(isVampire())
                 .usable((game, subject) -> game != null
                         && game.view().optionalId(Attributes.PENDING_GOLCONDA_TARGET)
-                                .map(id -> subject != null && id.equals(subject.id()))
-                                .orElse(false))
+                        .map(id -> subject != null && id.equals(subject.id()))
+                        .orElse(false))
                 .argument(OptionChoiceArgument
                         .builder(Attributes.GOLCONDA_CANCEL_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .options(actionView -> List.of(
@@ -2620,10 +2498,10 @@ public final class MasterLocationActions {
                         (game, subject) -> subject instanceof PlayerView player
                                 && player.masterActions() >= 1
                                 && player.hand().stream()
-                                        .filter(c -> c.optionalCard()
-                                                .map(card -> "Master".equals(card.get(Card.TYPE)))
-                                                .orElse(false))
-                                        .count() >= 2))
+                                .filter(c -> c.optionalCard()
+                                        .map(card -> "Master".equals(card.get(Card.TYPE)))
+                                        .orElse(false))
+                                .count() >= 2))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
@@ -2634,11 +2512,11 @@ public final class MasterLocationActions {
                         .selections(2, 2)
                         .candidates(actionView -> actionView.controller() instanceof PlayerView player
                                 ? player.hand().stream()
-                                        .filter(c -> c.optionalCard()
-                                                .map(card -> "Master".equals(card.get(Card.TYPE)))
-                                                .orElse(false))
-                                        .map(View::id)
-                                        .toList()
+                                .filter(c -> c.optionalCard()
+                                        .map(card -> "Master".equals(card.get(Card.TYPE)))
+                                        .orElse(false))
+                                .map(View::id)
+                                .toList()
                                 : List.of())
                         .build())
                 .evaluate((game, actionView) -> {
@@ -2775,12 +2653,12 @@ public final class MasterLocationActions {
                         && provider.controllerId().equals(subject.id())
                         && provider.optionalInteger(Attributes.COUNTERS, 0) >= 2
                         && provider.optionalId(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET)
-                                .map(game::getView)
-                                .filter(v -> v.isInPlay()
-                                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                        && v.optionalBoolean(Attributes.LOCKED, false)
-                                        && subject.id().equals(v.controllerId()))
-                                .isPresent())
+                        .map(game::getView)
+                        .filter(v -> v.isInPlay()
+                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && v.optionalBoolean(Attributes.LOCKED, false)
+                                && subject.id().equals(v.controllerId()))
+                        .isPresent())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     int counters = provider.optionalInteger(Attributes.COUNTERS, 0);
                     if (counters < 2) {
@@ -2965,16 +2843,16 @@ public final class MasterLocationActions {
                         && subject != null
                         && provider.controllerId().equals(subject.id())
                         && CardCostCalculator.findActivePayCostView(game)
-                                .filter(pay -> subject.id()
-                                        .equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
-                                .filter(pay -> pay.optionalInteger(remAttr, 0) > 0)
-                                .filter(pay -> pay.optionalId(Attributes.COST_TARGET_ACTION).isPresent())
-                                .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
-                                .map(game::getView)
-                                .filter(MasterLocationActions::isCardBeingPlayed)
-                                .flatMap(View::optionalCard)
-                                .filter(c -> "Equipment".equals(c.get(Card.TYPE)))
-                                .isPresent())
+                        .filter(pay -> subject.id()
+                                .equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
+                        .filter(pay -> pay.optionalInteger(remAttr, 0) > 0)
+                        .filter(pay -> pay.optionalId(Attributes.COST_TARGET_ACTION).isPresent())
+                        .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
+                        .map(game::getView)
+                        .filter(MasterLocationActions::isCardBeingPlayed)
+                        .flatMap(View::optionalCard)
+                        .filter(c -> "Equipment".equals(c.get(Card.TYPE)))
+                        .isPresent())
                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                         .min(actionView -> 1)
                         .max(actionView -> {
@@ -3090,20 +2968,20 @@ public final class MasterLocationActions {
                         && subject != null
                         && provider.controllerId().equals(subject.id())
                         && CardCostCalculator.findActivePayCostView(game)
-                                .filter(pay -> subject.id()
-                                        .equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
-                                .filter(pay -> pay.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0) > 0)
-                                .filter(pay -> pay.optionalId(Attributes.COST_TARGET_ACTION).isPresent())
-                                .filter(pay -> pay.optionalId(Attributes.COST_PAYING_MINION)
-                                        .map(game::getView)
-                                        .filter(minion -> hasClan("Ravnos").test(game, minion))
-                                        .isPresent())
-                                .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
+                        .filter(pay -> subject.id()
+                                .equals(pay.optionalId(Attributes.COST_PAYING_PLAYER).orElse(null)))
+                        .filter(pay -> pay.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0) > 0)
+                        .filter(pay -> pay.optionalId(Attributes.COST_TARGET_ACTION).isPresent())
+                        .filter(pay -> pay.optionalId(Attributes.COST_PAYING_MINION)
                                 .map(game::getView)
-                                .filter(MasterLocationActions::isCardBeingPlayed)
-                                .flatMap(View::optionalCard)
-                                .filter(MasterLocationActions::isActionCard)
+                                .filter(minion -> hasClan("Ravnos").test(game, minion))
                                 .isPresent())
+                        .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
+                        .map(game::getView)
+                        .filter(MasterLocationActions::isCardBeingPlayed)
+                        .flatMap(View::optionalCard)
+                        .filter(MasterLocationActions::isActionCard)
+                        .isPresent())
                 .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                         .min(actionView -> 1)
                         .max(actionView -> {
@@ -3189,9 +3067,9 @@ public final class MasterLocationActions {
                         (game, subject) -> subject != null
                                 && subject.optionalInteger(Attributes.BLOOD, 0) >= 1
                                 && game.view().currentAction()
-                                        .flatMap(a -> a.optionalId(Attributes.RUMOR_MILL_VAMPIRE))
-                                        .map(id -> id.equals(subject.id()))
-                                        .orElse(false)))
+                                .flatMap(a -> a.optionalId(Attributes.RUMOR_MILL_VAMPIRE))
+                                .map(id -> id.equals(subject.id()))
+                                .orElse(false)))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
@@ -3224,8 +3102,8 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
                         && game.views().anyMatch(v -> isReady().and(isVampire()).and(hasClan("Tremere")).test(game, v)
-                                && player.id().equals(v.controllerId())
-                                && v.optionalInteger(Attributes.BLOOD, 0) >= 1))
+                        && player.id().equals(v.controllerId())
+                        && v.optionalInteger(Attributes.BLOOD, 0) >= 1))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
@@ -3235,7 +3113,7 @@ public final class MasterLocationActions {
                             return actionView.game().views()
                                     .filter(v -> pid.equals(v.controllerId())
                                             && isReady().and(isVampire()).and(hasClan("Tremere"))
-                                                    .test(actionView.game(), v)
+                                            .test(actionView.game(), v)
                                             && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                     .map(View::id)
                                     .toList();
@@ -3276,16 +3154,16 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
                         && player.uncontrolled().stream()
-                                .anyMatch(v -> isVampire().and(hasClan("Tremere")).test(game, v)))
+                        .anyMatch(v -> isVampire().and(hasClan("Tremere")).test(game, v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.UNCONTROLLED)
                         .selections(1, 1)
                         .candidates(actionView -> actionView.controller() instanceof PlayerView player
                                 ? player.uncontrolled().stream()
-                                        .filter(v -> isVampire().and(hasClan("Tremere")).test(actionView.game(), v))
-                                        .map(View::id)
-                                        .toList()
+                                .filter(v -> isVampire().and(hasClan("Tremere")).test(actionView.game(), v))
+                                .map(View::id)
+                                .toList()
                                 : List.of())
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
@@ -3349,9 +3227,9 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
                         && game.views().anyMatch(v -> v.isInPlay()
-                                && player.id().equals(v.controllerId())
-                                && isVampire().and(CardRequirements.hasDiscipline("obl")).test(game, v)
-                                && v.optionalInteger(Attributes.BLOOD, 0) >= 1))
+                        && player.id().equals(v.controllerId())
+                        && isVampire().and(CardRequirements.hasDiscipline("obl")).test(game, v)
+                        && v.optionalInteger(Attributes.BLOOD, 0) >= 1))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
@@ -3362,7 +3240,7 @@ public final class MasterLocationActions {
                                     .filter(v -> v.isInPlay()
                                             && pid.equals(v.controllerId())
                                             && isVampire().and(CardRequirements.hasDiscipline("obl"))
-                                                    .test(actionView.game(), v)
+                                            .test(actionView.game(), v)
                                             && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                     .map(View::id)
                                     .toList();
@@ -3408,8 +3286,8 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
                         && game.views().anyMatch(
-                                v -> isReady().and(isVampire()).and(CardRequirements.hasDiscipline("obl")).test(game, v)
-                                        && player.id().equals(v.controllerId())))
+                        v -> isReady().and(isVampire()).and(CardRequirements.hasDiscipline("obl")).test(game, v)
+                                && player.id().equals(v.controllerId())))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
@@ -3419,7 +3297,7 @@ public final class MasterLocationActions {
                             return actionView.game().views()
                                     .filter(v -> pid.equals(v.controllerId())
                                             && isReady().and(isVampire()).and(CardRequirements.hasDiscipline("obl"))
-                                                    .test(actionView.game(), v))
+                                            .test(actionView.game(), v))
                                     .map(View::id)
                                     .toList();
                         })

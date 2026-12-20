@@ -1,12 +1,12 @@
 package net.vekn.vtes.triggers;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.views.View;
+
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-
-import net.vekn.vtes.Game;
-import net.vekn.vtes.views.View;
 
 /**
  * Active transient trigger instance registered in {@link net.vekn.vtes.views.GameView}.

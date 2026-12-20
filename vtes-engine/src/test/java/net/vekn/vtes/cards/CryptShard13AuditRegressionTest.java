@@ -1,44 +1,16 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
+import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.effects.*;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.triggers.TriggerContext;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
 
-import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
-import net.vekn.vtes.triggers.TriggerContext;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Comprehensive regression suite covering every P0, STUB, P1, P2, P3, and UNTESTED_ONLY finding
@@ -493,10 +465,10 @@ class CryptShard13AuditRegressionTest {
         t7.startCombatAtStep(murat, ministryVamp, CombatStep.CHOOSE_STRIKES, t7.bob());
         Card formSerpent = t7.game().cards().byId(CARD_FORM_SERPENT);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t7.game(), formSerpent, null, GameActionType.COMBAT, ministryVamp, t7.bob(), null, 0, 0, 0, 0))
+                        t7.game(), formSerpent, null, GameActionType.COMBAT, ministryVamp, t7.bob(), null, 0, 0, 0, 0))
                 .bloodCost()).isEqualTo(1);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t7.game(), formSerpent, null, GameActionType.MODIFIER, ministryVamp, t7.bob(), null, 0, 0, 0, 0))
+                        t7.game(), formSerpent, null, GameActionType.MODIFIER, ministryVamp, t7.bob(), null, 0, 0, 0, 0))
                 .bloodCost()).isZero();
 
         // 8. Mustafa, The Heir (201026): blocked on AUTO_PASSED [PIB 20150105] & off-impulse; caps blood & resets passes

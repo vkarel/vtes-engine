@@ -1,9 +1,5 @@
 package net.vekn.vtes.messages;
 
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
@@ -21,6 +17,9 @@ import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.GameView;
 import net.vekn.vtes.views.Views;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

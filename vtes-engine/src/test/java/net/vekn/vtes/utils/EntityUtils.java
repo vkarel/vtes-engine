@@ -1,11 +1,11 @@
 package net.vekn.vtes.utils;
 
-import java.util.UUID;
-
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.views.Attributes;
+
+import java.util.UUID;
 
 public class EntityUtils {
     public static Entity createTestGame() {

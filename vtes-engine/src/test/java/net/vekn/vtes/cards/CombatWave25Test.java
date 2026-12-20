@@ -1,9 +1,7 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.views.Attributes;
@@ -36,7 +34,7 @@ class CombatWave25Test {
     @Test
     void shouldMarkAllSixWave25CardsImplemented() {
         CardTestHarness t = CardTestHarness.threePlayer();
-        for (String id : new String[] { "100358", "100674", "100963", "100982", "101518", "101812" }) {
+        for (String id : new String[]{"100358", "100674", "100963", "100982", "101518", "101812"}) {
             assertThat(t.cards().byId(id).isImplemented()).as("card %s implemented", id).isTrue();
         }
     }

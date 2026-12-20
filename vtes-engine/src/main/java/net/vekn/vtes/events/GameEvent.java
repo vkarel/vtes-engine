@@ -10,7 +10,7 @@ public interface GameEvent {
     /**
      * Dispatches this event to the appropriate handler method on the specified {@link GameEventHandler}.
      *
-     * @param game the game instance in which the event is being processed
+     * @param game    the game instance in which the event is being processed
      * @param handler the event handler receiving the event
      */
     void handle(Game game, GameEventHandler handler);

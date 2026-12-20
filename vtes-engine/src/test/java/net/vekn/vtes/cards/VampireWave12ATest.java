@@ -1,22 +1,13 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardsL;
-
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -210,13 +201,13 @@ class VampireWave12ATest {
         Card chiropteran = t.cards().byId(CARD_CHIROPTERAN);
         Card blur = t.cards().byId(CARD_BLUR);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t.game(), stoneTravel, null, GameActionType.MODIFIER, marconius, t.alice(), null, 1, 0, 0, 0))
+                        t.game(), stoneTravel, null, GameActionType.MODIFIER, marconius, t.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isZero();
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t.game(), chiropteran, null, GameActionType.COMBAT, meshenka, t.alice(), null, 1, 0, 0, 0))
+                        t.game(), chiropteran, null, GameActionType.COMBAT, meshenka, t.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isZero();
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t.game(), blur, null, GameActionType.COMBAT, miller, t.alice(), null, 1, 0, 0, 0))
+                        t.game(), blur, null, GameActionType.COMBAT, miller, t.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isZero();
 
         // March Halcyon (200911): no Blood Hunt if diablerized

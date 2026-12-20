@@ -1,20 +1,13 @@
 package net.vekn.vtes.effects;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.Predicate;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EffectDuration;
 import net.vekn.vtes.enums.MinionRestriction;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.View;
+
+import java.util.*;
+import java.util.function.Predicate;
 
 /**
  * Helper for serializing, querying, and expiring timed {@link MinionRestriction} entries on

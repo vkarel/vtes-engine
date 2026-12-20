@@ -9,7 +9,6 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
-
 import org.junit.jupiter.api.Test;
 
 import static net.vekn.vtes.cards.CardTestHarness.Arg;

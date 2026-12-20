@@ -1,5 +1,16 @@
 package net.vekn.vtes.frontend;
 
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.context.Context;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import net.vekn.vtes.protocol.*;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.MDC;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -12,31 +23,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.slf4j.MDC;
-
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
-
-import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.context.Context;
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.ClaimGameRequest;
-import net.vekn.vtes.protocol.CreateScenarioRequest;
-import net.vekn.vtes.protocol.ErrorResponse;
-import net.vekn.vtes.protocol.FrontendInstanceRegistration;
-import net.vekn.vtes.protocol.GameLobby;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.InboundMessageEnvelope;
-import net.vekn.vtes.protocol.PlayerRegistrationRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationResponse;
-import net.vekn.vtes.protocol.SubscribeGameRequest;
-import net.vekn.vtes.protocol.TraceHeaders;
 
 /**
  * JDK {@link HttpClient}-backed implementation of {@link FrontendClusterClient} communicating with

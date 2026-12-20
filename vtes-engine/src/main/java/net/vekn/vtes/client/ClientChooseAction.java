@@ -1,10 +1,10 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Minimal action descriptor providing all per-action fields required alongside
@@ -12,9 +12,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * {@link net.vekn.vtes.messages.ChooseGameAction} command, enriched with optional
  * presentation metadata (human-readable label, description, required disciplines, and mode level).
  *
- * @param actionId    game action definition identifier, must not be null
- * @param subjectId   subject entity UUID (nullable)
- * @param providerId  provider entity UUID (nullable)
+ * @param actionId        game action definition identifier, must not be null
+ * @param subjectId       subject entity UUID (nullable)
+ * @param providerId      provider entity UUID (nullable)
  * @param label           optional human-readable display label (e.g. {@code "Dust Up [ani]"})
  * @param description     optional human-readable summary of what the action does
  * @param disciplines     optional ordered list of required discipline codes (lowercase = inferior, UPPERCASE = superior)

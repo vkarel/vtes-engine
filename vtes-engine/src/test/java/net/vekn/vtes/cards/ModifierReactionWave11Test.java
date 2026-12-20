@@ -1,21 +1,11 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.VoteSide;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -141,6 +131,7 @@ class ModifierReactionWave11Test {
         CardView et = t4.spawnHandCard(t4.alice(), "100670");
         t4.enterMinionPhase(t4.alice());
         t4.playAction(t4.alice(), StandardGameActions.HUNT, laibon0, null);
+        t4.advanceActionTo(ActionState.BLOCKS_DECLINED);
         t4.playAction(t4.alice(), "100670", laibon0, et);
         t4.resolveCurrentActionUnblocked();
         assertThat(laibon0.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(3); // 1 base + 2 bonus
@@ -209,8 +200,9 @@ class ModifierReactionWave11Test {
         CardView wc = t10.spawnHandCard(t10.alice(), "102143");
         t10.enterMinionPhase(t10.alice());
         t10.playAction(t10.alice(), StandardGameActions.HUNT, akun, null);
+        t10.advanceActionTo(ActionState.POST_ACTION);
         t10.playAction(t10.alice(), "102143", akun, wc);
-        t10.resolveCurrentActionUnblocked();
+        t10.passAllActionImpulse();
         assertThat(akun.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(5);
     }
 

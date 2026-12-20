@@ -1,8 +1,7 @@
 package net.vekn.vtes.events;
 
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Game;
+import org.junit.jupiter.api.Test;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;

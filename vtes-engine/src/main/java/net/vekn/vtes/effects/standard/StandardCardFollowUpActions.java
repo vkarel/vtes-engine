@@ -1,69 +1,27 @@
 package net.vekn.vtes.effects.standard;
 
-import net.vekn.vtes.effects.definitions.ActionContextCondition;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectConsumer;
-import net.vekn.vtes.effects.arguments.AllocationArgument;
-import net.vekn.vtes.effects.definitions.BlockRestrictionPredicate;
-import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.arguments.NumberRangeArgument;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.Cards;
-import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.arguments.*;
+import net.vekn.vtes.effects.definitions.*;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasPriority;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inRegion;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
+import java.util.*;
+import java.util.function.BiPredicate;
 
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.effects.standard.StandardGameActions.*;
 
 /**
@@ -124,7 +82,7 @@ public final class StandardCardFollowUpActions {
      * torpor.
      *
      * @return the {@link GameActionDefinition} for blocked self-rescue diablerie
-     *         choice
+     * choice
      */
     public static GameActionDefinition selfRescueBlockedDiablerie() {
         return GameActionDefinitionBuilder.create(SELF_RESCUE_BLOCKED_DIABLERIE)
@@ -1023,8 +981,8 @@ public final class StandardCardFollowUpActions {
 
         boolean hasDisciplineChoice = game.views().anyMatch(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                 && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
-                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
-                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
                 && isDisciplineCard(v));
         if (hasDisciplineChoice) {
             openFollowUpPrompt(game, WATERS_OF_DUAT_DISCIPLINE, player.id(), card.id(), action.id());
@@ -1227,8 +1185,11 @@ public final class StandardCardFollowUpActions {
                                 .orElse(null);
                         if (vamp != null && ally != null
                                 && vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !vamp.isContested()
                                 && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1
-                                && ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                && ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !ally.isContested()
+                                && ally.optionalBoolean(Attributes.LOCKED, false)) {
                             payBlood(vamp, 1);
                             ally.set(Attributes.LOCKED, false);
                             game.view().appendActionLogDetail(
@@ -1293,12 +1254,12 @@ public final class StandardCardFollowUpActions {
                         .selections(2, 2)
                         .candidates(av -> av.controller() instanceof PlayerView player
                                 ? player.hand().stream()
-                                        .filter(c -> c.optionalCard()
-                                                .map(card -> card.get(Card.TYPE) != null
-                                                        && card.get(Card.TYPE).contains("Combat"))
-                                                .orElse(false))
-                                        .map(View::id)
-                                        .toList()
+                                .filter(c -> c.optionalCard()
+                                        .map(card -> card.get(Card.TYPE) != null
+                                                && card.get(Card.TYPE).contains("Combat"))
+                                        .orElse(false))
+                                .map(View::id)
+                                .toList()
                                 : List.of())
                         .build())
                 .evaluate((game, av) -> {
@@ -1392,7 +1353,7 @@ public final class StandardCardFollowUpActions {
      * capacity is greater than the diablerist's capacity.
      *
      * @return the {@link GameActionDefinition} for diablerie discipline library
-     *         search
+     * search
      */
     public static GameActionDefinition diablerieSearchDiscipline() {
         return GameActionDefinitionBuilder.create(DIABLERIE_SEARCH_DISCIPLINE)
@@ -1587,8 +1548,8 @@ public final class StandardCardFollowUpActions {
                 }
                 if (("Ally".equals(cardType) || "Retainer".equals(cardType))
                         && subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                                && !att.isContested()
-                                && "100526".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        && !att.isContested()
+                        && "100526".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
                     return false;
                 }
             }
@@ -1602,6 +1563,37 @@ public final class StandardCardFollowUpActions {
                     && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                     && !subject.isContested()
                     && "200612".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                return true;
+            }
+            if (provider.optionalBoolean(Attributes.ECHO_OF_HARMONIES_HELD, false)
+                    && subject != null
+                    && provider.attachedToId().map(subject.id()::equals).orElse(false)
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !subject.isContested()) {
+                return true;
+            }
+            // Hay Ride (100899): chosen Blood Brother may play the stored action card from ash heap as next action.
+            if (region == Region.ASH_HEAP
+                    && subject != null
+                    && game != null
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !subject.isContested()) {
+                PlayerView ctrl = subject.optionalId(Attributes.CONTROLLER)
+                        .map(game.view()::player)
+                        .orElse(null);
+                if (ctrl != null
+                        && Optional.of(subject.id()).equals(ctrl.optionalId(Attributes.HAY_RIDE_CHOSEN_BB))
+                        && Optional.of(provider.id()).equals(ctrl.optionalId(Attributes.HAY_RIDE_ACTION_CARD))) {
+                    return true;
+                }
+            }
+            // Massassi's Honor (101186): chosen Osebo may play stowed cards on Massassi's Honor as if from hand.
+            if (provider.optionalBoolean(Attributes.MASSASSI_STOWED_CARD, false)
+                    && subject != null
+                    && game != null
+                    && Optional.of(subject.id()).equals(game.view().optionalId(Attributes.MASSASSI_HONOR_ACTOR))
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !subject.isContested()) {
                 return true;
             }
             if (region != Region.REMOVED || subject == null || game == null

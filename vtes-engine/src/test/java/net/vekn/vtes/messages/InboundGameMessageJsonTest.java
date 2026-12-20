@@ -1,18 +1,16 @@
 package net.vekn.vtes.messages;
 
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.VoteSide;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

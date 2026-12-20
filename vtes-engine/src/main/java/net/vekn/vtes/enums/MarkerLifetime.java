@@ -12,31 +12,49 @@ import java.util.Objects;
  */
 public enum MarkerLifetime {
 
-    /** Cleared across all entities when the current minion action ends. */
+    /**
+     * Cleared across all entities when the current minion action ends.
+     */
     ACTION_END("tmp:action:"),
 
-    /** Cleared across all entities when the current combat ends. */
+    /**
+     * Cleared across all entities when the current combat ends.
+     */
     COMBAT_END("tmp:combat:"),
 
-    /** Cleared on the unlocking Methuselah and their controlled entities at the start of their unlock phase. */
+    /**
+     * Cleared on the unlocking Methuselah and their controlled entities at the start of their unlock phase.
+     */
     UNLOCK_PHASE_BEGIN_CONTROLLER("tmp:unlock_ctrl:"),
 
-    /** Cleared across all entities at the start of any Methuselah's unlock phase. */
+    /**
+     * Cleared across all entities at the start of any Methuselah's unlock phase.
+     */
     UNLOCK_PHASE_BEGIN_GLOBAL("tmp:unlock:"),
 
-    /** Cleared across all entities at the end of the unlock phase. */
+    /**
+     * Cleared across all entities at the end of the unlock phase.
+     */
     UNLOCK_PHASE_END("tmp:unlock_end:"),
 
-    /** Cleared on the active Methuselah and their controlled entities at the end of the master phase. */
+    /**
+     * Cleared on the active Methuselah and their controlled entities at the end of the master phase.
+     */
     MASTER_PHASE_END("tmp:master_end:"),
 
-    /** Cleared on the active Methuselah and their controlled entities at the end of the discard phase. */
+    /**
+     * Cleared on the active Methuselah and their controlled entities at the end of the discard phase.
+     */
     DISCARD_PHASE_END_ACTIVE("tmp:eot_active:"),
 
-    /** Cleared on entities owned by the active Methuselah at the end of the discard phase. */
+    /**
+     * Cleared on entities owned by the active Methuselah at the end of the discard phase.
+     */
     DISCARD_PHASE_END_OWNER("tmp:eot_owner:"),
 
-    /** Cleared across all entities at the end of the discard phase. */
+    /**
+     * Cleared across all entities at the end of the discard phase.
+     */
     DISCARD_PHASE_END_GLOBAL("tmp:eot:");
 
     private final String prefix;

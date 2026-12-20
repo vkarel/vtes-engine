@@ -1,9 +1,9 @@
 package net.vekn.vtes.events;
 
+import net.vekn.vtes.Game;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import net.vekn.vtes.Game;
 
 /**
  * Event requesting a player to draw cards from their library into hand up to their hand size.

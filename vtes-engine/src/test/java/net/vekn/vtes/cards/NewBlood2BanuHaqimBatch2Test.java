@@ -1,6 +1,5 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
@@ -13,6 +12,8 @@ import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.ReferendumView;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

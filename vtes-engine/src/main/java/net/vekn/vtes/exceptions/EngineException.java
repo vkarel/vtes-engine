@@ -33,7 +33,7 @@ public abstract class EngineException extends RuntimeException {
      * Constructs a new engine exception with the specified detail message and cause.
      *
      * @param message the detail message
-     * @param cause the root cause
+     * @param cause   the root cause
      */
     public EngineException(String message, Throwable cause) {
         super(message, cause);

@@ -1,78 +1,24 @@
 package net.vekn.vtes.effects.standard;
 
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DeclaredStrike;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.DeclaredStrike;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.controlsMinionMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ANARCH_FREE_PRESS_HUNT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.BLEED;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ENCHANTING_GAZE_FAIL_BLOCK;
-import static net.vekn.vtes.effects.standard.StandardGameActions.GNAEUS_UNLOCK_DAMAGE;
-import static net.vekn.vtes.effects.standard.StandardGameActions.POCKET_OUT_OF_TIME_QUEUE_COMBAT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.REVELATION_OF_THE_SERPENT_UNLOCK;
-import static net.vekn.vtes.effects.standard.StandardGameActions.RUTORS_HAND_DECISION;
-import static net.vekn.vtes.effects.standard.StandardGameActions.SHOW_OF_FORCE_STRENGTH_INF;
-import static net.vekn.vtes.effects.standard.StandardGameActions.SHOW_OF_FORCE_STRENGTH_SUP;
-import static net.vekn.vtes.effects.standard.StandardGameActions.applyNonCombatAggravatedDamage;
-import static net.vekn.vtes.effects.standard.StandardGameActions.burnCorruptionCounters;
-import static net.vekn.vtes.effects.standard.StandardGameActions.corruptionCounters;
-import static net.vekn.vtes.effects.standard.StandardGameActions.eligibleHuntingGroundTargets;
-import static net.vekn.vtes.effects.standard.StandardGameActions.finishParentFollowUp;
-import static net.vekn.vtes.effects.standard.StandardGameActions.gainBloodCapped;
-import static net.vekn.vtes.effects.standard.StandardGameActions.isControlledBy;
-import static net.vekn.vtes.effects.standard.StandardGameActions.openFollowUpPrompt;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
+import java.util.*;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
+import static net.vekn.vtes.effects.standard.StandardGameActions.*;
 
 /**
  * Domain helpers for combat-card effects, multi-combat continuation, and combat/post-combat resolution.
@@ -335,12 +281,12 @@ public final class CombatContinuationActions {
                         CardRequirements.hasBlockingMinion(),
                         (game, subject) -> game != null && subject != null
                                 && game.view().currentAction()
-                                        .filter(a -> subject.id().equals(a.actingMinionId())
-                                                && a.optionalInteger(Attributes.ENCHANTING_GAZE_FAIL_USES, 0) > 0
-                                                && a.blockingMinion()
-                                                        .map(b -> corruptionCounters(b, a.actingPlayerId()) >= 1)
-                                                        .orElse(false))
-                                        .isPresent()))
+                                .filter(a -> subject.id().equals(a.actingMinionId())
+                                        && a.optionalInteger(Attributes.ENCHANTING_GAZE_FAIL_USES, 0) > 0
+                                        && a.blockingMinion()
+                                        .map(b -> corruptionCounters(b, a.actingPlayerId()) >= 1)
+                                        .orElse(false))
+                                .isPresent()))
                 .build();
     }
 
@@ -369,7 +315,9 @@ public final class CombatContinuationActions {
         UUID targetPlayerId = targetOpt.get().id();
         boolean hasEligibleTarget = game.views()
                 .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                        && !v.isContested()
                         && isMinion().test(game, v)
                         && corruptionCounters(v, actingPlayerId) >= 2);
         if (hasEligibleTarget) {
@@ -387,7 +335,7 @@ public final class CombatContinuationActions {
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
-                        .regions(Region.READY)
+                        .regions(Region.READY, Region.TORPOR)
                         .selections(0, 1)
                         .candidates(actionView -> {
                             UUID targetPlayerId = actionView.optionalId(Attributes.TARGET_PLAYER).orElse(null);
@@ -397,7 +345,9 @@ public final class CombatContinuationActions {
                             UUID actingPlayerId = actionView.controllerId();
                             return actionView.game().views()
                                     .filter(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                                            && !v.isContested()
                                             && isMinion().test(actionView.game(), v)
                                             && corruptionCounters(v, actingPlayerId) >= 2)
                                     .map(View::id)
@@ -536,7 +486,7 @@ public final class CombatContinuationActions {
                 .assignable(isVampire())
                 .usable(allOf(
                         isReady(),
-                        canPayBlood(1),
+                        hasRawBlood(1),
                         StandardGameActions::canQueueCombatAtEndOfCombat,
                         (game, subject) -> game != null && subject != null && game.view().currentCombat()
                                 .flatMap(CombatView::parentAction)
@@ -629,7 +579,7 @@ public final class CombatContinuationActions {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
-                        Attributes.ANARCH_FREE_PRESS_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                Attributes.ANARCH_FREE_PRESS_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose whether to lock The Anarch Free Press for +1 blood")
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("YES", "Lock The Anarch Free Press (+1 blood)"),
@@ -670,8 +620,8 @@ public final class CombatContinuationActions {
                 .description((game, subject) -> {
                     boolean hasBaron = subject != null
                             && controlsMinionMatching(
-                                    allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON)))
-                                    .test(game, subject);
+                            allOf(isReady(), isVampire(), CardRequirements.hasTitle(Title.BARON)))
+                            .test(game, subject);
                     return hasBaron
                             ? "(Baron) Two Anarchs gain 1 blood each"
                             : "Anarch gains 1 blood";
@@ -751,30 +701,6 @@ public final class CombatContinuationActions {
                         provider.set(Attributes.HUNTING_GROUND_USED, 1);
                     }
                 });
-    }
-
-    /**
-     * Resolves {@code Heroic Might}: puts the card in play attached to the acting
-     * vampire and records its discipline level ({@code inferior} or
-     * {@code superior}).
-     *
-     * @param game     the current game instance, may be {@code null}
-     * @param action   the ongoing action view, may be {@code null}
-     * @param superior {@code true} if played at superior Potence
-     */
-    public static void resolveAttachHeroicMight(Game game, ActionView action, boolean superior) {
-        Objects.requireNonNull(game, "game is null");
-        Objects.requireNonNull(action, "action is null");
-        View actor = action.actingMinion();
-        View card = action.sourceCard().orElse(null);
-        if (actor == null || card == null) {
-            return;
-        }
-        card.moveTo(Region.IN_PLAY);
-        card.set(Attributes.EFFECT_LEVEL,
-                superior ? Attributes.EFFECT_LEVEL_SUPERIOR : Attributes.EFFECT_LEVEL_INFERIOR);
-        actor.attachView(card);
-        action.actingPlayer().reconcile();
     }
 
     /**
@@ -967,7 +893,7 @@ public final class CombatContinuationActions {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
-                        Attributes.RUTORS_HAND_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                Attributes.RUTORS_HAND_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose whether to burn 3 blood or take 1 aggravated damage")
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("BURN_3_BLOOD", "Burn 3 blood (immune to damage)"),

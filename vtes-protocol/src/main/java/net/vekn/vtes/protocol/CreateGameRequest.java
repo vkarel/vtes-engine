@@ -1,10 +1,10 @@
 package net.vekn.vtes.protocol;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Request sent to {@code vtes-backend} to initialize and persist a new VTES match with seated

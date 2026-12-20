@@ -1,40 +1,22 @@
 package net.vekn.vtes.cards;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.ChooseStrike;
-import net.vekn.vtes.messages.DeclareBlock;
-import net.vekn.vtes.messages.DeclareBlocked;
-import net.vekn.vtes.messages.PassActionImpulse;
-import net.vekn.vtes.messages.PassCombatImpulse;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
+import net.vekn.vtes.messages.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.triggers.StandardTriggers;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
-
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -239,7 +221,11 @@ class TwoPlayerActionModifiersBatchB2Test {
     private List<GameActionDefinition> usableDefinitions(Game game, View provider, View subject) {
         return provider.optionalString(Attributes.CARD_ID)
                 .map(game.cards()::byId)
-                .map(card -> card.gameActions(game)
+                .map(card -> java.util.stream.Stream.concat(
+                                card.gameActions(game),
+                                card.providedGameActionIds().stream()
+                                        .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                                        .filter(java.util.Objects::nonNull))
                         .filter(def -> def.isAssignable(game, subject) && def.isUsable(game, provider, subject))
                         .toList())
                 .orElse(List.of());
@@ -457,8 +443,9 @@ class TwoPlayerActionModifiersBatchB2Test {
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
         drain(f.game());
 
-        GameActionDefinition failDef = usableDefinitions(f.game(), fp, f.aliceVamp())
-                .stream().findFirst().orElseThrow();
+        GameActionDefinition failDef = f.aliceVamp().usableGameActions().stream()
+                .filter(d -> StandardGameActions.FEVER_PITCH_FAIL_BLOCK.equals(d.id()))
+                .findFirst().orElseThrow();
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
                 .actionId(failDef.id())
@@ -526,12 +513,17 @@ class TwoPlayerActionModifiersBatchB2Test {
         passAllCancel(f.game());
         drain(f.game());
 
-        // Resolve the bleed action -> queued combat starts immediately afterward
+        // Resolve the bleed action -> queued combat starts as part of the action ([ANK 20170918-2])
         passAllActionImpulse(f.game(), f.alice(), f.bob());
-        assertThat(f.game().view().currentAction()).isEmpty();
+        assertThat(f.game().view().currentAction()).isPresent();
         assertThat(f.game().view().currentCombat()).isPresent();
         assertThat(f.game().view().currentCombat().get().actingMinionId()).isEqualTo(aliceCathari2.id());
         assertThat(f.game().view().currentCombat().get().defendingMinionId()).isEqualTo(f.bobVamp().id());
+        // Finishing the queued combat completes the action
+        passAllCombat(f.game(), f.alice(), f.bob());
+        passAllActionImpulse(f.game(), f.alice(), f.bob());
+        assertThat(f.game().view().currentCombat()).isEmpty();
+        assertThat(f.game().view().currentAction()).isEmpty();
     }
 
     @Test

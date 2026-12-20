@@ -1,25 +1,8 @@
 package net.vekn.vtes;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.logging.Logger;
-import java.util.stream.Stream;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.client.ClientGameUpdate;
@@ -27,25 +10,17 @@ import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
+import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.combat.CombatEffectDefinitions;
 import net.vekn.vtes.effects.definitions.ActionDefinitions;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinitions;
-import net.vekn.vtes.effects.combat.CombatEffectDefinitions;
-import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.definitions.GameActionDefinitions;
 import net.vekn.vtes.effects.definitions.ReferendumDefinitions;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameMode;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.TitleUniqueness;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.GameEvent;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.events.GameEventQueue;
-import net.vekn.vtes.exceptions.EngineException;
-import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
-import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.exceptions.EngineSerializationException;
-import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.exceptions.*;
 import net.vekn.vtes.messages.GameInput;
 import net.vekn.vtes.messages.GameMessageHandler;
 import net.vekn.vtes.messages.GameOutput;
@@ -56,11 +31,11 @@ import net.vekn.vtes.model.IdProvider;
 import net.vekn.vtes.model.LoggerProvider;
 import net.vekn.vtes.triggers.TriggerDefinitions;
 import net.vekn.vtes.utils.TextFormatter;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
+
+import java.util.*;
+import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 /**
  * Root game aggregate and execution engine for Vampire: The Eternal Struggle.
@@ -68,7 +43,9 @@ import net.vekn.vtes.views.View;
  * rule evaluation.
  */
 public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerProvider {
-    /** Default safety bound on consecutive events drained by {@link #handleAllEvents()}. */
+    /**
+     * Default safety bound on consecutive events drained by {@link #handleAllEvents()}.
+     */
     public static final int DEFAULT_MAX_EVENTS = 10_000;
 
     private static final Logger LOG = Logger.getLogger(Game.class.getName());
@@ -133,7 +110,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * Polls and processes the next event from the game event queue.
      *
      * @return {@code true} if an event was processed; {@code false} if the queue
-     *         was empty
+     * was empty
      */
     public boolean handleEvent() {
         if (queue().isEmpty()) {
@@ -609,7 +586,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .filter(v -> v.isInPlay()
                         || v.isAnyContested()
                         || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                && v.optionalCard().map(Card::isAlly).orElse(false)))
+                        && v.optionalCard().map(Card::isAlly).orElse(false)))
                 .toList();
 
         if (!matches.isEmpty()) {
@@ -626,11 +603,11 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             // pre-contest abilities may resolve before entering contest.
             if (("200076".equals(cardId)
                     && enteringView.optionalBoolean(
-                            net.vekn.vtes.cards.crypt.CryptCardsAmToAz.ANARCH_CONVERT_ENTER_PLAY_PENDING, false))
+                    net.vekn.vtes.cards.crypt.CryptCardsAmToAz.ANARCH_CONVERT_ENTER_PLAY_PENDING, false))
                     || ("200434".equals(cardId)
-                            && enteringView.optionalBoolean(Attributes.ERLIK_ENTER_PLAY_PENDING, false))
+                    && enteringView.optionalBoolean(Attributes.ERLIK_ENTER_PLAY_PENDING, false))
                     || ("200632".equals(cardId)
-                            && enteringView.optionalBoolean(Attributes.INEZ_ENTER_PLAY_PENDING, false))) {
+                    && enteringView.optionalBoolean(Attributes.INEZ_ENTER_PLAY_PENDING, false))) {
                 return context.leave(false);
             }
             boolean twoPlayerVampire = view().gameMode() == GameMode.TWO_PLAYER && card.isVampire();
@@ -674,7 +651,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .anyMatch(v -> v.isInPlay()
                         || v.isAnyContested()
                         || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                && v.optionalCard().map(Card::isAlly).orElse(false)));
+                        && v.optionalCard().map(Card::isAlly).orElse(false)));
     }
 
     /**
@@ -930,7 +907,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      *
      * @param action the game action view to remove, must not be null
      * @return {@code true} if the game action stack is now empty; {@code false} if
-     *         parent actions remain
+     * parent actions remain
      * @throws EngineInvalidArgumentException if {@code action} is null
      */
     public boolean removeGameAction(GameActionView action) {
@@ -961,7 +938,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      *
      * @param actionId the UUID of the game action, must not be null
      * @return {@code true} if the game action stack is now empty; {@code false} if
-     *         parent actions remain
+     * parent actions remain
      * @throws EngineInvalidArgumentException if {@code actionId} is null
      * @throws EngineNoSuchElementException   if no game action view exists for the
      *                                        ID

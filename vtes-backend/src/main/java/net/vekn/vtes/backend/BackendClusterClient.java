@@ -1,13 +1,9 @@
 package net.vekn.vtes.backend;
 
+import net.vekn.vtes.protocol.*;
+
 import java.util.Optional;
 import java.util.UUID;
-
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.OutboundMessageEnvelope;
-import net.vekn.vtes.protocol.PlayerRoute;
 
 /**
  * HTTP client boundary used by {@code vtes-backend} to coordinate with {@code vtes-registry}

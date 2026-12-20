@@ -1,8 +1,8 @@
 package net.vekn.vtes.model;
 
-import java.util.List;
-
 import net.vekn.vtes.effects.AttributeEffect;
+
+import java.util.List;
 
 /**
  * Provider interface for retrieving the list of attribute effects modifying an object.

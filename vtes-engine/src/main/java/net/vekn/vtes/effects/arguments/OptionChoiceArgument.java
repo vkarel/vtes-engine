@@ -1,21 +1,12 @@
 package net.vekn.vtes.effects.arguments;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.Function;
-
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.messages.ArgumentValue;
 import net.vekn.vtes.views.GameActionView;
+
+import java.util.*;
+import java.util.function.Function;
 
 /**
  * {@link GameActionArgument} implementation that evaluates discrete enum or domain choices

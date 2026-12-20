@@ -1,25 +1,21 @@
 package net.vekn.vtes.effects.combat;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+
+import java.util.*;
 
 /**
  * Immutable serializable combat damage packet tracking damage amount, type, prevention progress,
  * and source attribution so dodge and prevention filters can distinguish minion vs. environmental
  * damage accurately.
  *
- * @param packetId        non-negative monotonic packet identifier within the combat
- * @param targetMinionId  UUID of the target minion receiving the damage, must not be null
- * @param sourceKind      attribution classifying minion vs. retainer vs. card damage, must not be null
- * @param sourceEntityId  UUID of the damage-dealing entity (minion, retainer, or card), must not be null
- * @param sourceCardId    optional card definition identifier backing the source, or {@code null}
- * @param damageType      {@link DamageType#NORMAL} or {@link DamageType#AGGRAVATED}, must not be null
+ * @param packetId               non-negative monotonic packet identifier within the combat
+ * @param targetMinionId         UUID of the target minion receiving the damage, must not be null
+ * @param sourceKind             attribution classifying minion vs. retainer vs. card damage, must not be null
+ * @param sourceEntityId         UUID of the damage-dealing entity (minion, retainer, or card), must not be null
+ * @param sourceCardId           optional card definition identifier backing the source, or {@code null}
+ * @param damageType             {@link DamageType#NORMAL} or {@link DamageType#AGGRAVATED}, must not be null
  * @param initialAmount          strictly positive initial damage amount
  * @param preventedAmount        cumulative prevented points in {@code [0, initialAmount]}
  * @param fortitudeUnpreventable {@code true} if this damage cannot be prevented by cards requiring Fortitude

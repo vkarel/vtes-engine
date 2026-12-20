@@ -1,9 +1,9 @@
 package net.vekn.vtes;
 
+import net.vekn.vtes.model.Entity;
+
 import java.util.Collection;
 import java.util.stream.Stream;
-
-import net.vekn.vtes.model.Entity;
 
 /**
  * Provider interface for accessing the collection of game entities.

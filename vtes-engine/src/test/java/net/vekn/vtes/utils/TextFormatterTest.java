@@ -1,13 +1,12 @@
 package net.vekn.vtes.utils;
 
+import net.vekn.vtes.enums.EntityType;
+import net.vekn.vtes.model.Entity;
+import org.junit.jupiter.api.Test;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.model.Entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

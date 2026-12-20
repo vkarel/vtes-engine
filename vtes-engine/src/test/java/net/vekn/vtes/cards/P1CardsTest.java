@@ -1,34 +1,20 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.client.ClientStateSerializer;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.triggers.TriggerContext;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 import java.util.UUID;
 
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
-import net.vekn.vtes.triggers.TriggerContext;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Comprehensive unit and integration tests for all 18 Priority 1 (P1) cards
@@ -128,6 +114,7 @@ class P1CardsTest {
 
         t.declareBleed(t.alice(), actor);
         t.passActionImpulse(t.alice()).declareBlock(t.bob(), blocker).passActionImpulse(t.bob());
+        t.declareBlocked(t.alice()).passActionImpulse(t.bob());
 
         t.playCardAction(t.alice(), cot, 0, actor);
 

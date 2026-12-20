@@ -1,17 +1,11 @@
 package net.vekn.vtes.client;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.ActionOutcome;
 import net.vekn.vtes.enums.ActionState;
+
+import java.util.*;
 
 /**
  * Typed client projection of the currently ongoing minion action, including evaluated stealth,

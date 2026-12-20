@@ -31,6 +31,7 @@
 - [x] The same applies to press step. If minion uses press, he must wait for opposing minion to use his press before using another.
 - [x] When card granting maneuver is used in determine range step. The range is changed immediately no need to wait. If you gain maneuver any other way it is stored for future use.
 - [x] When card granting press is used in press step. The continuation of combat is changed immediately no need to wait. If you gain press any other way it is stored for future use.
+- [ ] Go through crypt cards and each vampire action, they are not using much of card requirements and so there is a lot of duplication
 
 ## Card Pool
 - [x] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)

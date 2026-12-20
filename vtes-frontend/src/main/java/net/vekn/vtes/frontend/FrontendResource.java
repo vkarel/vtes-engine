@@ -1,43 +1,18 @@
 package net.vekn.vtes.frontend;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import jakarta.inject.Inject;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.DELETE;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.HeaderParam;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.PUT;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-
+import net.vekn.vtes.protocol.*;
 import org.slf4j.MDC;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.CreateScenarioRequest;
-import net.vekn.vtes.protocol.ErrorResponse;
-import net.vekn.vtes.protocol.GameLobby;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.OutboundMessageEnvelope;
-import net.vekn.vtes.protocol.TraceHeaders;
+import java.util.*;
 
 /**
  * REST API resource for {@code vtes-frontend}, exposing health checks, backend-to-client push
@@ -235,12 +210,12 @@ public class FrontendResource {
         GameLobby.CreateLobbyRequest normalized = request.gameId() != null
                 ? request
                 : new GameLobby.CreateLobbyRequest(
-                        gameId,
-                        request.hostExternalId(),
-                        request.hostName(),
-                        request.hostDeckUrl(),
-                        request.gameMode(),
-                        request.deckValidator());
+                gameId,
+                request.hostExternalId(),
+                request.hostName(),
+                request.hostDeckUrl(),
+                request.gameMode(),
+                request.deckValidator());
         return proxyRedactedLobbyResponse(
                 clusterClient.createLobby(route.get().backendBaseUrl(), normalized),
                 request.hostExternalId());
@@ -388,7 +363,7 @@ public class FrontendResource {
      * @param deliveryKey per-session delivery key header
      * @param envelope    outbound delivery envelope from {@code vtes-backend}
      * @return {@code 204 No Content} if delivered, {@code 401 Unauthorized} if key is missing/invalid,
-     *         {@code 404 Not Found} if offline, or {@code 400 Bad Request}
+     * {@code 404 Not Found} if offline, or {@code 400 Bad Request}
      */
     @POST
     @Path("/deliver")
@@ -428,7 +403,7 @@ public class FrontendResource {
      * @param supersededByEpoch newer connection epoch superseding any older local socket
      * @param deliveryKey       per-session delivery key header of the superseded session
      * @return {@code 204 No Content}, {@code 401 Unauthorized} if key is missing/invalid,
-     *         or {@code 400 Bad Request} when parameters are invalid
+     * or {@code 400 Bad Request} when parameters are invalid
      */
     @DELETE
     @Path("/sessions/{playerExternalId}")

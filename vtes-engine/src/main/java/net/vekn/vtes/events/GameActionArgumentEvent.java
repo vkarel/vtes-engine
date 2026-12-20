@@ -1,10 +1,10 @@
 package net.vekn.vtes.events;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.messages.ArgumentValue;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Event fired when an argument value is provided for a pending game action.

@@ -1,11 +1,11 @@
 package net.vekn.vtes.effects.combat;
 
-import java.util.Optional;
-
+import net.vekn.vtes.Game;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.Game;
 import net.vekn.vtes.views.View;
+
+import java.util.Optional;
 
 /**
  * Predicate evaluated dynamically against a striker minion and strike candidate to determine

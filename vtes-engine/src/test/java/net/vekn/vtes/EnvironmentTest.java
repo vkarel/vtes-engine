@@ -1,36 +1,23 @@
 package net.vekn.vtes;
 
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ClientGameUpdate;
 import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.client.ClientSerializationProfile;
 import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.decks.DeckValidator;
-import net.vekn.vtes.decks.StandardDeckValidator;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionDefinitions;
-import net.vekn.vtes.effects.definitions.ActionDefinitionsRepository;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinitions;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinitionsRepository;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.definitions.GameActionDefinitions;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionsRepository;
+import net.vekn.vtes.effects.definitions.*;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.messages.GameOutput;
 import net.vekn.vtes.messages.GameStateMessage;
 import net.vekn.vtes.messages.OutboundGameMessage;
 import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Views;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

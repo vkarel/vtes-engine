@@ -1,8 +1,8 @@
 package net.vekn.vtes.protocol;
 
-import java.util.Objects;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.Objects;
 
 /**
  * Request sent by a {@code vtes-backend} instance to {@code vtes-registry} to extend an active

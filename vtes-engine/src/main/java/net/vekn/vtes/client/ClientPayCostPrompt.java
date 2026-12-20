@@ -1,8 +1,8 @@
 package net.vekn.vtes.client;
 
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.UUID;
 
 /**
  * Client-facing prompt describing an active interactive {@code PAY_COST} window

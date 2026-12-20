@@ -1,60 +1,28 @@
 package net.vekn.vtes.effects.standard;
 
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.arguments.NumberRangeArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.PressGrant;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
+import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasPriority;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
-import static net.vekn.vtes.effects.standard.StandardGameActions.BLOCK_COST_DECISION;
-import static net.vekn.vtes.effects.standard.StandardGameActions.DAWN_OPERATION_DECISION;
-import static net.vekn.vtes.effects.standard.StandardGameActions.EYES_OF_THE_WILD_INTERCEPT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.FEVER_PITCH_ATTACH_DECISION;
-import static net.vekn.vtes.effects.standard.StandardGameActions.TRUE_LOVES_FACE_CANCEL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.TRUTH_IN_DARKNESS_UNLOCK;
-import static net.vekn.vtes.effects.standard.StandardGameActions.bleed;
-import static net.vekn.vtes.effects.standard.StandardGameActions.openFollowUpPrompt;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
+import java.util.*;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
+import static net.vekn.vtes.effects.standard.StandardGameActions.*;
 
 /**
  * Domain helpers and follow-up decision prompts for action modifiers, reactions, and pre-resolution hooks.
@@ -177,7 +145,7 @@ public final class ActionModifierReactionHelpers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
-                        Attributes.DAWN_OPERATION_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                Attributes.DAWN_OPERATION_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose whether to cancel the block attempt or continue")
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("CANCEL_BLOCK", "Cancel block attempt"),
@@ -233,6 +201,252 @@ public final class ActionModifierReactionHelpers {
     }
 
     /**
+     * Cancel-window game action ID allowing the blocking minion to burn 1 blood/life ({@code [aus]})
+     * or 2 blood/life ({@code [AUS]}) to cancel {@code Crocodile's Tongue} ({@code 100450}) as played.
+     */
+    public static final String CROCODILES_TONGUE_CANCEL = "100450:cancel";
+
+    /**
+     * Optional follow-up decision ID for {@code Forced March [CEL][FOR]} ({@code 100761}) allowing
+     * the acting vampire to burn 1 blood to unlock after a successful action.
+     */
+    public static final String FORCED_MARCH_UNLOCK_DECISION = "100761:unlock_decision";
+
+    /**
+     * Optional follow-up decision ID for {@code Deadly Secrets [OBF]} ({@code 102376}) allowing the
+     * controller to draw 1 card after a successful political action whose referendum passed.
+     */
+    public static final String DEADLY_SECRETS_DRAW_DECISION = "102376:draw_decision";
+
+    /**
+     * Mandatory unlock-phase game action ID resolving {@code Blade Clot} ({@code 100174}) clot counters
+     * on controlled minions (vampire chooses torpor vs. burn; ally burns).
+     */
+    public static final String BLADE_CLOT_RESOLVE = "100174:clot_resolve";
+
+    /**
+     * Follow-up retrieval prompt ID for {@code The Art of Memory} ({@code 100097}) after a successful action.
+     */
+    public static final String ART_OF_MEMORY_RETRIEVE = "100097:retrieve";
+
+    /**
+     * Combat effect definition ID granting the temporary {@code Blood Brother Ambush} ({@code 100195})
+     * ally its {@code 2R} damage strike.
+     */
+    public static final String BLOOD_BROTHER_AMBUSH_STRIKE = "100195:strike";
+
+    /**
+     * Combat effect definition ID granting the temporary {@code Conscripted Statue [VIS]} ({@code 100412})
+     * ally its optional press during combat.
+     */
+    public static final String CONSCRIPTED_STATUE_PRESS = "100412:press";
+
+    /**
+     * Interactive pool-burning bid prompt ID for {@code Business Pressure} ({@code 100274}).
+     */
+    public static final String BUSINESS_PRESSURE_BID = "100274:bid";
+
+    /**
+     * Referendum action ID allowing an older ready unlocked Camarilla vampire to lock and cancel
+     * the {@code Emissary} ({@code 100638}) Anarch's votes and ballots.
+     */
+    public static final String EMISSARY_CANCEL_VOTES = "100638:cancel_votes";
+
+    /**
+     * Cancel-window action ID allowing the acting vampire with superior {@code False Resonance [CHI]}
+     * ({@code 100697}) to burn 1 blood once this action to cancel an Auspex/Dementation reaction as played.
+     */
+    public static final String FALSE_RESONANCE_ACTIVATE_CANCEL = "100697:activate_cancel";
+
+    /**
+     * Post-combat prompt ID for {@code Follow the Alpha} ({@code 100756}) allowing a controller to play
+     * the card from hand and lock another ready unlocked Gangrel antitribu to enter combat with the
+     * still-ready opposing minion.
+     */
+    public static final String FOLLOW_THE_ALPHA_PLAY = "100756:play";
+
+    /**
+     * Cancel-window game action allowing the blocking minion's controller to have the blocking
+     * minion burn 1 blood/life ({@code [aus]}) or 2 blood/life ({@code [AUS]}) to cancel
+     * {@code Crocodile's Tongue} ({@code 100450}) as it is played.
+     *
+     * @return the {@code 100450:cancel} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition crocodilesTongueCancel() {
+        return GameActionDefinitionBuilder.create(CROCODILES_TONGUE_CANCEL)
+                .name("Crocodile's Tongue: Burn Blood/Life to Cancel")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inWindow(GameWindow.CANCEL_WINDOW),
+                        hasPriority(),
+                        (game, subject) -> {
+                            if (game == null || subject == null) {
+                                return false;
+                            }
+                            String gaDefId = game.view().currentGameAction()
+                                    .map(ga -> ga.definition().id())
+                                    .orElse(null);
+                            int cost = "100450_2".equals(gaDefId) ? 2 : ("100450".equals(gaDefId) ? 1 : 0);
+                            if (cost <= 0) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null) {
+                                return false;
+                            }
+                            View blocker = action.blockingMinion().orElse(null);
+                            if (blocker == null || !subject.id().equals(blocker.controllerId())) {
+                                return false;
+                            }
+                            int available = isVampire().test(game, blocker)
+                                    ? blocker.optionalInteger(Attributes.BLOOD, 0)
+                                    : blocker.optionalInteger(Attributes.LIFE, 0);
+                            return available >= cost;
+                        }))
+                .evaluate((game, actionView) -> {
+                    String parentDefId = actionView.parent() != null
+                            ? actionView.parent().definition().id()
+                            : null;
+                    int cost = "100450_2".equals(parentDefId) ? 2 : 1;
+                    game.view().currentAction()
+                            .flatMap(ActionView::blockingMinion)
+                            .ifPresent(blocker -> net.vekn.vtes.cards.library.LibraryCardSupport
+                                    .burnBloodOrLife(game, blocker, cost));
+                    actionView.cancelParent();
+                })
+                .build();
+    }
+
+    /**
+     * Optional follow-up prompt for {@code Forced March [CEL][FOR]} ({@code 100761}): after a
+     * successful action, the acting vampire may burn 1 blood to unlock.
+     *
+     * @return the {@code 100761:unlock_decision} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition forcedMarchUnlockDecision() {
+        return GameActionDefinitionBuilder.create(FORCED_MARCH_UNLOCK_DECISION)
+                .name("Forced March: Burn 1 Blood to Unlock")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn 1 blood to unlock this vampire")
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("UNLOCK", "Burn 1 blood to unlock"),
+                                new ArgumentPromptSpec.OptionItem("KEEP_LOCKED", "Do not burn blood")))
+                        .build())
+                .evaluate((game, av) -> {
+                    if ("UNLOCK".equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
+                        av.subject()
+                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && !v.isContested()
+                                        && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                                .ifPresent(v -> {
+                                    StandardGameActions.payBlood(v, 1);
+                                    v.set(Attributes.LOCKED, false);
+                                    game.view().appendActionLogDetail(
+                                            av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                            "burned 1 blood to unlock");
+                                });
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Optional follow-up prompt for {@code Deadly Secrets [OBF]} ({@code 102376}): after action
+     * resolution of a passed referendum, the controller may draw 1 card.
+     *
+     * @return the {@code 102376:draw_decision} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition deadlySecretsDrawDecision() {
+        return GameActionDefinitionBuilder.create(DEADLY_SECRETS_DRAW_DECISION)
+                .name("Deadly Secrets: Draw 1 Card")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to draw 1 card")
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("DRAW", "Draw 1 card"),
+                                new ArgumentPromptSpec.OptionItem("DECLINE", "Do not draw")))
+                        .build())
+                .evaluate((game, av) -> {
+                    if ("DRAW".equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
+                        net.vekn.vtes.events.GameEventHandler.enqueueLibraryDraw(game, av.controllerId(), 1);
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Mandatory unlock-phase game action resolving {@code Blade Clot} ({@code 100174}) clot counters
+     * on controlled minions: vampires choose go-to/stay-in torpor or burn ({@code [LSJ 20080612-3]});
+     * allies must burn.
+     *
+     * @return the {@code 100174:clot_resolve} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition bladeClotResolveAction() {
+        return GameActionDefinitionBuilder.create(BLADE_CLOT_RESOLVE)
+                .name("Blade Clot: Resolve Clot Counter (Torpor or Burn)")
+                .use()
+                .mandatory()
+                .assignable(isPlayer())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a controlled minion with a clot counter to resolve")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.TORPOR)
+                        .candidates(av -> av.game().views()
+                                .filter(v -> v.isInPlay()
+                                        && av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && v.optionalInteger(Attributes.CLOT_COUNTERS, 0) > 0
+                                        && !v.isUsedThisTurn(BLADE_CLOT_RESOLVE))
+                                .map(View::id)
+                                .toList())
+                        .build())
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether the minion goes to torpor or is burned")
+                        .options(av -> {
+                            View target = av.optionalId(Attributes.TARGET_MINION)
+                                    .filter(av.game()::hasView)
+                                    .map(av.game()::getView)
+                                    .orElse(null);
+                            if (target != null && isVampire().test(av.game(), target)) {
+                                return List.of(
+                                        new ArgumentPromptSpec.OptionItem("TORPOR", "Go to / stay in torpor"),
+                                        new ArgumentPromptSpec.OptionItem("BURN", "Burn vampire"));
+                            }
+                            return List.of(new ArgumentPromptSpec.OptionItem("BURN", "Burn ally"));
+                        })
+                        .build())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(net.vekn.vtes.enums.Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction(),
+                        (game, subject) -> game.views().anyMatch(v -> v.isInPlay()
+                                && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && v.optionalInteger(Attributes.CLOT_COUNTERS, 0) > 0
+                                && !v.isUsedThisTurn(BLADE_CLOT_RESOLVE))))
+                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .filter(View::isInPlay)
+                        .ifPresent(target -> {
+                            target.markUsedThisTurn(BLADE_CLOT_RESOLVE);
+                            String choice = av.optionalString(Attributes.OPTION).orElse("TORPOR");
+                            if (!isVampire().test(game, target) || "BURN".equalsIgnoreCase(choice)) {
+                                target.burn(Region.ASH_HEAP);
+                            } else if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                target.moveTo(Region.TORPOR);
+                            }
+                            game.reconcile();
+                        }))
+                .build();
+    }
+
+    /**
      * Applies {@code Dawn Operation}: upgrades all combat damage inflicted on
      * vampires
      * during the resulting combat to aggravated, and if {@code allowCancel} is
@@ -277,7 +491,7 @@ public final class ActionModifierReactionHelpers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument.builder(
-                        Attributes.FEVER_PITCH_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                Attributes.FEVER_PITCH_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose whether to attach Fever Pitch or decline")
                         .options(actionView -> List.of(
                                 new ArgumentPromptSpec.OptionItem("YES", "Put Fever Pitch on this vampire"),
@@ -292,6 +506,7 @@ public final class ActionModifierReactionHelpers {
                         if (actor.isInPlay() && !actor.isContested()) {
                             card.moveTo(Region.IN_PLAY);
                             actor.attachView(card);
+                            card.syncProvidedGameActions();
                             game.view().player(parent.actingPlayerId()).reconcile();
                         }
                     }
@@ -341,7 +556,8 @@ public final class ActionModifierReactionHelpers {
             return false;
         }
         UUID sourceCardId = fpEffect.optionalId(Attributes.SOURCE_CARD).orElse(null);
-        if (sourceCardId == null) {
+        if (sourceCardId == null || !game.hasView(sourceCardId)
+                || game.getView(sourceCardId).optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP) {
             return false;
         }
         openFollowUpPrompt(game, FEVER_PITCH_ATTACH_DECISION, action.actingPlayerId(), action.actingPlayerId(),
@@ -365,12 +581,14 @@ public final class ActionModifierReactionHelpers {
         Objects.requireNonNull(action, "action is null");
         Objects.requireNonNull(effect, "effect is null");
         action.set(Attributes.SPYING_MISSION_DIVERTED, true);
-        UUID targetPlayerId = action.targetPlayerId().orElse(null);
+        action.forbidFurtherActionModifiers();
+        UUID targetPlayerId = action.effectiveTargetPlayerId().orElse(null);
         View actor = action.actingMinion();
         View card = effect.optionalId(Attributes.SOURCE_CARD)
                 .map(game::getView)
                 .orElse(null);
         if (actor != null && card != null && targetPlayerId != null) {
+            card.set(Attributes.CONTROLLER, actor.controllerId());
             card.set(Attributes.TARGET_PLAYER, targetPlayerId);
             card.moveTo(Region.IN_PLAY);
             actor.attachView(card);
@@ -451,11 +669,15 @@ public final class ActionModifierReactionHelpers {
         View card = effect.optionalId(Attributes.SOURCE_CARD)
                 .map(game::getView)
                 .orElse(null);
-        UUID targetPlayerId = action.targetPlayerId().orElse(null);
+        UUID targetPlayerId = action.effectiveTargetPlayerId()
+                .filter(pid -> !pid.equals(actor != null ? actor.controllerId() : null))
+                .orElse(null);
         if (actor != null && card != null && targetPlayerId != null) {
+            card.set(Attributes.CONTROLLER, actor.controllerId());
             card.set(Attributes.TARGET_PLAYER, targetPlayerId);
             card.moveTo(Region.IN_PLAY);
             actor.attachView(card);
+            card.syncProvidedGameActions();
             action.actingPlayer().reconcile();
         }
     }
@@ -477,6 +699,7 @@ public final class ActionModifierReactionHelpers {
                 .map(game::getView)
                 .orElse(null);
         if (actor != null && card != null) {
+            card.set(Attributes.CONTROLLER, actor.controllerId());
             card.moveTo(Region.IN_PLAY);
             actor.attachView(card);
             action.actingPlayer().reconcile();
@@ -495,8 +718,10 @@ public final class ActionModifierReactionHelpers {
         Objects.requireNonNull(playerId, "playerId is null");
         game.views()
                 .filter(v -> v.isInPlay()
-                        && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && "102281".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && "102281".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && playerId.equals(v.attachedTo()
+                        .map(View::controllerId)
+                        .orElseGet(() -> v.optionalId(Attributes.CONTROLLER).orElse(null))))
                 .toList()
                 .forEach(cloak -> burnPermanentToAshHeap(game, cloak));
     }
@@ -531,6 +756,8 @@ public final class ActionModifierReactionHelpers {
         if (queueCombat && hedonismVamp != null && blocker != null) {
             game.view().set(Attributes.QUEUED_COMBAT_ACTING, hedonismVamp.id());
             game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, blocker.id());
+            game.view().set(Attributes.QUEUED_COMBAT_PARENT_ACTION, action.id());
+            game.view().set("queuedCombatAfterAction", true);
         }
         action.failCurrentBlock();
     }
@@ -639,16 +866,24 @@ public final class ActionModifierReactionHelpers {
     public static void applyPreResolutionEffects(Game game, ActionView action, List<ActionEffectView> effects) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        if (effects == null) {
+        if (effects == null || action.optionalBoolean("facelessNightPreResApplied", false)) {
             return;
         }
-        boolean lockFailedBlockers = effects.stream().anyMatch(e -> "100687"
-                .equals(e.optionalString(Attributes.CARD_ID).orElse(null))
-                && (Attributes.EFFECT_LEVEL_SUPERIOR.equals(e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
-                        || "100687_2".equals(e.actionEffectDefinitionId())));
-        if (lockFailedBlockers) {
+        List<ActionEffectView> facelessEffects = effects.stream()
+                .filter(e -> "100687".equals(e.optionalString(Attributes.CARD_ID).orElse(null))
+                        && (Attributes.EFFECT_LEVEL_SUPERIOR.equals(e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                        || "100687_2".equals(e.actionEffectDefinitionId())))
+                .toList();
+        if (!facelessEffects.isEmpty()) {
+            action.set("facelessNightPreResApplied", true);
+            int minStartIdx = facelessEffects.stream()
+                    .mapToInt(e -> e.optionalInteger("facelessNightBlockerStart", 0))
+                    .min()
+                    .orElse(0);
             UUID currentBlockerId = action.blockingMinionId().orElse(null);
-            for (UUID failedId : action.attemptedBlockerIds()) {
+            List<UUID> attempted = action.attemptedBlockerIds();
+            for (int i = Math.max(0, minStartIdx); i < attempted.size(); i++) {
+                UUID failedId = attempted.get(i);
                 if (failedId.equals(currentBlockerId)) {
                     continue;
                 }
@@ -769,7 +1004,7 @@ public final class ActionModifierReactionHelpers {
                                         .anyMatch(e -> "102284".equals(e.optionalCardId().orElse(null))
                                                 && Optional.of(subject.id()).equals(e.subjectId())
                                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                                                        e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))))
+                                                e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))))
                                 .orElse(false)))
                 .variableBloodCost((game, av) -> 1)
                 .build();
@@ -925,5 +1160,590 @@ public final class ActionModifierReactionHelpers {
                         .map(View::id)
                         .toList())
                 .build();
+    }
+
+    /**
+     * Returns {@code true} if the current {@link GameWindow#CANCEL_WINDOW} parent action is a
+     * reaction card requiring Auspex ({@code [aus]}) or Dementation ({@code [dem]}).
+     *
+     * @param game current game instance
+     * @return {@code true} when a reaction card requiring {@code [aus]} or {@code [dem]} is being played
+     */
+    public static boolean isCancelWindowAusOrDemReaction(Game game) {
+        if (game == null || game.view().currentWindow() != GameWindow.CANCEL_WINDOW) {
+            return false;
+        }
+        GameActionView ga = game.view().currentGameAction().orElse(null);
+        if (ga == null || ga.definition().type() != GameActionType.REACTION) {
+            return false;
+        }
+        Card card = ga.provider().flatMap(View::optionalCard).orElse(null);
+        if (card == null) {
+            return false;
+        }
+        List<String> reqs = ga.definition().requiredDisciplines();
+        if (reqs != null && !reqs.isEmpty()) {
+            return reqs.stream().anyMatch(d -> "aus".equalsIgnoreCase(d)
+                    || Disciplines.AUSPEX.equalsIgnoreCase(d)
+                    || "dem".equalsIgnoreCase(d)
+                    || Disciplines.DEMENTATION.equalsIgnoreCase(d));
+        }
+        return card.get(Disciplines.AUSPEX) != null || card.get(Disciplines.DEMENTATION) != null;
+    }
+
+    /**
+     * Follow-up prompt for {@code The Art of Memory} ({@code 100097}): moves one card played by the
+     * acting vampire during this successful action from the controller's ash heap to hand and marks
+     * discard-down if hand size is exceeded.
+     *
+     * @return the {@code 100097:retrieve} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition artOfMemoryRetrievePrompt() {
+        return GameActionDefinitionBuilder.create(ART_OF_MEMORY_RETRIEVE)
+                .name("The Art of Memory: Retrieve Card from Ash Heap")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a card played by the acting vampire during this action to move from your ash heap to your hand")
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.ASH_HEAP)
+                        .selections(1, 1)
+                        .candidates(av -> {
+                            String raw = av.optionalString(Attributes.PLAYED_BY_ACTOR_CARDS).orElse("");
+                            if (raw.isBlank()) {
+                                return List.of();
+                            }
+                            PlayerView ctrl = av.game().view().player(av.controllerId());
+                            List<UUID> result = new ArrayList<>();
+                            for (String token : raw.split(",")) {
+                                String trimmed = token.trim();
+                                if (trimmed.isEmpty()) {
+                                    continue;
+                                }
+                                UUID cid = UUID.fromString(trimmed);
+                                if (ctrl.ashHeap().stream().anyMatch(c -> cid.equals(c.id()))) {
+                                    result.add(cid);
+                                }
+                            }
+                            return result;
+                        })
+                        .build())
+                .evaluate((game, av) -> {
+                    UUID cardId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
+                    PlayerView ctrl = game.view().player(av.controllerId());
+                    if (cardId != null && game.hasView(cardId) && ctrl != null) {
+                        CardView card = game.getView(cardId, CardView.class);
+                        if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                && ctrl.id().equals(card.optionalId(Attributes.OWNER).orElse(null))) {
+                            card.moveTo(Region.HAND);
+                            card.set(Attributes.INDEX, ctrl.hand().size());
+                            ctrl.reconcile();
+                            if (ctrl.hand().size() > ctrl.effectiveHandSize()) {
+                                ctrl.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                            }
+                        }
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Opens {@link #ART_OF_MEMORY_RETRIEVE} if any card played by the acting minion during {@code action}
+     * is currently in the acting player's ash heap.
+     *
+     * @param game   current game instance
+     * @param action resolved successful action view
+     */
+    public static void openArtOfMemoryRetrieveIfApplicable(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return;
+        }
+        PlayerView ctrl = action.actingPlayer();
+        if (ctrl == null || ctrl.isOusted()) {
+            return;
+        }
+        List<UUID> eligible = action.cardsPlayedByActor().stream()
+                .filter(cid -> ctrl.ashHeap().stream().anyMatch(c -> cid.equals(c.id())))
+                .toList();
+        if (eligible.isEmpty()) {
+            return;
+        }
+        String csv = eligible.stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
+        openFollowUpPrompt(game, ART_OF_MEMORY_RETRIEVE, ctrl.id(), ctrl.id(), action.id(),
+                Map.of(Attributes.PLAYED_BY_ACTOR_CARDS, csv));
+    }
+
+    /**
+     * Combat effect definition granting the temporary {@code Blood Brother Ambush} ({@code 100195})
+     * ally its {@code 2R} damage strike.
+     *
+     * @return the {@code 100195:strike} {@link CombatEffectDefinition}
+     */
+    public static CombatEffectDefinition bloodBrotherAmbushStrikeEffect() {
+        return CombatEffectDefinition.builder(BLOOD_BROTHER_AMBUSH_STRIKE)
+                .duration(CombatEffectDuration.COMBAT)
+                .strikeDefinition(StrikeDefinition.fixedDamage(
+                        BLOOD_BROTHER_AMBUSH_STRIKE,
+                        StrikeKind.SPECIAL,
+                        2,
+                        DamageType.NORMAL,
+                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
+                        false))
+                .build();
+    }
+
+    /**
+     * Combat effect definition granting the temporary {@code Conscripted Statue [VIS]} ({@code 100412})
+     * ally an optional press during combat.
+     *
+     * @return the {@code 100412:press} {@link CombatEffectDefinition}
+     */
+    public static CombatEffectDefinition conscriptedStatuePressEffect() {
+        return CombatEffectDefinition.builder(CONSCRIPTED_STATUE_PRESS)
+                .duration(CombatEffectDuration.COMBAT)
+                .pressGrant(PressGrant.builder(CONSCRIPTED_STATUE_PRESS)
+                        .direction(PressDirection.EITHER)
+                        .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                        .build())
+                .build();
+    }
+
+    /**
+     * Opens interactive {@code Business Pressure} ({@code 100274}) pool-burning vote bidding in
+     * clockwise order starting with {@code actingPlayerId}.
+     *
+     * @param game           current game instance
+     * @param action         active political action view
+     * @param actingPlayerId acting Methuselah UUID
+     * @param superior       {@code true} for {@code [PRE]} (+3 votes/pool for acting Methuselah), {@code false} for {@code [pre]} (+2 for all)
+     */
+    public static void startBusinessPressureBidding(
+            Game game, ActionView action, UUID actingPlayerId, boolean superior) {
+        if (game == null || action == null || actingPlayerId == null) {
+            return;
+        }
+        ReferendumView ref = game.view().currentReferendum().orElse(null);
+        if (ref == null) {
+            return;
+        }
+        List<UUID> order = ref.impulseOrder();
+        if (order.isEmpty()) {
+            return;
+        }
+        UUID first = order.contains(actingPlayerId) ? actingPlayerId : order.getFirst();
+        openFollowUpPrompt(game, BUSINESS_PRESSURE_BID, first, first, action.id(), Map.of(
+                "bpActingPlayer", actingPlayerId.toString(),
+                "bpSuperior", String.valueOf(superior),
+                "bpPasses", "0"));
+    }
+
+    /**
+     * Interactive pool-burning bid action for {@code Business Pressure} ({@code 100274}): lets each
+     * Methuselah burn {@code 0..pool} pool for {@code +2} votes per pool ({@code +3} for the acting
+     * Methuselah at {@code [PRE]}), cycling with give-and-take until every Methuselah passes consecutively.
+     *
+     * @return the {@code 100274:bid} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition businessPressureBidAction() {
+        return GameActionDefinitionBuilder.create(BUSINESS_PRESSURE_BID)
+                .name("Business Pressure: Burn Pool for Votes")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                        .description("Choose how much pool to burn for votes (0 to pass)")
+                        .min(0)
+                        .max(av -> {
+                            PlayerView p = av.game().view().player(av.controllerId());
+                            return p != null ? Math.max(0, p.pool()) : 0;
+                        })
+                        .unit("pool")
+                        .build())
+                .evaluate((game, av) -> {
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (ref == null) {
+                        return;
+                    }
+                    int amount = av.optionalInteger(Attributes.AMOUNT, 0);
+                    UUID bidderId = av.controllerId();
+                    UUID actingId = av.optionalId("bpActingPlayer").orElse(null);
+                    boolean superior = av.optionalBoolean("bpSuperior", false);
+                    int passes = av.optionalInteger("bpPasses", 0);
+                    PlayerView bidder = game.view().player(bidderId);
+                    if (amount > 0 && bidder != null && !bidder.isOusted()) {
+                        int actual = Math.min(amount, bidder.pool());
+                        if (actual > 0) {
+                            payPool(game, bidder, actual);
+                            int perPool = (superior && bidderId.equals(actingId)) ? 3 : 2;
+                            ref.addPlayerBonusVotes(bidderId, actual * perPool);
+                            passes = 0;
+                        } else {
+                            passes++;
+                        }
+                    } else {
+                        passes++;
+                    }
+                    List<UUID> order = ref.impulseOrder();
+                    if (order.isEmpty() || passes >= order.size()) {
+                        return;
+                    }
+                    int idx = order.indexOf(bidderId);
+                    UUID next = order.get(idx < 0 ? 0 : (idx + 1) % order.size());
+                    UUID actionId = av.optionalId(Attributes.ACTION).orElse(null);
+                    Map<String, String> nextAttrs = new LinkedHashMap<>();
+                    if (actingId != null) {
+                        nextAttrs.put("bpActingPlayer", actingId.toString());
+                    }
+                    nextAttrs.put("bpSuperior", String.valueOf(superior));
+                    nextAttrs.put("bpPasses", String.valueOf(passes));
+                    openFollowUpPrompt(game, BUSINESS_PRESSURE_BID, next, next, actionId, nextAttrs);
+                })
+                .build();
+    }
+
+    /**
+     * Referendum action for {@code Emissary} ({@code 100638}): any Methuselah controlling a ready
+     * unlocked Camarilla vampire older than the {@code Emissary} Anarch may lock that vampire to
+     * cancel the Anarch's votes and ballots in this referendum.
+     *
+     * @return the {@code 100638:cancel_votes} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition emissaryCancelVotesAction() {
+        return GameActionDefinitionBuilder.create(EMISSARY_CANCEL_VOTES)
+                .name("Emissary: Lock Older Camarilla Vampire to Cancel Votes")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        (game, subject) -> {
+                            if (game == null || subject == null) {
+                                return false;
+                            }
+                            ReferendumView ref = game.view().currentReferendum().orElse(null);
+                            if (ref == null
+                                    || (ref.state() != ReferendumState.PRE_POLLING && ref.state() != ReferendumState.POLLING)
+                                    || ref.optionalBoolean(Attributes.AUTO_PASSED, false)
+                                    || ref.optionalBoolean(Attributes.EMISSARY_CANCELLED, false)) {
+                                return false;
+                            }
+                            UUID anarchId = ref.optionalId(Attributes.EMISSARY_ANARCH).orElse(null);
+                            if (anarchId == null || !game.hasView(anarchId)) {
+                                return false;
+                            }
+                            int anarchCap = game.getView(anarchId).integerValue(Attributes.CAPACITY, 0).value();
+                            return game.views().anyMatch(v -> isEligibleEmissaryCanceller(game, v, subject.id(), anarchCap));
+                        }))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready unlocked Camarilla vampire older than the Emissary Anarch to lock")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(av -> {
+                            ReferendumView ref = av.game().view().currentReferendum().orElse(null);
+                            UUID anarchId = ref != null ? ref.optionalId(Attributes.EMISSARY_ANARCH).orElse(null) : null;
+                            if (anarchId == null || !av.game().hasView(anarchId)) {
+                                return List.of();
+                            }
+                            int anarchCap = av.game().getView(anarchId).integerValue(Attributes.CAPACITY, 0).value();
+                            return av.game().views()
+                                    .filter(v -> isEligibleEmissaryCanceller(av.game(), v, av.controllerId(), anarchCap))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, av) -> {
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    UUID targetId = av.optionalId(Attributes.TARGET_MINION).orElse(null);
+                    if (ref != null && targetId != null && game.hasView(targetId)) {
+                        View cam = game.getView(targetId);
+                        cam.set(Attributes.LOCKED, true);
+                        ref.set(Attributes.EMISSARY_CANCELLED, true);
+                    }
+                })
+                .build();
+    }
+
+    private static boolean isEligibleEmissaryCanceller(Game game, View v, UUID controllerId, int anarchCap) {
+        return v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isContested()
+                && !v.optionalBoolean(Attributes.LOCKED, false)
+                && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && isVampire().test(game, v)
+                && hasSect(Sect.CAMARILLA).test(game, v)
+                && v.integerValue(Attributes.CAPACITY, 0).value() > anarchCap;
+    }
+
+    /**
+     * Cancel-window action for superior {@code False Resonance [CHI]} ({@code 100697}): once this
+     * action, the acting vampire can burn 1 blood (not reduced by card cost modifiers per
+     * {@code [ANK 20210226]}) to cancel a reaction card requiring Auspex or Dementation as played.
+     *
+     * @return the {@code 100697:activate_cancel} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition falseResonanceActivateCancelAction() {
+        return GameActionDefinitionBuilder.create(FALSE_RESONANCE_ACTIVATE_CANCEL)
+                .name("False Resonance: Burn 1 Blood to Cancel Reaction")
+                .use()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inWindow(GameWindow.CANCEL_WINDOW),
+                        hasPriority(),
+                        (game, subject) -> {
+                            if (game == null || subject == null || !isCancelWindowAusOrDemReaction(game)) {
+                                return false;
+                            }
+                            ActionView action = game.view().currentAction().orElse(null);
+                            if (action == null
+                                    || !subject.id().equals(action.actingPlayerId())
+                                    || !action.optionalBoolean(Attributes.FALSE_RESONANCE_CANCEL_AVAILABLE, false)) {
+                                return false;
+                            }
+                            View actor = action.actingMinion();
+                            return actor != null
+                                    && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !actor.isContested()
+                                    && actor.optionalInteger(Attributes.BLOOD, 0) >= 1;
+                        }))
+                .evaluate((game, av) -> {
+                    ActionView action = game.view().currentAction().orElse(null);
+                    if (action != null) {
+                        View actor = action.actingMinion();
+                        if (actor != null && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                            payBlood(actor, 1);
+                            action.set(Attributes.FALSE_RESONANCE_CANCEL_AVAILABLE, false);
+                            av.cancelParent();
+                        }
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Opens {@link #FOLLOW_THE_ALPHA_PLAY} when a combat involving a Gangrel antitribu ends with a
+     * still-ready opposing minion and no queued combat, if the Gangrel antitribu's controller holds
+     * {@code Follow the Alpha} ({@code 100756}) in hand and controls another ready unlocked Gangrel antitribu.
+     *
+     * @param game              current game instance
+     * @param actingMinionId    first combatant UUID
+     * @param defendingMinionId second combatant UUID
+     * @param parentAction      optional parent action view, may be {@code null}
+     * @return {@code true} if a prompt was opened (suspending further post-combat continuation)
+     */
+    public static boolean openFollowTheAlphaIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId, ActionView parentAction) {
+        if (game == null || actingMinionId == null || defendingMinionId == null) {
+            return false;
+        }
+        if (game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).isPresent()
+                && game.view().optionalId(Attributes.QUEUED_COMBAT_DEFENDING).isPresent()) {
+            return false;
+        }
+        View first = game.hasView(actingMinionId) ? game.getView(actingMinionId) : null;
+        View second = game.hasView(defendingMinionId) ? game.getView(defendingMinionId) : null;
+        if (first == null || second == null) {
+            return false;
+        }
+        if (tryOpenFollowTheAlphaForSide(game, first, second, parentAction)) {
+            return true;
+        }
+        return tryOpenFollowTheAlphaForSide(game, second, first, parentAction);
+    }
+
+    private static boolean tryOpenFollowTheAlphaForSide(
+            Game game, View gangrelCombatant, View opposing, ActionView parentAction) {
+        if (!hasClan("Gangrel antitribu").test(game, gangrelCombatant)) {
+            return false;
+        }
+        if (opposing.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || opposing.isContested()) {
+            return false;
+        }
+        UUID ctrlId = gangrelCombatant.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null) {
+            return false;
+        }
+        PlayerView ctrl = game.view().player(ctrlId);
+        if (ctrl == null || ctrl.isOusted()) {
+            return false;
+        }
+        CardView cardInHand = ctrl.hand().stream()
+                .filter(c -> "100756".equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst()
+                .orElse(null);
+        if (cardInHand == null) {
+            return false;
+        }
+        boolean hasOtherGangrel = game.views().anyMatch(v -> isEligibleFollowTheAlphaMinion(
+                game, v, ctrlId, gangrelCombatant.id()));
+        if (!hasOtherGangrel) {
+            return false;
+        }
+        Map<String, String> attrs = new LinkedHashMap<>();
+        attrs.put("ftaOpposing", opposing.id().toString());
+        attrs.put("ftaOriginalGangrel", gangrelCombatant.id().toString());
+        attrs.put(Attributes.SOURCE_CARD, cardInHand.id().toString());
+        openFollowUpPrompt(game, FOLLOW_THE_ALPHA_PLAY, ctrlId, ctrlId,
+                parentAction != null ? parentAction.id() : null, attrs);
+        return true;
+    }
+
+    private static boolean isEligibleFollowTheAlphaMinion(
+            Game game, View v, UUID controllerId, UUID originalGangrelId) {
+        return !v.id().equals(originalGangrelId)
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isContested()
+                && !v.optionalBoolean(Attributes.LOCKED, false)
+                && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && hasClan("Gangrel antitribu").test(game, v);
+    }
+
+    /**
+     * Post-combat prompt for {@code Follow the Alpha} ({@code 100756}): lets the controller play
+     * {@code Follow the Alpha} from hand, locking another ready unlocked Gangrel antitribu to enter
+     * combat with the still-ready opposing minion (opposing minion cannot use maneuvers in round 1).
+     *
+     * @return the {@code 100756:play} {@link GameActionDefinition}
+     */
+    public static GameActionDefinition followTheAlphaPlayAction() {
+        return GameActionDefinitionBuilder.create(FOLLOW_THE_ALPHA_PLAY)
+                .name("Follow the Alpha: Enter Combat with Opposing Minion")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to play Follow the Alpha and enter combat with the opposing minion")
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem("PLAY", "Play Follow the Alpha"),
+                                new ArgumentPromptSpec.OptionItem("DECLINE", "Decline")))
+                        .build())
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose another ready unlocked Gangrel antitribu you control to lock and enter combat")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .selections(0, 1)
+                        .candidates(av -> {
+                            if (!"PLAY".equals(av.optionalString(Attributes.OPTION).orElse(null))) {
+                                return List.of();
+                            }
+                            UUID orig = av.optionalId("ftaOriginalGangrel").orElse(null);
+                            return av.game().views()
+                                    .filter(v -> isEligibleFollowTheAlphaMinion(
+                                            av.game(), v, av.controllerId(), orig))
+                                    .map(View::id)
+                                    .toList();
+                        })
+                        .build())
+                .evaluate((game, av) -> {
+                    String opt = av.optionalString(Attributes.OPTION).orElse("DECLINE");
+                    UUID opposingId = av.optionalId("ftaOpposing").orElse(null);
+                    UUID chosenId = av.optionalId(Attributes.TARGET_MINION).orElse(null);
+                    UUID cardId = av.optionalId(Attributes.SOURCE_CARD).orElse(null);
+                    UUID parentActionId = av.optionalId(Attributes.ACTION).orElse(null);
+                    if ("PLAY".equals(opt) && chosenId != null && opposingId != null
+                            && game.hasView(chosenId) && game.hasView(opposingId)) {
+                        PlayerView ctrl = game.view().player(av.controllerId());
+                        if (cardId != null && game.hasView(cardId)) {
+                            CardView card = game.getView(cardId, CardView.class);
+                            if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND) {
+                                card.moveTo(Region.ASH_HEAP);
+                                if (ctrl != null) {
+                                    card.set(Attributes.INDEX, ctrl.ashHeap().size());
+                                    ctrl.reconcile();
+                                    game.queue().push(Events.drawToHandsize(ctrl.id()));
+                                }
+                            }
+                        }
+                        View chosen = game.getView(chosenId);
+                        chosen.set(Attributes.LOCKED, true);
+                        CombatView nextCombat;
+                        if (parentActionId != null && game.hasView(parentActionId)) {
+                            ActionView parentAction = game.getView(parentActionId, ActionView.class);
+                            nextCombat = CombatView.createFromAction(game, parentAction, chosenId, opposingId, false);
+                        } else {
+                            nextCombat = CombatView.createStandalone(game, chosenId, opposingId);
+                        }
+                        nextCombat.set(Attributes.FOLLOW_THE_ALPHA_NO_MANEUVERS, opposingId);
+                        return;
+                    }
+                    if (parentActionId != null && game.hasView(parentActionId)) {
+                        game.queue().push(Events.resolveAction(parentActionId));
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * Collects dynamically surfaced minion-level game action definitions that are active on
+     * {@code subject} in the current game state (e.g., {@code Enchanting Gaze}, {@code Into Thin Air}
+     * intercept burn, {@code Masca} optional limited additional strike, {@code Rant!} vote burn).
+     *
+     * @param game    the current game instance, may be {@code null}
+     * @param subject the minion or card view in play, may be {@code null}
+     * @return list of currently usable dynamic game action definitions (empty when none)
+     */
+    public static List<GameActionDefinition> dynamicMinionActions(Game game, View subject) {
+        if (game == null || subject == null || game.gameActionDefinitions() == null) {
+            return List.of();
+        }
+        List<GameActionDefinition> result = null;
+        Optional<ActionView> actionOpt = game.view().currentAction();
+        if (actionOpt.isPresent()) {
+            ActionView action = actionOpt.get();
+            if (action.optionalInteger(Attributes.ENCHANTING_GAZE_FAIL_USES, 0) > 0) {
+                var def = game.gameActionDefinitions()
+                        .findById(StandardGameActions.ENCHANTING_GAZE_FAIL_BLOCK).orElse(null);
+                if (def != null && def.isUsable(game, subject)) {
+                    result = new ArrayList<>(2);
+                    result.add(def);
+                }
+            }
+            if (action.optionalBoolean("intoThinAirInterceptAvailable", false)) {
+                var def = game.gameActionDefinitions()
+                        .findById("101001:burn_intercept").orElse(null);
+                if (def != null && def.isUsable(game, subject)) {
+                    if (result == null) {
+                        result = new ArrayList<>(2);
+                    }
+                    result.add(def);
+                }
+            }
+        }
+        Optional<CombatView> combatOpt = game.view().currentCombat();
+        if (combatOpt.isPresent()) {
+            CombatView combat = combatOpt.get();
+            if (combat.step() == CombatStep.GAIN_ADDITIONAL_STRIKE
+                    && combat.attachedEffects().stream()
+                    .anyMatch(e -> "101177:add_strike".equals(e.definitionId())
+                            && Optional.of(subject.id()).equals(e.subjectId()))) {
+                var def = game.gameActionDefinitions()
+                        .findById("101177:masca_strike").orElse(null);
+                if (def != null && def.isUsable(game, subject)) {
+                    if (result == null) {
+                        result = new ArrayList<>(2);
+                    }
+                    result.add(def);
+                }
+            }
+        }
+        Optional<ReferendumView> refOpt = game.view().currentReferendum();
+        if (refOpt.isPresent()) {
+            ReferendumView ref = refOpt.get();
+            if (ref.optionalBoolean("rantActive", false)) {
+                var def = game.gameActionDefinitions()
+                        .findById("101541:rant_vote").orElse(null);
+                if (def != null && def.isUsable(game, subject)) {
+                    if (result == null) {
+                        result = new ArrayList<>(2);
+                    }
+                    result.add(def);
+                }
+            }
+        }
+        return result != null ? result : List.of();
     }
 }

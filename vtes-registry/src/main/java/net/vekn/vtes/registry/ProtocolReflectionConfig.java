@@ -1,15 +1,7 @@
 package net.vekn.vtes.registry;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.ClaimGameRequest;
-import net.vekn.vtes.protocol.ErrorResponse;
-import net.vekn.vtes.protocol.FrontendInstanceRegistration;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationResponse;
-import net.vekn.vtes.protocol.PlayerRoute;
+import net.vekn.vtes.protocol.*;
 
 /**
  * Registers shared {@code vtes-protocol} wire records for Jackson reflection in GraalVM native

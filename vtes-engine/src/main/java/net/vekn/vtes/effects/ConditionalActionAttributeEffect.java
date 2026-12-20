@@ -1,15 +1,14 @@
 package net.vekn.vtes.effects;
 
 import net.vekn.vtes.effects.definitions.ActionContextCondition;
-
-import java.util.Objects;
-import java.util.function.IntUnaryOperator;
-
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Value;
 import net.vekn.vtes.views.View;
+
+import java.util.Objects;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Conditional numeric {@link AttributeEffect} evaluated against an active {@link ActionView} and

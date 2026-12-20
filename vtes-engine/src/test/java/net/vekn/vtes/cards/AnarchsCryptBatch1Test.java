@@ -1,8 +1,5 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.UUID;
-
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatStep;
@@ -12,8 +9,10 @@ import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
-
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
 
 import static net.vekn.vtes.cards.CardTestHarness.Arg;
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,14 +1,9 @@
 package net.vekn.vtes.effects;
 
 import net.vekn.vtes.effects.definitions.ActionContextCondition;
+import net.vekn.vtes.views.*;
 
 import java.util.Objects;
-
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
 
 /**
  * Functional interface for dynamically altering attribute {@link Value}s on a {@link View}.

@@ -1,54 +1,19 @@
 package net.vekn.vtes.client;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DrawActionRole;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.exceptions.EngineSerializationException;
 import net.vekn.vtes.model.GameActionMap;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionLogView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
+
+import java.util.*;
 
 /**
  * Read-only, viewer-scoped projector and JSON serializer producing {@link ClientGameUpdate}
@@ -419,8 +384,8 @@ public final class ClientStateSerializer {
                 .map(a -> actionContextChanged
                         || isViewOrAttachedDirty(game, viewsById, a.actingMinionId())
                         || a.blockingMinionId()
-                                .map(id -> isViewOrAttachedDirty(game, viewsById, id))
-                                .orElse(false))
+                        .map(id -> isViewOrAttachedDirty(game, viewsById, id))
+                        .orElse(false))
                 .orElse(false);
         boolean referendumDirty = currentReferendum
                 .map(r -> actionContextChanged || !affectedPlayerIds.isEmpty())
@@ -453,13 +418,13 @@ public final class ClientStateSerializer {
                 : null;
         ClientPrompts prompts = (viewerCanAct && anyContextDirty)
                 ? projectPrompts(
-                        game,
-                        viewerPlayer,
-                        tableCandidates,
-                        currentGameAction,
-                        currentAction,
-                        currentReferendum,
-                        currentCombat)
+                game,
+                viewerPlayer,
+                tableCandidates,
+                currentGameAction,
+                currentAction,
+                currentReferendum,
+                currentCombat)
                 : null;
 
         return new ClientGameUpdate(
@@ -671,7 +636,7 @@ public final class ClientStateSerializer {
         boolean isSelf = viewerPlayerId != null && viewerPlayerId.equals(player.id());
         List<ClientChooseAction> possibleActions = isSelf
                 ? collectPlayerPossibleActions(
-                        game, player, viewerHandCards, hasOngoingAction, minionMandatoryOnly)
+                game, player, viewerHandCards, hasOngoingAction, minionMandatoryOnly)
                 : null;
 
         return new ClientPlayer(
@@ -1099,20 +1064,20 @@ public final class ClientStateSerializer {
 
         ClientActionPrompt actionPrompt = !blockedByStackOrCancel
                 ? currentAction
-                        .map(action -> buildActionPrompt(game, viewerId, tableCandidates, action))
-                        .orElse(null)
+                .map(action -> buildActionPrompt(game, viewerId, tableCandidates, action))
+                .orElse(null)
                 : null;
 
         ClientReferendumPrompt referendumPrompt = !blockedByStackOrCancel
                 ? currentReferendum
-                        .map(ref -> buildReferendumPrompt(viewerPlayer, tableCandidates, ref))
-                        .orElse(null)
+                .map(ref -> buildReferendumPrompt(viewerPlayer, tableCandidates, ref))
+                .orElse(null)
                 : null;
 
         ClientCombatPrompt combatPrompt = !blockedByStackOrCancel
                 ? currentCombat
-                        .map(combat -> buildCombatPrompt(viewerId, combat))
-                        .orElse(null)
+                .map(combat -> buildCombatPrompt(viewerId, combat))
+                .orElse(null)
                 : null;
 
         if (argumentPrompt == null
@@ -1146,8 +1111,8 @@ public final class ClientStateSerializer {
                 .orElse(null);
         String sourceCardName = sourceCardId != null
                 ? java.util.Optional.ofNullable(game.cards().byId(sourceCardId))
-                        .map(net.vekn.vtes.cards.Card::name)
-                        .orElse(null)
+                .map(net.vekn.vtes.cards.Card::name)
+                .orElse(null)
                 : null;
         int remBlood = currentGameAction.optionalInteger(Attributes.BLOOD_COST_REMAINING, 0);
         int remPool = currentGameAction.optionalInteger(Attributes.POOL_COST_REMAINING, 0);
@@ -1210,8 +1175,8 @@ public final class ClientStateSerializer {
         Integer myChoice = submissions.get(viewerId);
         UUID gaId = currentGameAction != null
                 && StandardGameActions.GAME_OF_MALKAV_CHOOSE.equals(currentGameAction.definition().id())
-                        ? currentGameAction.id()
-                        : null;
+                ? currentGameAction.id()
+                : null;
         return new ClientSecretChoicePrompt(
                 choiceId, gaId, cardId, "Game of Malkav", 1, max, myChoice, revealed, List.copyOf(statuses));
     }
@@ -1251,11 +1216,11 @@ public final class ClientStateSerializer {
                 && action.intercept() >= action.stealth();
         List<UUID> eligibleBlockerIds = action.canPlayerDeclareBlock(viewerId)
                 ? tableCandidates.stream()
-                        .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .filter(v -> CardRequirements.canDeclareBlock().test(game, v))
-                        .map(View::id)
-                        .sorted()
-                        .toList()
+                .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> CardRequirements.canDeclareBlock().test(game, v))
+                .map(View::id)
+                .sorted()
+                .toList()
                 : List.of();
         return new ClientActionPrompt(
                 action.id(),
@@ -1286,23 +1251,23 @@ public final class ClientStateSerializer {
         int availablePlayerVotes = polling ? referendum.availableVotesForPlayer(viewerPlayer) : 0;
         List<ClientVoteSource> availableMinionVotes = polling
                 ? tableCandidates.stream()
-                        .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .sorted(Comparator.comparing(View::id))
-                        .map(v -> new Object() {
-                            final UUID id = v.id();
-                            final int votes = referendum.availableVotesForMinion(v);
-                        })
-                        .filter(entry -> entry.votes > 0)
-                        .map(entry -> new ClientVoteSource(entry.id, entry.votes))
-                        .toList()
+                .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .sorted(Comparator.comparing(View::id))
+                .map(v -> new Object() {
+                    final UUID id = v.id();
+                    final int votes = referendum.availableVotesForMinion(v);
+                })
+                .filter(entry -> entry.votes > 0)
+                .map(entry -> new ClientVoteSource(entry.id, entry.votes))
+                .toList()
                 : List.of();
         List<UUID> availableBallotMinionIds = polling
                 ? tableCandidates.stream()
-                        .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .sorted(Comparator.comparing(View::id))
-                        .filter(v -> referendum.availableBallotsForMinion(v) >= 1)
-                        .map(View::id)
-                        .toList()
+                .filter(v -> viewerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .sorted(Comparator.comparing(View::id))
+                .filter(v -> referendum.availableBallotsForMinion(v) >= 1)
+                .map(View::id)
+                .toList()
                 : List.of();
         return new ClientReferendumPrompt(
                 referendum.id(),
@@ -1333,47 +1298,47 @@ public final class ClientStateSerializer {
 
         List<ClientManeuverOption> maneuverOptions = step == CombatStep.DETERMINE_RANGE
                 ? combat.availableManeuverGrants(minionId).stream()
-                        .map(avail -> new ClientManeuverOption(
-                                avail.sourceId(),
-                                avail.grant().grantId(),
-                                avail.targetRange(),
-                                avail.grant().isMandatory(),
-                                avail.grant().usage()))
-                        .toList()
+                .map(avail -> new ClientManeuverOption(
+                        avail.sourceId(),
+                        avail.grant().grantId(),
+                        avail.targetRange(),
+                        avail.grant().isMandatory(),
+                        avail.grant().usage()))
+                .toList()
                 : List.of();
 
         List<ClientStrikeOption> strikeOptions = step == CombatStep.CHOOSE_STRIKES
                 ? combat.legalStrikeCandidates(minionId).stream()
-                        .map(ClientStrikeOption::from)
-                        .toList()
+                .map(ClientStrikeOption::from)
+                .toList()
                 : List.of();
 
         List<ClientPreventionOption> preventionOptions = step == CombatStep.DAMAGE_RESOLUTION
                 ? combat.availablePreventionGrants(minionId).stream()
-                        .map(avail -> new ClientPreventionOption(
-                                avail.sourceId(),
-                                avail.spec().grantId(),
-                                avail.spec().amount(),
-                                avail.targetPacketIds(),
-                                avail.spec().allowedTypes().stream()
-                                        .sorted(Comparator.comparingInt(DamageType::ordinal))
-                                        .toList(),
-                                avail.spec().allowedSources().stream()
-                                        .sorted(Comparator.comparingInt(DamageSourceKind::ordinal))
-                                        .toList(),
-                                avail.spec().usage()))
-                        .toList()
+                .map(avail -> new ClientPreventionOption(
+                        avail.sourceId(),
+                        avail.spec().grantId(),
+                        avail.spec().amount(),
+                        avail.targetPacketIds(),
+                        avail.spec().allowedTypes().stream()
+                                .sorted(Comparator.comparingInt(DamageType::ordinal))
+                                .toList(),
+                        avail.spec().allowedSources().stream()
+                                .sorted(Comparator.comparingInt(DamageSourceKind::ordinal))
+                                .toList(),
+                        avail.spec().usage()))
+                .toList()
                 : List.of();
 
         List<ClientPressOption> pressOptions = step == CombatStep.PRESS
                 ? combat.availablePressGrants(minionId).stream()
-                        .map(avail -> new ClientPressOption(
-                                avail.sourceId(),
-                                avail.grant().grantId(),
-                                avail.direction(),
-                                avail.grant().isMandatory(),
-                                avail.grant().usage()))
-                        .toList()
+                .map(avail -> new ClientPressOption(
+                        avail.sourceId(),
+                        avail.grant().grantId(),
+                        avail.direction(),
+                        avail.grant().isMandatory(),
+                        avail.grant().usage()))
+                .toList()
                 : List.of();
 
         return new ClientCombatPrompt(
@@ -1628,7 +1593,8 @@ public final class ClientStateSerializer {
             case HAND -> (viewerPlayerId != null && viewerPlayerId.equals(controllerId))
                     || isHandOpenInCombat(game, controllerId)
                     || isHandPrivatelyRevealedToViewer(game, controllerId, viewerPlayerId);
-            case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> true;
+            case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED ->
+                    true;
         };
     }
 

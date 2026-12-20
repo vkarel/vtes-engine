@@ -1,42 +1,28 @@
 package net.vekn.vtes.backend;
 
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
-
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.decks.DeckValidator;
+import net.vekn.vtes.decks.StandardDeckValidator;
+import net.vekn.vtes.protocol.GameLobby;
+import net.vekn.vtes.protocol.GameLobby.*;
+import net.vekn.vtes.protocol.GameRoute;
+import net.vekn.vtes.protocol.LeaseRenewalRequest;
+import net.vekn.vtes.protocol.TraceHeaders;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import net.vekn.vtes.Environment;
-import net.vekn.vtes.decks.DeckValidator;
-import net.vekn.vtes.decks.StandardDeckValidator;
-import net.vekn.vtes.protocol.GameLobby;
-import net.vekn.vtes.protocol.GameLobby.CreateLobbyRequest;
-import net.vekn.vtes.protocol.GameLobby.DeckValidatorType;
-import net.vekn.vtes.protocol.GameLobby.GameMode;
-import net.vekn.vtes.protocol.GameLobby.JoinLobbyRequest;
-import net.vekn.vtes.protocol.GameLobby.LobbyState;
-import net.vekn.vtes.protocol.GameLobby.LobbyStatus;
-import net.vekn.vtes.protocol.GameLobby.SeatState;
-import net.vekn.vtes.protocol.GameLobby.SelectDeckRequest;
-import net.vekn.vtes.protocol.GameLobby.StartLobbyRequest;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.TraceHeaders;
+import java.time.Clock;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Coordinates pre-game multi-player lobbies inside {@code vtes-backend}, letting each Methuselah

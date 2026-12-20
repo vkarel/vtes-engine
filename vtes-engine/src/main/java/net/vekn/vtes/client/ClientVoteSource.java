@@ -1,9 +1,9 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Viewer-scoped entry reporting remaining uncast votes available from a controlled voting minion.

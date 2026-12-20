@@ -1,21 +1,15 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

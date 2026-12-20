@@ -1,12 +1,11 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import net.vekn.vtes.enums.CombatStep;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
-
-import net.vekn.vtes.enums.CombatStep;
 
 /**
  * Viewer-scoped prompt describing legal combat control commands ({@code PassCombatImpulse},

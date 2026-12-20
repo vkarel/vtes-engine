@@ -56,7 +56,9 @@ public interface CostModifier {
      * @param poolDelta  delta applied to pool cost
      */
     record CostDelta(int bloodDelta, int poolDelta) {
-        /** Zero cost adjustment. */
+        /**
+         * Zero cost adjustment.
+         */
         public static final CostDelta ZERO = new CostDelta(0, 0);
 
         /**

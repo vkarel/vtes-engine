@@ -1,30 +1,15 @@
 package net.vekn.vtes.cards;
 
+import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.client.*;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.client.ClientArgumentPrompt;
-import net.vekn.vtes.client.ClientGameUpdate;
-import net.vekn.vtes.client.ClientSerializationMode;
-import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -208,7 +193,7 @@ class MultiDisciplineAnarchCardsTest {
         ActionView bleed = t.declareBleed(t.alice(), dom);
         // Play Ni Dieu ni Maitre with all 3 disciplines: ani + for + vic
         t.playCardAction(t.alice(), ndnm, 0, dom, Arg.of(Attributes.EFFECT_DISCIPLINES, "ani,for,vic"));
-        assertThat(bleed.blockAttemptCosts()).contains("BLOOD:1");
+        assertThat(bleed.blockAttemptCosts()).contains("VAMPIRE_BLOOD:1");
 
         // Bob blocks with Alabastrom (who pays 1 blood due to [for]) and plays Guardian Vigil [cel, for]
         t.passActionImpulseTo(t.bob());

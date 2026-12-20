@@ -1,10 +1,10 @@
 package net.vekn.vtes.effects.combat;
 
+import net.vekn.vtes.enums.StrikeKind;
+
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-
-import net.vekn.vtes.enums.StrikeKind;
 
 /**
  * Immutable serializable representation of a strike declared by a combatant during a strike pass.

@@ -1,25 +1,15 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * End-to-end integration tests for Combat Batch C2 cards in {@code two-player-allowed-cards.txt}.
@@ -100,7 +90,7 @@ class TwoPlayerCombatBatchC2Test {
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
         t.passCombatImpulseTo(t.bob()).playAction(t.bob(), "100563_2", bobDefender, bobDivFor);
         t.preventDamage(t.bob(), t.damagePacketFor(bobDefender).packetId(),
-                t.findCombatEffect("100563_2").id(), "prevent", 1)
+                        t.findCombatEffect("100563_2").id(), "prevent", 1)
                 .passCombatStep();
         assertThat(bobDefender.blood()).isEqualTo(4);
     }

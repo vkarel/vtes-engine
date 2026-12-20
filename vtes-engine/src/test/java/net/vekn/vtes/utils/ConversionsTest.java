@@ -1,11 +1,10 @@
 package net.vekn.vtes.utils;
 
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.exceptions.ValueFormatException;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

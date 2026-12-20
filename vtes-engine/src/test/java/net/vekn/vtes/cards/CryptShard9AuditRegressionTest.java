@@ -1,12 +1,5 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.List;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.cards.crypt.CryptCardsJ;
@@ -15,28 +8,14 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Comprehensive regression suite covering every P0, STUB, P1, P2, and systemic engine fix
@@ -369,10 +348,10 @@ class CryptShard9AuditRegressionTest {
         CardView jenna = tJenna.spawnVampire(tJenna.alice(), VAMP_JENNA_CROSS, 4);
         tJenna.game().reconcile();
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                tJenna.game(), governCard, null, GameActionType.ACTION, jenna, tJenna.alice(), null, 1, 0, 0, 0))
+                        tJenna.game(), governCard, null, GameActionType.ACTION, jenna, tJenna.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isEqualTo(2);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                tJenna.game(), governCard, null, GameActionType.ACTION, jenna, tJenna.alice(), null, 0, 0, 0, 0))
+                        tJenna.game(), governCard, null, GameActionType.ACTION, jenna, tJenna.alice(), null, 0, 0, 0, 0))
                 .bloodCost()).isEqualTo(0);
         // When a cost reduction brings blood cost to 0 (e.g. Inner Essence), Jenna adds +0 [ANK 20200709]
         CardView jennaOpp = tJenna.spawnVampire(tJenna.bob(), VAMP_CAM_SMALL, 2);
@@ -381,11 +360,11 @@ class CryptShard9AuditRegressionTest {
                 StandardGameActions.ROUND_TREAT_AGGRAVATED_AS_NORMAL, jenna.id(), jenna.id(), null);
         cJenna.attachedEffects().getLast().set(Attributes.INNER_ESSENCE_DISCOUNT_READY, true);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                tJenna.game(), signpostCard, null, GameActionType.COMBAT, jenna, tJenna.alice(), null, 1, 0, 0, 0))
+                        tJenna.game(), signpostCard, null, GameActionType.COMBAT, jenna, tJenna.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isEqualTo(0);
         // If still > 0 after reduction (2 - 1 = 1), Jenna DOES add +1 (1 + 1 = 2)!
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                tJenna.game(), signpostCard, null, GameActionType.COMBAT, jenna, tJenna.alice(), null, 2, 0, 0, 0))
+                        tJenna.game(), signpostCard, null, GameActionType.COMBAT, jenna, tJenna.alice(), null, 2, 0, 0, 0))
                 .bloodCost()).isEqualTo(2);
         cJenna.enterEndOfCombat();
         tJenna.finishCombat();
@@ -448,7 +427,7 @@ class CryptShard9AuditRegressionTest {
         CardView carltonCard = tJib.spawnHandCard(tJib.alice(), CARD_CARLTON);
         tJib.game().reconcile();
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                tJib.game(), carltonCard.card(), carltonCard, GameActionType.ACTION, jibade, tJib.alice(), null, 0, 4, 0, 0))
+                        tJib.game(), carltonCard.card(), carltonCard, GameActionType.ACTION, jibade, tJib.alice(), null, 0, 4, 0, 0))
                 .poolCost()).isEqualTo(3);
         tJib.enterMinionPhase(tJib.alice());
         tJib.playFirstUsableAction(tJib.alice(), jibade, carltonCard);
@@ -665,7 +644,7 @@ class CryptShard9AuditRegressionTest {
         tJack.playAction(tJack.alice(), "200652:lock_location_discount", tJack.alice(), jackTorpor);
         assertThat(jackTorpor.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                tJack.game(), locCard.card(), locCard, GameActionType.MASTER, null, tJack.alice(), null, 0, 3, 0, 0))
+                        tJack.game(), locCard.card(), locCard, GameActionType.MASTER, null, tJack.alice(), null, 0, 3, 0, 0))
                 .poolCost()).isEqualTo(2);
 
         // 200653 Jack Dawson: replaces hand card on weapon equip, arms ONLY on UNCONTROLLED -> READY

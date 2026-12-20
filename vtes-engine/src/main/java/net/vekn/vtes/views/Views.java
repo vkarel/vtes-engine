@@ -1,12 +1,12 @@
 package net.vekn.vtes.views;
 
-import java.util.Map;
-import java.util.UUID;
-import java.util.function.BiFunction;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.model.Entity;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiFunction;
 
 /**
  * Factory and registry mapping {@link EntityType} instances to their corresponding
@@ -36,7 +36,7 @@ public final class Views {
     /**
      * Resolves the entity by its identifier in the game and returns its corresponding view.
      *
-     * @param game the game instance
+     * @param game     the game instance
      * @param entityId the UUID of the entity
      * @return the constructed view
      */
@@ -47,7 +47,7 @@ public final class Views {
     /**
      * Constructs and returns the corresponding view for the given entity based on its {@link EntityType}.
      *
-     * @param game the game instance
+     * @param game   the game instance
      * @param entity the entity to construct a view for
      * @return the constructed view
      */

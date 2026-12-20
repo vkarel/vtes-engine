@@ -1,35 +1,15 @@
 package net.vekn.vtes.backend;
 
-import java.util.Locale;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.UUID;
-
 import jakarta.inject.Inject;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.PUT;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-
+import net.vekn.vtes.exceptions.EngineException;
+import net.vekn.vtes.protocol.*;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.MDC;
 
-import net.vekn.vtes.exceptions.EngineException;
-import net.vekn.vtes.protocol.CreateGameRequest;
-import net.vekn.vtes.protocol.CreateGameResponse;
-import net.vekn.vtes.protocol.CreateScenarioRequest;
-import net.vekn.vtes.protocol.ErrorResponse;
-import net.vekn.vtes.protocol.GameLobby;
-import net.vekn.vtes.protocol.InboundMessageEnvelope;
-import net.vekn.vtes.protocol.SubscribeGameRequest;
-import net.vekn.vtes.protocol.TraceHeaders;
+import java.util.*;
 
 /**
  * REST API resource for {@code vtes-backend}, exposing health checks, pre-game multi-player

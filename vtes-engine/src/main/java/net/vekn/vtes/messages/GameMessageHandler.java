@@ -1,32 +1,20 @@
 package net.vekn.vtes.messages;
 
-import java.util.Optional;
-import java.util.UUID;
-import java.util.logging.Logger;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DrawActionRole;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.ReferendumState;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.GameProvider;
 import net.vekn.vtes.model.LoggerProvider;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
+
+import java.util.Optional;
+import java.util.UUID;
+import java.util.logging.Logger;
 
 /**
  * Message handler that authenticates, validates, and processes incoming {@link InboundGameMessage}
@@ -138,7 +126,7 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
      *
      * @param message the argument message, must not be null
      * @throws EngineInvalidArgumentException if {@code message} is null
-     * @throws EngineNoSuchElementException if no explicit or active game action can be resolved
+     * @throws EngineNoSuchElementException   if no explicit or active game action can be resolved
      */
     public void handleGameActionArgument(ProvideGameActionArgument message) {
         TraceContext context = TraceContext.of(this, "handleGameActionArgument")
@@ -347,13 +335,13 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         ActionView action = requireActiveAction(context);
         requireNoOpenGameActionOrCancelWindow(context);
         context.require(() -> action.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                || action.state() == ActionState.MODIFY_ACTION
-                || action.state() == ActionState.SELECT_BLOCKERS
-                || action.state() == ActionState.BLOCK_ATTEMPT
-                || action.state() == ActionState.ACTION_BLOCKED
-                || action.state() == ActionState.BLOCKS_DECLINED
-                || action.state() == ActionState.POST_BLOCK
-                || action.state() == ActionState.POST_ACTION,
+                        || action.state() == ActionState.MODIFY_ACTION
+                        || action.state() == ActionState.SELECT_BLOCKERS
+                        || action.state() == ActionState.BLOCK_ATTEMPT
+                        || action.state() == ActionState.ACTION_BLOCKED
+                        || action.state() == ActionState.BLOCKS_DECLINED
+                        || action.state() == ActionState.POST_BLOCK
+                        || action.state() == ActionState.POST_ACTION,
                 "Cannot pass action impulse in state " + action.state());
         context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
                 "Player does not hold action impulse");
@@ -490,8 +478,8 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         requireNoOpenGameActionOrCancelWindow(context);
         ReferendumState current = referendum.state();
         context.require(() -> current == ReferendumState.PRE_POLLING
-                || current == ReferendumState.POLLING
-                || current == ReferendumState.POST_REFERENDUM,
+                        || current == ReferendumState.POLLING
+                        || current == ReferendumState.POST_REFERENDUM,
                 "Cannot pass referendum impulse in state " + current);
         context.require(() -> Optional.of(message.playerId()).equals(referendum.impulsePlayerId()),
                 "Player does not hold referendum impulse");

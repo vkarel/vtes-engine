@@ -1,94 +1,26 @@
 package net.vekn.vtes.effects.standard;
 
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
-import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.TraceContext;
-import net.vekn.vtes.views.GameView;
+import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.controlsMinionMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasNoArchetype;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isTitled;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_BRAVO;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_CAPITALIST;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_CAVALIER;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_CONNIVER;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_CREEP_SHOW;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_CURMUDGEON;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_DABBLER;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_GURU;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_LONER;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_MONSTER;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_PERFECTIONIST;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_REBEL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_SOCIOPATH;
-import static net.vekn.vtes.effects.standard.StandardGameActions.ARCHETYPE_TRADITIONALIST;
-import static net.vekn.vtes.effects.standard.StandardGameActions.BLEED;
-import static net.vekn.vtes.effects.standard.StandardGameActions.CURMUDGEON_CHOOSE_TARGET;
-import static net.vekn.vtes.effects.standard.StandardGameActions.DABBLER_CHOICE_ACTION;
-import static net.vekn.vtes.effects.standard.StandardGameActions.DABBLER_OPTION_BURN_TO_UNLOCK;
-import static net.vekn.vtes.effects.standard.StandardGameActions.DABBLER_OPTION_GAIN_BLOOD;
-import static net.vekn.vtes.effects.standard.StandardGameActions.READY_MINION_ACTION;
-import static net.vekn.vtes.effects.standard.StandardGameActions.SAULOTS_AVENGING_FIST_RUSH;
-import static net.vekn.vtes.effects.standard.StandardGameActions.SAULOTS_GUIDING_WISDOM_ABSTAIN;
-import static net.vekn.vtes.effects.standard.StandardGameActions.SAULOTS_GUIDING_WISDOM_END_COMBAT;
-import static net.vekn.vtes.effects.standard.StandardGameActions.SAULOTS_HEALING_TOUCH_HEAL;
-import static net.vekn.vtes.effects.standard.StandardGameActions.applyVenceslavaPostAction;
-import static net.vekn.vtes.effects.standard.StandardGameActions.gainBloodCapped;
-import static net.vekn.vtes.effects.standard.StandardGameActions.isControlledBy;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
+import java.util.*;
+import java.util.function.BiPredicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
+import static net.vekn.vtes.effects.standard.StandardGameActions.*;
 
 /**
  * Domain helpers and action builders for Archetype Master cards and post-event archetype hooks.
@@ -145,8 +77,8 @@ public final class ArchetypeMasterActions {
                 ? allOf(baseTarget, hasSect(Sect.SABBAT))
                 : baseTarget;
         Region[] regions = readyOnly
-                ? new Region[] { Region.READY }
-                : new Region[] { Region.READY, Region.TORPOR };
+                ? new Region[]{Region.READY}
+                : new Region[]{Region.READY, Region.TORPOR};
         return GameActionDefinitionBuilder.create()
                 .master()
                 .assignable(isPlayer())
@@ -262,8 +194,8 @@ public final class ArchetypeMasterActions {
                         && provider.isInPlay()
                         && !provider.isContested()
                         && game.views().anyMatch(v -> isVampire().test(game, v)
-                                && isReady().test(game, v)
-                                && !hasClan("Salubri").test(game, v)))
+                        && isReady().test(game, v)
+                        && !hasClan("Salubri").test(game, v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
@@ -376,7 +308,7 @@ public final class ArchetypeMasterActions {
                     UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
                     return controllerId != null
                             && (controllerId.equals(combat.actingPlayerId())
-                                    || controllerId.equals(combat.defendingPlayerId()));
+                            || controllerId.equals(combat.defendingPlayerId()));
                 })
                 .evaluate((game, actionView) -> {
                     View provider = actionView.provider()
@@ -431,8 +363,8 @@ public final class ArchetypeMasterActions {
                         && provider.isInPlay()
                         && !provider.isContested()
                         && game.views().anyMatch(v -> !v.id().equals(subject.id())
-                                && isMinion().test(game, v)
-                                && isReady().test(game, v)))
+                        && isMinion().test(game, v)
+                        && isReady().test(game, v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)

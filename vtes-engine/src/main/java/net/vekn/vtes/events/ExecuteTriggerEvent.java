@@ -1,10 +1,10 @@
 package net.vekn.vtes.events;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.triggers.TriggerContext;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Event representing the asynchronous execution of a specific matched trigger instance.

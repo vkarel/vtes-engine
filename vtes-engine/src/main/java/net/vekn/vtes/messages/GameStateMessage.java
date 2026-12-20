@@ -1,15 +1,10 @@
 package net.vekn.vtes.messages;
 
+import com.fasterxml.jackson.annotation.*;
+import net.vekn.vtes.client.ClientGameUpdate;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonGetter;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-import net.vekn.vtes.client.ClientGameUpdate;
 
 /**
  * Outbound {@link OutboundGameMessage} delivering a viewer-specific {@link ClientGameUpdate}

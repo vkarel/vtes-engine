@@ -1,11 +1,10 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import net.vekn.vtes.enums.CombatStep;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
-
-import net.vekn.vtes.enums.CombatStep;
 
 /**
  * Projected chronological log entry recorded during an active combat encounter

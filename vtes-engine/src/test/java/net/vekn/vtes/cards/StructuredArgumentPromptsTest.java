@@ -1,20 +1,8 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.client.ClientArgumentPrompt;
-import net.vekn.vtes.client.ClientGameUpdate;
-import net.vekn.vtes.client.ClientSerializationMode;
-import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.effects.arguments.AllocationArgument;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.client.*;
+import net.vekn.vtes.effects.arguments.*;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.arguments.NumberRangeArgument;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
@@ -24,6 +12,9 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.PlayerView;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

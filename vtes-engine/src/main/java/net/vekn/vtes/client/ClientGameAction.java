@@ -1,16 +1,10 @@
 package net.vekn.vtes.client;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.enums.GameActionState;
 import net.vekn.vtes.enums.GameActionType;
+
+import java.util.*;
 
 /**
  * Projected snapshot of the active top-of-stack {@code GameAction} while gathering arguments,

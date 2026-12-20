@@ -1,8 +1,8 @@
 package net.vekn.vtes.protocol;
 
-import java.util.Objects;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.Objects;
 
 /**
  * Response returned by {@code vtes-registry} when registering or refreshing a player WebSocket

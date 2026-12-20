@@ -1,13 +1,12 @@
 package net.vekn.vtes.client;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Projected view of a pending combat damage packet awaiting prevention and resolution.

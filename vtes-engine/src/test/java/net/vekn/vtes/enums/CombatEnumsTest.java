@@ -1,19 +1,14 @@
 package net.vekn.vtes.enums;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import net.vekn.vtes.views.Attributes;
+import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.HashSet;
 import java.util.Set;
 
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.views.Attributes;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Unit tests verifying Batch 1a combat enums, extended core enums, and attribute key integrity.
@@ -89,35 +84,35 @@ class CombatEnumsTest {
     @Test
     void combatDomainEnumsExposeExpectedValues() {
         assertEquals(Set.of(
-                CombatEffectDuration.STRIKE,
-                CombatEffectDuration.ROUND,
-                CombatEffectDuration.COMBAT,
-                CombatEffectDuration.UNTIL_USED),
+                        CombatEffectDuration.STRIKE,
+                        CombatEffectDuration.ROUND,
+                        CombatEffectDuration.COMBAT,
+                        CombatEffectDuration.UNTIL_USED),
                 Set.of(CombatEffectDuration.values()));
         assertEquals(Set.of(
-                StrikeKind.HAND_STRIKE,
-                StrikeKind.WEAPON_STRIKE,
-                StrikeKind.DODGE,
-                StrikeKind.COMBAT_ENDS,
-                StrikeKind.SPECIAL,
-                StrikeKind.NONE),
+                        StrikeKind.HAND_STRIKE,
+                        StrikeKind.WEAPON_STRIKE,
+                        StrikeKind.DODGE,
+                        StrikeKind.COMBAT_ENDS,
+                        StrikeKind.SPECIAL,
+                        StrikeKind.NONE),
                 Set.of(StrikeKind.values()));
         assertEquals(Set.of(DamageType.NORMAL, DamageType.AGGRAVATED), Set.of(DamageType.values()));
         assertEquals(Set.of(CombatGrantObligation.OPTIONAL, CombatGrantObligation.MANDATORY),
                 Set.of(CombatGrantObligation.values()));
         assertEquals(Set.of(
-                CombatGrantUsage.SINGLE_USE,
-                CombatGrantUsage.ONCE_PER_ROUND,
-                CombatGrantUsage.ONCE_PER_COMBAT,
-                CombatGrantUsage.UNLIMITED),
+                        CombatGrantUsage.SINGLE_USE,
+                        CombatGrantUsage.ONCE_PER_ROUND,
+                        CombatGrantUsage.ONCE_PER_COMBAT,
+                        CombatGrantUsage.UNLIMITED),
                 Set.of(CombatGrantUsage.values()));
         assertEquals(Set.of(
-                RegionChangeCause.UNMENDED_DAMAGE,
-                RegionChangeCause.AGGRAVATED_DAMAGE,
-                RegionChangeCause.ZERO_LIFE,
-                RegionChangeCause.CARD_EFFECT,
-                RegionChangeCause.RESCUE,
-                RegionChangeCause.OTHER),
+                        RegionChangeCause.UNMENDED_DAMAGE,
+                        RegionChangeCause.AGGRAVATED_DAMAGE,
+                        RegionChangeCause.ZERO_LIFE,
+                        RegionChangeCause.CARD_EFFECT,
+                        RegionChangeCause.RESCUE,
+                        RegionChangeCause.OTHER),
                 Set.of(RegionChangeCause.values()));
     }
 

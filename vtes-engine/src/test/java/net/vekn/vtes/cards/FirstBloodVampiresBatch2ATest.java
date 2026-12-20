@@ -1,60 +1,31 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.client.ClientGameUpdate;
+import net.vekn.vtes.client.ClientStateSerializer;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.PressGrant;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.messages.*;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.triggers.StandardTriggers;
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.Environment;
-import net.vekn.vtes.Game;
-import net.vekn.vtes.client.ClientGameUpdate;
-import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.definitions.ReferendumDefinition;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.DeclareBlock;
-import net.vekn.vtes.messages.DeclarePress;
-import net.vekn.vtes.messages.DeclineBlocks;
-import net.vekn.vtes.messages.InboundGameMessage;
-import net.vekn.vtes.messages.PassActionImpulse;
-import net.vekn.vtes.messages.PassCombatImpulse;
-import net.vekn.vtes.messages.PassReferendumImpulse;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
-import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.triggers.StandardTriggers;
-import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.MinionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Views;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FirstBloodVampiresBatch2ATest {
 

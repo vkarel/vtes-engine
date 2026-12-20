@@ -1,14 +1,12 @@
 package net.vekn.vtes.backend;
 
-import java.nio.file.Path;
-import java.util.Locale;
-
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-
 import tools.jackson.databind.ObjectMapper;
+
+import java.nio.file.Path;
+import java.util.Locale;
 
 /**
  * CDI producer selecting the configured {@link GameStore} implementation ({@code memory} or

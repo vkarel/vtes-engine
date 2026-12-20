@@ -1,23 +1,15 @@
 package net.vekn.vtes.decks;
 
+import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.utils.Conversions;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.Cards;
-import net.vekn.vtes.utils.Conversions;
+import java.util.*;
 
 /**
  * Configurable {@link DeckValidator} enforcing VTES deck construction rules:
@@ -31,35 +23,59 @@ import net.vekn.vtes.utils.Conversions;
  * </ul>
  */
 public class StandardDeckValidator implements DeckValidator {
-    /** Minimum crypt size for standard VTES decks. */
+    /**
+     * Minimum crypt size for standard VTES decks.
+     */
     public static final int STANDARD_MIN_CRYPT = 12;
-    /** Minimum library size for standard VTES decks. */
+    /**
+     * Minimum library size for standard VTES decks.
+     */
     public static final int STANDARD_MIN_LIBRARY = 60;
-    /** Maximum library size for standard VTES decks. */
+    /**
+     * Maximum library size for standard VTES decks.
+     */
     public static final int STANDARD_MAX_LIBRARY = 90;
 
-    /** Minimum crypt size for teaching / New Blood VTES decks. */
+    /**
+     * Minimum crypt size for teaching / New Blood VTES decks.
+     */
     public static final int TEACHING_MIN_CRYPT = 6;
-    /** Minimum library size for teaching / New Blood VTES decks. */
+    /**
+     * Minimum library size for teaching / New Blood VTES decks.
+     */
     public static final int TEACHING_MIN_LIBRARY = 40;
-    /** Maximum library size for teaching / New Blood VTES decks. */
+    /**
+     * Maximum library size for teaching / New Blood VTES decks.
+     */
     public static final int TEACHING_MAX_LIBRARY = 90;
 
-    /** Minimum crypt size for two-player VTES decks. */
+    /**
+     * Minimum crypt size for two-player VTES decks.
+     */
     public static final int TWO_PLAYER_MIN_CRYPT = 8;
-    /** Minimum library size for two-player VTES decks. */
+    /**
+     * Minimum library size for two-player VTES decks.
+     */
     public static final int TWO_PLAYER_MIN_LIBRARY = 40;
-    /** Maximum library size for two-player VTES decks. */
+    /**
+     * Maximum library size for two-player VTES decks.
+     */
     public static final int TWO_PLAYER_MAX_LIBRARY = 60;
 
-    /** Classpath resource listing the 311 official VEKN two-player allowed card IDs. */
+    /**
+     * Classpath resource listing the 311 official VEKN two-player allowed card IDs.
+     */
     public static final String TWO_PLAYER_ALLOWED_CARDS_RESOURCE =
             "/net/vekn/vtes/decks/two-player-allowed-cards.txt";
 
-    /** Card IDs banned specifically in the two-player format. */
+    /**
+     * Card IDs banned specifically in the two-player format.
+     */
     public static final Set<String> TWO_PLAYER_BANNED_CARDS = Set.of();
 
-    /** Official VEKN two-player format allowed card IDs (empty allowlist means all non-banned cards allowed). */
+    /**
+     * Official VEKN two-player format allowed card IDs (empty allowlist means all non-banned cards allowed).
+     */
     public static final Set<String> TWO_PLAYER_ALLOWED_CARDS =
             loadAllowedCardIds(TWO_PLAYER_ALLOWED_CARDS_RESOURCE);
 

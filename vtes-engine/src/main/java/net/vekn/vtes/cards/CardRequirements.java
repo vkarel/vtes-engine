@@ -1,44 +1,16 @@
 package net.vekn.vtes.cards;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-import java.util.function.BooleanSupplier;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
+
+import java.util.*;
+import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 
 /**
  * Reusable library of composable {@link BiPredicate} requirement checks for
@@ -241,7 +213,7 @@ public final class CardRequirements {
         ActiveCardPlay prevCardPlay = ACTIVE_CARD_PLAY.get();
         ACTIVE_CARD_PLAY.set(new ActiveCardPlay(subject.id(), card, actionType));
         try {
-            return evaluateWithPlayAsVampireInternal(subject, card, actionType, evaluator);
+            return evaluateWithPlayAsVampireInternal(game, subject, card, actionType, evaluator);
         } finally {
             if (prevCardPlay == null) {
                 ACTIVE_CARD_PLAY.remove();
@@ -252,12 +224,52 @@ public final class CardRequirements {
     }
 
     private static boolean evaluateWithPlayAsVampireInternal(
+            Game game,
             View subject,
             Card card,
             net.vekn.vtes.enums.GameActionType actionType,
             BooleanSupplier evaluator) {
         if (!hasPlayAsVampireDisciplines(subject)) {
-            return evaluator.getAsBoolean();
+            if (!game.hasView(game.id())) {
+                return evaluator.getAsBoolean();
+            }
+            boolean ghouledPotStrike = actionType == net.vekn.vtes.enums.GameActionType.COMBAT
+                    && card.get(Disciplines.POTENCE) != null
+                    && subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                    && !att.isContested()
+                    && "100820".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    && game.view().currentCombat()
+                    .map(c -> !c.optionalBoolean(Attributes.GHOULED_POT_STRIKE_USED, false))
+                    .orElse(false);
+            // Mouthpiece [DOM] (101245): acting minion can play non-action cards requiring basic [dom] as a vampire.
+            boolean mouthpieceDom = actionType != net.vekn.vtes.enums.GameActionType.ACTION
+                    && card.get(Disciplines.DOMINATE) != null
+                    && game.view().currentAction()
+                    .filter(a -> subject.id().equals(a.actingMinionId())
+                            && a.optionalBoolean(Attributes.MOUTHPIECE_DOM_GRANT, false))
+                    .isPresent();
+            if (!ghouledPotStrike && !mouthpieceDom) {
+                return evaluator.getAsBoolean();
+            }
+            Set<String> grantedBasic = new java.util.LinkedHashSet<>();
+            if (ghouledPotStrike) {
+                grantedBasic.add(Disciplines.POTENCE);
+            }
+            if (mouthpieceDom) {
+                grantedBasic.add(Disciplines.DOMINATE);
+            }
+            PlayAsVampireContext prev = PLAY_AS_VAMPIRE_CONTEXT.get();
+            PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(
+                    subject.id(), Set.copyOf(grantedBasic), Set.of(), 0));
+            try {
+                return evaluator.getAsBoolean();
+            } finally {
+                if (prev == null) {
+                    PLAY_AS_VAMPIRE_CONTEXT.remove();
+                } else {
+                    PLAY_AS_VAMPIRE_CONTEXT.set(prev);
+                }
+            }
         }
         if ("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_NON_ACTION_ONLY))) {
             if (actionType == net.vekn.vtes.enums.GameActionType.ACTION
@@ -331,6 +343,9 @@ public final class CardRequirements {
             if (ctx.inferiorDisciplines().contains(key)) {
                 return DisciplineLevel.INFERIOR;
             }
+        }
+        if (subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)) {
+            return DisciplineLevel.NONE;
         }
         DisciplineLevel base = subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value();
         if (base == DisciplineLevel.INFERIOR
@@ -445,7 +460,7 @@ public final class CardRequirements {
         return subject != null
                 && !subject.isAnyContested()
                 && subject.optionalInteger(
-                        net.vekn.vtes.cards.crypt.CryptCardsT.TEGYRIUS_ALLEGIANCE_COUNTERS, 0) > 0
+                net.vekn.vtes.cards.crypt.CryptCardsT.TEGYRIUS_ALLEGIANCE_COUNTERS, 0) > 0
                 && "Banu Haqim".equals(subject.value(Attributes.CLAN).value());
     }
 
@@ -692,6 +707,18 @@ public final class CardRequirements {
 
     /**
      * Requires the subject to be a {@link EntityType#PLAYER} view with at least one
+     * card remaining in its hand.
+     *
+     * @return non-empty hand requirement predicate
+     */
+    public static BiPredicate<Game, View> hasCardsInHand() {
+        return (game, subject) -> subject != null
+                && subject.type() == EntityType.PLAYER
+                && !subject.as(PlayerView.class).hand().isEmpty();
+    }
+
+    /**
+     * Requires the subject to be a {@link EntityType#PLAYER} view with at least one
      * card
      * remaining in its library.
      *
@@ -729,7 +756,7 @@ public final class CardRequirements {
      * @return controlled-minions count requirement predicate
      */
     public static BiPredicate<Game, View> controlsMinionsMatching(int minCount,
-            BiPredicate<Game, View> minionRequirement) {
+                                                                  BiPredicate<Game, View> minionRequirement) {
         Objects.requireNonNull(minionRequirement, "minionRequirement is null");
         BiPredicate<Game, View> minionCheck = isMinion();
         return (game, subject) -> {
@@ -742,8 +769,8 @@ public final class CardRequirements {
             long count = game.views()
                     .filter(v -> minionCheck.test(game, v)
                             && v.optionalId(Attributes.CONTROLLER)
-                                    .map(subject.id()::equals)
-                                    .orElse(false)
+                            .map(subject.id()::equals)
+                            .orElse(false)
                             && minionRequirement.test(game, v))
                     .limit(minCount)
                     .count();
@@ -760,11 +787,11 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isMinion() {
         return (game, subject) -> subject != null
                 && (subject.type() == EntityType.MINION
-                        || (subject.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
-                                && isInPlayOrTorporRegion(subject))
-                        || subject.optionalCard()
-                                .map(c -> c.isCrypt() || "Ally".equals(c.get(Card.TYPE)))
-                                .orElse(false));
+                || (subject.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
+                && isInPlayOrTorporRegion(subject))
+                || subject.optionalCard()
+                .map(c -> c.isCrypt() || "Ally".equals(c.get(Card.TYPE)))
+                .orElse(false));
     }
 
     /**
@@ -775,8 +802,8 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isCrypt() {
         return (game, subject) -> subject != null
                 && subject.optionalCard()
-                        .map(Card::isCrypt)
-                        .orElse(subject.type() == EntityType.MINION || subject.type() == EntityType.UNCONTROLLED);
+                .map(Card::isCrypt)
+                .orElse(subject.type() == EntityType.MINION || subject.type() == EntityType.UNCONTROLLED);
     }
 
     /**
@@ -787,12 +814,13 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isVampire() {
         return (game, subject) -> subject != null
                 && !subject.id().equals(BLOCK_AS_ALLY_CANDIDATE.get())
+                && !subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
                 && (activePlayAsVampire(subject) != null
-                        || (subject.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
-                                && isBecameVampireActiveRegion(subject))
-                        || subject.optionalCard()
-                                .map(Card::isVampire)
-                                .orElse(subject.type() == EntityType.MINION));
+                || (subject.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
+                && isBecameVampireActiveRegion(subject))
+                || subject.optionalCard()
+                .map(Card::isVampire)
+                .orElse(subject.type() == EntityType.MINION));
     }
 
     private static boolean isInPlayOrTorporRegion(View view) {
@@ -813,8 +841,8 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isImbued() {
         return (game, subject) -> subject != null
                 && subject.optionalCard()
-                        .map(Card::isImbued)
-                        .orElse(false);
+                .map(Card::isImbued)
+                .orElse(false);
     }
 
     /**
@@ -825,7 +853,9 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isAlly() {
         return (game, subject) -> subject != null
                 && (subject.id().equals(BLOCK_AS_ALLY_CANDIDATE.get())
-                        || "Ally".equals(subject.get(Card.TYPE)));
+                || subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
+                || subject.optionalBoolean(Attributes.TEMP_COMBAT_ALLY, false)
+                || "Ally".equals(subject.get(Card.TYPE)));
     }
 
     /**
@@ -842,10 +872,10 @@ public final class CardRequirements {
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
                 && !isDisciplineUsageForbidden(game, subject, key)
                 && (effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE
-                        || canPlayCardsAsBasicDiscipline(subject)
-                        || canPlayBasicNecromancyViaPhagian(game, subject, key)
-                        || isPetaniquaAdvWerewolfRecruit(subject)
-                        || isWinterlichChangelingRecruit(game, subject));
+                || canPlayCardsAsBasicDiscipline(subject)
+                || canPlayBasicNecromancyViaPhagian(game, subject, key)
+                || isPetaniquaAdvWerewolfRecruit(subject)
+                || isWinterlichChangelingRecruit(game, subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, false)));
     }
 
@@ -877,8 +907,8 @@ public final class CardRequirements {
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
                 && !isDisciplineUsageForbidden(game, subject, key)
                 && (effectiveDisciplineLevel(subject, key) == DisciplineLevel.SUPERIOR
-                        || isPetaniquaAdvWerewolfRecruit(subject)
-                        || isWinterlichChangelingRecruit(game, subject));
+                || isPetaniquaAdvWerewolfRecruit(subject)
+                || isWinterlichChangelingRecruit(game, subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, true)));
     }
 
@@ -909,11 +939,11 @@ public final class CardRequirements {
                     && currentAction.optionalBoolean(Attributes.VALERIUS_ADV_FORBID_CHI_OBF, false)
                     && subject.id().equals(currentAction.actingMinionId())
                     && (Disciplines.CHIMERSTRY.equalsIgnoreCase(disciplineKey)
-                            || Disciplines.OBFUSCATE.equalsIgnoreCase(disciplineKey))
+                    || Disciplines.OBFUSCATE.equalsIgnoreCase(disciplineKey))
                     && (activePlay == null
-                            || activePlay.actionType() == null
-                            || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.MODIFIER
-                            || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.COMBAT)) {
+                    || activePlay.actionType() == null
+                    || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.MODIFIER
+                    || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.COMBAT)) {
                 return true;
             }
             net.vekn.vtes.views.CombatView combat = game.view().currentCombat().orElse(null);
@@ -925,8 +955,8 @@ public final class CardRequirements {
                         && evaluatingModifierOrUnspecified
                         && subject.id().equals(currentAction.actingMinionId())
                         && csvContainsIgnoreCase(
-                                currentAction.optionalString(Attributes.FORBIDDEN_ACTION_DISCIPLINES).orElse(null),
-                                disciplineKey)) {
+                        currentAction.optionalString(Attributes.FORBIDDEN_ACTION_DISCIPLINES).orElse(null),
+                        disciplineKey)) {
                     return true;
                 }
             } else if (net.vekn.vtes.effects.CombatModifier.isDisciplineUsageForbidden(
@@ -1020,8 +1050,8 @@ public final class CardRequirements {
                 return false;
             }
             for (String key : keys) {
-                if (meetsDisciplineLevel(effectiveDisciplineLevel(subject, key),
-                        superiorOnly)) {
+                if (meetsDisciplineLevel(effectiveDisciplineLevel(subject, key), superiorOnly)
+                        && (game == null || !isDisciplineUsageForbidden(game, subject, key))) {
                     return true;
                 }
             }
@@ -1089,7 +1119,7 @@ public final class CardRequirements {
             }
             if (clansMatch(clan, subject.value(Attributes.CLAN).value())
                     || (clansMatch("Ventrue", clan)
-                            && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
+                    && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
                     || isPetaniquaAdvWerewolfRecruit(subject)
                     || isWinterlichChangelingRecruit(game, subject)
                     || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, clan)) {
@@ -1170,7 +1200,7 @@ public final class CardRequirements {
             }
             if (clansMatch(clan, subject.value(Attributes.CLAN).value())
                     || (clansMatch("Ventrue", clan)
-                            && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
+                    && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
                     || isPetaniquaAdvWerewolfRecruit(subject)
                     || isWinterlichChangelingRecruit(game, subject)
                     || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, clan)) {
@@ -1227,7 +1257,7 @@ public final class CardRequirements {
                     for (String c : allowed) {
                         if (cardDeclaresClan(activePlay.card(), c)
                                 && (matchesPlayAsClan(subject, c)
-                                        || matchesPlayAsAnyClanAndSect(subject, activePlay))) {
+                                || matchesPlayAsAnyClanAndSect(subject, activePlay))) {
                             return true;
                         }
                     }
@@ -1302,7 +1332,7 @@ public final class CardRequirements {
             }
             if (sect == Sect.CAMARILLA
                     && ((isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                            || isVictorGerard(game, subject))) {
+                    || isVictorGerard(game, subject))) {
                 return true;
             }
             if (matchesPlayAsAnyClanAndSect(subject, ACTIVE_CARD_PLAY.get())
@@ -1340,7 +1370,7 @@ public final class CardRequirements {
             }
             if (allowed.contains(Sect.CAMARILLA)
                     && ((isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                            || isVictorGerard(game, subject))) {
+                    || isVictorGerard(game, subject))) {
                 return true;
             }
             if (matchesPlayAsAnyClanAndSect(subject, ACTIVE_CARD_PLAY.get())
@@ -1387,8 +1417,8 @@ public final class CardRequirements {
             }
             if (!subject.isAnyContested()
                     && (countsAsTitleForRequirements(subject, title)
-                            || (title == Title.PRINCE && isVictorGerard(game, subject)
-                                    && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
+                    || (title == Title.PRINCE && isVictorGerard(game, subject)
+                    && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
                 return true;
             }
             if (isVladMeetsSectOrTitle(game, subject)) {
@@ -1429,8 +1459,8 @@ public final class CardRequirements {
             java.util.List<Title> allowed = Arrays.asList(titles);
             if (!subject.isAnyContested()
                     && (allowed.stream().anyMatch(t -> countsAsTitleForRequirements(subject, t))
-                            || (allowed.contains(Title.PRINCE) && isVictorGerard(game, subject)
-                                    && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
+                    || (allowed.contains(Title.PRINCE) && isVictorGerard(game, subject)
+                    && subject.enumValue(Attributes.TITLE, Title.class).value() == Title.BARON))) {
                 return true;
             }
             if (isVladMeetsSectOrTitle(game, subject)) {
@@ -1492,8 +1522,8 @@ public final class CardRequirements {
         return (game, subject) -> subject != null
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
                 && (isMergedKemintiriAdv(subject)
-                        || isMergedAlAshradAdv(subject)
-                        || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
+                || isMergedAlAshradAdv(subject)
+                || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
     }
 
     /**
@@ -1504,11 +1534,29 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isTitled() {
         return (game, subject) -> subject != null
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && !hasTwoNoConfidence(subject)
                 && (isVladMeetsSectOrTitle(game, subject)
-                        || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsAnyTitle(subject)
-                        || isMergedKemintiriAdv(subject)
-                        || isMergedAlAshradAdv(subject)
-                        || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
+                || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsAnyTitle(subject)
+                || isMergedKemintiriAdv(subject)
+                || isMergedAlAshradAdv(subject)
+                || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
+    }
+
+    /**
+     * Returns {@code true} if {@code subject} currently has two or more in-play {@code No Confidence}
+     * ({@code 101290}) cards attached, suppressing title benefits per {@code [LSJ 20080602]}.
+     *
+     * @param subject vampire view to inspect
+     * @return {@code true} when title benefits are suppressed by No Confidence
+     */
+    public static boolean hasTwoNoConfidence(View subject) {
+        if (subject == null) {
+            return false;
+        }
+        return subject.attachedViews().stream()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> "101290".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count() >= 2;
     }
 
     private static boolean hasCardFlag(View view, String attribute) {
@@ -1525,11 +1573,11 @@ public final class CardRequirements {
         }
         String name = title.name();
         return view.optionalCard()
-                        .map(c -> name.equalsIgnoreCase(c.get(Attributes.COUNTS_AS_TITLE_FOR_REQUIREMENTS)))
-                        .orElse(false)
+                .map(c -> name.equalsIgnoreCase(c.get(Attributes.COUNTS_AS_TITLE_FOR_REQUIREMENTS)))
+                .orElse(false)
                 || view.optionalMergedCard()
-                        .map(c -> name.equalsIgnoreCase(c.get(Attributes.COUNTS_AS_TITLE_FOR_REQUIREMENTS)))
-                        .orElse(false);
+                .map(c -> name.equalsIgnoreCase(c.get(Attributes.COUNTS_AS_TITLE_FOR_REQUIREMENTS)))
+                .orElse(false);
     }
 
     /**
@@ -1542,7 +1590,7 @@ public final class CardRequirements {
                 && !isMergedKemintiriAdv(subject)
                 && !isMergedAlAshradAdv(subject)
                 && (subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                        || subject.enumValue(Attributes.TITLE, Title.class).value() == null);
+                || subject.enumValue(Attributes.TITLE, Title.class).value() == null);
     }
 
     /**
@@ -1596,7 +1644,7 @@ public final class CardRequirements {
         Objects.requireNonNull(traitAttribute, "traitAttribute is null");
         return (game, subject) -> subject != null
                 && (subject.booleanValue(traitAttribute, false).value()
-                        || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsTrait(subject, traitAttribute));
+                || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsTrait(subject, traitAttribute));
     }
 
     /**
@@ -1741,8 +1789,8 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasAttachedVehicle() {
         return (game, subject) -> subject != null
                 && subject.attachedViews().stream()
-                        .anyMatch(v -> v.isInPlay()
-                                && v.optionalCard().map(Card::isVehicle).orElse(false));
+                .anyMatch(v -> v.isInPlay()
+                        && v.optionalCard().map(Card::isVehicle).orElse(false));
     }
 
     /**
@@ -1781,7 +1829,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> isAdvanced() {
         return (game, subject) -> subject != null
                 && (subject.optionalCard().map(Card::isAdvanced).orElse(false)
-                        || subject.booleanValue(Card.ADVANCED, false).value());
+                || subject.booleanValue(Card.ADVANCED, false).value());
     }
 
     /**
@@ -1857,6 +1905,70 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the current game window not to match any of the given {@code windows}.
+     *
+     * @param windows disallowed game windows, must not be null
+     * @return negated window requirement predicate
+     */
+    public static BiPredicate<Game, View> notInWindow(GameWindow... windows) {
+        Objects.requireNonNull(windows, "windows is null");
+        List<GameWindow> excluded = List.of(windows);
+        return (game, subject) -> game != null && !excluded.contains(game.view().currentWindow());
+    }
+
+    /**
+     * Requires no currently open stack {@link GameActionView} in the game.
+     *
+     * @return no-active-game-action requirement predicate
+     */
+    public static BiPredicate<Game, View> noActiveGameAction() {
+        return (game, subject) -> game != null && game.view().currentGameAction().isEmpty();
+    }
+
+    /**
+     * Requires the game not to be in a {@link GameWindow#CANCEL_WINDOW} or
+     * {@link GameWindow#PAY_COST} interrupt window and to have no open stack
+     * {@link GameActionView}.
+     *
+     * @return non-interrupt-window requirement predicate
+     */
+    public static BiPredicate<Game, View> notInInterruptWindow() {
+        return allOf(notInWindow(GameWindow.CANCEL_WINDOW, GameWindow.PAY_COST), noActiveGameAction());
+    }
+
+    /**
+     * Requires the subject not to be contested (neither in {@link Region#CONTESTED}
+     * nor marked {@link Attributes#CONTESTED_IN_PLAY}).
+     *
+     * @return uncontested subject requirement predicate
+     */
+    public static BiPredicate<Game, View> notAnyContested() {
+        return (game, subject) -> subject != null && !subject.isAnyContested();
+    }
+
+    /**
+     * Requires the subject not to have consumed the given once-per-turn usage {@code key}.
+     *
+     * @param key usage key, must not be null
+     * @return keyed once-per-turn subject usage predicate
+     */
+    public static BiPredicate<Game, View> notUsedThisTurn(String key) {
+        Objects.requireNonNull(key, "key is null");
+        return (game, subject) -> subject != null && !subject.isUsedThisTurn(key);
+    }
+
+    /**
+     * Requires the subject not to have consumed the given once-per-round usage {@code key}.
+     *
+     * @param key usage key, must not be null
+     * @return keyed once-per-round subject usage predicate
+     */
+    public static BiPredicate<Game, View> notUsedInRound(String key) {
+        Objects.requireNonNull(key, "key is null");
+        return (game, subject) -> subject != null && !subject.isUsedInRound(key);
+    }
+
+    /**
      * Requires the subject to reside in the specified {@link Region}.
      *
      * @param region required region, must not be null
@@ -1922,6 +2034,98 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires the subject to have at least {@code minBlood} blood counters (without invoking
+     * card-play cost modifiers).
+     *
+     * @param minBlood minimum required blood counters
+     * @return blood-counter requirement predicate
+     */
+    public static BiPredicate<Game, View> hasBlood(int minBlood) {
+        return (game, subject) -> subject != null
+                && !subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
+                && subject.optionalInteger(Attributes.BLOOD, 0) >= minBlood;
+    }
+
+    /**
+     * Requires the subject minion to have at least {@code amount} raw blood (or life when
+     * paying blood with life) on itself, completely ignoring card-cost reducers per
+     * {@code [ANK 20210226]} (for card text effects such as "Burn 1 blood to...").
+     *
+     * @param amount required raw blood to burn
+     * @return raw blood requirement predicate
+     */
+    public static BiPredicate<Game, View> hasRawBlood(int amount) {
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            if (amount <= 0) {
+                return true;
+            }
+            if (subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
+                    && !canPlayCardsAsBasicDiscipline(subject)) {
+                return false;
+            }
+            int available = paysBloodWithLife(subject)
+                    ? subject.optionalInteger(Attributes.LIFE, 0)
+                    : subject.optionalInteger(Attributes.BLOOD, 0);
+            return available >= amount;
+        };
+    }
+
+    /**
+     * Requires the subject minion to be able to pay both the card's printed blood cost
+     * (subject to card-cost reducers) AND an additional un-reducible effect blood burn
+     * (e.g., {@code Mole's Tunneling [SPI]} per {@code [ANK 20210226]}).
+     *
+     * @param cardBloodCost   printed blood cost of the card (subject to cost reductions)
+     * @param effectBloodBurn un-reducible effect blood burn amount
+     * @return combined affordability predicate
+     */
+    public static BiPredicate<Game, View> canPayCardBloodAndBurnRawBlood(int cardBloodCost, int effectBloodBurn) {
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            if ((cardBloodCost > 0 || effectBloodBurn > 0)
+                    && subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
+                    && !canPlayCardsAsBasicDiscipline(subject)) {
+                return false;
+            }
+            int available = paysBloodWithLife(subject)
+                    ? subject.optionalInteger(Attributes.LIFE, 0)
+                    : subject.optionalInteger(Attributes.BLOOD, 0);
+            if (available < effectBloodBurn) {
+                return false;
+            }
+            if (game == null) {
+                return available >= cardBloodCost + effectBloodBurn;
+            }
+            PlayerView payingPlayer = subject.type() == EntityType.PLAYER
+                    ? subject.as(PlayerView.class)
+                    : subject.optionalId(Attributes.CONTROLLER)
+                    .map(id -> game.getView(id, PlayerView.class))
+                    .orElse(null);
+            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            Card activeCard = activePlay != null && subject.id().equals(activePlay.subjectId())
+                    ? activePlay.card()
+                    : null;
+            net.vekn.vtes.enums.GameActionType activeType = activePlay != null
+                    && subject.id().equals(activePlay.subjectId())
+                    ? activePlay.actionType()
+                    : null;
+            CostContext cardCtx = new CostContext(
+                    game, activeCard, null, activeType, subject, payingPlayer, null,
+                    cardBloodCost, 0, 0, 0);
+            if (!CardCostCalculator.canPayEffectiveCost(cardCtx)) {
+                return false;
+            }
+            int effectiveCardBlood = CardCostCalculator.effectiveCost(cardCtx).bloodCost();
+            return available >= effectiveCardBlood + effectBloodBurn;
+        };
+    }
+
+    /**
      * Requires the subject minion to have at least {@code cost} blood counters.
      *
      * @param cost required blood cost
@@ -1930,6 +2134,10 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> canPayBlood(int cost) {
         return (game, subject) -> {
             if (subject == null) {
+                return false;
+            }
+            if (cost > 0 && subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
+                    && !canPlayCardsAsBasicDiscipline(subject)) {
                 return false;
             }
             if (game == null) {
@@ -1941,8 +2149,8 @@ public final class CardRequirements {
             PlayerView payingPlayer = subject.type() == EntityType.PLAYER
                     ? subject.as(PlayerView.class)
                     : subject.optionalId(Attributes.CONTROLLER)
-                            .map(id -> game.getView(id, PlayerView.class))
-                            .orElse(null);
+                    .map(id -> game.getView(id, PlayerView.class))
+                    .orElse(null);
             ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
             Card activeCard = activePlay != null && subject.id().equals(activePlay.subjectId())
                     ? activePlay.card()
@@ -2328,6 +2536,19 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires an active {@link ReferendumView} in {@link ReferendumState#POLLING} that is not
+     * marked {@link Attributes#AUTO_PASSED}.
+     *
+     * @return interactive polling referendum requirement predicate
+     */
+    public static BiPredicate<Game, View> isPollingReferendum() {
+        return (game, subject) -> game != null && game.view().currentReferendum()
+                .filter(r -> r.state() == ReferendumState.POLLING
+                        && !r.optionalBoolean(Attributes.AUTO_PASSED, false))
+                .isPresent();
+    }
+
+    /**
      * Requires an active {@link ReferendumView} whose current
      * {@link ReferendumState} matches
      * any value in {@code states}.
@@ -2688,6 +2909,7 @@ public final class CardRequirements {
                 isActingMinion(),
                 hasImpulse(),
                 hasBlockingMinion());
+
         return (game, subject) -> {
             if (!base.test(game, subject)) {
                 return false;
@@ -2905,10 +3127,10 @@ public final class CardRequirements {
                     && !predatorsPredatorId.equals(controllerId)
                     && !predatorsPredatorId.equals(predatorId)
                     && game.views()
-                            .filter(v -> predatorsPredatorId.equals(v.id()))
-                            .filter(PlayerView.class::isInstance)
-                            .map(PlayerView.class::cast)
-                            .anyMatch(p -> !p.isOusted());
+                    .filter(v -> predatorsPredatorId.equals(v.id()))
+                    .filter(PlayerView.class::isInstance)
+                    .map(PlayerView.class::cast)
+                    .anyMatch(p -> !p.isOusted());
         };
     }
 
@@ -3147,8 +3369,8 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> notGoingToTorpor() {
         return (game, subject) -> game != null && subject != null
                 && !game.view().currentCombat()
-                        .map(combat -> combat.isGoingToTorpor(subject.id()))
-                        .orElse(false);
+                .map(combat -> combat.isGoingToTorpor(subject.id()))
+                .orElse(false);
     }
 
     /**
@@ -3164,8 +3386,8 @@ public final class CardRequirements {
                 && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !subject.isContested()
                 && !game.view().currentCombat()
-                        .map(combat -> combat.isLeavingReadyRegion(subject.id()))
-                        .orElse(false);
+                .map(combat -> combat.isLeavingReadyRegion(subject.id()))
+                .orElse(false);
     }
 
     /**
@@ -3315,9 +3537,9 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> canGainLimitedAdditionalStrike() {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .map(combat -> combat.isCombatant(subject.id())
-                                && combat.canGainLimitedAdditionalStrike(subject.id()))
-                        .orElse(false);
+                .map(combat -> combat.isCombatant(subject.id())
+                        && combat.canGainLimitedAdditionalStrike(subject.id()))
+                .orElse(false);
     }
 
     /**
@@ -3330,9 +3552,9 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> canGainAdditionalStrike() {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .map(combat -> combat.isCombatant(subject.id())
-                                && combat.canGainAdditionalStrike(subject.id()))
-                        .orElse(false);
+                .map(combat -> combat.isCombatant(subject.id())
+                        && combat.canGainAdditionalStrike(subject.id()))
+                .orElse(false);
     }
 
     /**
@@ -3345,8 +3567,8 @@ public final class CardRequirements {
         Objects.requireNonNull(range, "CombatRange is null");
         return (game, subject) -> game != null
                 && game.view().currentCombat()
-                        .map(combat -> combat.range() == range)
-                        .orElse(false);
+                .map(combat -> combat.range() == range)
+                .orElse(false);
     }
 
     /**
@@ -3358,8 +3580,8 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> inCombatRound(int round) {
         return (game, subject) -> game != null
                 && game.view().currentCombat()
-                        .map(combat -> combat.round() == round)
-                        .orElse(false);
+                .map(combat -> combat.round() == round)
+                .orElse(false);
     }
 
     /**
@@ -3411,9 +3633,9 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> opposingCombatantCanBeAffectedByFrenzy() {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .filter(combat -> combat.isCombatant(subject.id()))
-                        .map(combat -> !combat.isFrenzyBlocked(combat.opposingMinionId(subject.id())))
-                        .orElse(false);
+                .filter(combat -> combat.isCombatant(subject.id()))
+                .map(combat -> !combat.isFrenzyBlocked(combat.opposingMinionId(subject.id())))
+                .orElse(false);
     }
 
     /**
@@ -3424,9 +3646,9 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> opposingCombatantIsVampire() {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .filter(combat -> combat.isCombatant(subject.id()))
-                        .map(combat -> isVampire().test(game, game.getView(combat.opposingMinionId(subject.id()))))
-                        .orElse(false);
+                .filter(combat -> combat.isCombatant(subject.id()))
+                .map(combat -> isVampire().test(game, game.getView(combat.opposingMinionId(subject.id()))))
+                .orElse(false);
     }
 
     /**
@@ -3451,7 +3673,7 @@ public final class CardRequirements {
     public static BiPredicate<Game, View> hasArchetype() {
         return (game, subject) -> subject != null
                 && subject.attachedViews().stream()
-                        .anyMatch(v -> v.optionalCard().map(Card::isArchetype).orElse(false));
+                .anyMatch(v -> v.optionalCard().map(Card::isArchetype).orElse(false));
     }
 
     /**
@@ -3734,6 +3956,123 @@ public final class CardRequirements {
         return (game, provider, subject) -> provider != null && !provider.isUsedInRound(key);
     }
 
+    /**
+     * Requires the action {@code provider} not to have consumed the given once-per-combat-round
+     * usage {@code key}.
+     *
+     * @param key usage key, must not be null
+     * @return keyed once-per-combat-round provider usage predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedInCombatRound(
+            String key) {
+        Objects.requireNonNull(key, "key is null");
+        return (game, provider, subject) -> provider != null && !provider.isUsedInCombatRound(key);
+    }
+
+    /**
+     * Requires the action {@code provider} not to have consumed the given once-per-combat
+     * usage {@code key}.
+     *
+     * @param key usage key, must not be null
+     * @return keyed once-per-combat provider usage predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedInCombat(
+            String key) {
+        Objects.requireNonNull(key, "key is null");
+        return (game, provider, subject) -> provider != null && !provider.isUsedInCombat(key);
+    }
+
+    /**
+     * Requires the action {@code provider} not to have consumed the given once-per-action
+     * usage {@code key}.
+     *
+     * @param key usage key, must not be null
+     * @return keyed once-per-action provider usage predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerNotUsedInAction(
+            String key) {
+        Objects.requireNonNull(key, "key is null");
+        return (game, provider, subject) -> provider != null && !provider.isUsedInAction(key);
+    }
+
+    /**
+     * Combines multiple {@link net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate}
+     * checks using short-circuiting logical AND.
+     *
+     * @param predicates provider predicates to combine, must not be null
+     * @return combined AND provider predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerAllOf(
+            net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate... predicates) {
+        Objects.requireNonNull(predicates, "predicates is null");
+        for (var predicate : predicates) {
+            Objects.requireNonNull(predicate, "predicate element is null");
+        }
+        return (game, provider, subject) -> {
+            for (var predicate : predicates) {
+                if (!predicate.test(game, provider, subject)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+    }
+
+    /**
+     * Lifts a subject-oriented {@link BiPredicate} so that it evaluates against the action
+     * {@code provider} view instead of {@code subject}.
+     *
+     * @param requirement predicate evaluated as {@code requirement.test(game, provider)}, must not be null
+     * @return provider-oriented predicate delegating to {@code requirement}
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerMatches(
+            BiPredicate<Game, View> requirement) {
+        Objects.requireNonNull(requirement, "requirement is null");
+        return (game, provider, subject) -> provider != null && requirement.test(game, provider);
+    }
+
+    /**
+     * Requires the action {@code provider} to reside in {@link Region#READY} and not be contested.
+     *
+     * @return ready uncontested provider predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerReady() {
+        return (game, provider, subject) -> provider != null
+                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !provider.isContested();
+    }
+
+    /**
+     * Requires the action {@code provider} to reside in {@link Region#READY}, be uncontested,
+     * and be controlled by {@code subject} (or by {@code subject}'s controller when {@code subject}
+     * is a minion).
+     *
+     * @return ready controller-matched provider predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerReadyControlledBySubject() {
+        return providerAllOf(providerReady(), providerControlledBySubject());
+    }
+
+    /**
+     * Requires the action {@code provider} to reside in {@link Region#READY}, be uncontested,
+     * unlocked, and controlled by {@code subject} (or by {@code subject}'s controller).
+     *
+     * @return ready unlocked controller-matched provider predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerReadyUnlockedControlledBySubject() {
+        return providerAllOf(providerReady(), providerUnlockedControlledBySubject());
+    }
+
+    /**
+     * Requires the action {@code provider} to be non-null and not contested (neither in
+     * {@link Region#CONTESTED} nor marked {@link Attributes#CONTESTED_IN_PLAY}).
+     *
+     * @return non-contested provider predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerNotAnyContested() {
+        return (game, provider, subject) -> provider != null && !provider.isAnyContested();
+    }
+
     private static UUID resolvePlayerId(View subject) {
         if (subject == null) {
             return null;
@@ -3839,8 +4178,8 @@ public final class CardRequirements {
         return target.attachedViews().stream().anyMatch(att -> att.isInPlay()
                 && !att.isAnyContested()
                 && (hasCardFlag(att, Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS)
-                        || (hasCardFlag(att, Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS_WHEN_READY)
-                                && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)));
+                || (hasCardFlag(att, Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS_WHEN_READY)
+                && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)));
     }
 
     /**

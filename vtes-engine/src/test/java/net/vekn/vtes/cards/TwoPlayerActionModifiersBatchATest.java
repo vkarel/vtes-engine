@@ -1,22 +1,12 @@
 package net.vekn.vtes.cards;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ClientGameUpdate;
 import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.DeclareBlock;
@@ -25,15 +15,13 @@ import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.triggers.StandardTriggers;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
-
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -301,11 +289,16 @@ class TwoPlayerActionModifiersBatchATest {
         TwoPlayerFixture f2 = createFixture("201733", "201711");
         View ig2 = createCard(f2.game(), f2.alice(), "101008", Region.HAND);
         startPoliticalAction(f2);
+        // Only usable during POLLING (not PRE_POLLING)
+        assertThat(usableDefinitions(f2.game(), ig2, f2.aliceVamp())).isEmpty();
+        ReferendumView ref2 = f2.game().view().currentReferendum().orElseThrow();
+        ref2.set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
+        ref2.set(Attributes.IMPULSE_PLAYER, f2.alice().id());
         List<GameActionDefinition> voteDefs = usableDefinitions(f2.game(), ig2, f2.aliceVamp());
         assertThat(voteDefs).hasSize(1); // Only inferior votes usable during polling
-        int beforeVotes = f2.game().view().currentReferendum().orElseThrow().totalVotesForMinion(f2.aliceVamp());
+        int beforeVotes = ref2.totalVotesForMinion(f2.aliceVamp());
         playModifier(f2, ig2, voteDefs.getFirst());
-        int afterVotes = f2.game().view().currentReferendum().orElseThrow().totalVotesForMinion(f2.aliceVamp());
+        int afterVotes = ref2.totalVotesForMinion(f2.aliceVamp());
         assertThat(afterVotes).isEqualTo(beforeVotes + 2);
     }
 
@@ -341,9 +334,12 @@ class TwoPlayerActionModifiersBatchATest {
         TwoPlayerFixture f2 = createFixture("201736", "201711");
         View of2 = createCard(f2.game(), f2.alice(), "101318", Region.HAND);
         startPoliticalAction(f2);
-        int before = f2.game().view().currentReferendum().orElseThrow().totalVotesForMinion(f2.aliceVamp());
+        ReferendumView ref2 = f2.game().view().currentReferendum().orElseThrow();
+        ref2.set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
+        ref2.set(Attributes.IMPULSE_PLAYER, f2.alice().id());
+        int before = ref2.totalVotesForMinion(f2.aliceVamp());
         playModifier(f2, of2, usableDefinitions(f2.game(), of2, f2.aliceVamp()).getFirst());
-        assertThat(f2.game().view().currentReferendum().orElseThrow().totalVotesForMinion(f2.aliceVamp()))
+        assertThat(ref2.totalVotesForMinion(f2.aliceVamp()))
                 .isEqualTo(before + 2);
     }
 
@@ -397,11 +393,15 @@ class TwoPlayerActionModifiersBatchATest {
         startPoliticalAction(f);
 
         ReferendumView ref = f.game().view().currentReferendum().orElseThrow();
+        // Only usable during POLLING (not PRE_POLLING)
+        assertThat(usableDefinitions(f.game(), ocMod, f.aliceVamp())).isEmpty();
+        ref.set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
+        ref.set(Attributes.IMPULSE_PLAYER, f.alice().id());
         int aliceBefore = ref.totalVotesForMinion(f.aliceVamp());
         playModifier(f, ocMod, usableDefinitions(f.game(), ocMod, f.aliceVamp()).getFirst());
         assertThat(ref.totalVotesForMinion(f.aliceVamp())).isEqualTo(aliceBefore + 3);
 
-        // Pass PRE_POLLING impulse from Alice to Bob so Bob can play Ominous Chorus as a Reaction
+        // Pass POLLING impulse from Alice to Bob so Bob can play Ominous Chorus as a Reaction
         f.game().queue().push(Events.passReferendumImpulse(f.alice().id()));
         drain(f.game());
         int bobBefore = ref.totalVotesForMinion(f.bobVamp());
@@ -425,10 +425,14 @@ class TwoPlayerActionModifiersBatchATest {
         bobPriscus.set(Attributes.TITLE, Title.PRISCUS.name()); // 1 ballot, unaffected
         View at = createCard(f.game(), f.alice(), "102308", Region.HAND);
         startPoliticalAction(f);
+        // Only usable during POLLING (not PRE_POLLING)
+        assertThat(usableDefinitions(f.game(), at, f.aliceVamp())).isEmpty();
+        ReferendumView ref = f.game().view().currentReferendum().orElseThrow();
+        ref.set(Attributes.REFERENDUM_STATE, ReferendumState.POLLING);
+        ref.set(Attributes.IMPULSE_PLAYER, f.alice().id());
 
         List<GameActionDefinition> defs = usableDefinitions(f.game(), at, f.aliceVamp());
         assertThat(defs).hasSize(2); // inferior (+3 votes) & superior (non-Path -1 vote)
-        ReferendumView ref = f.game().view().currentReferendum().orElseThrow();
         int aliceBefore = ref.totalVotesForMinion(f.aliceVamp());
         playModifier(f, at, defs.get(1)); // play superior
 
@@ -527,7 +531,11 @@ class TwoPlayerActionModifiersBatchATest {
 
         startBleed(f);
         List<GameActionDefinition> defs = usableDefinitions(f.game(), uh, f.aliceVamp());
-        playModifier(f, uh, defs.get(1)); // superior
+        GameActionDefinition supUh = defs.stream()
+                .filter(d -> d.name().startsWith("[POT]"))
+                .findFirst()
+                .orElseThrow();
+        playModifier(f, uh, supUh); // superior [POT]
 
         passActionDeclarationImpulse(f.game(), f.alice(), f.bob());
         f.game().input().receive(f.bobExtId(), DeclareBlock.builder()

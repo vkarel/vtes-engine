@@ -1,18 +1,14 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -484,8 +480,9 @@ class ModifierReactionWave5Test {
 
         t.enterMinionPhase(t.alice());
         t.declareBleed(t.alice(), actor);
+        t.advanceActionTo(ActionState.POST_ACTION);
         t.playAction(t.alice(), "100987", actor, ib);
-        t.resolveCurrentActionUnblocked();
+        t.passAllActionImpulse();
 
         assertThat(cryptCard.region()).isEqualTo(Region.REMOVED);
         assertThat(t.bob().crypt()).isEmpty();

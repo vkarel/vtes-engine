@@ -1,14 +1,8 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.views.ActionView;

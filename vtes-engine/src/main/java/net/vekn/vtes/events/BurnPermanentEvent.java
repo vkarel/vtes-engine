@@ -1,10 +1,10 @@
 package net.vekn.vtes.events;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.Region;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Event requesting an in-play or contested permanent to go through the full burn process

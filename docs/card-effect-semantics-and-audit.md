@@ -205,7 +205,9 @@ Track completed cross-cutting audits and upcoming category/wave audits here. Log
 
 | Category / Scope | Status | Notes |
 | --- | --- | --- |
-| Action Modifiers (`StandardCardsActionModifiers`, Waves 11/18/25) | **Pending** | Stealth/intercept gating audited; full text/ruling pass pending. |
+| Action Modifiers — Shard 1 (`ModifierCardsAtoG`, 101 cards: *Absolute Tyranny*–*Guruhi Kholo*) | **Audited & Complete (101/101)** | 6 systemic engine fixes, 52 defective cards fixed, all 24 stubs implemented (0 stubs left), verified by `ModifierShard1AuditRegressionTest` (29 tests) and full `vtes-engine` suite. |
+| Action Modifiers — Shard 2 (`ModifierCardsHtoR`, 93 cards: *Hag's Wrinkles*–*Ritual of the Bitter Rose*) | **Audited & Complete (93/93)** | 8 systemic engine/helper fixes, 55 defective cards fixed, all 25 stubs implemented in `ModifierShard2StubHelpers` (0 stubs left), verified by `ModifierShard2AuditRegressionTest` (34 tests) and full `vtes-engine` suite. |
+| Action Modifiers — Shard 3 (`ModifierCardsStoZ`, 76 cards: *Safe Passage*–*Zephyr*) | **Audited & Complete (76/76)** | 7 systemic engine/helper fixes, 31 defective cards fixed, all 28 stubs implemented in `ModifierShard3StubHelpers` (0 stubs left across all 270/270 Action Modifiers), verified by `ModifierShard3AuditRegressionTest` (35 tests) and full `vtes-engine` suite. |
 | Reactions (`StandardCardsReactions`, Waves 11/18/24/25) | **Pending** | Stealth/intercept gating audited; full text/ruling pass pending. |
 | Combat (`StandardCardsCombat*`, Waves 3/4/9/15/19/25) | **Pending** | `Roll`, `Steely Tenacity`, `Infernal Pursuit` audited; full pass pending. |
 | Masters & Locations (`StandardCardsMasters*`, Waves 12/17/21) | **Pending** | `Black Market Cache`, `Capuchin`, `Fragment`, Wave 17 stealth/intercept audited; full pass pending. |

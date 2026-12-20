@@ -1,12 +1,5 @@
 package net.vekn.vtes.views;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
@@ -14,6 +7,8 @@ import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.GameActionMap;
+
+import java.util.*;
 
 /**
  * Package-private collaborator owned by {@link View} via composition to manage
@@ -326,10 +321,10 @@ final class GameActionAssigner {
     private static boolean isAttachedToNonPlayer(Game game, Optional<UUID> hostId) {
         return hostId.isPresent()
                 && game.views()
-                        .filter(target -> target.id().equals(hostId.get()))
-                        .findFirst()
-                        .map(target -> target.type() != EntityType.PLAYER)
-                        .orElse(true);
+                .filter(target -> target.id().equals(hostId.get()))
+                .findFirst()
+                .map(target -> target.type() != EntityType.PLAYER)
+                .orElse(true);
     }
 
     private static boolean requiresAttachment(View view) {

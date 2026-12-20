@@ -1,13 +1,9 @@
 package net.vekn.vtes.effects.combat;
 
-import java.util.EnumSet;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.StrikeKind;
+
+import java.util.*;
 
 /**
  * Candidate strike option presented for validation against active {@code StrikeRestrictionPredicate}s

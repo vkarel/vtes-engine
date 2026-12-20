@@ -4,81 +4,157 @@ package net.vekn.vtes.enums;
  * Vampire clans and bloodlines recognized in Vampire: The Eternal Struggle.
  */
 public enum Clan {
-    /** Ahrimanes bloodline. */
+    /**
+     * Ahrimanes bloodline.
+     */
     AHRIMANES("Ahrimanes"),
-    /** Akunanse legacy. */
+    /**
+     * Akunanse legacy.
+     */
     AKUNANSE("Akunanse"),
-    /** Assamite clan (Banu Haqim). */
+    /**
+     * Assamite clan (Banu Haqim).
+     */
     ASSAMITE("Assamite"),
-    /** Baali bloodline. */
+    /**
+     * Baali bloodline.
+     */
     BAALI("Baali"),
-    /** Blood Brothers bloodline. */
+    /**
+     * Blood Brothers bloodline.
+     */
     BLOOD_BROTHERS("Blood Brothers"),
-    /** Brujah clan. */
+    /**
+     * Brujah clan.
+     */
     BRUJAH("Brujah"),
-    /** Brujah antitribu clan. */
+    /**
+     * Brujah antitribu clan.
+     */
     BRUJAH_ANTITRIBU("Brujah Antitribu"),
-    /** Caitiff clanless vampires. */
+    /**
+     * Caitiff clanless vampires.
+     */
     CAITIFF("Caitiff"),
-    /** Daughters of Cacophony bloodline. */
+    /**
+     * Daughters of Cacophony bloodline.
+     */
     DAUGHTERS_OF_CACOPHONY("Daughters of Cacophony"),
-    /** Followers of Set clan (Ministry). */
+    /**
+     * Followers of Set clan (Ministry).
+     */
     FOLLOWERS_OF_SET("Followers of Set"),
-    /** Gangrel clan. */
+    /**
+     * Gangrel clan.
+     */
     GANGREL("Gangrel"),
-    /** Gangrel antitribu clan. */
+    /**
+     * Gangrel antitribu clan.
+     */
     GANGREL_ANTITRIBU("Gangrel Antitribu"),
-    /** Gargoyle bloodline. */
+    /**
+     * Gargoyle bloodline.
+     */
     GARGOYLE("Gargoyle"),
-    /** Giovanni clan (Hecata). */
+    /**
+     * Giovanni clan (Hecata).
+     */
     GIOVANNI("Giovanni"),
-    /** Guruhi legacy. */
+    /**
+     * Guruhi legacy.
+     */
     GURUHI("Guruhi"),
-    /** Harbingers of Skulls bloodline. */
+    /**
+     * Harbingers of Skulls bloodline.
+     */
     HARBINGERS_OF_SKULLS("Harbingers of Skulls"),
-    /** Imbued mortal hunters. */
+    /**
+     * Imbued mortal hunters.
+     */
     IMBUED("Imbued"),
-    /** Ishtarri legacy. */
+    /**
+     * Ishtarri legacy.
+     */
     ISHTARRI("Ishtarri"),
-    /** Kiasyd bloodline. */
+    /**
+     * Kiasyd bloodline.
+     */
     KIASYD("Kiasyd"),
-    /** Lasombra clan. */
+    /**
+     * Lasombra clan.
+     */
     LASOMBRA("Lasombra"),
-    /** Malkavian clan. */
+    /**
+     * Malkavian clan.
+     */
     MALKAVIAN("Malkavian"),
-    /** Malkavian antitribu clan. */
+    /**
+     * Malkavian antitribu clan.
+     */
     MALKAVIAN_ANTITRIBU("Malkavian Antitribu"),
-    /** Nagaraja bloodline. */
+    /**
+     * Nagaraja bloodline.
+     */
     NAGARAJA("Nagaraja"),
-    /** Nosferatu clan. */
+    /**
+     * Nosferatu clan.
+     */
     NOSFERATU("Nosferatu"),
-    /** Nosferatu antitribu clan. */
+    /**
+     * Nosferatu antitribu clan.
+     */
     NOSFERATU_ANTITRIBU("Nosferatu Antitribu"),
-    /** Osebo legacy. */
+    /**
+     * Osebo legacy.
+     */
     OSEBO("Osebo"),
-    /** Pander clanless antitribu. */
+    /**
+     * Pander clanless antitribu.
+     */
     PANDER("Pander"),
-    /** Ravnos clan. */
+    /**
+     * Ravnos clan.
+     */
     RAVNOS("Ravnos"),
-    /** Salubri bloodline. */
+    /**
+     * Salubri bloodline.
+     */
     SALUBRI("Salubri"),
-    /** Salubri antitribu bloodline. */
+    /**
+     * Salubri antitribu bloodline.
+     */
     SALUBRI_ANTITRIBU("Salubri Antitribu"),
-    /** Samedi bloodline. */
+    /**
+     * Samedi bloodline.
+     */
     SAMEDI("Samedi"),
-    /** Toreador clan. */
+    /**
+     * Toreador clan.
+     */
     TOREADOR("Toreador"),
-    /** Toreador antitribu clan. */
+    /**
+     * Toreador antitribu clan.
+     */
     TOREADOR_ANTITRIBU("Toreador Antitribu"),
-    /** Tremere clan. */
+    /**
+     * Tremere clan.
+     */
     TREMERE("Tremere"),
-    /** Tremere antitribu clan. */
+    /**
+     * Tremere antitribu clan.
+     */
     TREMERE_ANTITRIBU("Tremere Antitribu"),
-    /** Tzimisce clan. */
+    /**
+     * Tzimisce clan.
+     */
     TZIMISCE("Tzimisce"),
-    /** Ventrue clan. */
+    /**
+     * Ventrue clan.
+     */
     VENTRUE("Ventrue"),
-    /** Ventrue antitribu clan. */
+    /**
+     * Ventrue antitribu clan.
+     */
     VENTRUE_ANTITRIBU("Ventrue Antitribu");
 
     private final String displayName;

@@ -1,94 +1,28 @@
 package net.vekn.vtes.cards.crypt;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.BiPredicate;
-import java.util.function.Predicate;
-
 import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.cards.DisciplineHelper;
-import net.vekn.vtes.cards.Disciplines;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.DrawContext;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
+import net.vekn.vtes.cards.*;
+import net.vekn.vtes.effects.*;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DrawCause;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.MarkerLifetime;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerPriority;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canGainStealth;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.isActingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isBleedAction;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isReadyToReact;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Shared reusable helper factories, predicates, and markers for crypt card registrations.
@@ -122,14 +56,8 @@ public final class CryptCardHelpers {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
+                .usable(providerReadyControlledBySubject())
                 .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())) {
-                        return false;
-                    }
                     PlayerView ctrl = game.view().player(provider.controllerId());
                     PlayerView prey = ctrl != null ? ctrl.prey() : null;
                     return prey != null && !prey.isOusted() && !prey.library().isEmpty();
@@ -148,13 +76,9 @@ public final class CryptCardHelpers {
                 .drawCauses(DrawCause.CARD_PLAY_REPLACEMENT)
                 .allowOutOfTurn()
                 .assignable(isPlayer())
+                .usable(providerReadyControlledBySubject())
                 .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || !provider.optionalBoolean(AGAITAS_PREY_DRAW_ARMED, false)
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())) {
+                    if (!provider.optionalBoolean(AGAITAS_PREY_DRAW_ARMED, false)) {
                         return false;
                     }
                     PlayerView ctrl = game.view().player(provider.controllerId());
@@ -195,23 +119,12 @@ public final class CryptCardHelpers {
                 .name(name)
                 .use()
                 .allowOutOfTurn()
-                .assignable(CardRequirements.isPlayer())
+                .assignable(isPlayer())
+                .usable(allOf(notInInterruptWindow(), isPollingReferendum(), hasImpulse()))
+                .usable(providerAllOf(providerControlledBySubject(), providerNotAnyContested()))
                 .usable((game, provider, subject) -> {
-                    if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                            || subject == null || !provider.controllerId().equals(subject.id())
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
-                            || game.view().currentWindow() == GameWindow.PAY_COST
-                            || game.view().currentGameAction().isPresent()) {
-                        return false;
-                    }
-                    ReferendumView ref = game.view().currentReferendum()
-                            .filter(r -> r.state() == ReferendumState.POLLING)
-                            .filter(r -> !r.optionalBoolean(Attributes.AUTO_PASSED, false))
-                            .orElse(null);
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
                     if (ref == null || ref.hasUsedPollingAbility(provider.id(), actionId)) {
-                        return false;
-                    }
-                    if (!Optional.of(subject.id()).equals(ref.impulsePlayerId())) {
                         return false;
                     }
                     return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
@@ -652,16 +565,14 @@ public final class CryptCardHelpers {
                 .use()
                 .mandatory()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> provider != null
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !provider.isContested()
-                        && !provider.isUsedThisTurn(actionId)
-                        && subject != null
-                        && subject.id().equals(provider.controllerId())
-                        && game.view().phase() == Phase.UNLOCK
-                        && Objects.equals(subject.id(), game.view().activePlayerId())
-                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                        && game.view().currentGameAction().isEmpty())
+                .usable(allOf(
+                        inPhase(Phase.UNLOCK),
+                        isActivePlayer(),
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerNotUsedThisTurn(actionId)))
                 .evaluate((game, av) -> av.provider().ifPresent(jeremy -> {
                     if (jeremy.isUsedThisTurn(actionId)) {
                         return;
@@ -741,7 +652,9 @@ public final class CryptCardHelpers {
     public static final String ARIKA_PENDING_LOCATIONS =
             MarkerLifetime.UNLOCK_PHASE_END.key("arikaPendingLocations");
 
-    /** Argument name for Arika's prey choice ({@code PAY_POOL} or {@code BURN_LOCATION}). */
+    /**
+     * Argument name for Arika's prey choice ({@code PAY_POOL} or {@code BURN_LOCATION}).
+     */
     public static final String ARIKA_CHOICE_ARG = "arikaChoice";
 
     static TriggerDefinitionBuilder arikaPreyLocationsTaxTrigger() {
@@ -823,17 +736,15 @@ public final class CryptCardHelpers {
                         })
                         .build())
                 .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction()))
+                .usable(providerReady())
                 .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || !(subject instanceof PlayerView activePlayer)
-                            || game.view().phase() != Phase.UNLOCK
-                            || game.view().currentWindow() != net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE
-                            || game.view().currentGameAction().isPresent()
-                            || !activePlayer.id().equals(game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null))) {
-                        return false;
-                    }
+                    PlayerView activePlayer = subject.as(PlayerView.class);
                     PlayerView predator = activePlayer.predator();
                     return predator != null
                             && !predator.isOusted()
@@ -1167,8 +1078,8 @@ public final class CryptCardHelpers {
                         .filter(q -> q.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
                         .filter(q -> !context.wasContested()
                                 && context.fromRegion()
-                                        .map(r -> r == Region.READY || r == Region.TORPOR)
-                                        .orElse(false))
+                                .map(r -> r == Region.READY || r == Region.TORPOR)
+                                .orElse(false))
                         .ifPresent(qufur -> {
                             qufur.set(Attributes.QUFUR_RETURN_PENDING, true);
                             qufur.set(Attributes.QUFUR_RETURN_ACTIVE, (String) null);
@@ -1556,7 +1467,7 @@ public final class CryptCardHelpers {
     /**
      * Shared crypt card helper (CombatStrengthCondition).
      */
-@FunctionalInterface
+    @FunctionalInterface
     public interface CombatStrengthCondition {
         boolean test(Game game, CombatView combat, View self, View opposing);
     }
@@ -1564,54 +1475,74 @@ public final class CryptCardHelpers {
     /**
      * Shared crypt card helper (CombatStrengthPredicate).
      */
-@FunctionalInterface
+    @FunctionalInterface
     public interface CombatStrengthPredicate {
         boolean test(Game game, CombatView combat, View host, View opponent);
     }
 
-/**
+    /**
      * Usage limit cadence for vampire activated abilities.
      */
     public enum UsageLimit {
-        /** No usage cap beyond blood/window availability. */
+        /**
+         * No usage cap beyond blood/window availability.
+         */
         UNLIMITED,
-        /** At most once per action. */
+        /**
+         * At most once per action.
+         */
         ONCE_PER_ACTION,
-        /** At most once per turn. */
+        /**
+         * At most once per turn.
+         */
         ONCE_PER_TURN
     }
 
-/** Optional serialized boolean on a location indicating prey prefers burning it over paying 1 pool to {@code Arika}. */
+    /**
+     * Optional serialized boolean on a location indicating prey prefers burning it over paying 1 pool to {@code Arika}.
+     */
     public static final String ARIKA_PREFER_BURN = "arikaPreferBurn";
 
     /**
      * Shared crypt card helper (GRANT_ACTIVE_ATTR).
      */
-public static final String GRANT_ACTIVE_ATTR = "wave10eGrantActive";
+    public static final String GRANT_ACTIVE_ATTR = "wave10eGrantActive";
 
-/** Optional serialized test override forcing Ozzy's next unlock d6 roll (1..6). */
+    /**
+     * Optional serialized test override forcing Ozzy's next unlock d6 roll (1..6).
+     */
     public static final String OZZY_FORCED_ROLL = "ozzyForcedRoll";
 
-/** Argument key for library/crypt card search target in Wave 12D actions. */
+    /**
+     * Argument key for library/crypt card search target in Wave 12D actions.
+     */
     public static final String SEARCH_CARD = "searchCard";
 
-/** Argument key for library card searched by {@code Thomas Steed} / {@code Ur-Shulgi} / {@code Zahir}. */
+    /**
+     * Argument key for library card searched by {@code Thomas Steed} / {@code Ur-Shulgi} / {@code Zahir}.
+     */
     public static final String SEARCH_LIBRARY_CARD = "searchLibraryCard";
 
-/** Serialized vampire attribute storing the UUID of the last referendum replacement card revealed to Slag. */
+    /**
+     * Serialized vampire attribute storing the UUID of the last referendum replacement card revealed to Slag.
+     */
     public static final String SLAG_LAST_REVEALED_CARD = "slagLastRevealedCard";
 
-/** Serialized vampire attribute storing the name of the last referendum replacement card revealed to Slag. */
+    /**
+     * Serialized vampire attribute storing the name of the last referendum replacement card revealed to Slag.
+     */
     public static final String SLAG_LAST_REVEALED_NAME = "slagLastRevealedName";
 
-/** Serialized active requirement token currently claimed by {@code Vidal Jarbeaux} for the next card play. */
+    /**
+     * Serialized active requirement token currently claimed by {@code Vidal Jarbeaux} for the next card play.
+     */
     public static final String VIDAL_ACTIVE_REQUIREMENT =
             MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("vidalActiveRequirement");
 
     /**
      * Shared crypt card helper (actionDefBleedBonus).
      */
-public static ActionModifier actionDefBleedBonus(String actionDefId, int delta, boolean requireSelf) {
+    public static ActionModifier actionDefBleedBonus(String actionDefId, int delta, boolean requireSelf) {
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -1624,7 +1555,7 @@ public static ActionModifier actionDefBleedBonus(String actionDefId, int delta, 
         };
     }
 
-/**
+    /**
      * Returns an {@link AttributeEffect} marking a vampire's innate hand strikes as aggravated
      * (evaluated by {@link net.vekn.vtes.views.CombatView#handStrikeDamageType(UUID)}).
      *
@@ -1646,7 +1577,7 @@ public static ActionModifier actionDefBleedBonus(String actionDefId, int delta, 
         };
     }
 
-/**
+    /**
      * Appends {@code cardId} to a comma-separated UUID list attribute on {@code target}.
      *
      * @param target    entity view owning the attribute
@@ -1666,7 +1597,7 @@ public static ActionModifier actionDefBleedBonus(String actionDefId, int delta, 
         }
     }
 
-/**
+    /**
      * Applies 1 point of normal/environmental damage to a vampire or ally outside combat.
      *
      * @param game   current game instance
@@ -1698,7 +1629,7 @@ public static ActionModifier actionDefBleedBonus(String actionDefId, int delta, 
     /**
      * Shared crypt card helper (bleedVsTargetWithReadyClan).
      */
-public static ActionModifier bleedVsTargetWithReadyClan(String clan, int delta) {
+    public static ActionModifier bleedVsTargetWithReadyClan(String clan, int delta) {
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -1714,7 +1645,7 @@ public static ActionModifier bleedVsTargetWithReadyClan(String clan, int delta) 
     /**
      * Shared crypt card helper (bleedVsTargetWithReadySect).
      */
-public static ActionModifier bleedVsTargetWithReadySect(Sect sect, int delta) {
+    public static ActionModifier bleedVsTargetWithReadySect(Sect sect, int delta) {
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -1737,7 +1668,7 @@ public static ActionModifier bleedVsTargetWithReadySect(Sect sect, int delta) {
     /**
      * Shared crypt card helper (blockAttemptBloodOrLifeCost).
      */
-public static ActionModifier blockAttemptBloodOrLifeCost(int cost) {
+    public static ActionModifier blockAttemptBloodOrLifeCost(int cost) {
         return new ActionModifier() {
             @Override
             public int blockAttemptBloodOrLifeCost(
@@ -1750,7 +1681,7 @@ public static ActionModifier blockAttemptBloodOrLifeCost(int cost) {
     /**
      * Shared crypt card helper (blockerClanInterceptDelta).
      */
-public static ActionModifier blockerClanInterceptDelta(String clan, int delta, boolean requireDifferentMinion) {
+    public static ActionModifier blockerClanInterceptDelta(String clan, int delta, boolean requireDifferentMinion) {
         return new ActionModifier() {
             @Override
             public int actorInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -1765,7 +1696,7 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
         };
     }
 
-/**
+    /**
      * Builds an innate vampire action-modifier ability that burns {@code bloodCost} blood to gain
      * {@code +bleedBonus} bleed during the current bleed action.
      *
@@ -1785,24 +1716,22 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
                 .assignable(isVampire())
                 .usable(allOf(
                         isReady(),
+                        notAnyContested(),
                         isActingMinion(),
                         isBleedAction(),
                         canPayBlood(bloodCost),
+                        notInInterruptWindow(),
+                        inActionState(
+                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                ActionState.MODIFY_ACTION,
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED),
+                        hasImpulse(),
                         withinUsageLimit(actionId, limit),
-                        (game, vamp) -> vamp != null
-                                && !vamp.isAnyContested()
-                                && game.view().currentGameAction().isEmpty()
-                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                                && game.view().currentWindow() != GameWindow.PAY_COST
-                                && game.view().currentAction()
-                                        .filter(a -> a.outcome().isEmpty())
-                                        .filter(a -> a.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                                                || a.state() == ActionState.MODIFY_ACTION
-                                                || a.state() == ActionState.SELECT_BLOCKERS
-                                                || a.state() == ActionState.BLOCK_ATTEMPT
-                                                || a.state() == ActionState.BLOCKS_DECLINED)
-                                        .filter(a -> Optional.of(vamp.controllerId()).equals(a.impulsePlayerId()))
-                                        .isPresent()))
+                        (game, vamp) -> game.view().currentAction()
+                                .map(a -> a.outcome().isEmpty())
+                                .orElse(false)))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     StandardGameActions.payBlood(vamp, bloodCost);
                     ActionView a = game.view().mandatoryCurrentAction();
@@ -1814,7 +1743,7 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
                 }));
     }
 
-/**
+    /**
      * Builds an innate vampire reaction ability that burns {@code bloodCost} blood to gain
      * {@code +interceptBonus} intercept for the current action.
      *
@@ -1835,15 +1764,11 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
                 .assignable(isVampire())
                 .usable(allOf(
                         isReadyToReact(),
+                        notAnyContested(),
                         canPayBlood(bloodCost),
                         canGainIntercept(),
-                        withinUsageLimit(actionId, limit),
-                        (game, subject) -> game != null
-                                && subject != null
-                                && !subject.isAnyContested()
-                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                                && game.view().currentWindow() != GameWindow.PAY_COST
-                                && game.view().currentGameAction().isEmpty()))
+                        notInInterruptWindow(),
+                        withinUsageLimit(actionId, limit)))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     StandardGameActions.payBlood(vamp, bloodCost);
                     ActionView a = game.view().mandatoryCurrentAction();
@@ -1887,7 +1812,7 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
         minion.syncProvidedGameActions();
     }
 
-/**
+    /**
      * Builds an innate vampire ability that burns {@code bloodCost} blood to gain
      * {@code +stealthBonus} stealth for the current action.
      *
@@ -1907,15 +1832,11 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
                 .assignable(isVampire())
                 .usable(allOf(
                         isReady(),
+                        notAnyContested(),
                         canPayBlood(bloodCost),
                         canGainStealth(),
-                        withinUsageLimit(actionId, limit),
-                        (game, subject) -> game != null
-                                && subject != null
-                                && !subject.isAnyContested()
-                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                                && game.view().currentWindow() != GameWindow.PAY_COST
-                                && game.view().currentGameAction().isEmpty()))
+                        notInInterruptWindow(),
+                        withinUsageLimit(actionId, limit)))
                 .evaluate((game, av) -> av.subject().ifPresent(vamp -> {
                     StandardGameActions.payBlood(vamp, bloodCost);
                     ActionView a = game.view().mandatoryCurrentAction();
@@ -1949,7 +1870,7 @@ public static ActionModifier blockerClanInterceptDelta(String clan, int delta, b
     /**
      * Shared crypt card helper (burnOneBloodOrLife).
      */
-public static void burnOneBloodOrLife(Game game, View minion) {
+    public static void burnOneBloodOrLife(Game game, View minion) {
         if (CardRequirements.isVampire().test(game, minion)) {
             if (minion.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                 StandardGameActions.payBlood(minion, 1);
@@ -1989,7 +1910,7 @@ public static void burnOneBloodOrLife(Game game, View minion) {
     /**
      * Shared crypt card helper (cannotBeBlockedByAllies).
      */
-public static ActionModifier cannotBeBlockedByAllies() {
+    public static ActionModifier cannotBeBlockedByAllies() {
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
@@ -2003,7 +1924,7 @@ public static ActionModifier cannotBeBlockedByAllies() {
     /**
      * Shared crypt card helper (cannotBlock).
      */
-public static ActionModifier cannotBlock() {
+    public static ActionModifier cannotBlock() {
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
@@ -2016,7 +1937,7 @@ public static ActionModifier cannotBlock() {
     /**
      * Shared crypt card helper (cannotBlockOlderVampires).
      */
-public static ActionModifier cannotBlockOlderVampires() {
+    public static ActionModifier cannotBlockOlderVampires() {
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
@@ -2025,7 +1946,7 @@ public static ActionModifier cannotBlockOlderVampires() {
                         && actor != null
                         && CardRequirements.isVampire().test(game, actor)
                         && actor.integerValue(Attributes.CAPACITY, 0).value()
-                                > candidateBlocker.integerValue(Attributes.CAPACITY, 0).value();
+                        > candidateBlocker.integerValue(Attributes.CAPACITY, 0).value();
             }
         };
     }
@@ -2033,7 +1954,7 @@ public static ActionModifier cannotBlockOlderVampires() {
     /**
      * Shared crypt card helper (cannotPerformActionDefinition).
      */
-public static ActionModifier cannotPerformActionDefinition(String actionDefId, String message) {
+    public static ActionModifier cannotPerformActionDefinition(String actionDefId, String message) {
         boolean blocksDiablerie = StandardGameActions.DIABLERIE.equals(actionDefId);
         return new ActionModifier() {
             @Override
@@ -2074,7 +1995,7 @@ public static ActionModifier cannotPerformActionDefinition(String actionDefId, S
     /**
      * Shared crypt card helper (combatStrengthDelta).
      */
-public static AttributeEffect combatStrengthDelta(int delta, String reason, CombatStrengthCondition condition) {
+    public static AttributeEffect combatStrengthDelta(int delta, String reason, CombatStrengthCondition condition) {
         return new AttributeEffect() {
             @Override
             public String attribute() {
@@ -2110,7 +2031,7 @@ public static AttributeEffect combatStrengthDelta(int delta, String reason, Comb
     /**
      * Shared crypt card helper (conditionalCombatStrength).
      */
-public static AttributeEffect conditionalCombatStrength(
+    public static AttributeEffect conditionalCombatStrength(
             int delta, String desc, CombatStrengthPredicate predicate) {
         return new AttributeEffect() {
             @Override
@@ -2145,7 +2066,7 @@ public static AttributeEffect conditionalCombatStrength(
         };
     }
 
-/**
+    /**
      * Builds a conditional {@code +1 strength} {@link AttributeEffect} in combat when the
      * opposing minion matches {@code opponentPredicate} (used by {@code Rathmere},
      * {@code Righteous Endeavor}, and {@code Sheva Carr}).
@@ -2192,7 +2113,7 @@ public static AttributeEffect conditionalCombatStrength(
         };
     }
 
-/**
+    /**
      * Builds a conditional {@code +1} strength {@link AttributeEffect} in combat with a vampire of
      * {@code targetClan} (used by {@code Alessandro Garcia} {@code 200046} and {@code Batsheva}
      * {@code 200176}).
@@ -2241,7 +2162,7 @@ public static AttributeEffect conditionalCombatStrength(
     /**
      * Shared crypt card helper (controllerBloodHuntBonusVotesTrigger).
      */
-public static TriggerDefinitionBuilder controllerBloodHuntBonusVotesTrigger(
+    public static TriggerDefinitionBuilder controllerBloodHuntBonusVotesTrigger(
             String cardId, String cardName, int bonusVotes) {
         return TriggerDefinitionBuilder.create(cardId + ":blood_hunt_controller_votes")
                 .name(cardName + ": Controller Gets +" + bonusVotes + " Votes on Blood Hunt")
@@ -2263,7 +2184,7 @@ public static TriggerDefinitionBuilder controllerBloodHuntBonusVotesTrigger(
     /**
      * Shared crypt card helper (defensiveClanBleedAura).
      */
-public static ActionModifier defensiveClanBleedAura(int delta, String... attackerClans) {
+    public static ActionModifier defensiveClanBleedAura(int delta, String... attackerClans) {
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -2281,7 +2202,7 @@ public static ActionModifier defensiveClanBleedAura(int delta, String... attacke
     /**
      * Shared crypt card helper (drawTopLibraryCard).
      */
-public static void drawTopLibraryCard(PlayerView player) {
+    public static void drawTopLibraryCard(PlayerView player) {
         player.reconcile();
         if (player.library().isEmpty()) {
             return;
@@ -2298,7 +2219,7 @@ public static void drawTopLibraryCard(PlayerView player) {
         player.reconcile();
     }
 
-/**
+    /**
      * Builds an innate directed enter-combat action on a vampire targeting any ready minion
      * matching {@code targetPredicate}.
      *
@@ -2368,21 +2289,20 @@ public static void drawTopLibraryCard(PlayerView player) {
                 .assignable(isVampire());
         BiPredicate<Game, View> usable = allOf(
                 inPhase(Phase.MINION),
-                CardRequirements.isActivePlayer(),
-                CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION),
+                isActivePlayer(),
+                inWindow(GameWindow.MINION_PHASE_ACTION),
                 isReadyAndUnlocked(),
-                (game, subject) -> subject != null
-                        && !subject.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, subject)
-                        && game.view().currentGameAction().isEmpty()
-                        && !subject.isUsedThisTurn(actionId)
+                notAnyContested(),
+                noActiveGameAction(),
+                notUsedThisTurn(actionId),
+                (game, subject) -> !CombatModifier.isPermanentSuppressed(game, subject)
                         && game.views().anyMatch(v -> v.isInPlay()
                         && !v.isAnyContested()
                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && CardRequirements.isMinion().test(game, v)
+                        && isMinion().test(game, v)
                         && !v.id().equals(subject.id())
                         && !Objects.equals(subject.controllerId(),
-                                v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && targetPredicate.test(subject, v)));
         if (bloodCost > 0) {
             usable = allOf(usable, canPayBlood(bloodCost));
@@ -2393,7 +2313,7 @@ public static void drawTopLibraryCard(PlayerView player) {
     /**
      * Shared crypt card helper (findHandCardsWithDiscipline).
      */
-public static List<UUID> findHandCardsWithDiscipline(Game game, UUID playerId, String disciplineKey) {
+    public static List<UUID> findHandCardsWithDiscipline(Game game, UUID playerId, String disciplineKey) {
         PlayerView ctrl = game.view().player(playerId);
         if (ctrl == null) {
             return List.of();
@@ -2409,7 +2329,7 @@ public static List<UUID> findHandCardsWithDiscipline(Game game, UUID playerId, S
     /**
      * Shared crypt card helper (findLibraryCardsMatching).
      */
-public static List<UUID> findLibraryCardsMatching(
+    public static List<UUID> findLibraryCardsMatching(
             Game game, UUID playerId, java.util.function.Predicate<CardView> matcher) {
         PlayerView ctrl = game.view().player(playerId);
         if (ctrl == null) {
@@ -2424,7 +2344,7 @@ public static List<UUID> findLibraryCardsMatching(
     /**
      * Shared crypt card helper (findOtherPlayersReadyByClan).
      */
-public static List<UUID> findOtherPlayersReadyByClan(Game game, UUID controllerId, String clan) {
+    public static List<UUID> findOtherPlayersReadyByClan(Game game, UUID controllerId, String clan) {
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
@@ -2438,7 +2358,7 @@ public static List<UUID> findOtherPlayersReadyByClan(Game game, UUID controllerI
     /**
      * Shared crypt card helper (findRecoverableCardsInAshHeap).
      */
-public static List<UUID> findRecoverableCardsInAshHeap(Game game, View provider, String attrKey) {
+    public static List<UUID> findRecoverableCardsInAshHeap(Game game, View provider, String attrKey) {
         String raw = provider.optionalString(attrKey).orElse("");
         if (raw.isBlank()) {
             return List.of();
@@ -2469,7 +2389,7 @@ public static List<UUID> findRecoverableCardsInAshHeap(Game game, View provider,
     /**
      * Shared crypt card helper (flatStealth).
      */
-public static ActionModifier flatStealth(int delta) {
+    public static ActionModifier flatStealth(int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -2481,7 +2401,7 @@ public static ActionModifier flatStealth(int delta) {
     /**
      * Shared crypt card helper (flatVoteBonus).
      */
-public static ReferendumModifier flatVoteBonus(int delta) {
+    public static ReferendumModifier flatVoteBonus(int delta) {
         return new ReferendumModifier() {
             @Override
             public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -2493,7 +2413,7 @@ public static ReferendumModifier flatVoteBonus(int delta) {
     /**
      * Shared crypt card helper (forbidBloodHuntWhenDiablerized).
      */
-public static TriggerDefinitionBuilder forbidBloodHuntWhenDiablerized(String cardId, String cardName) {
+    public static TriggerDefinitionBuilder forbidBloodHuntWhenDiablerized(String cardId, String cardName) {
         return TriggerDefinitionBuilder.create(cardId + ":no_blood_hunt_when_diablerized")
                 .name(cardName + ": No Blood Hunt If Diablerized")
                 .onBloodHuntStart()
@@ -2512,7 +2432,7 @@ public static TriggerDefinitionBuilder forbidBloodHuntWhenDiablerized(String car
     /**
      * Shared crypt card helper (grantTimedCombatEffectUse).
      */
-public static void grantTimedCombatEffectUse(
+    public static void grantTimedCombatEffectUse(
             Game game, CombatView combat, String defId, UUID targetId, UUID sourceId, String cardId) {
         CombatEffectView existing = combat.attachedEffects().stream()
                 .filter(e -> defId.equals(e.definitionId()))
@@ -2542,7 +2462,7 @@ public static void grantTimedCombatEffectUse(
     /**
      * Shared crypt card helper (interceptOnActionKind).
      */
-public static ActionModifier interceptOnActionKind(ActionKind kind, int delta) {
+    public static ActionModifier interceptOnActionKind(ActionKind kind, int delta) {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -2554,7 +2474,7 @@ public static ActionModifier interceptOnActionKind(ActionKind kind, int delta) {
     /**
      * Shared crypt card helper (interceptOnDirected).
      */
-public static ActionModifier interceptOnDirected(int delta, boolean requireMerged) {
+    public static ActionModifier interceptOnDirected(int delta, boolean requireMerged) {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -2572,7 +2492,7 @@ public static ActionModifier interceptOnDirected(int delta, boolean requireMerge
     /**
      * Shared crypt card helper (interceptVsClan).
      */
-public static ActionModifier interceptVsClan(int delta, boolean requireVampire, boolean requireOther, String... clans) {
+    public static ActionModifier interceptVsClan(int delta, boolean requireVampire, boolean requireOther, String... clans) {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -2593,7 +2513,7 @@ public static ActionModifier interceptVsClan(int delta, boolean requireVampire, 
     /**
      * Shared crypt card helper (interceptVsSect).
      */
-public static ActionModifier interceptVsSect(Sect sect, int delta) {
+    public static ActionModifier interceptVsSect(Sect sect, int delta) {
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -2607,7 +2527,7 @@ public static ActionModifier interceptVsSect(Sect sect, int delta) {
         };
     }
 
-/**
+    /**
      * Helper predicate checking whether {@code candidate}'s controller is the predator or prey of
      * {@code actor}'s controller.
      *
@@ -2633,7 +2553,7 @@ public static ActionModifier interceptVsSect(Sect sect, int delta) {
     /**
      * Shared crypt card helper (isEquipmentCard).
      */
-public static boolean isEquipmentCard(Card card) {
+    public static boolean isEquipmentCard(Card card) {
         String type = card != null ? card.get(Card.TYPE) : null;
         return type != null && type.contains("Equipment");
     }
@@ -2641,7 +2561,7 @@ public static boolean isEquipmentCard(Card card) {
     /**
      * Shared crypt card helper (isSubtype).
      */
-public static boolean isSubtype(View v, String expected) {
+    public static boolean isSubtype(View v, String expected) {
         String sub = v.optionalString(Card.SUBTYPE)
                 .or(() -> v.optionalCard().map(c -> c.get(Card.SUBTYPE)))
                 .orElse("");
@@ -2651,14 +2571,14 @@ public static boolean isSubtype(View v, String expected) {
     /**
      * Shared crypt card helper (isSuccessful).
      */
-public static boolean isSuccessful(TriggerContext context) {
+    public static boolean isSuccessful(TriggerContext context) {
         return context.actionOutcome().orElse(null) == ActionOutcome.SUCCESSFUL;
     }
 
     /**
      * Shared crypt card helper (isWerewolf).
      */
-public static boolean isWerewolf(View minion) {
+    public static boolean isWerewolf(View minion) {
         if (minion == null) {
             return false;
         }
@@ -2675,7 +2595,7 @@ public static boolean isWerewolf(View minion) {
     /**
      * Shared crypt card helper (librarySearchToHandAction).
      */
-public static GameActionDefinitionBuilder librarySearchToHandAction(
+    public static GameActionDefinitionBuilder librarySearchToHandAction(
             String actionId,
             String actionName,
             java.util.function.Predicate<CardView> matcher) {
@@ -2714,16 +2634,15 @@ public static GameActionDefinitionBuilder librarySearchToHandAction(
                 .assignable(isVampire())
                 .usable(allOf(
                         isReadyAndUnlocked(),
-                        (game, subject) -> subject != null
-                                && !subject.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, subject)
+                        notAnyContested(),
+                        (game, subject) -> !CombatModifier.isPermanentSuppressed(game, subject)
                                 && !findLibraryCardsMatching(game, subject.controllerId(), matcher).isEmpty()));
     }
 
     /**
      * Shared crypt card helper (meleeWeaponDamageBonus).
      */
-public static CombatModifier meleeWeaponDamageBonus(int delta) {
+    public static CombatModifier meleeWeaponDamageBonus(int delta) {
         return new CombatModifier() {
             @Override
             public int weaponStrikeDamageDelta(
@@ -2736,7 +2655,7 @@ public static CombatModifier meleeWeaponDamageBonus(int delta) {
         };
     }
 
-/**
+    /**
      * Builds a {@code [MERGED]} city {@link AttributeEffect} granting {@code city} on
      * {@link Attributes#CITY} while the advanced vampire is merged and uncontested.
      *
@@ -2766,7 +2685,7 @@ public static CombatModifier meleeWeaponDamageBonus(int delta) {
         };
     }
 
-/**
+    /**
      * Builds the {@code [MERGED]} Baron of London title effect for {@code Appolonius} ({@code 200126})
      * or Prince of Lisbon for {@code Masika} ({@code 200951}).
      *
@@ -2799,7 +2718,7 @@ public static CombatModifier meleeWeaponDamageBonus(int delta) {
     /**
      * Shared crypt card helper (mergedVoteBonus).
      */
-public static ReferendumModifier mergedVoteBonus(int delta, boolean requireUncontestedTitle) {
+    public static ReferendumModifier mergedVoteBonus(int delta, boolean requireUncontestedTitle) {
         return new ReferendumModifier() {
             @Override
             public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -2817,7 +2736,7 @@ public static ReferendumModifier mergedVoteBonus(int delta, boolean requireUncon
     /**
      * Shared crypt card helper (minusOneBloodOrPool).
      */
-public static CostModifier.CostDelta minusOneBloodOrPool(CostModifier.CostContext ctx) {
+    public static CostModifier.CostDelta minusOneBloodOrPool(CostModifier.CostContext ctx) {
         if (ctx.baseBloodCost() + ctx.variableBloodCost() > 0) {
             return CostModifier.CostDelta.blood(-1);
         }
@@ -2830,7 +2749,7 @@ public static CostModifier.CostDelta minusOneBloodOrPool(CostModifier.CostContex
     /**
      * Shared crypt card helper (moveLibraryCardToHandAndShuffle).
      */
-public static void moveLibraryCardToHandAndShuffle(PlayerView ctrl, View card) {
+    public static void moveLibraryCardToHandAndShuffle(PlayerView ctrl, View card) {
         int nextHandIndex = ctrl.hand().stream()
                 .mapToInt(c -> c.optionalInteger(Attributes.INDEX, -1))
                 .max()
@@ -2840,7 +2759,7 @@ public static void moveLibraryCardToHandAndShuffle(PlayerView ctrl, View card) {
         shuffleLibrary(ctrl);
     }
 
-/**
+    /**
      * Reusable factory for once-per-action "burn 1 blood to get +1 bleed" abilities (used by
      * {@code Mina Grotius}, {@code Quentin King III (ADV) [MERGED]}, and {@code Sébastien Goulet}).
      *
@@ -2856,36 +2775,30 @@ public static void moveLibraryCardToHandAndShuffle(PlayerView ctrl, View card) {
                 .name(label)
                 .use()
                 .assignable(isPlayer())
-                .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isAnyContested()
-                            || (requireMerged && !provider.optionalBoolean(Attributes.MERGED, false))
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
-                            || game.view().currentWindow() == GameWindow.PAY_COST
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentCombat().isPresent()) {
-                        return false;
-                    }
-                    ActionView action = game.view().currentAction().orElse(null);
-                    if (action == null
-                            || action.actionKind() != ActionKind.BLEED
-                            || !provider.id().equals(action.actingMinionId())
-                            || action.outcome().isPresent()
-                            || (action.state() != ActionState.DECLARED
-                                    && action.state() != ActionState.AS_THE_ACTION_IS_ANNOUNCED
-                                    && action.state() != ActionState.MODIFY_ACTION
-                                    && action.state() != ActionState.SELECT_BLOCKERS
-                                    && action.state() != ActionState.BLOCK_ATTEMPT
-                                    && action.state() != ActionState.BLOCKS_DECLINED)
-                            || !Optional.of(subject.id()).equals(action.impulsePlayerId())) {
-                        return false;
-                    }
-                    return !action.id().toString().equals(provider.optionalString(usedActionKey).orElse(null));
-                })
+                .usable(allOf(
+                        notInInterruptWindow(),
+                        not(hasActiveCombat()),
+                        hasActiveAction(),
+                        isBleedAction(),
+                        inActionState(
+                                ActionState.DECLARED,
+                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                ActionState.MODIFY_ACTION,
+                                ActionState.SELECT_BLOCKERS,
+                                ActionState.BLOCK_ATTEMPT,
+                                ActionState.BLOCKS_DECLINED),
+                        hasImpulse()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerNotAnyContested(),
+                        providerMatches(hasBlood(1)),
+                        providerMatches(isActingMinion()),
+                        requireMerged ? providerMatches(isMerged()) : (game, provider, subject) -> true))
+                .usable((game, provider, subject) -> game.view().currentAction()
+                        .filter(action -> action.outcome().isEmpty())
+                        .map(action -> !action.id().toString()
+                                .equals(provider.optionalString(usedActionKey).orElse(null)))
+                        .orElse(false))
                 .evaluate((game, av) -> av.provider().ifPresent(vamp -> {
                     ActionView action = game.view().mandatoryCurrentAction();
                     if (vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
@@ -2900,7 +2813,7 @@ public static void moveLibraryCardToHandAndShuffle(PlayerView ctrl, View card) {
     /**
      * Shared crypt card helper (opposingCombatant).
      */
-public static View opposingCombatant(Game game, View self, TriggerContext context) {
+    public static View opposingCombatant(Game game, View self, TriggerContext context) {
         UUID actingId = context.actingMinionId().orElse(null);
         UUID defendingId = context.defendingMinionId().orElse(null);
         if (actingId == null || defendingId == null) {
@@ -2917,7 +2830,7 @@ public static View opposingCombatant(Game game, View self, TriggerContext contex
         return game.hasView(oppId) ? game.getView(oppId) : null;
     }
 
-/**
+    /**
      * Builds the innate optional press combat effect for vampires that get 1 optional press each
      * combat (e.g. {@code Charles Delmare} {@code 201513}).
      *
@@ -2933,7 +2846,7 @@ public static View opposingCombatant(Game game, View self, TriggerContext contex
                         .build());
     }
 
-/**
+    /**
      * Builds a provided directed enter-combat action allowing any vampire of {@code attackerClan}
      * to enter combat with this vampire (e.g. {@code Huang, Blood Cultist}, {@code Margarite}).
      *
@@ -2963,21 +2876,16 @@ public static View opposingCombatant(Game game, View self, TriggerContext contex
                         })
                         .onBlocked((game, action, blocker) -> action.actingMinion().markUsedThisTurn(actionId)))
                 .assignable(allOf(isVampire(), hasClan(attackerClan)))
-                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
-                .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isContested()
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && subject != null
-                        && !subject.id().equals(provider.id())
-                        && !Objects.equals(subject.controllerId(), provider.controllerId())
-                        && !subject.isUsedThisTurn(actionId));
+                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), notUsedThisTurn(actionId)))
+                .usable(providerReady())
+                .usable((game, provider, subject) -> !subject.id().equals(provider.id())
+                        && !Objects.equals(subject.controllerId(), provider.controllerId()));
     }
 
     /**
      * Shared crypt card helper (parseIntSafe).
      */
-public static int parseIntSafe(String raw, int fallback) {
+    public static int parseIntSafe(String raw, int fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;
         }
@@ -2991,7 +2899,7 @@ public static int parseIntSafe(String raw, int fallback) {
     /**
      * Shared crypt card helper (parseUuidCsv).
      */
-public static List<UUID> parseUuidCsv(String raw) {
+    public static List<UUID> parseUuidCsv(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
         }
@@ -3012,7 +2920,7 @@ public static List<UUID> parseUuidCsv(String raw) {
     /**
      * Shared crypt card helper (parseUuidList).
      */
-public static List<UUID> parseUuidList(String raw) {
+    public static List<UUID> parseUuidList(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
         }
@@ -3026,7 +2934,7 @@ public static List<UUID> parseUuidList(String raw) {
         return ids;
     }
 
-/**
+    /**
      * Returns a lightweight marker {@link AttributeEffect} for passive engine-hooked vampires
      * ({@code Dancin' Dana (ADV)}, {@code Justine}, {@code Melissa Barton}) so their special-text
      * implementation is explicitly declared on the {@link Card}.
@@ -3049,15 +2957,15 @@ public static List<UUID> parseUuidList(String raw) {
         };
     }
 
-/**
+    /**
      * Builds a polling-step ability allowing a ready vampire to burn 1 blood for {@code +1} vote
      * during a non-auto-passing referendum (used by {@code Alfred Benezri (ADV) [MERGED]} and
      * {@code Danielle Diron (ADV)}).
      *
-     * @param actionId       unique game action identifier
-     * @param label          human-readable action name
-     * @param usedRefAttr    serialized vampire attribute storing the referendum UUID once used
-     * @param requireMerged  {@code true} if the ability is gated on {@link Attributes#MERGED}
+     * @param actionId      unique game action identifier
+     * @param label         human-readable action name
+     * @param usedRefAttr   serialized vampire attribute storing the referendum UUID once used
+     * @param requireMerged {@code true} if the ability is gated on {@link Attributes#MERGED}
      * @return configured {@link GameActionDefinitionBuilder}
      */
     public static GameActionDefinitionBuilder pollingBurnBloodForVote(
@@ -3087,26 +2995,18 @@ public static List<UUID> parseUuidList(String raw) {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
+                .usable(allOf(notInInterruptWindow(), isPollingReferendum(), hasImpulse()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerNotAnyContested(),
+                        providerMatches(hasBlood(1)),
+                        requireMerged ? providerMatches(isMerged()) : (game, provider, subject) -> true))
                 .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isAnyContested()
-                            || CombatModifier.isPermanentSuppressed(game, provider)
-                            || (requireMerged && !provider.optionalBoolean(Attributes.MERGED, false))
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
-                            || game.view().currentWindow() == GameWindow.PAY_COST) {
+                    if (CombatModifier.isPermanentSuppressed(game, provider)) {
                         return false;
                     }
                     ReferendumView ref = game.view().currentReferendum().orElse(null);
-                    if (ref == null
-                            || (politicalActionOnly && ref.isBloodHunt())
-                            || ref.state() != ReferendumState.POLLING
-                            || ref.optionalBoolean(Attributes.AUTO_PASSED, false)
-                            || !Optional.of(subject.id()).equals(ref.impulsePlayerId())) {
+                    if (ref == null || (politicalActionOnly && ref.isBloodHunt())) {
                         return false;
                     }
                     return !ref.id().toString().equals(provider.optionalString(usedRefAttr).orElse(null));
@@ -3129,7 +3029,7 @@ public static List<UUID> parseUuidList(String raw) {
                 }));
     }
 
-/**
+    /**
      * Builds a once-per-combat prevent-1-damage innate combat effect (used by {@code Omaya}
      * {@code 201079} and {@code Ublo-Satha} {@code 201400}).
      *
@@ -3153,7 +3053,7 @@ public static List<UUID> parseUuidList(String raw) {
     /**
      * Shared crypt card helper (punishOpposingVotersTrigger).
      */
-public static TriggerDefinitionBuilder punishOpposingVotersTrigger(String cardId, String cardName) {
+    public static TriggerDefinitionBuilder punishOpposingVotersTrigger(String cardId, String cardName) {
         return TriggerDefinitionBuilder.create(cardId + ":punish_against_voters")
                 .name(cardName + ": Vampires Voting Against Called Referendum Burn 1 Blood")
                 .onReferendumResolved()
@@ -3188,7 +3088,7 @@ public static TriggerDefinitionBuilder punishOpposingVotersTrigger(String cardId
     /**
      * Shared crypt card helper (rangedStrikeDamageBonus).
      */
-public static CombatModifier rangedStrikeDamageBonus(int delta) {
+    public static CombatModifier rangedStrikeDamageBonus(int delta) {
         return new CombatModifier() {
             @Override
             public int weaponStrikeDamageDelta(
@@ -3236,8 +3136,8 @@ public static CombatModifier rangedStrikeDamageBonus(int delta) {
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> !v.isContested()
                                 && (requireSelfReady
-                                        ? v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                        : v.isInPlay())
+                                ? v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                : v.isInPlay())
                                 && (!requireSelfLocked || v.optionalBoolean(Attributes.LOCKED, false)))
                         .ifPresent(self -> {
                             View opp = opposingCombatant(game, self, context);
@@ -3263,7 +3163,7 @@ public static CombatModifier rangedStrikeDamageBonus(int delta) {
         target.attachedViews().stream()
                 .filter(att -> att.isInPlay()
                         && att.providedAttributeEffects(target).stream()
-                                .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
+                        .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
                 .toList()
                 .forEach(att -> att.burn(Region.ASH_HEAP));
         target.set(Attributes.TITLE, "");
@@ -3275,7 +3175,7 @@ public static CombatModifier rangedStrikeDamageBonus(int delta) {
     /**
      * Shared crypt card helper (readyRematchTargetTrigger).
      */
-public static TriggerDefinitionBuilder readyRematchTargetTrigger(String cardId, String cardName, String targetAttr) {
+    public static TriggerDefinitionBuilder readyRematchTargetTrigger(String cardId, String cardName, String targetAttr) {
         return TriggerDefinitionBuilder.create(cardId + ":post_combat_rematch")
                 .name(cardName + ": Arm Rematch Target After Combat")
                 .onCombatEnd()
@@ -3294,7 +3194,7 @@ public static TriggerDefinitionBuilder readyRematchTargetTrigger(String cardId, 
     /**
      * Shared crypt card helper (recordBleedTargetPlayerTrigger).
      */
-public static TriggerDefinitionBuilder recordBleedTargetPlayerTrigger(
+    public static TriggerDefinitionBuilder recordBleedTargetPlayerTrigger(
             String cardId, String cardName, String targetAttrKey) {
         return TriggerDefinitionBuilder.create(cardId + ":record_bleed_target")
                 .name(cardName + ": Record Bled Methuselah After Successful Bleed")
@@ -3318,9 +3218,10 @@ public static TriggerDefinitionBuilder recordBleedTargetPlayerTrigger(
     /**
      * Shared crypt card helper (recordUsage).
      */
-public static void recordUsage(Game game, View subject, String key, UsageLimit limit) {
+    public static void recordUsage(Game game, View subject, String key, UsageLimit limit) {
         switch (limit) {
-            case UNLIMITED -> { }
+            case UNLIMITED -> {
+            }
             case ONCE_PER_TURN -> subject.markUsedThisTurn(key);
             case ONCE_PER_ACTION -> {
                 if (game.view().currentReferendum().isPresent()) {
@@ -3336,7 +3237,7 @@ public static void recordUsage(Game game, View subject, String key, UsageLimit l
     /**
      * Shared crypt card helper (resolveAction).
      */
-public static ActionView resolveAction(Game game, TriggerContext context) {
+    public static ActionView resolveAction(Game game, TriggerContext context) {
         return context.actionViewId()
                 .filter(game::hasView)
                 .map(game::getView)
@@ -3348,7 +3249,7 @@ public static ActionView resolveAction(Game game, TriggerContext context) {
     /**
      * Shared crypt card helper (resolveBlocker).
      */
-public static View resolveBlocker(Game game, TriggerContext context) {
+    public static View resolveBlocker(Game game, TriggerContext context) {
         return context.blockerId()
                 .filter(game::hasView)
                 .map(game::getView)
@@ -3358,7 +3259,7 @@ public static View resolveBlocker(Game game, TriggerContext context) {
     /**
      * Shared crypt card helper (resolveCandidateReferendum).
      */
-public static ReferendumView resolveCandidateReferendum(Game game, TriggerContext context) {
+    public static ReferendumView resolveCandidateReferendum(Game game, TriggerContext context) {
         UUID refId = context.subjectId();
         if (refId == null || !game.hasView(refId)) {
             return null;
@@ -3369,7 +3270,7 @@ public static ReferendumView resolveCandidateReferendum(Game game, TriggerContex
     /**
      * Shared crypt card helper (resolveCombat).
      */
-public static CombatView resolveCombat(Game game, TriggerContext context) {
+    public static CombatView resolveCombat(Game game, TriggerContext context) {
         UUID combatId = context.combatId().orElse(null);
         if (combatId == null || !game.hasView(combatId)) {
             return null;
@@ -3380,7 +3281,7 @@ public static CombatView resolveCombat(Game game, TriggerContext context) {
     /**
      * Shared crypt card helper (resolvePlayedCard).
      */
-public static Card resolvePlayedCard(Game game, TriggerContext context) {
+    public static Card resolvePlayedCard(Game game, TriggerContext context) {
         return context.sourceCardDefId()
                 .map(defId -> game.cards().byId(defId))
                 .orElse(null);
@@ -3389,7 +3290,7 @@ public static Card resolvePlayedCard(Game game, TriggerContext context) {
     /**
      * Shared crypt card helper (resolveReferendum).
      */
-public static ReferendumView resolveReferendum(Game game, TriggerContext context) {
+    public static ReferendumView resolveReferendum(Game game, TriggerContext context) {
         UUID refId = context.subjectId();
         if (refId == null || !game.hasView(refId)) {
             return null;
@@ -3400,7 +3301,7 @@ public static ReferendumView resolveReferendum(Game game, TriggerContext context
     /**
      * Shared crypt card helper (resolveStrikeCard).
      */
-public static Card resolveStrikeCard(Game game, View source, String strikeId) {
+    public static Card resolveStrikeCard(Game game, View source, String strikeId) {
         Card card = null;
         if (source != null) {
             card = source.optionalCard()
@@ -3419,7 +3320,7 @@ public static Card resolveStrikeCard(Game game, View source, String strikeId) {
         return card;
     }
 
-/**
+    /**
      * Reusable factory for once-per-round "burn 1 blood to treat aggravated damage as normal for
      * the current round" (used by {@code Jalan-Aajav} {@code 200667} and {@code Karsh}
      * {@code 200757}).
@@ -3434,25 +3335,18 @@ public static Card resolveStrikeCard(Game game, View source, String strikeId) {
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
+                .usable(allOf(notInWindow(GameWindow.CANCEL_WINDOW), noActiveGameAction(), hasActiveCombat()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(hasBlood(1)),
+                        providerMatches(isCombatant())))
                 .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
-                            || game.view().currentGameAction().isPresent()) {
-                        return false;
-                    }
                     CombatView combat = game.view().currentCombat().orElse(null);
-                    if (combat == null
-                            || !combat.isCombatant(provider.id())
-                            || combat.step() == CombatStep.END_OF_COMBAT) {
+                    if (combat == null || combat.step() == CombatStep.END_OF_COMBAT) {
                         return false;
                     }
                     if (combat.step() != CombatStep.RESOLVE_STRIKES
-                            && combat.impulsePlayerId().filter(subject.id()::equals).isEmpty()) {
+                            && !hasCombatImpulse().test(game, subject)) {
                         return false;
                     }
                     return combat.attachedEffects().stream().noneMatch(e ->
@@ -3490,34 +3384,28 @@ public static Card resolveStrikeCard(Game game, View source, String strikeId) {
                 .allowOutOfTurn()
                 .preStrikeResolutionUse()
                 .assignable(isPlayer())
+                .usable(allOf(
+                        notInWindow(GameWindow.CANCEL_WINDOW),
+                        noActiveGameAction(),
+                        hasActiveCombat(),
+                        hasCombatImpulse()))
+                .usable(providerAllOf(
+                        providerReadyControlledBySubject(),
+                        providerMatches(hasBlood(1)),
+                        providerMatches(isCombatant()),
+                        providerNotUsedInCombatRound(actionId)))
                 .usable((game, provider, subject) -> {
-                    if (provider == null
-                            || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                            || provider.isContested()
-                            || provider.optionalInteger(Attributes.BLOOD, 0) < 1
-                            || subject == null
-                            || !subject.id().equals(provider.controllerId())
-                            || game.view().currentGameAction().isPresent()
-                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-                        return false;
-                    }
                     CombatView combat = game.view().currentCombat().orElse(null);
-                    if (combat == null
-                            || !combat.isCombatant(provider.id())
-                            || !Optional.of(subject.id()).equals(combat.impulsePlayerId())) {
+                    if (combat == null) {
                         return false;
                     }
-                    boolean validStep = combat.step() == CombatStep.BEFORE_RANGE
+                    return combat.step() == CombatStep.BEFORE_RANGE
                             || combat.step() == CombatStep.DETERMINE_RANGE
                             || combat.step() == CombatStep.BEFORE_STRIKES
                             || combat.step() == CombatStep.CHOOSE_STRIKES
                             || (combat.step() == CombatStep.RESOLVE_STRIKES
-                                    && combat.actingDeclaredStrike().isPresent()
-                                    && combat.defendingDeclaredStrike().isPresent());
-                    if (!validStep) {
-                        return false;
-                    }
-                    return !provider.isUsedInCombatRound(actionId);
+                            && combat.actingDeclaredStrike().isPresent()
+                            && combat.defendingDeclaredStrike().isPresent());
                 })
                 .evaluate((game, av) -> av.provider().ifPresent(vamp -> {
                     CombatView combat = game.view().mandatoryCurrentCombat();
@@ -3581,7 +3469,7 @@ public static Card resolveStrikeCard(Game game, View source, String strikeId) {
     /**
      * Shared crypt card helper (safeCardById).
      */
-public static Card safeCardById(Game game, String id) {
+    public static Card safeCardById(Game game, String id) {
         if (game == null || id == null || id.isBlank()) {
             return null;
         }
@@ -3592,7 +3480,7 @@ public static Card safeCardById(Game game, String id) {
         }
     }
 
-/**
+    /**
      * Builds a {@link CostModifier} reducing the blood cost of cards requiring {@code disciplineCode}
      * by 1 for the vampire identified by {@code cardId} (optionally restricted to combat cards).
      *
@@ -3746,7 +3634,7 @@ public static Card safeCardById(Game game, String id) {
     /**
      * Shared crypt card helper (shuffleLibrary).
      */
-public static void shuffleLibrary(PlayerView player) {
+    public static void shuffleLibrary(PlayerView player) {
         player.reconcile();
         List<CardView> cards = new ArrayList<>(player.library());
         if (cards.size() > 1) {
@@ -3761,14 +3649,14 @@ public static void shuffleLibrary(PlayerView player) {
     /**
      * Shared crypt card helper (standardHuntStealth).
      */
-public static ActionModifier standardHuntStealth(int delta) {
+    public static ActionModifier standardHuntStealth(int delta) {
         return stealthOnActionKind(ActionKind.HUNT, delta);
     }
 
     /**
      * Shared crypt card helper (stealthOnActionDefinition).
      */
-public static ActionModifier stealthOnActionDefinition(String actionDefId, int delta) {
+    public static ActionModifier stealthOnActionDefinition(String actionDefId, int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -3782,7 +3670,7 @@ public static ActionModifier stealthOnActionDefinition(String actionDefId, int d
     /**
      * Shared crypt card helper (stealthOnActionKind).
      */
-public static ActionModifier stealthOnActionKind(ActionKind kind, int delta) {
+    public static ActionModifier stealthOnActionKind(ActionKind kind, int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -3794,7 +3682,7 @@ public static ActionModifier stealthOnActionKind(ActionKind kind, int delta) {
     /**
      * Shared crypt card helper (stealthOnDiscipline).
      */
-public static ActionModifier stealthOnDiscipline(String disciplineKey, int delta) {
+    public static ActionModifier stealthOnDiscipline(String disciplineKey, int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -3809,7 +3697,7 @@ public static ActionModifier stealthOnDiscipline(String disciplineKey, int delta
     /**
      * Shared crypt card helper (stealthOnRecruitOrEmploy).
      */
-public static ActionModifier stealthOnRecruitOrEmploy(int delta, boolean strictActionKind) {
+    public static ActionModifier stealthOnRecruitOrEmploy(int delta, boolean strictActionKind) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -3827,7 +3715,7 @@ public static ActionModifier stealthOnRecruitOrEmploy(int delta, boolean strictA
     /**
      * Shared crypt card helper (stealthOnUndirected).
      */
-public static ActionModifier stealthOnUndirected(int delta) {
+    public static ActionModifier stealthOnUndirected(int delta) {
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -3851,7 +3739,7 @@ public static ActionModifier stealthOnUndirected(int delta) {
     /**
      * Shared crypt card helper (strengthVsClan).
      */
-public static AttributeEffect strengthVsClan(int delta, String cardName, String... clans) {
+    public static AttributeEffect strengthVsClan(int delta, String cardName, String... clans) {
         String sign = delta > 0 ? "+" + delta : String.valueOf(delta);
         return combatStrengthDelta(delta, sign + " strength (" + cardName + ")",
                 (game, combat, self, opp) -> opp != null
@@ -3961,7 +3849,7 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
         String active = subject.optionalString(VIDAL_ACTIVE_REQUIREMENT).orElse("");
         if ("trait:slave".equalsIgnoreCase(active)
                 && ("slave".equalsIgnoreCase(traitAttribute)
-                        || Card.SLAVE_CLAN.equalsIgnoreCase(traitAttribute))) {
+                || Card.SLAVE_CLAN.equalsIgnoreCase(traitAttribute))) {
             return true;
         }
         return ("trait:" + traitAttribute).equalsIgnoreCase(active);
@@ -3970,7 +3858,7 @@ public static AttributeEffect strengthVsClan(int delta, String cardName, String.
     /**
      * Shared crypt card helper (withinUsageLimit).
      */
-public static BiPredicate<Game, View> withinUsageLimit(String key, UsageLimit limit) {
+    public static BiPredicate<Game, View> withinUsageLimit(String key, UsageLimit limit) {
         return switch (limit) {
             case UNLIMITED -> (game, subject) -> true;
             case ONCE_PER_TURN -> (game, subject) -> subject != null && !subject.isUsedThisTurn(key);
@@ -3992,7 +3880,7 @@ public static BiPredicate<Game, View> withinUsageLimit(String key, UsageLimit li
     /**
      * Shared crypt card helper (youngerBlockersAttemptBloodCost).
      */
-public static ActionModifier youngerBlockersAttemptBloodCost(int cost) {
+    public static ActionModifier youngerBlockersAttemptBloodCost(int cost) {
         return new ActionModifier() {
             @Override
             public int blockAttemptBloodCost(
@@ -4000,7 +3888,7 @@ public static ActionModifier youngerBlockersAttemptBloodCost(int cost) {
                 return actor != null && source.id().equals(actor.id())
                         && CardRequirements.isVampire().test(game, blocker)
                         && blocker.integerValue(Attributes.CAPACITY, 0).value()
-                                < actor.integerValue(Attributes.CAPACITY, 0).value()
+                        < actor.integerValue(Attributes.CAPACITY, 0).value()
                         ? cost
                         : 0;
             }
@@ -4010,7 +3898,7 @@ public static ActionModifier youngerBlockersAttemptBloodCost(int cost) {
     /**
      * Shared crypt card helper (youngerSectBlockerInterceptDelta).
      */
-public static ActionModifier youngerSectBlockerInterceptDelta(Sect sect, int delta) {
+    public static ActionModifier youngerSectBlockerInterceptDelta(Sect sect, int delta) {
         return new ActionModifier() {
             @Override
             public int actorInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -4018,7 +3906,7 @@ public static ActionModifier youngerSectBlockerInterceptDelta(Sect sect, int del
                         && CardRequirements.isVampire().test(game, blocker)
                         && CardRequirements.hasSect(sect).test(game, blocker)
                         && blocker.integerValue(Attributes.CAPACITY, 0).value()
-                                < actor.integerValue(Attributes.CAPACITY, 0).value()
+                        < actor.integerValue(Attributes.CAPACITY, 0).value()
                         ? delta
                         : 0;
             }

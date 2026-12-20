@@ -5,12 +5,20 @@ package net.vekn.vtes.triggers;
  * a {@link TriggerDefinition}.
  */
 public enum TriggerSubjectScope {
-    /** The source card entity itself. */
+    /**
+     * The source card entity itself.
+     */
     SELF,
-    /** The controlling player entity of the source card. */
+    /**
+     * The controlling player entity of the source card.
+     */
     CONTROLLER,
-    /** The host permanent or minion entity to which the source card is attached. */
+    /**
+     * The host permanent or minion entity to which the source card is attached.
+     */
     ATTACHED_HOST,
-    /** The controlling player of the host permanent or minion to which the source card is attached. */
+    /**
+     * The controlling player of the host permanent or minion to which the source card is attached.
+     */
     ATTACHED_HOST_CONTROLLER
 }

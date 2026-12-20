@@ -1,85 +1,38 @@
 package net.vekn.vtes.cards.library.action;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryActionHelpers;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.ManeuverGrant;
+import net.vekn.vtes.effects.combat.PressGrant;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
 import net.vekn.vtes.effects.standard.MinionActionResolvers;
-import net.vekn.vtes.effects.NumericAttributeEffect;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.PressGrant;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.anyOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.existsViewMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasMasterAction;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.imbuedWith;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isBlackHand;
-import static net.vekn.vtes.cards.CardRequirements.isInTorpor;
-import static net.vekn.vtes.cards.CardRequirements.isLocationPermanent;
-import static net.vekn.vtes.cards.CardRequirements.isLocked;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isNonTitled;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.notHasAttachedCard;
-import static net.vekn.vtes.cards.CardRequirements.providerInPlay;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.readyWithPool;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAll;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAllSuperior;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithTitle;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.BiPredicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.library.LibraryActionHelpers.hasEquippableLibraryEquipment;
 import static net.vekn.vtes.cards.library.LibraryActionHelpers.makeTheMisereAction;
 import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
-
 import static net.vekn.vtes.effects.standard.StandardGameActions.gainBlood;
 import static net.vekn.vtes.effects.standard.StandardGameActions.resolveBleedAction;
 
@@ -98,78 +51,78 @@ public final class ActionCardsMtoO {
      */
     public static void registerPart1(Map<String, Card> cards) {
         add(cards, CardBuilder.create("101138")
-                                        .name("Madman's Quill")
-                                        .type("Action")
-                                        .disciplines("aus dem")
-                                        .bloodCost(1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithAll("aus", "dem"))
-                                                        .usable(readyWithBlood(1)))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithAllSuperior("aus", "dem"))
-                                                        .usable(readyWithBlood(1))));
+                .name("Madman's Quill")
+                .type("Action")
+                .disciplines("aus dem")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithAll("aus", "dem"))
+                        .usable(readyWithBlood(1)))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithAllSuperior("aus", "dem"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("101143")
-                                        .name("Magic of the Smith")
-                                        .type("Action")
-                                        .disciplines("tha")
-                                        .bloodCost(1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction(LibraryActionHelpers::resolveMagicOfTheSmith))
-                                                        .assignable(vampireWith("tha"))
-                                                        .usable(allOf(
-                                                                readyWithBlood(1),
-                                                                (game, subject) -> hasEquippableLibraryEquipment(game,
-                                                                                        subject)))
-                                                        .argument(LibraryActionHelpers.magicOfTheSmithTargetArgument()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(3)
-                                                                        .directed(false)
-                                                                        .resolveAction(LibraryActionHelpers::resolveMagicOfTheSmith))
-                                                        .assignable(vampireWithSuperior("tha"))
-                                                        .usable(allOf(
-                                                                readyWithBlood(1),
-                                                                (game, subject) -> hasEquippableLibraryEquipment(game,
-                                                                                        subject)))
-                                                        .argument(LibraryActionHelpers.magicOfTheSmithTargetArgument())));
+                .name("Magic of the Smith")
+                .type("Action")
+                .disciplines("tha")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction(LibraryActionHelpers::resolveMagicOfTheSmith))
+                        .assignable(vampireWith("tha"))
+                        .usable(allOf(
+                                readyWithBlood(1),
+                                (game, subject) -> hasEquippableLibraryEquipment(game,
+                                        subject)))
+                        .argument(LibraryActionHelpers.magicOfTheSmithTargetArgument()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(3)
+                                .directed(false)
+                                .resolveAction(LibraryActionHelpers::resolveMagicOfTheSmith))
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(allOf(
+                                readyWithBlood(1),
+                                (game, subject) -> hasEquippableLibraryEquipment(game,
+                                        subject)))
+                        .argument(LibraryActionHelpers.magicOfTheSmithTargetArgument())));
 
         add(cards, CardBuilder.create("101147")
-                                        .name("Make the Misere")
-                                        .type("Action")
-                                        .sect(Sect.ANARCH)
-                                        .disciplines("cel obf pot")
-                                        .combatEffect(CombatEffectDefinition.builder("101147:maneuver")
-                                                        .duration(CombatEffectDuration.COMBAT)
-                                                        .maneuverGrant(ManeuverGrant.builder("101147:maneuver")
-                                                                        .direction(CombatRangeDirection.EITHER)
-                                                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                                                        .build()))
-                                        .combatEffect(CombatEffectDefinition.builder("101147:strength")
-                                                        .duration(CombatEffectDuration.COMBAT)
-                                                        .delta(Attributes.STRENGTH, 1, "Make the Misere [pot] (+1 strength)"))
-                                        .gameAction(makeTheMisereAction()));
+                .name("Make the Misere")
+                .type("Action")
+                .sect(Sect.ANARCH)
+                .disciplines("cel obf pot")
+                .combatEffect(CombatEffectDefinition.builder("101147:maneuver")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .maneuverGrant(ManeuverGrant.builder("101147:maneuver")
+                                .direction(CombatRangeDirection.EITHER)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build()))
+                .combatEffect(CombatEffectDefinition.builder("101147:strength")
+                        .duration(CombatEffectDuration.COMBAT)
+                        .delta(Attributes.STRENGTH, 1, "Make the Misere [pot] (+1 strength)"))
+                .gameAction(makeTheMisereAction()));
 
         add(cards, mantleOfTheBestialMajesty("101161"));
 
         add(cards, CardBuilder.create("101166")
-                                        .name("Mark of Damnation")
-                                        .type("Action")
-                                        .disciplines("ser")
-                                        .bloodCost(1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("ser"))
-                                                        .usable(readyWithBlood(1)))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithSuperior("ser"))
-                                                        .usable(readyWithBlood(1))));
+                .name("Mark of Damnation")
+                .type("Action")
+                .disciplines("ser")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("ser"))
+                        .usable(readyWithBlood(1)))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithSuperior("ser"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, markedTerritory("101170"));
 
@@ -178,52 +131,52 @@ public final class ActionCardsMtoO {
         add(cards, masaiBloodMilk("101176"));
 
         add(cards, CardBuilder.create("101180")
-                                        .name("Masochism")
-                                        .type("Action")
-                                        .disciplines("for")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("for"))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithSuperior("for"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Masochism")
+                .type("Action")
+                .disciplines("for")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("for"))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithSuperior("for"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, massReality("101185"));
 
         add(cards, CardBuilder.create("101193")
-                                        .name("Media Influence")
-                                        .type("Action")
-                                        .disciplines("pre")
-                                        .bloodCost(1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .bleed(2)
-                                                                        .directed(true)
-                                                                        .resolveAction((game, action) -> {
-                                                                                resolveBleedAction(game, action);
-                                                                        }))
-                                                        .assignable(vampireWith("pre"))
-                                                        .usable(readyWithBlood(1)))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> {
-                                                                                UUID playerId = action.actingPlayerId();
-                                                                                game.views()
-                                                                                                .filter(v -> v.optionalId(
-                                                                                                                Attributes.CONTROLLER)
-                                                                                                                .map(playerId::equals)
-                                                                                                                .orElse(false))
-                                                                                                .filter(v -> isVampire()
-                                                                                                                .test(game, v)
-                                                                                                                && isReadyAndUnlocked()
-                                                                                                                                .test(game, v))
-                                                                                                .forEach(v -> gainBlood(v, 1));
-                                                                        }))
-                                                        .assignable(vampireWithSuperior("pre"))
-                                                        .usable(readyWithBlood(1))));
+                .name("Media Influence")
+                .type("Action")
+                .disciplines("pre")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .bleed(2)
+                                .directed(true)
+                                .resolveAction((game, action) -> {
+                                    resolveBleedAction(game, action);
+                                }))
+                        .assignable(vampireWith("pre"))
+                        .usable(readyWithBlood(1)))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    UUID playerId = action.actingPlayerId();
+                                    game.views()
+                                            .filter(v -> v.optionalId(
+                                                            Attributes.CONTROLLER)
+                                                    .map(playerId::equals)
+                                                    .orElse(false))
+                                            .filter(v -> isVampire()
+                                                    .test(game, v)
+                                                    && isReadyAndUnlocked()
+                                                    .test(game, v))
+                                            .forEach(v -> gainBlood(v, 1));
+                                }))
+                        .assignable(vampireWithSuperior("pre"))
+                        .usable(readyWithBlood(1))));
 
         add(cards, memorysFadingGlimpse("101200"));
 
@@ -232,286 +185,286 @@ public final class ActionCardsMtoO {
         add(cards, mesuBedshet("101206"));
 
         add(cards, CardBuilder.create("101211")
-                                        .name("Mind Numb")
-                                        .type("Action")
-                                        .disciplines("pre")
-                                        .bloodCost(1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .directed(true)
-                                                                        .resolveAction((game, action) -> action.targetMinion()
-                                                                                        .filter(target -> isReady().test(game,
-                                                                                                        target)
-                                                                                                        && isVampire().test(
-                                                                                                                        game,
-                                                                                                                        target)
-                                                                                                        && !target.optionalBoolean(
-                                                                                                                        Attributes.LOCKED,
-                                                                                                                        false))
-                                                                                        .ifPresent(target -> {
-                                                                                                target.set(Attributes.LOCKED,
-                                                                                                                true);
-                                                                                                target.set(Attributes.STUN_COUNTERS,
-                                                                                                                target.optionalInteger(
-                                                                                                                                Attributes.STUN_COUNTERS,
-                                                                                                                                0)
-                                                                                                                                + 1);
-                                                                                                game.reconcile();
-                                                                                        })))
-                                                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                                                                        .entityTypes(EntityType.MINION, EntityType.CARD)
-                                                                        .regions(Region.READY)
-                                                                        .candidates(av -> av.game().views()
-                                                                                        .filter(v -> isReady().test(av.game(),
-                                                                                                        v)
-                                                                                                        && isVampire().test(av
-                                                                                                                        .game(),
-                                                                                                                        v)
-                                                                                                        && !v.optionalBoolean(
-                                                                                                                        Attributes.LOCKED,
-                                                                                                                        false))
-                                                                                        .map(View::id)
-                                                                                        .toList())
-                                                                        .build())
-                                                        .assignable(vampireWith("pre"))
-                                                        .usable(allOf(
-                                                                readyWithBlood(1),
-                                                                existsViewMatching(allOf(isReady(), isVampire(),
-                                                                                        isUnlocked())))))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(true)
-                                                                        .resolveAction((game, action) -> action.targetMinion()
-                                                                                        .filter(target -> isReady().test(game,
-                                                                                                        target)
-                                                                                                        && isVampire().test(
-                                                                                                                        game,
-                                                                                                                        target)
-                                                                                                        && !target.optionalBoolean(
-                                                                                                                        Attributes.LOCKED,
-                                                                                                                        false))
-                                                                                        .ifPresent(target -> {
-                                                                                                target.set(Attributes.LOCKED,
-                                                                                                                true);
-                                                                                                target.set(Attributes.STUN_COUNTERS,
-                                                                                                                target.optionalInteger(
-                                                                                                                                Attributes.STUN_COUNTERS,
-                                                                                                                                0)
-                                                                                                                                + 1);
-                                                                                                game.reconcile();
-                                                                                        })))
-                                                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                                                                        .entityTypes(EntityType.MINION, EntityType.CARD)
-                                                                        .regions(Region.READY)
-                                                                        .candidates(av -> av.game().views()
-                                                                                        .filter(v -> isReady().test(av.game(),
-                                                                                                        v)
-                                                                                                        && isVampire().test(av
-                                                                                                                        .game(),
-                                                                                                                        v)
-                                                                                                        && !v.optionalBoolean(
-                                                                                                                        Attributes.LOCKED,
-                                                                                                                        false))
-                                                                                        .map(View::id)
-                                                                                        .toList())
-                                                                        .build())
-                                                        .assignable(vampireWithSuperior("pre"))
-                                                        .usable(allOf(
-                                                                readyWithBlood(1),
-                                                                existsViewMatching(allOf(isReady(), isVampire(),
-                                                                                        isUnlocked()))))));
+                .name("Mind Numb")
+                .type("Action")
+                .disciplines("pre")
+                .bloodCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .resolveAction((game, action) -> action.targetMinion()
+                                        .filter(target -> isReady().test(game,
+                                                target)
+                                                && isVampire().test(
+                                                game,
+                                                target)
+                                                && !target.optionalBoolean(
+                                                Attributes.LOCKED,
+                                                false))
+                                        .ifPresent(target -> {
+                                            target.set(Attributes.LOCKED,
+                                                    true);
+                                            target.set(Attributes.STUN_COUNTERS,
+                                                    target.optionalInteger(
+                                                            Attributes.STUN_COUNTERS,
+                                                            0)
+                                                            + 1);
+                                            game.reconcile();
+                                        })))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> isReady().test(av.game(),
+                                                v)
+                                                && isVampire().test(av
+                                                        .game(),
+                                                v)
+                                                && !v.optionalBoolean(
+                                                Attributes.LOCKED,
+                                                false))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
+                        .assignable(vampireWith("pre"))
+                        .usable(allOf(
+                                readyWithBlood(1),
+                                existsViewMatching(allOf(isReady(), isVampire(),
+                                        isUnlocked())))))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> action.targetMinion()
+                                        .filter(target -> isReady().test(game,
+                                                target)
+                                                && isVampire().test(
+                                                game,
+                                                target)
+                                                && !target.optionalBoolean(
+                                                Attributes.LOCKED,
+                                                false))
+                                        .ifPresent(target -> {
+                                            target.set(Attributes.LOCKED,
+                                                    true);
+                                            target.set(Attributes.STUN_COUNTERS,
+                                                    target.optionalInteger(
+                                                            Attributes.STUN_COUNTERS,
+                                                            0)
+                                                            + 1);
+                                            game.reconcile();
+                                        })))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> isReady().test(av.game(),
+                                                v)
+                                                && isVampire().test(av
+                                                        .game(),
+                                                v)
+                                                && !v.optionalBoolean(
+                                                Attributes.LOCKED,
+                                                false))
+                                        .map(View::id)
+                                        .toList())
+                                .build())
+                        .assignable(vampireWithSuperior("pre"))
+                        .usable(allOf(
+                                readyWithBlood(1),
+                                existsViewMatching(allOf(isReady(), isVampire(),
+                                        isUnlocked()))))));
 
         add(cards, mindOfAChild("101212"));
 
         add(cards, CardBuilder.create("101213")
-                                        .name("Mind of a Killer")
-                                        .type("Action")
-                                        .disciplines("dem")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("dem"))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithSuperior("dem"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Mind of a Killer")
+                .type("Action")
+                .disciplines("dem")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("dem"))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithSuperior("dem"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101220")
-                                        .name("Minor Curse")
-                                        .type("Action")
-                                        .disciplines("mal")
-                                        .burnOption()
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("mal"))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithSuperior("mal"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Minor Curse")
+                .type("Action")
+                .disciplines("mal")
+                .burnOption()
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("mal"))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithSuperior("mal"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101241")
-                                        .name("Monomancy")
-                                        .type("Action")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireOfSect(Sect.SABBAT))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Monomancy")
+                .type("Action")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireOfSect(Sect.SABBAT))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102253")
-                        .name("Monstrous Form")
-                        .type("Action / Combat")
-                        .disciplines("dom pro")
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .combat(CombatEffectDefinition.builder("102253:inf_strength")
-                                        .duration(CombatEffectDuration.COMBAT)
-                                        .initialUses(-1)
-                                        .usableSteps(CombatStep.BEFORE_RANGE)
-                                        .delta(Attributes.STRENGTH, 1, "+1 strength from Monstrous Form")
+                .name("Monstrous Form")
+                .type("Action / Combat")
+                .disciplines("dom pro")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .combat(CombatEffectDefinition.builder("102253:inf_strength")
+                                .duration(CombatEffectDuration.COMBAT)
+                                .initialUses(-1)
+                                .usableSteps(CombatStep.BEFORE_RANGE)
+                                .delta(Attributes.STRENGTH, 1, "+1 strength from Monstrous Form")
+                                .build())
+                        .assignable(vampireWithAll("dom", "pro"))
+                        .usable((game, subject) -> subject != null && !subject.isUsedInCombatRound("102253"))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> av.subject().ifPresent(v -> v.markUsedInCombatRound("102253"))))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> action.sourceCard().ifPresent(card ->
+                                {
+                                    View actor = action.actingMinion();
+                                    card.moveTo(Region.IN_PLAY);
+                                    actor.attachView(card);
+                                    game.reconcile();
+                                })))
+                        .assignable(vampireWithAllSuperior("dom", "pro"))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create("102253:strength")
+                        .name("Monstrous Form: Lock for +1 Strength")
+                        .combat(CombatEffectDefinition.builder("102253:strength_eff")
+                                .duration(CombatEffectDuration.ROUND)
+                                .initialUses(-1)
+                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
+                                        CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
+                                .delta(Attributes.STRENGTH, 1, "+1 strength from Monstrous Form")
+                                .build())
+                        .assignable(isVampire())
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
+                        .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102253:maneuver")
+                        .name("Monstrous Form: Lock for 1 Maneuver")
+                        .combat(CombatEffectDefinition.builder("102253:maneuver_eff")
+                                .duration(CombatEffectDuration.ROUND)
+                                .initialUses(1)
+                                .usableSteps(CombatStep.DETERMINE_RANGE)
+                                .maneuverGrant(ManeuverGrant.builder("maneuver")
+                                        .direction(CombatRangeDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
                                         .build())
-                                .assignable(vampireWithAll("dom", "pro"))
-                                .usable((game, subject) -> subject != null && !subject.isUsedInCombatRound("102253"))
-                                .usable(StandardGameActions.handProviderUsable())
-                                .evaluate((game, av) -> av.subject().ifPresent(v -> v.markUsedInCombatRound("102253"))))
-                        .gameAction(GameActionDefinitionBuilder.create()
-                                .action(ActionDefinition.builder()
-                                        .baseStealth(1)
-                                        .directed(false)
-                                        .resolveAction((game, action) -> action.sourceCard().ifPresent(card ->
-                                                {
-                                                    View actor = action.actingMinion();
-                                                    card.moveTo(Region.IN_PLAY);
-                                                    actor.attachView(card);
-                                                    game.reconcile();
-                                                })))
-                                .assignable(vampireWithAllSuperior("dom", "pro"))
-                                .usable(isReadyAndUnlocked())
-                                .usable(StandardGameActions.handProviderUsable()))
-                        .providedGameAction(GameActionDefinitionBuilder.create("102253:strength")
-                                .name("Monstrous Form: Lock for +1 Strength")
-                                .combat(CombatEffectDefinition.builder("102253:strength_eff")
-                                        .duration(CombatEffectDuration.ROUND)
-                                        .initialUses(-1)
-                                        .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
-                                                CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
-                                        .delta(Attributes.STRENGTH, 1, "+1 strength from Monstrous Form")
+                                .build())
+                        .assignable(isVampire())
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
+                        .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true))))
+                .providedGameAction(GameActionDefinitionBuilder.create("102253:press")
+                        .name("Monstrous Form: Lock for 1 Press")
+                        .combat(CombatEffectDefinition.builder("102253:press_eff")
+                                .duration(CombatEffectDuration.ROUND)
+                                .initialUses(1)
+                                .usableSteps(CombatStep.PRESS)
+                                .pressGrant(PressGrant.builder("press")
+                                        .direction(PressDirection.EITHER)
+                                        .usage(CombatGrantUsage.SINGLE_USE)
                                         .build())
-                                .assignable(isVampire())
-                                .usable((game, provider, subject) -> provider != null
-                                        && subject != null
-                                        && provider.isInPlay()
-                                        && !provider.isContested()
-                                        && !provider.optionalBoolean(Attributes.LOCKED, false)
-                                        && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
-                                .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true))))
-                        .providedGameAction(GameActionDefinitionBuilder.create("102253:maneuver")
-                                .name("Monstrous Form: Lock for 1 Maneuver")
-                                .combat(CombatEffectDefinition.builder("102253:maneuver_eff")
-                                        .duration(CombatEffectDuration.ROUND)
-                                        .initialUses(1)
-                                        .usableSteps(CombatStep.DETERMINE_RANGE)
-                                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                                .direction(CombatRangeDirection.EITHER)
-                                                .usage(CombatGrantUsage.SINGLE_USE)
-                                                .build())
-                                        .build())
-                                .assignable(isVampire())
-                                .usable((game, provider, subject) -> provider != null
-                                        && subject != null
-                                        && provider.isInPlay()
-                                        && !provider.isContested()
-                                        && !provider.optionalBoolean(Attributes.LOCKED, false)
-                                        && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
-                                .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true))))
-                        .providedGameAction(GameActionDefinitionBuilder.create("102253:press")
-                                .name("Monstrous Form: Lock for 1 Press")
-                                .combat(CombatEffectDefinition.builder("102253:press_eff")
-                                        .duration(CombatEffectDuration.ROUND)
-                                        .initialUses(1)
-                                        .usableSteps(CombatStep.PRESS)
-                                        .pressGrant(PressGrant.builder("press")
-                                                .direction(PressDirection.EITHER)
-                                                .usage(CombatGrantUsage.SINGLE_USE)
-                                                .build())
-                                        .build())
-                                .assignable(isVampire())
-                                .usable((game, provider, subject) -> provider != null
-                                        && subject != null
-                                        && provider.isInPlay()
-                                        && !provider.isContested()
-                                        && !provider.optionalBoolean(Attributes.LOCKED, false)
-                                        && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
-                                .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)))));
+                                .build())
+                        .assignable(isVampire())
+                        .usable((game, provider, subject) -> provider != null
+                                && subject != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && !provider.optionalBoolean(Attributes.LOCKED, false)
+                                && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false))
+                        .evaluate((game, av) -> av.provider().ifPresent(p -> p.set(Attributes.LOCKED, true)))));
 
         add(cards, CardBuilder.create("101247")
-                                        .name("Movement of the Slow Body")
-                                        .type("Action")
-                                        .disciplines("pro")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("pro"))
-                                                        .usable(allOf(isInTorpor(), isLocked())))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithSuperior("pro"))
-                                                        .usable(allOf(isInTorpor(), isLocked()))));
+                .name("Movement of the Slow Body")
+                .type("Action")
+                .disciplines("pro")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("pro"))
+                        .usable(allOf(isInTorpor(), isLocked())))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithSuperior("pro"))
+                        .usable(allOf(isInTorpor(), isLocked()))));
 
         add(cards, CardBuilder.create("101248")
-                                        .name("Mozambique Allure")
-                                        .type("Action")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(allOf(isVampire(),
-                                                                        anyOf(hasSect(Sect.LAIBON), isNonTitled())))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Mozambique Allure")
+                .type("Action")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(allOf(isVampire(),
+                                anyOf(hasSect(Sect.LAIBON), isNonTitled())))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101255")
-                                        .name("Muricia's Call")
-                                        .type("Action")
-                                        .disciplines("ani spi")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("ani"))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithAll("ani", "spi"))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithAllSuperior("ani", "spi"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Muricia's Call")
+                .type("Action")
+                .disciplines("ani spi")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("ani"))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithAll("ani", "spi"))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithAllSuperior("ani", "spi"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101257")
-                                        .name("Muse of Flame")
-                                        .type("Action")
-                                        .disciplines("ven")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(imbuedWith("ven"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Muse of Flame")
+                .type("Action")
+                .disciplines("ven")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(imbuedWith("ven"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101258")
-                                        .name("Mustajib")
-                                        .type("Action")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(allOf(isVampire(), isBlackHand()))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Mustajib")
+                .type("Action")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(allOf(isVampire(), isBlackHand()))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101263")
-                                        .name("The Name Forgotten")
-                                        .type("Action")
-                                        .disciplines("tha")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("tha"))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithSuperior("tha"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("The Name Forgotten")
+                .type("Action")
+                .disciplines("tha")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("tha"))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithSuperior("tha"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, newManagement("101280"));
 
@@ -520,58 +473,58 @@ public final class ActionCardsMtoO {
         add(cards, nightMoves("101283"));
 
         add(cards, CardBuilder.create("101284")
-                                        .name("Nightmare Curse")
-                                        .type("Action")
-                                        .disciplines("aus chi")
-                                        .bloodCost(2)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("chi"))
-                                                        .usable(readyWithBlood(2)))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithAll("aus", "chi"))
-                                                        .usable(readyWithBlood(2)))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithAllSuperior("aus", "chi"))
-                                                        .usable(readyWithBlood(2))));
+                .name("Nightmare Curse")
+                .type("Action")
+                .disciplines("aus chi")
+                .bloodCost(2)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("chi"))
+                        .usable(readyWithBlood(2)))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithAll("aus", "chi"))
+                        .usable(readyWithBlood(2)))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithAllSuperior("aus", "chi"))
+                        .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("101291")
-                                        .name("No Secrets From the Magaji")
-                                        .type("Action")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithTitle(Title.MAGAJI))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("No Secrets From the Magaji")
+                .type("Action")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithTitle(Title.MAGAJI))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101296")
-                                        .name("Nose of the Hound")
-                                        .type("Action")
-                                        .disciplines("spi aus")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("aus"))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWith("spi"))
-                                                        .usable(isReadyAndUnlocked()))
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireWithSuperior("spi"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Nose of the Hound")
+                .type("Action")
+                .disciplines("spi aus")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("aus"))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWith("spi"))
+                        .usable(isReadyAndUnlocked()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireWithSuperior("spi"))
+                        .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101297")
-                                        .name("Nosferatu Bestial")
-                                        .type("Action")
-                                        .clan("Nosferatu")
-                                        .capacity(2)
-                                        .poolCost(1)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireOfClan("Nosferatu"))
-                                                        .usable(readyWithPool(1))));
+                .name("Nosferatu Bestial")
+                .type("Action")
+                .clan("Nosferatu")
+                .capacity(2)
+                .poolCost(1)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireOfClan("Nosferatu"))
+                        .usable(readyWithPool(1))));
 
         add(cards, nosferatuPerformanceArt("101301"));
 
@@ -587,119 +540,119 @@ public final class ActionCardsMtoO {
         add(cards, offKilter("101316"));
 
         add(cards, CardBuilder.create("101324")
-                                        .name("Open War")
-                                        .type("Action")
-                                        .title(Title.BARON)
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action(ActionDefinition.builder()
-                                                                        .baseStealth(1)
-                                                                        .directed(false)
-                                                                        .resolveAction((game, action) -> {
-                                                                                game.view().set(Attributes.OPEN_WAR_PLAYED,
-                                                                                                true);
-                                                                                action.sourceCard().ifPresent(card -> {
-                                                                                        card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
-                                                                                        game.reconcile();
-                                                                                });
-                                                                        }))
-                                                        .assignable(vampireWithTitle(Title.BARON))
-                                                        .usable(allOf(
-                                                                        isReadyAndUnlocked(),
-                                                                        (game, subject) -> game != null
-                                                                                        && !game.view().optionalBoolean(
-                                                                                                        Attributes.OPEN_WAR_PLAYED,
-                                                                                                        false))))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("101324:enter_combat")
-                                                        .name("Open War: Enter Combat")
-                                                        .action(ActionDefinition.builder()
-                                                                        .directed(true)
-                                                                        .enterCombat()
-                                                                        .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                                                        .assignable(vampireOfSect(Sect.ANARCH))
-                                                        .usable(allOf(
-                                                                        isReadyAndUnlocked(),
-                                                                        (game, subject) -> subject != null
-                                                                                        && game.views().anyMatch(v -> v.isInPlay()
-                                                                                                        && !v.isContested()
-                                                                                                        && isMinion().test(game, v)
-                                                                                                        && isReady().test(game, v)
-                                                                                                        && !subject.controllerId()
-                                                                                                                        .equals(v.controllerId()))))
-                                                        .usable(providerInPlay())
-                                                        .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady())))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("101324:burn_location")
-                                                        .name("Open War: Burn Location")
-                                                        .action(ActionDefinition.builder()
-                                                                        .directed(true)
-                                                                        .variablePoolCost((game, action) -> 2)
-                                                                        .resolveAction((game, action) -> action.targetCard()
-                                                                                        .filter(net.vekn.vtes.views.View::isInPlay)
-                                                                                        .ifPresent(loc -> StandardGameActions
-                                                                                                        .burnPermanentToAshHeap(
-                                                                                                                        game,
-                                                                                                                        loc))))
-                                                        .assignable(vampireOfSect(Sect.ANARCH))
-                                                        .usable(allOf(
-                                                                        readyWithPool(2),
-                                                                        (game, subject) -> game != null
-                                                                                        && game.views().anyMatch(v -> v.isInPlay()
-                                                                                                        && !v.isContested()
-                                                                                                        && Boolean.parseBoolean(
-                                                                                                                        v.get(Card.LOCATION)))))
-                                                        .usable(providerInPlay())
-                                                        .argument(StandardGameActions.anyInPlayLocationTargetArgument(
-                                                                        Attributes.TARGET_CARD)))
-                                        .providedGameAction(GameActionDefinitionBuilder.create("101324:add_counter")
-                                                        .name("Open War: Move 1 Pool Counter")
-                                                        .use()
-                                                        .assignable(isPlayer())
-                                                        .usable(allOf(
-                                                                        isPlayer(),
-                                                                        inPhase(Phase.MASTER),
-                                                                        isActivePlayer(),
-                                                                        hasMasterAction(),
-                                                                        canPayPool(1),
-                                                                        (game, subject) -> game != null
-                                                                                        && game.view().currentGameAction()
-                                                                                                        .isEmpty()))
-                                                        .usable(providerInPlay())
-                                                        .evaluate((game, av) -> av.provider().ifPresent(openWar -> {
-                                                                if (!(av.controller() instanceof PlayerView player)) {
-                                                                        return;
-                                                                }
-                                                                player.set(Attributes.MASTER_ACTIONS,
-                                                                                Math.max(0, player.optionalInteger(
-                                                                                                Attributes.MASTER_ACTIONS, 0)
-                                                                                                - 1));
-                                                                StandardGameActions.payPool(game, player, 1);
-                                                                int counters = openWar.optionalInteger(Attributes.COUNTERS, 0)
-                                                                                + 1;
-                                                                openWar.set(Attributes.COUNTERS, counters);
-                                                                if (counters >= 4) {
-                                                                        StandardGameActions.burnPermanentToAshHeap(game,
-                                                                                        openWar);
-                                                                        if (!player.isOusted()) {
-                                                                                player.set(Attributes.POOL, player.pool() + 4);
-                                                                        }
-                                                                }
-                                                                game.reconcile();
-                                                        }))));
+                .name("Open War")
+                .type("Action")
+                .title(Title.BARON)
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action(ActionDefinition.builder()
+                                .baseStealth(1)
+                                .directed(false)
+                                .resolveAction((game, action) -> {
+                                    game.view().set(Attributes.OPEN_WAR_PLAYED,
+                                            true);
+                                    action.sourceCard().ifPresent(card -> {
+                                        card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
+                                        game.reconcile();
+                                    });
+                                }))
+                        .assignable(vampireWithTitle(Title.BARON))
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                (game, subject) -> game != null
+                                        && !game.view().optionalBoolean(
+                                        Attributes.OPEN_WAR_PLAYED,
+                                        false))))
+                .providedGameAction(GameActionDefinitionBuilder.create("101324:enter_combat")
+                        .name("Open War: Enter Combat")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .enterCombat()
+                                .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                        .assignable(vampireOfSect(Sect.ANARCH))
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                (game, subject) -> subject != null
+                                        && game.views().anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && isMinion().test(game, v)
+                                        && isReady().test(game, v)
+                                        && !subject.controllerId()
+                                        .equals(v.controllerId()))))
+                        .usable(providerInPlay())
+                        .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady())))
+                .providedGameAction(GameActionDefinitionBuilder.create("101324:burn_location")
+                        .name("Open War: Burn Location")
+                        .action(ActionDefinition.builder()
+                                .directed(true)
+                                .variablePoolCost((game, action) -> 2)
+                                .resolveAction((game, action) -> action.targetCard()
+                                        .filter(net.vekn.vtes.views.View::isInPlay)
+                                        .ifPresent(loc -> StandardGameActions
+                                                .burnPermanentToAshHeap(
+                                                        game,
+                                                        loc))))
+                        .assignable(vampireOfSect(Sect.ANARCH))
+                        .usable(allOf(
+                                readyWithPool(2),
+                                (game, subject) -> game != null
+                                        && game.views().anyMatch(v -> v.isInPlay()
+                                        && !v.isContested()
+                                        && Boolean.parseBoolean(
+                                        v.get(Card.LOCATION)))))
+                        .usable(providerInPlay())
+                        .argument(StandardGameActions.anyInPlayLocationTargetArgument(
+                                Attributes.TARGET_CARD)))
+                .providedGameAction(GameActionDefinitionBuilder.create("101324:add_counter")
+                        .name("Open War: Move 1 Pool Counter")
+                        .use()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.MASTER),
+                                isActivePlayer(),
+                                hasMasterAction(),
+                                canPayPool(1),
+                                (game, subject) -> game != null
+                                        && game.view().currentGameAction()
+                                        .isEmpty()))
+                        .usable(providerInPlay())
+                        .evaluate((game, av) -> av.provider().ifPresent(openWar -> {
+                            if (!(av.controller() instanceof PlayerView player)) {
+                                return;
+                            }
+                            player.set(Attributes.MASTER_ACTIONS,
+                                    Math.max(0, player.optionalInteger(
+                                            Attributes.MASTER_ACTIONS, 0)
+                                            - 1));
+                            StandardGameActions.payPool(game, player, 1);
+                            int counters = openWar.optionalInteger(Attributes.COUNTERS, 0)
+                                    + 1;
+                            openWar.set(Attributes.COUNTERS, counters);
+                            if (counters >= 4) {
+                                StandardGameActions.burnPermanentToAshHeap(game,
+                                        openWar);
+                                if (!player.isOusted()) {
+                                    player.set(Attributes.POOL, player.pool() + 4);
+                                }
+                            }
+                            game.reconcile();
+                        }))));
 
         add(cards, CardBuilder.create("101327")
-                                        .name("Oppugnant Night")
-                                        .type("Action")
-                                        .clan("Blood Brother")
-                                        .gameAction(GameActionDefinitionBuilder.create()
-                                                        .action()
-                                                        .assignable(vampireOfClan("Blood Brother"))
-                                                        .usable(isReadyAndUnlocked())));
+                .name("Oppugnant Night")
+                .type("Action")
+                .clan("Blood Brother")
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .action()
+                        .assignable(vampireOfClan("Blood Brother"))
+                        .usable(isReadyAndUnlocked())));
     }
 
-private static final String OPTION_BURN = "burn";
+    private static final String OPTION_BURN = "burn";
 
-private static final String OPTION_KEEP = "keep";
+    private static final String OPTION_KEEP = "keep";
 
-private static GameActionDefinitionBuilder attachToTargetWithLevelAction(
+    private static GameActionDefinitionBuilder attachToTargetWithLevelAction(
             BiPredicate<View, View> targetFilter, int stealth, int bloodCost, String level,
             BiPredicate<Game, View> assignable) {
         BiPredicate<Game, View> base = bloodCost > 0 ? readyWithBlood(bloodCost) : isReadyAndUnlocked();
@@ -719,13 +672,13 @@ private static GameActionDefinitionBuilder attachToTargetWithLevelAction(
                 .usable(allOf(base, ActionCardHelpers.existsActorScopedView_Wave16(targetFilter)));
     }
 
-private static void gainPool(PlayerView player, int amount) {
+    private static void gainPool(PlayerView player, int amount) {
         if (player != null && amount > 0) {
             player.set(Attributes.POOL, player.pool() + amount);
         }
     }
 
-private static boolean isFreeOrCostOne(Card card) {
+    private static boolean isFreeOrCostOne(Card card) {
         String rawBlood = card.get(Card.BLOOD_COST);
         String rawPool = card.get(Card.POOL_COST);
         if ("X".equalsIgnoreCase(rawBlood) || "X".equalsIgnoreCase(rawPool)) {
@@ -736,7 +689,7 @@ private static boolean isFreeOrCostOne(Card card) {
         return blood + pool <= 1;
     }
 
-/**
+    /**
      * Builds {@code Mantle of the Bestial Majesty} ({@code 101161}): 1 blood, +1 stealth;
      * {@code [pro]} unlock acting vampire and hand strikes are aggravated until next unlock;
      * {@code [PRO]} as above, and +1 strength until next unlock.
@@ -782,7 +735,7 @@ private static boolean isFreeOrCostOne(Card card) {
                                 .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))));
     }
 
-/**
+    /**
      * Builds {@code Marked Territory} ({@code 101170}): Gangrel antitribu, +2 stealth, max 1 per
      * vampire; attach to acting vampire and unlock; burn for {@code +2} intercept during an action
      * directed at controller or controller's card.
@@ -810,16 +763,16 @@ private static boolean isFreeOrCostOne(Card card) {
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> ActionCardHelpers.isAttachedReadyBearer(game, provider, subject)
                                 && game.view().currentAction()
-                                        .filter(ActionView::isDirected)
-                                        .filter(a -> a.effectiveTargetPlayerId()
-                                                .map(subject.controllerId()::equals)
-                                                .orElse(false))
-                                        .isPresent())
+                                .filter(ActionView::isDirected)
+                                .filter(a -> a.effectiveTargetPlayerId()
+                                        .map(subject.controllerId()::equals)
+                                        .orElse(false))
+                                .isPresent())
                         .evaluate((game, av) -> av.provider()
                                 .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))));
     }
 
-/**
+    /**
      * Builds {@code Martial Ritus} ({@code 101173}): 1 blood, +1 stealth, requires ready Sabbat
      * vampire; attach to a younger Sabbat vampire ({@code +1} strength) and unlock acting vampire;
      * burn during controller's next unlock phase.
@@ -860,7 +813,7 @@ private static boolean isFreeOrCostOne(Card card) {
                                 .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))));
     }
 
-/**
+    /**
      * Builds {@code Masai Blood Milk} ({@code 101176}): 1 blood, +1 stealth, Laibon, Unique;
      * attach to acting Laibon; burn as +1 stealth action for permanent +1 strength.
      *
@@ -875,7 +828,8 @@ private static boolean isFreeOrCostOne(Card card) {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     View a = action.actingMinion();
-                                    ActionCardHelpers.attachActionCardToView(game, action, a, card -> { });
+                                    ActionCardHelpers.attachActionCardToView(game, action, a, card -> {
+                                    });
                                 }))
                         .assignable(vampireOfSect(Sect.LAIBON))
                         .usable(readyWithBlood(1)))
@@ -897,7 +851,7 @@ private static boolean isFreeOrCostOne(Card card) {
                                 && Objects.equals(provider.attachedToId().orElse(null), subject.id())));
     }
 
-/**
+    /**
      * Builds {@code Mass Reality} ({@code 101185}): 2 blood; {@code [chi]} put in play (minions
      * you control inflict +1 weapon damage each strike; any minion can burn as D action);
      * {@code [CHI]} +2 weapon damage.
@@ -924,7 +878,7 @@ private static boolean isFreeOrCostOne(Card card) {
                 .providedGameAction(ActionCardHelpers.burnCardAsDirectedAction(id, "Mass Reality"));
     }
 
-private static GameActionDefinitionBuilder memorysFadingAction(boolean superior) {
+    private static GameActionDefinitionBuilder memorysFadingAction(boolean superior) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
                         .directed(true)
@@ -955,7 +909,7 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                         (game, s) -> !preyUncontrolledIds(game, s.controllerId()).isEmpty()));
     }
 
-/**
+    /**
      * Builds {@code Memory's Fading Glimpse} ({@code 101200}): 3 blood; {@code [obf]} D move an
      * uncontrolled minion from prey's uncontrolled region to bottom of crypt and move all its
      * blood to prey's pool; {@code [OBF]} move 1 of its blood to acting vampire instead.
@@ -969,7 +923,7 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                 .gameAction(memorysFadingAction(true));
     }
 
-/**
+    /**
      * Builds {@code Mesmerize} ({@code 101205}): +1 stealth; {@code [dom]} D steal equipment from
      * an ally; {@code [DOM]} D steal equipment from a younger vampire.
      *
@@ -979,22 +933,22 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
     private static CardBuilder mesmerize(String id) {
         BiPredicate<View, View> equipOnAlly = (actor, v) -> ActionCardHelpers.isEquipment_ActionWave14(v)
                 && v.attachedToId()
-                        .flatMap(hid -> LibraryCardSupport.findView_ActionWave14(actor.game(), hid))
-                        .filter(host -> isAlly().test(actor.game(), host) && isReady().test(actor.game(), host))
-                        .isPresent();
+                .flatMap(hid -> LibraryCardSupport.findView_ActionWave14(actor.game(), hid))
+                .filter(host -> isAlly().test(actor.game(), host) && isReady().test(actor.game(), host))
+                .isPresent();
         BiPredicate<View, View> equipOnYoungerVamp = (actor, v) -> ActionCardHelpers.isEquipment_ActionWave14(v)
                 && v.attachedToId()
-                        .flatMap(hid -> LibraryCardSupport.findView_ActionWave14(actor.game(), hid))
-                        .filter(host -> isVampire().test(actor.game(), host)
-                                && isReady().test(actor.game(), host)
-                                && LibraryCardSupport.capacityOf(host) < LibraryCardSupport.capacityOf(actor))
-                        .isPresent();
+                .flatMap(hid -> LibraryCardSupport.findView_ActionWave14(actor.game(), hid))
+                .filter(host -> isVampire().test(actor.game(), host)
+                        && isReady().test(actor.game(), host)
+                        && LibraryCardSupport.capacityOf(host) < LibraryCardSupport.capacityOf(actor))
+                .isPresent();
         return ActionCardHelpers.actionCard(id, "Mesmerize", "dom", null, 0, 0, false)
                 .gameAction(stealEquipmentAction(equipOnAlly, vampireWith("dom")))
                 .gameAction(stealEquipmentAction(equipOnYoungerVamp, vampireWithSuperior("dom")));
     }
 
-/**
+    /**
      * Builds {@code Mesu Bedshet} ({@code 101206}): Ministry, 1 blood, +1 stealth; reveal top card
      * of crypt; if Ministry, move to uncontrolled and add 2 blood if younger; else shuffle crypt.
      *
@@ -1032,7 +986,7 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                                 (game, s) -> !game.view().player(s.controllerId()).crypt().isEmpty())));
     }
 
-/**
+    /**
      * Builds {@code Mind of a Child} ({@code 101212}): 3 blood; {@code [dem]} D attach to a
      * vampire (cannot play cards requiring Disciplines; burn as +1 stealth action); {@code [DEM]}
      * as above, and -1 capacity (min 1).
@@ -1078,7 +1032,7 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                         .usable((game, provider, subject) -> provider != null && provider.isInPlay()));
     }
 
-/**
+    /**
      * Builds {@code New Management} ({@code 101280}): do not replace until after this action; D
      * take control of a location that is free or costs 1 blood or pool.
      *
@@ -1107,7 +1061,7 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                         .usable(allOf(isReadyAndUnlocked(), LibraryCardSupport.existsActorScopedView(cheapLocation))));
     }
 
-/**
+    /**
      * Builds {@code New Moon Sigil} ({@code 101281}): 2 blood, burn option, +1 stealth, max 1 per
      * vampire; {@code [spi]} attach to a vampire you control for 1 optional maneuver each combat;
      * {@code [SPI]} also allows burning 2 blood for +1 stealth during an action.
@@ -1138,15 +1092,15 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> ActionCardHelpers.isAttachedReadyBearer(game, provider, subject)
                                 && Attributes.EFFECT_LEVEL_SUPERIOR
-                                        .equals(provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                                .equals(provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                                 && subject.optionalInteger(Attributes.BLOOD, 0) >= 2
                                 && game.view().currentAction()
-                                        .filter(a -> subject.id().equals(a.actingMinionId()))
-                                        .isPresent())
+                                .filter(a -> subject.id().equals(a.actingMinionId()))
+                                .isPresent())
                         .evaluate((game, av) -> av.subject().ifPresent(s -> StandardGameActions.payBlood(s, 2))));
     }
 
-/**
+    /**
      * Builds {@code Night Moves} ({@code 101283}): {@code [obf]} D bleed predator or prey at +3
      * stealth (excess above 1 pool ignored); {@code [OBF]} as above at +6 stealth.
      *
@@ -1159,7 +1113,7 @@ private static GameActionDefinitionBuilder memorysFadingAction(boolean superior)
                 .gameAction(nightMovesAction(6, vampireWithSuperior("obf")));
     }
 
-private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredicate<Game, View> assignable) {
+    private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredicate<Game, View> assignable) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
                         .bleed()
@@ -1192,7 +1146,7 @@ private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredi
                 .usable(isReadyAndUnlocked());
     }
 
-/**
+    /**
      * Builds {@code Nosferatu Performance Art} ({@code 101301}): cost 2, Nosferatu (+1 stealth if
      * capacity > 5); D send a Toreador to torpor OR burn a location requiring Toreador.
      *
@@ -1204,10 +1158,10 @@ private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredi
                 && v.isInPlay()
                 && !v.isContested()
                 && ((isVampire().test(game, v) && isReady().test(game, v) && hasClan("Toreador").test(game, v))
-                        || (isLocationPermanent().test(game, v)
-                                && v.optionalCard()
-                                        .map(c -> "Toreador".equalsIgnoreCase(c.get(Card.CLAN)))
-                                        .orElse(false)));
+                || (isLocationPermanent().test(game, v)
+                && v.optionalCard()
+                .map(c -> "Toreador".equalsIgnoreCase(c.get(Card.CLAN)))
+                .orElse(false)));
         return ActionCardHelpers.actionCard(id, "Nosferatu Performance Art", null, 2)
                 .clan("Nosferatu")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1237,7 +1191,7 @@ private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredi
                         .usable(allOf(readyWithBlood(2), existsViewMatching(targetToreadorOrLoc))));
     }
 
-/**
+    /**
      * Builds {@code Of Noble Blood} ({@code 101315}): 1 blood, +1 stealth, requires ready
      * Primogen, Title; attach to a non-titled non-Caitiff Camarilla vampire with capacity > 5 to
      * represent Primogen.
@@ -1269,7 +1223,7 @@ private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredi
                         .usable(allOf(readyWithBlood(1), existsViewMatching(targetVamp))));
     }
 
-/**
+    /**
      * Builds {@code Off Kilter} ({@code 101316}): Samedi, +1 stealth action; gain 1 pool. If you
      * do not have the Edge, you get the Edge; otherwise you may burn the Edge to gain 1 additional
      * pool.
@@ -1312,7 +1266,7 @@ private static GameActionDefinitionBuilder nightMovesAction(int stealth, BiPredi
                         .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.hasTheEdge())));
     }
 
-private static List<UUID> preyUncontrolledIds(Game game, UUID controllerId) {
+    private static List<UUID> preyUncontrolledIds(Game game, UUID controllerId) {
         PlayerView prey = game.view().player(controllerId).prey();
         if (prey == null || prey.isOusted()) {
             return List.of();
@@ -1320,7 +1274,7 @@ private static List<UUID> preyUncontrolledIds(Game game, UUID controllerId) {
         return prey.uncontrolled().stream().map(View::id).toList();
     }
 
-private static GameActionDefinitionBuilder stealEquipmentAction(
+    private static GameActionDefinitionBuilder stealEquipmentAction(
             BiPredicate<View, View> filter, BiPredicate<Game, View> assignable) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
@@ -1329,9 +1283,9 @@ private static GameActionDefinitionBuilder stealEquipmentAction(
                         .resolveAction((game, action) -> {
                             View actor = action.actingMinion();
                             action
-                                .optionalId(Attributes.TARGET_CARD)
-                                .flatMap(cid -> LibraryCardSupport.findView_ActionWave14(game, cid))
-                                .ifPresent(eq -> LibraryCardSupport.transferEquipmentOrRetainer(game, eq, actor));
+                                    .optionalId(Attributes.TARGET_CARD)
+                                    .flatMap(cid -> LibraryCardSupport.findView_ActionWave14(game, cid))
+                                    .ifPresent(eq -> LibraryCardSupport.transferEquipmentOrRetainer(game, eq, actor));
                         }))
                 .argument(ActionCardHelpers.actorScopedCardArgument_ActionWave14(filter))
                 .assignable(assignable)

@@ -1,10 +1,9 @@
 package net.vekn.vtes.events;
 
-import java.util.UUID;
-
+import net.vekn.vtes.Game;
 import org.junit.jupiter.api.Test;
 
-import net.vekn.vtes.Game;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

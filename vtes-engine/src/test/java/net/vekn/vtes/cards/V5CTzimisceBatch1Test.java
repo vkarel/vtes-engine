@@ -1,10 +1,8 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.enums.Title;
@@ -13,6 +11,8 @@ import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.ReferendumView;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,7 +35,7 @@ class V5CTzimisceBatch1Test {
     private static final String ALLY_ID = "102292";
 
     private static boolean isUsable(CardTestHarness t, String actionId, net.vekn.vtes.views.View subject,
-            net.vekn.vtes.views.View provider) {
+                                    net.vekn.vtes.views.View provider) {
         return t.game().gameActionDefinitions().byId(actionId).isUsable(t.game(), provider, subject);
     }
 

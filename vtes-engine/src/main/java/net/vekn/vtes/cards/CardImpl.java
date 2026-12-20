@@ -1,27 +1,15 @@
 package net.vekn.vtes.cards;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.*;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.definitions.CrossTableBlockPredicate;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.ReferendumDefinition;
-import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.definitions.*;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.enums.TitleUniqueness;
 import net.vekn.vtes.triggers.TriggerDefinition;
+
+import java.util.*;
 
 /**
  * Immutable implementation of {@link Card} backed by attribute and effect maps.

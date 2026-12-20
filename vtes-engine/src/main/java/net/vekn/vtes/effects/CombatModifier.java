@@ -1,18 +1,17 @@
 package net.vekn.vtes.effects;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.combat.StrikeDefinition;
 import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.views.CombatView;
+import net.vekn.vtes.views.View;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-
-import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.View;
 
 /**
  * Composable passive combat modifier interface attached directly to {@link Card} definitions

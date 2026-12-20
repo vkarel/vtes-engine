@@ -1,19 +1,7 @@
 package net.vekn.vtes.effects.definitions;
 
-import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
-import java.util.function.BiPredicate;
-import java.util.function.Consumer;
-import java.util.function.ToIntBiFunction;
-
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -21,6 +9,9 @@ import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.View;
+
+import java.util.*;
+import java.util.function.*;
 
 /**
  * Static definition describing the ongoing minion-action lifecycle characteristics and resolution
@@ -968,9 +959,9 @@ public interface ActionDefinition {
                         }
                     }
                     String[] targetAttrs = {
-                        Attributes.TARGET_MINION,
-                        Attributes.TARGET_CARD,
-                        Attributes.TARGET
+                            Attributes.TARGET_MINION,
+                            Attributes.TARGET_CARD,
+                            Attributes.TARGET
                     };
                     for (String attr : targetAttrs) {
                         Optional<UUID> targetId = action.optionalId(attr);

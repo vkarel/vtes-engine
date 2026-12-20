@@ -1,24 +1,18 @@
 package net.vekn.vtes.effects.definitions;
 
+import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
 import net.vekn.vtes.effects.ConditionalActionAttributeEffect;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.NumericAttributeEffect;
-
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
-
-import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
 import net.vekn.vtes.enums.ActionResolutionTiming;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+
+import java.util.*;
 
 /**
  * Static definition describing the attached-effect lifecycle behavior of an action modifier
@@ -70,6 +64,28 @@ public interface ActionEffectDefinition {
      * @return unmodifiable list of resolution effects
      */
     default List<ActionResolutionEffect> resolutionEffects() {
+        return List.of();
+    }
+
+    /**
+     * Returns callbacks executed immediately when an active referendum's votes are tallied,
+     * before {@code resolvePassed} / {@code resolveFailed} run (e.g., {@code Bribes},
+     * {@code Cheval de Bataille}).
+     *
+     * @return unmodifiable list of referendum-tally effect consumers
+     */
+    default List<ReferendumEffectConsumer> referendumTallyEffects() {
+        return List.of();
+    }
+
+    /**
+     * Returns callbacks executed immediately when the host action is blocked, before
+     * {@code ACTION_BLOCKED} modifiers and combat begin (e.g., {@code Burning Touch [val]},
+     * {@code Gift of Bellona [VAL]}).
+     *
+     * @return unmodifiable list of pre-combat blocked effect consumers
+     */
+    default List<ActionEffectConsumer> preCombatBlockedEffects() {
         return List.of();
     }
 
@@ -137,6 +153,16 @@ public interface ActionEffectDefinition {
      * @return {@code true} for announcement-window modifiers
      */
     default boolean isAsActionIsAnnounced() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this announcement modifier is also explicitly usable when a minion
+     * is attempting to block (e.g., {@code Day Operation [FOR]}).
+     *
+     * @return {@code true} when also playable during {@link net.vekn.vtes.enums.ActionState#BLOCK_ATTEMPT}
+     */
+    default boolean isAsActionIsAnnouncedOrBlockAttempt() {
         return false;
     }
 
@@ -210,6 +236,16 @@ public interface ActionEffectDefinition {
      * @return {@code true} if usable only in {@code ACTION_BLOCKED}
      */
     default boolean isUsableOnlyWhenBlocked() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this effect may also be played during a standalone referendum
+     * (such as a Blood Hunt referendum with no parent {@link ActionView}).
+     *
+     * @return {@code true} if usable during standalone referendums
+     */
+    default boolean isUsableInStandaloneReferendum() {
         return false;
     }
 
@@ -361,6 +397,8 @@ public interface ActionEffectDefinition {
         private final List<AttributeEffect> attributeEffects = new ArrayList<>();
         private final List<BlockRestrictionPredicate> blockRestrictions = new ArrayList<>();
         private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
+        private final List<ActionEffectConsumer> preCombatBlockedEffects = new ArrayList<>();
+        private final List<ReferendumEffectConsumer> referendumTallyEffects = new ArrayList<>();
         private final List<ReferendumEffectConsumer> referendumResolvedEffects = new ArrayList<>();
         private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
         private java.util.function.BiFunction<Game, ActionEffectView, List<CombatCarryoverSpec>> dynamicCombatCarryoversFn;
@@ -371,10 +409,12 @@ public interface ActionEffectDefinition {
         private final Set<String> wakeReactionDisciplines = new LinkedHashSet<>();
         private boolean ignoresBlockingRestrictions;
         private boolean asActionIsAnnounced;
+        private boolean asActionIsAnnouncedOrBlockAttempt;
         private boolean usableByNonActingMinion;
         private boolean usableAfterBlocking;
         private boolean usablePostAction;
         private boolean onlyWhenBlocked;
+        private boolean usableInStandaloneReferendum;
         private boolean usableEvenIfNotNeeded;
         private boolean grantsPositiveStealth;
         private boolean grantsPositiveIntercept;
@@ -621,6 +661,34 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Appends a callback invoked immediately when the host action is blocked, before
+         * {@code ACTION_BLOCKED} modifiers and combat start (e.g., {@code Burning Touch [val]},
+         * {@code Gift of Bellona [VAL]}).
+         *
+         * @param effect the pre-combat blocked effect consumer, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code effect} is null
+         */
+        public Builder onBlockedBeforeCombat(ActionEffectConsumer effect) {
+            this.preCombatBlockedEffects.add(Objects.requireNonNull(effect, "ActionEffectConsumer is null"));
+            return this;
+        }
+
+        /**
+         * Appends a callback invoked when a referendum's votes are tallied, before
+         * {@code resolvePassed} / {@code resolveFailed} run (e.g., {@code Bribes},
+         * {@code Cheval de Bataille}).
+         *
+         * @param effect the referendum-tally effect consumer, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code effect} is null
+         */
+        public Builder onReferendumTally(ReferendumEffectConsumer effect) {
+            this.referendumTallyEffects.add(Objects.requireNonNull(effect, "ReferendumEffectConsumer is null"));
+            return this;
+        }
+
+        /**
          * Appends a callback invoked when a referendum associated with the host action resolves
          * (with {@link net.vekn.vtes.enums.ReferendumOutcome#PASSED} or
          * {@link net.vekn.vtes.enums.ReferendumOutcome#FAILED}).
@@ -753,6 +821,17 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this effect as usable during standalone referendums (such as a Blood Hunt
+         * referendum when no parent {@link ActionView} is active).
+         *
+         * @return this builder
+         */
+        public Builder usableInStandaloneReferendum() {
+            this.usableInStandaloneReferendum = true;
+            return this;
+        }
+
+        /**
          * Marks this modifier as an "as the action is announced" modifier (such as Seduction) so
          * playing it keeps the active action in
          * {@link net.vekn.vtes.enums.ActionState#AS_THE_ACTION_IS_ANNOUNCED}.
@@ -761,6 +840,20 @@ public interface ActionEffectDefinition {
          */
         public Builder asActionIsAnnounced() {
             this.asActionIsAnnounced = true;
+            return this;
+        }
+
+        /**
+         * Marks this modifier as playable either as the action is announced or when a minion is
+         * attempting to block (e.g., {@code Day Operation [FOR]}). Keeps the action in
+         * {@link net.vekn.vtes.enums.ActionState#AS_THE_ACTION_IS_ANNOUNCED} when played at
+         * announcement.
+         *
+         * @return this builder
+         */
+        public Builder asActionIsAnnouncedOrBlockAttempt() {
+            this.asActionIsAnnounced = true;
+            this.asActionIsAnnouncedOrBlockAttempt = true;
             return this;
         }
 
@@ -887,6 +980,8 @@ public interface ActionEffectDefinition {
                     .toList();
             final List<BlockRestrictionPredicate> blockRules = List.copyOf(this.blockRestrictions);
             final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
+            final List<ActionEffectConsumer> preCombatBlocked = List.copyOf(this.preCombatBlockedEffects);
+            final List<ReferendumEffectConsumer> refTallyEffects = List.copyOf(this.referendumTallyEffects);
             final List<ReferendumEffectConsumer> refResolvedEffects = List.copyOf(this.referendumResolvedEffects);
             final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
             final java.util.function.BiFunction<Game, ActionEffectView, List<CombatCarryoverSpec>> dynamicCarryovers = this.dynamicCombatCarryoversFn;
@@ -897,10 +992,12 @@ public interface ActionEffectDefinition {
             final Set<String> wakeDiscs = Set.copyOf(this.wakeReactionDisciplines);
             final boolean ignoresRestrictions = this.ignoresBlockingRestrictions;
             final boolean isAnnouncementModifier = this.asActionIsAnnounced;
+            final boolean isAnnouncementOrBlockAttempt = this.asActionIsAnnouncedOrBlockAttempt;
             final boolean nonActingModifier = this.usableByNonActingMinion;
             final boolean afterBlockingReaction = this.usableAfterBlocking;
             final boolean postActionModifier = this.usablePostAction;
             final boolean blockedOnly = this.onlyWhenBlocked;
+            final boolean standaloneRef = this.usableInStandaloneReferendum;
             final boolean evenIfNotNeededFlag = this.usableEvenIfNotNeeded;
             final boolean positiveStealth = this.grantsPositiveStealth;
             final boolean positiveIntercept = this.grantsPositiveIntercept;
@@ -931,6 +1028,16 @@ public interface ActionEffectDefinition {
                 @Override
                 public List<ActionResolutionEffect> resolutionEffects() {
                     return resEffects;
+                }
+
+                @Override
+                public List<ActionEffectConsumer> preCombatBlockedEffects() {
+                    return preCombatBlocked;
+                }
+
+                @Override
+                public List<ReferendumEffectConsumer> referendumTallyEffects() {
+                    return refTallyEffects;
                 }
 
                 @Override
@@ -997,6 +1104,11 @@ public interface ActionEffectDefinition {
                 }
 
                 @Override
+                public boolean isAsActionIsAnnouncedOrBlockAttempt() {
+                    return isAnnouncementOrBlockAttempt;
+                }
+
+                @Override
                 public boolean isUsableByNonActingMinion() {
                     return nonActingModifier;
                 }
@@ -1014,6 +1126,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean isUsableOnlyWhenBlocked() {
                     return blockedOnly;
+                }
+
+                @Override
+                public boolean isUsableInStandaloneReferendum() {
+                    return standaloneRef;
                 }
 
                 @Override

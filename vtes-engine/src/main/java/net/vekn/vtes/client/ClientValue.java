@@ -1,9 +1,9 @@
 package net.vekn.vtes.client;
 
+import net.vekn.vtes.views.Value;
+
 import java.util.List;
 import java.util.Objects;
-
-import net.vekn.vtes.views.Value;
 
 /**
  * Client-facing evaluated attribute carrying the current resolved value

@@ -1,10 +1,5 @@
 package net.vekn.vtes;
 
-import java.util.UUID;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.NumericAttributeEffect;
@@ -15,6 +10,10 @@ import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

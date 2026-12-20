@@ -1,11 +1,10 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import net.vekn.vtes.enums.CombatEffectDuration;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
-
-import net.vekn.vtes.enums.CombatEffectDuration;
 
 /**
  * Projected snapshot of an applied combat effect attached to an ongoing {@code ClientCombat}.

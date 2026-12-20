@@ -1,12 +1,12 @@
 package net.vekn.vtes.views;
 
-import java.util.List;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
+
+import java.util.List;
+import java.util.UUID;
 
 /**
  * View projection representing an active minion (vampire or ally) in the ready region or torpor.
@@ -16,7 +16,7 @@ public class MinionView extends View {
     /**
      * Constructs a new minion view for the specified game and entity ID.
      *
-     * @param game the game instance
+     * @param game     the game instance
      * @param entityId the UUID of the minion entity
      */
     public MinionView(Game game, UUID entityId) {
@@ -145,7 +145,7 @@ public class MinionView extends View {
 
     @Override
     protected List<String> intrinsicGameActionIds() {
-        List<String> ids = new java.util.ArrayList<>(2);
+        List<String> ids = new java.util.ArrayList<>(3);
         boolean cannotAct = optionalCard().map(Card::cannotAct).orElse(false);
         if (!cannotAct) {
             ids.add(StandardGameActions.BLEED);
@@ -154,6 +154,34 @@ public class MinionView extends View {
             ids.add(StandardGameActions.INFERNAL_UNLOCK);
         }
         return List.copyOf(ids);
+    }
+
+    @Override
+    public List<net.vekn.vtes.effects.definitions.GameActionDefinition> gameActions() {
+        List<net.vekn.vtes.effects.definitions.GameActionDefinition> base = super.gameActions();
+        List<net.vekn.vtes.effects.definitions.GameActionDefinition> dyn =
+                net.vekn.vtes.effects.standard.ActionModifierReactionHelpers.dynamicMinionActions(game(), this);
+        if (dyn.isEmpty()) {
+            return base;
+        }
+        List<net.vekn.vtes.effects.definitions.GameActionDefinition> extended = new java.util.ArrayList<>(base);
+        extended.addAll(dyn);
+        return java.util.Collections.unmodifiableList(extended);
+    }
+
+    @Override
+    public List<net.vekn.vtes.model.GameActionMap.GameActionEntry> gameActionEntries() {
+        List<net.vekn.vtes.model.GameActionMap.GameActionEntry> base = super.gameActionEntries();
+        List<net.vekn.vtes.effects.definitions.GameActionDefinition> dyn =
+                net.vekn.vtes.effects.standard.ActionModifierReactionHelpers.dynamicMinionActions(game(), this);
+        if (dyn.isEmpty()) {
+            return base;
+        }
+        List<net.vekn.vtes.model.GameActionMap.GameActionEntry> extended = new java.util.ArrayList<>(base);
+        for (var def : dyn) {
+            extended.add(new net.vekn.vtes.model.GameActionMap.GameActionEntry(id(), def));
+        }
+        return java.util.Collections.unmodifiableList(extended);
     }
 
     @Override

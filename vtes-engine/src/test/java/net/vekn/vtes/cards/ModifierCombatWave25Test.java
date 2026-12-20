@@ -1,15 +1,7 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
@@ -100,8 +92,12 @@ class ModifierCombatWave25Test {
         assertThat(opponent.optionalInteger(Attributes.CLOT_COUNTERS, 0)).isEqualTo(1);
         t.finishCombat();
 
-        // During Bob's unlock phase, opponent with clot counter goes to torpor
+        // During Bob's unlock phase, mandatory Blade Clot action resolves -> vampire chooses torpor
         t.enterUnlockPhase(t.bob());
+        assertThat(t.bob().hasMandatoryGameActions()).isTrue();
+        t.playAction(t.bob(), StandardGameActions.BLADE_CLOT_RESOLVE, t.bob(), null,
+                CardTestHarness.Arg.of(Attributes.TARGET_MINION, opponent.id().toString()),
+                CardTestHarness.Arg.of(Attributes.OPTION, "TORPOR"));
         assertThat(opponent.region()).isEqualTo(Region.TORPOR);
 
         // Older vampire (cap 8 > cap 5) rescues opponent -> clot counter is burned!
@@ -276,13 +272,10 @@ class ModifierCombatWave25Test {
     @Test
     void shouldShareBloodGainWithCircleBrotherUsingSlakeTheThirst() {
         CardTestHarness t = CardTestHarness.twoPlayer();
-        CardView bb1 = t.spawnVampire(t.alice(), VAMPIRE_IND, 2);
-        bb1.set(Card.CLAN, "Blood Brothers");
-        bb1.set(Attributes.CAPACITY, 6);
+        // Ilse (200628) and Jack (200652) are both Torrance Circle Blood Brothers ([LSJ 20020609])
+        CardView bb1 = t.spawnVampire(t.alice(), "200628", 2);
         bb1.set(Disciplines.SANGUINUS, "SUPERIOR");
-        CardView bb2 = t.spawnVampire(t.alice(), VAMPIRE_IND, 1);
-        bb2.set(Card.CLAN, "Blood Brothers");
-        bb2.set(Attributes.CAPACITY, 6);
+        CardView bb2 = t.spawnVampire(t.alice(), "200652", 1);
         CardView slake = t.spawnHandCard(t.alice(), "101797");
 
         // bb1 hunts (gains 1 blood -> LAST_BLOOD_GAINED == 1) -> POST_ACTION opens for Slake the Thirst [SAN]

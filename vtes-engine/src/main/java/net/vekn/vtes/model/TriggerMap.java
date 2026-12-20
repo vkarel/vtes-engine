@@ -1,13 +1,8 @@
 package net.vekn.vtes.model;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.triggers.Trigger;
+
+import java.util.*;
 
 /**
  * Deterministic in-memory collection managing active transient {@link Trigger} instances

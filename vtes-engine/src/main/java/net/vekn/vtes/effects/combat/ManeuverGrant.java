@@ -1,13 +1,13 @@
 package net.vekn.vtes.effects.combat;
 
-import java.util.Objects;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.CombatGrantObligation;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.views.View;
+
+import java.util.Objects;
 
 /**
  * Declarative specification of a combat maneuver granted by an attached combat effect,

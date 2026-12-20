@@ -1,20 +1,19 @@
 package net.vekn.vtes.effects.definitions;
 
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ClientLocalizedText;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.enums.DrawActionRole;
 import net.vekn.vtes.enums.DrawCause;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.View;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Static definition describing the play/invocation lifecycle of a game action,
@@ -54,8 +53,8 @@ public interface GameActionDefinition {
 
     /**
      * Optional human-readable summary of what this game action does in the context of
-     * {@code game} and {@code subject} (for example, evaluating combatant strength for
-     * hand-strike cards). Defaults to {@link #description()}.
+     * {@code game} and {@code subject} (for example, displaying a context-dependent effect
+     * summary when a dynamic description supplier is configured). Defaults to {@link #description()}.
      *
      * @param game    the current game instance, may be {@code null}
      * @param subject the subject view, may be {@code null}
@@ -357,6 +356,17 @@ public interface GameActionDefinition {
      * @return non-negative variable blood cost
      */
     default int variableBloodCost(Game game, GameActionView actionView) {
+        return 0;
+    }
+
+    /**
+     * Returns any signed blood cost adjustment intrinsic to this specific action mode
+     * (e.g., {@code -1} when a superior discipline mode states "this card costs 1 fewer blood",
+     * such as {@code Hay Ride [SAN]}).
+     *
+     * @return signed blood cost delta (defaults to {@code 0})
+     */
+    default int bloodCostDelta() {
         return 0;
     }
 

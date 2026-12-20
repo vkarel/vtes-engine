@@ -1,35 +1,22 @@
 package net.vekn.vtes.registry;
 
-import java.time.Clock;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
-
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import io.vertx.core.Vertx;
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.ClaimGameRequest;
-import net.vekn.vtes.protocol.FrontendInstanceRegistration;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationResponse;
-import net.vekn.vtes.protocol.PlayerRoute;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import net.vekn.vtes.protocol.*;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import java.time.Clock;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Thread-safe in-memory {@link RegistryStore} backed by {@link ConcurrentHashMap} atomic
@@ -187,7 +174,7 @@ public class InMemoryRegistryStore implements RegistryStore {
             }
             if (existing != null && existing.expiresAtEpochMs() > now
                     && (!existing.frontendInstanceId().equals(request.frontendInstanceId())
-                            || existing.connectionEpoch() < request.connectionEpoch())) {
+                    || existing.connectionEpoch() < request.connectionEpoch())) {
                 supersededRef.set(existing);
             }
             return new PlayerRoute(

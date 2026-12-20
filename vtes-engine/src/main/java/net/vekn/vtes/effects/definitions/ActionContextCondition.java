@@ -1,13 +1,13 @@
 package net.vekn.vtes.effects.definitions;
 
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Conditional predicate evaluated dynamically against a live {@link ActionView} context

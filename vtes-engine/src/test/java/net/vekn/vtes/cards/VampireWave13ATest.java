@@ -1,27 +1,14 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
-
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.standard.MinionActionResolvers;
 import net.vekn.vtes.effects.ReferendumModifier;
+import net.vekn.vtes.effects.standard.MinionActionResolvers;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 

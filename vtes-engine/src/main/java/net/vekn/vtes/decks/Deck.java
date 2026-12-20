@@ -49,7 +49,7 @@ public final class Deck {
          * Adds a card with the specified count to the deck.
          *
          * @param cardId the ID of the card, must not be null
-         * @param count the quantity of the card
+         * @param count  the quantity of the card
          * @return this builder
          * @throws NullPointerException if {@code cardId} is null
          */

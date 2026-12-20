@@ -1,10 +1,10 @@
 package net.vekn.vtes.events;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.PressDirection;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Event emitted when the Methuselah holding combat impulse activates a press grant

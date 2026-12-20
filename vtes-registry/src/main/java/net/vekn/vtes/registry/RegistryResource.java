@@ -1,38 +1,20 @@
 package net.vekn.vtes.registry;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.DELETE;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.PUT;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-
+import net.vekn.vtes.protocol.*;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.ClaimGameRequest;
-import net.vekn.vtes.protocol.ErrorResponse;
-import net.vekn.vtes.protocol.FrontendInstanceRegistration;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationResponse;
-import net.vekn.vtes.protocol.PlayerRoute;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * REST API resource for {@code vtes-registry}, exposing instance registration, player-to-frontend
@@ -215,7 +197,8 @@ public class RegistryResource {
                 LOG.debug("Unregistered player route player={} epoch={}", playerExternalId, connectionEpoch);
                 yield Response.noContent().build();
             }
-            case NOT_FOUND -> notFound("PLAYER_ROUTE_NOT_FOUND", "No active route for player " + playerExternalId, null);
+            case NOT_FOUND ->
+                    notFound("PLAYER_ROUTE_NOT_FOUND", "No active route for player " + playerExternalId, null);
             case CONFLICT -> {
                 LOG.warn("Rejected stale player unregister player={} epoch={}", playerExternalId, connectionEpoch);
                 yield Response.status(Response.Status.CONFLICT)

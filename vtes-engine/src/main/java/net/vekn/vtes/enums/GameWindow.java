@@ -134,14 +134,14 @@ public enum GameWindow {
     public boolean isCombatWindow() {
         return switch (this) {
             case COMBAT_BEFORE_RANGE,
-                    COMBAT_DETERMINE_RANGE,
-                    COMBAT_BEFORE_STRIKES,
-                    COMBAT_CHOOSE_STRIKES,
-                    COMBAT_DAMAGE_RESOLUTION,
-                    COMBAT_ADDITIONAL_STRIKES,
-                    COMBAT_PRESS,
-                    COMBAT_END_OF_ROUND,
-                    COMBAT_END_OF_COMBAT -> true;
+                 COMBAT_DETERMINE_RANGE,
+                 COMBAT_BEFORE_STRIKES,
+                 COMBAT_CHOOSE_STRIKES,
+                 COMBAT_DAMAGE_RESOLUTION,
+                 COMBAT_ADDITIONAL_STRIKES,
+                 COMBAT_PRESS,
+                 COMBAT_END_OF_ROUND,
+                 COMBAT_END_OF_COMBAT -> true;
             default -> false;
         };
     }

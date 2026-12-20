@@ -1,17 +1,13 @@
 package net.vekn.vtes.views;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.utils.Conversions;
+
+import java.util.*;
 
 /**
  * Package-private collaborator owned by {@link View} via composition to manage
@@ -282,9 +278,9 @@ final class AttributeEffectPipeline {
             Card mergedCard = owner.optionalMergedCard().orElse(null);
             if (mergedCard != null
                     && (Attributes.BLEED_AMOUNT.equals(attribute)
-                            || Attributes.STRENGTH.equals(attribute)
-                            || Attributes.INTERCEPT.equals(attribute)
-                            || Attributes.STEALTH.equals(attribute))) {
+                    || Attributes.STRENGTH.equals(attribute)
+                    || Attributes.INTERCEPT.equals(attribute)
+                    || Attributes.STEALTH.equals(attribute))) {
                 String mergedValue = mergedCard.get(attribute);
                 if (mergedValue != null) {
                     int baseline = (Attributes.BLEED_AMOUNT.equals(attribute) || Attributes.STRENGTH.equals(attribute)) ? 1 : 0;
@@ -303,11 +299,11 @@ final class AttributeEffectPipeline {
             }
             if (mergedCard != null
                     && (Attributes.CANNOT_CALL_BLOOD_HUNT.equals(attribute)
-                            || Card.SERAPH.equals(attribute)
-                            || Card.BLACK_HAND.equals(attribute)
-                            || Card.STERILE.equals(attribute)
-                            || Card.SCARCE.equals(attribute)
-                            || Card.BLOOD_CURSED.equals(attribute))) {
+                    || Card.SERAPH.equals(attribute)
+                    || Card.BLACK_HAND.equals(attribute)
+                    || Card.STERILE.equals(attribute)
+                    || Card.SCARCE.equals(attribute)
+                    || Card.BLOOD_CURSED.equals(attribute))) {
                 String mergedValue = mergedCard.get(attribute);
                 if (mergedValue != null) {
                     String mergedName = mergedCard.name() != null ? mergedCard.name() : mergedCard.id();

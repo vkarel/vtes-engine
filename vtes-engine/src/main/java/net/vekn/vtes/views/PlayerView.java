@@ -1,30 +1,12 @@
 package net.vekn.vtes.views;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.Predicate;
-import java.util.stream.IntStream;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.DrawActionRole;
-import net.vekn.vtes.enums.DrawCause;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
@@ -32,6 +14,10 @@ import net.vekn.vtes.model.GameActionMap;
 import net.vekn.vtes.triggers.StandardTriggers;
 import net.vekn.vtes.triggers.Trigger;
 import net.vekn.vtes.triggers.TriggerDefinitions;
+
+import java.util.*;
+import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 /**
  * Player-level view managing player state including pool, hand, library, crypt,
@@ -201,10 +187,17 @@ public class PlayerView extends View {
      * @return effective hand size
      */
     public int handSize() {
+        int bellonaCombatBonus = game() != null
+                ? game().view().currentCombat()
+                .filter(c -> id().equals(c.actingPlayerId()))
+                .map(c -> c.optionalInteger(Attributes.GIFT_OF_BELLONA_HAND_BONUS, 0))
+                .orElse(0)
+                : 0;
         return Math.max(0, integerValue(Attributes.HAND_SIZE, 0).value()
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0)
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0)
-                + optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0));
+                + optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0)
+                + bellonaCombatBonus);
     }
 
     /**
@@ -948,7 +941,7 @@ public class PlayerView extends View {
                             .filter(m -> id().equals(m.optionalId(Attributes.CONTROLLER).orElse(null)))
                             .anyMatch(m -> net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), m)
                                     && net.vekn.vtes.cards.CardRequirements.hasSect(net.vekn.vtes.enums.Sect.SABBAT)
-                                            .test(game(), m));
+                                    .test(game(), m));
                     if (preyControlsReadySabbat) {
                         effects.add(new AttributeEffect() {
                             @Override
@@ -1012,19 +1005,72 @@ public class PlayerView extends View {
         return effects;
     }
 
+    private List<GameActionDefinition> dynamicGameActions() {
+        if (game() == null || game().gameActionDefinitions() == null) {
+            return List.of();
+        }
+        List<GameActionDefinition> extras = null;
+        if (game().view().currentWindow() == GameWindow.CANCEL_WINDOW) {
+            for (String cancelId : List.of(
+                    StandardGameActions.TRUE_LOVES_FACE_CANCEL,
+                    StandardGameActions.CROCODILES_TONGUE_CANCEL,
+                    StandardGameActions.FALSE_RESONANCE_ACTIVATE_CANCEL)) {
+                GameActionDefinition cancelDef = game().gameActionDefinitions().findById(cancelId).orElse(null);
+                if (cancelDef != null && cancelDef.isUsable(game(), this)) {
+                    if (extras == null) {
+                        extras = new ArrayList<>();
+                    }
+                    extras.add(cancelDef);
+                }
+            }
+        }
+        if (game().view().currentReferendum().isPresent()) {
+            GameActionDefinition emissaryCancel = game().gameActionDefinitions()
+                    .findById(StandardGameActions.EMISSARY_CANCEL_VOTES).orElse(null);
+            if (emissaryCancel != null && emissaryCancel.isUsable(game(), this)) {
+                if (extras == null) {
+                    extras = new ArrayList<>();
+                }
+                extras.add(emissaryCancel);
+            }
+        }
+        if (game().view().phase() == Phase.UNLOCK) {
+            GameActionDefinition clotResolve = game().gameActionDefinitions()
+                    .findById(StandardGameActions.BLADE_CLOT_RESOLVE).orElse(null);
+            if (clotResolve != null && clotResolve.isUsable(game(), this)) {
+                if (extras == null) {
+                    extras = new ArrayList<>();
+                }
+                extras.add(clotResolve);
+            }
+        }
+        return extras != null ? extras : List.of();
+    }
+
     @Override
     public List<GameActionDefinition> gameActions() {
         List<GameActionDefinition> base = super.gameActions();
-        if (game() != null && game().view().currentWindow() == GameWindow.CANCEL_WINDOW) {
-            GameActionDefinition cancelDef = game().gameActionDefinitions()
-                    .byId(StandardGameActions.TRUE_LOVES_FACE_CANCEL);
-            if (cancelDef != null && cancelDef.isUsable(game(), this)) {
-                List<GameActionDefinition> extended = new ArrayList<>(base);
-                extended.add(cancelDef);
-                return Collections.unmodifiableList(extended);
-            }
+        List<GameActionDefinition> extras = dynamicGameActions();
+        if (extras.isEmpty()) {
+            return base;
         }
-        return base;
+        List<GameActionDefinition> extended = new ArrayList<>(base);
+        extended.addAll(extras);
+        return Collections.unmodifiableList(extended);
+    }
+
+    @Override
+    public List<GameActionMap.GameActionEntry> gameActionEntries() {
+        List<GameActionMap.GameActionEntry> base = super.gameActionEntries();
+        List<GameActionDefinition> extras = dynamicGameActions();
+        if (extras.isEmpty()) {
+            return base;
+        }
+        List<GameActionMap.GameActionEntry> extended = new ArrayList<>(base);
+        for (GameActionDefinition def : extras) {
+            extended.add(new GameActionMap.GameActionEntry(id(), def));
+        }
+        return Collections.unmodifiableList(extended);
     }
 
     /**
@@ -1251,7 +1297,7 @@ public class PlayerView extends View {
      * cached view references.
      *
      * @return an {@link Optional} containing the drawn card view, or empty if the
-     *         library was empty
+     * library was empty
      */
     public Optional<CardView> drawCard() {
         List<CardView> currentLibrary = library();
@@ -1324,7 +1370,7 @@ public class PlayerView extends View {
      * reconciles cached view references.
      *
      * @return an {@link Optional} containing the drawn crypt card view, or empty if
-     *         the crypt was empty
+     * the crypt was empty
      */
     public Optional<CardView> drawCryptCard() {
         List<CardView> currentCrypt = crypt();

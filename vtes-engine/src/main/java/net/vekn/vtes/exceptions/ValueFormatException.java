@@ -5,9 +5,13 @@ package net.vekn.vtes.exceptions;
  * into its requested target type.
  */
 public class ValueFormatException extends RuntimeException {
-    /** The raw string value that failed conversion. */
+    /**
+     * The raw string value that failed conversion.
+     */
     private final String value;
-    /** The target class type that conversion was attempted for. */
+    /**
+     * The target class type that conversion was attempted for.
+     */
     private final Class<?> targetType;
 
     /**
@@ -20,7 +24,7 @@ public class ValueFormatException extends RuntimeException {
     /**
      * Constructs a new value format exception for a value that cannot be converted to a target type.
      *
-     * @param value the raw string value that failed conversion
+     * @param value      the raw string value that failed conversion
      * @param targetType the intended target type class
      */
     public ValueFormatException(String value, Class<?> targetType) {
@@ -30,9 +34,9 @@ public class ValueFormatException extends RuntimeException {
     /**
      * Constructs a new value format exception with an underlying cause.
      *
-     * @param value the raw string value that failed conversion
+     * @param value      the raw string value that failed conversion
      * @param targetType the intended target type class
-     * @param cause the underlying cause
+     * @param cause      the underlying cause
      */
     public ValueFormatException(String value, Class<?> targetType, Throwable cause) {
         this(String.format("Cannot convert '%s' to %s", value, targetType.getName()), value, targetType, cause);
@@ -41,10 +45,10 @@ public class ValueFormatException extends RuntimeException {
     /**
      * Constructs a new value format exception with a custom message, raw value, target type, and cause.
      *
-     * @param message the detail message
-     * @param value the raw string value that failed conversion
+     * @param message    the detail message
+     * @param value      the raw string value that failed conversion
      * @param targetType the intended target type class
-     * @param cause the underlying cause
+     * @param cause      the underlying cause
      */
     public ValueFormatException(String message, String value, Class<?> targetType, Throwable cause) {
         super(message, cause);

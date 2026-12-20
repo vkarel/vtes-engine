@@ -1,20 +1,8 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.client.ClientChooseAction;
-import net.vekn.vtes.client.ClientPlayer;
-import net.vekn.vtes.client.ClientSerializationMode;
-import net.vekn.vtes.client.ClientStateSerializer;
+import net.vekn.vtes.client.*;
 import net.vekn.vtes.effects.definitions.GameActionDefinitions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.GameWindow;
@@ -26,6 +14,13 @@ import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.PlayerView;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration tests for standard Master cards, Direct Intervention / Sudden Reversal,
@@ -207,7 +202,7 @@ class StandardCardsMastersAndPermanentsTest {
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
         while (t.game().view().currentWindow() == GameWindow.CANCEL_WINDOW
                 && t.game().view().currentGameAction()
-                        .map(ga -> "101896".equals(ga.definition().id())).orElse(false)) {
+                .map(ga -> "101896".equals(ga.definition().id())).orElse(false)) {
             t.pushAndHandle(Events.passCancelPriority(
                     t.game().view().priorityPlayerId().orElseThrow()));
         }

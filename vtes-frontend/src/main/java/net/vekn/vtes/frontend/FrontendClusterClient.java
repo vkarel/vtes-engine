@@ -1,19 +1,11 @@
 package net.vekn.vtes.frontend;
 
+import net.vekn.vtes.protocol.*;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.CreateScenarioRequest;
-import net.vekn.vtes.protocol.FrontendInstanceRegistration;
-import net.vekn.vtes.protocol.GameLobby;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.InboundMessageEnvelope;
-import net.vekn.vtes.protocol.PlayerRegistrationRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationResponse;
-import net.vekn.vtes.protocol.SubscribeGameRequest;
 
 /**
  * HTTP cluster communication boundary used by {@code vtes-frontend} to coordinate player/game
@@ -27,15 +19,25 @@ public interface FrontendClusterClient {
      * Outcome classification for calls targeting a {@code vtes-backend} instance.
      */
     enum BackendStatus {
-        /** Backend accepted and processed the call ({@code 2xx}). */
+        /**
+         * Backend accepted and processed the call ({@code 2xx}).
+         */
         OK,
-        /** Backend was fenced or unreachable ({@code 409} or I/O error); caller should invalidate route and retry. */
+        /**
+         * Backend was fenced or unreachable ({@code 409} or I/O error); caller should invalidate route and retry.
+         */
         STALE_ROUTE,
-        /** Backend has no snapshot/route for the requested game ({@code 404}). */
+        /**
+         * Backend has no snapshot/route for the requested game ({@code 404}).
+         */
         NOT_FOUND,
-        /** Backend rejected the payload as invalid ({@code 400}); retrying elsewhere will not help. */
+        /**
+         * Backend rejected the payload as invalid ({@code 400}); retrying elsewhere will not help.
+         */
         CLIENT_ERROR,
-        /** Backend or cluster returned another transient failure (such as {@code 5xx}). */
+        /**
+         * Backend or cluster returned another transient failure (such as {@code 5xx}).
+         */
         UNAVAILABLE
     }
 

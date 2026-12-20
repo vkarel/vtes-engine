@@ -1,16 +1,11 @@
 package net.vekn.vtes.messages;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.stream.Collectors;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Polymorphic typed argument answer submitted inside {@link ProvideGameActionArgument}, converting
@@ -25,9 +20,9 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 })
 public sealed interface ArgumentValue
         permits ArgumentValue.NumberValue,
-                ArgumentValue.EntitiesValue,
-                ArgumentValue.AllocationValue,
-                ArgumentValue.OptionsValue {
+        ArgumentValue.EntitiesValue,
+        ArgumentValue.AllocationValue,
+        ArgumentValue.OptionsValue {
 
     /**
      * Converts this structured client response into the canonical string stored on {@code GameActionView}.

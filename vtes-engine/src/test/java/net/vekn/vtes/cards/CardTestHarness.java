@@ -1,52 +1,21 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEvent;
-import net.vekn.vtes.messages.CastVotes;
-import net.vekn.vtes.messages.CeaseBlock;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.ChooseStrike;
-import net.vekn.vtes.messages.DeclareBlock;
-import net.vekn.vtes.messages.DeclareBlocked;
-import net.vekn.vtes.messages.DeclareManeuver;
-import net.vekn.vtes.messages.DeclarePress;
-import net.vekn.vtes.messages.DeclineBlocks;
-import net.vekn.vtes.messages.PassActionImpulse;
-import net.vekn.vtes.messages.PassCombatImpulse;
-import net.vekn.vtes.messages.PassReferendumImpulse;
-import net.vekn.vtes.messages.PreventDamage;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
+import net.vekn.vtes.messages.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Shared integration-test harness for VTES card and rules tests.
@@ -1194,7 +1163,7 @@ public final class CardTestHarness {
             while (game.view().currentReferendum().isPresent()
                     && game.view().currentReferendum().orElseThrow().state() == ReferendumState.POLLING
                     && !game.view().currentReferendum().orElseThrow().impulsePlayerId()
-                            .map(voter.id()::equals).orElse(false)
+                    .map(voter.id()::equals).orElse(false)
                     && guard++ < IMPULSE_GUARD) {
                 UUID imp = game.view().currentReferendum().orElseThrow().impulsePlayerId().orElse(null);
                 if (imp == null) {
@@ -1693,7 +1662,7 @@ public final class CardTestHarness {
         int guard = 0;
         while (game.view().currentGameAction().isPresent()
                 && StandardGameActions.FRAGMENT_DISCARD.equals(
-                        game.view().currentGameAction().orElseThrow().definition().id())
+                game.view().currentGameAction().orElseThrow().definition().id())
                 && player.id().equals(game.view().currentGameAction().orElseThrow().controllerId())
                 && guard++ < IMPULSE_GUARD) {
             CardView toDiscard = player.hand().stream()

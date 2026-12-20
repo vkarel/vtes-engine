@@ -1,9 +1,9 @@
 package net.vekn.vtes.protocol;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Response returned after a new game is created, persisted, and claimed by a {@code vtes-backend}

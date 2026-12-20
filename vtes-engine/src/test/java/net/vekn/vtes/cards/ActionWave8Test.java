@@ -2,7 +2,6 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import org.junit.jupiter.api.Test;

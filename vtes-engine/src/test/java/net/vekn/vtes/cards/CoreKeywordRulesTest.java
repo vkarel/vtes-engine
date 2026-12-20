@@ -8,7 +8,6 @@ import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
-
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -272,7 +271,8 @@ class CoreKeywordRulesTest {
         assertThat(t2.usableActions(ritualCard, a1).stream().map(GameActionDefinition::id))
                 .contains("101642:combat");
         t2.playAction(t2.alice(), "101642:combat", a1, ritualCard);
-        assertThat(a1.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6);
+        // Blood gain is capped at capacity (Anastasia cap 3 -> 3; Ambrosio cap 10 -> 3 + 4 = 7)
+        assertThat(a1.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(a2.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(7);
     }
 }

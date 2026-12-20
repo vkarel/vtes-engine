@@ -1,13 +1,5 @@
 package net.vekn.vtes.client;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import java.util.List;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
@@ -15,25 +7,19 @@ import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
-import net.vekn.vtes.messages.CancelGameAction;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.DeclareBlock;
-import net.vekn.vtes.messages.DeclareBlocked;
-import net.vekn.vtes.messages.PassActionImpulse;
+import net.vekn.vtes.messages.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionLogView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Tests for human-readable game action metadata, argument descriptions,
@@ -124,10 +110,9 @@ class GameActionMetadataAndLogTest {
     }
 
     @Test
-    void dustUpModesHaveHumanReadableLabelsDisciplinesAndDescriptions() {
+    void dustUpModesHaveHumanReadableLabelsDisciplinesWithoutSyntheticDescriptions() {
         Table t = createTable();
-        // 201795 Durok is Anarch with ANI, CEL, pro (no pot), let's use 201820 Torque (Anarch, CEL, POT)
-        // and test Dust Up static definitions + ClientStateSerializer projection
+        // 201820 Torque (Anarch, CEL, POT) — verify Dust Up static definitions + ClientStateSerializer projection
         Card dustUp = t.env().cards().byId("100597");
         List<GameActionDefinition> defs = dustUp.gameActions(t.game()).toList();
         assertThat(defs).hasSize(3);
@@ -135,29 +120,25 @@ class GameActionMetadataAndLogTest {
         assertThat(defs.get(0).displayLabel()).isEqualTo("Dust Up [ani]");
         assertThat(defs.get(0).requiredDisciplines()).containsExactly("ani");
         assertThat(defs.get(0).effectLevel()).isEqualTo("inferior");
-        assertThat(defs.get(0).description()).isEqualTo("Hand strike (+1, undodgeable)");
+        assertThat(defs.get(0).description()).isNull();
 
         assertThat(defs.get(1).displayLabel()).isEqualTo("Dust Up [cel]");
         assertThat(defs.get(1).requiredDisciplines()).containsExactly("cel");
-        assertThat(defs.get(1).description()).isEqualTo("Dodge, +1 limited additional strike");
+        assertThat(defs.get(1).description()).isNull();
 
         assertThat(defs.get(2).displayLabel()).isEqualTo("Dust Up [pot]");
         assertThat(defs.get(2).requiredDisciplines()).containsExactly("pot");
-        assertThat(defs.get(2).description()).isEqualTo("Hand strike (+2)");
+        assertThat(defs.get(2).description()).isNull();
 
-        // Verify Blur and Arms of Ahriman static additional-strike descriptions
+        // Combat effects without explicit descriptions do not derive synthetic descriptions
         List<GameActionDefinition> blurDefs = t.env().cards().byId("100227").gameActions(t.game()).toList();
-        assertThat(blurDefs.get(0).description()).isEqualTo("+1 limited additional strike");
-        assertThat(blurDefs.get(0).localizedDescription(t.game(), null).key())
-                .isEqualTo("actionDesc.combat.limitedAdditionalStrike");
-        assertThat(blurDefs.get(1).description()).isEqualTo("+2 limited additional strikes");
-        assertThat(blurDefs.get(1).localizedDescription(t.game(), null).key())
-                .isEqualTo("actionDesc.combat.limitedAdditionalStrikeMany");
-        assertThat(blurDefs.get(1).localizedDescription(t.game(), null).params())
-                .containsEntry("count", 2);
+        assertThat(blurDefs.get(0).description()).isNull();
+        assertThat(blurDefs.get(0).localizedDescription(t.game(), null)).isNull();
+        assertThat(blurDefs.get(1).description()).isNull();
+        assertThat(blurDefs.get(1).localizedDescription(t.game(), null)).isNull();
 
         List<GameActionDefinition> armsDefs = t.env().cards().byId("102275").gameActions(t.game()).toList();
-        assertThat(armsDefs.get(1).description()).isEqualTo("Dodge, +1 limited additional strike");
+        assertThat(armsDefs.get(1).description()).isNull();
 
         CardView torque = spawnMinion(t, t.alice(), "201820", 7); // Anarch with CEL, POT
         CardView opp = spawnMinion(t, t.bob(), "201800", 4);
@@ -182,55 +163,8 @@ class GameActionMetadataAndLogTest {
                 .containsExactlyInAnyOrder("Dust Up [cel]", "Dust Up [pot]");
         assertThat(dustUpChoices).extracting(ClientChooseAction::effectLevel)
                 .containsOnly("inferior");
-
-        ClientChooseAction celChoice = dustUpChoices.stream()
-                .filter(c -> "Dust Up [cel]".equals(c.label()))
-                .findFirst()
-                .orElseThrow();
-        assertThat(celChoice.description()).isEqualTo("Dodge, +1 limited additional strike");
-        assertThat(celChoice.descriptionI18n()).isNotNull();
-        assertThat(celChoice.descriptionI18n().parts())
-                .extracting(ClientLocalizedText::key)
-                .containsExactly("actionDesc.strike.dodge", "actionDesc.combat.limitedAdditionalStrike");
-
-        ClientChooseAction potChoice = dustUpChoices.stream()
-                .filter(c -> "Dust Up [pot]".equals(c.label()))
-                .findFirst()
-                .orElseThrow();
-        assertThat(potChoice.description()).isEqualTo("Hand strike for 3");
-        assertThat(potChoice.descriptionI18n()).isNotNull();
-        assertThat(potChoice.descriptionI18n().key()).isEqualTo("actionDesc.strike.handStrikeFor");
-        assertThat(potChoice.descriptionI18n().params()).containsEntry("amount", 3);
-
-        // Extra strength dynamically updates evaluated total
-        torque.set(Attributes.STRENGTH, 2);
-        ClientGameUpdate boostedState = ClientStateSerializer.create().project(t.game(), t.alice().id());
-        ClientEntity boostedTorque = boostedState.entities().stream()
-                .filter(e -> e.id().equals(torque.id()))
-                .findFirst()
-                .orElseThrow();
-        ClientChooseAction boostedPot = boostedTorque.usableGameActions().stream()
-                .filter(c -> "Dust Up [pot]".equals(c.label()))
-                .findFirst()
-                .orElseThrow();
-        assertThat(boostedPot.description()).isEqualTo("Hand strike for 4");
-        assertThat(boostedPot.descriptionI18n().params()).containsEntry("amount", 4);
-
-        // Verify Dust Up [ani] dynamically shows evaluated total + undodgeable qualifier
-        CardView durok = spawnMinion(t, t.alice(), "201795", 7); // Anarch with ANI
-        CombatView aniCombat = CombatView.createStandalone(t.game(), durok.id(), opp.id());
-        aniCombat.setStep(CombatStep.CHOOSE_STRIKES);
-        aniCombat.setRange(CombatRange.CLOSE);
-        aniCombat.set(Attributes.IMPULSE_PLAYER, t.alice().id());
-        ClientLocalizedText aniI18n = defs.get(0).localizedDescription(t.game(), durok);
-        assertThat(aniI18n.fallback()).isEqualTo("Hand strike for 2 (undodgeable)");
-        assertThat(aniI18n.key()).isEqualTo("actionDesc.withQualifiers");
-        assertThat(((ClientLocalizedText) aniI18n.params().get("base")).key())
-                .isEqualTo("actionDesc.strike.handStrikeFor");
-        assertThat(((ClientLocalizedText) aniI18n.params().get("base")).params())
-                .containsEntry("amount", 2);
-        assertThat(((ClientLocalizedText) aniI18n.params().get("qualifiers")).key())
-                .isEqualTo("actionDesc.qualifier.undodgeable");
+        assertThat(dustUpChoices).extracting(ClientChooseAction::description).containsOnlyNulls();
+        assertThat(dustUpChoices).extracting(ClientChooseAction::descriptionI18n).containsOnlyNulls();
     }
 
     @Test

@@ -1,8 +1,5 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.UUID;
-
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.cards.crypt.CryptCardsB;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -12,26 +9,12 @@ import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.MinionRestriction;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
-import net.vekn.vtes.views.ActionLogView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -1,12 +1,12 @@
 package net.vekn.vtes.effects.combat;
 
-import java.util.Objects;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.CombatGrantObligation;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.views.View;
+
+import java.util.Objects;
 
 /**
  * Declarative specification of a combat press granted by an attached combat effect, equipment,

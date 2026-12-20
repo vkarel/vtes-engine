@@ -1,16 +1,9 @@
 package net.vekn.vtes.cards;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
-
 import net.vekn.vtes.enums.DisciplineLevel;
+
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Utility class for parsing, formatting, and converting VTES vampire disciplines and virtue codes.
@@ -23,7 +16,8 @@ public final class DisciplineHelper {
      * @param discipline the discipline name
      * @param level      the proficiency level
      */
-    public record DisciplineEntry(String discipline, DisciplineLevel level) implements Map.Entry<String, DisciplineLevel> {
+    public record DisciplineEntry(String discipline,
+                                  DisciplineLevel level) implements Map.Entry<String, DisciplineLevel> {
         /**
          * Compact constructor validating non-null values.
          */
@@ -125,7 +119,8 @@ public final class DisciplineHelper {
         CODE_TO_DISCIPLINE.put(aliasCode.toLowerCase(Locale.ROOT), discipline);
     }
 
-    private DisciplineHelper() { }
+    private DisciplineHelper() {
+    }
 
     /**
      * Parses a discipline string (e.g. "dom PRE for" or "domPREfor") into a list of discipline pairs.

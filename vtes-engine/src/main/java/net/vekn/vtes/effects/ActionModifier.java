@@ -1,18 +1,11 @@
 package net.vekn.vtes.effects;
 
-import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
-import net.vekn.vtes.cards.crypt.CryptCardsD;
-import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
+import net.vekn.vtes.cards.crypt.CryptCardsD;
+import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
 import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -20,6 +13,8 @@ import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
+
+import java.util.*;
 
 /**
  * Composable passive action, stealth, intercept, bleed, and blocking modifier interface attached
@@ -590,8 +585,15 @@ public interface ActionModifier {
             return 0;
         }
         int total = 0;
+        boolean dinActive = action.optionalBoolean(Attributes.DIN_OF_THE_DAMNED_ACTIVE, false);
         for (View source : game.views().toList()) {
             if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            if (dinActive && source.optionalCard().map(c -> {
+                String ct = c.get(Card.TYPE);
+                return ct != null && (ct.contains("Equipment") || ct.contains("Conviction"));
+            }).orElse(false)) {
                 continue;
             }
             for (ActionModifier mod : modifiersOf(source)) {
@@ -1028,7 +1030,7 @@ public interface ActionModifier {
                     disciplineKey.equalsIgnoreCase(d)
                             || targetDisc.equalsIgnoreCase(d)
                             || (d.length() == 3 && targetDisc.equalsIgnoreCase(
-                                    net.vekn.vtes.cards.DisciplineHelper.toDiscipline(d))));
+                            net.vekn.vtes.cards.DisciplineHelper.toDiscipline(d))));
         }
         return action.sourceCard().flatMap(View::optionalCard)
                 .or(() -> action.optionalCardId().map(game.cards()::byId))

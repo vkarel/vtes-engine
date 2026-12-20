@@ -1,20 +1,11 @@
 package net.vekn.vtes.effects.definitions;
 
-import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.NumericAttributeEffect;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionResolutionTiming;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
@@ -25,6 +16,9 @@ import net.vekn.vtes.views.ActionEffectView;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.Views;
+import org.junit.jupiter.api.Test;
+
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

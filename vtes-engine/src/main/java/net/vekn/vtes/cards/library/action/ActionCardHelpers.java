@@ -1,49 +1,24 @@
 package net.vekn.vtes.cards.library.action;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.MinionActionResolvers;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.existsViewMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.notHasAttachedCard;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
+import java.util.*;
+import java.util.function.BiPredicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Shared templates, predicates, and helpers for Action library cards.
@@ -53,23 +28,23 @@ public final class ActionCardHelpers {
     private ActionCardHelpers() {
     }
 
-static final String ACTION_COMBAT_TYPE = "Action / Combat";
+    static final String ACTION_COMBAT_TYPE = "Action / Combat";
 
-static final String ACTION_REACT_TYPE = "Action / Reaction";
+    static final String ACTION_REACT_TYPE = "Action / Reaction";
 
-static final String ACTION_TYPE = "Action";
+    static final String ACTION_TYPE = "Action";
 
-static final String BLOOD_BROTHER_CLAN = "Blood Brother";
+    static final String BLOOD_BROTHER_CLAN = "Blood Brother";
 
-static final String CHOIR_CARD_ID = "100345";
+    static final String CHOIR_CARD_ID = "100345";
 
-static final String EQUIPMENT_TYPE = "Equipment";
+    static final String EQUIPMENT_TYPE = "Equipment";
 
-static final String ORUN_ID = "101331";
+    static final String ORUN_ID = "101331";
 
-static final String RETAINER_TYPE = "Retainer";
+    static final String RETAINER_TYPE = "Retainer";
 
-static CardBuilder actionCard(String id, String name, String disciplines, int bloodCost) {
+    static CardBuilder actionCard(String id, String name, String disciplines, int bloodCost) {
         Objects.requireNonNull(id, "Card id is null");
         Objects.requireNonNull(name, "Card name is null");
         CardBuilder b = CardBuilder.create(id).name(name).type(ACTION_TYPE);
@@ -82,7 +57,7 @@ static CardBuilder actionCard(String id, String name, String disciplines, int bl
         return b;
     }
 
-static CardBuilder actionCard(
+    static CardBuilder actionCard(
             String id, String name, String disciplines, String clan, int bloodCost,
             boolean unique, boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
@@ -106,7 +81,7 @@ static CardBuilder actionCard(
         return b;
     }
 
-static CardBuilder actionCard(
+    static CardBuilder actionCard(
             String id,
             String name,
             String disciplines,
@@ -139,7 +114,7 @@ static CardBuilder actionCard(
         return b;
     }
 
-static CardBuilder actionCard(
+    static CardBuilder actionCard(
             String id,
             String name,
             String disciplines,
@@ -168,7 +143,7 @@ static CardBuilder actionCard(
         return builder;
     }
 
-static EntityChoiceArgument actorScopedCardArgument(BiPredicate<View, View> filter) {
+    static EntityChoiceArgument actorScopedCardArgument(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .entityTypes(EntityType.CARD, EntityType.PERMANENT, EntityType.MINION)
                 .regions(Region.IN_PLAY, Region.READY)
@@ -186,7 +161,7 @@ static EntityChoiceArgument actorScopedCardArgument(BiPredicate<View, View> filt
                 .build();
     }
 
-static EntityChoiceArgument actorScopedCardArgument_ActionWave14(BiPredicate<View, View> filter) {
+    static EntityChoiceArgument actorScopedCardArgument_ActionWave14(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .entityTypes(EntityType.CARD)
                 .candidates(av -> {
@@ -202,7 +177,7 @@ static EntityChoiceArgument actorScopedCardArgument_ActionWave14(BiPredicate<Vie
                 .build();
     }
 
-static EntityChoiceArgument actorScopedMinionArgument(BiPredicate<View, View> filter) {
+    static EntityChoiceArgument actorScopedMinionArgument(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.CARD)
                 .candidates(av -> {
@@ -218,13 +193,13 @@ static EntityChoiceArgument actorScopedMinionArgument(BiPredicate<View, View> fi
                 .build();
     }
 
-static void addBlood(View minion, int amount) {
+    static void addBlood(View minion, int amount) {
         if (amount > 0) {
             minion.set(Attributes.BLOOD, minion.optionalInteger(Attributes.BLOOD, 0) + amount);
         }
     }
 
-static GameActionDefinitionBuilder addBloodToUncontrolledAction(
+    static GameActionDefinitionBuilder addBloodToUncontrolledAction(
             int bloodAmount, BiPredicate<Game, View> assignable, BiPredicate<View, View> targetFilter) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
@@ -253,7 +228,7 @@ static GameActionDefinitionBuilder addBloodToUncontrolledAction(
                         && game.views().anyMatch(v -> targetFilter.test(subject, v))));
     }
 
-static void addBloodUpToCapacity(View minion, int amount) {
+    static void addBloodUpToCapacity(View minion, int amount) {
         if (amount <= 0) {
             return;
         }
@@ -263,17 +238,17 @@ static void addBloodUpToCapacity(View minion, int amount) {
         minion.set(Attributes.BLOOD, Math.max(cur, next));
     }
 
-static List<View> allyOrYoungerReadyMinions(Game game, View subject) {
+    static List<View> allyOrYoungerReadyMinions(Game game, View subject) {
         int cap = capacityOf_Wave20(subject);
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()
                         && isReady().test(game, v)
                         && (isAlly().test(game, v)
-                                || (isVampire().test(game, v) && capacityOf_Wave20(v) < cap)))
+                        || (isVampire().test(game, v) && capacityOf_Wave20(v) < cap)))
                 .toList();
     }
 
-static EntityChoiceArgument anyReadyMinionArg() {
+    static EntityChoiceArgument anyReadyMinionArg() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
@@ -285,7 +260,7 @@ static EntityChoiceArgument anyReadyMinionArg() {
                 .build();
     }
 
-static void attachActionCardToView(
+    static void attachActionCardToView(
             Game game, ActionView action, View host, java.util.function.Consumer<CardView> customizer) {
         findActionSource(game, action).ifPresent(v -> {
             if (v instanceof CardView card) {
@@ -299,7 +274,7 @@ static void attachActionCardToView(
         });
     }
 
-static void attachPlayedActionToActor(Game game, ActionView action) {
+    static void attachPlayedActionToActor(Game game, ActionView action) {
         Optional<View> sourceOpt = action.sourceCard();
         if (sourceOpt.isEmpty()) {
             return;
@@ -312,7 +287,7 @@ static void attachPlayedActionToActor(Game game, ActionView action) {
         action.actingPlayer().reconcile();
     }
 
-static GameActionDefinitionBuilder attachSelfWithLevelAction(
+    static GameActionDefinitionBuilder attachSelfWithLevelAction(
             String cardId, int stealth, int bloodCost, String level,
             BiPredicate<Game, View> assignable, boolean maxOne) {
         BiPredicate<Game, View> base = bloodCost > 0 ? readyWithBlood(bloodCost) : isReadyAndUnlocked();
@@ -328,7 +303,7 @@ static GameActionDefinitionBuilder attachSelfWithLevelAction(
                 .usable(maxOne ? allOf(base, notHasAttachedCard(cardId)) : base);
     }
 
-/**
+    /**
      * Builds {@code Blood Hunt} ({@code 100202}) or {@code War Party} ({@code 102145}): +1 stealth
      * directed action attaching this card to an untitled/eligible vampire; vampires may enter combat
      * with the attached vampire as a +1 stealth directed action.
@@ -399,7 +374,7 @@ static GameActionDefinitionBuilder attachSelfWithLevelAction(
                         }));
     }
 
-static GameActionDefinitionBuilder burnCardAsDirectedAction(String cardId, String cardName) {
+    static GameActionDefinitionBuilder burnCardAsDirectedAction(String cardId, String cardName) {
         return GameActionDefinitionBuilder.create(cardId + ":burn_directed")
                 .name("Burn " + cardName)
                 .action(ActionDefinition.builder()
@@ -411,7 +386,7 @@ static GameActionDefinitionBuilder burnCardAsDirectedAction(String cardId, Strin
                 .usable((game, provider, subject) -> provider != null && provider.isInPlay());
     }
 
-static void burnChoirsForPreyPoolLoss(Game game, ActionView action, int poolPerChoir) {
+    static void burnChoirsForPreyPoolLoss(Game game, ActionView action, int poolPerChoir) {
         PlayerView ctrl = action.actingPlayer();
         UUID selfSourceId = action.sourceCard().map(View::id).orElse(null);
         List<View> choirs = game.views()
@@ -429,7 +404,7 @@ static void burnChoirsForPreyPoolLoss(Game game, ActionView action, int poolPerC
         }
     }
 
-static void burnTargetCard(Game game, ActionView action) {
+    static void burnTargetCard(Game game, ActionView action) {
         action.optionalId(Attributes.TARGET_CARD)
                 .map(game::getView)
                 .ifPresent(target -> {
@@ -442,7 +417,7 @@ static void burnTargetCard(Game game, ActionView action) {
                 });
     }
 
-static void burnUpToBlood(View vampire, int amount) {
+    static void burnUpToBlood(View vampire, int amount) {
         int available = vampire.optionalInteger(Attributes.BLOOD, 0);
         int burn = Math.min(amount, available);
         if (burn > 0) {
@@ -450,7 +425,7 @@ static void burnUpToBlood(View vampire, int amount) {
         }
     }
 
-static void capBleedAmount(ActionView action, int maxBleed) {
+    static void capBleedAmount(ActionView action, int maxBleed) {
         int bleed = action.bleedAmount();
         if (bleed > maxBleed) {
             action.set(Attributes.BLEED_AMOUNT,
@@ -458,15 +433,15 @@ static void capBleedAmount(ActionView action, int maxBleed) {
         }
     }
 
-static int capacityOf(View v) {
+    static int capacityOf(View v) {
         return v != null ? v.integerValue(Attributes.CAPACITY, 0).value() : 0;
     }
 
-static int capacityOf_Wave20(View minion) {
+    static int capacityOf_Wave20(View minion) {
         return minion.integerValue(Attributes.CAPACITY, 0).value();
     }
 
-/**
+    /**
      * Builds {@code Choir} ({@code 100345}): +1 stealth; {@code [mel]} put in play (burn during
      * controller's influence phase); {@code [MEL]} D prey burns 2 pool for each other copy of
      * Choir you control and burn all those copies.
@@ -501,7 +476,7 @@ static int capacityOf_Wave20(View minion) {
                                 .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))));
     }
 
-static int circleOf(View minion) {
+    static int circleOf(View minion) {
         return minion.optionalCard().map(c -> {
             String g = c.get(Card.GROUP);
             try {
@@ -512,7 +487,7 @@ static int circleOf(View minion) {
         }).orElse(-1);
     }
 
-static int countUnlockedOrun(View subject) {
+    static int countUnlockedOrun(View subject) {
         return (int) subject.attachedViews().stream()
                 .filter(v -> v.isInPlay()
                         && ORUN_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
@@ -520,7 +495,7 @@ static int countUnlockedOrun(View subject) {
                 .count();
     }
 
-static List<UUID> cryptMatchingIds(
+    static List<UUID> cryptMatchingIds(
             Game game, UUID playerId, java.util.function.Predicate<Card> filter) {
         return game.view().player(playerId).crypt().stream()
                 .filter(c -> c.optionalCard().map(filter::test).orElse(false))
@@ -528,7 +503,7 @@ static List<UUID> cryptMatchingIds(
                 .toList();
     }
 
-static void damageRetainer(Game game, View ret, int dmg) {
+    static void damageRetainer(Game game, View ret, int dmg) {
         int remaining = ret.optionalInteger(Attributes.LIFE, 0) - dmg;
         if (remaining <= 0) {
             StandardGameActions.burnPermanentToAshHeap(game, ret);
@@ -537,7 +512,7 @@ static void damageRetainer(Game game, View ret, int dmg) {
         }
     }
 
-static void equipOrEmployFromHand(Game game, ActionView action, int poolDiscount, int bloodDiscount) {
+    static void equipOrEmployFromHand(Game game, ActionView action, int poolDiscount, int bloodDiscount) {
         View actor = action.actingMinion();
         View target = action.optionalId(Attributes.TARGET_CARD).flatMap(cid -> findView_Wave20(game, cid)).orElse(null);
         if (actor == null || !(target instanceof CardView card) || card.region() != Region.HAND) {
@@ -560,18 +535,18 @@ static void equipOrEmployFromHand(Game game, ActionView action, int poolDiscount
         game.reconcile();
     }
 
-static BiPredicate<Game, View> existsActorScopedView(BiPredicate<View, View> filter) {
+    static BiPredicate<Game, View> existsActorScopedView(BiPredicate<View, View> filter) {
         return (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
                 && !v.isContested()
                 && filter.test(subject, v));
     }
 
-static BiPredicate<Game, View> existsActorScopedView_Wave16(BiPredicate<View, View> filter) {
+    static BiPredicate<Game, View> existsActorScopedView_Wave16(BiPredicate<View, View> filter) {
         return (game, actor) -> game != null && actor != null
                 && game.views().anyMatch(v -> filter.test(actor, v));
     }
 
-static BiPredicate<Game, View> existsOtherReadyMinion(BiPredicate<View, View> filter) {
+    static BiPredicate<Game, View> existsOtherReadyMinion(BiPredicate<View, View> filter) {
         return (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
                 && !v.isContested()
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -579,30 +554,30 @@ static BiPredicate<Game, View> existsOtherReadyMinion(BiPredicate<View, View> fi
                 && filter.test(subject, v));
     }
 
-static Optional<View> findActionSource(Game game, ActionView action) {
+    static Optional<View> findActionSource(Game game, ActionView action) {
         return action.optionalId(Attributes.SOURCE_CARD)
                 .or(() -> action.optionalId(Attributes.PROVIDER))
                 .flatMap(cid -> findView_Wave20(game, cid));
     }
 
-static Optional<View> findView(Game game, UUID id) {
+    static Optional<View> findView(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
-static Optional<View> findView_Wave20(Game game, UUID id) {
+    static Optional<View> findView_Wave20(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
-static void gainPool(PlayerView player, int amount) {
+    static void gainPool(PlayerView player, int amount) {
         Objects.requireNonNull(player, "player is null");
         if (amount > 0) {
             player.set(Attributes.POOL, player.pool() + amount);
         }
     }
 
-/**
+    /**
      * Builds a simple +1 stealth pool-gain action ({@code Art Scam} {@code 100099} or
      * {@code Dark Mirror of the Mind} {@code 100494}).
      *
@@ -631,12 +606,12 @@ static void gainPool(PlayerView player, int amount) {
                 .usable(isReadyAndUnlocked()));
     }
 
-static BiPredicate<Game, View> hasTheEdge() {
+    static BiPredicate<Game, View> hasTheEdge() {
         return (game, subject) -> game != null && subject != null
                 && game.view().edgeHolderId().map(subject.controllerId()::equals).orElse(false);
     }
 
-static void healAllyLife(View ally, int amount) {
+    static void healAllyLife(View ally, int amount) {
         int starting = ally.optionalCard()
                 .map(c -> c.get(Card.LIFE))
                 .map(s -> {
@@ -653,7 +628,7 @@ static void healAllyLife(View ally, int amount) {
         }
     }
 
-static EntityChoiceArgument inPlayCardArgument(BiPredicate<Game, View> filter) {
+    static EntityChoiceArgument inPlayCardArgument(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .entityTypes(EntityType.CARD, EntityType.PERMANENT, EntityType.MINION)
                 .regions(Region.IN_PLAY, Region.READY)
@@ -665,7 +640,7 @@ static EntityChoiceArgument inPlayCardArgument(BiPredicate<Game, View> filter) {
                 .build();
     }
 
-static EntityChoiceArgument inPlayCardArgument_Wave16(BiPredicate<Game, View> filter) {
+    static EntityChoiceArgument inPlayCardArgument_Wave16(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .entityTypes(EntityType.CARD)
                 .candidates(av -> av.game().views()
@@ -675,7 +650,7 @@ static EntityChoiceArgument inPlayCardArgument_Wave16(BiPredicate<Game, View> fi
                 .build();
     }
 
-static EntityChoiceArgument inPlayMinionArgument(BiPredicate<Game, View> filter) {
+    static EntityChoiceArgument inPlayMinionArgument(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
@@ -687,7 +662,7 @@ static EntityChoiceArgument inPlayMinionArgument(BiPredicate<Game, View> filter)
                 .build();
     }
 
-static EntityChoiceArgument inPlayMinionArgument_Wave16(BiPredicate<Game, View> filter) {
+    static EntityChoiceArgument inPlayMinionArgument_Wave16(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.CARD)
                 .candidates(av -> av.game().views()
@@ -697,7 +672,7 @@ static EntityChoiceArgument inPlayMinionArgument_Wave16(BiPredicate<Game, View> 
                 .build();
     }
 
-static void inflictDamage(Game game, View target, int amount) {
+    static void inflictDamage(Game game, View target, int amount) {
         if (isAlly().test(game, target)) {
             int life = Math.max(0, target.optionalInteger(Attributes.LIFE, 0) - amount);
             target.set(Attributes.LIFE, life);
@@ -717,21 +692,21 @@ static void inflictDamage(Game game, View target, int amount) {
         }
     }
 
-static boolean isActionDirectedAtControlledMinion(Game game, View subject) {
+    static boolean isActionDirectedAtControlledMinion(Game game, View subject) {
         return game.view().currentAction()
                 .flatMap(ActionView::targetMinion)
                 .map(t -> subject.controllerId().equals(t.controllerId()))
                 .orElse(false);
     }
 
-static boolean isAttachedReadyBearer(Game game, View provider, View subject) {
+    static boolean isAttachedReadyBearer(Game game, View provider, View subject) {
         return game != null
                 && provider != null && provider.isInPlay() && !provider.isContested()
                 && subject != null && isReady().test(game, subject)
                 && provider.attachedToId().map(subject.id()::equals).orElse(false);
     }
 
-static boolean isControlledByPrey(View actor, View target) {
+    static boolean isControlledByPrey(View actor, View target) {
         if (actor == null || target == null || actor.game() == null) {
             return false;
         }
@@ -740,7 +715,7 @@ static boolean isControlledByPrey(View actor, View target) {
         return prey != null && prey.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null));
     }
 
-static boolean isDamagedAlly(Game game, View v) {
+    static boolean isDamagedAlly(Game game, View v) {
         if (v == null || !isAlly().test(game, v) || !isReady().test(game, v)) {
             return false;
         }
@@ -757,23 +732,23 @@ static boolean isDamagedAlly(Game game, View v) {
         return v.optionalInteger(Attributes.LIFE, 0) < starting;
     }
 
-static boolean isEquipment(View v) {
+    static boolean isEquipment(View v) {
         return v != null && v.isInPlay() && !v.isContested()
                 && v.optionalCard().map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE))).orElse(false);
     }
 
-static boolean isEquipment_ActionWave14(View v) {
+    static boolean isEquipment_ActionWave14(View v) {
         return v != null && v.isInPlay() && !v.isContested()
                 && v.optionalCard().map(c -> LibraryCardSupport.EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE))
-                        && !Boolean.parseBoolean(c.get(Card.LOCATION))).orElse(false);
+                && !Boolean.parseBoolean(c.get(Card.LOCATION))).orElse(false);
     }
 
-static boolean isRetainer(View v) {
+    static boolean isRetainer(View v) {
         return v != null && v.isInPlay() && !v.isContested()
                 && v.optionalCard().map(c -> RETAINER_TYPE.equalsIgnoreCase(c.get(Card.TYPE))).orElse(false);
     }
 
-static int lockAllUnlockedOrun(View subject) {
+    static int lockAllUnlockedOrun(View subject) {
         int count = 0;
         for (View v : subject.attachedViews()) {
             if (v.isInPlay()
@@ -786,7 +761,7 @@ static int lockAllUnlockedOrun(View subject) {
         return count;
     }
 
-static EntityChoiceArgument otherActivePlayerArgument() {
+    static EntityChoiceArgument otherActivePlayerArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
                 .entityTypes(EntityType.PLAYER)
                 .candidates(av -> av.game().view().players().stream()
@@ -796,7 +771,7 @@ static EntityChoiceArgument otherActivePlayerArgument() {
                 .build();
     }
 
-static EntityChoiceArgument otherPlayerArg() {
+    static EntityChoiceArgument otherPlayerArg() {
         return EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
                 .entityTypes(EntityType.PLAYER)
                 .candidates(av -> av.game().view().players().stream()
@@ -805,7 +780,7 @@ static EntityChoiceArgument otherPlayerArg() {
                 .build();
     }
 
-static List<View> otherReadyCircleBloodBrothers(Game game, View subject) {
+    static List<View> otherReadyCircleBloodBrothers(Game game, View subject) {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()
                         && !v.id().equals(subject.id())
@@ -816,7 +791,7 @@ static List<View> otherReadyCircleBloodBrothers(Game game, View subject) {
                 .toList();
     }
 
-static EntityChoiceArgument otherReadyMinionArgument(BiPredicate<View, View> filter) {
+    static EntityChoiceArgument otherReadyMinionArgument(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
@@ -836,7 +811,7 @@ static EntityChoiceArgument otherReadyMinionArgument(BiPredicate<View, View> fil
                 .build();
     }
 
-static int parseInt(String s, int fallback) {
+    static int parseInt(String s, int fallback) {
         if (s == null || s.isBlank()) {
             return fallback;
         }
@@ -847,7 +822,7 @@ static int parseInt(String s, int fallback) {
         }
     }
 
-static List<UUID> parseUuidCsv(String raw) {
+    static List<UUID> parseUuidCsv(String raw) {
         if (raw == null || raw.isBlank()) {
             return Collections.emptyList();
         }
@@ -865,7 +840,7 @@ static List<UUID> parseUuidCsv(String raw) {
         return result;
     }
 
-static void putActionCardInPlayOnController(
+    static void putActionCardInPlayOnController(
             Game game, ActionView action, java.util.function.Consumer<CardView> customizer) {
         findActionSource(game, action).ifPresent(v -> {
             if (v instanceof CardView card) {
@@ -880,7 +855,7 @@ static void putActionCardInPlayOnController(
         });
     }
 
-static EntityChoiceArgument readyVampireTargetArg() {
+    static EntityChoiceArgument readyVampireTargetArg() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
@@ -892,7 +867,7 @@ static EntityChoiceArgument readyVampireTargetArg() {
                 .build();
     }
 
-static GameActionDefinitionBuilder rescueTorporAction(
+    static GameActionDefinitionBuilder rescueTorporAction(
             int bloodCost, int bonusBlood, BiPredicate<Game, View> assignable, BiPredicate<Game, View> torporFilter) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
@@ -921,7 +896,7 @@ static GameActionDefinitionBuilder rescueTorporAction(
                         existsViewMatching(torporFilter)));
     }
 
-static EntityChoiceArgument youngerReadyVampireArg() {
+    static EntityChoiceArgument youngerReadyVampireArg() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
@@ -931,7 +906,7 @@ static EntityChoiceArgument youngerReadyVampireArg() {
                 .build();
     }
 
-static List<View> youngerReadyVampires(Game game, View subject) {
+    static List<View> youngerReadyVampires(Game game, View subject) {
         int cap = capacityOf_Wave20(subject);
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()

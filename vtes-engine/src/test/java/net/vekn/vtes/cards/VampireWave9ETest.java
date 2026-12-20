@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardsG;
-
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
 import net.vekn.vtes.enums.CombatStep;

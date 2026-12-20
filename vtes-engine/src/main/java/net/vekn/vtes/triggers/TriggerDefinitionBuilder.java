@@ -1,11 +1,11 @@
 package net.vekn.vtes.triggers;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Phase;
+
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiPredicate;
-
-import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Phase;
 
 /**
  * Fluent builder for constructing immutable {@link TriggerDefinition} instances.

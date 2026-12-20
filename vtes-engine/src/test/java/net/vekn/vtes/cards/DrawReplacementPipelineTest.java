@@ -1,23 +1,17 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardsB;
-
-import java.util.List;
-import java.util.UUID;
-
 import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.DrawCause;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

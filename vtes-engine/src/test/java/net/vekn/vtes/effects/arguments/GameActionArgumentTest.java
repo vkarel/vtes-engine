@@ -1,21 +1,19 @@
 package net.vekn.vtes.effects.arguments;
 
-import net.vekn.vtes.effects.standard.StandardGameActions;
-
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.UUID;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.StandardCards;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.GameActionView;
 import net.vekn.vtes.views.Views;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -118,7 +116,8 @@ class GameActionArgumentTest {
 
     @Test
     void shouldThrowWhenNameIsNull() {
-        assertThatThrownBy(() -> GameActionArgument.of(null, view -> {}))
+        assertThatThrownBy(() -> GameActionArgument.of(null, view -> {
+        }))
                 .isInstanceOf(NullPointerException.class);
     }
 }

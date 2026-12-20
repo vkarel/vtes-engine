@@ -1,18 +1,13 @@
 package net.vekn.vtes.utils;
 
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.model.Entity;
+
+import java.util.*;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Text formatting utility specialized for game {@link Entity} state evaluation.
@@ -118,7 +113,7 @@ public class TextFormatter {
      * Formats the given template string evaluated against the provided root entity.
      *
      * @param template the template string containing {@code ${variable}} placeholders
-     * @param entity the root entity to evaluate placeholders against, may be null
+     * @param entity   the root entity to evaluate placeholders against, may be null
      * @return the formatted string, or an empty string if template is {@code null}
      */
     public String format(String template, Entity entity) {
@@ -157,7 +152,7 @@ public class TextFormatter {
     /**
      * Checks whether a special formatting function is registered for the specified entity type and variable.
      *
-     * @param type the entity type
+     * @param type     the entity type
      * @param variable the variable name
      * @return {@code true} if registered; {@code false} otherwise
      */
@@ -269,7 +264,7 @@ public class TextFormatter {
         /**
          * Registers a special formatting function for a specific {@link EntityType} and variable name.
          *
-         * @param type the entity type, must not be null
+         * @param type     the entity type, must not be null
          * @param variable the variable name, must not be null
          * @param function the formatting function mapping entity to string, must not be null
          * @return this builder instance

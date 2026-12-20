@@ -1,38 +1,14 @@
 package net.vekn.vtes.views;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.effects.arguments.AllocationArgument;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.arguments.NumberRangeArgument;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
-import net.vekn.vtes.enums.DrawActionRole;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameMode;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.effects.arguments.*;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
@@ -43,6 +19,8 @@ import net.vekn.vtes.model.TriggerMap;
 import net.vekn.vtes.triggers.Trigger;
 import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.triggers.TriggerDefinition;
+
+import java.util.*;
 
 /**
  * Root game-level view representing the overall match state, current turn
@@ -290,8 +268,8 @@ public class GameView extends View {
                                 && !v.isAnyContested()
                                 && active.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                 && v.optionalCard()
-                                        .map(c -> Boolean.parseBoolean(c.get(Attributes.TWO_BASE_MASTER_PHASE_ACTIONS)))
-                                        .orElse(false));
+                                .map(c -> Boolean.parseBoolean(c.get(Attributes.TWO_BASE_MASTER_PHASE_ACTIONS)))
+                                .orElse(false));
                 if (hasTwoBaseMasters) {
                     active.set(Attributes.MASTER_ACTIONS, active.masterActions() + 1);
                 }
@@ -609,6 +587,36 @@ public class GameView extends View {
 
         GameActionView actionView = game().getView(actionEntityId, GameActionView.class);
         actionView.initGameAction();
+        if (def.type() == GameActionType.ACTION
+                && usabilityTarget != null
+                && Optional.of(usabilityTarget.id()).equals(optionalId(Attributes.ENKIL_COG_ACTION_MINION))) {
+            set(Attributes.ENKIL_COG_ACTION_MINION, (UUID) null);
+        }
+        if (providerView instanceof CardView playedCardView) {
+            if (playedCardView.optionalBoolean(Attributes.ECHO_OF_HARMONIES_HELD, false)) {
+                playedCardView.set(Attributes.ECHO_OF_HARMONIES_HELD, (String) null);
+                playedCardView.set(Attributes.ATTACHED_TO, (UUID) null);
+            }
+            if (playedCardView.optionalBoolean(Attributes.MASSASSI_STOWED_CARD, false)) {
+                playedCardView.set(Attributes.MASSASSI_STOWED_CARD, (String) null);
+                playedCardView.set(Attributes.ATTACHED_TO, (UUID) null);
+            }
+            currentAction().ifPresent(act -> {
+                if (usabilityTarget != null && act.actingMinionId().equals(usabilityTarget.id())) {
+                    act.recordCardPlayedByActor(playedCardView.id());
+                }
+            });
+            currentCombat().ifPresent(combat -> {
+                if (usabilityTarget != null
+                        && def.type() == GameActionType.COMBAT
+                        && usabilityTarget.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && "100820".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && playedCardView.card().get(net.vekn.vtes.cards.Disciplines.POTENCE) != null) {
+                    combat.set(Attributes.GHOULED_POT_STRIKE_USED, true);
+                }
+            });
+        }
         recordActionLog(actionView);
         return actionView;
     }
@@ -631,6 +639,8 @@ public class GameView extends View {
                 || StandardGameActions.CHOOSE_DRAW_REPLACEMENT.equals(defId)
                 || StandardGameActions.PASS_CANCEL_PRIORITY.equals(defId)
                 || StandardGameActions.TRUE_LOVES_FACE_CANCEL.equals(defId)
+                || StandardGameActions.CROCODILES_TONGUE_CANCEL.equals(defId)
+                || StandardGameActions.FALSE_RESONANCE_ACTIVATE_CANCEL.equals(defId)
                 || StandardGameActions.END_PHASE.equals(defId)
                 || StandardGameActions.PAY_REMAINING_COST.equals(defId)
                 || net.vekn.vtes.effects.CardCostCalculator.PAY_COST_ACTION_ID.equals(defId)) {
@@ -1126,12 +1136,12 @@ public class GameView extends View {
                 .orElse("Player");
         String minionName = minionId != null
                 ? game().views()
-                        .filter(v -> minionId.equals(v.id()))
-                        .findFirst()
-                        .filter(v -> !isHiddenCardRegion(v))
-                        .flatMap(View::optionalCard)
-                        .map(Card::name)
-                        .orElse(null)
+                .filter(v -> minionId.equals(v.id()))
+                .findFirst()
+                .filter(v -> !isHiddenCardRegion(v))
+                .flatMap(View::optionalCard)
+                .map(Card::name)
+                .orElse(null)
                 : null;
         int seq = optionalInteger(Attributes.ACTION_LOG_SEQUENCE, 0) + 1;
         set(Attributes.ACTION_LOG_SEQUENCE, seq);
@@ -1396,10 +1406,10 @@ public class GameView extends View {
      */
     public Optional<PlayerView> edgeHolder() {
         return edgeHolderId().flatMap(id -> game().views()
-                .filter(v -> id.equals(v.id()))
-                .filter(PlayerView.class::isInstance)
-                .map(PlayerView.class::cast)
-                .findFirst())
+                        .filter(v -> id.equals(v.id()))
+                        .filter(PlayerView.class::isInstance)
+                        .map(PlayerView.class::cast)
+                        .findFirst())
                 .filter(p -> !p.isOusted());
     }
 
@@ -2063,6 +2073,9 @@ public class GameView extends View {
         // Award victory points and +6 pool to predator, plus any in-play predator oust pool bonuses
         predator.set(Attributes.POOL, predator.pool() + 6);
         predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + victoryPoints);
+        if (victoryPoints > 0) {
+            currentAction().ifPresent(act -> act.recordVpGained(predatorId));
+        }
         game().views()
                 .filter(v -> v.isInPlay()
                         && !v.isContested()

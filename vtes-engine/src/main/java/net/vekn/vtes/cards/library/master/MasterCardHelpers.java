@@ -1,68 +1,33 @@
 package net.vekn.vtes.cards.library.master;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.BiFunction;
-import java.util.function.BiPredicate;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.DisciplineHelper;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.standard.MasterLocationActions;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.effects.standard.MasterLocationActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.controlsMinionMatching;
-import static net.vekn.vtes.cards.CardRequirements.controlsReadyClan;
-import static net.vekn.vtes.cards.CardRequirements.existsViewMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveAction;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inRegion;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isSlave;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
+import java.util.*;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Shared templates, predicates, and helpers for Master library cards.
@@ -72,40 +37,40 @@ public final class MasterCardHelpers {
     private MasterCardHelpers() {
     }
 
-static final String CLAN_BANU_HAQIM = "Banu Haqim";
+    static final String CLAN_BANU_HAQIM = "Banu Haqim";
 
-static final String CLAN_BRUJAH = "Brujah";
+    static final String CLAN_BRUJAH = "Brujah";
 
-static final String CLAN_DAUGHTER = "Daughter of Cacophony";
+    static final String CLAN_DAUGHTER = "Daughter of Cacophony";
 
-static final String CLAN_MALKAVIAN = "Malkavian";
+    static final String CLAN_MALKAVIAN = "Malkavian";
 
-static final String CLAN_SAMEDI = "Samedi";
+    static final String CLAN_SAMEDI = "Samedi";
 
-static final String CLAN_TOREADOR_ANTITRIBU = "Toreador antitribu";
+    static final String CLAN_TOREADOR_ANTITRIBU = "Toreador antitribu";
 
-static final String CLAN_TREMERE = "Tremere";
+    static final String CLAN_TREMERE = "Tremere";
 
-static final String CLAN_TREMERE_ANTITRIBU = "Tremere antitribu";
+    static final String CLAN_TREMERE_ANTITRIBU = "Tremere antitribu";
 
-static final String CLAN_VENTRUE = "Ventrue";
+    static final String CLAN_VENTRUE = "Ventrue";
 
-static final String MASTER_TYPE = "Master";
+    static final String MASTER_TYPE = "Master";
 
-static final List<ArgumentPromptSpec.OptionItem> VAMPIRE_DISCIPLINE_OPTIONS = List.of(
-            Disciplines.ABOMBWE, Disciplines.ANIMALISM, Disciplines.AUSPEX, Disciplines.BLOOD_SORCERY,
-            Disciplines.CELERITY, Disciplines.CHIMERSTRY, Disciplines.DAIMOINON, Disciplines.DEMENTATION,
-            Disciplines.DOMINATE, Disciplines.FORTITUDE, Disciplines.MELPOMINEE, Disciplines.MYTHERCERIA,
-            Disciplines.NECROMANCY, Disciplines.OBEAH, Disciplines.OBFUSCATE, Disciplines.OBLIVION,
-            Disciplines.OBTENEBRATION, Disciplines.POTENCE, Disciplines.PRESENCE, Disciplines.PROTEAN,
-            Disciplines.QUIETUS, Disciplines.SANGUINUS, Disciplines.SERPENTIS, Disciplines.SPIRITUS,
-            Disciplines.TEMPORIS, Disciplines.THANATOSIS, Disciplines.VALEREN, Disciplines.VICISSITUDE,
-            Disciplines.VISCERATIKA)
+    static final List<ArgumentPromptSpec.OptionItem> VAMPIRE_DISCIPLINE_OPTIONS = List.of(
+                    Disciplines.ABOMBWE, Disciplines.ANIMALISM, Disciplines.AUSPEX, Disciplines.BLOOD_SORCERY,
+                    Disciplines.CELERITY, Disciplines.CHIMERSTRY, Disciplines.DAIMOINON, Disciplines.DEMENTATION,
+                    Disciplines.DOMINATE, Disciplines.FORTITUDE, Disciplines.MELPOMINEE, Disciplines.MYTHERCERIA,
+                    Disciplines.NECROMANCY, Disciplines.OBEAH, Disciplines.OBFUSCATE, Disciplines.OBLIVION,
+                    Disciplines.OBTENEBRATION, Disciplines.POTENCE, Disciplines.PRESENCE, Disciplines.PROTEAN,
+                    Disciplines.QUIETUS, Disciplines.SANGUINUS, Disciplines.SERPENTIS, Disciplines.SPIRITUS,
+                    Disciplines.TEMPORIS, Disciplines.THANATOSIS, Disciplines.VALEREN, Disciplines.VICISSITUDE,
+                    Disciplines.VISCERATIKA)
             .stream()
             .map(d -> new ArgumentPromptSpec.OptionItem(d, d))
             .toList();
 
-static AttributeEffect actionScopedStrengthEffect(String cardId, String cardName) {
+    static AttributeEffect actionScopedStrengthEffect(String cardId, String cardName) {
         return new AttributeEffect() {
             @Override
             public boolean isGlobal() {
@@ -148,7 +113,7 @@ static AttributeEffect actionScopedStrengthEffect(String cardId, String cardName
         };
     }
 
-static void addBloodUpToCapacity(View minion, int amount) {
+    static void addBloodUpToCapacity(View minion, int amount) {
         if (amount <= 0) {
             return;
         }
@@ -158,7 +123,7 @@ static void addBloodUpToCapacity(View minion, int amount) {
         minion.set(Attributes.BLOOD, Math.max(cur, next));
     }
 
-static void applyTopLibraryOrder(PlayerView ctrl, List<CardView> orderedTop) {
+    static void applyTopLibraryOrder(PlayerView ctrl, List<CardView> orderedTop) {
         List<Integer> topIndices = orderedTop.stream()
                 .map(c -> c.optionalInteger(Attributes.INDEX, 0))
                 .sorted(Comparator.naturalOrder())
@@ -169,7 +134,7 @@ static void applyTopLibraryOrder(PlayerView ctrl, List<CardView> orderedTop) {
         ctrl.reconcile();
     }
 
-static void applyUnpreventableDamage(Game game, View target, int amount) {
+    static void applyUnpreventableDamage(Game game, View target, int amount) {
         if (amount <= 0) {
             return;
         }
@@ -187,7 +152,7 @@ static void applyUnpreventableDamage(Game game, View target, int amount) {
         }
     }
 
-static void applyUnpreventableNormalDamage(Game game, View vampire, int amount) {
+    static void applyUnpreventableNormalDamage(Game game, View vampire, int amount) {
         int blood = vampire.optionalInteger(Attributes.BLOOD, 0);
         if (blood >= amount) {
             StandardGameActions.payBlood(vampire, amount);
@@ -198,7 +163,7 @@ static void applyUnpreventableNormalDamage(Game game, View vampire, int amount) 
         }
     }
 
-static GameActionDefinitionBuilder attachMasterToControlledMinion(
+    static GameActionDefinitionBuilder attachMasterToControlledMinion(
             String cardId,
             int poolCost,
             String requiredClan,
@@ -225,7 +190,7 @@ static GameActionDefinitionBuilder attachMasterToControlledMinion(
                                 .filter(v -> av.controllerId().equals(v.controllerId())
                                         && targetFilter.test(av.game(), v)
                                         && (maxCopies <= 0
-                                                || MasterLocationActions.countAttachedCards(v, cardId) < maxCopies))
+                                        || MasterLocationActions.countAttachedCards(v, cardId) < maxCopies))
                                 .map(View::id)
                                 .toList())
                         .build())
@@ -234,7 +199,7 @@ static GameActionDefinitionBuilder attachMasterToControlledMinion(
                         .ifPresent(host -> StandardGameActions.putPlayedMasterInPlay(game, av, host)));
     }
 
-static GameActionDefinitionBuilder attachMasterToMinion(
+    static GameActionDefinitionBuilder attachMasterToMinion(
             BiPredicate<Game, View> hostFilter,
             boolean controlledOnly) {
         return GameActionDefinitionBuilder.create()
@@ -262,7 +227,7 @@ static GameActionDefinitionBuilder attachMasterToMinion(
                 });
     }
 
-static GameActionDefinitionBuilder attachMasterToMinionAction(
+    static GameActionDefinitionBuilder attachMasterToMinionAction(
             int poolCost,
             BiPredicate<Game, View> extraReq,
             BiPredicate<Game, View> targetFilter,
@@ -287,7 +252,7 @@ static GameActionDefinitionBuilder attachMasterToMinionAction(
                         .ifPresent(target -> attachMasterToView(game, av, target, customizer)));
     }
 
-static void attachMasterToView(
+    static void attachMasterToView(
             Game game, GameActionView av, View host, Consumer<CardView> customizer) {
         av.provider().ifPresent(v -> {
             if (v instanceof CardView card) {
@@ -302,7 +267,7 @@ static void attachMasterToView(
         });
     }
 
-static GameActionDefinitionBuilder attachToAnyMinionAction(
+    static GameActionDefinitionBuilder attachToAnyMinionAction(
             int poolCost, BiPredicate<Game, View> targetPred, BiPredicate<Game, View> extraUsable) {
         GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create()
                 .master()
@@ -328,7 +293,7 @@ static GameActionDefinitionBuilder attachToAnyMinionAction(
                         .ifPresent(host -> StandardGameActions.putPlayedMasterInPlay(game, av, host)));
     }
 
-static AttributeEffect booleanTrueEffect(String attributeName, String description) {
+    static AttributeEffect booleanTrueEffect(String attributeName, String description) {
         return new AttributeEffect() {
             @Override
             public String attribute() {
@@ -342,7 +307,7 @@ static AttributeEffect booleanTrueEffect(String attributeName, String descriptio
         };
     }
 
-static GameActionDefinitionBuilder burnMasterAsAction(
+    static GameActionDefinitionBuilder burnMasterAsAction(
             String cardId, String cardName, int stealth, boolean directed) {
         return GameActionDefinitionBuilder.create(cardId + ":burn")
                 .name("Burn " + cardName)
@@ -356,7 +321,7 @@ static GameActionDefinitionBuilder burnMasterAsAction(
                 .usable((game, provider, subject) -> provider != null && provider.isInPlay());
     }
 
-static GameActionDefinitionBuilder burnPermanentDirectedAction(
+    static GameActionDefinitionBuilder burnPermanentDirectedAction(
             String actionId,
             String actionName,
             BiPredicate<Game, View> actorFilter,
@@ -385,7 +350,7 @@ static GameActionDefinitionBuilder burnPermanentDirectedAction(
                 && subject != null);
     }
 
-static GameActionDefinitionBuilder burnPermanentDirectedAction(
+    static GameActionDefinitionBuilder burnPermanentDirectedAction(
             String actionId,
             String actionName,
             BiPredicate<Game, View> actorFilter,
@@ -417,7 +382,7 @@ static GameActionDefinitionBuilder burnPermanentDirectedAction(
                 && provider.isInPlay() && !provider.isContested() && subject != null);
     }
 
-static void burnPool(Game game, PlayerView player, int amount) {
+    static void burnPool(Game game, PlayerView player, int amount) {
         if (player != null && amount > 0) {
             int next = Math.max(0, player.pool() - amount);
             player.set(Attributes.POOL, next);
@@ -427,11 +392,11 @@ static void burnPool(Game game, PlayerView player, int amount) {
         }
     }
 
-static int capacityOf(View v) {
+    static int capacityOf(View v) {
         return v.integerValue(Attributes.CAPACITY, 0).value();
     }
 
-static CardBuilder chosenVampireContract(
+    static CardBuilder chosenVampireContract(
             String id,
             String name,
             String clanReq,
@@ -461,8 +426,8 @@ static CardBuilder chosenVampireContract(
         }
         play.usable((game, subject) -> game.views().anyMatch(v -> v.isInPlay() && !v.isContested() && chosenFilter.test(game, v))
                         && game.views().anyMatch(v -> v.isInPlay() && !v.isContested()
-                                && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(game, v)
-                                && hostFilter.test(game, v)))
+                        && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(game, v)
+                        && hostFilter.test(game, v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
@@ -500,7 +465,7 @@ static CardBuilder chosenVampireContract(
                         forbidSameController));
     }
 
-/**
+    /**
      * Builds {@code Bay and Howl} ({@code 100143}) or {@code Convergence} ({@code 100421}):
      * move 1 blood from each ready vampire of {@code clan} you control to a vampire of {@code clan}
      * in your uncontrolled region.
@@ -546,7 +511,7 @@ static CardBuilder chosenVampireContract(
                         }));
     }
 
-static boolean containsToken(String csv, String token) {
+    static boolean containsToken(String csv, String token) {
         if (csv == null || csv.isBlank()) {
             return false;
         }
@@ -558,7 +523,7 @@ static boolean containsToken(String csv, String token) {
         return false;
     }
 
-static GameActionDefinitionBuilder contractEnterCombatAction(
+    static GameActionDefinitionBuilder contractEnterCombatAction(
             String actionId,
             String actionName,
             BiPredicate<Game, View> actorFilter,
@@ -601,7 +566,7 @@ static GameActionDefinitionBuilder contractEnterCombatAction(
                         .build());
     }
 
-static GameActionDefinitionBuilder counterBuffAction(
+    static GameActionDefinitionBuilder counterBuffAction(
             String actionId, String actionName, BiPredicate<Game, View> targetFilter) {
         return GameActionDefinitionBuilder.create(actionId)
                 .name(actionName)
@@ -614,7 +579,7 @@ static GameActionDefinitionBuilder counterBuffAction(
                         && player.id().equals(provider.controllerId())
                         && provider.optionalInteger(Attributes.BLOOD, 0) > 0
                         && game.views().anyMatch(v -> player.id().equals(v.controllerId())
-                                && targetFilter.test(game, v)))
+                        && targetFilter.test(game, v)))
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem("BLEED", "+1 bleed"),
@@ -657,18 +622,18 @@ static GameActionDefinitionBuilder counterBuffAction(
                 }));
     }
 
-static List<UUID> cryptMatching(Game game, UUID playerId, Predicate<Card> pred) {
+    static List<UUID> cryptMatching(Game game, UUID playerId, Predicate<Card> pred) {
         return game.view().player(playerId).crypt().stream()
                 .filter(c -> c.optionalCard().filter(pred).isPresent())
                 .map(View::id)
                 .toList();
     }
 
-static void discardOneChosenOrFirst(Game game, PlayerView ctrl, UUID chosenId) {
+    static void discardOneChosenOrFirst(Game game, PlayerView ctrl, UUID chosenId) {
         CardView target = chosenId != null
                 ? findCardView(game, chosenId)
-                        .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
-                        .orElse(null)
+                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                .orElse(null)
                 : null;
         if (target == null && !ctrl.hand().isEmpty()) {
             target = ctrl.hand().getFirst();
@@ -678,7 +643,7 @@ static void discardOneChosenOrFirst(Game game, PlayerView ctrl, UUID chosenId) {
         }
     }
 
-static AttributeEffect dynamicChosenDisciplineEffect(String cardName) {
+    static AttributeEffect dynamicChosenDisciplineEffect(String cardName) {
         return new AttributeEffect() {
             @Override
             public boolean appliesTo(String attribute, View provider, View host) {
@@ -701,44 +666,44 @@ static AttributeEffect dynamicChosenDisciplineEffect(String cardName) {
         };
     }
 
-static Optional<View> findActionSource(Game game, ActionView action) {
+    static Optional<View> findActionSource(Game game, ActionView action) {
         return action.optionalId(Attributes.SOURCE_CARD)
                 .or(() -> action.optionalId(Attributes.PROVIDER))
                 .flatMap(cid -> findView_Wave21(game, cid));
     }
 
-static Optional<CardView> findCardView(Game game, UUID id) {
+    static Optional<CardView> findCardView(Game game, UUID id) {
         return findView(game, id).filter(CardView.class::isInstance).map(CardView.class::cast);
     }
 
-static Optional<View> findView(Game game, UUID id) {
+    static Optional<View> findView(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
-static Optional<View> findView_Wave21(Game game, UUID id) {
+    static Optional<View> findView_Wave21(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
 
-static void gainPool(PlayerView player, int amount) {
+    static void gainPool(PlayerView player, int amount) {
         Objects.requireNonNull(player, "player is null");
         if (amount > 0) {
             player.set(Attributes.POOL, player.pool() + amount);
         }
     }
 
-static List<UUID> handIds(Game game, UUID playerId) {
+    static List<UUID> handIds(Game game, UUID playerId) {
         return game.view().player(playerId).hand().stream().map(View::id).toList();
     }
 
-static BiPredicate<Game, View> hasActiveBloodHunt() {
+    static BiPredicate<Game, View> hasActiveBloodHunt() {
         return (game, s) -> game.view().currentReferendum()
                 .map(r -> StandardGameActions.BLOOD_HUNT_REFERENDUM.equals(r.definition().id()))
                 .orElse(false);
     }
 
-static boolean hasCardType(Card c, String expectedType) {
+    static boolean hasCardType(Card c, String expectedType) {
         if (c == null || expectedType == null) {
             return false;
         }
@@ -746,7 +711,7 @@ static boolean hasCardType(Card c, String expectedType) {
         return type != null && type.toLowerCase().contains(expectedType.toLowerCase());
     }
 
-/**
+    /**
      * Builds a standard Investment master card that enters play with blood determined by
      * {@code initialBloodSupplier}, provides a master phase action to move 1 blood to pool,
      * and burns when its last blood counter is removed.
@@ -801,7 +766,7 @@ static boolean hasCardType(Card c, String expectedType) {
                 .providedGameAction(withdrawInvestmentBloodToPool(id, name));
     }
 
-static boolean isMinionLibraryCard(Card c) {
+    static boolean isMinionLibraryCard(Card c) {
         if (c == null || c.isVampire() || c.isImbued()) {
             return false;
         }
@@ -809,14 +774,14 @@ static boolean isMinionLibraryCard(Card c) {
         return type != null && !"Master".equalsIgnoreCase(type) && !"Event".equalsIgnoreCase(type);
     }
 
-static List<UUID> libraryMatching(Game game, UUID playerId, Predicate<Card> pred) {
+    static List<UUID> libraryMatching(Game game, UUID playerId, Predicate<Card> pred) {
         return game.view().player(playerId).library().stream()
                 .filter(c -> c.optionalCard().filter(pred).isPresent())
                 .map(View::id)
                 .toList();
     }
 
-static void markPlayedOncePerGame(Game game, String cardId) {
+    static void markPlayedOncePerGame(Game game, String cardId) {
         String token = "m:" + cardId;
         String encoded = game.view().optionalString(Attributes.EVENTS_PLAYED_THIS_GAME).orElse("");
         if (!containsToken(encoded, token)) {
@@ -824,7 +789,7 @@ static void markPlayedOncePerGame(Game game, String cardId) {
         }
     }
 
-static CardBuilder masterCard(
+    static CardBuilder masterCard(
             String id,
             String name,
             String clan,
@@ -857,7 +822,7 @@ static CardBuilder masterCard(
         return b;
     }
 
-static void moveToBottomOfLibrary(PlayerView ctrl, CardView card) {
+    static void moveToBottomOfLibrary(PlayerView ctrl, CardView card) {
         int maxIdx = ctrl.library().stream()
                 .mapToInt(c -> c.optionalInteger(Attributes.INDEX, 0))
                 .max()
@@ -867,7 +832,7 @@ static void moveToBottomOfLibrary(PlayerView ctrl, CardView card) {
         ctrl.reconcile();
     }
 
-static List<UUID> parseUuidList(String raw) {
+    static List<UUID> parseUuidList(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
         }
@@ -885,7 +850,7 @@ static List<UUID> parseUuidList(String raw) {
         return out;
     }
 
-/**
+    /**
      * Builds a unique Clan/Discipline Path master card (cost 1 pool, requires ready clan vampire):
      * cards requiring {@code disciplineCode} cost vampires of {@code clan} (and slave only when
      * {@code slaveOnly} is {@code true}) 1 fewer blood; any minion may burn this card as a directed
@@ -968,18 +933,18 @@ static List<UUID> parseUuidList(String raw) {
                                 && subject != null));
     }
 
-static UUID playerIdOf(View subject) {
+    static UUID playerIdOf(View subject) {
         return subject instanceof PlayerView ? subject.id() : subject.controllerId();
     }
 
-static Optional<PlayerView> preyOf(Game game, UUID playerId) {
+    static Optional<PlayerView> preyOf(Game game, UUID playerId) {
         if (game == null || playerId == null || !game.hasView(playerId)) {
             return Optional.empty();
         }
         return Optional.ofNullable(game.view().player(playerId).prey());
     }
 
-static GameActionDefinitionBuilder putInPlayMasterAction(
+    static GameActionDefinitionBuilder putInPlayMasterAction(
             int poolCost, BiPredicate<Game, View> extraUsable) {
         GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create()
                 .master()
@@ -996,7 +961,7 @@ static GameActionDefinitionBuilder putInPlayMasterAction(
         });
     }
 
-static GameActionDefinitionBuilder putInPlayMasterAction_Wave21(int poolCost, BiPredicate<Game, View> extraReq) {
+    static GameActionDefinitionBuilder putInPlayMasterAction_Wave21(int poolCost, BiPredicate<Game, View> extraReq) {
         GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create().master();
         BiPredicate<Game, View> usable = poolCost > 0 ? canPayPool(poolCost) : null;
         if (extraReq != null) {
@@ -1015,7 +980,7 @@ static GameActionDefinitionBuilder putInPlayMasterAction_Wave21(int poolCost, Bi
         }));
     }
 
-static EntityChoiceArgument readyVampireTargetArg() {
+    static EntityChoiceArgument readyVampireTargetArg() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
@@ -1023,14 +988,14 @@ static EntityChoiceArgument readyVampireTargetArg() {
                 .build();
     }
 
-static List<View> readyVampires(Game game) {
+    static List<View> readyVampires(Game game) {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()
                         && isReady().test(game, v) && isVampire().test(game, v))
                 .toList();
     }
 
-static GameActionDefinitionBuilder referendumBurnMasterAction(
+    static GameActionDefinitionBuilder referendumBurnMasterAction(
             String actionId,
             String actionName,
             BiPredicate<Game, View> callerFilter) {
@@ -1049,7 +1014,7 @@ static GameActionDefinitionBuilder referendumBurnMasterAction(
                         && subject != null);
     }
 
-static ReferendumDefinition referendumBurnMasterDef(String refId, int controllerBonusVotes) {
+    static ReferendumDefinition referendumBurnMasterDef(String refId, int controllerBonusVotes) {
         ReferendumDefinition.Builder b = ReferendumDefinition.builder(refId)
                 .resolvePassed((game, ref) -> ref.action()
                         .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD).or(() -> a.optionalId(Attributes.PROVIDER)))
@@ -1064,7 +1029,7 @@ static ReferendumDefinition referendumBurnMasterDef(String refId, int controller
         return b.build();
     }
 
-static List<CardView> reorderSubset(List<CardView> original, List<UUID> requestedOrder) {
+    static List<CardView> reorderSubset(List<CardView> original, List<UUID> requestedOrder) {
         List<CardView> result = new ArrayList<>();
         for (UUID uid : requestedOrder) {
             original.stream().filter(c -> c.id().equals(uid)).findFirst().ifPresent(c -> {
@@ -1081,7 +1046,7 @@ static List<CardView> reorderSubset(List<CardView> original, List<UUID> requeste
         return result;
     }
 
-static boolean requiresDiscipline(Card c, String disciplineName) {
+    static boolean requiresDiscipline(Card c, String disciplineName) {
         if (c == null || disciplineName == null) {
             return false;
         }
@@ -1089,7 +1054,7 @@ static boolean requiresDiscipline(Card c, String disciplineName) {
         return val != null && !val.isBlank();
     }
 
-static CardBuilder searchCryptToUncontrolledMaster(
+    static CardBuilder searchCryptToUncontrolledMaster(
             String id,
             String name,
             int poolCost,
@@ -1131,7 +1096,7 @@ static CardBuilder searchCryptToUncontrolledMaster(
                 }));
     }
 
-static CardBuilder transferBetweenReadyVampiresLocation(
+    static CardBuilder transferBetweenReadyVampiresLocation(
             String id,
             String name,
             boolean unique,
@@ -1162,8 +1127,8 @@ static CardBuilder transferBetweenReadyVampiresLocation(
                 .providedGameAction(use
                         .usable((game, provider, subject) -> unlockedControlledByPlayer(provider, subject)
                                 && game.views().filter(v -> subject.id().equals(v.controllerId())
-                                        && isReady().test(game, v)
-                                        && vampFilter.test(game, v)).count() >= 2)
+                                && isReady().test(game, v)
+                                && vampFilter.test(game, v)).count() >= 2)
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
@@ -1232,7 +1197,7 @@ static CardBuilder transferBetweenReadyVampiresLocation(
                         })));
     }
 
-static CardBuilder uncontrolledBloodLocation(
+    static CardBuilder uncontrolledBloodLocation(
             String id,
             String name,
             String requiredClan,
@@ -1270,7 +1235,7 @@ static CardBuilder uncontrolledBloodLocation(
                 .providedGameAction(useBuilder
                         .usable((game, provider, subject) -> unlockedLocationControlledByPlayer().test(game, provider, subject)
                                 && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
-                                        && targetPred.test(game, v)))
+                                && targetPred.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.CARD)
                                 .regions(Region.UNCONTROLLED)
@@ -1287,7 +1252,7 @@ static CardBuilder uncontrolledBloodLocation(
                                 }))));
     }
 
-static List<UUID> uncontrolledClanVampires(Game game, UUID controllerId, String clan) {
+    static List<UUID> uncontrolledClanVampires(Game game, UUID controllerId, String clan) {
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                 .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -1296,7 +1261,7 @@ static List<UUID> uncontrolledClanVampires(Game game, UUID controllerId, String 
                 .toList();
     }
 
-static List<UUID> uncontrolledMatching(Game game, UUID playerId, Predicate<View> pred) {
+    static List<UUID> uncontrolledMatching(Game game, UUID playerId, Predicate<View> pred) {
         return game.views()
                 .filter(v -> playerId.equals(v.controllerId())
                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
@@ -1305,7 +1270,7 @@ static List<UUID> uncontrolledMatching(Game game, UUID playerId, Predicate<View>
                 .toList();
     }
 
-static boolean unlockedControlledByPlayer(View provider, View subject) {
+    static boolean unlockedControlledByPlayer(View provider, View subject) {
         return provider != null
                 && provider.isInPlay()
                 && !provider.isContested()
@@ -1314,7 +1279,7 @@ static boolean unlockedControlledByPlayer(View provider, View subject) {
                 && player.id().equals(provider.controllerId());
     }
 
-static GameActionDefinitionBuilder.ProviderPredicate unlockedLocationControlledByPlayer() {
+    static GameActionDefinitionBuilder.ProviderPredicate unlockedLocationControlledByPlayer() {
         return (game, provider, subject) -> provider != null
                 && provider.isInPlay()
                 && !provider.isContested()
@@ -1323,12 +1288,12 @@ static GameActionDefinitionBuilder.ProviderPredicate unlockedLocationControlledB
                 && player.id().equals(provider.controllerId());
     }
 
-static boolean wasPlayedOncePerGame(Game game, String cardId) {
+    static boolean wasPlayedOncePerGame(Game game, String cardId) {
         String encoded = game.view().optionalString(Attributes.EVENTS_PLAYED_THIS_GAME).orElse("");
         return containsToken(encoded, "m:" + cardId);
     }
 
-static GameActionDefinitionBuilder withdrawInvestmentBloodToPool(String id, String name) {
+    static GameActionDefinitionBuilder withdrawInvestmentBloodToPool(String id, String name) {
         return GameActionDefinitionBuilder.create(id + ":withdraw")
                 .name(name + ": Move 1 Blood to Pool")
                 .master()

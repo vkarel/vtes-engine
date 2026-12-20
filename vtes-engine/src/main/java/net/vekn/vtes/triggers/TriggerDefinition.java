@@ -1,10 +1,10 @@
 package net.vekn.vtes.triggers;
 
-import java.util.Optional;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.Phase;
+
+import java.util.Optional;
+import java.util.function.BiPredicate;
 
 /**
  * Static definition describing when a reactive trigger listens, its subject scope, and its effect.

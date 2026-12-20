@@ -1,40 +1,16 @@
 package net.vekn.vtes.cards.library;
 
+import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.cards.CardRequirements;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.stream.Stream;
-import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
+
+import java.util.*;
+import java.util.stream.Stream;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
 
@@ -99,8 +75,8 @@ public final class LibraryCombatHelpers {
     public static java.util.function.BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.View> notPlayedMorbidityThisRound() {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                        .map(combat -> !combat.hasRoundUsedAction("102332:" + subject.id()))
-                        .orElse(false);
+                .map(combat -> !combat.hasRoundUsedAction("102332:" + subject.id()))
+                .orElse(false);
     }
 
     public static CombatEffectDefinition.Builder morbidityEffect(boolean superior) {
@@ -434,10 +410,10 @@ public final class LibraryCombatHelpers {
                 .findFirst()
                 .orElse(null);
         int effectiveBloodCost = net.vekn.vtes.effects.CardCostCalculator.effectiveCost(
-                new net.vekn.vtes.effects.CostModifier.CostContext(
-                        game, card, provider, GameActionType.COMBAT,
-                        subject, controller, Attributes.EFFECT_LEVEL_SUPERIOR,
-                        1, 0, 0, 0))
+                        new net.vekn.vtes.effects.CostModifier.CostContext(
+                                game, card, provider, GameActionType.COMBAT,
+                                subject, controller, Attributes.EFFECT_LEVEL_SUPERIOR,
+                                1, 0, 0, 0))
                 .bloodCost();
         return Math.max(0, subject.optionalInteger(Attributes.BLOOD, 0) - effectiveBloodCost);
     }
@@ -578,7 +554,7 @@ public final class LibraryCombatHelpers {
                                         && !weaponView.isContested()
                                         && !weaponView.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
                                         && striker.id().equals(
-                                                weaponView.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
+                                        weaponView.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
                                     WeaponDefinition weaponDef = weaponView.optionalCard()
                                             .flatMap(Card::weaponDefinition)
                                             .orElse(null);

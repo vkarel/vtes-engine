@@ -1,59 +1,24 @@
 package net.vekn.vtes.cards.library;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.DisciplineHelper;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveReferendum;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasPriority;
-import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
+import java.util.*;
+import java.util.function.BiPredicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Shared helper methods and constants used across multiple library card type subpackages.
@@ -66,22 +31,22 @@ public final class LibraryCardSupport {
     /**
      * Shared library card helper (BOTH_RANGES).
      */
-public static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
+    public static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
 
     /**
      * Shared library card helper (CLOSE_ONLY).
      */
-public static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
+    public static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
 
     /**
      * Shared library card helper (EQUIPMENT_TYPE).
      */
-public static final String EQUIPMENT_TYPE = "Equipment";
+    public static final String EQUIPMENT_TYPE = "Equipment";
 
     /**
      * Shared library card helper (actorScopedMinionArgument).
      */
-public static EntityChoiceArgument actorScopedMinionArgument(BiPredicate<View, View> filter) {
+    public static EntityChoiceArgument actorScopedMinionArgument(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.CARD)
                 .candidates(av -> {
@@ -100,7 +65,7 @@ public static EntityChoiceArgument actorScopedMinionArgument(BiPredicate<View, V
     /**
      * Shared library card helper (addBlood).
      */
-public static void addBlood(View minion, int amount) {
+    public static void addBlood(View minion, int amount) {
         if (minion != null && amount > 0) {
             minion.set(Attributes.BLOOD, minion.optionalInteger(Attributes.BLOOD, 0) + amount);
         }
@@ -109,7 +74,7 @@ public static void addBlood(View minion, int amount) {
     /**
      * Shared library card helper (applyUnpreventableDamage).
      */
-public static void applyUnpreventableDamage(Game game, View minion, int amount) {
+    public static void applyUnpreventableDamage(Game game, View minion, int amount) {
         if (isVampire().test(game, minion)) {
             int cur = minion.optionalInteger(Attributes.BLOOD, 0);
             if (cur >= amount) {
@@ -127,7 +92,7 @@ public static void applyUnpreventableDamage(Game game, View minion, int amount) 
     /**
      * Shared library card helper (ashHeapLibraryCardIds).
      */
-public static List<UUID> ashHeapLibraryCardIds(Game game, UUID playerId) {
+    public static List<UUID> ashHeapLibraryCardIds(Game game, UUID playerId) {
         return game.view().player(playerId).ashHeap().stream()
                 .filter(c -> c.optionalCard().map(card -> !card.isVampire()).orElse(false))
                 .map(View::id)
@@ -137,7 +102,7 @@ public static List<UUID> ashHeapLibraryCardIds(Game game, UUID playerId) {
     /**
      * Shared library card helper (attachCombatEffect).
      */
-public static void attachCombatEffect(Game game, CombatView combat, String defId, UUID subjectId) {
+    public static void attachCombatEffect(Game game, CombatView combat, String defId, UUID subjectId) {
         CombatEffectDefinition def = game.combatEffectDefinitions().byId(defId);
         CombatEffectView promoted = CombatEffectView.builder(game)
                 .combatId(combat.id())
@@ -154,7 +119,7 @@ public static void attachCombatEffect(Game game, CombatView combat, String defId
     /**
      * Shared library card helper (attachEffectCardTo).
      */
-public static void attachEffectCardTo(Game game, ActionEffectView eff, View host, UUID controllerId) {
+    public static void attachEffectCardTo(Game game, ActionEffectView eff, View host, UUID controllerId) {
         eff.optionalId(Attributes.SOURCE_CARD)
                 .flatMap(cid -> findView_ReactionWave18(game, cid))
                 .ifPresent(card -> {
@@ -168,7 +133,7 @@ public static void attachEffectCardTo(Game game, ActionEffectView eff, View host
     /**
      * Shared library card helper (burnBloodOrLife).
      */
-public static void burnBloodOrLife(Game game, View minion, int amount) {
+    public static void burnBloodOrLife(Game game, View minion, int amount) {
         if (isVampire().test(game, minion)) {
             int cur = minion.optionalInteger(Attributes.BLOOD, 0);
             int burn = Math.min(cur, amount);
@@ -189,7 +154,7 @@ public static void burnBloodOrLife(Game game, View minion, int amount) {
     /**
      * Shared library card helper (burnPool).
      */
-public static void burnPool(Game game, PlayerView player, int amount) {
+    public static void burnPool(Game game, PlayerView player, int amount) {
         if (player != null && amount > 0) {
             int next = Math.max(0, player.pool() - amount);
             player.set(Attributes.POOL, next);
@@ -202,7 +167,7 @@ public static void burnPool(Game game, PlayerView player, int amount) {
     /**
      * Shared library card helper (burnUpToBlood).
      */
-public static void burnUpToBlood(View vampire, int amount) {
+    public static void burnUpToBlood(View vampire, int amount) {
         int cur = vampire.optionalInteger(Attributes.BLOOD, 0);
         if (cur > 0) {
             vampire.set(Attributes.BLOOD, Math.max(0, cur - amount));
@@ -212,7 +177,7 @@ public static void burnUpToBlood(View vampire, int amount) {
     /**
      * Shared library card helper (cancelWindowCard).
      */
-public static Optional<Card> cancelWindowCard(GameActionView parent) {
+    public static Optional<Card> cancelWindowCard(GameActionView parent) {
         if (parent == null) {
             return Optional.empty();
         }
@@ -223,7 +188,7 @@ public static Optional<Card> cancelWindowCard(GameActionView parent) {
     /**
      * Shared library card helper (cancelWindowCardMatches).
      */
-public static boolean cancelWindowCardMatches(
+    public static boolean cancelWindowCardMatches(
             Game game, View subject, boolean requireYoungerActor,
             Set<String> allowedTypes, Set<String> requiredAnyDisciplines) {
         GameActionView parent = game.view().currentGameAction().orElse(null);
@@ -254,14 +219,14 @@ public static boolean cancelWindowCardMatches(
     /**
      * Shared library card helper (capacityOf).
      */
-public static int capacityOf(View v) {
+    public static int capacityOf(View v) {
         return v != null ? v.integerValue(Attributes.CAPACITY, 0).value() : 0;
     }
 
     /**
      * Shared library card helper (discOption).
      */
-public static GameActionDefinitionBuilder discOption(
+    public static GameActionDefinitionBuilder discOption(
             CombatEffectDefinition.Builder effect,
             String discCode,
             boolean superior,
@@ -283,7 +248,7 @@ public static GameActionDefinitionBuilder discOption(
     /**
      * Shared library card helper (discardPlayedHandCard).
      */
-public static void discardPlayedHandCard(Game game, GameActionView av) {
+    public static void discardPlayedHandCard(Game game, GameActionView av) {
         av.provider().ifPresent(card -> {
             Region region = card.optionalEnum(Attributes.REGION, Region.class, null);
             if (region == Region.HAND || region == Region.AS_IS_PLAYED) {
@@ -296,7 +261,7 @@ public static void discardPlayedHandCard(Game game, GameActionView av) {
     /**
      * Shared library card helper (existsActorScopedView).
      */
-public static BiPredicate<Game, View> existsActorScopedView(BiPredicate<View, View> filter) {
+    public static BiPredicate<Game, View> existsActorScopedView(BiPredicate<View, View> filter) {
         return (game, actor) -> game != null && actor != null
                 && game.views().anyMatch(v -> filter.test(actor, v));
     }
@@ -304,7 +269,7 @@ public static BiPredicate<Game, View> existsActorScopedView(BiPredicate<View, Vi
     /**
      * Shared library card helper (findUnlockedAttachedByCardId).
      */
-public static Optional<View> findUnlockedAttachedByCardId(View host, String cardId) {
+    public static Optional<View> findUnlockedAttachedByCardId(View host, String cardId) {
         if (host == null) {
             return Optional.empty();
         }
@@ -317,7 +282,7 @@ public static Optional<View> findUnlockedAttachedByCardId(View host, String card
     /**
      * Shared library card helper (findView).
      */
-public static Optional<View> findView(Game game, UUID id) {
+    public static Optional<View> findView(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
@@ -325,7 +290,7 @@ public static Optional<View> findView(Game game, UUID id) {
     /**
      * Shared library card helper (findView_ActionWave14).
      */
-public static Optional<View> findView_ActionWave14(Game game, UUID id) {
+    public static Optional<View> findView_ActionWave14(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
@@ -333,7 +298,7 @@ public static Optional<View> findView_ActionWave14(Game game, UUID id) {
     /**
      * Shared library card helper (findView_ReactionWave18).
      */
-public static Optional<View> findView_ReactionWave18(Game game, UUID id) {
+    public static Optional<View> findView_ReactionWave18(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
@@ -341,7 +306,7 @@ public static Optional<View> findView_ReactionWave18(Game game, UUID id) {
     /**
      * Shared library card helper (handStrikeDefinition).
      */
-public static StrikeDefinition handStrikeDefinition(String defId, String cardId, int bonusDamage) {
+    public static StrikeDefinition handStrikeDefinition(String defId, String cardId, int bonusDamage) {
         return StrikeDefinition.builder(defId, StrikeKind.HAND_STRIKE)
                 .allowedRanges(CLOSE_ONLY)
                 .bonusDamage(bonusDamage)
@@ -369,7 +334,7 @@ public static StrikeDefinition handStrikeDefinition(String defId, String cardId,
     /**
      * Shared library card helper (hasCardType).
      */
-public static boolean hasCardType(Card c, String expectedType) {
+    public static boolean hasCardType(Card c, String expectedType) {
         String type = c.get(Card.TYPE);
         if (type == null || expectedType == null) {
             return false;
@@ -385,7 +350,7 @@ public static boolean hasCardType(Card c, String expectedType) {
     /**
      * Shared library card helper (hasDisciplineLevel).
      */
-public static boolean hasDisciplineLevel(View minion, String disc, boolean superior) {
+    public static boolean hasDisciplineLevel(View minion, String disc, boolean superior) {
         String fullName = DisciplineHelper.toDiscipline(disc.toLowerCase());
         String key = fullName != null ? fullName : disc;
         DisciplineLevel lvl = minion.enumValue(key, DisciplineLevel.class).value();
@@ -398,7 +363,7 @@ public static boolean hasDisciplineLevel(View minion, String disc, boolean super
     /**
      * Shared library card helper (inPlayMinionArgument).
      */
-public static EntityChoiceArgument inPlayMinionArgument(BiPredicate<Game, View> filter) {
+    public static EntityChoiceArgument inPlayMinionArgument(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.CARD)
                 .candidates(av -> av.game().views()
@@ -411,7 +376,7 @@ public static EntityChoiceArgument inPlayMinionArgument(BiPredicate<Game, View> 
     /**
      * Shared library card helper (isActionSucceeded).
      */
-public static BiPredicate<Game, View> isActionSucceeded() {
+    public static BiPredicate<Game, View> isActionSucceeded() {
         return (game, s) -> game.view().currentAction()
                 .flatMap(ActionView::outcome)
                 .map(o -> o == ActionOutcome.SUCCESSFUL)
@@ -421,7 +386,7 @@ public static BiPredicate<Game, View> isActionSucceeded() {
     /**
      * Shared library card helper (isAttachedReadyBearer).
      */
-public static boolean isAttachedReadyBearer(Game game, View provider, View subject) {
+    public static boolean isAttachedReadyBearer(Game game, View provider, View subject) {
         return game != null
                 && provider != null && provider.isInPlay() && !provider.isContested()
                 && subject != null && isReady().test(game, subject)
@@ -431,19 +396,19 @@ public static boolean isAttachedReadyBearer(Game game, View provider, View subje
     /**
      * Shared library card helper (isYoungerVampire).
      */
-public static boolean isYoungerVampire(Game game, View candidate, View reference) {
+    public static boolean isYoungerVampire(Game game, View candidate, View reference) {
         if (candidate == null || reference == null) {
             return false;
         }
         return isVampire().test(game, candidate)
                 && candidate.integerValue(Attributes.CAPACITY, 0).value()
-                        < reference.integerValue(Attributes.CAPACITY, 0).value();
+                < reference.integerValue(Attributes.CAPACITY, 0).value();
     }
 
     /**
      * Shared library card helper (matchesParentCardCategory).
      */
-public static boolean matchesParentCardCategory(GameActionView parent, Card card, String category) {
+    public static boolean matchesParentCardCategory(GameActionView parent, Card card, String category) {
         return switch (category) {
             case "Action" -> parent.actionType() == GameActionType.ACTION
                     && parent.provider().flatMap(View::optionalCard).isPresent();
@@ -455,7 +420,7 @@ public static boolean matchesParentCardCategory(GameActionView parent, Card card
         };
     }
 
-/**
+    /**
      * Returns the number of oath counters placed on {@code target} by {@code sourceVampireId}.
      *
      * @param target          vampire view carrying oath counters, may be {@code null}
@@ -473,7 +438,7 @@ public static boolean matchesParentCardCategory(GameActionView parent, Card card
     /**
      * Shared library card helper (parseOathCounters).
      */
-public static Map<UUID, Integer> parseOathCounters(String raw) {
+    public static Map<UUID, Integer> parseOathCounters(String raw) {
         Map<UUID, Integer> map = new LinkedHashMap<>();
         if (raw == null || raw.isBlank()) {
             return map;
@@ -498,7 +463,7 @@ public static Map<UUID, Integer> parseOathCounters(String raw) {
     /**
      * Shared library card helper (parseUuidCsv).
      */
-public static List<UUID> parseUuidCsv(String raw) {
+    public static List<UUID> parseUuidCsv(String raw) {
         if (raw == null || raw.isBlank()) {
             return Collections.emptyList();
         }
@@ -519,7 +484,7 @@ public static List<UUID> parseUuidCsv(String raw) {
     /**
      * Shared library card helper (payActionBloodCost).
      */
-public static void payActionBloodCost(ActionView action, int cost) {
+    public static void payActionBloodCost(ActionView action, int cost) {
         if (cost > 0) {
             StandardGameActions.payBlood(action.actingMinion(), cost);
         }
@@ -528,7 +493,7 @@ public static void payActionBloodCost(ActionView action, int cost) {
     /**
      * Shared library card helper (queueStandaloneCombat).
      */
-public static void queueStandaloneCombat(Game game, UUID actingId, UUID defendingId) {
+    public static void queueStandaloneCombat(Game game, UUID actingId, UUID defendingId) {
         game.view().set(Attributes.QUEUED_COMBAT_ACTING, actingId);
         game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, defendingId);
     }
@@ -536,29 +501,79 @@ public static void queueStandaloneCombat(Game game, UUID actingId, UUID defendin
     /**
      * Shared library card helper (referendumVotingWindow).
      */
-public static BiPredicate<Game, View> referendumVotingWindow() {
-        return allOf(hasActiveReferendum(), inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING));
+    public static BiPredicate<Game, View> referendumVotingWindow() {
+        return allOf(
+                hasActiveReferendum(),
+                inReferendumState(ReferendumState.PRE_POLLING, ReferendumState.POLLING),
+                (game, subject) -> game.view().currentReferendum()
+                        .map(ref -> !ref.optionalBoolean(Attributes.AUTO_PASSED, false))
+                        .orElse(false));
     }
 
     /**
-     * Shared library card helper (reflexCancelFrenzyAction).
+     * Shared library card helper (reflexCancelFrenzyAction) with zero blood cost.
+     *
+     * @param discipline required discipline code (e.g. {@code "abo"})
+     * @return configured reflex frenzy-cancellation builder
      */
-public static GameActionDefinitionBuilder reflexCancelFrenzyAction(String discipline) {
+    public static GameActionDefinitionBuilder reflexCancelFrenzyAction(String discipline) {
+        return reflexCancelFrenzyAction(discipline, 0);
+    }
+
+    /**
+     * Shared library card helper building a {@code [REFLEX]} reaction canceling a frenzy card
+     * played on this vampire as it is played.
+     *
+     * @param discipline required discipline code (e.g. {@code "abo"})
+     * @param bloodCost  printed blood cost required to play this reflex (0 if free)
+     * @return configured reflex frenzy-cancellation builder
+     */
+    public static GameActionDefinitionBuilder reflexCancelFrenzyAction(String discipline, int bloodCost) {
+        BiPredicate<Game, View> frenzyOnSelf = (game, subject) -> {
+            GameActionView ga = game.view().currentGameAction().orElse(null);
+            if (ga == null || !ga.provider().flatMap(View::optionalCard).map(Card::isFrenzy).orElse(false)) {
+                return false;
+            }
+            if (subject == null) {
+                return false;
+            }
+            if (Optional.of(subject.id()).equals(ga.subjectId())
+                    || Optional.of(subject.id()).equals(ga.optionalId(Attributes.TARGET_MINION))) {
+                return true;
+            }
+            // [LSJ 20051113]: Combat frenzy cards played by opposing combatant (e.g. Terror Frenzy)
+            // target the opposing minion implicitly via CombatView.
+            return ga.definition().type() == GameActionType.COMBAT
+                    && game.view().currentCombat()
+                    .filter(c -> ga.subjectId()
+                            .map(casterId -> subject.id().equals(c.opposingMinionId(casterId)))
+                            .orElse(false))
+                    .isPresent();
+        };
+        BiPredicate<Game, View> usability = bloodCost > 0
+                ? allOf(isReady(), canPayBlood(bloodCost), frenzyOnSelf)
+                : allOf(isReady(), frenzyOnSelf);
         return GameActionDefinitionBuilder.create()
                 .reaction()
+                .reflex()
                 .assignable(vampireWith(discipline))
-                .usable(allOf(isReady(), inWindow(GameWindow.CANCEL_WINDOW), hasPriority(),
-                        (game, subject) -> game.view().currentGameAction()
-                                .flatMap(ga -> ga.provider().flatMap(View::optionalCard))
-                                .map(Card::isFrenzy)
-                                .orElse(false)))
-                .evaluate((game, av) -> av.cancelParent());
+                .usable(StandardGameActions.handProviderUsable())
+                .usable(usability)
+                .evaluate((game, av) -> {
+                    av.cancelParent();
+                    av.provider().ifPresent(card -> {
+                        card.moveTo(Region.ASH_HEAP);
+                        card.optionalId(Attributes.OWNER)
+                                .map(game.view()::player)
+                                .ifPresent(PlayerView::reconcile);
+                    });
+                });
     }
 
     /**
      * Shared library card helper (retrieveAshHeapLibraryCard).
      */
-public static void retrieveAshHeapLibraryCard(Game game, ActionView action) {
+    public static void retrieveAshHeapLibraryCard(Game game, ActionView action) {
         action.optionalId(Attributes.TARGET_CARD)
                 .flatMap(cid -> findView_ActionWave14(game, cid))
                 .ifPresent(card -> {
@@ -570,7 +585,7 @@ public static void retrieveAshHeapLibraryCard(Game game, ActionView action) {
     /**
      * Shared library card helper (shuffleIntoOwnerLibrary).
      */
-public static void shuffleIntoOwnerLibrary(Game game, View card) {
+    public static void shuffleIntoOwnerLibrary(Game game, View card) {
         UUID attachedTo = card.optionalId(Attributes.ATTACHED_TO).orElse(null);
         if (attachedTo != null && game.hasView(attachedTo)) {
             game.getView(attachedTo).detachView(card);
@@ -587,7 +602,7 @@ public static void shuffleIntoOwnerLibrary(Game game, View card) {
     /**
      * Shared library card helper (startingLifeOf).
      */
-public static int startingLifeOf(View v) {
+    public static int startingLifeOf(View v) {
         return v.optionalCard()
                 .map(c -> Conversions.toInteger(c.get(Card.LIFE)))
                 .orElse(0);
@@ -596,7 +611,7 @@ public static int startingLifeOf(View v) {
     /**
      * Shared library card helper (transferEquipmentOrRetainer).
      */
-public static void transferEquipmentOrRetainer(Game game, View card, View newHost) {
+    public static void transferEquipmentOrRetainer(Game game, View card, View newHost) {
         if (newHost == null
                 || newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
             return;
@@ -621,7 +636,7 @@ public static void transferEquipmentOrRetainer(Game game, View card, View newHos
     /**
      * Shared library card helper (youngerUncontrolledClanIds).
      */
-public static List<UUID> youngerUncontrolledClanIds(Game game, View actor, String clan) {
+    public static List<UUID> youngerUncontrolledClanIds(Game game, View actor, String clan) {
         if (game == null || actor == null) {
             return List.of();
         }
@@ -637,7 +652,7 @@ public static List<UUID> youngerUncontrolledClanIds(Game game, View actor, Strin
     /**
      * Shared library card helper (youngerVampireChoice).
      */
-public static EntityChoiceArgument youngerVampireChoice() {
+    public static EntityChoiceArgument youngerVampireChoice() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)

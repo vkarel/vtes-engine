@@ -1,12 +1,11 @@
 package net.vekn.vtes.effects;
 
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.Value;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

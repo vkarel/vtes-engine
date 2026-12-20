@@ -1,16 +1,10 @@
 package net.vekn.vtes.events;
 
-import java.util.UUID;
-
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.messages.ArgumentValue;
 import net.vekn.vtes.triggers.TriggerContext;
+
+import java.util.UUID;
 
 /**
  * Static factory class for creating standard {@link GameEvent} instances.
@@ -63,7 +57,7 @@ public class Events {
      *
      * @param gameActionId the UUID of the game action
      * @param argumentName the name of the argument
-     * @param value the serialized value of the argument
+     * @param value        the serialized value of the argument
      * @return a new {@link GameActionArgumentEvent}
      */
     public static GameActionArgumentEvent gameActionArgument(UUID gameActionId, String argumentName, String value) {

@@ -1,107 +1,28 @@
 package net.vekn.vtes.effects.standard;
 
-import net.vekn.vtes.effects.definitions.ActionContextCondition;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionDefinitions;
-import net.vekn.vtes.effects.definitions.ActionDefinitionsRepository;
-import net.vekn.vtes.effects.definitions.ActionEffectConsumer;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinitions;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinitionsRepository;
-import net.vekn.vtes.effects.arguments.AllocationArgument;
-import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.definitions.BlockRestrictionPredicate;
-import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.*;
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.effects.*;
+import net.vekn.vtes.effects.arguments.*;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.combat.CombatEffectDefinitions;
 import net.vekn.vtes.effects.combat.CombatEffectDefinitionsRepository;
-import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.combat.DeclaredStrike;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.EnumAttributeEffect;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.definitions.GameActionDefinitions;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionsRepository;
-import net.vekn.vtes.effects.arguments.NumberRangeArgument;
-import net.vekn.vtes.effects.NumericAttributeEffect;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.definitions.ReferendumDefinition;
-import net.vekn.vtes.effects.definitions.ReferendumDefinitions;
-import net.vekn.vtes.effects.definitions.ReferendumDefinitionsRepository;
-import net.vekn.vtes.effects.TimedMinionRestrictions;
+import net.vekn.vtes.effects.definitions.*;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.exceptions.EngineNoSuchElementException;
+import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 import java.util.function.ToIntFunction;
 
-import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.Cards;
-import net.vekn.vtes.cards.DisciplineHelper;
-import net.vekn.vtes.cards.Disciplines;
-import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.DrawActionRole;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.MinionRestriction;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.exceptions.TraceContext;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
-import net.vekn.vtes.exceptions.EngineNoSuchElementException;
-import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
-import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.MinionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
-
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.controlsEdge;
-import static net.vekn.vtes.cards.CardRequirements.hasPriority;
-import static net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inRegion;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Factory and registry of standard game actions defined by the VTES rules
@@ -287,7 +208,9 @@ public final class StandardGameActions {
      * The Edge (once per unlock phase, without burning The Edge).
      */
     public static final String EDGE_UNLOCK_POOL = "standard_edge_unlock_pool";
-    /** Standard game action ID for burning a Political Action card from hand for 1 vote during polling. */
+    /**
+     * Standard game action ID for burning a Political Action card from hand for 1 vote during polling.
+     */
     public static final String BURN_POLITICAL_CARD_FOR_VOTE = "standard_burn_political_card_for_vote";
 
     /**
@@ -369,33 +292,61 @@ public final class StandardGameActions {
      */
     public static final String CAST_BALLOT = "standard_cast_ballot";
 
-    /** Card ID for {@code Bravo} archetype master card. */
+    /**
+     * Card ID for {@code Bravo} archetype master card.
+     */
     public static final String ARCHETYPE_BRAVO = "100247";
-    /** Card ID for {@code Capitalist} archetype master card. */
+    /**
+     * Card ID for {@code Capitalist} archetype master card.
+     */
     public static final String ARCHETYPE_CAPITALIST = "100292";
-    /** Card ID for {@code Cavalier} archetype master card. */
+    /**
+     * Card ID for {@code Cavalier} archetype master card.
+     */
     public static final String ARCHETYPE_CAVALIER = "100310";
-    /** Card ID for {@code Conniver} archetype master card. */
+    /**
+     * Card ID for {@code Conniver} archetype master card.
+     */
     public static final String ARCHETYPE_CONNIVER = "100407";
-    /** Card ID for {@code Creep Show} archetype master card. */
+    /**
+     * Card ID for {@code Creep Show} archetype master card.
+     */
     public static final String ARCHETYPE_CREEP_SHOW = "100442";
-    /** Card ID for {@code Curmudgeon} archetype master card. */
+    /**
+     * Card ID for {@code Curmudgeon} archetype master card.
+     */
     public static final String ARCHETYPE_CURMUDGEON = "100482";
-    /** Card ID for {@code Dabbler} archetype master card. */
+    /**
+     * Card ID for {@code Dabbler} archetype master card.
+     */
     public static final String ARCHETYPE_DABBLER = "100485";
-    /** Card ID for {@code Guru} archetype master card. */
+    /**
+     * Card ID for {@code Guru} archetype master card.
+     */
     public static final String ARCHETYPE_GURU = "100872";
-    /** Card ID for {@code Loner} archetype master card. */
+    /**
+     * Card ID for {@code Loner} archetype master card.
+     */
     public static final String ARCHETYPE_LONER = "101121";
-    /** Card ID for {@code Monster} archetype master card. */
+    /**
+     * Card ID for {@code Monster} archetype master card.
+     */
     public static final String ARCHETYPE_MONSTER = "101242";
-    /** Card ID for {@code Perfectionist} archetype master card. */
+    /**
+     * Card ID for {@code Perfectionist} archetype master card.
+     */
     public static final String ARCHETYPE_PERFECTIONIST = "101388";
-    /** Card ID for {@code Rebel} archetype master card. */
+    /**
+     * Card ID for {@code Rebel} archetype master card.
+     */
     public static final String ARCHETYPE_REBEL = "101564";
-    /** Card ID for {@code Sociopath} archetype master card. */
+    /**
+     * Card ID for {@code Sociopath} archetype master card.
+     */
     public static final String ARCHETYPE_SOCIOPATH = "101823";
-    /** Card ID for {@code Traditionalist} archetype master card. */
+    /**
+     * Card ID for {@code Traditionalist} archetype master card.
+     */
     public static final String ARCHETYPE_TRADITIONALIST = "102005";
     /**
      * Card ID for {@code Saulot's Avenging Fist} unique Salubri archetype master
@@ -454,32 +405,58 @@ public final class StandardGameActions {
      */
     public static final String DABBLER_OPTION_BURN_TO_UNLOCK = "Burn 1 blood to unlock";
 
-    /** Card ID for {@code Blood Doll}. */
+    /**
+     * Card ID for {@code Blood Doll}.
+     */
     public static final String CARD_BLOOD_DOLL = "100199";
-    /** Card ID for {@code The Coven}. */
+    /**
+     * Card ID for {@code The Coven}.
+     */
     public static final String CARD_THE_COVEN = "100435";
-    /** Card ID for {@code Failsafe}. */
+    /**
+     * Card ID for {@code Failsafe}.
+     */
     public static final String CARD_FAILSAFE = "100691";
-    /** Card ID for {@code Galaric's Legacy}. */
+    /**
+     * Card ID for {@code Galaric's Legacy}.
+     */
     public static final String CARD_GALARICS_LEGACY = "100798";
-    /** Card ID for {@code Life in the City}. */
+    /**
+     * Card ID for {@code Life in the City}.
+     */
     public static final String CARD_LIFE_IN_THE_CITY = "101104";
-    /** Card ID for {@code Vessel}. */
+    /**
+     * Card ID for {@code Vessel}.
+     */
     public static final String CARD_VESSEL = "102113";
-    /** Card ID for {@code Villein}. */
+    /**
+     * Card ID for {@code Villein}.
+     */
     public static final String CARD_VILLEIN = "102121";
-    /** Card ID for {@code Wash}. */
+    /**
+     * Card ID for {@code Wash}.
+     */
     public static final String CARD_WASH = "102151";
-    /** Card ID for {@code Wider View}. */
+    /**
+     * Card ID for {@code Wider View}.
+     */
     public static final String CARD_WIDER_VIEW = "102180";
 
-    /** Provided game action ID for {@code The Coven} (+2 blood). */
+    /**
+     * Provided game action ID for {@code The Coven} (+2 blood).
+     */
     public static final String THE_COVEN_ADD_BLOOD = "100435:add_blood";
-    /** Provided game action ID for {@code Failsafe} (burn for +4 pool). */
+    /**
+     * Provided game action ID for {@code Failsafe} (burn for +4 pool).
+     */
     public static final String FAILSAFE_BURN_FOR_POOL = "100691:burn_for_pool";
-    /** Provided game action ID for {@code Vessel} (move 1 blood to pool). */
+    /**
+     * Provided game action ID for {@code Vessel} (move 1 blood to pool).
+     */
     public static final String VESSEL_BLOOD_TO_POOL = "102113:blood_to_pool";
-    /** Provided game action ID for {@code Vessel} (move 1 pool to blood). */
+    /**
+     * Provided game action ID for {@code Vessel} (move 1 pool to blood).
+     */
     public static final String VESSEL_POOL_TO_BLOOD = "102113:pool_to_blood";
     /**
      * Provided game action ID for {@code Wider View} (1 transfer to cycle crypt).
@@ -491,7 +468,9 @@ public final class StandardGameActions {
      */
     public static final String WIDER_VIEW_BURN_FOR_POOL = "102180:burn_for_pool";
 
-    /** Card ID for {@code Therbold Realty}. */
+    /**
+     * Card ID for {@code Therbold Realty}.
+     */
     public static final String CARD_THERBOLD_REALTY = "101968";
     /**
      * Provided game action ID for {@code The Parthenon} (+1 master phase action).
@@ -532,20 +511,34 @@ public final class StandardGameActions {
      * antitribu you control).
      */
     public static final String TWISTED_FOREST_STEALTH = "102050:use";
-    /** Provided game action ID for {@code The Rack} (+2 blood in unlock phase). */
+    /**
+     * Provided game action ID for {@code The Rack} (+2 blood in unlock phase).
+     */
     public static final String RACK_GAIN_BLOOD = "101536:use";
-    /** Provided game action ID for {@code The Rack} (steal location). */
+    /**
+     * Provided game action ID for {@code The Rack} (steal location).
+     */
     public static final String RACK_STEAL = "101536:steal";
 
-    /** Card ID for {@code Club Zombie}. */
+    /**
+     * Card ID for {@code Club Zombie}.
+     */
     public static final String CARD_CLUB_ZOMBIE = "100367";
-    /** Card ID for {@code The Hungry Coyote}. */
+    /**
+     * Card ID for {@code The Hungry Coyote}.
+     */
     public static final String CARD_THE_HUNGRY_COYOTE = "100945";
-    /** Card ID for {@code Ventrue Headquarters}. */
+    /**
+     * Card ID for {@code Ventrue Headquarters}.
+     */
     public static final String CARD_VENTRUE_HEADQUARTERS = "102109";
-    /** Provided game action ID for {@code Channel 10} (+2 intercept). */
+    /**
+     * Provided game action ID for {@code Channel 10} (+2 intercept).
+     */
     public static final String CHANNEL_10_INTERCEPT = "100327:use";
-    /** Provided game action ID for {@code Club Zombie} (+1 intercept). */
+    /**
+     * Provided game action ID for {@code Club Zombie} (+1 intercept).
+     */
     public static final String CLUB_ZOMBIE_INTERCEPT = "100367:use";
     /**
      * Provided game action ID for {@code Club Zombie} (+1 blood in unlock phase).
@@ -576,18 +569,30 @@ public final class StandardGameActions {
      * player's minion).
      */
     public static final String KRCG_INTERCEPT_OTHER = "101067:use_other";
-    /** Provided game action ID for {@code The Mausoleum, Venice} (cast votes). */
+    /**
+     * Provided game action ID for {@code The Mausoleum, Venice} (cast votes).
+     */
     public static final String MAUSOLEUM_VENICE_VOTES = "101187:use";
-    /** Provided game action ID for {@code WMRH Talk Radio} (+1 intercept). */
+    /**
+     * Provided game action ID for {@code WMRH Talk Radio} (+1 intercept).
+     */
     public static final String WMRH_INTERCEPT = "102189:use";
 
-    /** Card ID for {@code Centralized Background Check}. */
+    /**
+     * Card ID for {@code Centralized Background Check}.
+     */
     public static final String CARD_CENTRALIZED_BACKGROUND_CHECK = "100315";
-    /** Card ID for {@code Communal Haven: Temple}. */
+    /**
+     * Card ID for {@code Communal Haven: Temple}.
+     */
     public static final String CARD_COMMUNAL_HAVEN_TEMPLE = "100386";
-    /** Card ID for {@code The Line}. */
+    /**
+     * Card ID for {@code The Line}.
+     */
     public static final String CARD_THE_LINE = "101110";
-    /** Card ID for {@code The Shard, London}. */
+    /**
+     * Card ID for {@code The Shard, London}.
+     */
     public static final String CARD_THE_SHARD_LONDON = "102244";
     /**
      * Provided game action ID for {@code Circulatory System Outlet} (steal
@@ -599,7 +604,9 @@ public final class StandardGameActions {
      * by 1).
      */
     public static final String THE_LINE_PAY_BLOOD = "101110:pay_blood";
-    /** Provided game action ID for {@code The Line} (steal location). */
+    /**
+     * Provided game action ID for {@code The Line} (steal location).
+     */
     public static final String THE_LINE_STEAL = "101110:steal";
     /**
      * Provided game action ID for {@code The Shard, London} (reduce pool cost by
@@ -611,7 +618,9 @@ public final class StandardGameActions {
      * 2).
      */
     public static final String THE_SHARD_PAY_BLOOD = "102244:pay_blood";
-    /** Provided game action ID for {@code The Shard, London} (steal location). */
+    /**
+     * Provided game action ID for {@code The Shard, London} (steal location).
+     */
     public static final String THE_SHARD_STEAL = "102244:steal";
     /**
      * Provided game action ID for {@code Storage Annex} (exchange hand card with
@@ -643,11 +652,17 @@ public final class StandardGameActions {
      * pool).
      */
     public static final String WEEPING_STONE_BURN = "102167:burn";
-    /** Card ID for {@code Charisma}. */
+    /**
+     * Card ID for {@code Charisma}.
+     */
     public static final String CARD_CHARISMA = "100332";
-    /** Card ID for {@code Tension in the Ranks}. */
+    /**
+     * Card ID for {@code Tension in the Ranks}.
+     */
     public static final String CARD_TENSION_IN_THE_RANKS = "101958";
-    /** Card ID for {@code Forward Momentum}. */
+    /**
+     * Card ID for {@code Forward Momentum}.
+     */
     public static final String CARD_FORWARD_MOMENTUM = "102323";
     /**
      * Provided game action ID for {@code Fragment of the Book of Nod} (lock to draw
@@ -679,13 +694,21 @@ public final class StandardGameActions {
      * unlock acting Path of Cathari vampire).
      */
     public static final String FORWARD_MOMENTUM_UNLOCK = "102323:unlock";
-    /** Card ID for {@code Ravnos Cache}. */
+    /**
+     * Card ID for {@code Ravnos Cache}.
+     */
     public static final String CARD_RAVNOS_CACHE = "101552";
-    /** Card ID for {@code Ravnos Carnival}. */
+    /**
+     * Card ID for {@code Ravnos Carnival}.
+     */
     public static final String CARD_RAVNOS_CARNIVAL = "101553";
-    /** Card ID for {@code Cursed Abattoir}. */
+    /**
+     * Card ID for {@code Cursed Abattoir}.
+     */
     public static final String CARD_CURSED_ABATTOIR = "102313";
-    /** Card ID for {@code Fleshforge Chamber}. */
+    /**
+     * Card ID for {@code Fleshforge Chamber}.
+     */
     public static final String CARD_FLESHFORGE_CHAMBER = "102354";
     /**
      * Provided game action ID for {@code Oxford University, England} (lock + burn X
@@ -697,25 +720,45 @@ public final class StandardGameActions {
      * counter to location).
      */
     public static final String RAVNOS_CACHE_ADD_COUNTERS = "101552:add";
-    /** Card ID for {@code Deep Song}. */
+    /**
+     * Card ID for {@code Deep Song}.
+     */
     public static final String CARD_DEEP_SONG = "100515";
-    /** Card ID for {@code Fiendish Tongue}. */
+    /**
+     * Card ID for {@code Fiendish Tongue}.
+     */
     public static final String CARD_FIENDISH_TONGUE = "100726";
-    /** Card ID for {@code Propaganda}. */
+    /**
+     * Card ID for {@code Propaganda}.
+     */
     public static final String CARD_PROPAGANDA = "101495";
-    /** Card ID for {@code Tier of Souls}. */
+    /**
+     * Card ID for {@code Tier of Souls}.
+     */
     public static final String CARD_TIER_OF_SOULS = "101984";
-    /** Card ID for {@code Creeping Sabotage}. */
+    /**
+     * Card ID for {@code Creeping Sabotage}.
+     */
     public static final String CARD_CREEPING_SABOTAGE = "102213";
-    /** Card ID for {@code Abuse of Power}. */
+    /**
+     * Card ID for {@code Abuse of Power}.
+     */
     public static final String CARD_ABUSE_OF_POWER = "102309";
-    /** Card ID for {@code Augury of Doom}. */
+    /**
+     * Card ID for {@code Augury of Doom}.
+     */
     public static final String CARD_AUGURY_OF_DOOM = "102310";
-    /** Card ID for {@code Pillars Fall}. */
+    /**
+     * Card ID for {@code Pillars Fall}.
+     */
     public static final String CARD_PILLARS_FALL = "102333";
-    /** Card ID for {@code Hunting the Beast}. */
+    /**
+     * Card ID for {@code Hunting the Beast}.
+     */
     public static final String CARD_HUNTING_THE_BEAST = "102356";
-    /** Card ID for {@code Phantasmagoria}. */
+    /**
+     * Card ID for {@code Phantasmagoria}.
+     */
     public static final String CARD_PHANTASMAGORIA = "102358";
     /**
      * Game action ID for {@code Fiendish Tongue} (Tzimisce burn 1 blood in discard
@@ -732,37 +775,65 @@ public final class StandardGameActions {
      * blood to an uncontrolled Salubri).
      */
     public static final String HUNTING_THE_BEAST_ADD_BLOOD = "102356:add_blood";
-    /** Card ID for {@code Fee Stake: Corte}. */
+    /**
+     * Card ID for {@code Fee Stake: Corte}.
+     */
     public static final String CARD_FEE_STAKE_CORTE = "100713";
-    /** Card ID for {@code Fee Stake: Los Angeles}. */
+    /**
+     * Card ID for {@code Fee Stake: Los Angeles}.
+     */
     public static final String CARD_FEE_STAKE_LA = "100714";
-    /** Card ID for {@code Fee Stake: Perth}. */
+    /**
+     * Card ID for {@code Fee Stake: Perth}.
+     */
     public static final String CARD_FEE_STAKE_PERTH = "100716";
-    /** Card ID for {@code The Platinum Protocol}. */
+    /**
+     * Card ID for {@code The Platinum Protocol}.
+     */
     public static final String CARD_PLATINUM_PROTOCOL = "102232";
-    /** Card ID for {@code Break the Bonds}. */
+    /**
+     * Card ID for {@code Break the Bonds}.
+     */
     public static final String CARD_BREAK_THE_BONDS = "102247";
-    /** Card ID for {@code Touch of Valeren}. */
+    /**
+     * Card ID for {@code Touch of Valeren}.
+     */
     public static final String CARD_TOUCH_OF_VALEREN = "102262";
-    /** Card ID for {@code Shroud of Decay}. */
+    /**
+     * Card ID for {@code Shroud of Decay}.
+     */
     public static final String CARD_SHROUD_OF_DECAY = "102295";
-    /** Card ID for {@code Enthrall}. */
+    /**
+     * Card ID for {@code Enthrall}.
+     */
     public static final String CARD_ENTHRALL = "102320";
-    /** Card ID for {@code Putrescent Sustenance}. */
+    /**
+     * Card ID for {@code Putrescent Sustenance}.
+     */
     public static final String CARD_PUTRESCENT_SUSTENANCE = "102335";
     /**
      * Internal follow-up game action ID for {@code The Platinum Protocol [pro]}.
      */
     public static final String PLATINUM_PROTOCOL_CORRUPT = "102232:corrupt";
-    /** Internal follow-up game action ID for {@code Break the Bonds [obf]}. */
+    /**
+     * Internal follow-up game action ID for {@code Break the Bonds [obf]}.
+     */
     public static final String BREAK_THE_BONDS_LOCK = "102247:lock";
-    /** Internal follow-up game action ID for {@code Break the Bonds [pre]}. */
+    /**
+     * Internal follow-up game action ID for {@code Break the Bonds [pre]}.
+     */
     public static final String BREAK_THE_BONDS_BLOOD = "102247:blood";
-    /** Internal follow-up game action ID for {@code Keystone Kine [obf]}. */
+    /**
+     * Internal follow-up game action ID for {@code Keystone Kine [obf]}.
+     */
     public static final String KEYSTONE_KINE_BURN_ALLY = "101041:burn_ally";
-    /** Internal follow-up game action ID for {@code Shroud of Decay [obl]}. */
+    /**
+     * Internal follow-up game action ID for {@code Shroud of Decay [obl]}.
+     */
     public static final String SHROUD_OF_DECAY_DISCARD = "102295:discard";
-    /** Internal follow-up game action ID for {@code Enthrall [OBF]/[PRE]}. */
+    /**
+     * Internal follow-up game action ID for {@code Enthrall [OBF]/[PRE]}.
+     */
     public static final String ENTHRALL_DRAW_CRYPT = "102320:draw_crypt";
     /**
      * Internal decision game action ID when a newly played modifier adds a
@@ -785,13 +856,62 @@ public final class StandardGameActions {
      */
     public static final String TRUE_LOVES_FACE_CANCEL = "102041:cancel";
     /**
+     * Cancel-window game action ID allowing the blocking minion to burn blood/life to
+     * cancel {@code Crocodile's Tongue} ({@code 100450}).
+     */
+    public static final String CROCODILES_TONGUE_CANCEL = ActionModifierReactionHelpers.CROCODILES_TONGUE_CANCEL;
+    /**
+     * Optional follow-up decision ID for {@code Forced March [CEL][FOR]} ({@code 100761}).
+     */
+    public static final String FORCED_MARCH_UNLOCK_DECISION = ActionModifierReactionHelpers.FORCED_MARCH_UNLOCK_DECISION;
+    /**
+     * Optional follow-up decision ID for {@code Deadly Secrets [OBF]} ({@code 102376}).
+     */
+    public static final String DEADLY_SECRETS_DRAW_DECISION = ActionModifierReactionHelpers.DEADLY_SECRETS_DRAW_DECISION;
+    /**
+     * Mandatory unlock-phase game action ID resolving {@code Blade Clot} ({@code 100174}) clot counters.
+     */
+    public static final String BLADE_CLOT_RESOLVE = ActionModifierReactionHelpers.BLADE_CLOT_RESOLVE;
+    /**
+     * Follow-up retrieval prompt ID for {@code The Art of Memory} ({@code 100097}).
+     */
+    public static final String ART_OF_MEMORY_RETRIEVE = ActionModifierReactionHelpers.ART_OF_MEMORY_RETRIEVE;
+    /**
+     * Combat effect ID granting {@code Blood Brother Ambush} ({@code 100195}) temporary ally its {@code 2R} strike.
+     */
+    public static final String BLOOD_BROTHER_AMBUSH_STRIKE = ActionModifierReactionHelpers.BLOOD_BROTHER_AMBUSH_STRIKE;
+    /**
+     * Combat effect ID granting {@code Conscripted Statue [VIS]} ({@code 100412}) temporary ally its optional press.
+     */
+    public static final String CONSCRIPTED_STATUE_PRESS = ActionModifierReactionHelpers.CONSCRIPTED_STATUE_PRESS;
+    /**
+     * Interactive pool-burning bid prompt ID for {@code Business Pressure} ({@code 100274}).
+     */
+    public static final String BUSINESS_PRESSURE_BID = ActionModifierReactionHelpers.BUSINESS_PRESSURE_BID;
+    /**
+     * Referendum action ID for cancelling {@code Emissary} ({@code 100638}) votes with an older Camarilla vampire.
+     */
+    public static final String EMISSARY_CANCEL_VOTES = ActionModifierReactionHelpers.EMISSARY_CANCEL_VOTES;
+    /**
+     * Cancel-window action ID for superior {@code False Resonance [CHI]} ({@code 100697}) burn-1-blood cancel.
+     */
+    public static final String FALSE_RESONANCE_ACTIVATE_CANCEL = ActionModifierReactionHelpers.FALSE_RESONANCE_ACTIVATE_CANCEL;
+    /**
+     * Post-combat follow-up prompt ID for {@code Follow the Alpha} ({@code 100756}).
+     */
+    public static final String FOLLOW_THE_ALPHA_PLAY = ActionModifierReactionHelpers.FOLLOW_THE_ALPHA_PLAY;
+    /**
      * Internal follow-up decision ID for attaching {@code Fever Pitch [FOR]/[PRE]}
      * after a successful bleed.
      */
     public static final String FEVER_PITCH_ATTACH_DECISION = "102321:attach_decision";
-    /** Internal follow-up prompt ID for {@code Eulogio Sánchez de los Reyes} library reordering. */
+    /**
+     * Internal follow-up prompt ID for {@code Eulogio Sánchez de los Reyes} library reordering.
+     */
     public static final String EULOGIO_REORDER_LIBRARY = MinionActionResolvers.EULOGIO_REORDER_LIBRARY;
-    /** Internal follow-up prompt ID for {@code Ilonka} post-bleed hand reveal and random discard. */
+    /**
+     * Internal follow-up prompt ID for {@code Ilonka} post-bleed hand reveal and random discard.
+     */
     public static final String ILONKA_BLEED_RESPONSE = MinionActionResolvers.ILONKA_BLEED_RESPONSE;
     /**
      * Internal follow-up decision ID for {@code Rutor's Hand [THA]} allowing the
@@ -929,19 +1049,33 @@ public final class StandardGameActions {
      * burning corruption counters to steal a minion once counters equal or exceed capacity/cost.
      */
     public static final String CAVE_OF_APPLES_STEAL = "100311:steal";
-    /** Card ID for {@code Anarch Salon}. */
+    /**
+     * Card ID for {@code Anarch Salon}.
+     */
     public static final String CARD_ANARCH_SALON = "100056";
-    /** Card ID for {@code Cardinal Benediction}. */
+    /**
+     * Card ID for {@code Cardinal Benediction}.
+     */
     public static final String CARD_CARDINAL_BENEDICTION = "100294";
-    /** Card ID for {@code Disputed Territory}. */
+    /**
+     * Card ID for {@code Disputed Territory}.
+     */
     public static final String CARD_DISPUTED_TERRITORY = "100557";
-    /** Card ID for {@code Domain Challenge}. */
+    /**
+     * Card ID for {@code Domain Challenge}.
+     */
     public static final String CARD_DOMAIN_CHALLENGE = "100570";
-    /** Card ID for {@code Revolutionary Council}. */
+    /**
+     * Card ID for {@code Revolutionary Council}.
+     */
     public static final String CARD_REVOLUTIONARY_COUNCIL = "101631";
-    /** Card ID for {@code Cold War}. */
+    /**
+     * Card ID for {@code Cold War}.
+     */
     public static final String CARD_COLD_WAR = "102312";
-    /** Card ID for {@code Empires Fall}. */
+    /**
+     * Card ID for {@code Empires Fall}.
+     */
     public static final String CARD_EMPIRES_FALL = "102318";
     /**
      * Provided game action ID for {@code Ravnos Cache} (lock to pay equipment pool
@@ -1016,7 +1150,10 @@ public final class StandardGameActions {
 
     static final BiPredicate<Game, View> READY_MINION_ACTION = allOf(
             inPhase(Phase.MINION),
-            isActivePlayer(),
+            anyOf(
+                    isActivePlayer(),
+                    (game, subject) -> game != null && subject != null
+                            && subject.id().equals(game.view().optionalId(Attributes.ENKIL_COG_ACTION_MINION).orElse(null))),
             isReadyAndUnlocked());
 
     private StandardGameActions() {
@@ -1026,12 +1163,16 @@ public final class StandardGameActions {
         return StandardMinionLifecycleActions.hasAnyVampireInTorpor();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#hasAttemptedDiablerieOnTargetThisTurn}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#hasAttemptedDiablerieOnTargetThisTurn}.
+     */
     public static boolean hasAttemptedDiablerieOnTargetThisTurn(View actor, UUID targetId) {
         return StandardMinionLifecycleActions.hasAttemptedDiablerieOnTargetThisTurn(actor, targetId);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#recordDiablerieTargetThisTurn}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#recordDiablerieTargetThisTurn}.
+     */
     public static void recordDiablerieTargetThisTurn(View actor, UUID targetId) {
         StandardMinionLifecycleActions.recordDiablerieTargetThisTurn(actor, targetId);
     }
@@ -1048,7 +1189,9 @@ public final class StandardGameActions {
         return StandardMinionLifecycleActions.hasTransfers(minTransfers);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#drawCard}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#drawCard}.
+     */
     public static GameActionDefinition drawCard() {
         return StandardMinionLifecycleActions.drawCard();
     }
@@ -1075,162 +1218,226 @@ public final class StandardGameActions {
         StandardMinionLifecycleActions.declineCurrentDrawReplacement(player, actionView);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#handCardArgumentValidator}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#handCardArgumentValidator}.
+     */
     public static BiPredicate<GameActionView, String> handCardArgumentValidator() {
         return StandardMinionLifecycleActions.handCardArgumentValidator();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#discardCard}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#discardCard}.
+     */
     public static GameActionDefinition discardCard() {
         return StandardMinionLifecycleActions.discardCard();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#requiresAnarch}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#requiresAnarch}.
+     */
     public static boolean requiresAnarch(View cardView) {
         return StandardMinionLifecycleActions.requiresAnarch(cardView);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#isAnarchCard}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#isAnarchCard}.
+     */
     public static boolean isAnarchCard(View cardView) {
         return StandardMinionLifecycleActions.isAnarchCard(cardView);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#handCardArgument}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#handCardArgument}.
+     */
     public static GameActionArgument handCardArgument(String argumentName) {
         return StandardMinionLifecycleActions.handCardArgument(argumentName);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#influenceTo}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#influenceTo}.
+     */
     public static GameActionDefinition influenceTo() {
         return StandardMinionLifecycleActions.influenceTo();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#influenceFrom}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#influenceFrom}.
+     */
     public static GameActionDefinition influenceFrom() {
         return StandardMinionLifecycleActions.influenceFrom();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#scarceInfluenceOutPoolCost}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#scarceInfluenceOutPoolCost}.
+     */
     public static int scarceInfluenceOutPoolCost(Game game, View subject) {
         return StandardMinionLifecycleActions.scarceInfluenceOutPoolCost(game, subject);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#influenceOut}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#influenceOut}.
+     */
     public static GameActionDefinition influenceOut() {
         return StandardMinionLifecycleActions.influenceOut();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#infernalUnlock}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#infernalUnlock}.
+     */
     public static GameActionDefinition infernalUnlock() {
         return StandardMinionLifecycleActions.infernalUnlock();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#hasNoEligibleMinionForBurnOption}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#hasNoEligibleMinionForBurnOption}.
+     */
     public static boolean hasNoEligibleMinionForBurnOption(Game game, View cardView) {
         return StandardMinionLifecycleActions.hasNoEligibleMinionForBurnOption(game, cardView);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#burnOptionDiscard}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#burnOptionDiscard}.
+     */
     public static GameActionDefinition burnOptionDiscard() {
         return StandardMinionLifecycleActions.burnOptionDiscard();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#redListMark}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#redListMark}.
+     */
     public static GameActionDefinition redListMark() {
         return StandardMinionLifecycleActions.redListMark();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#redListEnterCombatActionDefinition}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#redListEnterCombatActionDefinition}.
+     */
     public static ActionDefinition redListEnterCombatActionDefinition() {
         return StandardMinionLifecycleActions.redListEnterCombatActionDefinition();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#redListEnterCombat}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#redListEnterCombat}.
+     */
     public static GameActionDefinition redListEnterCombat() {
         return StandardMinionLifecycleActions.redListEnterCombat();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#slaveInterceptCombat}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#slaveInterceptCombat}.
+     */
     public static GameActionDefinition slaveInterceptCombat() {
         return StandardMinionLifecycleActions.slaveInterceptCombat();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#hasEventBeenPlayedThisGame}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#hasEventBeenPlayedThisGame}.
+     */
     public static boolean hasEventBeenPlayedThisGame(Game game, String cardId) {
         return StandardMinionLifecycleActions.hasEventBeenPlayedThisGame(game, cardId);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#recordEventPlayedThisGame}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#recordEventPlayedThisGame}.
+     */
     public static void recordEventPlayedThisGame(Game game, String cardId) {
         StandardMinionLifecycleActions.recordEventPlayedThisGame(game, cardId);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#gehennaEventsInPlayCount}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#gehennaEventsInPlayCount}.
+     */
     public static int gehennaEventsInPlayCount(Game game) {
         return StandardMinionLifecycleActions.gehennaEventsInPlayCount(game);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#applyDisciplineMaster}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#applyDisciplineMaster}.
+     */
     public static boolean applyDisciplineMaster(Game game, View vampire, View masterCard, String discipline) {
         return StandardMinionLifecycleActions.applyDisciplineMaster(game, vampire, masterCard, discipline);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#openRedListTrophySearchIfApplicable}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#openRedListTrophySearchIfApplicable}.
+     */
     public static boolean openRedListTrophySearchIfApplicable(Game game, View killer, View victim) {
         return StandardMinionLifecycleActions.openRedListTrophySearchIfApplicable(game, killer, victim);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#redListSearchTrophy}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#redListSearchTrophy}.
+     */
     public static GameActionDefinition redListSearchTrophy() {
         return StandardMinionLifecycleActions.redListSearchTrophy();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#performVampireMerge}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#performVampireMerge}.
+     */
     public static void performVampireMerge(Game game, View inPlay, View incoming) {
         StandardMinionLifecycleActions.performVampireMerge(game, inPlay, incoming);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#resolveLegacyAction}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#resolveLegacyAction}.
+     */
     public static void resolveLegacyAction(Game game, ActionView action) {
         StandardMinionLifecycleActions.resolveLegacyAction(game, action);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#resolveEpiphanyAction}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#resolveEpiphanyAction}.
+     */
     public static void resolveEpiphanyAction(Game game, ActionView action) {
         StandardMinionLifecycleActions.resolveEpiphanyAction(game, action);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#controlledUnlockedUnmergedVampireArgument}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#controlledUnlockedUnmergedVampireArgument}.
+     */
     public static EntityChoiceArgument controlledUnlockedUnmergedVampireArgument(String argName) {
         return StandardMinionLifecycleActions.controlledUnlockedUnmergedVampireArgument(argName);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#resolveGiftOfExperience}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#resolveGiftOfExperience}.
+     */
     public static void resolveGiftOfExperience(Game game, GameActionView actionView) {
         StandardMinionLifecycleActions.resolveGiftOfExperience(game, actionView);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#mergeVampire}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#mergeVampire}.
+     */
     public static GameActionDefinition mergeVampire() {
         return StandardMinionLifecycleActions.mergeVampire();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#influenceDrawCrypt}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#influenceDrawCrypt}.
+     */
     public static GameActionDefinition influenceDrawCrypt() {
         return StandardMinionLifecycleActions.influenceDrawCrypt();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#influenceChoosePath}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#influenceChoosePath}.
+     */
     public static GameActionDefinition influenceChoosePath() {
         return StandardMinionLifecycleActions.influenceChoosePath();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#isTargetControlledByOtherPlayer}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#isTargetControlledByOtherPlayer}.
+     */
     public static boolean isTargetControlledByOtherPlayer(Game game, ActionView action, String attributeName) {
         return StandardMinionLifecycleActions.isTargetControlledByOtherPlayer(game, action, attributeName);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#effectiveRescueCost}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#effectiveRescueCost}.
+     */
     public static int effectiveRescueCost(Game game, View actor, View target) {
         return StandardMinionLifecycleActions.effectiveRescueCost(game, actor, target);
     }
@@ -1259,38 +1466,52 @@ public final class StandardGameActions {
                 .orElse(false);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#hasAttachedCard}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#hasAttachedCard}.
+     */
     public static boolean hasAttachedCard(View minion, String cardId) {
         return StandardMinionLifecycleActions.hasAttachedCard(minion, cardId);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#moveRescuedVampireToReady}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#moveRescuedVampireToReady}.
+     */
     public static void moveRescuedVampireToReady(Game game, View target) {
         StandardMinionLifecycleActions.moveRescuedVampireToReady(game, target);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#handleBlockedSelfRescue}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#handleBlockedSelfRescue}.
+     */
     public static boolean handleBlockedSelfRescue(Game game, ActionView action, View blocker) {
         return StandardMinionLifecycleActions.handleBlockedSelfRescue(game, action, blocker);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#startBloodHuntReferendum(Game, View, UUID)}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#startBloodHuntReferendum(Game, View, UUID)}.
+     */
     public static ReferendumView startBloodHuntReferendum(Game game, View diablerist, UUID callingPlayerId) {
         return StandardMinionLifecycleActions.startBloodHuntReferendum(game, diablerist, callingPlayerId);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#startBloodHuntReferendum(Game, View, UUID, View)}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#startBloodHuntReferendum(Game, View, UUID, View)}.
+     */
     public static ReferendumView startBloodHuntReferendum(
             Game game, View diablerist, UUID callingPlayerId, View victim) {
         return StandardMinionLifecycleActions.startBloodHuntReferendum(game, diablerist, callingPlayerId, victim);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#bloodHuntReferendumDefinition}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#bloodHuntReferendumDefinition}.
+     */
     public static ReferendumDefinition bloodHuntReferendumDefinition() {
         return StandardMinionLifecycleActions.bloodHuntReferendumDefinition();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#isDisciplineCard}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#isDisciplineCard}.
+     */
     public static boolean isDisciplineCard(View cardView) {
         return StandardMinionLifecycleActions.isDisciplineCard(cardView);
     }
@@ -1299,7 +1520,9 @@ public final class StandardGameActions {
         StandardMinionLifecycleActions.shuffleLibrary(player);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#performCombatDiablerie}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#performCombatDiablerie}.
+     */
     public static void performCombatDiablerie(Game game, CombatView combat, View diablerist, View victim) {
         StandardMinionLifecycleActions.performCombatDiablerie(game, combat, diablerist, victim);
     }
@@ -1308,37 +1531,51 @@ public final class StandardGameActions {
         StandardMinionLifecycleActions.completeDiablerie(game, action, diablerist, victim);
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#bleedActionDefinition}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#bleedActionDefinition}.
+     */
     public static ActionDefinition bleedActionDefinition() {
         return StandardMinionLifecycleActions.bleedActionDefinition();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#huntActionDefinition}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#huntActionDefinition}.
+     */
     public static ActionDefinition huntActionDefinition() {
         return StandardMinionLifecycleActions.huntActionDefinition();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#goAnarchActionDefinition}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#goAnarchActionDefinition}.
+     */
     public static ActionDefinition goAnarchActionDefinition() {
         return StandardMinionLifecycleActions.goAnarchActionDefinition();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#rescueActionDefinition}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#rescueActionDefinition}.
+     */
     public static ActionDefinition rescueActionDefinition() {
         return StandardMinionLifecycleActions.rescueActionDefinition();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#rescueSelfActionDefinition}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#rescueSelfActionDefinition}.
+     */
     public static ActionDefinition rescueSelfActionDefinition() {
         return StandardMinionLifecycleActions.rescueSelfActionDefinition();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#diablerieActionDefinition}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#diablerieActionDefinition}.
+     */
     public static ActionDefinition diablerieActionDefinition() {
         return StandardMinionLifecycleActions.diablerieActionDefinition();
     }
 
-    /** Delegates to {@link StandardMinionLifecycleActions#resolveBleedAction}. */
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#resolveBleedAction}.
+     */
     public static int resolveBleedAction(Game game, ActionView action) {
         return StandardMinionLifecycleActions.resolveBleedAction(game, action);
     }
@@ -1350,7 +1587,7 @@ public final class StandardGameActions {
      * Edge.
      *
      * @return the {@link GameActionDefinition} for claiming The Edge unlock-phase
-     *         pool
+     * pool
      */
     public static GameActionDefinition edgeUnlockPool() {
         return GameActionDefinitionBuilder.create(EDGE_UNLOCK_POOL)
@@ -1390,8 +1627,8 @@ public final class StandardGameActions {
                         && game.view().currentGameAction().isEmpty()
                         && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
                         && game.view().currentReferendum()
-                                .map(ref -> ref.canBurnPoliticalCardForVote(player.id()))
-                                .orElse(false))
+                        .map(ref -> ref.canBurnPoliticalCardForVote(player.id()))
+                        .orElse(false))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose a Political Action card in hand to burn for a vote")
                         .entityTypes(EntityType.CARD)
@@ -1424,8 +1661,8 @@ public final class StandardGameActions {
                     if (cardView.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND
                             || !player.id().equals(cardView.controllerId())
                             || !cardView.optionalCard()
-                                    .map(c -> "Political Action".equalsIgnoreCase(c.get(Card.TYPE)))
-                                    .orElse(false)) {
+                            .map(c -> "Political Action".equalsIgnoreCase(c.get(Card.TYPE)))
+                            .orElse(false)) {
                         return;
                     }
                     String cardDefId = cardView.optionalString(Attributes.CARD_ID).orElse(null);
@@ -1503,7 +1740,7 @@ public final class StandardGameActions {
                     vampire.attachedViews().stream()
                             .filter(att -> att.isInPlay()
                                     && att.providedAttributeEffects(vampire).stream()
-                                            .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
+                                    .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
                             .toList()
                             .forEach(att -> burnPermanentToAshHeap(game, att));
                     vampire.set(Attributes.TITLE, "");
@@ -1578,7 +1815,7 @@ public final class StandardGameActions {
                             .anyMatch(other -> other.isInPlay()
                                     || other.isAnyContested()
                                     || (other.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                            && other.optionalCard().map(Card::isAlly).orElse(false)));
+                                    && other.optionalCard().map(Card::isAlly).orElse(false)));
                 })
                 .mapToInt(StandardGameActions::contestTaxOf)
                 .sum();
@@ -1921,11 +2158,11 @@ public final class StandardGameActions {
                         && !v.isContested()
                         && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && (v.optionalCard()
-                                        .map(c -> Boolean.parseBoolean(c.get(Attributes.FREE_GO_ANARCH)))
-                                        .orElse(false)
-                                || v.optionalMergedCard()
-                                        .map(c -> Boolean.parseBoolean(c.get(Attributes.FREE_GO_ANARCH)))
-                                        .orElse(false)));
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.FREE_GO_ANARCH)))
+                        .orElse(false)
+                        || v.optionalMergedCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.FREE_GO_ANARCH)))
+                        .orElse(false)));
     }
 
     /**
@@ -1966,147 +2203,205 @@ public final class StandardGameActions {
                 .build();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#rescuePaySplit}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#rescuePaySplit}.
+     */
     public static GameActionDefinition rescuePaySplit() {
         return StandardCardFollowUpActions.rescuePaySplit();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#selfRescueBlockedDiablerie}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#selfRescueBlockedDiablerie}.
+     */
     public static GameActionDefinition selfRescueBlockedDiablerie() {
         return StandardCardFollowUpActions.selfRescueBlockedDiablerie();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#warGhoulSacrifice}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#warGhoulSacrifice}.
+     */
     public static GameActionDefinition warGhoulSacrifice() {
         return StandardCardFollowUpActions.warGhoulSacrifice();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#triggerWarGhoulEnterPlaySacrifice}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#triggerWarGhoulEnterPlaySacrifice}.
+     */
     public static void triggerWarGhoulEnterPlaySacrifice(Game game, View warGhoul, UUID controllerId, UUID parentActionId) {
         StandardCardFollowUpActions.triggerWarGhoulEnterPlaySacrifice(game, warGhoul, controllerId, parentActionId);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#childeRevolutionDiscipline}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#childeRevolutionDiscipline}.
+     */
     public static GameActionDefinition childeRevolutionDiscipline() {
         return StandardCardFollowUpActions.childeRevolutionDiscipline();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#resolveChildeOfTheRevolutionAction}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#resolveChildeOfTheRevolutionAction}.
+     */
     public static void resolveChildeOfTheRevolutionAction(Game game, ActionView action) {
         StandardCardFollowUpActions.resolveChildeOfTheRevolutionAction(game, action);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#piperEligibleAnarchs}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#piperEligibleAnarchs}.
+     */
     public static List<UUID> piperEligibleAnarchs(Game game, PlayerView player) {
         return StandardCardFollowUpActions.piperEligibleAnarchs(game, player);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#piperEligibleHandCards}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#piperEligibleHandCards}.
+     */
     public static List<UUID> piperEligibleHandCards(Game game, PlayerView player, View anarch) {
         return StandardCardFollowUpActions.piperEligibleHandCards(game, player, anarch);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#resolvePiperMaster}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#resolvePiperMaster}.
+     */
     public static void resolvePiperMaster(Game game, GameActionView actionView) {
         StandardCardFollowUpActions.resolvePiperMaster(game, actionView);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#isWraithOrZombieCard}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#isWraithOrZombieCard}.
+     */
     public static boolean isWraithOrZombieCard(Card card) {
         return StandardCardFollowUpActions.isWraithOrZombieCard(card);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#triggerRottingBehemothEnterPlay}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#triggerRottingBehemothEnterPlay}.
+     */
     public static void triggerRottingBehemothEnterPlay(Game game, View behemoth, UUID controllerId, UUID parentActionId) {
         StandardCardFollowUpActions.triggerRottingBehemothEnterPlay(game, behemoth, controllerId, parentActionId);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#rottingBehemothRemove}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#rottingBehemothRemove}.
+     */
     public static GameActionDefinition rottingBehemothRemove() {
         return StandardCardFollowUpActions.rottingBehemothRemove();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#pathsInTwoWorldsUnlock}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#pathsInTwoWorldsUnlock}.
+     */
     public static GameActionDefinition pathsInTwoWorldsUnlock() {
         return StandardCardFollowUpActions.pathsInTwoWorldsUnlock();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#splitTheVeilResurrect}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#splitTheVeilResurrect}.
+     */
     public static GameActionDefinition splitTheVeilResurrect() {
         return StandardCardFollowUpActions.splitTheVeilResurrect();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#applyPostActionCappadocianCrypt}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#applyPostActionCappadocianCrypt}.
+     */
     public static void applyPostActionCappadocianCrypt(Game game, ActionView action, ActionOutcome outcome) {
         StandardCardFollowUpActions.applyPostActionCappadocianCrypt(game, action, outcome);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#cappadocianCryptBlood}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#cappadocianCryptBlood}.
+     */
     public static GameActionDefinition cappadocianCryptBlood() {
         return StandardCardFollowUpActions.cappadocianCryptBlood();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#openYawpCourtIfApplicable}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#openYawpCourtIfApplicable}.
+     */
     public static boolean openYawpCourtIfApplicable(Game game, ActionView action) {
         return StandardCardFollowUpActions.openYawpCourtIfApplicable(game, action);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#yawpCourtIntercept}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#yawpCourtIntercept}.
+     */
     public static GameActionDefinition yawpCourtIntercept() {
         return StandardCardFollowUpActions.yawpCourtIntercept();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#openPrivilegedPositionIfApplicable}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#openPrivilegedPositionIfApplicable}.
+     */
     public static void openPrivilegedPositionIfApplicable(Game game, UUID callingPlayerId, UUID callingMinionId) {
         StandardCardFollowUpActions.openPrivilegedPositionIfApplicable(game, callingPlayerId, callingMinionId);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#privilegedPositionBurn}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#privilegedPositionBurn}.
+     */
     public static GameActionDefinition privilegedPositionBurn() {
         return StandardCardFollowUpActions.privilegedPositionBurn();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#resolveWatersOfDuat}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#resolveWatersOfDuat}.
+     */
     public static void resolveWatersOfDuat(Game game, ActionView action) {
         StandardCardFollowUpActions.resolveWatersOfDuat(game, action);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#watersOfDuatDiscipline}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#watersOfDuatDiscipline}.
+     */
     public static GameActionDefinition watersOfDuatDiscipline() {
         return StandardCardFollowUpActions.watersOfDuatDiscipline();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#resolveCaveOfApplesAction}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#resolveCaveOfApplesAction}.
+     */
     public static void resolveCaveOfApplesAction(Game game, ActionView action) {
         StandardCardFollowUpActions.resolveCaveOfApplesAction(game, action);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#caveOfApplesSteal}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#caveOfApplesSteal}.
+     */
     public static GameActionDefinition caveOfApplesSteal() {
         return StandardCardFollowUpActions.caveOfApplesSteal();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#otherPlayersPoolAllocationArgument}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#otherPlayersPoolAllocationArgument}.
+     */
     public static GameActionArgument otherPlayersPoolAllocationArgument(String argumentName, int minTargets, int expectedTotal) {
         return StandardCardFollowUpActions.otherPlayersPoolAllocationArgument(argumentName, minTargets, expectedTotal);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#giftsFromHereafterUnlock}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#giftsFromHereafterUnlock}.
+     */
     public static GameActionDefinition giftsFromHereafterUnlock() {
         return StandardCardFollowUpActions.giftsFromHereafterUnlock();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#targetVitalsCancel}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#targetVitalsCancel}.
+     */
     public static GameActionDefinition targetVitalsCancel() {
         return StandardCardFollowUpActions.targetVitalsCancel();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#graverobbingReady}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#graverobbingReady}.
+     */
     public static GameActionDefinition graverobbingReady() {
         return StandardCardFollowUpActions.graverobbingReady();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#diablerieSearchDiscipline}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#diablerieSearchDiscipline}.
+     */
     public static GameActionDefinition diablerieSearchDiscipline() {
         return StandardCardFollowUpActions.diablerieSearchDiscipline();
     }
@@ -3027,8 +3322,8 @@ public final class StandardGameActions {
                             .map(game::getView)
                             .filter(target -> !ownControlOnly
                                     || target.optionalId(Attributes.CONTROLLER)
-                                            .map(actionView.controllerId()::equals)
-                                            .orElse(false))
+                                    .map(actionView.controllerId()::equals)
+                                    .orElse(false))
                             .filter(target -> requirement.test(game, target))
                             .map(target -> List.of(target.id()))
                             .orElse(List.of());
@@ -3222,7 +3517,7 @@ public final class StandardGameActions {
             Region... regions) {
         Objects.requireNonNull(minionRequirement, "minionRequirement is null");
         Region[] effectiveRegions = (regions == null || regions.length == 0)
-                ? new Region[] { Region.READY }
+                ? new Region[]{Region.READY}
                 : regions;
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -3278,7 +3573,7 @@ public final class StandardGameActions {
             Region... regions) {
         Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
         Region[] effectiveRegions = (regions == null || regions.length == 0)
-                ? new Region[] { Region.READY, Region.TORPOR }
+                ? new Region[]{Region.READY, Region.TORPOR}
                 : regions;
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .description("Choose a vampire you control")
@@ -3297,47 +3592,65 @@ public final class StandardGameActions {
                 .build();
     }
 
-    /** Delegates to {@link MinionActionResolvers#stealLocationTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#stealLocationTargetArgument()}.
+     */
     public static EntityChoiceArgument stealLocationTargetArgument() {
         return MinionActionResolvers.stealLocationTargetArgument();
     }
 
-    /** Delegates to {@link MinionActionResolvers#stealAllyTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#stealAllyTargetArgument()}.
+     */
     public static EntityChoiceArgument stealAllyTargetArgument() {
         return MinionActionResolvers.stealAllyTargetArgument();
     }
 
-    /** Delegates to {@link MinionActionResolvers#stealRetainerTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#stealRetainerTargetArgument()}.
+     */
     public static EntityChoiceArgument stealRetainerTargetArgument() {
         return MinionActionResolvers.stealRetainerTargetArgument();
     }
 
-    /** Delegates to {@link MinionActionResolvers#otherVampireInPlayTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#otherVampireInPlayTargetArgument()}.
+     */
     public static EntityChoiceArgument otherVampireInPlayTargetArgument() {
         return MinionActionResolvers.otherVampireInPlayTargetArgument();
     }
 
-    /** Delegates to {@link MinionActionResolvers#otherMethuselahTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#otherMethuselahTargetArgument()}.
+     */
     public static EntityChoiceArgument otherMethuselahTargetArgument() {
         return MinionActionResolvers.otherMethuselahTargetArgument();
     }
 
-    /** Delegates to {@link MinionActionResolvers#preyMinionWithBloodOrLifeTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#preyMinionWithBloodOrLifeTargetArgument()}.
+     */
     public static EntityChoiceArgument preyMinionWithBloodOrLifeTargetArgument() {
         return MinionActionResolvers.preyMinionWithBloodOrLifeTargetArgument();
     }
 
-    /** Delegates to {@link MinionActionResolvers#attachToAnyMinionTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#attachToAnyMinionTargetArgument()}.
+     */
     public static EntityChoiceArgument attachToAnyMinionTargetArgument() {
         return MinionActionResolvers.attachToAnyMinionTargetArgument();
     }
 
-    /** Delegates to {@link MinionActionResolvers#allyInAnyAshHeapTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#allyInAnyAshHeapTargetArgument()}.
+     */
     public static EntityChoiceArgument allyInAnyAshHeapTargetArgument() {
         return MinionActionResolvers.allyInAnyAshHeapTargetArgument();
     }
 
-    /** Delegates to {@link MinionActionResolvers#putrescentBeneficiaryTargetArgument()}. */
+    /**
+     * Delegates to {@link MinionActionResolvers#putrescentBeneficiaryTargetArgument()}.
+     */
     public static EntityChoiceArgument putrescentBeneficiaryTargetArgument() {
         return MinionActionResolvers.putrescentBeneficiaryTargetArgument();
     }
@@ -3429,52 +3742,72 @@ public final class StandardGameActions {
         };
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#discardPlayedMasterCard}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#discardPlayedMasterCard}.
+     */
     public static void discardPlayedMasterCard(Game game, GameActionView actionView) {
         StandardCardFollowUpActions.discardPlayedMasterCard(game, actionView);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#putPlayedMasterInPlay}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#putPlayedMasterInPlay}.
+     */
     public static void putPlayedMasterInPlay(Game game, GameActionView actionView, View host) {
         StandardCardFollowUpActions.putPlayedMasterInPlay(game, actionView, host);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#resolveEquipOrEmployAction}. */
-    public static void resolveEquipOrEmployAction(Game game, ActionView action, int bloodCost, int poolCost, int life, String effectLevel) {
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#resolveEquipOrEmployAction}.
+     */
+    public static void resolveAttachCard(Game game, ActionView action, int bloodCost, int poolCost, int life, String effectLevel) {
         StandardCardFollowUpActions.resolveEquipOrEmployAction(game, action, bloodCost, poolCost, life, effectLevel);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#handProviderUsable}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#handProviderUsable}.
+     */
     public static GameActionDefinitionBuilder.ProviderPredicate handProviderUsable() {
         return StandardCardFollowUpActions.handProviderUsable();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#inPlaySelfProviderUsable}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#inPlaySelfProviderUsable}.
+     */
     public static GameActionDefinitionBuilder.ProviderPredicate inPlaySelfProviderUsable() {
         return StandardCardFollowUpActions.inPlaySelfProviderUsable();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#variableBloodCostArgument}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#variableBloodCostArgument}.
+     */
     public static GameActionArgument variableBloodCostArgument(String argumentName, int min) {
         return StandardCardFollowUpActions.variableBloodCostArgument(argumentName, min);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#recruitAllyActionDefinition}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#recruitAllyActionDefinition}.
+     */
     public static ActionDefinition.Builder recruitAllyActionDefinition(int bloodCost, int poolCost, boolean entersReady) {
         return StandardCardFollowUpActions.recruitAllyActionDefinition(bloodCost, poolCost, entersReady);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#recruitAllyActionDefinition}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#recruitAllyActionDefinition}.
+     */
     public static ActionDefinition.Builder recruitAllyActionDefinition(int bloodCost, int poolCost, boolean entersReady, Integer lifeOverride, Integer strengthOverride, Integer bleedOverride, String effectLevel) {
         return StandardCardFollowUpActions.recruitAllyActionDefinition(bloodCost, poolCost, entersReady, lifeOverride, strengthOverride, bleedOverride, effectLevel);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#recruitVariableBloodAllyActionDefinition}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#recruitVariableBloodAllyActionDefinition}.
+     */
     public static ActionDefinition.Builder recruitVariableBloodAllyActionDefinition(boolean entersReady, String effectLevel) {
         return StandardCardFollowUpActions.recruitVariableBloodAllyActionDefinition(entersReady, effectLevel);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#resolveRecruitAllyAction}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#resolveRecruitAllyAction}.
+     */
     public static void resolveRecruitAllyAction(Game game, ActionView action, int bloodCost, int poolCost, boolean entersReady, Integer lifeOverride, Integer strengthOverride, Integer bleedOverride, String effectLevel) {
         StandardCardFollowUpActions.resolveRecruitAllyAction(game, action, bloodCost, poolCost, entersReady, lifeOverride, strengthOverride, bleedOverride, effectLevel);
     }
@@ -3483,27 +3816,37 @@ public final class StandardGameActions {
         return StandardCardFollowUpActions.parseCardStat(card, attr, fallback);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#allyEnterCombatAction}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#allyEnterCombatAction}.
+     */
     public static GameActionDefinitionBuilder allyEnterCombatAction(boolean vampiresOnly, BiPredicate<Game, View> extraTargetFilter, int lifeCost, int baseStealth) {
         return StandardCardFollowUpActions.allyEnterCombatAction(vampiresOnly, extraTargetFilter, lifeCost, baseStealth);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#allyGainLifeAction}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#allyGainLifeAction}.
+     */
     public static GameActionDefinitionBuilder allyGainLifeAction(int amount, int baseStealth) {
         return StandardCardFollowUpActions.allyGainLifeAction(amount, baseStealth);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#allyUnlockPhaseHealTrigger}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#allyUnlockPhaseHealTrigger}.
+     */
     public static TriggerDefinitionBuilder allyUnlockPhaseHealTrigger(int amount) {
         return StandardCardFollowUpActions.allyUnlockPhaseHealTrigger(amount);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#gainActingPlayerPool}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#gainActingPlayerPool}.
+     */
     public static void gainActingPlayerPool(ActionView action, int amount) {
         StandardCardFollowUpActions.gainActingPlayerPool(action, amount);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#addBloodToUncontrolledTarget}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#addBloodToUncontrolledTarget}.
+     */
     public static void addBloodToUncontrolledTarget(ActionView action, int amount) {
         StandardCardFollowUpActions.addBloodToUncontrolledTarget(action, amount);
     }
@@ -3559,52 +3902,72 @@ public final class StandardGameActions {
         return PoliticalReferendumActions.referendumVotedVampireTargetArgument();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#uncontrolledVampireTargetValidator}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#uncontrolledVampireTargetValidator}.
+     */
     public static BiPredicate<GameActionView, String> uncontrolledVampireTargetValidator(BiPredicate<Game, View> vampireRequirement) {
         return StandardCardFollowUpActions.uncontrolledVampireTargetValidator(vampireRequirement);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#youngerUncontrolledVampireTargetValidator}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#youngerUncontrolledVampireTargetValidator}.
+     */
     public static BiPredicate<GameActionView, String> youngerUncontrolledVampireTargetValidator() {
         return StandardCardFollowUpActions.youngerUncontrolledVampireTargetValidator();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#readyVampireTargetValidator}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#readyVampireTargetValidator}.
+     */
     public static BiPredicate<GameActionView, String> readyVampireTargetValidator() {
         return StandardCardFollowUpActions.readyVampireTargetValidator();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#youngerReadyVampireTargetValidator}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#youngerReadyVampireTargetValidator}.
+     */
     public static BiPredicate<GameActionView, String> youngerReadyVampireTargetValidator() {
         return StandardCardFollowUpActions.youngerReadyVampireTargetValidator();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#forbidTargetMinionBlock}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#forbidTargetMinionBlock}.
+     */
     public static BlockRestrictionPredicate forbidTargetMinionBlock() {
         return StandardCardFollowUpActions.forbidTargetMinionBlock();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#failCurrentBlockOnAttach}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#failCurrentBlockOnAttach}.
+     */
     public static ActionEffectConsumer failCurrentBlockOnAttach() {
         return StandardCardFollowUpActions.failCurrentBlockOnAttach();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#currentBlockAttemptActive}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#currentBlockAttemptActive}.
+     */
     public static ActionContextCondition currentBlockAttemptActive() {
         return StandardCardFollowUpActions.currentBlockAttemptActive();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#bleedRedirectTargetValidator}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#bleedRedirectTargetValidator}.
+     */
     public static BiPredicate<GameActionView, String> bleedRedirectTargetValidator() {
         return StandardCardFollowUpActions.bleedRedirectTargetValidator();
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#redirectBleedOnAttach}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#redirectBleedOnAttach}.
+     */
     public static ActionEffectConsumer redirectBleedOnAttach(boolean lockReactingMinion) {
         return StandardCardFollowUpActions.redirectBleedOnAttach(lockReactingMinion);
     }
 
-    /** Delegates to {@link StandardCardFollowUpActions#redirectBleedToPredatorsPredatorOnAttach}. */
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#redirectBleedToPredatorsPredatorOnAttach}.
+     */
     public static ActionEffectConsumer redirectBleedToPredatorsPredatorOnAttach() {
         return StandardCardFollowUpActions.redirectBleedToPredatorsPredatorOnAttach();
     }
@@ -3697,6 +4060,15 @@ public final class StandardGameActions {
                 blockCostDecision(),
                 dawnOperationDecision(),
                 trueLovesFaceCancel(),
+                ActionModifierReactionHelpers.crocodilesTongueCancel(),
+                ActionModifierReactionHelpers.forcedMarchUnlockDecision(),
+                ActionModifierReactionHelpers.deadlySecretsDrawDecision(),
+                ActionModifierReactionHelpers.bladeClotResolveAction(),
+                ActionModifierReactionHelpers.artOfMemoryRetrievePrompt(),
+                ActionModifierReactionHelpers.businessPressureBidAction(),
+                ActionModifierReactionHelpers.emissaryCancelVotesAction(),
+                ActionModifierReactionHelpers.falseResonanceActivateCancelAction(),
+                ActionModifierReactionHelpers.followTheAlphaPlayAction(),
                 feverPitchAttachDecision(),
                 MinionActionResolvers.eulogioReorderLibraryPrompt(),
                 MinionActionResolvers.ilonkaBleedResponsePrompt(),
@@ -3728,10 +4100,18 @@ public final class StandardGameActions {
                 .assignable(allOf(isVampire(), CardRequirements.hasMinCapacity(5)))
                 .usable(allOf(
                         isReady(),
-                        canPayBlood(1),
-                        (game, subject) -> game != null && game.view().currentReferendum()
-                                .filter(ref -> ref.state() == ReferendumState.POLLING)
+                        hasRawBlood(1),
+                        hasImpulse(),
+                        (game, subject) -> game != null && subject != null
+                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                && game.view().currentGameAction().isEmpty()
+                                && game.view().currentReferendum()
+                                .filter(ref -> ref.state() == ReferendumState.PRE_POLLING
+                                        || ref.state() == ReferendumState.POLLING)
                                 .filter(ref -> ref.optionalBoolean(Attributes.MOB_RULE_ACTIVE, false))
+                                .filter(ref -> !java.util.Arrays.asList(
+                                                ref.optionalString("mobRuleBurnedMinions").orElse("").split(","))
+                                        .contains(subject.id().toString()))
                                 .isPresent()))
                 .evaluate((game, av) -> {
                     View subject = av.subject().orElse(null);
@@ -3748,6 +4128,9 @@ public final class StandardGameActions {
                     int cap = subject.integerValue(Attributes.CAPACITY, 0).value();
                     int votesPerBlood = cap > 7 ? 2 : 1;
                     ref.addMinionBonusVotes(subject.id(), actual * votesPerBlood);
+                    String prev = ref.optionalString("mobRuleBurnedMinions").orElse("");
+                    ref.set("mobRuleBurnedMinions",
+                            prev.isBlank() ? subject.id().toString() : prev + "," + subject.id());
                 })
                 .build();
     }
@@ -3835,13 +4218,19 @@ public final class StandardGameActions {
      *              included, must not be null
      * @return the initialized combat effect definitions repository
      */
-    /** Standard round-duration combat effect making the subject's hand strikes aggravated. */
+    /**
+     * Standard round-duration combat effect making the subject's hand strikes aggravated.
+     */
     public static final String ROUND_AGGRAVATED_HAND_DAMAGE = "std:round_aggravated_hand_damage";
 
-    /** Standard round-duration combat effect treating aggravated damage suffered by the subject as normal. */
+    /**
+     * Standard round-duration combat effect treating aggravated damage suffered by the subject as normal.
+     */
     public static final String ROUND_TREAT_AGGRAVATED_AS_NORMAL = "std:round_treat_aggravated_as_normal";
 
-    /** Standard round-duration combat effect granting the subject 1 optional maneuver this round. */
+    /**
+     * Standard round-duration combat effect granting the subject 1 optional maneuver this round.
+     */
     public static final String ROUND_OPTIONAL_MANEUVER = "std:round_optional_maneuver";
 
     public static CombatEffectDefinitions combatEffectDefinitions(Cards cards) {
@@ -3850,6 +4239,8 @@ public final class StandardGameActions {
         defs.add(CombatContinuationActions.pocketOutOfTimeQueueCombatEffect());
         defs.add(CombatContinuationActions.showOfForceStrengthInfEffect());
         defs.add(CombatContinuationActions.showOfForceStrengthSupEffect());
+        defs.add(ActionModifierReactionHelpers.bloodBrotherAmbushStrikeEffect());
+        defs.add(ActionModifierReactionHelpers.conscriptedStatuePressEffect());
         defs.add(CombatEffectDefinition.builder(ROUND_AGGRAVATED_HAND_DAMAGE)
                 .duration(CombatEffectDuration.ROUND)
                 .aggravatedHandDamage(true)
@@ -3980,7 +4371,7 @@ public final class StandardGameActions {
      *
      * @param raw the serialized allocation string
      * @return an unmodifiable ordered map of target UUIDs to positive integer
-     *         allocations
+     * allocations
      * @throws IllegalArgumentException if the string is blank, malformed, contains
      *                                  duplicate targets,
      *                                  or specifies non-positive integer amounts
@@ -6092,6 +6483,22 @@ public final class StandardGameActions {
     }
 
     /**
+     * Opens {@link #FOLLOW_THE_ALPHA_PLAY} when a combat involving a Gangrel antitribu ends with a
+     * still-ready opposing minion and no queued combat.
+     *
+     * @param game              current game instance
+     * @param actingMinionId    first combatant UUID
+     * @param defendingMinionId second combatant UUID
+     * @param parentAction      optional parent action view, may be {@code null}
+     * @return {@code true} if a prompt was opened
+     */
+    public static boolean openFollowTheAlphaIfApplicable(
+            Game game, UUID actingMinionId, UUID defendingMinionId, ActionView parentAction) {
+        return ActionModifierReactionHelpers.openFollowTheAlphaIfApplicable(
+                game, actingMinionId, defendingMinionId, parentAction);
+    }
+
+    /**
      * Applies {@code Go-getter [OBF]}: burns 1 blood from the acting Ravnos
      * (already paid via card
      * cost or here) and continues the blocked action as if unblocked.
@@ -6701,7 +7108,18 @@ public final class StandardGameActions {
      * @param superior {@code true} if played at superior Potence
      */
     public static void resolveAttachHeroicMight(Game game, ActionView action, boolean superior) {
-        CombatContinuationActions.resolveAttachHeroicMight(game, action, superior);
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        View actor = action.actingMinion();
+        View card = action.sourceCard().orElse(null);
+        if (actor == null || card == null) {
+            return;
+        }
+        card.moveTo(Region.IN_PLAY);
+        card.set(Attributes.EFFECT_LEVEL,
+                superior ? Attributes.EFFECT_LEVEL_SUPERIOR : Attributes.EFFECT_LEVEL_INFERIOR);
+        actor.attachView(card);
+        action.actingPlayer().reconcile();
     }
 
     /**

@@ -1,12 +1,12 @@
 package net.vekn.vtes.messages;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Message supplying an argument value (canonical string and/or typed {@link ArgumentValue}) for

@@ -1,18 +1,12 @@
 package net.vekn.vtes.client;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
+
+import java.util.*;
 
 /**
  * Polymorphic specification describing legal client inputs for an active
@@ -27,23 +21,33 @@ import net.vekn.vtes.enums.Region;
 })
 public sealed interface ArgumentPromptSpec
         permits ArgumentPromptSpec.NumberRangeSpec,
-                ArgumentPromptSpec.EntityChoiceSpec,
-                ArgumentPromptSpec.AllocationSpec,
-                ArgumentPromptSpec.OptionChoiceSpec {
+        ArgumentPromptSpec.EntityChoiceSpec,
+        ArgumentPromptSpec.AllocationSpec,
+        ArgumentPromptSpec.OptionChoiceSpec {
 
     /**
      * Domain identifier categorizing discrete option lists in {@link OptionChoiceSpec}.
      */
     enum OptionDomain {
-        /** Vampire clan or bloodline choice derived from {@link net.vekn.vtes.enums.Clan}. */
+        /**
+         * Vampire clan or bloodline choice derived from {@link net.vekn.vtes.enums.Clan}.
+         */
         CLAN,
-        /** Discipline choice. */
+        /**
+         * Discipline choice.
+         */
         DISCIPLINE,
-        /** Sect choice. */
+        /**
+         * Sect choice.
+         */
         SECT,
-        /** Card type choice. */
+        /**
+         * Card type choice.
+         */
         CARD_TYPE,
-        /** Card-specific custom mode or option list. */
+        /**
+         * Card-specific custom mode or option list.
+         */
         CUSTOM
     }
 

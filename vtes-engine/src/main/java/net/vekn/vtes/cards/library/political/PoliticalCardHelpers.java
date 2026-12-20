@@ -1,47 +1,22 @@
 package net.vekn.vtes.cards.library.political;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.BiPredicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.standard.PoliticalReferendumActions;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.effects.standard.PoliticalReferendumActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.anyOf;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isInTorpor;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
+import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
+
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Shared templates, predicates, and helpers for Political library cards.
@@ -51,23 +26,23 @@ public final class PoliticalCardHelpers {
     private PoliticalCardHelpers() {
     }
 
-static final String INQUISITOR_TRAIT = "inquisitor";
+    static final String INQUISITOR_TRAIT = "inquisitor";
 
-static final Set<String> LUCITA_CARD_IDS = Set.of("200874", "200875");
+    static final Set<String> LUCITA_CARD_IDS = Set.of("200874", "200875");
 
-static final String PLAYED_ONCE_PREFIX = "playedOnce:";
+    static final String PLAYED_ONCE_PREFIX = "playedOnce:";
 
-static final String POLITICAL_ACTION_TYPE = "Political Action";
+    static final String POLITICAL_ACTION_TYPE = "Political Action";
 
-static final String SABBAT_INQUISITOR_ID = "101666";
+    static final String SABBAT_INQUISITOR_ID = "101666";
 
-static List<PlayerView> activePlayers(Game game) {
+    static List<PlayerView> activePlayers(Game game) {
         return game.view().players().stream()
                 .filter(p -> !p.isOusted())
                 .toList();
     }
 
-static EntityChoiceArgument anyActivePlayersArg() {
+    static EntityChoiceArgument anyActivePlayersArg() {
         return EntityChoiceArgument.builder(Attributes.TARGET_PLAYERS)
                 .entityTypes(EntityType.PLAYER)
                 .selections(1, 10)
@@ -75,14 +50,14 @@ static EntityChoiceArgument anyActivePlayersArg() {
                 .build();
     }
 
-static void attachCityTitleCard(Game game, View recipient, View card) {
+    static void attachCityTitleCard(Game game, View recipient, View card) {
         card.moveTo(Region.IN_PLAY);
         recipient.attachView(card);
         game.reconcile();
         game.checkTitleContest(recipient);
     }
 
-static GameActionDefinitionBuilder burnCardReferendumAction(
+    static GameActionDefinitionBuilder burnCardReferendumAction(
             String actionId,
             String actionName,
             BiPredicate<Game, View> callerFilter) {
@@ -101,7 +76,7 @@ static GameActionDefinitionBuilder burnCardReferendumAction(
                         && subject != null);
     }
 
-static ReferendumDefinition burnCardReferendumDef(String refId, boolean countersAsCallerVotes) {
+    static ReferendumDefinition burnCardReferendumDef(String refId, boolean countersAsCallerVotes) {
         ReferendumDefinition.Builder b = ReferendumDefinition.builder(refId)
                 .resolvePassed((game, ref) -> ref.action()
                         .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD).or(() -> a.optionalId(Attributes.PROVIDER)))
@@ -121,11 +96,11 @@ static ReferendumDefinition burnCardReferendumDef(String refId, boolean counters
         return b.build();
     }
 
-static int capacityOf(View v) {
+    static int capacityOf(View v) {
         return v.integerValue(Attributes.CAPACITY, 0).value();
     }
 
-static CardBuilder clanAcceptanceToCamarilla(String id, String name, String clan) {
+    static CardBuilder clanAcceptanceToCamarilla(String id, String name, String clan) {
         return CardBuilder.create(id)
                 .name(name)
                 .type(POLITICAL_ACTION_TYPE)
@@ -144,7 +119,7 @@ static CardBuilder clanAcceptanceToCamarilla(String id, String name, String clan
                         .usable(isReadyAndUnlocked()));
     }
 
-/**
+    /**
      * Builds a {@code <Clan> Justicar} title referendum card.
      *
      * <p>During the referendum, each ready vampire of {@code clan} gains {@code +1} vote. On a
@@ -166,7 +141,7 @@ static CardBuilder clanAcceptanceToCamarilla(String id, String name, String clan
                 .gameAction(PoliticalReferendumActions.clanJusticarAction(clan));
     }
 
-/**
+    /**
      * Builds a plain {@code Crusade: <City>} title referendum card granting
      * {@link Title#ARCHBISHOP} of {@code city} to the acting Sabbat vampire.
      *
@@ -178,7 +153,7 @@ static CardBuilder clanAcceptanceToCamarilla(String id, String name, String clan
         return crusadeBase(id, city, null, false);
     }
 
-static CardBuilder crusadeBase(
+    static CardBuilder crusadeBase(
             String id,
             String city,
             String unlockClan,
@@ -212,7 +187,7 @@ static CardBuilder crusadeBase(
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())));
     }
 
-/**
+    /**
      * Builds a {@code Crusade: <City>} title referendum card that also unlocks the acting Sabbat
      * vampire during the controller's next discard phase if the vampire belongs to
      * {@code unlockClan}.
@@ -227,7 +202,7 @@ static CardBuilder crusadeBase(
         return crusadeBase(id, city, unlockClan, false);
     }
 
-static void dealDamage(Game game, View minion, int amount) {
+    static void dealDamage(Game game, View minion, int amount) {
         if (amount <= 0 || minion == null) {
             return;
         }
@@ -253,7 +228,7 @@ static void dealDamage(Game game, View minion, int amount) {
         game.reconcile();
     }
 
-static Optional<View> findSabbatLucitaInPlay(Game game) {
+    static Optional<View> findSabbatLucitaInPlay(Game game) {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested())
                 .filter(v -> isVampire().test(game, v) && hasSect(Sect.SABBAT).test(game, v))
@@ -267,23 +242,23 @@ static Optional<View> findSabbatLucitaInPlay(Game game) {
                 .findFirst();
     }
 
-static void gainPool(PlayerView player, int amount) {
+    static void gainPool(PlayerView player, int amount) {
         if (player != null && amount > 0) {
             player.set(Attributes.POOL, player.pool() + amount);
         }
     }
 
-static BiPredicate<Game, View> hasMatchingView(BiPredicate<Game, View> filter) {
+    static BiPredicate<Game, View> hasMatchingView(BiPredicate<Game, View> filter) {
         return (game, s) -> game.views().anyMatch(v -> v.isInPlay() && !v.isContested() && filter.test(game, v));
     }
 
-static BiPredicate<Game, View> isInquisitor() {
+    static BiPredicate<Game, View> isInquisitor() {
         return (game, v) -> v != null && (v.optionalBoolean(INQUISITOR_TRAIT, false)
                 || v.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                        && SABBAT_INQUISITOR_ID.equals(att.optionalString(Attributes.CARD_ID).orElse(null))));
+                && SABBAT_INQUISITOR_ID.equals(att.optionalString(Attributes.CARD_ID).orElse(null))));
     }
 
-static List<UUID> matchingViews(Game game, BiPredicate<Game, View> filter) {
+    static List<UUID> matchingViews(Game game, BiPredicate<Game, View> filter) {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested() && filter.test(game, v))
                 .sorted(Comparator.comparing(v -> v.id().toString()))
@@ -291,7 +266,7 @@ static List<UUID> matchingViews(Game game, BiPredicate<Game, View> filter) {
                 .toList();
     }
 
-static List<UUID> parseUuidCsv(String raw) {
+    static List<UUID> parseUuidCsv(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
         }
@@ -304,7 +279,7 @@ static List<UUID> parseUuidCsv(String raw) {
         return result;
     }
 
-static List<UUID> parseUuidCsv_Wave22(String raw) {
+    static List<UUID> parseUuidCsv_Wave22(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
         }
@@ -317,7 +292,7 @@ static List<UUID> parseUuidCsv_Wave22(String raw) {
         return result;
     }
 
-/**
+    /**
      * Builds a plain {@code Praxis Seizure: <City>} title referendum card granting
      * {@link Title#PRINCE} of {@code city} to the acting Camarilla vampire.
      *
@@ -329,7 +304,7 @@ static List<UUID> parseUuidCsv_Wave22(String raw) {
         return praxisSeizureBase(id, city, null, null);
     }
 
-static CardBuilder praxisSeizureBase(
+    static CardBuilder praxisSeizureBase(
             String id,
             String city,
             String bonusVoteClan,
@@ -362,7 +337,7 @@ static CardBuilder praxisSeizureBase(
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())));
     }
 
-/**
+    /**
      * Builds a {@code Praxis Seizure: <City>} title referendum card that also grants {@code +1}
      * capacity while attached to a vampire of {@code bonusClan}.
      *
@@ -380,7 +355,7 @@ static CardBuilder praxisSeizureBase(
                         host -> host != null && hasClan(bonusClan).test(host.game(), host));
     }
 
-/**
+    /**
      * Builds a {@code Praxis Seizure: <City>} title referendum card where every ready vampire of
      * {@code clan} gains {@code +1} vote during the referendum, and if the acting vampire is not
      * of {@code clan}, all ready in-play uncontested vampires of {@code clan} are locked on pass
@@ -404,14 +379,14 @@ static CardBuilder praxisSeizureBase(
         });
     }
 
-static GameActionDefinitionBuilder.ProviderPredicate providerAttachedToMinion() {
+    static GameActionDefinitionBuilder.ProviderPredicate providerAttachedToMinion() {
         return (game, provider, subject) -> provider != null && provider.isInPlay()
                 && !provider.isContested()
                 && subject != null
                 && Objects.equals(provider.attachedToId().orElse(null), subject.id());
     }
 
-static void putReferendumCardInPlayOnHost(Game game, ReferendumView ref, View host) {
+    static void putReferendumCardInPlayOnHost(Game game, ReferendumView ref, View host) {
         ref.action().flatMap(ActionView::sourceCard).ifPresent(card -> {
             card.set(Attributes.CONTROLLER, host.controllerId());
             card.moveTo(Region.IN_PLAY);
@@ -422,7 +397,7 @@ static void putReferendumCardInPlayOnHost(Game game, ReferendumView ref, View ho
         });
     }
 
-static void putReferendumCardInPlayOnPlayer(Game game, ReferendumView ref, PlayerView targetPlayer) {
+    static void putReferendumCardInPlayOnPlayer(Game game, ReferendumView ref, PlayerView targetPlayer) {
         ref.action().flatMap(ActionView::sourceCard).ifPresent(card -> {
             card.set(Attributes.CONTROLLER, ref.callingPlayerId());
             card.moveTo(Region.IN_PLAY);
@@ -433,14 +408,14 @@ static void putReferendumCardInPlayOnPlayer(Game game, ReferendumView ref, Playe
         });
     }
 
-static View resolveSourceCard(Game game, ReferendumView ref) {
+    static View resolveSourceCard(Game game, ReferendumView ref) {
         return ref.action()
                 .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD))
                 .map(game::getView)
                 .orElse(null);
     }
 
-static CardBuilder simplePolitical(
+    static CardBuilder simplePolitical(
             String id,
             String name,
             BiPredicate<Game, View> assignable,
@@ -455,13 +430,13 @@ static CardBuilder simplePolitical(
                         .usable(usable));
     }
 
-static void stripTitle(Game game, View vampire) {
+    static void stripTitle(Game game, View vampire) {
         vampire.set(Attributes.TITLE, "");
         vampire.set(Attributes.CONTESTED_TITLE, (String) null);
         vampire.attachedViews().stream()
                 .filter(att -> att.isInPlay()
                         && att.attributeEffects().stream()
-                                .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
+                        .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
                 .toList()
                 .forEach(att -> StandardGameActions.burnPermanentToAshHeap(game, att));
         game.reconcile();

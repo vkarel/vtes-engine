@@ -1,16 +1,5 @@
 package net.vekn.vtes.effects;
 
-import net.vekn.vtes.effects.standard.StandardGameActions;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.Map;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
@@ -20,6 +9,7 @@ import net.vekn.vtes.effects.CardCostCalculator.EffectiveCost;
 import net.vekn.vtes.effects.CostModifier.AlternateCostSource;
 import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.effects.CostModifier.CostDelta;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Region;
@@ -30,6 +20,12 @@ import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class CardCostCalculatorTest {
 

@@ -1,13 +1,5 @@
 package net.vekn.vtes.exceptions;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import java.util.stream.Collectors;
-
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.model.Entity.Builder;
@@ -16,12 +8,22 @@ import net.vekn.vtes.model.IdProvider;
 import net.vekn.vtes.model.LoggerProvider;
 import net.vekn.vtes.utils.TextFormatter;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
+
 /**
  * Contextual trace entity used for structured diagnostic reporting and template
  * message formatting.
  */
 public final class TraceContext {
-    /** Default message template prefix including game ID, entity ID, class, and method name. */
+    /**
+     * Default message template prefix including game ID, entity ID, class, and method name.
+     */
     public static final String PREFIX = "[${game}]::[${this}] - ${fullClass}::${method} => ";
 
     private final TextFormatter textFormatter;

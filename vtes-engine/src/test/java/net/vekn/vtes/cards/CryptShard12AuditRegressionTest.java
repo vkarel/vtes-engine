@@ -1,42 +1,20 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.triggers.TriggerContext;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Comprehensive regression suite covering every P0, STUB, P1, P2, P3, and UNTESTED_ONLY finding
@@ -150,11 +128,11 @@ class CryptShard12AuditRegressionTest {
         Card syntheticArchAction = CardBuilder.create("999960")
                 .name("Synthetic Archbishop Action").type("Action").title(Title.ARCHBISHOP).bloodCost(1).build();
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t5.game(), syntheticArchAction, null, GameActionType.ACTION, matteus, t5.alice(), null, 1, 0, 0, 0))
+                        t5.game(), syntheticArchAction, null, GameActionType.ACTION, matteus, t5.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isEqualTo(2);
         matteus.set(Attributes.TITLE, Title.ARCHBISHOP);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t5.game(), syntheticArchAction, null, GameActionType.ACTION, matteus, t5.alice(), null, 1, 0, 0, 0))
+                        t5.game(), syntheticArchAction, null, GameActionType.ACTION, matteus, t5.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isEqualTo(1);
         t5.enterMinionPhase(t5.bob());
         CardView polCard = t5.spawnHandCard(t5.bob(), CARD_ANCILLA_EMP);
@@ -314,7 +292,7 @@ class CryptShard12AuditRegressionTest {
         assertThat(francis.region()).isEqualTo(Region.READY);
         Card forCard = tMarg.game().cards().byId(CARD_FOR_SKIN_STEEL);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                tMarg.game(), forCard, null, GameActionType.COMBAT, margaret, tMarg.alice(), null, 1, 0, 0, 0))
+                        tMarg.game(), forCard, null, GameActionType.COMBAT, margaret, tMarg.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isEqualTo(2);
 
         // 8 & 9. Marguerite Foccart G4 (200920) & G4 ADV (200921)
@@ -485,11 +463,11 @@ class CryptShard12AuditRegressionTest {
         t2.game().reconcile();
         Card theft = t2.game().cards().byId(CARD_THEFT_VITAE);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t2.game(), theft, null, GameActionType.COMBAT, magdelena, t2.alice(), null, 0, 0, 0, 0))
+                        t2.game(), theft, null, GameActionType.COMBAT, magdelena, t2.alice(), null, 0, 0, 0, 0))
                 .bloodCost()).isEqualTo(1);
         magdelena.moveTo(Region.TORPOR);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t2.game(), theft, null, GameActionType.COMBAT, magdelena, t2.alice(), null, 0, 0, 0, 0))
+                        t2.game(), theft, null, GameActionType.COMBAT, magdelena, t2.alice(), null, 0, 0, 0, 0))
                 .bloodCost()).isZero();
 
         // 3. Maila (201633): discards Political Action via discardCard + draws replacement; window guarded
@@ -662,10 +640,10 @@ class CryptShard12AuditRegressionTest {
         t2.game().reconcile();
         Card magDef = t2.game().cards().byId(CARD_MAGNUM);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t2.game(), magDef, null, GameActionType.ACTION, martino, t2.alice(), null, 0, 2, 0, 0))
+                        t2.game(), magDef, null, GameActionType.ACTION, martino, t2.alice(), null, 0, 2, 0, 0))
                 .poolCost()).isEqualTo(1);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t2.game(), magDef, inPlayMagnum, GameActionType.ACTION, martino, t2.alice(), null, 0, 2, 0, 0))
+                        t2.game(), magDef, inPlayMagnum, GameActionType.ACTION, martino, t2.alice(), null, 0, 2, 0, 0))
                 .poolCost()).isEqualTo(2);
 
         // 3. Mary the Black (200948): preStrikeResolutionUse ([RTR 19960112])
@@ -750,10 +728,10 @@ class CryptShard12AuditRegressionTest {
         Card tzimRet = CardBuilder.create("999784").name("Synthetic Tzimisce Retainer")
                 .type("Retainer").clan("Tzimisce").poolCost(2).build();
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t9.game(), tzimRet, null, GameActionType.ACTION, maddji, t9.alice(), null, 0, 2, 0, 0))
+                        t9.game(), tzimRet, null, GameActionType.ACTION, maddji, t9.alice(), null, 0, 2, 0, 0))
                 .poolCost()).isEqualTo(1);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t9.game(), tzimRet, null, GameActionType.USE, maddji, t9.alice(), null, 0, 2, 0, 0))
+                        t9.game(), tzimRet, null, GameActionType.USE, maddji, t9.alice(), null, 0, 2, 0, 0))
                 .poolCost()).isEqualTo(2);
 
         // 10. Mark Decker (200937, P2): runtime Werewolf subtype gives +1 strength via CryptCardHelpers.isWerewolf

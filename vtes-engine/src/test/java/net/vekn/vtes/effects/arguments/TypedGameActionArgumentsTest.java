@@ -1,45 +1,27 @@
 package net.vekn.vtes.effects.arguments;
 
-import net.vekn.vtes.effects.standard.StandardGameActions;
-
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardTestHarness;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.client.ClientArgumentPrompt;
-import net.vekn.vtes.client.ClientGameUpdate;
-import net.vekn.vtes.client.ClientSerializationMode;
-import net.vekn.vtes.client.ClientStateSerializer;
-import net.vekn.vtes.enums.Clan;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.client.*;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.messages.ArgumentValue;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.messages.GameMessage;
 import net.vekn.vtes.messages.ProvideGameActionArgument;
 import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -487,7 +487,6 @@ const GENERIC_ACTION_DESC_KEYS = [
   'actionDesc.action.recruit',
   'actionDesc.modifier.reaction',
   'actionDesc.modifier.actionModifier',
-  'actionDesc.combat.effect',
 ] as const;
 
 const HEADER_ONLY_LINE_RE =
@@ -1087,7 +1086,6 @@ const VAGUE_TARGET_DESC_KEYS = [
   'actionDesc.action.political',
   'actionDesc.modifier.reaction',
   'actionDesc.modifier.actionModifier',
-  'actionDesc.combat.effect',
 ] as const;
 
 const TRAILING_STEALTH_RE = /\s*\(\+\d+\s+[^)]+\)\s*$/;

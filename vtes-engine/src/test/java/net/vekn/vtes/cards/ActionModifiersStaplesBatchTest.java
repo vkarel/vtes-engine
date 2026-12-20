@@ -1,20 +1,14 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.enums.ActionState;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static net.vekn.vtes.cards.CardTestHarness.Arg;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -254,6 +248,9 @@ class ActionModifiersStaplesBatchTest {
         t2.passActionImpulseTo(t2.bob());
         t2.ceaseBlock(t2.bob());
         t2.resolveCurrentActionUnblocked();
+        assertThat(t2.game().view().currentGameAction().orElseThrow().definition().id())
+                .isEqualTo(net.vekn.vtes.effects.standard.StandardGameActions.FORCED_MARCH_UNLOCK_DECISION);
+        t2.provideArg(t2.alice(), Attributes.OPTION, "UNLOCK");
         assertThat(alice2.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(4);
         assertThat(alice2.optionalBoolean(Attributes.LOCKED, false)).isFalse();
     }

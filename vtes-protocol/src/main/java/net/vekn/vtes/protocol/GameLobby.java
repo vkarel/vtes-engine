@@ -1,10 +1,10 @@
 package net.vekn.vtes.protocol;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Shared wire contracts for pre-game multi-player lobbies where each Methuselah joins a room and
@@ -23,9 +23,13 @@ public final class GameLobby {
      * Lifecycle state of a pre-game setup lobby.
      */
     public enum LobbyStatus {
-        /** Lobby accepts joining players and deck selection updates. */
+        /**
+         * Lobby accepts joining players and deck selection updates.
+         */
         OPEN,
-        /** Match has started and live gameplay entities have been persisted. */
+        /**
+         * Match has started and live gameplay entities have been persisted.
+         */
         STARTED
     }
 
@@ -33,9 +37,13 @@ public final class GameLobby {
      * Match rule-set variant selected when creating a lobby.
      */
     public enum GameMode {
-        /** Standard multiplayer VTES (up to 5 players, opening transfers ramp {@code 1 -> 2 -> 3 -> 4}). */
+        /**
+         * Standard multiplayer VTES (up to 5 players, opening transfers ramp {@code 1 -> 2 -> 3 -> 4}).
+         */
         NORMAL,
-        /** Two-player VTES format (2 players, opening transfers ramp {@code 3 -> 4 -> 4 -> ...}). */
+        /**
+         * Two-player VTES format (2 players, opening transfers ramp {@code 3 -> 4 -> 4 -> ...}).
+         */
         TWO_PLAYER
     }
 
@@ -43,11 +51,17 @@ public final class GameLobby {
      * Deck validation rule-set enforced for players joining a lobby.
      */
     public enum DeckValidatorType {
-        /** Standard tournament rules (12+ crypt, 60–90 library). */
+        /**
+         * Standard tournament rules (12+ crypt, 60–90 library).
+         */
         STANDARD,
-        /** Teaching / New Blood preconstructed rules (6+ crypt, 40–90 library). */
+        /**
+         * Teaching / New Blood preconstructed rules (6+ crypt, 40–90 library).
+         */
         TEACHING,
-        /** Two-player format rules (8+ crypt, 40–60 library, plus 2-player allowlist). */
+        /**
+         * Two-player format rules (8+ crypt, 40–60 library, plus 2-player allowlist).
+         */
         TWO_PLAYER
     }
 

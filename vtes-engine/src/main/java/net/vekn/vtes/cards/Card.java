@@ -1,20 +1,13 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.Optional;
-
 import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.*;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
+import net.vekn.vtes.effects.combat.WeaponDefinition;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.definitions.CrossTableBlockPredicate;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
-import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.model.AttributeEffectProvider;
@@ -24,111 +17,216 @@ import net.vekn.vtes.model.TriggerProvider;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.View;
 
+import java.util.List;
+import java.util.Optional;
+
 /**
  * Represents a card in VTES with attributes, action capabilities, and ongoing effects.
  */
 public interface Card extends AttributeProvider, GameActionProvider, AttributeEffectProvider, TriggerProvider {
-    /** Card ID attribute key. */
+    /**
+     * Card ID attribute key.
+     */
     String ID = "id";
-    /** Card name attribute key. */
+    /**
+     * Card name attribute key.
+     */
     String NAME = "name";
-    /** Card type attribute key. */
+    /**
+     * Card type attribute key.
+     */
     String TYPE = "type";
-    /** Creature/card subtype attribute key (e.g. {@code Zombie}, {@code Ghoul}). */
+    /**
+     * Creature/card subtype attribute key (e.g. {@code Zombie}, {@code Ghoul}).
+     */
     String SUBTYPE = "subtype";
-    /** Clan attribute key. */
+    /**
+     * Clan attribute key.
+     */
     String CLAN = "clan";
-    /** Sect attribute key. */
+    /**
+     * Sect attribute key.
+     */
     String SECT = "sect";
-    /** Title attribute key. */
+    /**
+     * Title attribute key.
+     */
     String TITLE = "title";
-    /** City attribute key for localized titles. */
+    /**
+     * City attribute key for localized titles.
+     */
     String CITY = "city";
-    /** Crypt card group attribute key. */
+    /**
+     * Crypt card group attribute key.
+     */
     String GROUP = "group";
-    /** Minion strength attribute key. */
+    /**
+     * Minion strength attribute key.
+     */
     String STRENGTH = "strength";
-    /** Minion bleed attribute key. */
+    /**
+     * Minion bleed attribute key.
+     */
     String BLEED = "bleedAmount";
-    /** Minion stealth attribute key. */
+    /**
+     * Minion stealth attribute key.
+     */
     String STEALTH = "stealth";
-    /** Minion intercept attribute key. */
+    /**
+     * Minion intercept attribute key.
+     */
     String INTERCEPT = "intercept";
-    /** Black Hand trait attribute key. */
+    /**
+     * Black Hand trait attribute key.
+     */
     String BLACK_HAND = "blackHand";
-    /** Seraph trait attribute key. */
+    /**
+     * Seraph trait attribute key.
+     */
     String SERAPH = "seraph";
-    /** Infernal trait attribute key. */
+    /**
+     * Infernal trait attribute key.
+     */
     String INFERNAL = "infernal";
-    /** Red List trait attribute key. */
+    /**
+     * Red List trait attribute key.
+     */
     String RED_LIST = "redList";
-    /** Sterile trait attribute key. */
+    /**
+     * Sterile trait attribute key.
+     */
     String STERILE = "sterile";
-    /** Scarce clan trait attribute key. */
+    /**
+     * Scarce clan trait attribute key.
+     */
     String SCARCE = "scarce";
-    /** Blood Cursed trait attribute key (vampire cannot commit diablerie). */
+    /**
+     * Blood Cursed trait attribute key (vampire cannot commit diablerie).
+     */
     String BLOOD_CURSED = "bloodCursed";
-    /** Slave clan trait attribute key (name of the master clan, e.g. {@code Tremere}). */
+    /**
+     * Slave clan trait attribute key (name of the master clan, e.g. {@code Tremere}).
+     */
     String SLAVE_CLAN = "slaveClan";
-    /** Vehicle equipment subtype attribute key (a minion may have only one vehicle). */
+    /**
+     * Vehicle equipment subtype attribute key (a minion may have only one vehicle).
+     */
     String VEHICLE = "vehicle";
-    /** Electronic equipment subtype attribute key. */
+    /**
+     * Electronic equipment subtype attribute key.
+     */
     String ELECTRONIC = "electronic";
-    /** Trophy master keyword attribute key (paired with Red List). */
+    /**
+     * Trophy master keyword attribute key (paired with Red List).
+     */
     String TROPHY = "trophy";
-    /** Boon keyword attribute key. */
+    /**
+     * Boon keyword attribute key.
+     */
     String BOON = "boon";
-    /** Investment master keyword attribute key. */
+    /**
+     * Investment master keyword attribute key.
+     */
     String INVESTMENT = "investment";
-    /** Gehenna event keyword attribute key. */
+    /**
+     * Gehenna event keyword attribute key.
+     */
     String GEHENNA = "gehenna";
-    /** Watchtower master keyword attribute key. */
+    /**
+     * Watchtower master keyword attribute key.
+     */
     String WATCHTOWER = "watchtower";
-    /** Discipline master skill card keyword attribute key. */
+    /**
+     * Discipline master skill card keyword attribute key.
+     */
     String DISCIPLINE_MASTER = "disciplineMaster";
-    /** Advanced crypt vampire flag attribute key. */
+    /**
+     * Advanced crypt vampire flag attribute key.
+     */
     String ADVANCED = "advanced";
-    /** Reflex cancel-window keyword attribute key. */
+    /**
+     * Reflex cancel-window keyword attribute key.
+     */
     String REFLEX = "reflex";
-    /** Discipline code granted by a {@code Master: Discipline} skill card (e.g. {@code "dom"}). */
+    /**
+     * Discipline code granted by a {@code Master: Discipline} skill card (e.g. {@code "dom"}).
+     */
     String DISCIPLINE_GRANTED = "disciplineGranted";
-    /** Vampire capacity attribute key. */
+    /**
+     * Vampire capacity attribute key.
+     */
     String CAPACITY = "capacity";
-    /** Ally/retainer life attribute key. */
+    /**
+     * Ally/retainer life attribute key.
+     */
     String LIFE = "life";
-    /** Blood cost attribute key. */
+    /**
+     * Blood cost attribute key.
+     */
     String BLOOD_COST = "bloodCost";
-    /** Pool cost attribute key. */
+    /**
+     * Pool cost attribute key.
+     */
     String POOL_COST = "poolCost";
-    /** Conviction cost attribute key for Imbued cards. */
+    /**
+     * Conviction cost attribute key for Imbued cards.
+     */
     String CONVICTION_COST = "convictionCost";
-    /** Burn option attribute key. */
+    /**
+     * Burn option attribute key.
+     */
     String BURN_OPTION = "burnOption";
-    /** Banned status attribute key. */
+    /**
+     * Banned status attribute key.
+     */
     String BANNED = "banned";
-    /** Uniqueness attribute key. */
+    /**
+     * Uniqueness attribute key.
+     */
     String UNIQUE = "unique";
-    /** Location trait attribute key. */
+    /**
+     * Location trait attribute key.
+     */
     String LOCATION = "location";
-    /** Hunting ground trait attribute key. */
+    /**
+     * Hunting ground trait attribute key.
+     */
     String HUNTING_GROUND = "huntingGround";
-    /** Frenzy combat card trait attribute key. */
+    /**
+     * Frenzy combat card trait attribute key.
+     */
     String FRENZY = "frenzy";
-    /** Grapple combat card keyword attribute key. */
+    /**
+     * Grapple combat card keyword attribute key.
+     */
     String GRAPPLE = "grapple";
-    /** Aim combat card keyword attribute key. */
+    /**
+     * Aim combat card keyword attribute key.
+     */
     String AIM = "aim";
-    /** Archetype trait attribute key. */
+    /**
+     * Archetype trait attribute key.
+     */
     String ARCHETYPE = "archetype";
-    /** Trifle trait attribute key on Master cards. */
+    /**
+     * Trifle trait attribute key on Master cards.
+     */
     String TRIFLE = "trifle";
-    /** Cannot-act trait attribute key (prevents the ally from taking actions). */
+    /**
+     * Cannot-act trait attribute key (prevents the ally from taking actions).
+     */
     String CANNOT_ACT = "cannotAct";
-    /** Card implementation completeness flag attribute key. */
+    /**
+     * Card implementation completeness flag attribute key.
+     */
     String IMPLEMENTED = "implemented";
-    /** Path of Enlightenment attribute key. */
+    /**
+     * Path of Enlightenment attribute key.
+     */
     String PATH = "path";
-    /** Library card flag indicating that this card makes a vampire Anarch (e.g. {@code Go Anarch}, {@code Galaric's Legacy}). */
+    /**
+     * Library card flag indicating that this card makes a vampire Anarch (e.g. {@code Go Anarch}, {@code Galaric's Legacy}).
+     */
     String MAKES_ANARCH = "makesAnarch";
 
     /**

@@ -1,30 +1,10 @@
 package net.vekn.vtes.cards;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.function.Predicate;
-
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.*;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.definitions.CrossTableBlockPredicate;
-import net.vekn.vtes.effects.EnumAttributeEffect;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.NumericAttributeEffect;
-import net.vekn.vtes.effects.definitions.ReferendumDefinition;
-import net.vekn.vtes.effects.ReferendumModifier;
-import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.definitions.*;
+import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.Sect;
@@ -32,6 +12,9 @@ import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.triggers.TriggerDefinition;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.views.View;
+
+import java.util.*;
+import java.util.function.Predicate;
 
 /**
  * Fluent builder for creating {@link Card} instances.
@@ -511,6 +494,7 @@ public final class CardBuilder {
      */
     public CardBuilder providedGameAction(GameActionDefinitionBuilder builder) {
         Objects.requireNonNull(builder, "builder is null");
+        builder.inPlayProvidedAbility();
         this.pendingGameActions.add(new PendingAction(builder, true));
         return this;
     }
@@ -1712,19 +1696,19 @@ public final class CardBuilder {
         boolean implemented = implementedOverride != null
                 ? implementedOverride
                 : isCrypt
-                        || !definedGameActions.isEmpty()
-                        || definedActionDefinitions.stream().anyMatch(ActionDefinition::hasMeaningfulBehavior)
-                        || !definedActionEffectDefinitions.isEmpty()
-                        || definedReferendumDefinitions.stream().anyMatch(ReferendumDefinition::hasMeaningfulBehavior)
-                        || !definedCombatEffectDefinitions.isEmpty()
-                        || weaponDefinition != null
-                        || !attributeEffects.isEmpty()
-                        || !crossTableBlockPredicates.isEmpty()
-                        || !definedTriggers.isEmpty()
-                        || !pendingTriggers.isEmpty()
-                        || !triggerIds.isEmpty()
-                        || !providedGameActionIds.isEmpty()
-                        || pendingGameActions.stream().anyMatch(p -> p.builder().hasMeaningfulBehavior());
+                || !definedGameActions.isEmpty()
+                || definedActionDefinitions.stream().anyMatch(ActionDefinition::hasMeaningfulBehavior)
+                || !definedActionEffectDefinitions.isEmpty()
+                || definedReferendumDefinitions.stream().anyMatch(ReferendumDefinition::hasMeaningfulBehavior)
+                || !definedCombatEffectDefinitions.isEmpty()
+                || weaponDefinition != null
+                || !attributeEffects.isEmpty()
+                || !crossTableBlockPredicates.isEmpty()
+                || !definedTriggers.isEmpty()
+                || !pendingTriggers.isEmpty()
+                || !triggerIds.isEmpty()
+                || !providedGameActionIds.isEmpty()
+                || pendingGameActions.stream().anyMatch(p -> p.builder().hasMeaningfulBehavior());
         attributes.put(Card.IMPLEMENTED, Boolean.toString(implemented));
         return new CardImpl(
                 attributes,

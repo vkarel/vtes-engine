@@ -1,12 +1,8 @@
 package net.vekn.vtes.client;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.*;
 
 /**
  * Structured, serializable localization descriptor sent to clients alongside a plain English

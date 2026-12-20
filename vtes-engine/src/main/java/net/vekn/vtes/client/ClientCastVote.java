@@ -1,11 +1,10 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import net.vekn.vtes.enums.VoteSide;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
-
-import net.vekn.vtes.enums.VoteSide;
 
 /**
  * Projected entry representing votes cast during an active referendum.

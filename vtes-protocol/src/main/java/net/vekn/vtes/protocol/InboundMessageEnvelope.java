@@ -1,9 +1,9 @@
 package net.vekn.vtes.protocol;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Envelope forwarding an authenticated client's raw {@code InboundGameMessage} JSON payload from

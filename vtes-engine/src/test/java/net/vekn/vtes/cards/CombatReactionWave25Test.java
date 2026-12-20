@@ -31,7 +31,7 @@ class CombatReactionWave25Test {
     @Test
     void shouldMarkAllFourCombatReactionCardsImplemented() {
         CardTestHarness t = CardTestHarness.threePlayer();
-        for (String id : new String[] { "100005", "100447", "101307", "101581" }) {
+        for (String id : new String[]{"100005", "100447", "101307", "101581"}) {
             assertThat(t.cards().byId(id).isImplemented()).as("card %s implemented", id).isTrue();
         }
     }

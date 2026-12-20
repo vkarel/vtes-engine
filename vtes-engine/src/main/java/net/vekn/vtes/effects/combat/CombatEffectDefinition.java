@@ -1,22 +1,15 @@
 package net.vekn.vtes.effects.combat;
 
+import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.NumericAttributeEffect;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-
-import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
+
+import java.util.*;
 
 /**
  * Static definition describing the lifecycle behavior, grants, mending modifiers, and
@@ -29,13 +22,21 @@ public interface CombatEffectDefinition {
      * Scope describing which strikes made by the effect's subject receive First Strike.
      */
     enum FirstStrikeScope {
-        /** No First Strike granted by this effect. */
+        /**
+         * No First Strike granted by this effect.
+         */
         NONE,
-        /** All strikes made by the subject receive First Strike. */
+        /**
+         * All strikes made by the subject receive First Strike.
+         */
         ALL,
-        /** Only the subject's initial strike pass ({@code strikePass == 0}) receives First Strike. */
+        /**
+         * Only the subject's initial strike pass ({@code strikePass == 0}) receives First Strike.
+         */
         INITIAL_ONLY,
-        /** Hand strikes and melee weapon strikes made by the subject receive First Strike. */
+        /**
+         * Hand strikes and melee weapon strikes made by the subject receive First Strike.
+         */
         HAND_AND_MELEE
     }
 
@@ -146,8 +147,7 @@ public interface CombatEffectDefinition {
     }
 
     /**
-     * Returns the number of unconditional additional strikes granted by this combat effect
-     * (used as declarative metadata for UI descriptions).
+     * Returns the number of unconditional additional strikes granted by this combat effect.
      *
      * @return number of additional strikes granted (default {@code 0})
      */
@@ -156,8 +156,7 @@ public interface CombatEffectDefinition {
     }
 
     /**
-     * Returns {@code true} if this combat effect grants a limited additional strike
-     * (used as declarative metadata for UI descriptions).
+     * Returns {@code true} if this combat effect grants a limited additional strike.
      *
      * @return {@code true} when a limited additional strike is granted
      */

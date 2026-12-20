@@ -1,9 +1,5 @@
 package net.vekn.vtes.cards.library;
 
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionModifier;
@@ -15,13 +11,11 @@ import net.vekn.vtes.enums.ActionKind;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Reusable {@link ActionModifier} and {@code BLOCK_ATTEMPTED} trigger factories attached directly
@@ -163,8 +157,8 @@ public final class LibraryActionModifiers {
                 }
                 boolean allyOrYounger = CardRequirements.isAlly().test(game, blocker)
                         || (CardRequirements.isVampire().test(game, blocker)
-                                && blocker.integerValue(Attributes.CAPACITY, 0).value()
-                                        < actor.integerValue(Attributes.CAPACITY, 0).value());
+                        && blocker.integerValue(Attributes.CAPACITY, 0).value()
+                        < actor.integerValue(Attributes.CAPACITY, 0).value());
                 return allyOrYounger ? -1 : 0;
             }
 
@@ -317,7 +311,7 @@ public final class LibraryActionModifiers {
                         && actorId.equals(source.optionalId(Attributes.GRAND_BALL_UNBLOCKABLE_VAMPIRE).orElse(null))
                         && actor != null
                         && CardRequirements.evaluateWithoutPlayAsAliases(
-                                () -> CardRequirements.hasClan("Toreador").test(game, actor));
+                        () -> CardRequirements.hasClan("Toreador").test(game, actor));
             }
         };
     }
@@ -420,7 +414,7 @@ public final class LibraryActionModifiers {
                         .filter(src -> src.isInPlay()
                                 && !src.isContested()
                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                                        src.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
+                                src.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
                         .ifPresent(src -> {
                             ActionView action = resolveAction(game, context);
                             if (action == null) {
@@ -697,7 +691,7 @@ public final class LibraryActionModifiers {
             public Value<String> alter(View provider, View host, Value<String> current) {
                 if (provider == null || !(host instanceof PlayerView target)
                         || !Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                                provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))) {
+                        provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))) {
                     return current;
                 }
                 CombatView combat = provider.game().view().currentCombat().orElse(null);

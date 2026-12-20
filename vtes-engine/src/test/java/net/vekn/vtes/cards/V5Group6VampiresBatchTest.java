@@ -1,29 +1,17 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.ReferendumView;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Tests for Batch V5-2A: remaining 14 active Group 6 V5 vampires
@@ -62,7 +50,7 @@ class V5Group6VampiresBatchTest {
                 .filter(e -> "201788:unlock".equals(e.definition().id()))
                 .findFirst().orElseThrow();
         t.chooseAction(t.alice(), unlockEntry.definition().id(), t.alice(),
-                t.game().getView(unlockEntry.providerId()))
+                        t.game().getView(unlockEntry.providerId()))
                 .provideArg(t.alice(), Attributes.TARGET_CARD, thaCard1);
 
         assertThat(aisling.optionalBoolean(Attributes.LOCKED, false)).isFalse();
@@ -278,7 +266,7 @@ class V5Group6VampiresBatchTest {
         CardView untitled = t.spawnVampire(t.alice(), "201795", 7); // Durok, untitled
         CardView mel = t.spawnVampire(t.bob(), "201809", 7); // Mel
 
-        for (CardView forbiddenActor : new CardView[] { prince, archbishop }) {
+        for (CardView forbiddenActor : new CardView[]{prince, archbishop}) {
             ActionView act = ActionView.builder(t.game())
                     .actionDefinitionId(StandardGameActions.BLEED)
                     .actingMinionId(forbiddenActor.id())
@@ -287,7 +275,7 @@ class V5Group6VampiresBatchTest {
             act.set(Attributes.TARGET_PLAYER, t.bob().id());
             assertThat(act.isBlockingForbidden(mel)).isTrue();
         }
-        for (CardView allowedActor : new CardView[] { primogen, untitled }) {
+        for (CardView allowedActor : new CardView[]{primogen, untitled}) {
             ActionView act = ActionView.builder(t.game())
                     .actionDefinitionId(StandardGameActions.BLEED)
                     .actingMinionId(allowedActor.id())

@@ -1,18 +1,9 @@
 package net.vekn.vtes.triggers;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.effects.DrawContext;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.DrawCause;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
+
+import java.util.*;
 
 /**
  * Immutable context payload passed when a trigger point fires and when matched triggers execute.
@@ -28,89 +19,173 @@ public record TriggerContext(
         UUID subjectId,
         Map<String, String> metadata) {
 
-    /** Metadata key storing the source {@link Region} name before a region transition. */
+    /**
+     * Metadata key storing the source {@link Region} name before a region transition.
+     */
     public static final String META_FROM_REGION = "fromRegion";
-    /** Metadata key storing the destination {@link Region} name of a region transition. */
+    /**
+     * Metadata key storing the destination {@link Region} name of a region transition.
+     */
     public static final String META_TO_REGION = "toRegion";
-    /** Metadata key storing the previous controller player UUID before a minion or card moved. */
+    /**
+     * Metadata key storing the previous controller player UUID before a minion or card moved.
+     */
     public static final String META_PREVIOUS_CONTROLLER = "previousControllerId";
-    /** Metadata key recording whether the burned card was a vampire before leaving play. */
+    /**
+     * Metadata key recording whether the burned card was a vampire before leaving play.
+     */
     public static final String META_WAS_VAMPIRE = "wasVampire";
-    /** Metadata key recording whether the burned card was a minion before leaving play. */
+    /**
+     * Metadata key recording whether the burned card was a minion before leaving play.
+     */
     public static final String META_WAS_MINION = "wasMinion";
-    /** Metadata key recording whether the burned card was contested before leaving play. */
+    /**
+     * Metadata key recording whether the burned card was contested before leaving play.
+     */
     public static final String META_WAS_CONTESTED = "wasContested";
-    /** Metadata key storing the opposing combatant UUID when burned during combat. */
+    /**
+     * Metadata key storing the opposing combatant UUID when burned during combat.
+     */
     public static final String META_COMBAT_OPPONENT_ID = "combatOpponentId";
-    /** Metadata key storing the responsible minion UUID (combat opponent or acting minion). */
+    /**
+     * Metadata key storing the responsible minion UUID (combat opponent or acting minion).
+     */
     public static final String META_BURNER_ID = "burnerId";
-    /** Metadata key recording whether the burned minion had a {@code Contract} card attached. */
+    /**
+     * Metadata key recording whether the burned minion had a {@code Contract} card attached.
+     */
     public static final String META_HAD_CONTRACT = "hadContract";
-    /** Metadata key storing the uncontested title vote count of a burned titled vampire. */
+    /**
+     * Metadata key storing the uncontested title vote count of a burned titled vampire.
+     */
     public static final String META_TITLE_VOTES = "titleVotes";
-    /** Metadata key storing the Methuselah UUID whose hand received a drawn card. */
+    /**
+     * Metadata key storing the Methuselah UUID whose hand received a drawn card.
+     */
     public static final String META_DRAWING_PLAYER = "drawingPlayerId";
-    /** Metadata key storing the {@link DrawCause} name of a draw or replacement. */
+    /**
+     * Metadata key storing the {@link DrawCause} name of a draw or replacement.
+     */
     public static final String META_DRAW_CAUSE = "drawCause";
-    /** Metadata key recording whether a drawn card came from the drawing player's own library. */
+    /**
+     * Metadata key recording whether a drawn card came from the drawing player's own library.
+     */
     public static final String META_FROM_OWN_LIBRARY = "fromOwnLibrary";
-    /** Metadata key storing the minion UUID that played the card being replaced, if any. */
+    /**
+     * Metadata key storing the minion UUID that played the card being replaced, if any.
+     */
     public static final String META_PLAYING_MINION_ID = "playingMinionId";
-    /** Metadata key storing the KRCG card definition ID of the card being replaced, if any. */
+    /**
+     * Metadata key storing the KRCG card definition ID of the card being replaced, if any.
+     */
     public static final String META_SOURCE_CARD_DEF_ID = "sourceCardDefId";
-    /** Metadata key storing the acting/controlling Methuselah UUID for a played or discarded card. */
+    /**
+     * Metadata key storing the acting/controlling Methuselah UUID for a played or discarded card.
+     */
     public static final String META_ACTING_PLAYER = "actingPlayerId";
-    /** Metadata key storing the optional {@code TARGET_MINION} UUID targeted by a played card. */
+    /**
+     * Metadata key storing the optional {@code TARGET_MINION} UUID targeted by a played card.
+     */
     public static final String META_TARGET_MINION_ID = "targetMinionId";
-    /** Metadata key storing the {@code GameActionDefinition} identifier of a played card action. */
+    /**
+     * Metadata key storing the {@code GameActionDefinition} identifier of a played card action.
+     */
     public static final String META_ACTION_ID = "actionId";
-    /** Metadata key storing the {@link GameActionType} name of a played card action. */
+    /**
+     * Metadata key storing the {@link GameActionType} name of a played card action.
+     */
     public static final String META_GAME_ACTION_TYPE = "gameActionType";
-    /** Metadata key storing the diablerist minion UUID for diablerie / Blood Hunt triggers. */
+    /**
+     * Metadata key storing the diablerist minion UUID for diablerie / Blood Hunt triggers.
+     */
     public static final String META_DIABLERIST_ID = "diableristId";
-    /** Metadata key storing the diablerized victim vampire UUID for diablerie / Blood Hunt triggers. */
+    /**
+     * Metadata key storing the diablerized victim vampire UUID for diablerie / Blood Hunt triggers.
+     */
     public static final String META_VICTIM_ID = "victimId";
-    /** Metadata key storing the evaluated capacity of a diablerized victim vampire. */
+    /**
+     * Metadata key storing the evaluated capacity of a diablerized victim vampire.
+     */
     public static final String META_VICTIM_CAPACITY = "victimCapacity";
-    /** Metadata key storing the acting combatant UUID for a {@link TriggerType#COMBAT_END} trigger. */
+    /**
+     * Metadata key storing the acting combatant UUID for a {@link TriggerType#COMBAT_END} trigger.
+     */
     public static final String META_ACTING_MINION_ID = "actingMinionId";
-    /** Metadata key storing the defending combatant UUID for a {@link TriggerType#COMBAT_END} trigger. */
+    /**
+     * Metadata key storing the defending combatant UUID for a {@link TriggerType#COMBAT_END} trigger.
+     */
     public static final String META_DEFENDING_MINION_ID = "defendingMinionId";
-    /** Metadata key recording whether {@code Mariel, Lady Thunder} ended the combat. */
+    /**
+     * Metadata key recording whether {@code Mariel, Lady Thunder} ended the combat.
+     */
     public static final String META_MARIEL_POST_COMBAT_DAMAGE = "marielPostCombatDamage";
-    /** Metadata key recording whether {@code Amaranth} resolved during the combat. */
+    /**
+     * Metadata key recording whether {@code Amaranth} resolved during the combat.
+     */
     public static final String META_AMARANTH_RESOLVED = "amaranthResolved";
-    /** Metadata key storing {@code Arianne, The Conqueror}'s post-combat damage target UUID, if any. */
+    /**
+     * Metadata key storing {@code Arianne, The Conqueror}'s post-combat damage target UUID, if any.
+     */
     public static final String META_ARIANNE_POST_COMBAT_TARGET = "ariannePostCombatTarget";
-    /** Metadata key storing the active {@code CombatView} UUID for combat-damage triggers. */
+    /**
+     * Metadata key storing the active {@code CombatView} UUID for combat-damage triggers.
+     */
     public static final String META_COMBAT_ID = "combatId";
-    /** Metadata key storing the inflicting combatant UUID for combat-damage triggers. */
+    /**
+     * Metadata key storing the inflicting combatant UUID for combat-damage triggers.
+     */
     public static final String META_INFLICTOR_ID = "inflictorId";
-    /** Metadata key storing the unprevented damage points recorded against the target combatant. */
+    /**
+     * Metadata key storing the unprevented damage points recorded against the target combatant.
+     */
     public static final String META_DAMAGE_AMOUNT = "damageAmount";
-    /** Metadata key recording whether the inflicted combat damage included hand-strike damage. */
+    /**
+     * Metadata key recording whether the inflicted combat damage included hand-strike damage.
+     */
     public static final String META_HAND_DAMAGE = "handDamage";
-    /** Metadata key storing the {@link ReferendumOutcome} name for referendum triggers. */
+    /**
+     * Metadata key storing the {@link ReferendumOutcome} name for referendum triggers.
+     */
     public static final String META_REFERENDUM_OUTCOME = "referendumOutcome";
-    /** Metadata key recording whether a referendum's votes were actually tallied (not auto-passed or forced-failed). */
+    /**
+     * Metadata key recording whether a referendum's votes were actually tallied (not auto-passed or forced-failed).
+     */
     public static final String META_WAS_TALLIED = "wasTallied";
-    /** Metadata key storing the Methuselah UUID who burned The Edge for a vote. */
+    /**
+     * Metadata key storing the Methuselah UUID who burned The Edge for a vote.
+     */
     public static final String META_BURNING_PLAYER_ID = "burningPlayerId";
-    /** Metadata key storing the {@code ActionView} entity UUID for action and block triggers. */
+    /**
+     * Metadata key storing the {@code ActionView} entity UUID for action and block triggers.
+     */
     public static final String META_ACTION_VIEW_ID = "actionViewId";
-    /** Metadata key storing the blood gained during a {@link TriggerType#HUNT_BLOOD_GAINED} trigger. */
+    /**
+     * Metadata key storing the blood gained during a {@link TriggerType#HUNT_BLOOD_GAINED} trigger.
+     */
     public static final String META_HUNT_BLOOD_GAINED = "huntBloodGained";
-    /** Metadata key storing the {@code GameActionView} entity UUID for {@link TriggerType#GAME_ACTION_AS_PLAYED}. */
+    /**
+     * Metadata key storing the {@code GameActionView} entity UUID for {@link TriggerType#GAME_ACTION_AS_PLAYED}.
+     */
     public static final String META_GAME_ACTION_ID = "gameActionId";
-    /** Metadata key recording whether a combat began as the result of a successful block. */
+    /**
+     * Metadata key recording whether a combat began as the result of a successful block.
+     */
     public static final String META_COMBAT_FROM_BLOCK = "combatFromBlock";
-    /** Metadata key storing the {@link ActionOutcome} name for {@link TriggerType#ACTION_RESOLVED}. */
+    /**
+     * Metadata key storing the {@link ActionOutcome} name for {@link TriggerType#ACTION_RESOLVED}.
+     */
     public static final String META_ACTION_OUTCOME = "actionOutcome";
-    /** Metadata key storing the blocking minion UUID for block triggers. */
+    /**
+     * Metadata key storing the blocking minion UUID for block triggers.
+     */
     public static final String META_BLOCKER_ID = "blockerId";
-    /** Metadata key for positive pool lost during a {@link TriggerType#BLEED_RESOLVED} trigger. */
+    /**
+     * Metadata key for positive pool lost during a {@link TriggerType#BLEED_RESOLVED} trigger.
+     */
     public static final String META_BLEED_POOL_LOST = "bleedPoolLost";
-    /** Metadata key recording comma-separated discipline codes actually required by the played mode being replaced. */
+    /**
+     * Metadata key recording comma-separated discipline codes actually required by the played mode being replaced.
+     */
     public static final String META_USED_DISCIPLINES = "usedDisciplines";
 
     /**

@@ -1,11 +1,11 @@
 package net.vekn.vtes.events;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Unified internal event emitted when a minion transitions between game regions (such as leaving

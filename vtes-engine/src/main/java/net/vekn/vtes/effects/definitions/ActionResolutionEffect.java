@@ -1,8 +1,8 @@
 package net.vekn.vtes.effects.definitions;
 
-import java.util.Objects;
-
 import net.vekn.vtes.enums.ActionResolutionTiming;
+
+import java.util.Objects;
 
 /**
  * Deferred resolution effect registered by a modifier or reaction definition and executed during

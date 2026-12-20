@@ -1,24 +1,14 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardsShToSz;
-
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.enums.VoteSide;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
 import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.ReferendumView;
 import org.junit.jupiter.api.Test;
 
@@ -317,9 +307,11 @@ class VampireWave10ITest {
         CardView aliceAncilla1 = t.spawnHandCard(t.alice(), CARD_ANCILLA_EMP);
         CardView aliceAncilla2 = t.spawnHandCard(t.alice(), CARD_ANCILLA_EMP);
         CardView aliceEcho = t.spawnHandCard(t.alice(), CARD_ECHO_HARMONIES);
+        CardView yseultPol = t.spawnHandCard(t.alice(), "100059");
         while (t.alice().hand().size() < 7) {
             t.spawnHandCard(t.alice(), CARD_BLOOD_DOLL);
         }
+        t.spawnLibraryCard(t.alice(), CARD_BLOOD_DOLL);
         t.spawnLibraryCard(t.alice(), CARD_BLOOD_DOLL);
         t.spawnLibraryCard(t.alice(), CARD_BLOOD_DOLL);
         t.spawnLibraryCard(t.alice(), CARD_BLOOD_DOLL);
@@ -357,7 +349,9 @@ class VampireWave10ITest {
         assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobPrince, yseult)).isTrue();
         assertThat(ActionModifier.isBlockingForbidden(t.game(), null, bobSmall, yseult)).isFalse();
         t.enterMinionPhase(t.alice());
-        t.declareBleed(t.alice(), yseult);
+        t.playFirstUsableAction(t.alice(), yseult, yseultPol);
+        t.resolveCurrentActionUnblocked();
+        t.advanceReferendumTo(ReferendumState.POLLING);
         int libBeforeEcho = t.alice().library().size();
         String echoMelActionId = aliceEcho.card().gameActions(t.game())
                 .filter(d -> d.requiredDisciplines().stream().anyMatch("mel"::equalsIgnoreCase))
@@ -370,7 +364,11 @@ class VampireWave10ITest {
         assertThat(t.alice().hand().size()).isEqualTo(handBeforeExtra + 1);
         t.discardDownToHandSize(t.alice(), aliceAncilla1, aliceAncilla2);
         assertThat(isProvidedUsable(t, yseult, "201492:mel_extra_draw", t.alice())).isFalse();
-        t.resolveCurrentActionUnblocked();
+        t.passReferendumImpulse(t.alice()).passReferendumImpulse(t.bob());
+        if (t.game().view().currentReferendum().isPresent()) {
+            t.passReferendumImpulse(t.alice()).passReferendumImpulse(t.bob());
+        }
+        t.passAllActionImpulse();
 
         // Sundown (ADV) (201326) [MERGED]: during referendum polling, discard a political action card to force a vampire to abstain
         sundownAdv.set(Attributes.MERGED, true);

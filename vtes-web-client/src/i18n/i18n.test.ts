@@ -258,39 +258,14 @@ describe('i18n', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('translates structured ClientLocalizedText action and strike descriptions in EN and CS', async () => {
-    const dustUpCel = {
+  it('translates structured ClientLocalizedText action and modifier descriptions in EN and CS', async () => {
+    const compositeParts = {
       parts: [
-        { key: 'actionDesc.strike.dodge', fallback: 'Dodge' },
-        { key: 'actionDesc.combat.limitedAdditionalStrike', fallback: '+1 limited additional strike' },
+        { key: 'actionDesc.action.enterCombat', fallback: 'Enter combat' },
+        { key: 'actionDesc.modifier.actionModifier', fallback: 'Action modifier' },
       ],
       separator: ', ',
-      fallback: 'Dodge, +1 limited additional strike',
-    };
-    const dustUpPot = {
-      key: 'actionDesc.strike.handStrikeFor',
-      params: { amount: 3 },
-      fallback: 'Hand strike for 3',
-    };
-    const dustUpAni = {
-      key: 'actionDesc.withQualifiers',
-      params: {
-        base: {
-          key: 'actionDesc.strike.handStrikeFor',
-          params: { amount: 2 },
-          fallback: 'Hand strike for 2',
-        },
-        qualifiers: {
-          key: 'actionDesc.qualifier.undodgeable',
-          fallback: 'undodgeable',
-        },
-      },
-      fallback: 'Hand strike for 2 (undodgeable)',
-    };
-    const blurSup = {
-      key: 'actionDesc.combat.additionalStrikeMany',
-      params: { count: 2 },
-      fallback: '+2 additional strikes',
+      fallback: 'Enter combat, Action modifier',
     };
     const bleedStealth = {
       key: 'actionDesc.action.withStealth',
@@ -300,44 +275,44 @@ describe('i18n', () => {
       },
       fallback: 'Bleed (+1 stealth)',
     };
+    const reactionDesc = {
+      key: 'actionDesc.modifier.reaction',
+      fallback: 'Reaction',
+    };
     const customUnknown = {
       key: 'actionDesc.byAction.custom_card',
       fallback: 'Custom effect fallback',
     };
 
     await i18n.changeLanguage('en');
-    expect(translateLocalizedText(i18n.t, dustUpCel)).toBe('Dodge, +1 limited additional strike');
-    expect(translateLocalizedText(i18n.t, dustUpPot)).toBe('Hand strike for 3');
-    expect(translateLocalizedText(i18n.t, dustUpAni)).toBe('Hand strike for 2 (undodgeable)');
-    expect(translateLocalizedText(i18n.t, blurSup)).toBe('+2 additional strikes');
+    expect(translateLocalizedText(i18n.t, compositeParts)).toBe('Enter combat, Action modifier');
     expect(translateLocalizedText(i18n.t, bleedStealth)).toBe('Bleed (+1 stealth)');
+    expect(translateLocalizedText(i18n.t, reactionDesc)).toBe('Reaction');
     expect(translateLocalizedText(i18n.t, customUnknown)).toBe('Custom effect fallback');
 
     await i18n.changeLanguage('cs');
-    expect(translateLocalizedText(i18n.t, dustUpCel)).toBe('Úhyb, +1 omezený další úder');
-    expect(translateLocalizedText(i18n.t, dustUpPot)).toBe('Úder rukou za 3');
-    expect(translateLocalizedText(i18n.t, dustUpAni)).toBe('Úder rukou za 2 (nelze uhnout)');
-    expect(translateLocalizedText(i18n.t, blurSup)).toBe('+2 další údery');
+    expect(translateLocalizedText(i18n.t, compositeParts)).toBe('Vstup do boje, Modifikátor akce');
     expect(translateLocalizedText(i18n.t, bleedStealth)).toBe('Bleed (+1 nenápadnost)');
+    expect(translateLocalizedText(i18n.t, reactionDesc)).toBe('Reakce');
     expect(translateLocalizedText(i18n.t, customUnknown)).toBe('Custom effect fallback');
     expect(translateActionDescription(i18n.t, null, 'Plain fallback')).toBe('Plain fallback');
 
     expect(
       formatPairedActionOptionLabel(
         {
-          actionId: '100597_cel',
+          actionId: '100845_2',
           subjectId: 'm1',
           providerId: 'c1',
-          label: 'Dust Up [cel]',
-          description: 'Dodge, +1 limited additional strike',
-          descriptionI18n: dustUpCel,
+          label: 'Govern the Unaligned [DOM]',
+          description: 'Bleed (+1 stealth)',
+          descriptionI18n: bleedStealth,
         },
         0,
         [],
         undefined,
         i18n.t,
       ),
-    ).toBe('Dust Up [cel] — Úhyb, +1 omezený další úder');
+    ).toBe('Govern the Unaligned [DOM] — Bleed (+1 nenápadnost)');
 
     await i18n.changeLanguage('en');
   });

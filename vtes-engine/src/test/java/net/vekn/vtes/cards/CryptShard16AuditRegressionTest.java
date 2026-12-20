@@ -1,12 +1,5 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.List;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.cards.crypt.CryptCardsR;
 import net.vekn.vtes.effects.ActionModifier;
@@ -16,27 +9,16 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.combat.StrikeCandidate;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Comprehensive regression suite covering every P0, STUB, P1, P2, and UNTESTED_ONLY finding
@@ -642,11 +624,11 @@ class CryptShard16AuditRegressionTest {
         t3.game().reconcile();
         Card oblCard = t3.cards().byId(CARD_SHADOW_CLOAK);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t3.game(), oblCard, null, GameActionType.MODIFIER, roger, t3.alice(), null, 1, 0, 0, 0))
+                        t3.game(), oblCard, null, GameActionType.MODIFIER, roger, t3.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isZero();
         roger.set(Attributes.CONTESTED_IN_PLAY, true);
         assertThat(CardCostCalculator.effectiveCost(new CostModifier.CostContext(
-                t3.game(), oblCard, null, GameActionType.MODIFIER, roger, t3.alice(), null, 1, 0, 0, 0))
+                        t3.game(), oblCard, null, GameActionType.MODIFIER, roger, t3.alice(), null, 1, 0, 0, 0))
                 .bloodCost()).isEqualTo(1);
         roger.set(Attributes.CONTESTED_IN_PLAY, false);
         CombatView c3 = t3.startCombatAtStep(roger, bob3, CombatStep.CHOOSE_STRIKES, t3.alice());

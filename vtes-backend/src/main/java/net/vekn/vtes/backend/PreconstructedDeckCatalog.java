@@ -1,32 +1,23 @@
 package net.vekn.vtes.backend;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.URI;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-
-import io.quarkus.runtime.annotations.RegisterForReflection;
-
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.decks.StandardDeckValidator;
 import net.vekn.vtes.protocol.GameLobby;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.util.*;
 
 /**
  * Bundled catalog of official VTES preconstructed decks ({@code precon-decks.json}) supporting
@@ -36,7 +27,9 @@ import net.vekn.vtes.protocol.GameLobby;
 @ApplicationScoped
 public class PreconstructedDeckCatalog {
 
-    /** Classpath resource containing bundled preconstructed decks in newest-first set order. */
+    /**
+     * Classpath resource containing bundled preconstructed decks in newest-first set order.
+     */
     public static final String PRECON_DECKS_RESOURCE = "/net/vekn/vtes/backend/precon-decks.json";
 
     private static final String VDB_AUTHOR = "VTES Preconstructed";
@@ -234,7 +227,7 @@ public class PreconstructedDeckCatalog {
                 library += entry.getValue();
             }
         }
-        return new int[] { crypt, library };
+        return new int[]{crypt, library};
     }
 
     private static Optional<String> extractVdbDeckId(String rawUrl) {

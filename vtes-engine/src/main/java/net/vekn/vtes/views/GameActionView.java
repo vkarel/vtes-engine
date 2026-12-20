@@ -1,35 +1,19 @@
 package net.vekn.vtes.views;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.effects.arguments.AllocationArgument;
 import net.vekn.vtes.effects.DrawContext;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.arguments.*;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.arguments.NumberRangeArgument;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionState;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
+
+import java.util.*;
 
 /**
  * View projection representing an active or nested game action being executed
@@ -197,20 +181,20 @@ public class GameActionView extends View {
                                 .isPresent();
                         boolean skidmarkStartingAction = actionType() == GameActionType.ACTION
                                 && subject()
-                                        .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null)
-                                                == Region.READY
-                                                && !actor.isAnyContested()
-                                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), actor)
-                                                && "201295".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
-                                                && player.id().equals(actor.controllerId()))
-                                        .isPresent();
+                                .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null)
+                                        == Region.READY
+                                        && !actor.isAnyContested()
+                                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), actor)
+                                        && "201295".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                                        && player.id().equals(actor.controllerId()))
+                                .isPresent();
                         boolean skidmarkDelay = skidmarkActingNow || skidmarkStartingAction;
                         if (this.definition.delayReplacementAfterAction()
                                 || skidmarkDelay
                                 || (actionType() == GameActionType.REACTION
-                                        && game().view().currentAction()
-                                                .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
-                                                .orElse(false))) {
+                                && game().view().currentAction()
+                                .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
+                                .orElse(false))) {
                             if (!delayed) {
                                 player.addDelayedActionReplacement(drawCtx);
                                 set(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, true);
@@ -219,11 +203,11 @@ public class GameActionView extends View {
                         }
                         boolean nedalCombatDelay = actionType() == GameActionType.COMBAT
                                 && subject()
-                                        .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                && !s.isAnyContested()
-                                                && "201040".equals(s.optionalString(Attributes.CARD_ID).orElse(null))
-                                                && player.id().equals(s.controllerId()))
-                                        .isPresent();
+                                .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && !s.isAnyContested()
+                                        && "201040".equals(s.optionalString(Attributes.CARD_ID).orElse(null))
+                                        && player.id().equals(s.controllerId()))
+                                .isPresent();
                         if (this.definition.delayReplacementAfterCombat() || nedalCombatDelay) {
                             if (!delayed) {
                                 player.addDelayedCombatReplacement(drawCtx);
@@ -236,8 +220,8 @@ public class GameActionView extends View {
                         }
                         if (!delayed
                                 && game().view().optionalId(Attributes.ACTIVE_PLAYER)
-                                        .map(player.id()::equals)
-                                        .orElse(false)) {
+                                .map(player.id()::equals)
+                                .orElse(false)) {
                             List<View> unlockedHagars = game().views()
                                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                     .filter(v -> !v.isContested())
@@ -380,7 +364,7 @@ public class GameActionView extends View {
      * @param argumentName the expected argument name, must not be null
      * @param value        the serialized value, must not be null
      * @return {@code true} if the argument value was valid and used, {@code false}
-     *         otherwise
+     * otherwise
      * @throws EngineInvalidArgumentException if
      *                                        {@code argumentName}
      *                                        or {@code value} is
@@ -502,8 +486,8 @@ public class GameActionView extends View {
             String defId = definition().id();
             boolean nonCancellableCardlessAction = actionType() == GameActionType.ACTION
                     && (StandardGameActions.BLEED.equals(defId)
-                            || StandardGameActions.HUNT.equals(defId)
-                            || StandardGameActions.GO_ANARCH.equals(defId))
+                    || StandardGameActions.HUNT.equals(defId)
+                    || StandardGameActions.GO_ANARCH.equals(defId))
                     && (providerId().isEmpty() || providerId().equals(subjectId()));
             boolean inPlayEffectAbility = (actionType() == GameActionType.REACTION
                     || actionType() == GameActionType.MODIFIER
@@ -718,7 +702,7 @@ public class GameActionView extends View {
             case Attributes.TARGET_PLAYER -> List.of(EntityType.PLAYER);
             case Attributes.TARGET_MINION, Attributes.TARGET_MINION_2 -> List.of(EntityType.CARD, EntityType.MINION);
             case Attributes.TARGET_CARD, Attributes.TARGET_CARD_2,
-                    Attributes.EQUIPMENT_CARD, Attributes.DISCIPLINE_CARD -> List.of(EntityType.CARD);
+                 Attributes.EQUIPMENT_CARD, Attributes.DISCIPLINE_CARD -> List.of(EntityType.CARD);
             case Attributes.TARGET -> List.of(EntityType.PLAYER, EntityType.CARD, EntityType.MINION);
             default -> List.of();
         };
@@ -1023,8 +1007,8 @@ public class GameActionView extends View {
          * Builds, registers, and initializes the {@link GameActionView}.
          *
          * @return the constructed game action view
-         * @throws IllegalStateException          if {@code game} is null
-         * @throws EngineNoSuchElementException   if action definition cannot be found
+         * @throws IllegalStateException        if {@code game} is null
+         * @throws EngineNoSuchElementException if action definition cannot be found
          */
         public GameActionView build() {
             if (game == null) {

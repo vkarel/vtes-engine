@@ -1,6 +1,9 @@
 package net.vekn.vtes.effects.definitions;
 
+import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.ReferendumView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,10 +12,6 @@ import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-
-import net.vekn.vtes.Game;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.ReferendumView;
 
 /**
  * Static definition describing a political referendum or Blood Hunt vote,

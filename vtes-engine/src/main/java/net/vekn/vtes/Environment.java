@@ -1,17 +1,13 @@
 package net.vekn.vtes;
 
-import java.util.Objects;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.decks.StandardDeckValidator;
+import net.vekn.vtes.effects.combat.CombatEffectDefinitions;
 import net.vekn.vtes.effects.definitions.ActionDefinitions;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinitions;
-import net.vekn.vtes.effects.combat.CombatEffectDefinitions;
-import net.vekn.vtes.effects.combat.CombatEffectDefinitionsRepository;
 import net.vekn.vtes.effects.definitions.GameActionDefinitions;
 import net.vekn.vtes.effects.definitions.ReferendumDefinitions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
@@ -20,6 +16,8 @@ import net.vekn.vtes.triggers.StandardTriggers;
 import net.vekn.vtes.triggers.TriggerDefinitions;
 import net.vekn.vtes.utils.TextFormatter;
 import net.vekn.vtes.views.Views;
+
+import java.util.Objects;
 
 /**
  * Immutable environment providing shared static definitions, repositories, and

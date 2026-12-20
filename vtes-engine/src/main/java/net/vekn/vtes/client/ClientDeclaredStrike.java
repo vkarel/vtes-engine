@@ -1,12 +1,11 @@
 package net.vekn.vtes.client;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.effects.combat.DeclaredStrike;
 import net.vekn.vtes.enums.StrikeKind;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Projected view of a strike declared by a combatant during the current strike pass.

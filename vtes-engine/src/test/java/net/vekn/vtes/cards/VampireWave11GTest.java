@@ -2,16 +2,9 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.crypt.CryptCardsHtoI;
 import net.vekn.vtes.cards.crypt.CryptCardsJ;
-
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;

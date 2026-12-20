@@ -1,13 +1,12 @@
 package net.vekn.vtes.client;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.effects.combat.PendingRegionChange;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.RegionChangeCause;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Projected entry capturing a queued end-of-combat minion region transition.

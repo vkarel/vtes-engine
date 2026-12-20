@@ -1,9 +1,8 @@
 package net.vekn.vtes.events;
 
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.Phase;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

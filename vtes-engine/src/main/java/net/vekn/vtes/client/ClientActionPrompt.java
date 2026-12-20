@@ -1,12 +1,11 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import net.vekn.vtes.enums.ActionState;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
-
-import net.vekn.vtes.enums.ActionState;
 
 /**
  * Viewer-scoped prompt describing legal action-window control commands ({@code PassActionImpulse},

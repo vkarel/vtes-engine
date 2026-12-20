@@ -1,12 +1,12 @@
 package net.vekn.vtes.views;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.MarkerLifetime;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
-import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.MarkerLifetime;
 
 /**
  * Generic lifecycle sweeper that expires self-describing temporary entity markers whose attribute

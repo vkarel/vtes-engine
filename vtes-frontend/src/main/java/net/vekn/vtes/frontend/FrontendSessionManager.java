@@ -1,32 +1,5 @@
 package net.vekn.vtes.frontend;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.time.Clock;
-import java.util.Base64;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
-
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
-
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
-
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -41,16 +14,27 @@ import io.opentelemetry.context.Scope;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import io.vertx.core.Vertx;
-import net.vekn.vtes.protocol.FrontendInstanceRegistration;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.InboundMessageEnvelope;
-import net.vekn.vtes.protocol.OutboundMessageEnvelope;
-import net.vekn.vtes.protocol.PlayerRegistrationRequest;
-import net.vekn.vtes.protocol.PlayerRegistrationResponse;
-import net.vekn.vtes.protocol.PlayerRoute;
-import net.vekn.vtes.protocol.SubscribeGameRequest;
-import net.vekn.vtes.protocol.TraceHeaders;
-import net.vekn.vtes.protocol.WsFrameTypes;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import net.vekn.vtes.protocol.*;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Manages authenticated client WebSocket sessions, registry heartbeats, cross-frontend session
@@ -68,11 +52,17 @@ public class FrontendSessionManager {
      * Outcome of an authorized push delivery attempt to a local WebSocket session.
      */
     public enum DeliveryResult {
-        /** Outbound frame was written to an open local WebSocket session. */
+        /**
+         * Outbound frame was written to an open local WebSocket session.
+         */
         DELIVERED,
-        /** Target player has no open local WebSocket session. */
+        /**
+         * Target player has no open local WebSocket session.
+         */
         OFFLINE,
-        /** Missing or mismatched per-session {@code X-Delivery-Key}. */
+        /**
+         * Missing or mismatched per-session {@code X-Delivery-Key}.
+         */
         UNAUTHORIZED
     }
 
@@ -80,11 +70,17 @@ public class FrontendSessionManager {
      * Outcome of an authorized remote session-superseding call.
      */
     public enum SupersedeResult {
-        /** Older local WebSocket session was removed and closed. */
+        /**
+         * Older local WebSocket session was removed and closed.
+         */
         SUPERSEDED,
-        /** No older local session matched (absent or already at or above {@code supersededByEpoch}). */
+        /**
+         * No older local session matched (absent or already at or above {@code supersededByEpoch}).
+         */
         NO_OP,
-        /** Missing or mismatched per-session {@code X-Delivery-Key}. */
+        /**
+         * Missing or mismatched per-session {@code X-Delivery-Key}.
+         */
         UNAUTHORIZED
     }
 
@@ -643,7 +639,7 @@ public class FrontendSessionManager {
     }
 
     private String[] bindFrameMdc(String correlationId, Span span, UUID playerExternalId) {
-        String[] previous = new String[] {
+        String[] previous = new String[]{
                 MDC.get(TraceHeaders.MDC_CORRELATION_ID),
                 MDC.get(TraceHeaders.MDC_TRACE_ID),
                 MDC.get(TraceHeaders.MDC_SPAN_ID),

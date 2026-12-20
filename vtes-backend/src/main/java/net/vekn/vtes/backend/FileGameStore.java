@@ -1,14 +1,12 @@
 package net.vekn.vtes.backend;
 
+import tools.jackson.databind.ObjectMapper;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
@@ -16,8 +14,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Stream;
-
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * Disk-backed {@link GameStore} persisting serialized {@link StoredGameSnapshot} files per
@@ -118,7 +114,7 @@ public final class FileGameStore implements GameStore {
         localLock.lock();
         try {
             try (FileChannel channel = openLockChannel(gameId);
-                    FileLock lock = channel.lock()) {
+                 FileLock lock = channel.lock()) {
                 if (lock.isValid()) {
                     Files.deleteIfExists(snapshotPath(gameId));
                 }
@@ -135,7 +131,7 @@ public final class FileGameStore implements GameStore {
         ReentrantLock localLock = locks.computeIfAbsent(gameId, ignored -> new ReentrantLock());
         localLock.lock();
         try (FileChannel channel = openLockChannel(gameId);
-                FileLock lock = channel.lock()) {
+             FileLock lock = channel.lock()) {
             if (!lock.isValid()) {
                 throw new IOException("Invalid file lock acquired for game " + gameId);
             }

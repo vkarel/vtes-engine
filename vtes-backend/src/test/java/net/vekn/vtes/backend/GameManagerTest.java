@@ -1,5 +1,15 @@
 package net.vekn.vtes.backend;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import net.vekn.vtes.client.ClientSerializationMode;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.GameMessage;
+import net.vekn.vtes.messages.GameStateMessage;
+import net.vekn.vtes.protocol.*;
+import org.junit.jupiter.api.Test;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -10,27 +20,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
-
-import org.junit.jupiter.api.Test;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import net.vekn.vtes.client.ClientSerializationMode;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.GameMessage;
-import net.vekn.vtes.messages.GameStateMessage;
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.CreateGameRequest;
-import net.vekn.vtes.protocol.CreateGameResponse;
-import net.vekn.vtes.protocol.CreateScenarioRequest;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.InboundMessageEnvelope;
-import net.vekn.vtes.protocol.OutboundMessageEnvelope;
-import net.vekn.vtes.protocol.PlayerRoute;
-import net.vekn.vtes.protocol.SubscribeGameRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

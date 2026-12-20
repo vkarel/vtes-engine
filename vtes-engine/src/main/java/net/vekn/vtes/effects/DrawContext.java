@@ -1,13 +1,9 @@
 package net.vekn.vtes.effects;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.stream.Collectors;
-
 import net.vekn.vtes.enums.DrawCause;
+
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Serializable metadata describing a single pending or in-progress library draw or card replacement.

@@ -1,63 +1,21 @@
 package net.vekn.vtes.effects.standard;
 
-import net.vekn.vtes.effects.arguments.AllocationArgument;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.arguments.NumberRangeArgument;
-import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.definitions.ReferendumDefinition;
-
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
+import net.vekn.vtes.effects.arguments.*;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 import java.util.function.ToIntFunction;
 
-import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumOutcome;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
-
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inRegion;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isTitled;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.not;
-import static net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap;
-import static net.vekn.vtes.effects.standard.StandardGameActions.gainBlood;
-import static net.vekn.vtes.effects.standard.StandardGameActions.gainBloodCapped;
-import static net.vekn.vtes.effects.standard.StandardGameActions.isInPlayEquipment;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payBlood;
-import static net.vekn.vtes.effects.standard.StandardGameActions.payPool;
-import static net.vekn.vtes.effects.standard.StandardGameActions.transferPermanentControl;
+import static net.vekn.vtes.cards.CardRequirements.*;
+import static net.vekn.vtes.effects.standard.StandardGameActions.*;
 
 /**
  * Domain helpers, target/allocation arguments, validators, and resolvers for political actions and referendums.
@@ -73,7 +31,7 @@ public final class PoliticalReferendumActions {
      *
      * @param raw the serialized allocation string
      * @return an unmodifiable ordered map of target UUIDs to positive integer
-     *         allocations
+     * allocations
      * @throws IllegalArgumentException if the string is blank, malformed, contains
      *                                  duplicate targets,
      *                                  or specifies non-positive integer amounts
@@ -649,13 +607,16 @@ public final class PoliticalReferendumActions {
                         return -1;
                     }
                     ReferendumView referendum = actionView.game().view().currentReferendum().orElse(null);
-                    if (referendum == null || referendum.passedBy() <= 0) {
+                    if (referendum == null) {
                         return -1;
+                    }
+                    if (referendum.passedBy() <= 0) {
+                        return referendum.optionalBoolean(Attributes.AUTO_PASSED, false) ? 0 : -1;
                     }
                     int capacity = caps.values().stream().mapToInt(Integer::intValue).sum();
                     return Math.min(referendum.passedBy(), capacity);
                 })
-                .minTargets(1)
+                .minTargets(0)
                 .minPerTarget(1)
                 .unit("pool/blood")
                 .build();
@@ -666,7 +627,7 @@ public final class PoliticalReferendumActions {
         ReferendumView referendum = game.view().currentReferendum().orElse(null);
         if (referendum == null
                 || referendum.outcome().orElse(null) != ReferendumOutcome.PASSED
-                || referendum.passedBy() <= 0) {
+                || (referendum.passedBy() <= 0 && !referendum.optionalBoolean(Attributes.AUTO_PASSED, false))) {
             return null;
         }
         UUID actorPlayerId = actionView.controllerId();
@@ -1361,7 +1322,7 @@ public final class PoliticalReferendumActions {
                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                             && !v.isContested()
                             && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                            || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
                             && v.optionalBoolean(Attributes.LOCKED, false)
                             && isMinion().test(game, v))
                     .count();

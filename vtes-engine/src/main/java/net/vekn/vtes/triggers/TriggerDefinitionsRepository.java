@@ -1,11 +1,6 @@
 package net.vekn.vtes.triggers;
 
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Immutable in-memory repository for storing and looking up {@link TriggerDefinition} instances.

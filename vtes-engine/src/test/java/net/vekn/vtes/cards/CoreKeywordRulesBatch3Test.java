@@ -9,7 +9,6 @@ import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
-
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

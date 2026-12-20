@@ -1,12 +1,5 @@
 package net.vekn.vtes.effects.combat;
 
-import java.util.EnumSet;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalInt;
-import java.util.Set;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.DamageSourceKind;
@@ -15,6 +8,8 @@ import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.View;
+
+import java.util.*;
 
 /**
  * Static definition describing a combat strike's classification, legal ranges, First Strike

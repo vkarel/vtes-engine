@@ -1,9 +1,9 @@
 package net.vekn.vtes.client;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Viewer-scoped prompt for simultaneous secret-number choices and reveal (e.g., Game of Malkav).

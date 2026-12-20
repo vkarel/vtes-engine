@@ -1,53 +1,19 @@
 package net.vekn.vtes.effects.definitions;
 
-import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.arguments.GameActionArgument;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeCandidate;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.TimedMinionRestrictions;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.BiPredicate;
-import java.util.function.ToIntBiFunction;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ClientLocalizedText;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DrawActionRole;
-import net.vekn.vtes.enums.DrawCause;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.MinionRestriction;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.TimedMinionRestrictions;
+import net.vekn.vtes.effects.arguments.GameActionArgument;
+import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.GameEventHandler;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
+
+import java.util.*;
+import java.util.function.*;
 
 /**
  * Fluent builder for constructing immutable {@link GameActionDefinition}
@@ -88,8 +54,11 @@ public class GameActionDefinitionBuilder {
     private BiPredicate<Game, View> mandatoryPredicate;
     private ToIntBiFunction<Game, GameActionView> variableBloodCostFn;
     private ToIntBiFunction<Game, GameActionView> variablePoolCostFn;
+    private int bloodCostDelta;
     private boolean nonCombatant;
     private boolean cancelWindow;
+    private boolean reflexAction;
+    private boolean inPlayProvidedAbility;
     private boolean postActionUse;
     private boolean preStrikeResolutionUse;
     private boolean usableInPayCost;
@@ -576,7 +545,20 @@ public class GameActionDefinitionBuilder {
      * @return this builder
      */
     public GameActionDefinitionBuilder reflex() {
+        this.reflexAction = true;
         return cancelWindow();
+    }
+
+    /**
+     * Marks this game action as an in-play provided ability (e.g., burning an attached
+     * {@code Shadow Cast}, {@code Under My Skin}, or {@code Marked Path}) rather than playing a
+     * card from hand, so hand-play once-per-action modifier gates do not block it.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder inPlayProvidedAbility() {
+        this.inPlayProvidedAbility = true;
+        return this;
     }
 
     /**
@@ -869,7 +851,7 @@ public class GameActionDefinitionBuilder {
      * @return this builder
      */
     public GameActionDefinitionBuilder argumentValidator(String argumentName,
-            BiPredicate<GameActionView, String> validator) {
+                                                         BiPredicate<GameActionView, String> validator) {
         if (argumentName != null) {
             this.arguments.add(GameActionArgument.validator(argumentName, validator));
         }
@@ -886,7 +868,7 @@ public class GameActionDefinitionBuilder {
      * @return this builder
      */
     public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator,
-            Predicate<String> validator) {
+                                                Predicate<String> validator) {
         if (argumentName != null) {
             this.arguments.add(GameActionArgument.of(argumentName, evaluator, validator));
         }
@@ -903,7 +885,7 @@ public class GameActionDefinitionBuilder {
      * @return this builder
      */
     public GameActionDefinitionBuilder argument(String argumentName, Consumer<GameActionView> evaluator,
-            BiPredicate<GameActionView, String> validator) {
+                                                BiPredicate<GameActionView, String> validator) {
         if (argumentName != null) {
             this.arguments.add(GameActionArgument.of(argumentName, evaluator, validator));
         }
@@ -994,7 +976,7 @@ public class GameActionDefinitionBuilder {
         this.providerUsability = existing == null
                 ? usability
                 : (game, provider, subject) -> existing.test(game, provider, subject)
-                        && usability.test(game, provider, subject);
+                && usability.test(game, provider, subject);
         return this;
     }
 
@@ -1076,6 +1058,18 @@ public class GameActionDefinitionBuilder {
      */
     public GameActionDefinitionBuilder variableBloodCost(ToIntBiFunction<Game, GameActionView> fn) {
         this.variableBloodCostFn = Objects.requireNonNull(fn, "variableBloodCost function is null");
+        return this;
+    }
+
+    /**
+     * Configures a signed blood cost delta intrinsic to this specific action mode
+     * (e.g., {@code -1} for {@code Hay Ride [SAN]}).
+     *
+     * @param delta signed blood cost adjustment
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder bloodCostDelta(int delta) {
+        this.bloodCostDelta = delta;
         return this;
     }
 
@@ -1267,9 +1261,11 @@ public class GameActionDefinitionBuilder {
                 : (actionType == GameActionType.MASTER ? CardRequirements.isPlayer() : null);
         final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
         final ProviderPredicate actionProviderUsability = this.providerUsability;
+        final boolean isReflexFlag = this.reflexAction;
+        final boolean isInPlayProvidedFlag = this.inPlayProvidedAbility;
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
                 actionType, this.outOfTurn, this.outOfTurnAllowOwnTurn, this.nonCombatant, this.cancelWindow,
-                actionId, actionCardId.orElse(null),
+                isReflexFlag, isInPlayProvidedFlag, actionId, actionCardId.orElse(null),
                 effectiveLimitedBleed, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef,
                 this.requiredDisciplines);
         final BiPredicate<Game, View> actionUsability;
@@ -1288,6 +1284,7 @@ public class GameActionDefinitionBuilder {
         final boolean allowOutOfPlayProviderFlag = this.allowOutOfPlayProvider;
         final boolean replacementMandatory = this.drawReplacementMandatory;
         final boolean replacementSelfDeclinable = this.drawReplacementSelfDeclinable;
+        final int resolvedBloodCostDelta = this.bloodCostDelta;
         final Set<DrawCause> actionDrawCauses = this.drawCauses;
         final List<String> resolvedDisciplines = this.requiredDisciplines != null
                 ? List.copyOf(this.requiredDisciplines)
@@ -1297,7 +1294,7 @@ public class GameActionDefinitionBuilder {
         final ClientLocalizedText resolvedLocalizedDescription = hasExplicitDescription
                 ? ClientLocalizedText.of("actionDesc.byAction." + actionId, this.description)
                 : deriveDefaultLocalizedDescription(
-                        actionType, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef);
+                actionType, resolvedActionDef, resolvedEffectDef);
         final String resolvedDescription = resolvedLocalizedDescription != null
                 ? resolvedLocalizedDescription.fallback()
                 : null;
@@ -1340,13 +1337,6 @@ public class GameActionDefinitionBuilder {
                     String dynamic = dynamicDescriptionFn.apply(game, subject);
                     if (dynamic != null && !dynamic.isBlank()) {
                         return ClientLocalizedText.literal(dynamic);
-                    }
-                }
-                if (!hasExplicitDescription && resolvedCombatEffectDef != null && game != null && subject != null) {
-                    Optional<CombatView> activeCombat = game.view().currentCombat();
-                    if (activeCombat.isPresent() && activeCombat.get().isCombatant(subject.id())) {
-                        return deriveCombatEffectLocalizedDescription(
-                                resolvedCombatEffectDef, activeCombat.get(), subject);
                     }
                 }
                 return resolvedLocalizedDescription;
@@ -1435,13 +1425,15 @@ public class GameActionDefinitionBuilder {
                         && net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject)) {
                     return false;
                 }
-                if ((actionType == GameActionType.REACTION
-                        || (actionType == GameActionType.USE && isReactionCardPlay(game, actionCardId.orElse(null))))
+                if (((actionType == GameActionType.REACTION
+                        && isReactionCardPlay(game, actionCardId.orElse(null), actionType, isReflexFlag))
+                        || (actionType == GameActionType.USE
+                        && isReactionCardPlay(game, actionCardId.orElse(null), actionType, isReflexFlag)))
                         && subject != null
                         && (subject.booleanValue(Attributes.CANNOT_PLAY_REACTION_CARDS, false).value()
-                                || subject.optionalCard()
-                                        .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_PLAY_REACTION_CARDS)))
-                                        .orElse(false))) {
+                        || subject.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.CANNOT_PLAY_REACTION_CARDS)))
+                        .orElse(false))) {
                     return false;
                 }
                 if (actionType == GameActionType.ACTION
@@ -1453,9 +1445,30 @@ public class GameActionDefinitionBuilder {
                 }
                 if (subject != null && !resolvedDisciplines.isEmpty()
                         && (actionType == GameActionType.MODIFIER
-                                || actionType == GameActionType.COMBAT
-                                || actionType == GameActionType.REACTION
-                                || actionType == GameActionType.ACTION)) {
+                        || actionType == GameActionType.COMBAT
+                        || actionType == GameActionType.REACTION
+                        || actionType == GameActionType.ACTION)) {
+                    // Perfect Clarity [tha]/[THA] (101386): [dom]/[pre] reaction cards cannot affect the
+                    // acting vampire (including Deflection), and at [THA] opposing combatants cannot play
+                    // combat cards requiring [dom] or [pre].
+                    boolean usesDomOrPre = resolvedDisciplines.stream()
+                            .anyMatch(d -> "dom".equalsIgnoreCase(d) || "pre".equalsIgnoreCase(d));
+                    if (usesDomOrPre && actionType == GameActionType.REACTION
+                            && game.view().currentAction()
+                            .filter(a -> a.optionalBoolean(Attributes.PERFECT_CLARITY_IMMUNE, false))
+                            .isPresent()) {
+                        return false;
+                    }
+                    if (usesDomOrPre && actionType == GameActionType.COMBAT
+                            && game.view().currentCombat()
+                            .filter(c -> c.optionalBoolean(Attributes.PERFECT_CLARITY_NO_COMBAT_DOM_PRE, false)
+                                    && c.isCombatant(subject.id())
+                                    && c.parentAction()
+                                    .map(a -> !subject.id().equals(a.actingMinionId()))
+                                    .orElse(false))
+                            .isPresent()) {
+                        return false;
+                    }
                     boolean discForbidden = CardRequirements.evaluateWithPlayAsVampire(
                             game, subject, actionCardId.orElse(null), actionType,
                             () -> resolvedDisciplines.stream()
@@ -1495,6 +1508,11 @@ public class GameActionDefinitionBuilder {
             @Override
             public int variableBloodCost(Game game, GameActionView actionView) {
                 return variableBloodCostFn != null ? Math.max(0, variableBloodCostFn.applyAsInt(game, actionView)) : 0;
+            }
+
+            @Override
+            public int bloodCostDelta() {
+                return resolvedBloodCostDelta;
             }
 
             @Override
@@ -1561,6 +1579,22 @@ public class GameActionDefinitionBuilder {
                         actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
                         return;
                     }
+                    if (resolvedEffectDef != null && resolvedEffectDef.isUsableInStandaloneReferendum()
+                            && game.view().currentReferendum().isPresent()) {
+                        if (actionEvaluator != null) {
+                            actionEvaluator.accept(game, actionView);
+                        }
+                        actionView.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
+                        actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
+                        return;
+                    }
+                }
+                if ((actionType == GameActionType.MODIFIER || actionType == GameActionType.REACTION)
+                        && actionView.parent() != null) {
+                    game.view().currentAction().ifPresent(ongoing -> {
+                        UUID subjId = actionView.subjectId().orElse(null);
+                        actionCardId.ifPresent(cid -> ongoing.recordPlayedEffect(actionType, subjId, cid));
+                    });
                 }
                 if (actionType == GameActionType.COMBAT && actionView.parent() == null) {
                     Optional<CombatView> combatOpt = game.view().currentCombat();
@@ -1581,8 +1615,8 @@ public class GameActionDefinitionBuilder {
                         }
                         String modeSuffix = !playedDiscs.isEmpty()
                                 ? " " + playedDiscs.stream()
-                                        .map(d -> "[" + d + "]")
-                                        .collect(java.util.stream.Collectors.joining())
+                                .map(d -> "[" + d + "]")
+                                .collect(java.util.stream.Collectors.joining())
                                 : actionView.effectLevel().map(lvl -> " (" + lvl + ")").orElse("");
                         String descSuffix = resolvedDescription != null && !resolvedDescription.isBlank()
                                 ? " — " + resolvedDescription
@@ -1610,6 +1644,10 @@ public class GameActionDefinitionBuilder {
                             if (targetCardId != null) {
                                 effectView.set(Attributes.TARGET_CARD, targetCardId);
                             }
+                            UUID targetMinionId = actionView.optionalId(Attributes.TARGET_MINION).orElse(null);
+                            if (targetMinionId != null) {
+                                effectView.set(Attributes.TARGET_MINION, targetMinionId);
+                            }
                             combat.reconcile();
                             resolvedCombatEffectDef.onAttach(game, combat, effectView);
                         }
@@ -1620,8 +1658,8 @@ public class GameActionDefinitionBuilder {
                                 && resolvedCombatEffectDef.strikeDefinition().isPresent()
                                 && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())
                                 && actionView.subjectId()
-                                        .map(id -> combat.isCombatant(id) && combat.declaredStrike(id).isEmpty())
-                                        .orElse(false)) {
+                                .map(id -> combat.isCombatant(id) && combat.declaredStrike(id).isEmpty())
+                                .orElse(false)) {
                             StrikeDefinition strikeDef = resolvedCombatEffectDef.strikeDefinition().get();
                             combat.chooseStrike(
                                     actionView.controllerId(),
@@ -1638,9 +1676,9 @@ public class GameActionDefinitionBuilder {
                                 && !resolvedCombatEffectDef.maneuverGrants().isEmpty()
                                 && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())
                                 && actionView.subjectId()
-                                        .map(id -> combat.isCombatant(id)
-                                                && !id.equals(combat.lastManeuverMinionId().orElse(null)))
-                                        .orElse(false)) {
+                                .map(id -> combat.isCombatant(id)
+                                        && !id.equals(combat.lastManeuverMinionId().orElse(null)))
+                                .orElse(false)) {
                             UUID subjectId = actionView.subjectId().orElseThrow();
                             CombatRange currentRange = combat.range();
                             Optional<ManeuverGrant> autoGrant = selectAutoManeuverGrant(
@@ -1661,10 +1699,10 @@ public class GameActionDefinitionBuilder {
                                 && !resolvedCombatEffectDef.pressGrants().isEmpty()
                                 && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())
                                 && actionView.subjectId()
-                                        .map(id -> combat.isCombatant(id)
-                                                && !id.equals(combat.lastPressMinionId().orElse(null))
-                                                && !combat.isCannotPressThisRound(id))
-                                        .orElse(false)) {
+                                .map(id -> combat.isCombatant(id)
+                                        && !id.equals(combat.lastPressMinionId().orElse(null))
+                                        && !combat.isCannotPressThisRound(id))
+                                .orElse(false)) {
                             UUID subjectId = actionView.subjectId().orElseThrow();
                             boolean continuing = combat.pressContinues();
                             PressDirection concreteDir = continuing ? PressDirection.END : PressDirection.CONTINUE;
@@ -1763,6 +1801,8 @@ public class GameActionDefinitionBuilder {
             boolean outOfTurnAllowOwnTurn,
             boolean nonCombatant,
             boolean cancelWindow,
+            boolean isReflex,
+            boolean isInPlayProvided,
             String actionId,
             String cardId,
             boolean limitedBleed,
@@ -1782,44 +1822,74 @@ public class GameActionDefinitionBuilder {
                         .and(nonCombatant
                                 ? CardRequirements.not(CardRequirements.isCombatant())
                                 : CardRequirements.isCombatant());
+            } else if (actionType == GameActionType.MODIFIER && !isReflex) {
+                boolean nonActing = effectDef != null && effectDef.isUsableByNonActingMinion();
+                cancelBase = cancelBase.and(CardRequirements.hasActiveAction())
+                        .and(CardRequirements.isActingPlayer())
+                        .and((game, subject) -> game == null
+                                || !game.view().currentAction()
+                                .map(ActionView::areActionModifiersForbidden)
+                                .orElse(false))
+                        .and(nonActing
+                                ? CardRequirements.not(CardRequirements.isActingMinion())
+                                : CardRequirements.isActingMinion());
+                if (cardId != null && !cardId.isBlank()) {
+                    cancelBase = cancelBase.and((game, subject) -> !isModifierCardPlay(game, cardId)
+                            || CardRequirements.notPlayedModifierInAction(cardId).test(game, subject));
+                }
+            } else if (actionType == GameActionType.REACTION && !isReflex) {
+                cancelBase = cancelBase.and((game, subject) -> subject == null
+                        || !isReactionCardPlay(game, cardId, actionType, false)
+                        || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));
+                if (cardId != null && !cardId.isBlank()) {
+                    cancelBase = cancelBase.and((game, subject) -> !isReactionCardPlay(game, cardId, actionType, false)
+                            || game.view().currentAction().isEmpty()
+                            || CardRequirements.notPlayedReactionInAction(cardId).test(game, subject));
+                }
             }
             return cancelBase;
         }
         return switch (actionType) {
             case MASTER -> outOfTurn
                     ? CardRequirements.allOf(
-                            outOfTurnAllowOwnTurn
-                                    ? (game, subject) -> true
-                                    : CardRequirements.not(CardRequirements.isActivePlayer()),
-                            (game, subject) -> CardRequirements.hasPriority().test(game, subject)
-                                    || (game != null && subject != null
-                                            && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                                            && (game.view().currentCombat()
-                                                            .flatMap(net.vekn.vtes.views.CombatView::impulsePlayerId)
-                                                            .map(subject.id()::equals).orElse(false)
-                                                    || game.view().currentAction()
-                                                            .flatMap(ActionView::impulsePlayerId)
-                                                            .map(subject.id()::equals).orElse(false)
-                                                    || game.view().currentReferendum()
-                                                            .flatMap(ReferendumView::impulsePlayerId)
-                                                            .map(subject.id()::equals).orElse(false))),
-                            CardRequirements.hasMasterAction(),
-                            (game, subject) -> !(subject instanceof net.vekn.vtes.views.PlayerView p)
-                                    || (outOfTurnAllowOwnTurn && CardRequirements.isActivePlayer().test(game, subject))
-                                    || !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
+                    outOfTurnAllowOwnTurn
+                            ? (game, subject) -> true
+                            : CardRequirements.not(CardRequirements.isActivePlayer()),
+                    (game, subject) -> CardRequirements.hasPriority().test(game, subject)
+                            || (game != null && subject != null
+                            && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                            && (game.view().currentCombat()
+                            .flatMap(net.vekn.vtes.views.CombatView::impulsePlayerId)
+                            .map(subject.id()::equals).orElse(false)
+                            || game.view().currentAction()
+                            .flatMap(ActionView::impulsePlayerId)
+                            .map(subject.id()::equals).orElse(false)
+                            || game.view().currentReferendum()
+                            .flatMap(ReferendumView::impulsePlayerId)
+                            .map(subject.id()::equals).orElse(false))),
+                    CardRequirements.hasMasterAction(),
+                    (game, subject) -> !(subject instanceof net.vekn.vtes.views.PlayerView p)
+                            || (outOfTurnAllowOwnTurn && CardRequirements.isActivePlayer().test(game, subject))
+                            || !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
                     : CardRequirements.allOf(
-                            CardRequirements.inPhase(Phase.MASTER),
-                            CardRequirements.isActivePlayer(),
-                            CardRequirements.hasMasterAction(),
-                            (game, subject) -> game != null
-                                    && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                                    && game.view().currentGameAction().isEmpty());
+                    CardRequirements.inPhase(Phase.MASTER),
+                    CardRequirements.isActivePlayer(),
+                    CardRequirements.hasMasterAction(),
+                    (game, subject) -> game != null
+                            && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                            && game.view().currentGameAction().isEmpty());
             case ACTION -> {
                 String actionKey = cardId != null && !cardId.isBlank() ? cardId : actionId;
                 BiPredicate<Game, View> base = CardRequirements.allOf(
                         CardRequirements.inPhase(Phase.MINION),
                         CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION),
-                        outOfTurn ? (game, subject) -> true : CardRequirements.isActivePlayer(),
+                        outOfTurn
+                                ? (game, subject) -> true
+                                : (game, subject) -> CardRequirements.isActivePlayer().test(game, subject)
+                                || (game != null && subject != null
+                                && subject.id().equals(game.view()
+                                .optionalId(Attributes.ENKIL_COG_ACTION_MINION)
+                                .orElse(null))),
                         CardRequirements.not(CardRequirements.hasActiveAction()),
                         CardRequirements.not(CardRequirements.hasActiveCombat()),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty(),
@@ -1847,6 +1917,8 @@ public class GameActionDefinitionBuilder {
                 boolean postAction = effectDef != null && effectDef.isUsablePostAction();
                 boolean postBlock = effectDef != null && effectDef.isUsableAfterBlocking();
                 boolean onlyWhenBlocked = effectDef != null && effectDef.isUsableOnlyWhenBlocked();
+                boolean asAnnounced = effectDef != null && effectDef.isAsActionIsAnnounced();
+                boolean asAnnouncedOrBlock = effectDef != null && effectDef.isAsActionIsAnnouncedOrBlockAttempt();
                 boolean requiresStealthNeed = effectDef != null
                         && effectDef.grantsPositiveStealth()
                         && !effectDef.isUsableEvenIfNotNeeded();
@@ -1859,6 +1931,14 @@ public class GameActionDefinitionBuilder {
                     stateReq = CardRequirements.inActionState(ActionState.POST_BLOCK);
                 } else if (onlyWhenBlocked) {
                     stateReq = CardRequirements.inActionState(ActionState.ACTION_BLOCKED);
+                } else if (asAnnouncedOrBlock) {
+                    stateReq = CardRequirements.anyOf(
+                            CardRequirements.inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED),
+                            CardRequirements.allOf(
+                                    CardRequirements.inActionState(ActionState.BLOCK_ATTEMPT),
+                                    CardRequirements.hasBlockingMinion()));
+                } else if (asAnnounced) {
+                    stateReq = CardRequirements.inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED);
                 } else if (requiresStealthNeed) {
                     stateReq = CardRequirements.inActionState(ActionState.BLOCK_ATTEMPT);
                 } else if (forbiddenWhenBlocked) {
@@ -1879,22 +1959,46 @@ public class GameActionDefinitionBuilder {
                             ActionState.BLOCKS_DECLINED,
                             ActionState.REFERENDUM);
                 }
-                BiPredicate<Game, View> base = CardRequirements.allOf(
+                boolean standaloneRef = effectDef != null && effectDef.isUsableInStandaloneReferendum();
+                BiPredicate<Game, View> actionBase = CardRequirements.allOf(
                         CardRequirements.hasActiveAction(),
                         stateReq,
                         CardRequirements.hasImpulse(),
                         CardRequirements.isActingPlayer(),
+                        (game, subject) -> isInPlayProvided
+                                || game == null
+                                || !game.view().currentAction()
+                                .map(ActionView::areActionModifiersForbidden)
+                                .orElse(false),
                         nonActing
                                 ? CardRequirements.not(CardRequirements.isActingMinion())
                                 : CardRequirements.isActingMinion());
+                BiPredicate<Game, View> base;
+                if (standaloneRef) {
+                    BiPredicate<Game, View> standaloneBase = CardRequirements.allOf(
+                            CardRequirements.not(CardRequirements.hasActiveAction()),
+                            CardRequirements.hasActiveReferendum(),
+                            CardRequirements.hasImpulse(),
+                            (game, subject) -> game != null && subject != null
+                                    && game.view().currentReferendum()
+                                    .filter(ref -> ref.callingPlayerId().equals(subject.controllerId()))
+                                    .filter(ref -> nonActing
+                                            ? ref.callingMinionId().map(id -> !id.equals(subject.id())).orElse(true)
+                                            : ref.callingMinionId().map(subject.id()::equals).orElse(true))
+                                    .isPresent());
+                    base = CardRequirements.anyOf(actionBase, standaloneBase);
+                } else {
+                    base = actionBase;
+                }
                 if (requiresStealthNeed) {
                     base = base.and(CardRequirements.hasBlockingMinion())
                             .and((game, subject) -> game.view().currentAction()
                                     .map(action -> action.intercept() >= action.stealth())
                                     .orElse(false));
                 }
-                if (cardId != null && !cardId.isBlank()) {
+                if (!isInPlayProvided && cardId != null && !cardId.isBlank()) {
                     base = base.and((game, subject) -> !isModifierCardPlay(game, cardId)
+                            || game.view().currentAction().isEmpty()
                             || CardRequirements.notPlayedModifierInAction(cardId).test(game, subject));
                 }
                 if (limitedBleed) {
@@ -1912,7 +2016,7 @@ public class GameActionDefinitionBuilder {
                 boolean wakesSubject = effectDef != null && effectDef.wakesSubject();
                 boolean forbiddenWhenBlocked = effectDef != null
                         && (effectDef.modifiesStealthOrIntercept()
-                                || effectDef.requiresBlockDeclaration());
+                        || effectDef.requiresBlockDeclaration());
                 BiPredicate<Game, View> base;
                 if (postAction) {
                     base = CardRequirements.allOf(
@@ -1962,12 +2066,26 @@ public class GameActionDefinitionBuilder {
                                 ActionState.BLOCKS_DECLINED,
                                 ActionState.REFERENDUM);
                     }
-                    base = CardRequirements.allOf(
+                    boolean standaloneRef = effectDef != null && effectDef.isUsableInStandaloneReferendum();
+                    BiPredicate<Game, View> actionReactBase = CardRequirements.allOf(
                             CardRequirements.hasActiveAction(),
                             stateReq,
                             CardRequirements.hasImpulse(),
                             CardRequirements.not(CardRequirements.isActingMinion()),
                             CardRequirements.not(CardRequirements.isActingPlayer()));
+                    if (standaloneRef) {
+                        BiPredicate<Game, View> standaloneReactBase = CardRequirements.allOf(
+                                CardRequirements.not(CardRequirements.hasActiveAction()),
+                                CardRequirements.hasActiveReferendum(),
+                                CardRequirements.hasImpulse(),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentReferendum()
+                                        .filter(ref -> !ref.callingPlayerId().equals(subject.controllerId()))
+                                        .isPresent());
+                        base = CardRequirements.anyOf(actionReactBase, standaloneReactBase);
+                    } else {
+                        base = actionReactBase;
+                    }
                     if (requiresInterceptNeed) {
                         base = base.and(CardRequirements.hasBlockingMinion())
                                 .and((game, subject) -> game.view().currentAction()
@@ -1976,7 +2094,7 @@ public class GameActionDefinitionBuilder {
                     }
                 }
                 base = base.and((game, subject) -> subject == null
-                        || !isReactionCardPlay(game, cardId)
+                        || !isReactionCardPlay(game, cardId, actionType, isReflex)
                         || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));
                 if (!wakesSubject) {
                     List<String> declaredReqDiscs = requiredDisciplines != null
@@ -1984,7 +2102,7 @@ public class GameActionDefinitionBuilder {
                             : List.of();
                     base = base.and((game, subject) -> {
                         if (game == null || subject == null
-                                || !isReactionCardPlay(game, cardId)
+                                || !isReactionCardPlay(game, cardId, actionType, isReflex)
                                 || !subject.optionalBoolean(Attributes.LOCKED, false)) {
                             return true;
                         }
@@ -2005,8 +2123,9 @@ public class GameActionDefinitionBuilder {
                     });
                 }
                 yield cardId != null && !cardId.isBlank()
-                        ? base.and((game, subject) -> !isReactionCardPlay(game, cardId)
-                                || CardRequirements.notPlayedReactionInAction(cardId).test(game, subject))
+                        ? base.and((game, subject) -> !isReactionCardPlay(game, cardId, actionType, isReflex)
+                        || game.view().currentAction().isEmpty()
+                        || CardRequirements.notPlayedReactionInAction(cardId).test(game, subject))
                         : base;
             }
             case COMBAT -> {
@@ -2144,29 +2263,29 @@ public class GameActionDefinitionBuilder {
             case EVENT -> (cardId == null || cardId.isBlank())
                     ? null
                     : (game, subject) -> {
-                        if (game == null || subject == null) {
-                            return false;
-                        }
-                        boolean isEventCard = false;
-                        try {
-                            net.vekn.vtes.cards.Card c = game.cards().byId(cardId);
-                            isEventCard = c != null && "Event".equals(c.get(net.vekn.vtes.cards.Card.TYPE));
-                        } catch (RuntimeException ignored) {
-                            isEventCard = false;
-                        }
-                        if (!isEventCard) {
-                            return true;
-                        }
-                        return CardRequirements.isPlayer().test(game, subject)
-                                && CardRequirements.inPhase(Phase.DISCARD).test(game, subject)
-                                && CardRequirements.inWindow(GameWindow.DISCARD_PHASE).test(game, subject)
-                                && CardRequirements.isActivePlayer().test(game, subject)
-                                && subject instanceof net.vekn.vtes.views.PlayerView p
-                                && p.discardActions() >= 1
-                                && game.view().currentGameAction().isEmpty()
-                                && !game.view().optionalBoolean(Attributes.EVENT_PLAYED_THIS_TURN, false)
-                                && !StandardGameActions.hasEventBeenPlayedThisGame(game, cardId);
-                    };
+                if (game == null || subject == null) {
+                    return false;
+                }
+                boolean isEventCard = false;
+                try {
+                    net.vekn.vtes.cards.Card c = game.cards().byId(cardId);
+                    isEventCard = c != null && "Event".equals(c.get(net.vekn.vtes.cards.Card.TYPE));
+                } catch (RuntimeException ignored) {
+                    isEventCard = false;
+                }
+                if (!isEventCard) {
+                    return true;
+                }
+                return CardRequirements.isPlayer().test(game, subject)
+                        && CardRequirements.inPhase(Phase.DISCARD).test(game, subject)
+                        && CardRequirements.inWindow(GameWindow.DISCARD_PHASE).test(game, subject)
+                        && CardRequirements.isActivePlayer().test(game, subject)
+                        && subject instanceof net.vekn.vtes.views.PlayerView p
+                        && p.discardActions() >= 1
+                        && game.view().currentGameAction().isEmpty()
+                        && !game.view().optionalBoolean(Attributes.EVENT_PLAYED_THIS_TURN, false)
+                        && !StandardGameActions.hasEventBeenPlayedThisGame(game, cardId);
+            };
             default -> null;
         };
     }
@@ -2180,7 +2299,8 @@ public class GameActionDefinitionBuilder {
             return false;
         }
         for (String token : raw.split(",")) {
-            if (actionKey.equals(token.trim())) {
+            String trimmed = token.trim();
+            if ("*".equals(trimmed) || actionKey.equals(trimmed)) {
                 return true;
             }
         }
@@ -2226,11 +2346,7 @@ public class GameActionDefinitionBuilder {
     private static ClientLocalizedText deriveDefaultLocalizedDescription(
             GameActionType actionType,
             ActionDefinition actionDef,
-            ActionEffectDefinition effectDef,
-            CombatEffectDefinition combatEffectDef) {
-        if (combatEffectDef != null) {
-            return deriveCombatEffectLocalizedDescription(combatEffectDef, null, null);
-        }
+            ActionEffectDefinition effectDef) {
         if (effectDef != null) {
             List<ClientLocalizedText> parts = new ArrayList<>();
             List<String> fallbackParts = new ArrayList<>();
@@ -2280,187 +2396,6 @@ public class GameActionDefinitionBuilder {
         return null;
     }
 
-    private static ClientLocalizedText deriveCombatEffectLocalizedDescription(
-            CombatEffectDefinition combatEffectDef,
-            CombatView combat,
-            View subject) {
-        List<ClientLocalizedText> parts = new ArrayList<>();
-        combatEffectDef.strikeDefinition().ifPresent(
-                strike -> parts.add(formatStrikeLocalizedDescription(strike, combat, subject)));
-        if (!combatEffectDef.maneuverGrants().isEmpty()) {
-            parts.add(ClientLocalizedText.of("actionDesc.combat.maneuver", "Maneuver"));
-        }
-        if (!combatEffectDef.pressGrants().isEmpty()) {
-            parts.add(ClientLocalizedText.of("actionDesc.combat.press", "Press"));
-        }
-        if (!combatEffectDef.preventionSpecs().isEmpty()) {
-            parts.add(ClientLocalizedText.of("actionDesc.combat.preventDamage", "Prevent damage"));
-        }
-        if (combatEffectDef.limitedAdditionalStrike()) {
-            int count = Math.max(1, combatEffectDef.additionalStrikes());
-            parts.add(count == 1
-                    ? ClientLocalizedText.of(
-                            "actionDesc.combat.limitedAdditionalStrike", "+1 limited additional strike")
-                    : ClientLocalizedText.of(
-                            "actionDesc.combat.limitedAdditionalStrikeMany",
-                            Map.of("count", count),
-                            "+" + count + " limited additional strikes"));
-        } else if (combatEffectDef.additionalStrikes() > 0) {
-            int count = combatEffectDef.additionalStrikes();
-            parts.add(count == 1
-                    ? ClientLocalizedText.of("actionDesc.combat.additionalStrikeOne", "+1 additional strike")
-                    : ClientLocalizedText.of(
-                            "actionDesc.combat.additionalStrikeMany",
-                            Map.of("count", count),
-                            "+" + count + " additional strikes"));
-        }
-        if (parts.isEmpty() && combatEffectDef.usableSteps().contains(CombatStep.GAIN_ADDITIONAL_STRIKE)) {
-            parts.add(ClientLocalizedText.of("actionDesc.combat.additionalStrike", "Additional strike"));
-        }
-        if (parts.isEmpty()) {
-            return ClientLocalizedText.of("actionDesc.combat.effect", "Combat effect");
-        }
-        if (parts.size() == 1) {
-            return parts.get(0);
-        }
-        String fallback = parts.stream()
-                .map(ClientLocalizedText::fallback)
-                .collect(java.util.stream.Collectors.joining(", "));
-        return ClientLocalizedText.join(parts, ", ", fallback);
-    }
-
-    private static ClientLocalizedText formatStrikeLocalizedDescription(
-            StrikeDefinition strike,
-            CombatView combat,
-            View subject) {
-        return switch (strike.kind()) {
-            case DODGE -> withStrikeFlagQualifiers(
-                    ClientLocalizedText.of("actionDesc.strike.dodge", "Dodge"),
-                    strike,
-                    false);
-            case COMBAT_ENDS -> withStrikeFlagQualifiers(
-                    ClientLocalizedText.of("actionDesc.strike.combatEnds", "Combat ends"),
-                    strike,
-                    false);
-            case HAND_STRIKE -> formatStrengthOrStaticLocalizedStrike(
-                    "actionDesc.strike.handStrike", "Hand strike",
-                    "actionDesc.strike.handStrikeFor", "actionDesc.strike.handStrikeForAggravated",
-                    strike, combat, subject, true);
-            case WEAPON_STRIKE -> formatStrengthOrStaticLocalizedStrike(
-                    "actionDesc.strike.weaponStrike", "Weapon strike",
-                    "actionDesc.strike.weaponStrikeFor", "actionDesc.strike.weaponStrikeForAggravated",
-                    strike, combat, subject, false);
-            default -> formatFixedOrGenericLocalizedStrike(strike);
-        };
-    }
-
-    private static ClientLocalizedText formatStrengthOrStaticLocalizedStrike(
-            String baseKey,
-            String baseLabel,
-            String forKey,
-            String forAggravatedKey,
-            StrikeDefinition strike,
-            CombatView combat,
-            View subject,
-            boolean includeHandStrikeBonus) {
-        boolean aggravated = strike.damageType().orElse(null) == DamageType.AGGRAVATED;
-        if (combat != null && subject != null && combat.isCombatant(subject.id()) && strike.bonusDamage().isPresent()) {
-            int handBonus = includeHandStrikeBonus ? combat.handStrikeDamageBonus(subject.id()) : 0;
-            int total = Math.max(0, combat.effectiveStrength(subject.id()) + strike.bonusDamage().getAsInt() + handBonus);
-            ClientLocalizedText base = aggravated
-                    ? ClientLocalizedText.of(
-                            forAggravatedKey,
-                            Map.of("amount", total),
-                            baseLabel + " for " + total + " aggravated")
-                    : ClientLocalizedText.of(
-                            forKey,
-                            Map.of("amount", total),
-                            baseLabel + " for " + total);
-            return withStrikeFlagQualifiers(base, strike, true);
-        }
-        List<ClientLocalizedText> qualifiers = new ArrayList<>();
-        if (strike.fixedDamage().isPresent()) {
-            int amount = strike.fixedDamage().getAsInt();
-            qualifiers.add(aggravated
-                    ? ClientLocalizedText.of(
-                            "actionDesc.strike.aggravatedAmount",
-                            Map.of("amount", amount),
-                            amount + " aggravated")
-                    : ClientLocalizedText.literal(String.valueOf(amount)));
-        } else if (strike.bonusDamage().isPresent()) {
-            int bonus = strike.bonusDamage().getAsInt();
-            if (bonus > 0) {
-                qualifiers.add(ClientLocalizedText.literal("+" + bonus));
-            } else if (bonus < 0) {
-                qualifiers.add(ClientLocalizedText.literal(String.valueOf(bonus)));
-            }
-            if (aggravated) {
-                qualifiers.add(ClientLocalizedText.of("actionDesc.qualifier.aggravated", "aggravated"));
-            }
-        } else if (aggravated) {
-            qualifiers.add(ClientLocalizedText.of("actionDesc.qualifier.aggravated", "aggravated"));
-        }
-        appendStrikeFlagQualifiers(strike, qualifiers, true);
-        return wrapWithQualifiers(ClientLocalizedText.of(baseKey, baseLabel), qualifiers);
-    }
-
-    private static ClientLocalizedText formatFixedOrGenericLocalizedStrike(StrikeDefinition strike) {
-        List<ClientLocalizedText> qualifiers = new ArrayList<>();
-        boolean aggravated = strike.damageType().orElse(null) == DamageType.AGGRAVATED;
-        if (strike.fixedDamage().isPresent()) {
-            int amount = strike.fixedDamage().getAsInt();
-            qualifiers.add(aggravated
-                    ? ClientLocalizedText.of(
-                            "actionDesc.strike.aggravatedAmount",
-                            Map.of("amount", amount),
-                            amount + " aggravated")
-                    : ClientLocalizedText.literal(String.valueOf(amount)));
-        } else if (aggravated) {
-            qualifiers.add(ClientLocalizedText.of("actionDesc.qualifier.aggravated", "aggravated"));
-        }
-        appendStrikeFlagQualifiers(strike, qualifiers, true);
-        return wrapWithQualifiers(ClientLocalizedText.of("actionDesc.strike.generic", "Strike"), qualifiers);
-    }
-
-    private static ClientLocalizedText withStrikeFlagQualifiers(
-            ClientLocalizedText base,
-            StrikeDefinition strike,
-            boolean includeUndodgeable) {
-        List<ClientLocalizedText> qualifiers = new ArrayList<>();
-        appendStrikeFlagQualifiers(strike, qualifiers, includeUndodgeable);
-        return wrapWithQualifiers(base, qualifiers);
-    }
-
-    private static void appendStrikeFlagQualifiers(
-            StrikeDefinition strike,
-            List<ClientLocalizedText> qualifiers,
-            boolean includeUndodgeable) {
-        if (includeUndodgeable && strike.undodgeable()) {
-            qualifiers.add(ClientLocalizedText.of("actionDesc.qualifier.undodgeable", "undodgeable"));
-        }
-        if (strike.firstStrike()) {
-            qualifiers.add(ClientLocalizedText.of("actionDesc.qualifier.firstStrike", "first strike"));
-        }
-    }
-
-    private static ClientLocalizedText wrapWithQualifiers(
-            ClientLocalizedText base,
-            List<ClientLocalizedText> qualifiers) {
-        if (qualifiers.isEmpty()) {
-            return base;
-        }
-        String joinedFallback = qualifiers.stream()
-                .map(ClientLocalizedText::fallback)
-                .collect(java.util.stream.Collectors.joining(", "));
-        ClientLocalizedText joined = qualifiers.size() == 1
-                ? qualifiers.get(0)
-                : ClientLocalizedText.join(qualifiers, ", ", joinedFallback);
-        return ClientLocalizedText.of(
-                "actionDesc.withQualifiers",
-                Map.of("base", base, "qualifiers", joined),
-                base.fallback() + " (" + joinedFallback + ")");
-    }
-
     private static boolean isModifierCardPlay(Game game, String cardId) {
         if (cardId == null || cardId.isBlank()) {
             return false;
@@ -2483,25 +2418,35 @@ public class GameActionDefinitionBuilder {
         }
     }
 
-    private static boolean isReactionCardPlay(Game game, String cardId) {
+    private static boolean isReactionCardPlay(
+            Game game, String cardId, GameActionType actionType, boolean isReflex) {
         if (cardId == null || cardId.isBlank()) {
             return false;
         }
         if (game == null || game.cards() == null) {
-            return true;
+            return actionType == GameActionType.REACTION && !isReflex;
         }
         try {
             net.vekn.vtes.cards.Card card = game.cards().byId(cardId);
             if (card == null) {
-                return true;
+                return actionType == GameActionType.REACTION && !isReflex;
             }
             if (card.isCrypt()) {
                 return false;
             }
             String type = card.get(net.vekn.vtes.cards.Card.TYPE);
-            return type == null || type.contains("Reaction");
+            if (type == null) {
+                return actionType == GameActionType.REACTION && !isReflex;
+            }
+            if (type.contains("Reaction")) {
+                return actionType != GameActionType.MODIFIER;
+            }
+            if (type.contains("Power") && actionType == GameActionType.REACTION) {
+                return true;
+            }
+            return false;
         } catch (java.util.NoSuchElementException ignored) {
-            return true;
+            return actionType == GameActionType.REACTION && !isReflex;
         }
     }
 }

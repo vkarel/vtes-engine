@@ -1,12 +1,5 @@
 package net.vekn.vtes.client;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.List;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Cards;
@@ -15,19 +8,16 @@ import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.messages.ArgumentValue;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.DeclareBlock;
-import net.vekn.vtes.messages.DeclineBlocks;
-import net.vekn.vtes.messages.PassActionImpulse;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
+import net.vekn.vtes.messages.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Tests Phase 2 GameLog automatic modifier/reaction deltas (stealth, intercept, bleed,

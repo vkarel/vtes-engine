@@ -1,10 +1,5 @@
 package net.vekn.vtes.effects;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.enums.Region;
@@ -12,6 +7,11 @@ import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.ReferendumView;
 import net.vekn.vtes.views.View;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Composable passive referendum modifier interface attached directly to {@link Card} definitions

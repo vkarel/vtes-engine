@@ -1,33 +1,6 @@
 package net.vekn.vtes.backend;
 
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
-
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
-
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -36,6 +9,9 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import io.vertx.core.Vertx;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import net.vekn.vtes.Constants;
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
@@ -46,30 +22,25 @@ import net.vekn.vtes.client.ClientSerializationMode;
 import net.vekn.vtes.decks.Deck;
 import net.vekn.vtes.decks.DeckValidator;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameMode;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.messages.InboundGameMessage;
 import net.vekn.vtes.messages.OutboundGameMessage;
 import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.protocol.BackendInstanceRegistration;
-import net.vekn.vtes.protocol.CreateGameRequest;
-import net.vekn.vtes.protocol.CreateGameResponse;
-import net.vekn.vtes.protocol.CreateScenarioRequest;
-import net.vekn.vtes.protocol.GameRoute;
-import net.vekn.vtes.protocol.InboundMessageEnvelope;
-import net.vekn.vtes.protocol.LeaseRenewalRequest;
-import net.vekn.vtes.protocol.OutboundMessageEnvelope;
-import net.vekn.vtes.protocol.PlayerRoute;
-import net.vekn.vtes.protocol.SubscribeGameRequest;
-import net.vekn.vtes.protocol.TraceHeaders;
+import net.vekn.vtes.protocol.*;
 import net.vekn.vtes.triggers.StandardTriggers;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Views;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+
+import java.time.Clock;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Coordinates live {@link Game} execution inside {@code vtes-backend}, enforcing per-game
@@ -372,9 +343,9 @@ public class GameManager {
      *
      * @param request game creation specification including player seats and decks, must not be null
      * @return creation response containing assigned {@code gameId}, owning backend, and {@code leaseEpoch}
-     * @throws IllegalArgumentException if a referenced card ID or VDB deck link is invalid
+     * @throws IllegalArgumentException                if a referenced card ID or VDB deck link is invalid
      * @throws VdbDeckResolver.VdbUnavailableException if fetching a VDB deck fails due to upstream error
-     * @throws IllegalStateException    if no healthy backend lease could be claimed
+     * @throws IllegalStateException                   if no healthy backend lease could be claimed
      */
     public CreateGameResponse createGame(CreateGameRequest request) {
         Objects.requireNonNull(request, "request is null");
@@ -1054,7 +1025,7 @@ public class GameManager {
                                 "Card cannot be attached to itself: " + card.attachedToClientId());
                     }
                     cardEntity.attribute(Attributes.ATTACHED_TO, hostUuid);
-                    pendingAttachments.add(new UUID[] { cardEntityId, hostUuid });
+                    pendingAttachments.add(new UUID[]{cardEntityId, hostUuid});
                 }
                 if (region == Region.READY
                         && cardDef.isVampire()

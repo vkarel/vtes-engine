@@ -1,39 +1,20 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Environment;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.messages.ChooseStrike;
-import net.vekn.vtes.messages.DeclareBlock;
-import net.vekn.vtes.messages.PassActionImpulse;
-import net.vekn.vtes.messages.PassCombatImpulse;
-import net.vekn.vtes.messages.ProvideGameActionArgument;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.messages.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Unit and integration tests for Batch V-2 (12 Crypt Vampires from {@code two-player-allowed-cards.txt}).
@@ -280,7 +261,7 @@ class TwoPlayerVampiresBatch2Test {
         Card rangedWeapon = t.env().cards().all().stream()
                 .filter(c -> "Equipment".equals(c.get(Card.TYPE))
                         && c.weaponDefinition().map(w -> w.strike().allowedRanges().contains(CombatRange.LONG)
-                                && w.strike().allowedRanges().contains(CombatRange.CLOSE)).orElse(false))
+                        && w.strike().allowedRanges().contains(CombatRange.CLOSE)).orElse(false))
                 .findFirst()
                 .orElseThrow();
         Entity weaponE = EntityUtils.card(rangedWeapon.id(), Region.IN_PLAY, t.alice().id(), t.alice().id());

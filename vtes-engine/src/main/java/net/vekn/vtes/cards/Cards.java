@@ -1,14 +1,14 @@
 package net.vekn.vtes.cards;
 
-import java.util.Collection;
-import java.util.List;
-
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.triggers.TriggerDefinition;
+
+import java.util.Collection;
+import java.util.List;
 
 /**
  * Registry interface for retrieving card definitions by ID.

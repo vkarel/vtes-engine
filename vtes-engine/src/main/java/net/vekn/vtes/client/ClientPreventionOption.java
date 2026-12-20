@@ -1,14 +1,13 @@
 package net.vekn.vtes.client;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Viewer-scoped legal damage prevention option available for {@code PreventDamage} during

@@ -1,12 +1,11 @@
 package net.vekn.vtes.client;
 
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.Phase;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Projected node in the hierarchical game action log sent to clients for tree-view rendering.

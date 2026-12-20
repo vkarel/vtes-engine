@@ -1,18 +1,17 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * End-to-end tests for Batch A of the 2-Player allowed Action cards.
@@ -115,7 +114,7 @@ class TwoPlayerActionsBatchATest {
         assertThat(supDefs).hasSize(2);
 
         t.playAction(t.alice(), supDefs.get(1).id(), aliceDomSup, fm3,
-                Arg.of(Attributes.TARGET_MINION, bobAlly))
+                        Arg.of(Attributes.TARGET_MINION, bobAlly))
                 .passAllActionImpulse();
 
         assertThat(bobAlly.controllerId()).isEqualTo(t.alice().id());
@@ -281,7 +280,7 @@ class TwoPlayerActionsBatchATest {
         s.aliceVamp().set(Attributes.LOCKED, false);
         CardView lb3 = t.spawnHandCard(t.alice(), "102229");
         t.playAction(t.alice(), t.usableActions(lb3, s.aliceVamp()).get(1).id(), s.aliceVamp(), lb3,
-                Arg.of(Attributes.TARGET_MINION, s.bobVamp()))
+                        Arg.of(Attributes.TARGET_MINION, s.bobVamp()))
                 .passAllActionImpulse();
         assertThat(t.game().view().currentCombat()).isPresent();
     }
@@ -313,7 +312,7 @@ class TwoPlayerActionsBatchATest {
         assertThat(supDefs).hasSize(2);
 
         t2.playAction(t2.alice(), supDefs.get(1).id(), s2.aliceVamp(), uc2,
-                Arg.of(Attributes.TARGET_MINION, s2.bobVamp()))
+                        Arg.of(Attributes.TARGET_MINION, s2.bobVamp()))
                 .passAllActionImpulse();
 
         assertThat(t2.game().view().currentCombat()).isPresent();

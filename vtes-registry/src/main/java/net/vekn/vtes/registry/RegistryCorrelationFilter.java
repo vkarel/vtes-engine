@@ -1,16 +1,14 @@
 package net.vekn.vtes.registry;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.ext.Provider;
-
-import org.slf4j.MDC;
-
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.SpanContext;
 import net.vekn.vtes.protocol.TraceHeaders;
+import org.slf4j.MDC;
 
 /**
  * JAX-RS request/response filter binding {@link TraceHeaders#X_CORRELATION_ID}, game/player

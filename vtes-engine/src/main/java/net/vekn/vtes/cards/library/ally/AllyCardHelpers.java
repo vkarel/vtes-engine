@@ -1,42 +1,21 @@
 package net.vekn.vtes.cards.library.ally;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.View;
+
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiPredicate;
 
-import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.View;
-
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Shared templates, predicates, and helpers for Ally library cards.
@@ -46,11 +25,11 @@ public final class AllyCardHelpers {
     private AllyCardHelpers() {
     }
 
-static final String ALLY_TYPE = "Ally";
+    static final String ALLY_TYPE = "Ally";
 
-static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
+    static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
 
-static CardBuilder allyBase(
+    static CardBuilder allyBase(
             String id,
             String name,
             String subtype,
@@ -91,7 +70,7 @@ static CardBuilder allyBase(
                 .usable(StandardGameActions.handProviderUsable()));
     }
 
-static CombatEffectDefinition.Builder allyCombatKit(
+    static CombatEffectDefinition.Builder allyCombatKit(
             String id,
             int rangedDamage,
             DamageType damageType,
@@ -134,13 +113,13 @@ static CombatEffectDefinition.Builder allyCombatKit(
         return b;
     }
 
-static GameActionDefinitionBuilder.ProviderPredicate providerSameControllerAsSubject() {
+    static GameActionDefinitionBuilder.ProviderPredicate providerSameControllerAsSubject() {
         return (game, provider, subject) -> provider != null && subject != null
                 && provider.isInPlay() && !provider.isContested()
                 && provider.controllerId().equals(subject.controllerId());
     }
 
-static GameActionDefinitionBuilder stealBloodOrLifeAction(
+    static GameActionDefinitionBuilder stealBloodOrLifeAction(
             String actionId, String name, boolean otherPlayerOnly) {
         return GameActionDefinitionBuilder.create(actionId)
                 .name(name)
@@ -150,24 +129,24 @@ static GameActionDefinitionBuilder stealBloodOrLifeAction(
                         .resolveAction((game, action) -> {
                             View ally = action.actingMinion();
                             action.targetMinion().ifPresent(target -> {
-                                    if (isVampire().test(game, target)) {
-                                        int cur = target.optionalInteger(Attributes.BLOOD, 0);
-                                        if (cur > 0) {
-                                            target.set(Attributes.BLOOD, cur - 1);
-                                            ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + 1);
-                                        }
-                                    } else if (isAlly().test(game, target)) {
-                                        int cur = target.optionalInteger(Attributes.LIFE, 0);
-                                        if (cur > 0) {
-                                            int rem = cur - 1;
-                                            target.set(Attributes.LIFE, rem);
-                                            ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + 1);
-                                            if (rem <= 0) {
-                                                StandardGameActions.burnPermanentToAshHeap(game, target);
-                                            }
+                                if (isVampire().test(game, target)) {
+                                    int cur = target.optionalInteger(Attributes.BLOOD, 0);
+                                    if (cur > 0) {
+                                        target.set(Attributes.BLOOD, cur - 1);
+                                        ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + 1);
+                                    }
+                                } else if (isAlly().test(game, target)) {
+                                    int cur = target.optionalInteger(Attributes.LIFE, 0);
+                                    if (cur > 0) {
+                                        int rem = cur - 1;
+                                        target.set(Attributes.LIFE, rem);
+                                        ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + 1);
+                                        if (rem <= 0) {
+                                            StandardGameActions.burnPermanentToAshHeap(game, target);
                                         }
                                     }
-                                });
+                                }
+                            });
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION)

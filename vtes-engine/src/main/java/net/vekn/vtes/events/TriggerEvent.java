@@ -1,9 +1,9 @@
 package net.vekn.vtes.events;
 
-import java.util.Objects;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.triggers.TriggerContext;
+
+import java.util.Objects;
 
 /**
  * Event representing a trigger firing point that matches active triggers in VTES simultaneous

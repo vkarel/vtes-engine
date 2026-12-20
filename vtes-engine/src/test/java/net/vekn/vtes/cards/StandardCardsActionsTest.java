@@ -1,33 +1,21 @@
 package net.vekn.vtes.cards;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import java.util.List;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.definitions.GameActionDefinitions;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.messages.DeclineBlocks;
 import net.vekn.vtes.messages.PassActionImpulse;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration tests for standard Action cards (bleeds, uncontrolled-blood actions,
@@ -238,9 +226,9 @@ class StandardCardsActionsTest {
 
         // 5. Blocked blood-cost actions pay ZERO blood and still go to ASH_HEAP
         for (var pair : List.of(
-                new Object[] { "101089_2", legalSup },
-                new Object[] { "100845", governInf },
-                new Object[] { "101193", mediaInf })) {
+                new Object[]{"101089_2", legalSup},
+                new Object[]{"100845", governInf},
+                new Object[]{"101193", mediaInf})) {
             madison.set(Attributes.LOCKED, false);
             abaddon.set(Attributes.LOCKED, false);
             CardView card = (CardView) pair[1];

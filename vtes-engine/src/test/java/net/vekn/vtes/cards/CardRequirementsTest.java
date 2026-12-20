@@ -1,44 +1,21 @@
 package net.vekn.vtes.cards;
 
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.effects.definitions.*;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.model.Entity;
+import net.vekn.vtes.utils.EntityUtils;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import net.vekn.vtes.Environment;
-import net.vekn.vtes.Game;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionDefinitionsRepository;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinitionsRepository;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionsRepository;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.messages.ChooseGameAction;
-import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.MinionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -233,10 +210,10 @@ class CardRequirementsTest {
                 .test(game, caineVampire)).isFalse();
 
         assertThat(CardRequirements.controlsMinionsMatching(2,
-                CardRequirements.allOf(CardRequirements.isReady(), CardRequirements.isVampire()))
+                        CardRequirements.allOf(CardRequirements.isReady(), CardRequirements.isVampire()))
                 .test(game, player1)).isTrue();
         assertThat(CardRequirements.controlsMinionsMatching(3,
-                CardRequirements.allOf(CardRequirements.isReady(), CardRequirements.isVampire()))
+                        CardRequirements.allOf(CardRequirements.isReady(), CardRequirements.isVampire()))
                 .test(game, player1)).isFalse();
         assertThat(CardRequirements.controlsMinionsMatching(0, CardRequirements.hasClan("Nobody"))
                 .test(game, player1)).isTrue();
@@ -949,5 +926,81 @@ class CardRequirementsTest {
                 .build();
         assertThat(masterOotDef.isAssignable(game, player1)).isTrue();
         assertThat(masterOotDef.isAssignable(game, caineVampire)).isFalse();
+    }
+
+    @Test
+    void shouldEvaluateWindowAndCryptProviderHelpers() {
+        gameView.setPhase(Phase.MINION);
+        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+
+        assertThat(CardRequirements.noActiveGameAction().test(game, player1)).isTrue();
+        assertThat(CardRequirements.notInWindow(GameWindow.CANCEL_WINDOW, GameWindow.PAY_COST).test(game, player1))
+                .isTrue();
+        assertThat(CardRequirements.notInInterruptWindow().test(game, player1)).isTrue();
+
+        gameView.setWindow(GameWindow.CANCEL_WINDOW);
+        assertThat(CardRequirements.notInWindow(GameWindow.CANCEL_WINDOW).test(game, player1)).isFalse();
+        assertThat(CardRequirements.notInInterruptWindow().test(game, player1)).isFalse();
+
+        gameView.setWindow(GameWindow.PAY_COST);
+        assertThat(CardRequirements.notInInterruptWindow().test(game, player1)).isFalse();
+
+        gameView.setWindow(GameWindow.MINION_PHASE_ACTION);
+        assertThat(CardRequirements.notUsedThisTurn("k1").test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.notUsedInRound("r1").test(game, caineVampire)).isTrue();
+        caineVampire.markUsedThisTurn("k1");
+        caineVampire.markUsedInRound("r1");
+        assertThat(CardRequirements.notUsedThisTurn("k1").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.notUsedInRound("r1").test(game, caineVampire)).isFalse();
+
+        assertThat(CardRequirements.providerReady().test(game, caineVampire, player1)).isTrue();
+        assertThat(CardRequirements.providerReadyControlledBySubject().test(game, caineVampire, player1)).isTrue();
+        assertThat(CardRequirements.providerReadyControlledBySubject().test(game, caineVampire, player2)).isFalse();
+        assertThat(CardRequirements.providerReadyUnlockedControlledBySubject().test(game, caineVampire, player1))
+                .isTrue();
+        assertThat(CardRequirements.providerReadyUnlockedControlledBySubject().test(game, camarillaPrince, player1))
+                .isFalse(); // locked
+
+        assertThat(CardRequirements.hasBlood(5).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasBlood(6).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.providerMatches(CardRequirements.hasBlood(5))
+                .test(game, caineVampire, player1)).isTrue();
+        assertThat(CardRequirements.providerMatches(CardRequirements.canPayBlood(5))
+                .test(game, caineVampire, player1)).isTrue();
+        assertThat(CardRequirements.providerMatches(CardRequirements.canPayBlood(6))
+                .test(game, caineVampire, player1)).isFalse();
+        assertThat(CardRequirements.providerAllOf(
+                        CardRequirements.providerReadyControlledBySubject(),
+                        CardRequirements.providerMatches(CardRequirements.canPayBlood(5)))
+                .test(game, caineVampire, player1)).isTrue();
+
+        CombatView.createStandalone(game, caineVampire.id(), camarillaPrince.id());
+        assertThat(CardRequirements.providerNotUsedInCombat("c1").test(game, caineVampire, player1)).isTrue();
+        assertThat(CardRequirements.providerNotUsedInCombatRound("cr1").test(game, caineVampire, player1)).isTrue();
+        caineVampire.markUsedInCombat("c1");
+        caineVampire.markUsedInCombatRound("cr1");
+        assertThat(CardRequirements.providerNotUsedInCombat("c1").test(game, caineVampire, player1)).isFalse();
+        assertThat(CardRequirements.providerNotUsedInCombatRound("cr1").test(game, caineVampire, player1)).isFalse();
+
+        // Two-player contested-in-play still satisfies providerReady(), while notAnyContested/providerNotAnyContested reject it
+        caineVampire.set(Attributes.CONTESTED_IN_PLAY, true);
+        assertThat(CardRequirements.providerReady().test(game, caineVampire, player1)).isTrue();
+        assertThat(CardRequirements.notAnyContested().test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.providerNotAnyContested().test(game, caineVampire, player1)).isFalse();
+        caineVampire.set(Attributes.CONTESTED_IN_PLAY, false);
+
+        assertThat(CardRequirements.hasCardsInHand().test(game, player1)).isFalse();
+        Entity handCard = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, player1.id())
+                .attribute(Attributes.CONTROLLER, player1.id())
+                .attribute(Attributes.CARD_ID, "a_carlton")
+                .attribute(Attributes.REGION, Region.HAND)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        game.registerEntity(handCard);
+        game.reconcile();
+        assertThat(CardRequirements.hasCardsInHand().test(game, player1)).isTrue();
+        assertThat(CardRequirements.isPollingReferendum().test(game, player1)).isFalse();
     }
 }

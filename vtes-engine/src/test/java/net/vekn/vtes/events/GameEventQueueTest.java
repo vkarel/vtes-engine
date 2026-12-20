@@ -1,12 +1,11 @@
 package net.vekn.vtes.events;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import net.vekn.vtes.Game;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import net.vekn.vtes.Game;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

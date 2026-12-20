@@ -1,18 +1,13 @@
 package net.vekn.vtes.model;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.function.Supplier;
-
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
-
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.utils.StringUtils;
+
+import java.util.*;
+import java.util.function.Supplier;
 
 /**
  * Fundamental state entity in the game. All mutable and persistent game state is stored
@@ -78,7 +73,7 @@ public final class Entity implements AttributeProvider {
     /**
      * Retrieves the attribute value, or returns the result of {@code defaultValue} if not set.
      *
-     * @param attribute the attribute name
+     * @param attribute    the attribute name
      * @param defaultValue supplier producing the fallback value if the attribute is absent
      * @return the attribute value or fallback
      */
@@ -90,7 +85,7 @@ public final class Entity implements AttributeProvider {
      * Sets or clears an attribute on this entity. If {@code value} is {@code null}, the attribute is removed.
      *
      * @param attribute the attribute name
-     * @param value the string value to set, or {@code null} to remove
+     * @param value     the string value to set, or {@code null} to remove
      */
     public void set(String attribute, String value) {
         if (value == null) {
@@ -183,7 +178,7 @@ public final class Entity implements AttributeProvider {
          * Sets a single attribute on the entity, converting the value via {@link Object#toString()}.
          *
          * @param attribute the attribute name
-         * @param value the attribute value
+         * @param value     the attribute value
          * @return this builder
          */
         public Builder attribute(String attribute, Object value) {

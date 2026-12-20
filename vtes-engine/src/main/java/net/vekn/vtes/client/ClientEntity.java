@@ -1,16 +1,10 @@
 package net.vekn.vtes.client;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.Region;
+
+import java.util.*;
 
 /**
  * Unified viewer-specific projection for any visible card, minion, or permanent entity.

@@ -1,40 +1,21 @@
 package net.vekn.vtes.effects.definitions;
 
+import net.vekn.vtes.Environment;
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.*;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.ConditionalActionAttributeEffect;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-
-import java.util.List;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
-import net.vekn.vtes.Environment;
-import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.cards.Cards;
-import net.vekn.vtes.cards.CardsRepository;
-import net.vekn.vtes.cards.StandardCards;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionResolutionTiming;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.messages.ChooseGameAction;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
-import net.vekn.vtes.views.Views;
+import net.vekn.vtes.views.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,7 +24,8 @@ class ActionEffectsTest {
 
     @Test
     void shouldValidateAndExposeActionResolutionEffect() {
-        ActionEffectConsumer consumer = (game, action, effectView) -> {};
+        ActionEffectConsumer consumer = (game, action, effectView) -> {
+        };
         ActionResolutionEffect effect = new ActionResolutionEffect(ActionResolutionTiming.ON_FAILURE, consumer);
 
         assertThat(effect.timing()).isEqualTo(ActionResolutionTiming.ON_FAILURE);

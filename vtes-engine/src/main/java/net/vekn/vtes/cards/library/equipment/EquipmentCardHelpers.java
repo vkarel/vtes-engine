@@ -1,35 +1,25 @@
 package net.vekn.vtes.cards.library.equipment;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.library.LibraryCardSupport;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.ManeuverGrant;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
+import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.View;
+
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 
-import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.cards.library.LibraryCardSupport;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
-import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.View;
-
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.readyWithPool;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Shared templates, predicates, and helpers for Equipment library cards.
@@ -39,15 +29,15 @@ public final class EquipmentCardHelpers {
     private EquipmentCardHelpers() {
     }
 
-static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
+    static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
 
-static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
+    static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
 
-static final String EQUIPMENT_TYPE = "Equipment";
+    static final String EQUIPMENT_TYPE = "Equipment";
 
-static final Set<CombatRange> LONG_ONLY = Set.of(CombatRange.LONG);
+    static final Set<CombatRange> LONG_ONLY = Set.of(CombatRange.LONG);
 
-static CardBuilder baseEquipBuilder(
+    static CardBuilder baseEquipBuilder(
             String id,
             String name,
             int poolCost,
@@ -95,7 +85,7 @@ static CardBuilder baseEquipBuilder(
                         .baseStealth(1)
                         .directed(false)
                         .resolveAction((game, action) -> {
-                            StandardGameActions.resolveEquipOrEmployAction(game, action, bloodCost, poolCost, 0, null);
+                            StandardGameActions.resolveAttachCard(game, action, bloodCost, poolCost, 0, null);
                             if (afterEquip != null) {
                                 afterEquip.accept(game, action);
                             }
@@ -104,7 +94,7 @@ static CardBuilder baseEquipBuilder(
                 .usable(usable));
     }
 
-static CardBuilder baseEquipBuilder(
+    static CardBuilder baseEquipBuilder(
             String id,
             String name,
             int poolCost,
@@ -127,7 +117,7 @@ static CardBuilder baseEquipBuilder(
                         .baseStealth(1)
                         .directed(false)
                         .resolveAction((game, action) -> {
-                            StandardGameActions.resolveEquipOrEmployAction(game, action, 0, poolCost, 0, null);
+                            StandardGameActions.resolveAttachCard(game, action, 0, poolCost, 0, null);
                             if (onEquipSuccess != null) {
                                 onEquipSuccess.accept(game, action.actingMinion());
                             }
@@ -140,7 +130,7 @@ static CardBuilder baseEquipBuilder(
         return builder.gameAction(actionBuilder);
     }
 
-/**
+    /**
      * Builds a close-range fixed-damage weapon (melee or non-melee, e.g. {@code Blow Torch},
      * {@code Chainsaw}, {@code Gas-Powered Chainsaw}).
      *
@@ -172,7 +162,7 @@ static CardBuilder baseEquipBuilder(
                 .oncePerCombat(oncePerCombat));
     }
 
-/**
+    /**
      * Builds a single-use ranged explosive weapon ({@code Grenade}, {@code White Phosphorus Grenade})
      * that deals {@code damage} ranged damage, also deals {@code closeSelfDamage} to the bearer if
      * used at close range, and burns after use.
@@ -234,11 +224,11 @@ static CardBuilder baseEquipBuilder(
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.RANGED));
     }
 
-static boolean isAttachedReadyUnlockedBearer(Game game, View provider, View subject) {
+    static boolean isAttachedReadyUnlockedBearer(Game game, View provider, View subject) {
         return LibraryCardSupport.isAttachedReadyBearer(game, provider, subject) && isUnlocked().test(game, subject);
     }
 
-/**
+    /**
      * Builds a standard strength-based melee weapon dealing {@code strength + bonusDamage}
      * damage at close range.
      *
@@ -269,7 +259,7 @@ static boolean isAttachedReadyUnlockedBearer(Game game, View provider, View subj
                 .oncePerCombat(oncePerCombat));
     }
 
-/**
+    /**
      * Builds a ranged firearm / launcher weapon with configurable damage, range restriction,
      * optional once-per-combat maneuver, once-per-combat strike cap, and minimum round restriction.
      *

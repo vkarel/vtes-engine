@@ -1,10 +1,6 @@
 package net.vekn.vtes.protocol;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Request payload for creating a custom playable scenario on a {@code vtes-backend} instance with
