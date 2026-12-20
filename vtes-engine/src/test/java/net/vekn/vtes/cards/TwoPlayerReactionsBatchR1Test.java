@@ -209,13 +209,12 @@ class TwoPlayerReactionsBatchR1Test {
         assertThat(voteDefs).hasSize(1);
         t.playAction(t.bob(), voteDefs.getFirst().id(), s.bobVamp(), pdVote);
 
-        // Cannot cast 4 votes FOR (only 1 FOR), CAN cast 4 votes AGAINST (1 + 3)
-        assertThat(ref.availableVotesForMinion(s.bobVamp(), VoteSide.FOR)).isEqualTo(1);
-        assertThat(ref.availableVotesForMinion(s.bobVamp(), VoteSide.AGAINST)).isEqualTo(4);
-        assertThatThrownBy(() -> t.castVotes(t.bob(), s.bobVamp(), VoteSide.FOR, 4))
-                .isInstanceOf(EngineInvalidArgumentException.class);
-        t.castVotes(t.bob(), s.bobVamp(), VoteSide.AGAINST, 4);
+        // [LSJ 20031119]: gaining +3 votes AGAINST immediately forces the vampire to vote AGAINST (1 + 3 = 4)
         assertThat(ref.castVotesAgainst()).isEqualTo(4);
+        assertThat(ref.availableVotesForMinion(s.bobVamp(), VoteSide.FOR)).isZero();
+        assertThat(ref.availableVotesForMinion(s.bobVamp(), VoteSide.AGAINST)).isZero();
+        assertThatThrownBy(() -> t.castVotes(t.bob(), s.bobVamp(), VoteSide.FOR, 1))
+                .isInstanceOf(EngineInvalidArgumentException.class);
     }
 
     @Test

@@ -61,7 +61,7 @@ class TwoPlayerReactionsBatchR2Test {
         }
         assertThat(t.bob().optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0)).isEqualTo(1);
 
-        // Next turn -> Bob calls KRC -> passes PRE_POLLING -> skips POLLING and passes automatically
+        // Next turn -> Bob calls KRC -> skips PRE_POLLING and POLLING and passes automatically ([LSJ 19980107])
         t.game().view().nextTurn();
         t.game().handleAllEvents();
         t.game().view().setPhase(Phase.MINION);
@@ -72,9 +72,7 @@ class TwoPlayerReactionsBatchR2Test {
         t.passAllActionImpulse()
                 .provideArg(t.bob(), Attributes.ALLOCATIONS, t.alice().id() + "=3," + t.bob().id() + "=1");
 
-        ReferendumView ref2 = t.advanceReferendumTo(ReferendumState.POST_REFERENDUM);
-        assertThat(ref2.state()).isEqualTo(ReferendumState.POST_REFERENDUM);
-        assertThat(ref2.outcome()).contains(ReferendumOutcome.PASSED);
+        assertThat(t.bob().optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0)).isZero();
         assertThat(t.alice().pool()).isEqualTo(25); // 28 - 3
     }
 
@@ -110,7 +108,9 @@ class TwoPlayerReactionsBatchR2Test {
         s.bobVamp().set(Attributes.LOCKED, false);
         t.declareBleed(t.bob(), s.bobVamp());
 
-        List<GameActionDefinition> bleedMods = t.usableActions(melange, s.bobVamp());
+        List<GameActionDefinition> bleedMods = s.bobVamp().usableGameActions().stream()
+                .filter(d -> StandardGameActions.MELANGE_BLEED.equals(d.id()))
+                .toList();
         assertThat(bleedMods).hasSize(1);
         t.playAction(t.bob(), bleedMods.getFirst().id(), s.bobVamp(), melange);
 

@@ -79,6 +79,27 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns callbacks executed immediately before action resolution begins (e.g., {@code Forced Awakening}
+     * {@code [LSJ 19990421]} burning 1 blood before resolution if the vampire did not block).
+     *
+     * @return unmodifiable list of pre-resolution effect consumers
+     */
+    default List<ActionEffectConsumer> preResolutionEffects() {
+        return List.of();
+    }
+
+    /**
+     * Returns {@code true} if combat carryover specifications on this effect should only promote
+     * when this effect's subject minion is the blocking combatant ({@code defendingMinionId}),
+     * even if the carryover's target is {@link CombatCarryoverSpec.Target#ACTING_MINION}.
+     *
+     * @return {@code true} if carryovers require the effect subject to be the blocker
+     */
+    default boolean carryoversRequireSubjectBlock() {
+        return false;
+    }
+
+    /**
      * Returns callbacks executed immediately when the host action is blocked, before
      * {@code ACTION_BLOCKED} modifiers and combat begin (e.g., {@code Burning Touch [val]},
      * {@code Gift of Bellona [VAL]}).
@@ -397,7 +418,9 @@ public interface ActionEffectDefinition {
         private final List<AttributeEffect> attributeEffects = new ArrayList<>();
         private final List<BlockRestrictionPredicate> blockRestrictions = new ArrayList<>();
         private final List<ActionResolutionEffect> resolutionEffects = new ArrayList<>();
+        private final List<ActionEffectConsumer> preResolutionEffects = new ArrayList<>();
         private final List<ActionEffectConsumer> preCombatBlockedEffects = new ArrayList<>();
+        private boolean carryoversRequireSubjectBlock;
         private final List<ReferendumEffectConsumer> referendumTallyEffects = new ArrayList<>();
         private final List<ReferendumEffectConsumer> referendumResolvedEffects = new ArrayList<>();
         private final List<CombatCarryoverSpec> combatCarryovers = new ArrayList<>();
@@ -658,6 +681,31 @@ public interface ActionEffectDefinition {
          */
         public Builder onResolution(ActionEffectConsumer effect) {
             return resolutionEffect(new ActionResolutionEffect(ActionResolutionTiming.ALWAYS, effect));
+        }
+
+        /**
+         * Appends a callback invoked immediately before action resolution begins (before
+         * {@code action.definition().resolve(...)} and before {@code POST_ACTION} opens, e.g.
+         * {@code Forced Awakening} {@code [LSJ 19990421]}).
+         *
+         * @param effect the pre-resolution effect consumer, must not be null
+         * @return this builder
+         * @throws NullPointerException if {@code effect} is null
+         */
+        public Builder onPreResolution(ActionEffectConsumer effect) {
+            this.preResolutionEffects.add(Objects.requireNonNull(effect, "ActionEffectConsumer is null"));
+            return this;
+        }
+
+        /**
+         * Restricts all {@link CombatCarryoverSpec} entries on this effect so they only promote
+         * when this effect's subject minion is the blocking combatant ({@code defendingMinionId}).
+         *
+         * @return this builder
+         */
+        public Builder carryoversRequireSubjectBlock() {
+            this.carryoversRequireSubjectBlock = true;
+            return this;
         }
 
         /**
@@ -980,7 +1028,9 @@ public interface ActionEffectDefinition {
                     .toList();
             final List<BlockRestrictionPredicate> blockRules = List.copyOf(this.blockRestrictions);
             final List<ActionResolutionEffect> resEffects = List.copyOf(this.resolutionEffects);
+            final List<ActionEffectConsumer> preResEffects = List.copyOf(this.preResolutionEffects);
             final List<ActionEffectConsumer> preCombatBlocked = List.copyOf(this.preCombatBlockedEffects);
+            final boolean requireSubjectBlockForCarryovers = this.carryoversRequireSubjectBlock;
             final List<ReferendumEffectConsumer> refTallyEffects = List.copyOf(this.referendumTallyEffects);
             final List<ReferendumEffectConsumer> refResolvedEffects = List.copyOf(this.referendumResolvedEffects);
             final List<CombatCarryoverSpec> carryovers = List.copyOf(this.combatCarryovers);
@@ -1028,6 +1078,16 @@ public interface ActionEffectDefinition {
                 @Override
                 public List<ActionResolutionEffect> resolutionEffects() {
                     return resEffects;
+                }
+
+                @Override
+                public List<ActionEffectConsumer> preResolutionEffects() {
+                    return preResEffects;
+                }
+
+                @Override
+                public boolean carryoversRequireSubjectBlock() {
+                    return requireSubjectBlockForCarryovers;
                 }
 
                 @Override

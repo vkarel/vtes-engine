@@ -2315,8 +2315,9 @@ public final class StandardCardFollowUpActions {
                     UUID ctrlId = actionView.controllerId();
                     return game.view().players().stream()
                             .filter(p -> !p.isOusted() && !ctrlId.equals(p.id()))
-                            .filter(p -> currentAction.map(act -> !p.id().equals(act.actingPlayerId())
-                                    && !Optional.of(p.id()).equals(act.targetPlayerId())).orElse(true))
+                            .filter(p -> currentAction
+                                    .map(act -> CardRequirements.isValidBleedRedirectTarget(game, act, p))
+                                    .orElse(true))
                             .map(View::id)
                             .toList();
                 })
@@ -2345,12 +2346,9 @@ public final class StandardCardFollowUpActions {
                     return false;
                 }
                 Optional<ActionView> currentAction = game.view().currentAction();
-                if (currentAction.isPresent()) {
-                    ActionView act = currentAction.get();
-                    if (candidateId.equals(act.actingPlayerId())
-                            || Optional.of(candidateId).equals(act.targetPlayerId())) {
-                        return false;
-                    }
+                if (currentAction.isPresent()
+                        && !CardRequirements.isValidBleedRedirectTarget(game, currentAction.get(), candidate)) {
+                    return false;
                 }
                 return true;
             } catch (IllegalArgumentException | EngineNoSuchElementException | EngineInvalidArgumentException e) {

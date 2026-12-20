@@ -57,6 +57,9 @@ public class GameActionDefinitionBuilder {
     private int bloodCostDelta;
     private boolean nonCombatant;
     private boolean cancelWindow;
+    private boolean endOfCombatReaction;
+    private boolean beforeRangeCombatReaction;
+    private boolean usableByLockedMinion;
     private boolean reflexAction;
     private boolean inPlayProvidedAbility;
     private boolean postActionUse;
@@ -66,6 +69,7 @@ public class GameActionDefinitionBuilder {
     private Phase delayedReplacementUntil;
     private boolean delayReplacementAfterAction;
     private boolean delayReplacementAfterCombat;
+    private boolean delayReplacementUntilEndOfTurn;
 
     /**
      * Functional predicate evaluating usability against both the action provider and target subject.
@@ -448,6 +452,42 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks a {@link GameActionType#REACTION} definition as playable specifically during
+     * {@link CombatStep#END_OF_COMBAT} when the controller holds combat impulse (e.g.,
+     * {@code Cardinal Sin: Insubordination}, {@code Fast Reaction}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder endOfCombat() {
+        this.endOfCombatReaction = true;
+        return this;
+    }
+
+    /**
+     * Marks a {@link GameActionType#REACTION} definition as playable specifically during
+     * round 1 {@link CombatStep#BEFORE_RANGE} when the controller holds combat impulse
+     * (e.g., {@code Legacy of Power}, {@code Winged Second}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder beforeRangeCombat() {
+        this.beforeRangeCombatReaction = true;
+        return this;
+    }
+
+    /**
+     * Marks a {@link GameActionType#REACTION} definition as playable by a locked minion without
+     * requiring a wake effect (so discipline-restricted wakes like {@code Helena}'s {@code [aus]}
+     * wake do not block it).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder usableByLockedMinion() {
+        this.usableByLockedMinion = true;
+        return this;
+    }
+
+    /**
      * Configures the action type as {@link GameActionType#COMBAT} backed by a pre-built
      * {@link CombatEffectDefinition}.
      *
@@ -753,6 +793,17 @@ public class GameActionDefinitionBuilder {
      */
     public GameActionDefinitionBuilder delayReplacementAfterCombat() {
         this.delayReplacementAfterCombat = true;
+        return this;
+    }
+
+    /**
+     * Marks this action so hand replacement is delayed until after the current turn ends
+     * (e.g., {@code Sonar}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder delayReplacementUntilEndOfTurn() {
+        this.delayReplacementUntilEndOfTurn = true;
         return this;
     }
 
@@ -1263,11 +1314,19 @@ public class GameActionDefinitionBuilder {
         final ProviderPredicate actionProviderUsability = this.providerUsability;
         final boolean isReflexFlag = this.reflexAction;
         final boolean isInPlayProvidedFlag = this.inPlayProvidedAbility;
+        final boolean endOfCombatFlag = this.endOfCombatReaction;
+        final boolean beforeRangeCombatFlag = this.beforeRangeCombatReaction;
+        final boolean usableByLockedFlag = this.usableByLockedMinion;
+        final boolean isOutOfTurnFlag = this.outOfTurn;
+        final List<String> resolvedDisciplines = this.requiredDisciplines != null
+                ? List.copyOf(this.requiredDisciplines)
+                : CardRequirements.extractDisciplines(actionAssignability);
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
                 actionType, this.outOfTurn, this.outOfTurnAllowOwnTurn, this.nonCombatant, this.cancelWindow,
+                endOfCombatFlag, beforeRangeCombatFlag, usableByLockedFlag,
                 isReflexFlag, isInPlayProvidedFlag, actionId, actionCardId.orElse(null),
                 effectiveLimitedBleed, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef,
-                this.requiredDisciplines);
+                resolvedDisciplines);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
             actionUsability = baselineUsability.and(this.usability);
@@ -1278,6 +1337,7 @@ public class GameActionDefinitionBuilder {
         final Phase delayedReplacement = this.delayedReplacementUntil;
         final boolean delayAfterAction = this.delayReplacementAfterAction;
         final boolean delayAfterCombat = this.delayReplacementAfterCombat;
+        final boolean delayUntilEndOfTurn = this.delayReplacementUntilEndOfTurn;
         final boolean postActionUseFlag = this.postActionUse;
         final boolean preStrikeResolutionUseFlag = this.preStrikeResolutionUse;
         final boolean usableInPayCostFlag = this.usableInPayCost;
@@ -1286,9 +1346,6 @@ public class GameActionDefinitionBuilder {
         final boolean replacementSelfDeclinable = this.drawReplacementSelfDeclinable;
         final int resolvedBloodCostDelta = this.bloodCostDelta;
         final Set<DrawCause> actionDrawCauses = this.drawCauses;
-        final List<String> resolvedDisciplines = this.requiredDisciplines != null
-                ? List.copyOf(this.requiredDisciplines)
-                : CardRequirements.extractDisciplines(actionAssignability);
         final boolean hasExplicitDescription = this.description != null && !this.description.isBlank();
         final java.util.function.BiFunction<Game, View, String> dynamicDescriptionFn = this.descriptionFn;
         final ClientLocalizedText resolvedLocalizedDescription = hasExplicitDescription
@@ -1388,6 +1445,16 @@ public class GameActionDefinitionBuilder {
             }
 
             @Override
+            public boolean delayReplacementUntilEndOfTurn() {
+                return delayUntilEndOfTurn;
+            }
+
+            @Override
+            public boolean isOutOfTurn() {
+                return isOutOfTurnFlag;
+            }
+
+            @Override
             public boolean isPostActionUse() {
                 return postActionUseFlag;
             }
@@ -1469,6 +1536,18 @@ public class GameActionDefinitionBuilder {
                             .isPresent()) {
                         return false;
                     }
+                    // Pseudo-Blindness [CHI] (101506): acting minion cannot play [chi] or [obf]
+                    // cards in the resulting block combat.
+                    boolean usesChiOrObf = resolvedDisciplines.stream()
+                            .anyMatch(d -> "chi".equalsIgnoreCase(d) || "obf".equalsIgnoreCase(d));
+                    if (usesChiOrObf && actionType == GameActionType.COMBAT
+                            && game.view().currentCombat()
+                            .filter(c -> c.optionalId(Attributes.PSEUDO_BLINDNESS_NO_CHI_OBF_MINION).isPresent()
+                                    && c.isCombatant(subject.id())
+                                    && !subject.id().equals(c.optionalId(Attributes.PSEUDO_BLINDNESS_NO_CHI_OBF_MINION).get()))
+                            .isPresent()) {
+                        return false;
+                    }
                     boolean discForbidden = CardRequirements.evaluateWithPlayAsVampire(
                             game, subject, actionCardId.orElse(null), actionType,
                             () -> resolvedDisciplines.stream()
@@ -1494,6 +1573,15 @@ public class GameActionDefinitionBuilder {
                         && net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)) {
                     return false;
                 }
+                if (actionType == GameActionType.ACTION
+                        && resolvedActionDef != null
+                        && resolvedActionDef.actionKind() == ActionKind.POLITICAL
+                        && provider != null
+                        && provider.isInPlay()
+                        && subject != null
+                        && isPoliticalActionProhibitedForController(game, subject, provider.id().toString())) {
+                    return false;
+                }
                 if (!isUsable(game, subject)) {
                     return false;
                 }
@@ -1502,7 +1590,20 @@ public class GameActionDefinitionBuilder {
 
             @Override
             public boolean isMandatory(Game game, View subject) {
-                return actionMandatory != null && actionMandatory.test(game, subject);
+                if (actionMandatory != null && actionMandatory.test(game, subject)) {
+                    return true;
+                }
+                // Undying Thirst (102069) [LSJ 20081213-2]: an empty vampire with Undying Thirst
+                // may satisfy its mandatory hunt by choosing a diablerie action instead.
+                if (actionType == GameActionType.ACTION
+                        && resolvedActionDef != null
+                        && resolvedActionDef.actionKind() == ActionKind.DIABLERIE
+                        && subject != null
+                        && subject.optionalInteger(Attributes.BLOOD, 0) <= 0
+                        && net.vekn.vtes.effects.ActionModifier.hasActiveUndyingThirstRestriction(game, subject)) {
+                    return true;
+                }
+                return false;
             }
 
             @Override
@@ -1544,7 +1645,8 @@ public class GameActionDefinitionBuilder {
                     return;
                 }
                 if ((actionType == GameActionType.MODIFIER || actionType == GameActionType.REACTION)
-                        && actionView.parent() == null) {
+                        && (actionView.parent() == null
+                        || (resolvedEffectDef != null && resolvedEffectDef.wakesSubject()))) {
                     Optional<ActionView> ongoingOpt = game.view().currentAction();
                     if (ongoingOpt.isPresent()) {
                         ActionView ongoing = ongoingOpt.get();
@@ -1579,10 +1681,64 @@ public class GameActionDefinitionBuilder {
                         actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
                         return;
                     }
-                    if (resolvedEffectDef != null && resolvedEffectDef.isUsableInStandaloneReferendum()
-                            && game.view().currentReferendum().isPresent()) {
+                    if (resolvedEffectDef != null
+                            && resolvedEffectDef.wakesSubject()
+                            && actionView.parent() != null
+                            && game.view().currentReferendum().isEmpty()) {
                         if (actionEvaluator != null) {
                             actionEvaluator.accept(game, actionView);
+                        }
+                        UUID wakeTargetId = actionView.optionalId(Attributes.TARGET_MINION)
+                                .or(actionView::subjectId)
+                                .orElse(null);
+                        if (wakeTargetId != null && game.hasView(wakeTargetId)) {
+                            game.getView(wakeTargetId).set(Attributes.STANDALONE_AWAKE_MINION, true);
+                        }
+                        actionView.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
+                        actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
+                        return;
+                    }
+                    if (resolvedEffectDef != null
+                            && (resolvedEffectDef.isUsableInStandaloneReferendum() || resolvedEffectDef.wakesSubject())
+                            && game.view().currentReferendum().isPresent()) {
+                        ReferendumView ref = game.view().currentReferendum().get();
+                        if (actionEvaluator != null) {
+                            actionEvaluator.accept(game, actionView);
+                        }
+                        UUID beneficiaryId = actionView.optionalId(Attributes.TARGET_MINION)
+                                .or(actionView::subjectId)
+                                .orElse(null);
+                        if (resolvedEffectDef.wakesSubject() && beneficiaryId != null) {
+                            ref.wakeMinionForStandaloneReferendum(beneficiaryId);
+                        }
+                        if (beneficiaryId != null) {
+                            int voteDelta = 0;
+                            int againstOnlyDelta = 0;
+                            for (net.vekn.vtes.effects.AttributeEffect ae : resolvedEffectDef.attributeEffects()) {
+                                if (Attributes.VOTES.equals(ae.attribute())) {
+                                    net.vekn.vtes.views.Value<String> altered = ae.alter(
+                                            net.vekn.vtes.views.Value.of(String.valueOf(voteDelta), "Votes"));
+                                    voteDelta = net.vekn.vtes.utils.Conversions.toInteger(altered.value());
+                                } else if (Attributes.VOTES_AGAINST.equals(ae.attribute())) {
+                                    net.vekn.vtes.views.Value<String> altered = ae.alter(
+                                            net.vekn.vtes.views.Value.of(String.valueOf(againstOnlyDelta), "VotesAgainst"));
+                                    againstOnlyDelta = net.vekn.vtes.utils.Conversions.toInteger(altered.value());
+                                }
+                            }
+                            if (voteDelta != 0) {
+                                ref.addStandaloneVoteBonus(beneficiaryId, voteDelta);
+                            }
+                            if (againstOnlyDelta != 0) {
+                                ref.addStandaloneAgainstOnlyVoteBonus(beneficiaryId, againstOnlyDelta);
+                            }
+                        }
+                        if (!resolvedEffectDef.referendumTallyEffects().isEmpty()
+                                || !resolvedEffectDef.referendumResolvedEffects().isEmpty()) {
+                            ref.recordStandaloneEffect(
+                                    resolvedEffectDef.id(),
+                                    actionView.subjectId().orElse(null),
+                                    actionView.providerId().orElse(null),
+                                    actionCardId.orElse(null));
                         }
                         actionView.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
                         actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
@@ -1801,6 +1957,9 @@ public class GameActionDefinitionBuilder {
             boolean outOfTurnAllowOwnTurn,
             boolean nonCombatant,
             boolean cancelWindow,
+            boolean endOfCombatReaction,
+            boolean beforeRangeCombatReaction,
+            boolean usableByLockedMinion,
             boolean isReflex,
             boolean isInPlayProvided,
             String actionId,
@@ -1893,7 +2052,7 @@ public class GameActionDefinitionBuilder {
                         CardRequirements.not(CardRequirements.hasActiveAction()),
                         CardRequirements.not(CardRequirements.hasActiveCombat()),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty(),
-                        (game, subject) -> !isActionProhibitedThisTurn(subject, actionKey),
+                        (game, subject) -> !isActionProhibitedThisTurn(game, subject, actionKey, actionDef),
                         (game, subject) -> net.vekn.vtes.effects.ActionModifier
                                 .actionDefinitionProhibitionReason(game, subject, actionId).isEmpty());
                 if (actionDef != null && actionDef.putsVampireInPlay()) {
@@ -2010,6 +2169,7 @@ public class GameActionDefinitionBuilder {
                 boolean postAction = effectDef != null && effectDef.isUsablePostAction();
                 boolean postBlock = effectDef != null && effectDef.isUsableAfterBlocking();
                 boolean onlyWhenBlocked = effectDef != null && effectDef.isUsableOnlyWhenBlocked();
+                boolean asAnnounced = effectDef != null && effectDef.isAsActionIsAnnounced();
                 boolean requiresInterceptNeed = effectDef != null
                         && effectDef.grantsPositiveIntercept()
                         && !effectDef.isUsableEvenIfNotNeeded();
@@ -2017,8 +2177,43 @@ public class GameActionDefinitionBuilder {
                 boolean forbiddenWhenBlocked = effectDef != null
                         && (effectDef.modifiesStealthOrIntercept()
                         || effectDef.requiresBlockDeclaration());
+                boolean reducesBleed = effectDef != null && effectDef.attributeEffects().stream()
+                        .filter(ae -> Attributes.BLEED_AMOUNT.equals(ae.attribute()))
+                        .anyMatch(ae -> {
+                            try {
+                                return net.vekn.vtes.utils.Conversions.toInteger(
+                                        ae.alter(net.vekn.vtes.views.Value.of("10", "Bleed")).value()) < 10;
+                            } catch (RuntimeException ignored) {
+                                return false;
+                            }
+                        });
                 BiPredicate<Game, View> base;
-                if (postAction) {
+                if (beforeRangeCombatReaction) {
+                    base = CardRequirements.allOf(
+                            CardRequirements.hasActiveCombat(),
+                            CardRequirements.inCombatStep(CombatStep.BEFORE_RANGE),
+                            (game, subject) -> game != null && game.view().currentCombat()
+                                    .map(c -> c.round() == 1)
+                                    .orElse(false),
+                            CardRequirements.hasCombatImpulse(),
+                            CardRequirements.notInInterruptWindow(),
+                            CardRequirements.not(CardRequirements.isActivePlayer()),
+                            (game, subject) -> game == null || subject == null
+                                    || game.view().currentAction()
+                                    .map(a -> !a.actingPlayerId().equals(subject.controllerId()))
+                                    .orElse(true));
+                } else if (endOfCombatReaction) {
+                    base = CardRequirements.allOf(
+                            CardRequirements.hasActiveCombat(),
+                            CardRequirements.inCombatStep(CombatStep.END_OF_COMBAT),
+                            CardRequirements.hasCombatImpulse(),
+                            CardRequirements.notInInterruptWindow(),
+                            CardRequirements.not(CardRequirements.isActivePlayer()),
+                            (game, subject) -> game == null || subject == null
+                                    || game.view().currentAction()
+                                    .map(a -> !a.actingPlayerId().equals(subject.controllerId()))
+                                    .orElse(true));
+                } else if (postAction) {
                     base = CardRequirements.allOf(
                             CardRequirements.hasActiveAction(),
                             CardRequirements.inActionState(ActionState.POST_ACTION, ActionState.REFERENDUM),
@@ -2041,38 +2236,67 @@ public class GameActionDefinitionBuilder {
                             CardRequirements.not(CardRequirements.isActingPlayer()));
                 } else {
                     BiPredicate<Game, View> stateReq;
-                    if (requiresInterceptNeed) {
+                    if (asAnnounced) {
+                        stateReq = CardRequirements.inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED);
+                    } else if (requiresInterceptNeed) {
                         stateReq = CardRequirements.inActionState(ActionState.BLOCK_ATTEMPT);
                     } else if (wakesSubject && !forbiddenWhenBlocked) {
-                        stateReq = CardRequirements.inActionState(
-                                ActionState.AS_THE_ACTION_IS_ANNOUNCED,
-                                ActionState.SELECT_BLOCKERS,
-                                ActionState.BLOCK_ATTEMPT,
-                                ActionState.BLOCKS_DECLINED,
-                                ActionState.REFERENDUM,
-                                ActionState.POST_BLOCK,
-                                ActionState.POST_ACTION);
-                    } else if (forbiddenWhenBlocked) {
-                        stateReq = CardRequirements.inActionState(
-                                ActionState.SELECT_BLOCKERS,
-                                ActionState.BLOCK_ATTEMPT,
-                                ActionState.BLOCKS_DECLINED,
-                                ActionState.REFERENDUM);
+                        stateReq = CardRequirements.anyOf(
+                                CardRequirements.inActionState(
+                                        ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        ActionState.SELECT_BLOCKERS,
+                                        ActionState.BLOCK_ATTEMPT,
+                                        ActionState.ACTION_BLOCKED,
+                                        ActionState.BLOCKS_DECLINED,
+                                        ActionState.REFERENDUM,
+                                        ActionState.POST_BLOCK,
+                                        ActionState.POST_ACTION),
+                                CardRequirements.allOf(
+                                        CardRequirements.inActionState(ActionState.IN_COMBAT),
+                                        CardRequirements.inCombatStep(CombatStep.END_OF_COMBAT)));
                     } else {
                         stateReq = CardRequirements.inActionState(
                                 ActionState.SELECT_BLOCKERS,
                                 ActionState.BLOCK_ATTEMPT,
-                                ActionState.ACTION_BLOCKED,
                                 ActionState.BLOCKS_DECLINED,
                                 ActionState.REFERENDUM);
                     }
-                    boolean standaloneRef = effectDef != null && effectDef.isUsableInStandaloneReferendum();
+                    boolean standaloneRef = (effectDef != null && effectDef.isUsableInStandaloneReferendum())
+                            || (wakesSubject && !forbiddenWhenBlocked);
+                    BiPredicate<Game, View> impulseOrWakeWindow = wakesSubject && !forbiddenWhenBlocked
+                            ? CardRequirements.anyOf(
+                            CardRequirements.hasImpulse(),
+                            CardRequirements.allOf(
+                                    CardRequirements.inCombatStep(CombatStep.END_OF_COMBAT),
+                                    CardRequirements.hasCombatImpulse(),
+                                    CardRequirements.notInInterruptWindow()),
+                            CardRequirements.allOf(
+                                    CardRequirements.inWindow(GameWindow.CANCEL_WINDOW),
+                                    CardRequirements.hasPriority(),
+                                    CardRequirements.not(CardRequirements.hasActiveCombat())))
+                            : CardRequirements.hasImpulse();
                     BiPredicate<Game, View> actionReactBase = CardRequirements.allOf(
                             CardRequirements.hasActiveAction(),
                             stateReq,
-                            CardRequirements.hasImpulse(),
+                            impulseOrWakeWindow,
                             CardRequirements.not(CardRequirements.isActingMinion()),
                             CardRequirements.not(CardRequirements.isActingPlayer()));
+                    BiPredicate<Game, View> combined = actionReactBase;
+                    if (wakesSubject && !forbiddenWhenBlocked) {
+                        // [ANK 20210817] / [LSJ 20021011]: Wake during CANCEL_WINDOW of an action card
+                        // being announced (before ActionView exists, not in combat).
+                        BiPredicate<Game, View> cancelActionAnnouncementWake = CardRequirements.allOf(
+                                CardRequirements.not(CardRequirements.hasActiveAction()),
+                                CardRequirements.not(CardRequirements.hasActiveCombat()),
+                                CardRequirements.inWindow(GameWindow.CANCEL_WINDOW),
+                                CardRequirements.hasPriority(),
+                                (game, subject) -> game != null && subject != null
+                                        && game.view().currentGameAction()
+                                        .filter(ga -> ga.definition().type() == GameActionType.ACTION)
+                                        .filter(ga -> !ga.controllerId().equals(subject.controllerId()))
+                                        .isPresent());
+                        combined = CardRequirements.anyOf(combined, cancelActionAnnouncementWake);
+                    }
                     if (standaloneRef) {
                         BiPredicate<Game, View> standaloneReactBase = CardRequirements.allOf(
                                 CardRequirements.not(CardRequirements.hasActiveAction()),
@@ -2082,21 +2306,28 @@ public class GameActionDefinitionBuilder {
                                         && game.view().currentReferendum()
                                         .filter(ref -> !ref.callingPlayerId().equals(subject.controllerId()))
                                         .isPresent());
-                        base = CardRequirements.anyOf(actionReactBase, standaloneReactBase);
-                    } else {
-                        base = actionReactBase;
+                        combined = CardRequirements.anyOf(combined, standaloneReactBase);
                     }
+                    base = combined;
                     if (requiresInterceptNeed) {
                         base = base.and(CardRequirements.hasBlockingMinion())
                                 .and((game, subject) -> game.view().currentAction()
                                         .map(action -> action.stealth() > action.intercept())
                                         .orElse(false));
                     }
+                    if (reducesBleed) {
+                        // [TOM 19960303] [LSJ 20061212]: Bleed-reduction reactions cannot be played
+                        // after Spying Mission [OBF] diverts the bleed.
+                        base = base.and((game, subject) -> game == null
+                                || !game.view().currentAction()
+                                .map(a -> a.optionalBoolean(Attributes.SPYING_MISSION_DIVERTED, false))
+                                .orElse(false));
+                    }
                 }
                 base = base.and((game, subject) -> subject == null
                         || !isReactionCardPlay(game, cardId, actionType, isReflex)
                         || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));
-                if (!wakesSubject) {
+                if (!wakesSubject && !postBlock && !usableByLockedMinion) {
                     List<String> declaredReqDiscs = requiredDisciplines != null
                             ? List.copyOf(requiredDisciplines)
                             : List.of();
@@ -2290,17 +2521,44 @@ public class GameActionDefinitionBuilder {
         };
     }
 
-    private static boolean isActionProhibitedThisTurn(View subject, String actionKey) {
+    private static boolean isActionProhibitedThisTurn(
+            Game game, View subject, String actionKey, ActionDefinition actionDef) {
         if (subject == null || actionKey == null || actionKey.isBlank()) {
             return false;
         }
+        boolean isPolitical = actionDef != null && actionDef.actionKind() == ActionKind.POLITICAL;
         String raw = subject.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).orElse("");
+        if (!raw.isBlank()) {
+            for (String token : raw.split(",")) {
+                String trimmed = token.trim();
+                if ("*".equals(trimmed)
+                        || actionKey.equals(trimmed)
+                        || (isPolitical && "__POLITICAL_ACTION__".equals(trimmed))) {
+                    return true;
+                }
+            }
+        }
+        return isPolitical && isPoliticalActionProhibitedForController(game, subject, actionKey);
+    }
+
+    private static boolean isPoliticalActionProhibitedForController(Game game, View subject, String key) {
+        if (game == null || subject == null || key == null || key.isBlank()) {
+            return false;
+        }
+        UUID ctrlId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (ctrlId == null || !game.hasView(ctrlId)) {
+            return false;
+        }
+        net.vekn.vtes.views.PlayerView ctrl = game.view().player(ctrlId);
+        if (ctrl == null) {
+            return false;
+        }
+        String raw = ctrl.optionalString(Attributes.PROHIBITED_POLITICAL_ACTIONS_THIS_TURN).orElse("");
         if (raw.isBlank()) {
             return false;
         }
         for (String token : raw.split(",")) {
-            String trimmed = token.trim();
-            if ("*".equals(trimmed) || actionKey.equals(trimmed)) {
+            if (key.equals(token.trim())) {
                 return true;
             }
         }

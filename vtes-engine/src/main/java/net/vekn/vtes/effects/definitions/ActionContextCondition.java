@@ -68,9 +68,11 @@ public interface ActionContextCondition {
             if (blockingMinionId.isEmpty()) {
                 return false;
             }
-            int currentAttempt = action.optionalInteger(Attributes.BLOCK_ATTEMPT, 0);
-            if (currentAttempt <= 0 || effectView.blockAttempt() != currentAttempt) {
-                return false;
+            if (!effectView.optionalBoolean(Attributes.PERSISTENT_ACTION_INTERCEPT, false)) {
+                int currentAttempt = action.optionalInteger(Attributes.BLOCK_ATTEMPT, 0);
+                if (currentAttempt <= 0 || effectView.blockAttempt() != currentAttempt) {
+                    return false;
+                }
             }
             Optional<UUID> recipient = effectView.optionalId(Attributes.TARGET_MINION)
                     .or(effectView::subjectId);

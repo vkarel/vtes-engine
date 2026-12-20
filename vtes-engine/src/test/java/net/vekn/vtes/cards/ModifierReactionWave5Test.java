@@ -620,11 +620,10 @@ class ModifierReactionWave5Test {
         // Inferior [pro] requires directed action
         assertThat(t.game().gameActionDefinitions().byId("101824").isUsable(t.game(), blocker)).isFalse();
 
-        // Superior [PRO] works on undirected actions and delays replacement until DISCARD
+        // Superior [PRO] works on undirected actions and delays replacement until after the current turn
         t.playAction(t.bob(), "101824_2", blocker, sonar);
         assertThat(t.currentAction().intercept()).isEqualTo(1);
-        assertThat(t.bob().optionalString(Attributes.DELAYED_REPLACEMENTS)).isPresent()
-                .get().asString().contains("DISCARD");
+        assertThat(t.bob().optionalInteger(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, 0)).isEqualTo(1);
     }
 
     @Test

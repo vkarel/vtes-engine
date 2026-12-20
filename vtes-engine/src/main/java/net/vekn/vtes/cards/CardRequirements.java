@@ -334,7 +334,14 @@ public final class CardRequirements {
         return ctx != null && subject.id().equals(ctx.allyId()) ? ctx : null;
     }
 
-    private static DisciplineLevel effectiveDisciplineLevel(View subject, String key) {
+    /**
+     * Computes the effective {@link DisciplineLevel} of {@code subject} for {@code key}.
+     *
+     * @param subject the minion view
+     * @param key     full discipline key from {@link Disciplines}
+     * @return effective discipline level (never {@code null})
+     */
+    public static DisciplineLevel effectiveDisciplineLevel(View subject, String key) {
         PlayAsVampireContext ctx = activePlayAsVampire(subject);
         if (ctx != null) {
             if (ctx.superiorDisciplines().contains(key)) {
@@ -599,6 +606,9 @@ public final class CardRequirements {
         }
         if ("Followers of Set".equalsIgnoreCase(trimmed)) {
             return "Ministry";
+        }
+        if ("Blood Brothers".equalsIgnoreCase(trimmed)) {
+            return "Blood Brother";
         }
         return trimmed;
     }
@@ -1062,7 +1072,10 @@ public final class CardRequirements {
     private static BiPredicate<Game, View> allDisciplinesAtLeast(boolean superiorOnly, String... disciplines) {
         Objects.requireNonNull(disciplines, "disciplines is null");
         String[] keys = Arrays.stream(disciplines).map(CardRequirements::resolveDisciplineKey).toArray(String[]::new);
-        return (game, subject) -> {
+        java.util.List<String> taggedCodes = Arrays.stream(disciplines)
+                .map(d -> formatDisciplineCode(d, superiorOnly))
+                .toList();
+        BiPredicate<Game, View> pred = (game, subject) -> {
             if (subject == null) {
                 return false;
             }
@@ -1078,6 +1091,7 @@ public final class CardRequirements {
             }
             return !superiorOnly && missing == 1 && canPlayCardsAsBasicDiscipline(subject);
         };
+        return taggedCodes.isEmpty() ? pred : new DisciplineTaggedPredicate(pred, taggedCodes);
     }
 
     private static boolean canPlayCardsAsBasicDiscipline(View subject) {
@@ -2731,9 +2745,23 @@ public final class CardRequirements {
      * @return awake-for-current-action requirement predicate
      */
     public static BiPredicate<Game, View> isAwakeForCurrentAction() {
-        return (game, subject) -> game != null && subject != null && game.view().currentAction()
-                .map(action -> action.isAwakeForAction(subject.id()))
-                .orElse(false);
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            if (game.view().currentAction()
+                    .map(action -> action.isAwakeForAction(subject.id()))
+                    .orElse(false)) {
+                return true;
+            }
+            if (game.view().currentReferendum()
+                    .filter(ref -> ref.action().isEmpty())
+                    .map(ref -> ref.isAwakeForStandaloneReferendum(subject.id()))
+                    .orElse(false)) {
+                return true;
+            }
+            return subject.optionalBoolean(Attributes.STANDALONE_AWAKE_MINION, false);
+        };
     }
 
     /**
@@ -2748,15 +2776,15 @@ public final class CardRequirements {
 
     /**
      * Requires the subject view to be the currently declared blocking minion of the
-     * active
-     * {@link ActionView}.
+     * active {@link ActionView} (or a co-blocker via {@code Coterie Tactics} during
+     * {@link ActionState#POST_BLOCK} per {@code [LSJ 20090309]}).
      *
      * @return blocking minion requirement predicate
      */
     public static BiPredicate<Game, View> isBlockingMinion() {
         return (game, subject) -> game != null && subject != null && game.view().currentAction()
-                .flatMap(ActionView::blockingMinionId)
-                .map(subject.id()::equals)
+                .map(action -> action.blockingMinionId().map(subject.id()::equals).orElse(false)
+                        || (action.state() == ActionState.POST_BLOCK && action.isCoterieBlocker(subject.id())))
                 .orElse(false);
     }
 
@@ -2884,14 +2912,34 @@ public final class CardRequirements {
             }
             UUID controllerId = resolvePlayerId(subject);
             ActionView action = game.view().currentAction().orElse(null);
-            return controllerId != null
-                    && action != null
-                    && !controllerId.equals(action.actingPlayerId())
-                    && action.isCrossTableBlockWindowOpen()
-                    && !action.isNormalBlockingPlayer(controllerId)
-                    && !action.hasDeclinedBlocks(controllerId)
-                    && !action.hasAttemptedBlock(subject.id())
-                    && !action.isBlockingForbidden(subject);
+            if (controllerId == null
+                    || action == null
+                    || controllerId.equals(action.actingPlayerId())
+                    || !action.isCrossTableBlockWindowOpen()
+                    || action.isNormalBlockingPlayer(controllerId)
+                    || action.hasDeclinedBlocks(controllerId)
+                    || action.hasAttemptedBlock(subject.id())
+                    || action.isBlockingForbidden(subject)
+                    || !action.canMinionPayBlockAttemptCosts(subject)) {
+                return false;
+            }
+            if (net.vekn.vtes.effects.standard.StandardGameActions.CARD_PROPAGANDA
+                    .equals(action.optionalCardId().orElse(null))
+                    && isTitled().test(game, subject)) {
+                return false;
+            }
+            int libraryBurnCost = net.vekn.vtes.effects.ActionModifier.blockAttemptLibraryBurnCost(
+                    game, action, action.actingMinion(), subject);
+            if (libraryBurnCost > 0) {
+                PlayerView ctrl = game.view().player(controllerId);
+                if (ctrl != null) {
+                    int replacementNeeded = ctrl.hand().size() <= ctrl.handSize() ? 1 : 0;
+                    if (ctrl.library().size() < libraryBurnCost + replacementNeeded) {
+                        return false;
+                    }
+                }
+            }
+            return true;
         };
     }
 
@@ -3062,23 +3110,52 @@ public final class CardRequirements {
      *
      * @return bleed-redirect target availability requirement predicate
      */
+    /**
+     * Tests whether {@code candidate} is a legal Methuselah target for redirecting the active
+     * bleed {@code action} ({@code [LSJ 19980105] [PIB 20130711]}): rejects when {@code Spying Mission}
+     * has already diverted the bleed, rejects ousted players, the acting player, the current target,
+     * and any Methuselah rejected by {@link net.vekn.vtes.effects.ActionModifier#validateActionAnnouncement}.
+     *
+     * @param game      the current game instance
+     * @param action    the active bleed action view
+     * @param candidate the candidate target Methuselah view
+     * @return {@code true} if {@code candidate} may receive the redirected bleed
+     */
+    public static boolean isValidBleedRedirectTarget(Game game, ActionView action, PlayerView candidate) {
+        if (game == null || action == null || candidate == null || candidate.isOusted()) {
+            return false;
+        }
+        if (action.optionalBoolean(Attributes.SPYING_MISSION_DIVERTED, false)) {
+            return false;
+        }
+        UUID candidateId = candidate.id();
+        if (candidateId.equals(action.actingPlayerId())
+                || Optional.of(candidateId).equals(action.targetPlayerId())) {
+            return false;
+        }
+        UUID previousTarget = action.targetPlayerId().orElse(null);
+        action.set(Attributes.TARGET_PLAYER, candidateId);
+        try {
+            return net.vekn.vtes.effects.ActionModifier.validateActionAnnouncement(
+                    game, action, action.actingMinion(), action.actingPlayerId()).isEmpty();
+        } finally {
+            action.set(Attributes.TARGET_PLAYER, previousTarget);
+        }
+    }
+
     public static BiPredicate<Game, View> hasBleedRedirectTarget() {
         return (game, subject) -> {
             if (game == null) {
                 return false;
             }
             ActionView action = game.view().currentAction().orElse(null);
-            if (action == null) {
+            if (action == null || action.optionalBoolean(Attributes.SPYING_MISSION_DIVERTED, false)) {
                 return false;
             }
-            UUID actingPlayerId = action.actingPlayerId();
-            Optional<UUID> targetPlayerId = action.targetPlayerId();
             return game.views()
                     .filter(PlayerView.class::isInstance)
                     .map(PlayerView.class::cast)
-                    .anyMatch(p -> !p.isOusted()
-                            && !p.id().equals(actingPlayerId)
-                            && !Optional.of(p.id()).equals(targetPlayerId));
+                    .anyMatch(p -> isValidBleedRedirectTarget(game, action, p));
         };
     }
 
@@ -3130,7 +3207,7 @@ public final class CardRequirements {
                     .filter(v -> predatorsPredatorId.equals(v.id()))
                     .filter(PlayerView.class::isInstance)
                     .map(PlayerView.class::cast)
-                    .anyMatch(p -> !p.isOusted());
+                    .anyMatch(p -> isValidBleedRedirectTarget(game, action, p));
         };
     }
 

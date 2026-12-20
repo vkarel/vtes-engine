@@ -93,7 +93,13 @@ public final class StandardMinionLifecycleActions {
         actor.set(Attributes.DIABLERIE_TARGETS_THIS_TURN, updated);
     }
 
-    static BiPredicate<Game, View> hasEligibleDiablerieTargetInTorpor() {
+    /**
+     * Returns a predicate testing whether at least one vampire in {@link Region#TORPOR} can
+     * legally be targeted for diablerie by the subject vampire.
+     *
+     * @return diablerie-target availability predicate
+     */
+    public static BiPredicate<Game, View> hasEligibleDiablerieTargetInTorpor() {
         return (game, subject) -> game != null && game.views()
                 .anyMatch(v -> isVampire().test(game, v)
                         && inRegion(Region.TORPOR).test(game, v)
@@ -639,7 +645,8 @@ public final class StandardMinionLifecycleActions {
             return false;
         }
         List<View> minions = game.views()
-                .filter(v -> v.isInPlay()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested()
                         && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && isMinion().test(game, v))
                 .toList();
@@ -654,10 +661,6 @@ public final class StandardMinionLifecycleActions {
             }
             sawMinionAction = true;
             for (View minion : minions) {
-                if (def.type() == GameActionType.ACTION
-                        && minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
-                    continue;
-                }
                 if (def.isAssignable(game, minion)) {
                     return false;
                 }
@@ -2342,6 +2345,18 @@ public final class StandardMinionLifecycleActions {
             return 0;
         }
         PlayerView target = targetOpt.get();
+        if (action.optionalBoolean(Attributes.BLEED_BURNS_NO_POOL_STILL_SUCCESSFUL, false)) {
+            action.set(Attributes.RESOLVED_BLEED_AMOUNT, 0);
+            PlayerView actor = action.actingPlayer();
+            if (!actor.isOusted()) {
+                if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
+                    game.view().clearEdge();
+                } else {
+                    game.view().setEdgeHolder(actor.id());
+                }
+            }
+            return 0;
+        }
         int amount = action.bleedAmount();
         if (amount <= 0) {
             return 0;
@@ -2384,6 +2399,41 @@ public final class StandardMinionLifecycleActions {
             }
         }
         return amount;
+    }
+
+    /**
+     * Burns {@code amount} pool from {@code player}, recording prey pool burn during
+     * active actions and gross referendum pool loss during {@code resolvePassed}
+     * (used by {@code Poison Pill} {@code 101406} per {@code [ANK 20180813]}).
+     *
+     * @param game   current game instance, may be {@code null}
+     * @param player affected Methuselah, ignored if {@code null} or ousted
+     * @param amount positive pool to burn
+     */
+    public static void payPool(Game game, PlayerView player, int amount) {
+        if (player == null || player.isOusted() || amount <= 0) {
+            return;
+        }
+        int before = player.pool();
+        player.set(Attributes.POOL, before - amount);
+        if (game != null) {
+            game.view().currentAction().ifPresent(action -> {
+                UUID preyId = game.view().player(action.actingPlayerId())
+                        .optionalId(Attributes.PREY)
+                        .orElse(null);
+                if (player.id().equals(preyId)) {
+                    action.set(Attributes.PREY_POOL_BURNED_IN_ACTION, true);
+                }
+            });
+            game.view().currentReferendum().ifPresent(ref -> {
+                if (ref.optionalBoolean("resolvingPassed", false)) {
+                    int actualBurned = Math.min(Math.max(0, before), amount);
+                    if (actualBurned > 0) {
+                        ref.recordReferendumGrossPoolLoss(player.id(), actualBurned);
+                    }
+                }
+            });
+        }
     }
 
 }

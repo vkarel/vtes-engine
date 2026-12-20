@@ -60,18 +60,22 @@ class ReactionWave25Test {
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, partner));
 
         ActionView action = t.currentAction();
-        assertThat(action.blockingMinionId()).contains(partner.id());
+        assertThat(action.blockingMinionId()).contains(blocker.id());
         assertThat(action.intercept()).isEqualTo(2);
 
-        // Block succeeds -> declare blocked and resolve blocked action/combat so both lock
+        // Block succeeds -> both lock before combat and Bob chooses which vampire becomes the blocker
         t.passActionImpulseTo(t.alice());
         t.declareBlocked(t.alice());
         t.passAllActionImpulse();
-        if (t.game().view().currentCombat().isPresent()) {
-            t.resolveHandStrikeCombat();
+        if (t.game().view().currentGameAction().isPresent()) {
+            t.provideArg(t.bob(), Attributes.TARGET_MINION, partner.id().toString());
         }
         assertThat(blocker.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(partner.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        if (t.game().view().currentCombat().isPresent()) {
+            assertThat(t.game().view().currentCombat().get().defendingMinionId()).isEqualTo(partner.id());
+            t.resolveHandStrikeCombat();
+        }
     }
 
     @Test
@@ -174,7 +178,7 @@ class ReactionWave25Test {
 
         CardView gestalt = t.spawnHandCard(t.bob(), "100815");
         t.playAction(t.bob(), "100815:sup", bb1, gestalt,
-                CardTestHarness.Arg.of(Attributes.AMOUNT, "2"));
+                CardTestHarness.Arg.of(Attributes.TARGET_MINIONS, bb1.id() + "," + bb2.id()));
 
         assertThat(bb1.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(bb2.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
@@ -241,7 +245,8 @@ class ReactionWave25Test {
         t.enterUnlockPhase(t.carol());
         int callerBloodBefore = caller.optionalInteger(Attributes.BLOOD, 0);
         int guruhiBloodBefore = guruhi.optionalInteger(Attributes.BLOOD, 0);
-        t.playAction(t.bob(), "101058:burn_steal", t.bob(), kingsFavor);
+        t.playAction(t.bob(), "101058:burn_steal", t.bob(), kingsFavor,
+                CardTestHarness.Arg.of(Attributes.AMOUNT, "3"));
 
         assertThat(kingsFavor.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(caller.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(callerBloodBefore - 3);
@@ -251,23 +256,26 @@ class ReactionWave25Test {
     @Test
     void shouldLockFlightMinionAndDealStrikeDamageWithWingedSecond() {
         CardTestHarness t = CardTestHarness.threePlayer();
-        CardView allyInCombat = t.spawnVampire(t.alice(), VAMPIRE_IND, 5);
-        CardView second = t.spawnVampire(t.alice(), VAMPIRE_ANARCH, 5);
+        CardView attacker = t.spawnVampire(t.alice(), VAMPIRE_IND, 5);
+        CardView defenderInCombat = t.spawnVampire(t.bob(), VAMPIRE_IND, 5);
+        CardView second = t.spawnVampire(t.bob(), VAMPIRE_ANARCH, 5);
         second.set(Disciplines.FLIGHT, "INFERIOR");
-        CardView opponent = t.spawnVampire(t.bob(), VAMPIRE_IND, 5);
 
-        t.startStandaloneCombat(allyInCombat, opponent);
-        CardView ws = t.spawnHandCard(t.alice(), "102186");
-        t.playAction(t.alice(), "102186", second, ws);
+        t.startCombatAtStep(attacker, defenderInCombat, CombatStep.BEFORE_RANGE, t.bob());
+        CardView ws = t.spawnHandCard(t.bob(), "102186");
+        t.playAction(t.bob(), "102186", second, ws);
 
         assertThat(second.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(ws.region()).isEqualTo(Region.ASH_HEAP);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
+        // Answer Winged Second's interactive strike choice with a hand strike
+        t.provideArg(t.bob(), Attributes.OPTION, "HAND");
         t.finishCombat();
 
-        // Opponent took 2 damage from allyInCombat (Hadrian Garrick str 2) + 1 damage from Winged Second (5 -> 2)
-        assertThat(opponent.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
+        // Attacker took 2 damage from defenderInCombat (Hadrian Garrick str 2) + 1 damage from Winged Second (5 -> 2)
+        assertThat(attacker.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
     }
 }

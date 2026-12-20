@@ -48,7 +48,9 @@ public final class ReactionCardHelpers {
         return allOf(hasActiveReferendum(),
                 anyOf(inReferendumState(ReferendumState.PRE_POLLING), inReferendumState(ReferendumState.POLLING)),
                 (game, s) -> game.view().currentReferendum()
-                        .map(r -> r.castVotes().isEmpty() && r.castBallots().isEmpty())
+                        .map(r -> !r.optionalBoolean(Attributes.AUTO_PASSED, false)
+                                && r.castVotes().isEmpty()
+                                && r.castBallots().isEmpty())
                         .orElse(false));
     }
 
@@ -63,21 +65,27 @@ public final class ReactionCardHelpers {
     }
 
     static int capacityOrCostOf(Game game, View minion) {
-        if (isVampire().test(game, minion)) {
-            return minion.integerValue(Attributes.CAPACITY, 0).value();
+        if (isVampire().test(game, minion) || isImbued().test(game, minion)) {
+            return Math.max(0, minion.integerValue(Attributes.CAPACITY, 0).value());
         }
         return minion.optionalCard()
                 .map(c -> {
-                    int pool = Conversions.toInteger(c.get(Card.POOL_COST));
-                    int blood = Conversions.toInteger(c.get(Card.BLOOD_COST));
-                    return Math.max(pool, blood);
+                    String poolStr = c.get(Card.POOL_COST);
+                    String bloodStr = c.get(Card.BLOOD_COST);
+                    int pool = poolStr != null && !poolStr.isBlank() && !"X".equalsIgnoreCase(poolStr)
+                            ? Conversions.toInteger(poolStr) : 0;
+                    int blood = bloodStr != null && !bloodStr.isBlank() && !"X".equalsIgnoreCase(bloodStr)
+                            ? Conversions.toInteger(bloodStr) : 0;
+                    return Math.max(0, Math.max(pool, blood));
                 })
-                .orElse(1);
+                .orElse(0);
     }
 
     static boolean hasAttachedCardId(View host, String cardId) {
         return host != null && host.attachedViews().stream()
-                .anyMatch(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     static CardBuilder reactionCard(String id, String name, String disciplines, int bloodCost) {

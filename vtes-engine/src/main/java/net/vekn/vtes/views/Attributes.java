@@ -2731,4 +2731,116 @@ public interface Attributes {
      * Combat/action-scoped UUID of the opposing minion to whom the acting vampire dealt non-environmental combat damage ({@code Transfusion [THN]} {@code 102011}).
      */
     String TRANSFUSION_DAMAGED_OPPONENT = "transfusionDamagedOpponent";
+    /**
+     * Action-scoped comma-separated UUIDs of minions that successfully blocked this action (preserved across {@code continueAfterBlock()} for {@code Dogged Pursuit}, {@code Eyes of the Wild}, and {@code Forced Awakening}).
+     */
+    String BLOCKED_BY_MINIONS = MarkerLifetime.ACTION_END.key("blockedByMinions");
+    /**
+     * Integer count of pact counters placed on a minion by {@code Diabolic Lure} ({@code 100542}).
+     */
+    String PACT_COUNTERS = "pactCounters";
+    /**
+     * Turn-scoped integer stealth modifier on a minion applied to all actions it attempts until the end of the turn (e.g., {@code Ignis Fatuus [chi]} {@code 100948}).
+     */
+    String TURN_STEALTH_MODIFIER = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("turnStealthModifier");
+    /**
+     * Game-scoped comma-separated {@code <targetMinionUuid>:<combatEffectDefId>} specifications promoted onto the next queued combat when it launches (e.g., {@code Fast Reaction} {@code 100705}, {@code Follow the Blood} {@code 100757}).
+     */
+    String QUEUED_COMBAT_EFFECT_IDS = "queuedCombatEffectIds";
+    /**
+     * Game-scoped boolean indicating a queued action combat is NOT the result of a block (e.g., {@code Fast Reaction} {@code 100705}).
+     */
+    String QUEUED_COMBAT_NOT_FROM_BLOCK = "queuedCombatNotFromBlock";
+    /**
+     * Turn-scoped comma-separated political action keys prohibited for all minions controlled by a {@link PlayerView} for the remainder of the turn (e.g., {@code Delaying Tactics} {@code 100519}).
+     */
+    String PROHIBITED_POLITICAL_ACTIONS_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("prohibitedPoliticalActionsThisTurn");
+    /**
+     * Boolean flag on an {@link ActionEffectView} allowing its intercept bonus to persist across repeated block attempts by its subject minion during the same action (e.g., {@code Guardian Vigil [aus]} {@code 100868}, {@code [ANK 20181127]}).
+     */
+    String PERSISTENT_ACTION_INTERCEPT = "persistentActionIntercept";
+    /**
+     * Optional partner vampire UUID on an {@link ActionView} or {@link ActionEffectView} participating in a dual block attempt via {@code Coterie Tactics} ({@code 100432}).
+     */
+    String COTERIE_PARTNER_MINION = "coteriePartnerMinion";
+    /**
+     * Action-scoped comma-separated UUIDs of minions who participated in a successful {@code Coterie Tactics} ({@code 100432}) block and therefore count as having blocked for {@code POST_BLOCK} reactions ({@code [LSJ 20090309]}).
+     */
+    String COTERIE_BLOCKERS = MarkerLifetime.ACTION_END.key("coterieBlockers");
+    /**
+     * Serialized {@code minionUuid=delta,...} vote-bonus map on a standalone {@link ReferendumView} for reactions played during Blood Hunt or other standalone referendums.
+     */
+    String STANDALONE_REFERENDUM_VOTE_BONUS = "standaloneReferendumVoteBonus";
+    /**
+     * Serialized semicolon-separated {@code defId|subjectUuid|sourceCardUuid|cardId} entries on a standalone {@link ReferendumView} so referendum tally/resolved callbacks execute without a parent {@link ActionView}.
+     */
+    String STANDALONE_REFERENDUM_EFFECTS = "standaloneReferendumEffects";
+    /**
+     * Action-scoped boolean flag forcing {@link ActionView#huntAmount()} to {@code 0} regardless of subsequent {@code +hunt} modifiers (e.g., {@code Immaculate Vitae [QUI]} {@code 100957}).
+     */
+    String PREVENT_HUNT_BLOOD_GAIN = MarkerLifetime.ACTION_END.key("preventHuntBloodGain");
+    /**
+     * Action-scoped UUID of the reacting Anarch whose {@code Final Loosening [aus]} ({@code 100730}) replaces the acting vampire's blood gain so both vampires gain 1 blood instead.
+     */
+    String FINAL_LOOSENING_REPLACEMENT_SUBJECT = MarkerLifetime.ACTION_END.key("finalLooseningReplacementSubject");
+    /**
+     * Action-scoped boolean flag recording whether the current action has already had a {@code Block} attempt fail for {@code Familial Bond} ({@code 100699}).
+     */
+    String FAMILIAL_BOND_BLOCK_FAILED = MarkerLifetime.ACTION_END.key("familialBondBlockFailed");
+    /**
+     * Optional UUID of the reacting vampire stored on an attached {@code Immaculate Vitae} ({@code 100957}) card whom the host vampire cannot block.
+     */
+    String IMMACULATE_VITAE_REACTOR = "immaculateVitaeReactor";
+    /**
+     * Boolean flag on a minion marking that it is temporarily unlocked/woken during a standalone referendum or {@code CANCEL_WINDOW}.
+     */
+    String STANDALONE_AWAKE_MINION = "standaloneAwakeMinion";
+    /**
+     * Unlock-scoped boolean flag on a minion marking that it has already played {@code On the Qui Vive} ({@code 101321}) since its controller's last unlock phase.
+     */
+    String ON_THE_QUI_VIVE_PLAYED = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("onTheQuiVivePlayed");
+    /**
+     * Integer count on a {@link PlayerView} of played cards whose hand replacement is delayed until the end of the current turn (e.g., {@code Sonar} {@code 101824}).
+     */
+    String DELAYED_END_OF_TURN_REPLACEMENTS = "delayedEndOfTurnReplacements";
+    /**
+     * Boolean flag on a {@link GameActionView} marking that it registered an end-of-turn delayed replacement so canceling rolls it back.
+     */
+    String DELAYED_END_OF_TURN_REPLACEMENT_ADDED = "delayedEndOfTurnReplacementAdded";
+    /**
+     * Action-scoped boolean flag on an {@link ActionView} marking that the bleed burns no pool (regardless of later bleed increases) while still counting as a successful bleed and granting the Edge ({@code Strix [STR]} {@code 101887}, {@code [ANK 20200221]}).
+     */
+    String BLEED_BURNS_NO_POOL_STILL_SUCCESSFUL = MarkerLifetime.ACTION_END.key("bleedBurnsNoPoolStillSuccessful");
+    /**
+     * Action-scoped UUID of the reacting vampire that played {@code Strix [STR]} ({@code 101887}), so post-bleed combat starts before {@code POST_ACTION} ({@code [ANK 20200221]}).
+     */
+    String STRIX_COMBAT_REACTOR = MarkerLifetime.ACTION_END.key("strixCombatReactor");
+    /**
+     * Combat-scoped boolean flag marking that {@code Legacy of Power} ({@code 101088}) was played and should send still-ready vampire combatants to torpor when combat finishes without a follow-up combat ({@code [RTR 20020501]}).
+     */
+    String LEGACY_OF_POWER_TORPOR = "legacyOfPowerTorpor";
+    /**
+     * Action/combat-scoped UUID of the vampire that played {@code Pseudo-Blindness [CHI]} ({@code 101506}), forbidding the opposing acting minion from playing {@code [chi]} or {@code [obf]} cards in the resulting block combat.
+     */
+    String PSEUDO_BLINDNESS_NO_CHI_OBF_MINION = "pseudoBlindnessNoChiObfMinion";
+    /**
+     * Serialized comma-separated {@code playerUuid=amount} map on a {@link ReferendumView} recording gross pool burned from each Methuselah during {@code resolvePassed} ({@code Poison Pill} {@code 101406}, {@code [ANK 20180813]}).
+     */
+    String REFERENDUM_GROSS_POOL_LOSS = "referendumGrossPoolLoss";
+    /**
+     * Boolean flag on an {@link ActionEffectView} marking that {@code Truth in Darkness [OBL]} ({@code 102284}) has already consumed its once-per-effect post-block unlock.
+     */
+    String TRUTH_IN_DARKNESS_UNLOCK_USED = "truthInDarknessUnlockUsed";
+    /**
+     * Boolean flag on an {@link ActionEffectView} marking that {@code Speak with Spirits [SPI]} ({@code 101840}) has already consumed its once-per-action blood-for-intercept activation.
+     */
+    String SPEAK_WITH_SPIRITS_USED = "speakWithSpiritsUsed";
+    /**
+     * Combat-scoped UUID of the acting minion's ally/vampire serving as a {@code Winged Second} ({@code 102186}) so it can strike and be targeted as a retainer.
+     */
+    String WINGED_SECOND_MINION = "wingedSecondMinion";
+    /**
+     * Serialized comma-separated {@code minionUuid=amount} map on a {@link ReferendumView} tracking cast votes that came from {@code VOTES_AGAINST}-only bonuses so flipping forced vote sides to {@code FOR} strips them and flipping back restores them ({@code [LSJ 20031115]}).
+     */
+    String REFERENDUM_CAST_AGAINST_ONLY_VOTES = "referendumCastAgainstOnlyVotes";
 }

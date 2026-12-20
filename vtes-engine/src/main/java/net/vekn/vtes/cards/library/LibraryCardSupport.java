@@ -145,8 +145,9 @@ public final class LibraryCardSupport {
             int next = Math.max(0, cur - amount);
             minion.set(Attributes.LIFE, next);
             if (next == 0) {
+                Region zeroLifeDest = isImbued().test(game, minion) ? Region.INCAPACITATED : Region.ASH_HEAP;
                 game.queue().push(Events.changeMinionRegion(
-                        minion.id(), Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
+                        minion.id(), zeroLifeDest, RegionChangeCause.ZERO_LIFE));
             }
         }
     }
@@ -349,12 +350,20 @@ public final class LibraryCardSupport {
 
     /**
      * Shared library card helper (hasDisciplineLevel).
+     *
+     * @param minion   candidate minion view
+     * @param disc     discipline name or 3-letter code
+     * @param superior {@code true} to require superior proficiency
+     * @return {@code true} if {@code minion} actually possesses the required level
      */
     public static boolean hasDisciplineLevel(View minion, String disc, boolean superior) {
+        if (minion == null || disc == null || disc.isBlank()) {
+            return false;
+        }
         String fullName = DisciplineHelper.toDiscipline(disc.toLowerCase());
         String key = fullName != null ? fullName : disc;
-        DisciplineLevel lvl = minion.enumValue(key, DisciplineLevel.class).value();
-        if (lvl == null) {
+        DisciplineLevel lvl = CardRequirements.effectiveDisciplineLevel(minion, key);
+        if (lvl == null || lvl == DisciplineLevel.NONE) {
             return false;
         }
         return !superior || lvl == DisciplineLevel.SUPERIOR;
@@ -411,11 +420,16 @@ public final class LibraryCardSupport {
     public static boolean matchesParentCardCategory(GameActionView parent, Card card, String category) {
         return switch (category) {
             case "Action" -> parent.actionType() == GameActionType.ACTION
+                    && parent.optionalId(Attributes.PLAYED_FROM_HAND_CARD).isPresent()
                     && parent.provider().flatMap(View::optionalCard).isPresent();
-            case "Action Modifier" -> parent.actionType() == GameActionType.MODIFIER;
-            case "Combat" -> parent.actionType() == GameActionType.COMBAT;
-            case "Reaction" -> parent.actionType() == GameActionType.REACTION;
-            case "Master" -> parent.actionType() == GameActionType.MASTER;
+            case "Action Modifier" -> parent.actionType() == GameActionType.MODIFIER
+                    && parent.optionalId(Attributes.PLAYED_FROM_HAND_CARD).isPresent();
+            case "Combat" -> parent.actionType() == GameActionType.COMBAT
+                    && parent.optionalId(Attributes.PLAYED_FROM_HAND_CARD).isPresent();
+            case "Reaction" -> parent.actionType() == GameActionType.REACTION
+                    && parent.optionalId(Attributes.PLAYED_FROM_HAND_CARD).isPresent();
+            case "Master" -> parent.actionType() == GameActionType.MASTER
+                    && parent.optionalId(Attributes.PLAYED_FROM_HAND_CARD).isPresent();
             default -> hasCardType(card, category);
         };
     }
@@ -499,6 +513,23 @@ public final class LibraryCardSupport {
     }
 
     /**
+     * Queues a combat effect definition to be attached to {@code targetMinionId} as soon as the
+     * next queued combat launches (used by {@code Follow the Blood} and {@code Fast Reaction}).
+     *
+     * @param game           the current game instance
+     * @param targetMinionId beneficiary or target combatant UUID
+     * @param effectDefId    combat effect definition ID
+     */
+    public static void enqueueCombatEffectForNextCombat(Game game, UUID targetMinionId, String effectDefId) {
+        if (game == null || targetMinionId == null || effectDefId == null || effectDefId.isBlank()) {
+            return;
+        }
+        String token = targetMinionId + "|" + effectDefId.trim();
+        String existing = game.view().optionalString(Attributes.QUEUED_COMBAT_EFFECT_IDS).orElse("");
+        game.view().set(Attributes.QUEUED_COMBAT_EFFECT_IDS, existing.isBlank() ? token : existing + "," + token);
+    }
+
+    /**
      * Shared library card helper (referendumVotingWindow).
      */
     public static BiPredicate<Game, View> referendumVotingWindow() {
@@ -531,7 +562,8 @@ public final class LibraryCardSupport {
     public static GameActionDefinitionBuilder reflexCancelFrenzyAction(String discipline, int bloodCost) {
         BiPredicate<Game, View> frenzyOnSelf = (game, subject) -> {
             GameActionView ga = game.view().currentGameAction().orElse(null);
-            if (ga == null || !ga.provider().flatMap(View::optionalCard).map(Card::isFrenzy).orElse(false)) {
+            Card frenzyCard = ga != null ? cancelWindowCard(ga).orElse(null) : null;
+            if (ga == null || frenzyCard == null || !frenzyCard.isFrenzy()) {
                 return false;
             }
             if (subject == null) {
@@ -560,6 +592,12 @@ public final class LibraryCardSupport {
                 .usable(StandardGameActions.handProviderUsable())
                 .usable(usability)
                 .evaluate((game, av) -> {
+                    // [RBK cancel-a-card] [ANK 20260216]: Non-action frenzy cards (combat, master,
+                    // modifier, reaction) canceled as played still have their costs paid.
+                    GameActionView parent = av.parent();
+                    if (parent != null && parent.definition().type() != GameActionType.ACTION) {
+                        parent.set(Attributes.COST_STILL_PAID, true);
+                    }
                     av.cancelParent();
                     av.provider().ifPresent(card -> {
                         card.moveTo(Region.ASH_HEAP);

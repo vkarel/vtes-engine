@@ -19,10 +19,12 @@ final class GameActionAssigner {
 
     private static final Set<String> GLOBAL_ATTACHED_PROVIDED_ACTIONS = Set.of(
             "100897:enter_combat",
+            "101195:bleed",
             "101384:burn",
             "101872:burn",
             "100084:burn_referendum",
-            "101191:destroy");
+            "101191:destroy",
+            "102101:enter_combat");
 
     private final View owner;
     private final GameActionMap gameActions = GameActionMap.create();

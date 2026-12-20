@@ -682,7 +682,9 @@ class ModifierReactionWave18Test {
         ReferendumView ref45 = t45.advanceReferendumTo(ReferendumState.POLLING);
         t45.passReferendumImpulse(t45.alice());
         t45.playCardAction(t45.bob(), loyalist, 0, loy45);
-        assertThat(ref45.availableVotesForMinion(loy45, net.vekn.vtes.enums.VoteSide.AGAINST)).isEqualTo(3);
+        // [LSJ 20031119]: gaining Loyalist's +3 against-only votes immediately forces the vampire to vote AGAINST
+        assertThat(ref45.castVotesAgainst()).isEqualTo(3);
+        assertThat(ref45.availableVotesForMinion(loy45, net.vekn.vtes.enums.VoteSide.AGAINST)).isZero();
 
         // 46. Mental Maze (101201) [OBF]: Ministry pays 0 blood, ends action without locking
         CardTestHarness t46 = CardTestHarness.twoPlayer();
@@ -696,7 +698,7 @@ class ModifierReactionWave18Test {
         t46.passActionImpulseTo(t46.alice());
         t46.declareBlocked(t46.alice());
         t46.passActionImpulseTo(t46.bob());
-        t46.playCardAction(t46.bob(), mm, 1, min46);
+        t46.playCardAction(t46.bob(), mm, 3, min46);
         assertThat(min46.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
         assertThat(isLocked(min46)).isFalse();
         assertThat(t46.game().view().currentAction()).isEmpty();

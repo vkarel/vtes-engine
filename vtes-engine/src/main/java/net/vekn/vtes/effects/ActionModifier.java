@@ -320,6 +320,59 @@ public interface ActionModifier {
     }
 
     /**
+     * Returns {@code true} if {@code actingMinion} currently has an active, uncontested,
+     * non-suppressed {@code Undying Thirst} ({@code 102069}) attached, can legally commit
+     * diablerie (honoring {@code [LSJ 20050324-2]} for {@code Humanitas} / blood-cursed /
+     * diablerie prohibitions), and there is at least one vampire in torpor it can diablerize.
+     *
+     * @param game         current game instance
+     * @param actingMinion candidate acting minion view
+     * @return {@code true} when Undying Thirst restricts this vampire's actions to diablerie
+     */
+    static boolean hasActiveUndyingThirstRestriction(Game game, View actingMinion) {
+        if (game == null || actingMinion == null || !actingMinion.isInPlay() || actingMinion.isContested()) {
+            return false;
+        }
+        boolean hasUndyingThirst = actingMinion.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "102069".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (!hasUndyingThirst) {
+            return false;
+        }
+        if (!net.vekn.vtes.cards.CardRequirements.isVampire().test(game, actingMinion)
+                || !net.vekn.vtes.cards.CardRequirements.isNotBloodCursed().test(game, actingMinion)) {
+            return false;
+        }
+        boolean hasHumanitas = actingMinion.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "100943".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (hasHumanitas) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            if ("102069".equals(source.optionalString(Attributes.CARD_ID).orElse(null))) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                if (mod.actionDefinitionProhibitionReason(
+                        game, source, actingMinion,
+                        net.vekn.vtes.effects.standard.StandardGameActions.DIABLERIE).isPresent()) {
+                    return false;
+                }
+            }
+        }
+        return net.vekn.vtes.effects.standard.StandardMinionLifecycleActions.hasEligibleDiablerieTargetInTorpor()
+                .test(game, actingMinion);
+    }
+
+    /**
      * Validates whether any active uncontested in-play {@link ActionModifier} forbids
      * {@code actingMinion} from announcing {@code action}.
      *

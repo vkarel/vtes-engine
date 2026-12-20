@@ -448,9 +448,11 @@ public final class CombatContinuationActions {
         }
         UUID actingId = game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).orElse(null);
         UUID defendingId = game.view().optionalId(Attributes.QUEUED_COMBAT_DEFENDING).orElse(null);
+        boolean notFromBlock = game.view().optionalBoolean(Attributes.QUEUED_COMBAT_NOT_FROM_BLOCK, false);
         game.view().set(Attributes.QUEUED_COMBAT_ACTING, (UUID) null);
         game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, (UUID) null);
         game.view().set(Attributes.QUEUED_COMBAT_PARENT_ACTION, (UUID) null);
+        game.view().set(Attributes.QUEUED_COMBAT_NOT_FROM_BLOCK, (String) null);
         if (actingId == null || defendingId == null) {
             return false;
         }
@@ -461,7 +463,8 @@ public final class CombatContinuationActions {
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !v.isContested());
         if (actingReady && defendingReady) {
-            CombatView.createFromAction(game, action, defendingId, true);
+            CombatView combat = CombatView.createFromAction(game, action, actingId, defendingId, !notFromBlock);
+            ActionModifierReactionHelpers.attachQueuedCombatEffects(game, combat);
             return true;
         }
         return false;

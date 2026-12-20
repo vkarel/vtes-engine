@@ -3216,20 +3216,7 @@ public final class StandardGameActions {
      * @param amount the positive amount of pool to pay
      */
     public static void payPool(Game game, PlayerView player, int amount) {
-        if (player == null || player.isOusted() || amount <= 0) {
-            return;
-        }
-        player.set(Attributes.POOL, player.pool() - amount);
-        if (game != null) {
-            game.view().currentAction().ifPresent(action -> {
-                UUID preyId = game.view().player(action.actingPlayerId())
-                        .optionalId(Attributes.PREY)
-                        .orElse(null);
-                if (player.id().equals(preyId)) {
-                    action.set(Attributes.PREY_POOL_BURNED_IN_ACTION, true);
-                }
-            });
-        }
+        StandardMinionLifecycleActions.payPool(game, player, amount);
     }
 
     static void applyVenceslavaPostAction(Game game, ActionView action) {
@@ -3430,43 +3417,7 @@ public final class StandardGameActions {
      * @return {@code true} if {@code candidate} may unlock and attempt to block
      */
     public static boolean canMinionAttemptUnlockBlock(Game game, View candidate) {
-        if (game == null || candidate == null
-                || !isMinion().test(game, candidate)
-                || !isReady().test(game, candidate)
-                || !CardRequirements.isLocked().test(game, candidate)) {
-            return false;
-        }
-        ActionView action = game.view().currentAction().orElse(null);
-        if (action == null
-                || action.state() != ActionState.SELECT_BLOCKERS
-                || action.blockingMinionId().isPresent()) {
-            return false;
-        }
-        UUID controllerId = candidate.optionalId(Attributes.CONTROLLER).orElse(null);
-        if (controllerId == null
-                || !Optional.of(controllerId).equals(action.impulsePlayerId())
-                || controllerId.equals(action.actingPlayerId())
-                || action.hasDeclinedBlocks(controllerId)
-                || action.hasAttemptedBlock(candidate.id())
-                || action.isBlockingForbidden(candidate)
-                || !action.canMinionPayBlockAttemptCosts(candidate)) {
-            return false;
-        }
-        // [ANK 20260317]: Forced-block reaction cards replace BEFORE burning top of library
-        // for Parijat-style library burn costs, so library must cover replacement draw + burn.
-        int libraryBurnCost = net.vekn.vtes.effects.ActionModifier.blockAttemptLibraryBurnCost(
-                game, action, action.actingMinion(), candidate);
-        if (libraryBurnCost > 0) {
-            PlayerView ctrl = game.view().player(controllerId);
-            if (ctrl != null) {
-                int replacementNeeded = ctrl.hand().size() <= ctrl.handSize() ? 1 : 0;
-                if (ctrl.library().size() < libraryBurnCost + replacementNeeded) {
-                    return false;
-                }
-            }
-        }
-        return Optional.of(controllerId).equals(action.currentBlockingPlayerId())
-                || (action.isCrossTableBlockWindowOpen() && action.allowsPassiveCrossTableBlock(candidate));
+        return ActionModifierReactionHelpers.canMinionAttemptUnlockBlock(game, candidate);
     }
 
     /**

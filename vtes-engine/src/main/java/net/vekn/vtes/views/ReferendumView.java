@@ -177,16 +177,33 @@ public class ReferendumView extends View {
         referendum.set(Attributes.CONSECUTIVE_PASSES, 0);
         refDef.onStart(game, referendum);
         PlayerView callerPlayer = findPlayerView(game, callingPlayerId).orElse(null);
-        boolean diaAutoPass = callerPlayer != null
-                && callerPlayer.optionalInteger(Attributes.DIA_DE_LOS_MUERTOS_ROUND, -1)
-                == game.view().optionalInteger(Attributes.ROUND, 0)
+        boolean callerIsControlledVampire = callerPlayer != null
                 && callingMinionId != null
                 && game.hasView(callingMinionId)
                 && CardRequirements.isVampire().test(game, game.getView(callingMinionId))
-                && CardRequirements.hasSect(Sect.SABBAT).test(game, game.getView(callingMinionId))
                 && callingPlayerId.equals(game.getView(callingMinionId).optionalId(Attributes.CONTROLLER).orElse(null));
-        if (diaAutoPass) {
-            callerPlayer.set(Attributes.DIA_DE_LOS_MUERTOS_ROUND, (String) null);
+        boolean diaAutoPass = callerIsControlledVampire
+                && callerPlayer.optionalInteger(Attributes.DIA_DE_LOS_MUERTOS_ROUND, -1)
+                == game.view().optionalInteger(Attributes.ROUND, 0)
+                && CardRequirements.hasSect(Sect.SABBAT).test(game, game.getView(callingMinionId));
+        int autoPassThisTurn = callerPlayer != null
+                ? callerPlayer.optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM_THIS_TURN, 0)
+                : 0;
+        int autoPassNext = callerPlayer != null
+                ? callerPlayer.optionalInteger(Attributes.AUTO_PASS_NEXT_REFERENDUM, 0)
+                : 0;
+        boolean malkavianAutoPass = callerIsControlledVampire && autoPassNext > 0;
+        boolean turnAutoPass = callerIsControlledVampire && autoPassThisTurn > 0;
+        if (diaAutoPass || turnAutoPass || malkavianAutoPass) {
+            if (diaAutoPass) {
+                callerPlayer.set(Attributes.DIA_DE_LOS_MUERTOS_ROUND, (String) null);
+            } else if (turnAutoPass) {
+                callerPlayer.set(Attributes.AUTO_PASS_NEXT_REFERENDUM_THIS_TURN,
+                        autoPassThisTurn > 1 ? String.valueOf(autoPassThisTurn - 1) : null);
+            } else {
+                callerPlayer.set(Attributes.AUTO_PASS_NEXT_REFERENDUM,
+                        autoPassNext > 1 ? String.valueOf(autoPassNext - 1) : null);
+            }
             referendum.set(Attributes.AUTO_PASSED, true);
             referendum.set(Attributes.REFERENDUM_OUTCOME, ReferendumOutcome.PASSED);
             referendum.set(Attributes.PASSED_BY, 0);
@@ -708,15 +725,14 @@ public class ReferendumView extends View {
         if (requiresBloodToVoteAgainst(minion, side) && minion.optionalInteger(Attributes.BLOOD, 0) < 1) {
             return 0;
         }
-        int base = availableVotesForMinion(minion);
         if (minion == null || side == null) {
-            return base;
+            return availableVotesForMinion(minion);
         }
         int sideBonus = game() != null
                 ? net.vekn.vtes.effects.ReferendumModifier.minionVoteBonusForSide(game(), this, minion, side)
                 : 0;
         int againstOnlyBonus = side == VoteSide.AGAINST ? actionEffectAgainstOnlyVoteBonus(minion.id()) : 0;
-        return Math.max(0, base + sideBonus + againstOnlyBonus);
+        return Math.max(0, totalVotesForMinion(minion) + sideBonus + againstOnlyBonus - votesCastByMinion(minion.id()));
     }
 
     /**
@@ -2067,10 +2083,11 @@ public class ReferendumView extends View {
                     set(Attributes.CONSECUTIVE_PASSES, 0);
                     syncGameWindow();
                     game().queue().push(Events.resolveReferendum(id()));
-                } else if (autoPass > 0) {
+                } else if (autoPass > 0 && callerIsControlledVampire) {
                     caller.set(Attributes.AUTO_PASS_NEXT_REFERENDUM, autoPass > 1 ? String.valueOf(autoPass - 1) : null);
+                    set(Attributes.AUTO_PASSED, true);
                     set(Attributes.REFERENDUM_OUTCOME, ReferendumOutcome.PASSED);
-                    set(Attributes.PASSED_BY, 1);
+                    set(Attributes.PASSED_BY, 0);
                     set(Attributes.REFERENDUM_STATE, ReferendumState.RESOLVING);
                     set(Attributes.IMPULSE_PLAYER, (UUID) null);
                     set(Attributes.CONSECUTIVE_PASSES, 0);
@@ -2245,21 +2262,64 @@ public class ReferendumView extends View {
         boolean skipActorUnlock = optionalBoolean("cancelSkipActorUnlock", false);
         if (parentAction.isPresent()) {
             ActionView actionView = parentAction.get();
+            View actingMinion = actionView.actingMinion();
             if (!skipActorUnlock) {
-                actionView.actingMinion().set(Attributes.LOCKED, false);
+                actingMinion.set(Attributes.LOCKED, false);
             }
-            actionView.sourceCard().ifPresent(card -> {
-                if (card.type() == EntityType.CARD
-                        && card.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED) {
-                    card.optionalId(Attributes.OWNER)
-                            .flatMap(id -> findPlayerView(game(), id))
-                            .ifPresent(ownerPlayer -> {
-                                card.set(Attributes.INDEX, ownerPlayer.hand().size());
-                                card.moveTo(Region.HAND);
-                                ownerPlayer.reconcile();
-                            });
+            boolean playedPoliticalCard = false;
+            View sourceCard = actionView.sourceCard().orElse(null);
+            if (sourceCard != null
+                    && sourceCard.type() == EntityType.CARD
+                    && sourceCard.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED
+                    && sourceCard.optionalCard()
+                            .map(c -> "Political Action".equalsIgnoreCase(c.get(Card.TYPE)))
+                            .orElse(false)) {
+                playedPoliticalCard = true;
+                sourceCard.optionalId(Attributes.OWNER)
+                        .flatMap(id -> findPlayerView(game(), id))
+                        .ifPresent(ownerPlayer -> {
+                            sourceCard.set(Attributes.INDEX, ownerPlayer.hand().size());
+                            sourceCard.moveTo(Region.HAND);
+                            ownerPlayer.reconcile();
+                        });
+            }
+            if (optionalBoolean("delayingTacticsCancel", false)) {
+                // [RTR 19970630]: The acting minion is still considered to have taken a political action this turn.
+                String actorExisting = actingMinion.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN).orElse("");
+                String actorKey = actionView.optionalString(Attributes.CARD_ID)
+                        .orElseGet(() -> actionView.definition().id());
+                List<String> actorTokens = new ArrayList<>();
+                if (!actorExisting.isBlank()) {
+                    for (String t : actorExisting.split(",")) {
+                        String trimmed = t.trim();
+                        if (!trimmed.isEmpty()) {
+                            actorTokens.add(trimmed);
+                        }
+                    }
                 }
-            });
+                if (!actorTokens.contains(actorKey)) {
+                    actorTokens.add(actorKey);
+                }
+                if (!actorTokens.contains("__POLITICAL_ACTION__")) {
+                    actorTokens.add("__POLITICAL_ACTION__");
+                }
+                actingMinion.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, String.join(",", actorTokens));
+
+                // Minions controlled by the acting Methuselah cannot perform the same political action again this turn.
+                // [LSJ 20020201]: For referendums provided by an in-play card, only that copy is barred.
+                PlayerView actingPlayer = actionView.actingPlayer();
+                String playerKey = playedPoliticalCard
+                        ? actionView.optionalString(Attributes.CARD_ID).orElse(actorKey)
+                        : (sourceCard != null && sourceCard.isInPlay()
+                                ? sourceCard.id().toString()
+                                : actorKey);
+                String playerExisting = actingPlayer.optionalString(Attributes.PROHIBITED_POLITICAL_ACTIONS_THIS_TURN).orElse("");
+                if (playerExisting.isBlank()) {
+                    actingPlayer.set(Attributes.PROHIBITED_POLITICAL_ACTIONS_THIS_TURN, playerKey);
+                } else if (!java.util.Arrays.asList(playerExisting.split(",")).contains(playerKey)) {
+                    actingPlayer.set(Attributes.PROHIBITED_POLITICAL_ACTIONS_THIS_TURN, playerExisting + "," + playerKey);
+                }
+            }
             cleanupReferendumEntity();
             actionView.enterResolving(ActionOutcome.FAILED);
         } else {
@@ -2362,7 +2422,23 @@ public class ReferendumView extends View {
                 updatedVotes.add(entry);
             }
         }
-        int totalAllowed = totalVotesForMinion(target);
+        int sideBonus = game() != null
+                ? net.vekn.vtes.effects.ReferendumModifier.minionVoteBonusForSide(game(), this, target, side)
+                : 0;
+        int againstOnlyBonus = side == VoteSide.AGAINST ? actionEffectAgainstOnlyVoteBonus(targetMinionId) : 0;
+        int totalAllowed = Math.max(0, totalVotesForMinion(target) + sideBonus + againstOnlyBonus);
+        int previouslyStrippedAgainstOnly = castAgainstOnlyVotes(targetMinionId);
+        if (side == VoteSide.FOR) {
+            int maxForCast = Math.max(0, totalVotesForMinion(target) + sideBonus);
+            int stripped = Math.max(0, castByMinion - maxForCast);
+            if (stripped > 0) {
+                trimMinionVoteEntries(updatedVotes, targetMinionId, stripped);
+                castByMinion -= stripped;
+                recordCastAgainstOnlyVotes(targetMinionId, previouslyStrippedAgainstOnly + stripped);
+            }
+        } else if (previouslyStrippedAgainstOnly > 0) {
+            recordCastAgainstOnlyVotes(targetMinionId, 0);
+        }
         int remaining = Math.max(0, totalAllowed - castByMinion);
         if (remaining > 0) {
             UUID ctrlId = target.optionalId(Attributes.CONTROLLER).orElse(callingPlayerId());
@@ -2436,11 +2512,44 @@ public class ReferendumView extends View {
         recordForcedVoteSide(minionId, side);
         List<VoteEntry> votes = new ArrayList<>(parseCastVotes());
         boolean votesChanged = false;
+        int castByMinion = 0;
+        UUID minionCtrlId = game().hasView(minionId)
+                ? game().getView(minionId).optionalId(Attributes.CONTROLLER).orElse(callingPlayerId())
+                : callingPlayerId();
         for (int i = 0; i < votes.size(); i++) {
             VoteEntry e = votes.get(i);
-            if (e.kind() == VoteKind.MINION && minionId.equals(e.sourceId()) && e.side() != side) {
-                votes.set(i, new VoteEntry(e.kind(), e.sourceId(), e.playerId(), side, e.amount()));
-                votesChanged = true;
+            if (e.kind() == VoteKind.MINION && minionId.equals(e.sourceId())) {
+                castByMinion += e.amount();
+                if (e.side() != side) {
+                    votes.set(i, new VoteEntry(e.kind(), e.sourceId(), e.playerId(), side, e.amount()));
+                    votesChanged = true;
+                }
+            }
+        }
+        if (game().hasView(minionId)) {
+            View target = game().getView(minionId);
+            int previouslyStripped = castAgainstOnlyVotes(minionId);
+            if (side == VoteSide.FOR) {
+                int forSideBonus = net.vekn.vtes.effects.ReferendumModifier.minionVoteBonusForSide(
+                        game(), this, target, VoteSide.FOR);
+                int maxForAllowed = Math.max(0, totalVotesForMinion(target) + forSideBonus);
+                int excess = Math.max(0, castByMinion - maxForAllowed);
+                if (excess > 0) {
+                    trimMinionVoteEntries(votes, minionId, excess);
+                    recordCastAgainstOnlyVotes(minionId, previouslyStripped + excess);
+                    votesChanged = true;
+                }
+            } else if (side == VoteSide.AGAINST && previouslyStripped > 0) {
+                int againstAllowed = Math.max(0, totalVotesForMinion(target)
+                        + net.vekn.vtes.effects.ReferendumModifier.minionVoteBonusForSide(
+                        game(), this, target, VoteSide.AGAINST)
+                        + actionEffectAgainstOnlyVoteBonus(minionId));
+                int restore = Math.min(previouslyStripped, Math.max(0, againstAllowed - castByMinion));
+                if (restore > 0) {
+                    votes.add(new VoteEntry(VoteKind.MINION, minionId, minionCtrlId, VoteSide.AGAINST, restore));
+                    votesChanged = true;
+                }
+                recordCastAgainstOnlyVotes(minionId, 0);
             }
         }
         if (votesChanged) {
@@ -2644,16 +2753,149 @@ public class ReferendumView extends View {
         }
     }
 
+    /**
+     * Records a vote bonus for {@code minionId} during a standalone referendum (such as a Blood Hunt
+     * with no parent {@link ActionView}).
+     *
+     * @param minionId beneficiary minion UUID
+     * @param delta    vote delta to add
+     */
+    public void addStandaloneVoteBonus(UUID minionId, int delta) {
+        if (minionId == null || delta == 0) {
+            return;
+        }
+        Map<String, Integer> map = new LinkedHashMap<>();
+        String raw = optionalString(Attributes.STANDALONE_REFERENDUM_VOTE_BONUS).orElse("");
+        if (!raw.isBlank()) {
+            for (String entry : raw.split(",")) {
+                int eq = entry.indexOf('=');
+                if (eq > 0) {
+                    try {
+                        map.put(entry.substring(0, eq).trim(), Integer.parseInt(entry.substring(eq + 1).trim()));
+                    } catch (NumberFormatException ignored) {
+                        // ignore malformed entry
+                    }
+                }
+            }
+        }
+        String key = minionId.toString();
+        map.put(key, map.getOrDefault(key, 0) + delta);
+        String encoded = map.entrySet().stream()
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        set(Attributes.STANDALONE_REFERENDUM_VOTE_BONUS, encoded);
+    }
+
+    /**
+     * Records a wake marker on {@code minionId} for this standalone referendum so a locked minion
+     * can play reaction cards during a Blood Hunt or other standalone referendum.
+     *
+     * @param minionId minion UUID woken for this standalone referendum
+     */
+    public void wakeMinionForStandaloneReferendum(UUID minionId) {
+        if (minionId == null) {
+            return;
+        }
+        String existing = optionalString(Attributes.STANDALONE_AWAKE_MINION).orElse("");
+        String token = minionId.toString();
+        if (existing.isBlank()) {
+            set(Attributes.STANDALONE_AWAKE_MINION, token);
+        } else if (!java.util.Arrays.asList(existing.split(",")).contains(token)) {
+            set(Attributes.STANDALONE_AWAKE_MINION, existing + "," + token);
+        }
+    }
+
+    /**
+     * Tests whether {@code minionId} has been woken for this standalone referendum.
+     *
+     * @param minionId candidate minion UUID
+     * @return {@code true} if woken for this standalone referendum
+     */
+    public boolean isAwakeForStandaloneReferendum(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        String raw = optionalString(Attributes.STANDALONE_AWAKE_MINION).orElse("");
+        return !raw.isBlank() && java.util.Arrays.asList(raw.split(",")).contains(minionId.toString());
+    }
+
+    /**
+     * Records an {@link ActionEffectDefinition} played during a standalone referendum so its
+     * referendum-tally and referendum-resolved callbacks execute when this referendum resolves.
+     *
+     * @param defId        action effect definition ID, must not be null
+     * @param subjectId    optional subject minion UUID
+     * @param sourceCardId optional source card UUID
+     * @param cardId       optional card catalog ID
+     */
+    public void recordStandaloneEffect(String defId, UUID subjectId, UUID sourceCardId, String cardId) {
+        if (defId == null || defId.isBlank()) {
+            return;
+        }
+        String token = defId.trim() + "|"
+                + (subjectId != null ? subjectId : "") + "|"
+                + (sourceCardId != null ? sourceCardId : "") + "|"
+                + (cardId != null ? cardId : "");
+        String existing = optionalString(Attributes.STANDALONE_REFERENDUM_EFFECTS).orElse("");
+        set(Attributes.STANDALONE_REFERENDUM_EFFECTS, existing.isBlank() ? token : existing + ";" + token);
+    }
+
+    /**
+     * Parses recorded standalone referendum effect entries.
+     *
+     * @return list of 4-element arrays {@code [defId, subjectUuidOrEmpty, sourceCardUuidOrEmpty, cardIdOrEmpty]}
+     */
+    public List<String[]> standaloneEffectEntries() {
+        String raw = optionalString(Attributes.STANDALONE_REFERENDUM_EFFECTS).orElse("");
+        if (raw.isBlank()) {
+            return List.of();
+        }
+        List<String[]> result = new ArrayList<>();
+        for (String entry : raw.split(";")) {
+            if (!entry.isBlank()) {
+                String[] parts = entry.split("\\|", -1);
+                if (parts.length >= 1 && !parts[0].isBlank()) {
+                    result.add(new String[]{
+                            parts[0].trim(),
+                            parts.length > 1 ? parts[1].trim() : "",
+                            parts.length > 2 ? parts[2].trim() : "",
+                            parts.length > 3 ? parts[3].trim() : ""
+                    });
+                }
+            }
+        }
+        return result;
+    }
+
+    private int standaloneVoteBonus(UUID minionId) {
+        String raw = optionalString(Attributes.STANDALONE_REFERENDUM_VOTE_BONUS).orElse("");
+        if (raw.isBlank() || minionId == null) {
+            return 0;
+        }
+        String prefix = minionId + "=";
+        for (String entry : raw.split(",")) {
+            String trimmed = entry.trim();
+            if (trimmed.startsWith(prefix)) {
+                try {
+                    return Integer.parseInt(trimmed.substring(prefix.length()));
+                } catch (NumberFormatException ignored) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+
     private int actionEffectVoteBonus(UUID minionId) {
         if (minionId == null) {
             return 0;
         }
+        int bonus = standaloneVoteBonus(minionId);
         Optional<ActionView> actionOpt = action();
         if (actionOpt.isEmpty()) {
-            return 0;
+            return bonus;
         }
         ActionView hostAction = actionOpt.get();
-        int bonus = 0;
         for (ActionEffectView effect : hostAction.attachedEffects()) {
             Optional<UUID> targetMinion = effect.optionalId(Attributes.TARGET_MINION).or(effect::subjectId);
             if (!Optional.of(minionId).equals(targetMinion)) {
@@ -2671,10 +2913,191 @@ public class ReferendumView extends View {
         return bonus;
     }
 
-    private int actionEffectAgainstOnlyVoteBonus(UUID minionId) {
-        Optional<ActionView> actionOpt = action();
-        if (actionOpt.isEmpty() || minionId == null) {
+    /**
+     * Records a {@link Attributes#VOTES_AGAINST}-only vote bonus for {@code minionId} during a
+     * standalone referendum (e.g., {@code Loyalist} {@code 101130} during a Blood Hunt).
+     *
+     * @param minionId beneficiary minion UUID
+     * @param delta    against-only vote delta to add
+     */
+    public void addStandaloneAgainstOnlyVoteBonus(UUID minionId, int delta) {
+        if (minionId == null || delta == 0) {
+            return;
+        }
+        Map<String, Integer> map = new LinkedHashMap<>();
+        String raw = optionalString(Attributes.STANDALONE_REFERENDUM_VOTE_BONUS).orElse("");
+        if (!raw.isBlank()) {
+            for (String entry : raw.split(",")) {
+                int eq = entry.indexOf('=');
+                if (eq > 0) {
+                    try {
+                        map.put(entry.substring(0, eq).trim(), Integer.parseInt(entry.substring(eq + 1).trim()));
+                    } catch (NumberFormatException ignored) {
+                        // ignore malformed entries
+                    }
+                }
+            }
+        }
+        map.merge("against:" + minionId, delta, Integer::sum);
+        String encoded = map.entrySet().stream()
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        set(Attributes.STANDALONE_REFERENDUM_VOTE_BONUS, encoded);
+    }
+
+    private int standaloneAgainstOnlyVoteBonus(UUID minionId) {
+        if (minionId == null) {
             return 0;
+        }
+        String raw = optionalString(Attributes.STANDALONE_REFERENDUM_VOTE_BONUS).orElse("");
+        if (raw.isBlank()) {
+            return 0;
+        }
+        String prefix = "against:" + minionId + "=";
+        for (String entry : raw.split(",")) {
+            String trimmed = entry.trim();
+            if (trimmed.startsWith(prefix)) {
+                try {
+                    return Integer.parseInt(trimmed.substring(prefix.length()));
+                } catch (NumberFormatException ignored) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private void trimMinionVoteEntries(List<VoteEntry> votes, UUID minionId, int amountToTrim) {
+        int remaining = amountToTrim;
+        for (int i = votes.size() - 1; i >= 0 && remaining > 0; i--) {
+            VoteEntry e = votes.get(i);
+            if (e.kind() == VoteKind.MINION && minionId.equals(e.sourceId())) {
+                if (e.amount() <= remaining) {
+                    remaining -= e.amount();
+                    votes.remove(i);
+                } else {
+                    votes.set(i, new VoteEntry(e.kind(), e.sourceId(), e.playerId(), e.side(), e.amount() - remaining));
+                    remaining = 0;
+                }
+            }
+        }
+    }
+
+    private int castAgainstOnlyVotes(UUID minionId) {
+        if (minionId == null) {
+            return 0;
+        }
+        String raw = optionalString(Attributes.REFERENDUM_CAST_AGAINST_ONLY_VOTES).orElse("");
+        if (raw.isBlank()) {
+            return 0;
+        }
+        String prefix = minionId + "=";
+        for (String entry : raw.split(",")) {
+            String trimmed = entry.trim();
+            if (trimmed.startsWith(prefix)) {
+                try {
+                    return Integer.parseInt(trimmed.substring(prefix.length()));
+                } catch (NumberFormatException ignored) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private void recordCastAgainstOnlyVotes(UUID minionId, int amount) {
+        Map<String, Integer> map = new LinkedHashMap<>();
+        String raw = optionalString(Attributes.REFERENDUM_CAST_AGAINST_ONLY_VOTES).orElse("");
+        if (!raw.isBlank()) {
+            for (String entry : raw.split(",")) {
+                int eq = entry.indexOf('=');
+                if (eq > 0) {
+                    try {
+                        map.put(entry.substring(0, eq).trim(), Integer.parseInt(entry.substring(eq + 1).trim()));
+                    } catch (NumberFormatException ignored) {
+                        // ignore malformed entries
+                    }
+                }
+            }
+        }
+        if (amount <= 0) {
+            map.remove(minionId.toString());
+        } else {
+            map.put(minionId.toString(), amount);
+        }
+        String encoded = map.entrySet().stream()
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        set(Attributes.REFERENDUM_CAST_AGAINST_ONLY_VOTES, encoded.isEmpty() ? null : encoded);
+    }
+
+    /**
+     * Records gross pool burned from {@code playerId} during this referendum's passed resolution
+     * (used by {@code Poison Pill} {@code 101406} per {@code [ANK 20180813]}).
+     *
+     * @param playerId affected Methuselah UUID
+     * @param amount   positive pool burned
+     */
+    public void recordReferendumGrossPoolLoss(UUID playerId, int amount) {
+        if (playerId == null || amount <= 0) {
+            return;
+        }
+        Map<String, Integer> map = new LinkedHashMap<>();
+        String raw = optionalString(Attributes.REFERENDUM_GROSS_POOL_LOSS).orElse("");
+        if (!raw.isBlank()) {
+            for (String entry : raw.split(",")) {
+                int eq = entry.indexOf('=');
+                if (eq > 0) {
+                    try {
+                        map.put(entry.substring(0, eq).trim(), Integer.parseInt(entry.substring(eq + 1).trim()));
+                    } catch (NumberFormatException ignored) {
+                        // ignore malformed entries
+                    }
+                }
+            }
+        }
+        map.merge(playerId.toString(), amount, Integer::sum);
+        String encoded = map.entrySet().stream()
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        set(Attributes.REFERENDUM_GROSS_POOL_LOSS, encoded);
+    }
+
+    /**
+     * Returns the gross pool burned from {@code playerId} during this referendum's passed resolution.
+     *
+     * @param playerId Methuselah UUID
+     * @return non-negative gross pool loss recorded during {@code resolvePassed}
+     */
+    public int referendumGrossPoolLoss(UUID playerId) {
+        if (playerId == null) {
+            return 0;
+        }
+        String raw = optionalString(Attributes.REFERENDUM_GROSS_POOL_LOSS).orElse("");
+        if (raw.isBlank()) {
+            return 0;
+        }
+        String prefix = playerId + "=";
+        for (String entry : raw.split(",")) {
+            String trimmed = entry.trim();
+            if (trimmed.startsWith(prefix)) {
+                try {
+                    return Integer.parseInt(trimmed.substring(prefix.length()));
+                } catch (NumberFormatException ignored) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private int actionEffectAgainstOnlyVoteBonus(UUID minionId) {
+        if (minionId == null) {
+            return 0;
+        }
+        Optional<ActionView> actionOpt = action();
+        if (actionOpt.isEmpty()) {
+            return standaloneAgainstOnlyVoteBonus(minionId);
         }
         ActionView hostAction = actionOpt.get();
         int bonus = 0;

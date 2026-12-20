@@ -1254,6 +1254,34 @@ public class ActionView extends View {
         }
     }
 
+    /**
+     * Returns {@code true} if ANY minion has played (attached or canceled as played)
+     * a {@link GameActionType#REACTION} card with the given static {@code cardId}
+     * during this action (for table-wide once-per-action limits such as
+     * {@code Lost in Translation} and {@code Touch of Pain}, honoring {@code [RBK cancel-a-card]}).
+     *
+     * @param cardId the static card identifier
+     * @return {@code true} if any minion played that reaction card in this action
+     */
+    public boolean hasAnyPlayedReaction(String cardId) {
+        if (cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        String suffix = ":" + cardId;
+        String cancelledRaw = optionalString(Attributes.CANCELLED_PLAYED_CARDS).orElse("");
+        if (!cancelledRaw.isBlank()) {
+            for (String token : cancelledRaw.split(",")) {
+                String trimmed = token.trim();
+                if (trimmed.startsWith(GameActionType.REACTION.name() + ":") && trimmed.endsWith(suffix)) {
+                    return true;
+                }
+            }
+        }
+        return attachedEffects().stream()
+                .anyMatch(effect -> effect.effectKind() == GameActionType.REACTION
+                        && Optional.of(cardId).equals(effect.optionalCardId()));
+    }
+
     private boolean hasPlayedEffect(GameActionType kind, UUID subjectId, String cardId) {
         if (subjectId == null || cardId == null || cardId.isBlank()) {
             return false;
@@ -1288,11 +1316,12 @@ public class ActionView extends View {
         int actionStealth = integerValue(Attributes.STEALTH, 0).value();
         View actor = actingMinion();
         int minionStealth = actor.integerValue(Attributes.STEALTH, 0).value();
+        int turnStealth = actor.optionalInteger(Attributes.TURN_STEALTH_MODIFIER, 0);
         int putVampStealth = definition().putsVampireInPlay()
                 ? actor.optionalInteger(Attributes.STEALTH_ON_PUT_VAMPIRE_IN_PLAY, 0)
                 : 0;
         int modifierStealth = ActionModifier.stealthDelta(game(), this, actor);
-        return inherentStealth + actionStealth + minionStealth + putVampStealth + modifierStealth;
+        return inherentStealth + actionStealth + minionStealth + turnStealth + putVampStealth + modifierStealth;
     }
 
     /**
@@ -1318,7 +1347,23 @@ public class ActionView extends View {
         int dinPenalty = optionalBoolean(Attributes.DIN_OF_THE_DAMNED_ACTIVE, false)
                 ? dinOfTheDamnedSuppressedIntercept(blockerView)
                 : 0;
-        int total = blockerIntercept + actionIntercept + actorModifierIntercept + blockerModifierIntercept - dinPenalty;
+        int partnerIntercept = 0;
+        Optional<View> partnerOpt = optionalId(Attributes.COTERIE_PARTNER_MINION)
+                .filter(id -> !id.equals(blockerView.id()))
+                .flatMap(id -> findView(game(), id))
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isContested());
+        if (partnerOpt.isPresent()) {
+            View partnerView = partnerOpt.get();
+            int pBase = partnerView.integerValue(Attributes.INTERCEPT, 0).value();
+            int pMod = ActionModifier.blockerInterceptDelta(game(), this, actorView, partnerView);
+            int pDin = optionalBoolean(Attributes.DIN_OF_THE_DAMNED_ACTIVE, false)
+                    ? dinOfTheDamnedSuppressedIntercept(partnerView)
+                    : 0;
+            partnerIntercept = pBase + pMod - pDin;
+        }
+        int total = blockerIntercept + actionIntercept + actorModifierIntercept + blockerModifierIntercept
+                - dinPenalty + partnerIntercept;
         return ActionModifier.clampBlockerIntercept(game(), this, blockerView, total);
     }
 
@@ -1425,11 +1470,92 @@ public class ActionView extends View {
      * @return effective hunt blood gain
      */
     public int huntAmount() {
+        if (optionalBoolean(Attributes.PREVENT_HUNT_BLOOD_GAIN, false)) {
+            return 0;
+        }
         View actor = actingMinion();
         int baseHunt = actor.integerValue(Attributes.HUNT_AMOUNT, 1).value();
         int modifierHunt = ActionModifier.huntDelta(game(), this, actor);
         int deltaHunt = integerValue(Attributes.HUNT_AMOUNT, 0).value();
         return Math.max(0, baseHunt + modifierHunt + deltaHunt);
+    }
+
+    /**
+     * Records {@code minionId} in {@link Attributes#BLOCKED_BY_MINIONS} so post-resolution and
+     * pre-resolution effects accurately know this minion blocked the action even if a subsequent
+     * continuation effect (e.g., {@code Form of Mist}, {@code Go-getter}) clears
+     * {@link Attributes#BLOCKING_MINION} ({@code [LSJ 20070417] [ANK 20230319]}).
+     *
+     * @param minionId the blocking minion UUID
+     */
+    public void recordBlockedMinion(UUID minionId) {
+        if (minionId == null) {
+            return;
+        }
+        String token = minionId.toString();
+        String existing = optionalString(Attributes.BLOCKED_BY_MINIONS).orElse("");
+        if (existing.isBlank()) {
+            set(Attributes.BLOCKED_BY_MINIONS, token);
+        } else if (!java.util.Arrays.asList(existing.split(",")).contains(token)) {
+            set(Attributes.BLOCKED_BY_MINIONS, existing + "," + token);
+        }
+        for (ActionEffectView eff : attachedEffects()) {
+            if (Optional.of(minionId).equals(eff.subjectId())) {
+                eff.set("blockedAfterAttach", true);
+            }
+        }
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId} has successfully blocked this action at any point
+     * (including prior to {@link #continueAfterBlock()}).
+     *
+     * @param minionId candidate minion UUID
+     * @return {@code true} if {@code minionId} blocked this action
+     */
+    public boolean hasMinionBlocked(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        if (outcome().orElse(null) == ActionOutcome.BLOCKED
+                && Optional.of(minionId).equals(blockingMinionId())) {
+            return true;
+        }
+        String raw = optionalString(Attributes.BLOCKED_BY_MINIONS).orElse("");
+        return !raw.isBlank() && java.util.Arrays.asList(raw.split(",")).contains(minionId.toString());
+    }
+
+    /**
+     * Records {@code minionId} as participating in a successful {@code Coterie Tactics} block so
+     * both vampires count as having blocked for {@code POST_BLOCK} reactions ({@code [LSJ 20090309]}).
+     *
+     * @param minionId participating blocker UUID
+     */
+    public void recordCoterieBlocker(UUID minionId) {
+        if (minionId == null) {
+            return;
+        }
+        String token = minionId.toString();
+        String existing = optionalString(Attributes.COTERIE_BLOCKERS).orElse("");
+        if (existing.isBlank()) {
+            set(Attributes.COTERIE_BLOCKERS, token);
+        } else if (!java.util.Arrays.asList(existing.split(",")).contains(token)) {
+            set(Attributes.COTERIE_BLOCKERS, existing + "," + token);
+        }
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId} is recorded in {@link Attributes#COTERIE_BLOCKERS}.
+     *
+     * @param minionId candidate minion UUID
+     * @return {@code true} if {@code minionId} was a co-blocker via {@code Coterie Tactics}
+     */
+    public boolean isCoterieBlocker(UUID minionId) {
+        if (minionId == null) {
+            return false;
+        }
+        String raw = optionalString(Attributes.COTERIE_BLOCKERS).orElse("");
+        return !raw.isBlank() && java.util.Arrays.asList(raw.split(",")).contains(minionId.toString());
     }
 
     /**
@@ -2141,6 +2267,7 @@ public class ActionView extends View {
         if (order.size() <= 1 || blockingPlayerId.equals(actingPlayerId())) {
             enterResolving(ActionOutcome.BLOCKED);
         } else {
+            set("blockerActionBlockedDone", true);
             set(Attributes.ACTION_STEP, ActionState.ACTION_BLOCKED);
             set(Attributes.CONSECUTIVE_PASSES, order.size() - 1);
             set(Attributes.IMPULSE_PLAYER, blockingPlayerId);
@@ -2242,7 +2369,39 @@ public class ActionView extends View {
         }
 
         List<UUID> order = impulseOrder();
-        if (current == ActionState.AS_THE_ACTION_IS_ANNOUNCED || current == ActionState.MODIFY_ACTION) {
+        if (current == ActionState.AS_THE_ACTION_IS_ANNOUNCED) {
+            int actingIdx = order.indexOf(actingPlayerId());
+            int curIdx = order.indexOf(playerId);
+            if (order.size() > 1 && actingIdx >= 0 && curIdx >= 0) {
+                for (int offset = 1; offset < order.size(); offset++) {
+                    int candidateIdx = (curIdx + offset) % order.size();
+                    if (candidateIdx == actingIdx) {
+                        break;
+                    }
+                    UUID candidate = order.get(candidateIdx);
+                    if (hasPlayableAnnouncementReaction(candidate)) {
+                        set(Attributes.IMPULSE_PLAYER, candidate);
+                        syncGameWindow();
+                        context.leave();
+                        return;
+                    }
+                }
+            }
+            set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
+            if (order.size() <= 1) {
+                currentBlockingPlayerId().ifPresent(this::addDeclinedBlockPlayer);
+                advanceAfterBlockDecline();
+            } else {
+                int idx = order.indexOf(actingPlayerId());
+                UUID next = order.get(idx < 0 ? 0 : (idx + 1) % order.size());
+                set(Attributes.CONSECUTIVE_PASSES, 1);
+                set(Attributes.IMPULSE_PLAYER, next);
+                syncGameWindow();
+            }
+            context.leave();
+            return;
+        }
+        if (current == ActionState.MODIFY_ACTION) {
             set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
             if (order.size() <= 1) {
                 currentBlockingPlayerId().ifPresent(this::addDeclinedBlockPlayer);
@@ -2375,15 +2534,24 @@ public class ActionView extends View {
                     .ifPresent(eff -> eff.set(Attributes.NEXT_REACTION_COST_CONSUMED, true));
         }
         if (def.requiresBlockDeclaration() && blockingMinionId().isEmpty()) {
-            effectView.optionalId(Attributes.TARGET_MINION)
-                    .flatMap(id -> findView(game(), id))
-                    .or(effectView::subject)
-                    .ifPresent(minion -> declareBlockFromReaction(minion, effectView));
+            View declared = effectView.optionalId(Attributes.COTERIE_PARTNER_MINION).isPresent()
+                    ? effectView.subject().orElse(null)
+                    : effectView.optionalId(Attributes.TARGET_MINION)
+                            .flatMap(id -> findView(game(), id))
+                            .or(effectView::subject)
+                            .orElse(null);
+            if (declared != null) {
+                declareBlockFromReaction(declared, effectView);
+            }
         }
         if (state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
                 && effectView.effectKind() == GameActionType.MODIFIER
                 && !def.isAsActionIsAnnounced()) {
             set(Attributes.ACTION_STEP, ActionState.MODIFY_ACTION);
+        } else if (state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                && effectView.effectKind() == GameActionType.REACTION
+                && def.isAsActionIsAnnounced()) {
+            set(Attributes.IMPULSE_PLAYER, actingPlayerId());
         }
         if (state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
                 || state() == ActionState.MODIFY_ACTION
@@ -2800,6 +2968,18 @@ public class ActionView extends View {
 
     /**
      * Ends this ongoing action unsuccessfully immediately with no further action modifiers,
+     * reactions, combat, or post-action window ({@code [RTR 20180719]}), while still applying
+     * Non-Repeatable Action (NRA) rules ({@code [ANK 20211015]} — e.g., {@code Bind the Night-Walker}).
+     */
+    public void endImmediatelyWithNra() {
+        set("failedByEffect", true);
+        set(Attributes.POST_ACTION_DONE, true);
+        set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
+        enterResolving(ActionOutcome.FAILED);
+    }
+
+    /**
+     * Ends this ongoing action unsuccessfully immediately with no further action modifiers,
      * reactions, combat, or post-action window ({@code [RTR 20180719] [ANK 20200207]} — e.g.,
      * {@code Make an Example}, {@code Mirror Walk [THA]}, {@code Mirror's Visage [chi]},
      * {@code Promise of 1528}, {@code Red Herring}).
@@ -2812,9 +2992,35 @@ public class ActionView extends View {
         enterResolving(ActionOutcome.FAILED);
     }
 
+    /**
+     * Continues a blocked action as if it were unblocked (e.g., {@code Peacemaker} {@code 101381}),
+     * returning to {@link ActionState#SELECT_BLOCKERS} without firing {@code blockFailed} triggers
+     * and recording the previous blocker in {@code ATTEMPTED_BLOCKERS} so it cannot re-block.
+     */
+    public void continueAsIfUnblocked() {
+        UUID blockerId = blockingMinionId().orElse(null);
+        set("actionBlockedWindowDone", (String) null);
+        set("blockerActionBlockedDone", (String) null);
+        resumeSelectBlockersAfterCombat(blockerId);
+    }
+
+    /**
+     * Resolves a blocked action immediately as {@link ActionOutcome#SUCCESSFUL} with no combat
+     * and without locking the blocking minion (e.g., {@code Set's Call} {@code 101730}).
+     */
+    public void succeedWithoutCombat() {
+        set(Attributes.BLOCKING_MINION, (UUID) null);
+        set(Attributes.CURRENT_BLOCKING_PLAYER, (UUID) null);
+        set(Attributes.ACTION_OUTCOME, (String) null);
+        set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
+        enterResolving(ActionOutcome.SUCCESSFUL);
+    }
+
     void enterResolving(ActionOutcome outcome) {
         Objects.requireNonNull(outcome, "ActionOutcome is null");
         if (outcome == ActionOutcome.BLOCKED) {
+            blockingMinionId().ifPresent(this::recordBlockedMinion);
+            optionalId(Attributes.COTERIE_PARTNER_MINION).ifPresent(this::recordBlockedMinion);
             burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop();
         }
         if (outcome == ActionOutcome.BLOCKED || outcome == ActionOutcome.FAILED) {
@@ -2901,7 +3107,15 @@ public class ActionView extends View {
             dispatchImmediateTriggers(game(), TriggerContext.blockFailed(id(), blockerId));
         }
         addAttemptedBlocker(blockerId);
+        optionalId(Attributes.COTERIE_PARTNER_MINION).ifPresent(partnerId -> {
+            addAttemptedBlocker(partnerId);
+            set(Attributes.COTERIE_PARTNER_MINION, (UUID) null);
+        });
         returnToSelectBlockers();
+        if (failedAttempt && blockerId != null) {
+            net.vekn.vtes.cards.library.reaction.ReactionShard1StubHelpers
+                    .maybePromptFamilialBondOnBlockFailed(game(), this, blockerId);
+        }
     }
 
     private void returnToSelectBlockers() {
@@ -2961,6 +3175,47 @@ public class ActionView extends View {
     }
 
     /**
+     * Returns whether the given non-acting Methuselah currently has at least one playable
+     * {@link ActionEffectDefinition#isAsActionIsAnnounced()} reaction card in hand during
+     * {@link ActionState#AS_THE_ACTION_IS_ANNOUNCED} (e.g., {@code Car Bomb}).
+     *
+     * @param playerId Methuselah entity UUID to check
+     * @return {@code true} if that player can play an announcement-window reaction right now
+     */
+    public boolean hasPlayableAnnouncementReaction(UUID playerId) {
+        if (playerId == null || playerId.equals(actingPlayerId())
+                || state() != ActionState.AS_THE_ACTION_IS_ANNOUNCED) {
+            return false;
+        }
+        Optional<PlayerView> playerOpt = findPlayerView(game(), playerId);
+        if (playerOpt.isEmpty() || playerOpt.get().isOusted()) {
+            return false;
+        }
+        PlayerView player = playerOpt.get();
+        UUID previousImpulse = impulsePlayerId().orElse(null);
+        set(Attributes.IMPULSE_PLAYER, playerId);
+        try {
+            return player.hand().stream()
+                    .map(CardView::card)
+                    .flatMap(card -> card.gameActionIds().stream()
+                            .map(id -> game().gameActionDefinitions().findById(id).orElse(null))
+                            .filter(Objects::nonNull)
+                            .filter(def -> def.type() == GameActionType.REACTION)
+                            .filter(def -> game().actionEffectDefinitions().findById(def.id())
+                                    .map(ActionEffectDefinition::isAsActionIsAnnounced)
+                                    .orElse(false))
+                            .filter(def -> game().views()
+                                    .filter(v -> v.isInPlay() && !v.isAnyContested())
+                                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .anyMatch(v -> def.isAssignable(game(), v) && def.isUsable(game(), v))))
+                    .findFirst()
+                    .isPresent();
+        } finally {
+            set(Attributes.IMPULSE_PLAYER, previousImpulse);
+        }
+    }
+
+    /**
      * Returns whether the given non-acting Methuselah currently has at least one
      * playable {@link ActionEffectDefinition#isUsablePostAction()} reaction card in
      * hand for an in-play minion they control during {@link ActionState#POST_ACTION}.
@@ -2980,6 +3235,10 @@ public class ActionView extends View {
         UUID previousImpulse = impulsePlayerId().orElse(null);
         set(Attributes.IMPULSE_PLAYER, playerId);
         try {
+            List<View> controlledInPlay = game().views()
+                    .filter(v -> v.isInPlay() && !v.isAnyContested())
+                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .toList();
             boolean hasReaction = player.hand().stream()
                     .map(CardView::card)
                     .flatMap(card -> card.gameActionIds().stream()
@@ -2989,14 +3248,44 @@ public class ActionView extends View {
                             .filter(def -> game().actionEffectDefinitions().findById(def.id())
                                     .map(ActionEffectDefinition::isUsablePostAction)
                                     .orElse(false))
-                            .filter(def -> game().views()
-                                    .filter(v -> v.isInPlay() && !v.isAnyContested())
-                                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .filter(def -> controlledInPlay.stream()
                                     .anyMatch(v -> def.isAssignable(game(), v) && def.isUsable(game(), v))))
                     .findFirst()
                     .isPresent();
             if (hasReaction) {
                 return true;
+            }
+            // Only open POST_ACTION for a wake card if the player also holds a post-action reaction
+            // assignable to a ready locked minion they could wake.
+            boolean hasPostActionReactionInHand = player.hand().stream()
+                    .map(CardView::card)
+                    .flatMap(card -> card.gameActionIds().stream()
+                            .map(id -> game().gameActionDefinitions().findById(id).orElse(null))
+                            .filter(Objects::nonNull)
+                            .filter(def -> def.type() == GameActionType.REACTION)
+                            .filter(def -> game().actionEffectDefinitions().findById(def.id())
+                                    .map(ActionEffectDefinition::isUsablePostAction)
+                                    .orElse(false)))
+                    .anyMatch(def -> controlledInPlay.stream()
+                            .filter(v -> v.optionalBoolean(Attributes.LOCKED, false))
+                            .anyMatch(v -> def.isAssignable(game(), v)));
+            if (hasPostActionReactionInHand) {
+                boolean hasPlayableWake = player.hand().stream()
+                        .map(CardView::card)
+                        .flatMap(card -> card.gameActionIds().stream()
+                                .map(id -> game().gameActionDefinitions().findById(id).orElse(null))
+                                .filter(Objects::nonNull)
+                                .filter(def -> def.type() == GameActionType.REACTION)
+                                .filter(def -> game().actionEffectDefinitions().findById(def.id())
+                                        .map(ActionEffectDefinition::wakesSubject)
+                                        .orElse(false))
+                                .filter(def -> controlledInPlay.stream()
+                                        .anyMatch(v -> def.isAssignable(game(), v) && def.isUsable(game(), v))))
+                        .findFirst()
+                        .isPresent();
+                if (hasPlayableWake) {
+                    return true;
+                }
             }
             return player.gameActionEntries().stream()
                     .filter(e -> e.definition().isPostActionUse())

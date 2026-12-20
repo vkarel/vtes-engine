@@ -1877,6 +1877,7 @@ public final class AllyCardsAtoQ {
     private static CardBuilder gargoyleSlave(String id) {
         return AllyCardHelpers.allyBase(id, "Gargoyle Slave", null, 3, 2, 0, false, "Tremere antitribu", 0, 3,
                         vampireOfClan("Tremere antitribu"), readyWithPool(3))
+                .subtype("Gargoyle creature")
                 .combatEffect(CombatEffectDefinition.builder(id + ":combat")
                         .duration(CombatEffectDuration.COMBAT)
                         .forbidsStrike((game, combat, eff, striker, candidate) -> {

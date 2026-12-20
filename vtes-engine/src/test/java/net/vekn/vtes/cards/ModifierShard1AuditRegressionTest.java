@@ -394,12 +394,13 @@ class ModifierShard1AuditRegressionTest {
         t.passReferendumImpulse(t.alice()).passReferendumImpulse(t.bob());
         t.passAllActionImpulse();
 
-        // 2nd referendum this turn auto-passes even though Bob has 4 votes!
+        // 2nd referendum this turn auto-passes immediately (skipping PRE_POLLING & POLLING per [LSJ 19980107])!
         caller.set(Attributes.LOCKED, false);
         int bobPoolBefore = t.bob().pool();
-        openKrcReferendum(t, caller, krc2);
-        // Passing PRE_POLLING auto-passes without entering POLLING
-        t.passReferendumImpulse(t.alice()).passReferendumImpulse(t.bob());
+        t.playAction(t.alice(), CARD_KRC, caller, krc2);
+        t.advanceActionTo(ActionState.BLOCKS_DECLINED);
+        t.passAllActionImpulse()
+                .provideArg(t.alice(), Attributes.ALLOCATIONS, t.alice().id() + "=1," + t.bob().id() + "=3");
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 3);
         assertThat(oppVoter).isNotNull();
     }

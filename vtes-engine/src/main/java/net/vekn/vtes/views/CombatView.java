@@ -182,6 +182,9 @@ public class CombatView extends View {
         }
         if (fromBlock) {
             combat.set(Attributes.COMBAT_FROM_BLOCK, true);
+            action.optionalId(Attributes.PSEUDO_BLINDNESS_NO_CHI_OBF_MINION)
+                    .filter(defendingMinionId::equals)
+                    .ifPresent(id -> combat.set(Attributes.PSEUDO_BLINDNESS_NO_CHI_OBF_MINION, id));
             View defendingMinion = game.getView(defendingMinionId);
             String eligibleRifles = defendingMinion.attachedViews().stream()
                     .filter(att -> att.isInPlay()
@@ -212,6 +215,10 @@ public class CombatView extends View {
                     String promoKey = "carryoverPromoted:" + spec.combatEffectDefinitionId();
                     if (spec.timing() == CombatCarryoverSpec.Timing.ON_FIRST_BLOCKED
                             && effectView.optionalBoolean(promoKey, false)) {
+                        continue;
+                    }
+                    if (fromBlock && effectView.definition().carryoversRequireSubjectBlock()
+                            && !effectView.subjectId().map(defendingMinionId::equals).orElse(false)) {
                         continue;
                     }
                     UUID beneficiary = switch (spec.target()) {
@@ -2103,6 +2110,8 @@ public class CombatView extends View {
                 "Maneuver grant does not permit target range " + targetRange);
         context.require(() -> grant.isUsable(game(), this, minion, sourceView),
                 "Maneuver grant is not currently usable");
+        context.require(() -> !isStrikeManeuverForbidden(minionId, sourceView),
+                "Minion cannot use a maneuver from a strike when strikes are forbidden");
         if (grant.bloodCost() > 0) {
             context.require(() -> minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost(),
                     "Minion lacks blood required to activate maneuver grant");
@@ -2503,7 +2512,8 @@ public class CombatView extends View {
             if (grant.appliesTo(currentRange)
                     && isGrantUsageAvailable(grant.usage(), token)
                     && (grant.bloodCost() <= 0 || minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost())
-                    && grant.isUsable(game(), this, minion, sourceView)) {
+                    && grant.isUsable(game(), this, minion, sourceView)
+                    && !isStrikeManeuverForbidden(minionId, sourceView)) {
                 CombatRange targetRange = grant.direction().targetRange(currentRange);
                 if ((targetRange != CombatRange.CLOSE || !isManeuverToCloseForbidden(minionId))
                         && (targetRange != CombatRange.LONG || !isManeuverToLongForbidden(minionId))) {
@@ -2512,6 +2522,35 @@ public class CombatView extends View {
             }
         }
         return List.copyOf(result);
+    }
+
+    private boolean isStrikeManeuverForbidden(UUID minionId, View sourceView) {
+        if (sourceView == null) {
+            return false;
+        }
+        Optional<WeaponDefinition> weaponOpt = sourceView.optionalCard().flatMap(Card::weaponDefinition);
+        if (weaponOpt.isPresent()) {
+            StrikeDefinition strikeDef = weaponOpt.get().strike();
+            StrikeKind kind = strikeDef.kind() == StrikeKind.COMBAT_ENDS
+                    ? StrikeKind.COMBAT_ENDS
+                    : StrikeKind.WEAPON_STRIKE;
+            StrikeCandidate candidate = StrikeCandidate.builder(kind)
+                    .weaponCardId(sourceView.id())
+                    .strikeDefinitionId(strikeDef.id())
+                    .allowedRanges(strikeDef.allowedRanges())
+                    .build();
+            return strikeRestrictionReason(minionId, candidate).isPresent();
+        }
+        if (sourceView instanceof CombatEffectView ce && ce.definition().strikeDefinition().isPresent()) {
+            StrikeDefinition strikeDef = ce.definition().strikeDefinition().get();
+            StrikeCandidate candidate = StrikeCandidate.builder(strikeDef.kind())
+                    .sourceCardId(ce.id())
+                    .strikeDefinitionId(ce.definitionId())
+                    .allowedRanges(strikeDef.allowedRanges())
+                    .build();
+            return strikeRestrictionReason(minionId, candidate).isPresent();
+        }
+        return false;
     }
 
     /**
@@ -4530,7 +4569,14 @@ public class CombatView extends View {
                 .orElse(false);
     }
 
-    private boolean isCombatantReadyAndStaying(UUID minionId) {
+    /**
+     * Returns {@code true} if {@code minionId} is currently in {@link Region#READY} and has no
+     * pending region change away from ready at the end of this combat step.
+     *
+     * @param minionId combatant UUID
+     * @return {@code true} when ready and staying in {@link Region#READY}
+     */
+    public boolean isCombatantReadyAndStaying(UUID minionId) {
         View minion = game().getView(minionId);
         return minion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !isLeavingReadyRegion(minionId);

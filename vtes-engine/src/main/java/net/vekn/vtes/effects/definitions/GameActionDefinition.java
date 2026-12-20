@@ -258,6 +258,26 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Returns {@code true} if hand replacement for a card played with this definition is delayed
+     * until after the current turn ends (e.g. {@code Sonar}).
+     *
+     * @return {@code true} when replacement is delayed until after the current turn
+     */
+    default boolean delayReplacementUntilEndOfTurn() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this definition is explicitly configured as an out-of-turn action
+     * (e.g., an out-of-turn Master card such as {@code Sudden Reversal} or {@code Wash}).
+     *
+     * @return {@code true} when marked out-of-turn
+     */
+    default boolean isOutOfTurn() {
+        return false;
+    }
+
+    /**
      * The arguments or parameters required by this game action.
      *
      * @return an unmodifiable list of action arguments

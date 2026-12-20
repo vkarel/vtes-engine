@@ -83,7 +83,11 @@ public final class MinionActionResolvers {
             previousController.detachView(permanent);
         }
         permanent.set(Attributes.CONTROLLER, newController.id());
-        permanent.moveTo(Region.IN_PLAY);
+        Region currentRegion = permanent.optionalEnum(Attributes.REGION, Region.class, null);
+        boolean isMinionCard = isMinion().test(game, permanent);
+        if (!isMinionCard || (currentRegion != Region.READY && currentRegion != Region.TORPOR)) {
+            permanent.moveTo(isMinionCard ? Region.READY : Region.IN_PLAY);
+        }
         newController.attachView(permanent);
         game.checkContest(permanent);
         if (previousController != null) {

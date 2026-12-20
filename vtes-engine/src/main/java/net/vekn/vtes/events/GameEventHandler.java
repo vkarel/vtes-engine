@@ -1006,6 +1006,13 @@ public class GameEventHandler {
                 if (subjectId != null && playedCardDefId != null) {
                     game.view().currentAction()
                             .ifPresent(a -> a.recordCancelledPlayedCard(actionType, subjectId, playedCardDefId));
+                    // [ANK 20190104] [RBK cancel-a-card]: Canceled once-between-unlock-phases
+                    // wakes still count as played for that minion.
+                    if ("101321".equals(playedCardDefId) && game.hasView(subjectId)) {
+                        game.getView(subjectId).set(Attributes.ON_THE_QUI_VIVE_PLAYED, true);
+                    } else if ("102294".equals(playedCardDefId) && game.hasView(subjectId)) {
+                        game.getView(subjectId).set(Attributes.SHADOW_SENTINEL_PLAYED, true);
+                    }
                 }
             }
             // [LSJ 19980212] [ANK 20190701]: A card played by Marthe Dizier (200942) during combat
@@ -1085,6 +1092,11 @@ public class GameEventHandler {
                 if (actionView.optionalBoolean(Attributes.DELAYED_COMBAT_REPLACEMENT_ADDED, false)
                         && actionView.definition().delayReplacementAfterCombat()) {
                     cancelledPlayer.removeDelayedCombatReplacement(playedCardId);
+                    cardDelayCanceled = true;
+                }
+                if (actionView.optionalBoolean(Attributes.DELAYED_END_OF_TURN_REPLACEMENT_ADDED, false)
+                        && actionView.definition().delayReplacementUntilEndOfTurn()) {
+                    cancelledPlayer.removeDelayedEndOfTurnReplacement(playedCardId);
                     cardDelayCanceled = true;
                 }
                 if (cardDelayCanceled && playedCardId != null) {
@@ -1962,6 +1974,15 @@ public class GameEventHandler {
         }
 
         StandardGameActions.applyPreResolutionEffects(game, action, effects);
+        for (ActionEffectView effectView : effects) {
+            if (!effectView.definition().preResolutionEffects().isEmpty()
+                    && !effectView.optionalBoolean("preResolutionApplied", false)) {
+                effectView.set("preResolutionApplied", true);
+                for (var preConsumer : effectView.definition().preResolutionEffects()) {
+                    preConsumer.accept(game, action, effectView);
+                }
+            }
+        }
 
         if (outcome == ActionOutcome.SUCCESSFUL) {
             if (!action.optionalBoolean(Attributes.COST_PAID, false)
@@ -1979,6 +2000,20 @@ public class GameEventHandler {
                             || game.view().currentGameAction().isPresent()) {
                         context.leave();
                         return;
+                    }
+                    // Strix [STR] (101887) [ANK 20200221]: after the bleed resolves (burning no pool
+                    // and still granting the Edge), enter combat with the acting minion BEFORE POST_ACTION.
+                    UUID strixReactorId = action.optionalId(Attributes.STRIX_COMBAT_REACTOR).orElse(null);
+                    if (strixReactorId != null) {
+                        action.set(Attributes.STRIX_COMBAT_REACTOR, (UUID) null);
+                        UUID strixActorId = action.actingMinionId();
+                        if (game.hasView(strixReactorId) && game.hasView(strixActorId)
+                                && game.getView(strixReactorId).optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && game.getView(strixActorId).optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                            CombatView.createFromAction(game, action, strixReactorId, strixActorId, false);
+                            context.leave();
+                            return;
+                        }
                     }
                     StandardGameActions.applySuccessfulActionArchetypes(game, action, effects);
                     if (action.actionKind() == ActionKind.HUNT) {
@@ -2118,65 +2153,80 @@ public class GameEventHandler {
                 context.leave();
                 return;
             }
-            boolean effectSkipsBlockerLock = action.attachedEffects().stream()
-                    .anyMatch(eff -> eff.definition().skipsBlockerLock(game, action, eff));
-            boolean wasAlreadyLocked = blocker.optionalBoolean(Attributes.LOCKED, false);
-            if (!effectSkipsBlockerLock
-                    && !net.vekn.vtes.effects.ActionModifier.shouldSkipBlockerLock(game, action, blocker)) {
-                blocker.set(Attributes.LOCKED, true);
-                if (!wasAlreadyLocked) {
-                    action.set(Attributes.BLOCKER_LOCKED_BY_BLOCK, true);
+            // [RBK resolve-the-action]: If the acting minion left ready before block resolution
+            // (e.g., Revelation of Despair [ser] burned a 1-life ally's last life), the action ends
+            // without locking the blocking minion or entering combat.
+            UUID preResolveCombatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
+            Region expectedActorRegion = action.definition().requiredActorRegion() != null
+                    ? action.definition().requiredActorRegion()
+                    : Region.READY;
+            boolean actorReadyBeforeLock = preResolveCombatActorId != null
+                    && game.hasView(preResolveCombatActorId)
+                    && game.getView(preResolveCombatActorId)
+                    .optionalEnum(Attributes.REGION, Region.class, null) == expectedActorRegion;
+            if (!actorReadyBeforeLock) {
+                action.set(Attributes.POST_BLOCK_DONE, true);
+            } else {
+                boolean effectSkipsBlockerLock = action.attachedEffects().stream()
+                        .anyMatch(eff -> eff.definition().skipsBlockerLock(game, action, eff));
+                boolean wasAlreadyLocked = blocker.optionalBoolean(Attributes.LOCKED, false);
+                if (!effectSkipsBlockerLock
+                        && !net.vekn.vtes.effects.ActionModifier.shouldSkipBlockerLock(game, action, blocker)) {
+                    blocker.set(Attributes.LOCKED, true);
+                    if (!wasAlreadyLocked) {
+                        action.set(Attributes.BLOCKER_LOCKED_BY_BLOCK, true);
+                    }
                 }
-            }
-            dispatchTriggersNow(game, TriggerContext.blockSucceeded(action.id(), blocker.id()));
-            StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
-            action.definition().onBlocked(game, action, blocker);
-            // Tears, The Dark Pierrot (201351): if blocked attempting a bleed or political action,
-            // burns 1 blood before combat begins (if any).
-            if (!action.optionalBoolean(Attributes.TEARS_BLOCKED_BURNED, false)
-                    && actorForAelswith != null
-                    && !actorForAelswith.isAnyContested()
-                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, actorForAelswith)
-                    && (actorForAelswith.region() == Region.READY || actorForAelswith.region() == Region.TORPOR)
-                    && "201351".equals(actorForAelswith.optionalString(Attributes.CARD_ID).orElse(null))
-                    && (action.actionKind() == ActionKind.BLEED || action.actionKind() == ActionKind.POLITICAL)) {
-                action.set(Attributes.TEARS_BLOCKED_BURNED, true);
-                if (actorForAelswith.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                    StandardGameActions.payBlood(actorForAelswith, 1);
+                dispatchTriggersNow(game, TriggerContext.blockSucceeded(action.id(), blocker.id()));
+                StandardGameActions.applyBlockedActionArchetypes(game, action, blocker);
+                action.definition().onBlocked(game, action, blocker);
+                // Tears, The Dark Pierrot (201351): if blocked attempting a bleed or political action,
+                // burns 1 blood before combat begins (if any).
+                if (!action.optionalBoolean(Attributes.TEARS_BLOCKED_BURNED, false)
+                        && actorForAelswith != null
+                        && !actorForAelswith.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, actorForAelswith)
+                        && (actorForAelswith.region() == Region.READY || actorForAelswith.region() == Region.TORPOR)
+                        && "201351".equals(actorForAelswith.optionalString(Attributes.CARD_ID).orElse(null))
+                        && (action.actionKind() == ActionKind.BLEED || action.actionKind() == ActionKind.POLITICAL)) {
+                    action.set(Attributes.TEARS_BLOCKED_BURNED, true);
+                    if (actorForAelswith.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                        StandardGameActions.payBlood(actorForAelswith, 1);
+                    }
                 }
-            }
-            UUID combatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
-            boolean actorStillReady = game.getView(combatActorId)
-                    .optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
-            PlayerView blockerController = game.view().player(blocker.controllerId());
-            boolean blockerStillReady = blocker.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                    && blockerController != null
-                    && !blockerController.isOusted();
-            if (action.definition().skipsCombatOnBlock()
-                    || action.optionalBoolean(Attributes.SKIP_COMBAT_ON_BLOCK, false)) {
-                if (StandardGameActions.handleBlockedSelfRescue(game, action, blocker)) {
+                UUID combatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
+                boolean actorStillReady = game.getView(combatActorId)
+                        .optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
+                PlayerView blockerController = game.view().player(blocker.controllerId());
+                boolean blockerStillReady = blocker.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && blockerController != null
+                        && !blockerController.isOusted();
+                if (action.definition().skipsCombatOnBlock()
+                        || action.optionalBoolean(Attributes.SKIP_COMBAT_ON_BLOCK, false)) {
+                    if (StandardGameActions.handleBlockedSelfRescue(game, action, blocker)) {
+                        context.leave();
+                        return;
+                    }
+                    action.set(Attributes.POST_BLOCK_DONE, true);
+                } else if (!actorStillReady || !blockerStillReady) {
+                    action.set(Attributes.POST_BLOCK_DONE, true);
+                } else {
+                    context.info("Action blocked; combat begins between "
+                            + combatActorId
+                            + " and "
+                            + blockingMinionId);
+                    // Kamiri wa Itherero (200749): if an ally blocks Kamiri and combat occurs,
+                    // burn the ally at the end of the action.
+                    if (!actorForAelswith.isContested()
+                            && ("200749".equals(actorForAelswith.optionalString(Attributes.CARD_ID).orElse(null))
+                            || "200749".equals(actorForAelswith.optionalString(Attributes.MERGED_CARD_ID).orElse(null)))
+                            && CardRequirements.isAlly().test(game, blocker)) {
+                        action.set(Attributes.KAMIRI_BURN_BLOCKING_ALLY, blocker.id());
+                    }
+                    CombatView.createFromAction(game, action, combatActorId, blockingMinionId, true);
                     context.leave();
                     return;
                 }
-                action.set(Attributes.POST_BLOCK_DONE, true);
-            } else if (!actorStillReady || !blockerStillReady) {
-                action.set(Attributes.POST_BLOCK_DONE, true);
-            } else {
-                context.info("Action blocked; combat begins between "
-                        + combatActorId
-                        + " and "
-                        + blockingMinionId);
-                // Kamiri wa Itherero (200749): if an ally blocks Kamiri and combat occurs,
-                // burn the ally at the end of the action.
-                if (!actorForAelswith.isContested()
-                        && ("200749".equals(actorForAelswith.optionalString(Attributes.CARD_ID).orElse(null))
-                        || "200749".equals(actorForAelswith.optionalString(Attributes.MERGED_CARD_ID).orElse(null)))
-                        && CardRequirements.isAlly().test(game, blocker)) {
-                    action.set(Attributes.KAMIRI_BURN_BLOCKING_ALLY, blocker.id());
-                }
-                CombatView.createFromAction(game, action, combatActorId, blockingMinionId, true);
-                context.leave();
-                return;
             }
         }
         if (action.optionalBoolean(Attributes.BLOOD_BROTHER_AMBUSH_ACTIVE, false)) {
@@ -2280,7 +2330,8 @@ public class GameEventHandler {
         game.views()
                 .filter(v -> v.optionalInteger(net.vekn.vtes.cards.crypt.CryptCardsAmToAz.AMENOPHOBIS_SER_DRAW_COUNT, 0) > 0
                         || v.optionalBoolean(Attributes.AZRAEL_HUNT_REDIRECT_READY, false)
-                        || v.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false))
+                        || v.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
+                        || v.optionalBoolean(Attributes.STANDALONE_AWAKE_MINION, false))
                 .toList()
                 .forEach(v -> {
                     if (v.optionalInteger(net.vekn.vtes.cards.crypt.CryptCardsAmToAz.AMENOPHOBIS_SER_DRAW_COUNT, 0) > 0) {
@@ -2291,6 +2342,9 @@ public class GameEventHandler {
                     }
                     if (v.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)) {
                         v.set(Attributes.TREATED_AS_MORTAL_ALLY, (String) null);
+                    }
+                    if (v.optionalBoolean(Attributes.STANDALONE_AWAKE_MINION, false)) {
+                        v.set(Attributes.STANDALONE_AWAKE_MINION, (String) null);
                     }
                 });
         GameWindow currentWindow = gameView.currentWindow();
@@ -2402,8 +2456,39 @@ public class GameEventHandler {
                 consumer.accept(game, referendum, effectView);
             }
         }
+        if (referendum.action().isEmpty()) {
+            for (String[] entry : referendum.standaloneEffectEntries()) {
+                game.actionEffectDefinitions().findById(entry[0]).ifPresent(def -> {
+                    for (ReferendumEffectConsumer consumer : def.referendumTallyEffects()) {
+                        consumer.accept(game, referendum, null);
+                    }
+                });
+            }
+        }
         if (outcome == ReferendumOutcome.PASSED) {
-            referendum.definition().resolvePassed(game, referendum);
+            java.util.Map<UUID, Integer> poolBeforePass = new java.util.HashMap<>();
+            List<PlayerView> allRefPlayers = game.view().players();
+            if (allRefPlayers != null) {
+                for (PlayerView pv : allRefPlayers) {
+                    poolBeforePass.put(pv.id(), pv.pool());
+                }
+            }
+            referendum.set("resolvingPassed", true);
+            try {
+                referendum.definition().resolvePassed(game, referendum);
+            } finally {
+                referendum.set("resolvingPassed", (String) null);
+            }
+            if (allRefPlayers != null) {
+                for (PlayerView pv : allRefPlayers) {
+                    int before = poolBeforePass.getOrDefault(pv.id(), pv.pool());
+                    int netLoss = Math.max(0, before - pv.pool());
+                    int recorded = referendum.referendumGrossPoolLoss(pv.id());
+                    if (netLoss > recorded) {
+                        referendum.recordReferendumGrossPoolLoss(pv.id(), netLoss - recorded);
+                    }
+                }
+            }
         } else {
             referendum.definition().resolveFailed(game, referendum);
         }
@@ -2430,6 +2515,10 @@ public class GameEventHandler {
                             }
                         }));
 
+        // Apply state-based checks (including ousting from referendum pool loss and +6 pool for predator)
+        // BEFORE referendumResolvedEffects (e.g. Treachery [LSJ 20090115-2]) and REFERENDUM_RESOLVED triggers.
+        handleCheckGameState(game, Events.checkGameState());
+
         List<ActionEffectView> effects = referendum.action()
                 .map(ActionView::attachedEffects)
                 .map(List::copyOf)
@@ -2447,9 +2536,16 @@ public class GameEventHandler {
                 });
             }
         }
+        if (referendum.action().isEmpty()) {
+            for (String[] entry : referendum.standaloneEffectEntries()) {
+                game.actionEffectDefinitions().findById(entry[0]).ifPresent(def -> {
+                    for (ReferendumEffectConsumer consumer : def.referendumResolvedEffects()) {
+                        consumer.accept(game, referendum, null);
+                    }
+                });
+            }
+        }
         StandardGameActions.applyReferendumArchetypes(game, referendum, outcome);
-        // Apply state-based checks (including ousting from referendum pool loss and +6 pool for predator)
-        // BEFORE REFERENDUM_RESOLVED triggers fire ([LSJ 20090115-2] Armin Brenner).
         handleCheckGameState(game, Events.checkGameState());
         dispatchTriggersNow(game, TriggerContext.referendumResolved(
                 referendum.id(), outcome, !forcedFailed && !autoPassed));
@@ -2723,6 +2819,7 @@ public class GameEventHandler {
                     });
         }
 
+        boolean legacyOfPowerTorpor = combat.optionalBoolean(Attributes.LEGACY_OF_POWER_TORPOR, false);
         for (CombatEffectView effectView : List.copyOf(combat.attachedEffects())) {
             if (game.hasView(effectView.id())) {
                 game.removeEntity(effectView.id());
@@ -2773,6 +2870,20 @@ public class GameEventHandler {
 
         boolean hasQueuedCombat = gameView.optionalId(Attributes.QUEUED_COMBAT_ACTING).isPresent()
                 && gameView.optionalId(Attributes.QUEUED_COMBAT_DEFENDING).isPresent();
+        // Legacy of Power (101088) [RTR 20020501] [LSJ 20021126]: send still-ready vampire
+        // combatants to torpor only when combat finishes without a follow-up combat (e.g. Psyche!).
+        if (legacyOfPowerTorpor && !hasQueuedCombat) {
+            for (UUID cid : List.of(actingMinionId, defendingMinionId)) {
+                if (cid != null && game.hasView(cid)) {
+                    View cv = game.getView(cid);
+                    if (CardRequirements.isVampire().test(game, cv)
+                            && cv.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                        cv.set(Attributes.REGION, Region.TORPOR);
+                        cv.set(Attributes.LOCKED, false);
+                    }
+                }
+            }
+        }
         boolean effectiveMarielDamage = marielPostCombatDamage && !hasQueuedCombat;
 
         if (optionalAction.isEmpty()) {
@@ -2960,9 +3071,13 @@ public class GameEventHandler {
             gameView.clearCurrentAction();
         }
         game.views()
-                .filter(v -> v.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false))
+                .filter(v -> v.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
+                        || v.optionalBoolean(Attributes.STANDALONE_AWAKE_MINION, false))
                 .toList()
-                .forEach(v -> v.set(Attributes.TREATED_AS_MORTAL_ALLY, (String) null));
+                .forEach(v -> {
+                    v.set(Attributes.TREATED_AS_MORTAL_ALLY, (String) null);
+                    v.set(Attributes.STANDALONE_AWAKE_MINION, (String) null);
+                });
         GameWindow currentWindow = gameView.currentWindow();
         if (currentWindow.isCombatWindow()
                 || currentWindow == GameWindow.ACTION_DECLARATION
@@ -3164,21 +3279,67 @@ public class GameEventHandler {
                     .anyMatch(e -> e.definition().isUsable(
                             game, e.providerId() != null ? game.getView(e.providerId()) : null, blockerCtrl));
         }
-        if (hasActingBlockedOption || hasBlockedPreyUseAction || hasBlockedBlockerUseAction) {
-            int otherParticipants = (hasBlockedPreyUseAction ? 1 : 0) + (hasBlockedBlockerUseAction ? 1 : 0);
-            if (hasActingBlockedOption) {
-                action.set(Attributes.IMPULSE_PLAYER, actingPlayer.id());
-                action.set(Attributes.CONSECUTIVE_PASSES,
-                        otherParticipants > 0 ? 0 : Math.max(0, action.impulseOrder().size() - 1));
-            } else if (hasBlockedBlockerUseAction && blockerCtrl != null) {
-                action.set(Attributes.IMPULSE_PLAYER, blockerCtrl.id());
-                action.set(Attributes.CONSECUTIVE_PASSES,
-                        hasBlockedPreyUseAction ? 0 : Math.max(0, action.impulseOrder().size() - 1));
+        UUID firstDefendingBlockedReactor = null;
+        if (!action.optionalBoolean("blockerActionBlockedDone", false)) {
+            for (UUID pid : action.impulseOrder()) {
+                if (pid.equals(actingPlayer.id())) {
+                    continue;
+                }
+                PlayerView p = game.view().player(pid);
+                if (p == null || p.isOusted()) {
+                    continue;
+                }
+                action.set(Attributes.IMPULSE_PLAYER, pid);
+                List<View> defMinions = game.views()
+                        .filter(v -> pid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> !v.isAnyContested())
+                        .toList();
+                boolean hasOnlyWhenBlockedReaction = p.hand().stream()
+                        .map(CardView::card)
+                        .flatMap(card -> card.gameActionIds().stream()
+                                .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                                .filter(Objects::nonNull)
+                                .filter(def -> def.type() == GameActionType.REACTION)
+                                .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                        .map(ActionEffectDefinition::isUsableOnlyWhenBlocked)
+                                        .orElse(false))
+                                .filter(def -> defMinions.stream()
+                                        .anyMatch(m -> def.isAssignable(game, m) && def.isUsable(game, m))))
+                        .findFirst()
+                        .isPresent();
+                if (hasOnlyWhenBlockedReaction) {
+                    firstDefendingBlockedReactor = pid;
+                    break;
+                }
+            }
+        }
+        if (hasActingBlockedOption || hasBlockedPreyUseAction || hasBlockedBlockerUseAction
+                || firstDefendingBlockedReactor != null) {
+            if (firstDefendingBlockedReactor != null) {
+                UUID startPlayer = blockerCtrl != null ? blockerCtrl.id() : firstDefendingBlockedReactor;
+                action.set(Attributes.IMPULSE_PLAYER, startPlayer);
+                action.set(Attributes.CONSECUTIVE_PASSES, 0);
             } else {
-                action.set(Attributes.IMPULSE_PLAYER, prey.id());
-                action.set(Attributes.CONSECUTIVE_PASSES, Math.max(0, action.impulseOrder().size() - 1));
+                int otherParticipants = (hasBlockedPreyUseAction ? 1 : 0) + (hasBlockedBlockerUseAction ? 1 : 0);
+                if (hasActingBlockedOption) {
+                    action.set(Attributes.IMPULSE_PLAYER, actingPlayer.id());
+                    action.set(Attributes.CONSECUTIVE_PASSES,
+                            otherParticipants > 0 ? 0 : Math.max(0, action.impulseOrder().size() - 1));
+                } else if (hasBlockedBlockerUseAction && blockerCtrl != null) {
+                    action.set(Attributes.IMPULSE_PLAYER, blockerCtrl.id());
+                    action.set(Attributes.CONSECUTIVE_PASSES,
+                            hasBlockedPreyUseAction ? 0 : Math.max(0, action.impulseOrder().size() - 1));
+                } else {
+                    action.set(Attributes.IMPULSE_PLAYER, prey.id());
+                    action.set(Attributes.CONSECUTIVE_PASSES, Math.max(0, action.impulseOrder().size() - 1));
+                }
             }
             action.set("actionBlockedWindowDone", true);
+            UUID impulseId = action.impulsePlayerId().orElse(actingPlayer.id());
+            game.view().setWindow(actingPlayer.id().equals(impulseId)
+                    ? GameWindow.ACTION_DECLARATION
+                    : GameWindow.REACTION_WINDOW);
             return true;
         }
 
@@ -3240,42 +3401,64 @@ public class GameEventHandler {
         UUID previousImpulse = action.impulsePlayerId().orElse(null);
         GameWindow previousWindow = gameView.currentWindow();
 
-        if (blocker != null
-                && blocker.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && blocker.optionalBoolean(Attributes.LOCKED, false)) {
-            UUID blockingPlayerId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
-            PlayerView blockingPlayer = blockingPlayerId != null
-                    ? game.view().player(blockingPlayerId)
-                    : null;
-            if (blockingPlayer != null && !blockingPlayer.isOusted()) {
-                action.set(Attributes.ACTION_STEP, ActionState.POST_BLOCK);
-                action.set(Attributes.IMPULSE_PLAYER, blockingPlayerId);
-                gameView.setWindow(GameWindow.REACTION_WINDOW);
+        List<View> postBlockCandidates = new ArrayList<>();
+        if (blocker != null) {
+            postBlockCandidates.add(blocker);
+        }
+        String coterieRaw = action.optionalString(Attributes.COTERIE_BLOCKERS).orElse("");
+        if (!coterieRaw.isBlank()) {
+            for (String token : coterieRaw.split(",")) {
+                try {
+                    UUID cid = UUID.fromString(token.trim());
+                    if (!cid.equals(blockerId) && game.hasView(cid)) {
+                        postBlockCandidates.add(game.getView(cid));
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // ignore malformed UUID
+                }
+            }
+        }
+        for (View candidateBlocker : postBlockCandidates) {
+            if (candidateBlocker != null
+                    && candidateBlocker.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && candidateBlocker.optionalBoolean(Attributes.LOCKED, false)) {
+                UUID blockingPlayerId = candidateBlocker.optionalId(Attributes.CONTROLLER).orElse(null);
+                PlayerView blockingPlayer = blockingPlayerId != null
+                        ? game.view().player(blockingPlayerId)
+                        : null;
+                if (blockingPlayer != null && !blockingPlayer.isOusted()) {
+                    action.set(Attributes.ACTION_STEP, ActionState.POST_BLOCK);
+                    action.set(Attributes.IMPULSE_PLAYER, blockingPlayerId);
+                    gameView.setWindow(GameWindow.REACTION_WINDOW);
 
-                boolean hasPlayablePostBlock = blockingPlayer.hand().stream()
-                        .map(CardView::card)
-                        .flatMap(card -> card.gameActionIds().stream()
-                                .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
-                                .filter(Objects::nonNull)
-                                .filter(def -> def.type() == GameActionType.REACTION)
-                                .filter(def -> game.actionEffectDefinitions().findById(def.id())
-                                        .map(ActionEffectDefinition::isUsableAfterBlocking)
-                                        .orElse(false))
-                                .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker)))
-                        .findFirst()
-                        .isPresent()
-                        || blocker.gameActions().stream()
-                        .filter(def -> def.type() == GameActionType.REACTION)
-                        .filter(def -> game.actionEffectDefinitions().findById(def.id())
-                                .map(ActionEffectDefinition::isUsableAfterBlocking)
-                                .orElse(false))
-                        .anyMatch(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker))
-                        || game.gameActionDefinitions().findById(StandardGameActions.TRUTH_IN_DARKNESS_UNLOCK)
-                        .filter(def -> def.isAssignable(game, blocker) && def.isUsable(game, blocker))
-                        .isPresent();
+                    boolean hasPlayablePostBlock = blockingPlayer.hand().stream()
+                            .map(CardView::card)
+                            .flatMap(card -> card.gameActionIds().stream()
+                                    .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                                    .filter(Objects::nonNull)
+                                    .filter(def -> def.type() == GameActionType.REACTION)
+                                    .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                            .map(ActionEffectDefinition::isUsableAfterBlocking)
+                                            .orElse(false))
+                                    .filter(def -> def.isAssignable(game, candidateBlocker)
+                                            && def.isUsable(game, candidateBlocker)))
+                            .findFirst()
+                            .isPresent()
+                            || candidateBlocker.gameActions().stream()
+                            .filter(def -> def.type() == GameActionType.REACTION)
+                            .filter(def -> game.actionEffectDefinitions().findById(def.id())
+                                    .map(ActionEffectDefinition::isUsableAfterBlocking)
+                                    .orElse(false))
+                            .anyMatch(def -> def.isAssignable(game, candidateBlocker)
+                                    && def.isUsable(game, candidateBlocker))
+                            || game.gameActionDefinitions().findById(StandardGameActions.TRUTH_IN_DARKNESS_UNLOCK)
+                            .filter(def -> def.isAssignable(game, candidateBlocker)
+                                    && def.isUsable(game, candidateBlocker))
+                            .isPresent();
 
-                if (hasPlayablePostBlock) {
-                    return true;
+                    if (hasPlayablePostBlock) {
+                        return true;
+                    }
                 }
             }
         }
@@ -3362,6 +3545,36 @@ public class GameEventHandler {
                                 .filter(Objects::nonNull))
                         .anyMatch(def -> def.isAssignable(game, victim) && def.isUsable(game, victim));
             }).orElse(false);
+        }
+        if (!playable) {
+            List<PlayerView> allPlayers = game.view().players();
+            if (allPlayers != null) {
+                for (PlayerView pv : allPlayers) {
+                    if (pv.isOusted() || pv.id().equals(caller.id())) {
+                        continue;
+                    }
+                    referendum.set(Attributes.IMPULSE_PLAYER, pv.id());
+                    List<View> minions = game.views()
+                            .filter(v -> pv.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                            .filter(v -> !v.isAnyContested())
+                            .toList();
+                    boolean hasDefReaction = pv.hand().stream()
+                            .map(CardView::card)
+                            .flatMap(card -> card.gameActionIds().stream()
+                                    .map(id -> game.gameActionDefinitions().findById(id).orElse(null))
+                                    .filter(Objects::nonNull)
+                                    .filter(def -> def.type() == GameActionType.REACTION)
+                                    .filter(def -> minions.stream()
+                                            .anyMatch(m -> def.isAssignable(game, m) && def.isUsable(game, m))))
+                            .findFirst()
+                            .isPresent();
+                    if (hasDefReaction) {
+                        playable = true;
+                        break;
+                    }
+                }
+            }
         }
         referendum.set(Attributes.REFERENDUM_STATE, prevState);
         referendum.set(Attributes.IMPULSE_PLAYER, prevImpulse);
@@ -3587,6 +3800,21 @@ public class GameEventHandler {
         Objects.requireNonNull(card, "card is null");
         if (card.type() != EntityType.CARD || !card.isInPlay()) {
             return;
+        }
+        // [LSJ 20021128]: Burning an in-play permanent also burns cards attached to it
+        // (e.g., Elder Michaelis's Hold's chosen action modifier).
+        for (View attached : List.copyOf(card.attachedViews())) {
+            card.detachView(attached);
+            if (attached.type() == EntityType.CARD) {
+                UUID attOwnerId = attached.ownerId();
+                PlayerView attOwner = game.view().player(attOwnerId);
+                attached.set(Attributes.INDEX, attOwner.ashHeap().size());
+                if (attached.optionalInteger(Attributes.COUNTERS).isPresent()) {
+                    attached.set(Attributes.COUNTERS, (String) null);
+                }
+                attached.moveTo(Region.ASH_HEAP);
+                attOwner.reconcile();
+            }
         }
         View host = card.optionalId(Attributes.ATTACHED_TO)
                 .map(game::getView)

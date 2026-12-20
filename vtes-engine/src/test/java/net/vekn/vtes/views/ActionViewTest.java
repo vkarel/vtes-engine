@@ -1009,10 +1009,10 @@ class ActionViewTest {
         assertThatThrownBy(() -> action.declineBlocks(f.bob().id()))
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
-        // Reactions: Obedience and generic reaction ARE usable; +1 intercept reaction
-        // is NOT usable
+        // Reactions: Obedience (.onlyWhenBlocked()) IS usable; generic non-blocked
+        // reaction and +1 intercept reaction are NOT usable once the action is blocked
         assertThat(obedience.isUsable(f.game(), f.bobBlocker1())).isTrue();
-        assertThat(genericReact.isUsable(f.game(), f.bobBlocker1())).isTrue();
+        assertThat(genericReact.isUsable(f.game(), f.bobBlocker1())).isFalse();
         assertThat(interceptReact.isUsable(f.game(), f.bobBlocker1())).isFalse();
 
         // Bob plays Obedience -> resets consecutive passes so Bob -> Alice -> Charles

@@ -113,6 +113,7 @@ public final class AllyCardsRtoZ {
         add(cards, CardBuilder.create("101645")
                 .name("Rock Cat")
                 .type("Ally")
+                .subtype("Gargoyle creature")
                 .life(4)
                 .strength(3)
                 .bleed(0)

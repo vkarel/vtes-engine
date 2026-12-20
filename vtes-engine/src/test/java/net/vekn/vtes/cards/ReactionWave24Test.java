@@ -147,8 +147,11 @@ class ReactionWave24Test {
         t2.passActionImpulseTo(t2.alice());
         t2.declareBlocked(t2.alice());
         t2.passActionImpulseTo(t2.bob());
-        t2.playCardAction(t2.bob(), hc, 1, elder2);
+        t2.playCardAction(t2.bob(), hc, 1, elder2,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, magnum));
         assertThat(magnum.region()).isEqualTo(Region.ASH_HEAP);
+        t2.passAllActionImpulse();
+        assertThat(t2.game().view().currentCombat()).isEmpty();
         assertThat(t2.game().view().currentAction()).isEmpty();
 
         // Revelation of Despair [ser] (101623): burns 1 blood from acting minion
@@ -195,6 +198,7 @@ class ReactionWave24Test {
         t1.enterMinionPhase(t1.alice());
         t1.chooseAction(t1.alice(), StandardGameActions.HUNT, hunter1);
         t1.passCancelWindow();
+        t1.advanceActionTo(ActionState.BLOCKS_DECLINED);
         t1.passActionImpulseTo(t1.bob());
         t1.playCardAction(t1.bob(), fb, 1, banu1);
         t1.resolveCurrentActionUnblocked();
@@ -209,6 +213,7 @@ class ReactionWave24Test {
         t2.enterMinionPhase(t2.alice());
         t2.chooseAction(t2.alice(), StandardGameActions.HUNT, hunter2);
         t2.passCancelWindow();
+        t2.advanceActionTo(ActionState.BLOCKS_DECLINED);
         t2.passActionImpulseTo(t2.bob());
         t2.playCardAction(t2.bob(), tv, 0, min2);
         t2.resolveCurrentActionUnblocked();
@@ -237,7 +242,8 @@ class ReactionWave24Test {
         t1.castVotes(t1.bob(), ventrue, VoteSide.AGAINST, 4);
         t1.passReferendumImpulse(t1.bob());
         t1.passReferendumImpulse(t1.alice());
-        assertThat(t1.alice().pool()).isEqualTo(alicePoolBefore - 5);
+        // Political action has +1 inherent vote FOR vs 4 AGAINST => diff = 3, burn = 1 + 3 = 4
+        assertThat(t1.alice().pool()).isEqualTo(alicePoolBefore - 4);
 
         // Treachery [PRE] (102014): passed referendum burns 1 pool from caller and FOR voters
         CardTestHarness t2 = CardTestHarness.twoPlayer();
@@ -314,10 +320,11 @@ class ReactionWave24Test {
         CardView lop = t2.spawnHandCard(t2.bob(), "101088");
         CombatView cb2 = t2.startCombatAtStep(attacker, allyVamp, CombatStep.BEFORE_RANGE, t2.bob());
         t2.playCardAction(t2.bob(), lop, 0, justicar);
-        assertThat(attacker.region()).isEqualTo(Region.TORPOR);
-        assertThat(allyVamp.region()).isEqualTo(Region.TORPOR);
         assertThat(justicar.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(cb2.step()).isEqualTo(CombatStep.END_OF_COMBAT);
+        t2.finishCombat();
+        assertThat(attacker.region()).isEqualTo(Region.TORPOR);
+        assertThat(allyVamp.region()).isEqualTo(Region.TORPOR);
 
         // Shilmulo Deception [chi] (101766): swaps blocking minion before block resolution
         CardTestHarness t3 = CardTestHarness.twoPlayer();
@@ -364,7 +371,7 @@ class ReactionWave24Test {
         t5.resolveCurrentActionUnblocked();
         assertThat(lockedYoung.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
-        // Vendetta (102101): attaches on 3+ bleed against you
+        // Vendetta (102101): attaches after a 3+ bleed against you succeeds
         CardTestHarness t6 = CardTestHarness.twoPlayer();
         CardView bleeder6 = t6.spawnVampire(t6.alice(), VAMP_YOUNG_SABBAT, 2);
         CardView brujah6 = t6.spawnVampire(t6.bob(), VAMP_BRUJAH_ANTI, 5);
@@ -372,9 +379,9 @@ class ReactionWave24Test {
         t6.enterMinionPhase(t6.alice());
         ActionView act6 = t6.declareBleed(t6.alice(), bleeder6);
         act6.set(Attributes.BLEED_AMOUNT, 3);
+        t6.advanceActionTo(ActionState.POST_ACTION);
         t6.passActionImpulseTo(t6.bob());
         t6.playCardAction(t6.bob(), vendetta, 0, brujah6);
-        t6.resolveCurrentActionUnblocked();
         assertThat(vendetta.region()).isEqualTo(Region.IN_PLAY);
         assertThat(vendetta.optionalId(Attributes.ATTACHED_TO)).contains(bleeder6.id());
     }

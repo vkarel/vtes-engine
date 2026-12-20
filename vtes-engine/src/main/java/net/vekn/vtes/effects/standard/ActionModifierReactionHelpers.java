@@ -789,8 +789,106 @@ public final class ActionModifierReactionHelpers {
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !v.isContested());
         if (actingReady && defendingReady) {
-            CombatView.createStandalone(game, actingId, defendingId);
+            CombatView combat = CombatView.createStandalone(game, actingId, defendingId);
+            attachQueuedCombatEffects(game, combat);
         }
+    }
+
+    /**
+     * Attaches any combat effect definitions queued in {@link Attributes#QUEUED_COMBAT_EFFECT_IDS}
+     * (formatted as comma-separated {@code <targetMinionUuid>:<combatEffectDefId>} entries) to
+     * {@code combat} and clears the queue attribute.
+     *
+     * @param game   the current game instance
+     * @param combat the newly launched combat view
+     */
+    public static void attachQueuedCombatEffects(Game game, CombatView combat) {
+        if (game == null || combat == null) {
+            return;
+        }
+        String raw = game.view().optionalString(Attributes.QUEUED_COMBAT_EFFECT_IDS).orElse("");
+        game.view().set(Attributes.QUEUED_COMBAT_EFFECT_IDS, (String) null);
+        if (raw.isBlank()) {
+            return;
+        }
+        for (String entry : raw.split(",")) {
+            int sep = entry.indexOf('|');
+            if (sep <= 0 || sep >= entry.length() - 1) {
+                continue;
+            }
+            try {
+                UUID targetId = UUID.fromString(entry.substring(0, sep).trim());
+                String defId = entry.substring(sep + 1).trim();
+                if (!defId.isEmpty()) {
+                    net.vekn.vtes.cards.library.LibraryCardSupport.attachCombatEffect(game, combat, defId, targetId);
+                }
+            } catch (IllegalArgumentException ignored) {
+                // ignore malformed entry
+            }
+        }
+    }
+
+    /**
+     * Tests whether locked minion {@code candidate} may play an unlock-and-attempt-block reaction
+     * right now (either during {@link ActionState#SELECT_BLOCKERS} with no blocker declared, or
+     * during {@link ActionState#BLOCK_ATTEMPT} when {@code candidate} is already the declared
+     * blocking minion via a wake effect per {@code [ANK 20181122-2]}).
+     *
+     * @param game      the game instance
+     * @param candidate the locked candidate blocking minion view
+     * @return {@code true} if {@code candidate} may unlock and attempt to block
+     */
+    public static boolean canMinionAttemptUnlockBlock(Game game, View candidate) {
+        if (game == null || candidate == null
+                || !isMinion().test(game, candidate)
+                || !isReady().test(game, candidate)
+                || !CardRequirements.isLocked().test(game, candidate)) {
+            return false;
+        }
+        ActionView action = game.view().currentAction().orElse(null);
+        if (action == null) {
+            return false;
+        }
+        UUID controllerId = candidate.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (controllerId == null
+                || !Optional.of(controllerId).equals(action.impulsePlayerId())
+                || controllerId.equals(action.actingPlayerId())) {
+            return false;
+        }
+        // [ANK 20181122-2]: Also usable by a locked (woken) vampire who is already attempting to block.
+        if (action.state() == ActionState.BLOCK_ATTEMPT
+                && Optional.of(candidate.id()).equals(action.blockingMinionId())) {
+            return true;
+        }
+        if (action.state() != ActionState.SELECT_BLOCKERS
+                || action.blockingMinionId().isPresent()) {
+            return false;
+        }
+        if (action.hasDeclinedBlocks(controllerId)
+                || action.hasAttemptedBlock(candidate.id())
+                || action.isBlockingForbidden(candidate)
+                || !action.canMinionPayBlockAttemptCosts(candidate)) {
+            return false;
+        }
+        if (StandardGameActions.CARD_PROPAGANDA.equals(action.optionalCardId().orElse(null))
+                && CardRequirements.isTitled().test(game, candidate)) {
+            return false;
+        }
+        // [ANK 20260317]: Forced-block reaction cards replace BEFORE burning top of library
+        // for Parijat-style library burn costs, so library must cover replacement draw + burn.
+        int libraryBurnCost = net.vekn.vtes.effects.ActionModifier.blockAttemptLibraryBurnCost(
+                game, action, action.actingMinion(), candidate);
+        if (libraryBurnCost > 0) {
+            PlayerView ctrl = game.view().player(controllerId);
+            if (ctrl != null) {
+                int replacementNeeded = ctrl.hand().size() <= ctrl.handSize() ? 1 : 0;
+                if (ctrl.library().size() < libraryBurnCost + replacementNeeded) {
+                    return false;
+                }
+            }
+        }
+        return Optional.of(controllerId).equals(action.currentBlockingPlayerId())
+                || (action.isCrossTableBlockWindowOpen() && action.allowsPassiveCrossTableBlock(candidate));
     }
 
     /**
@@ -913,6 +1011,18 @@ public final class ActionModifierReactionHelpers {
      * @param permanent the in-play permanent card view to burn
      */
     public static void burnPermanentToAshHeap(Game game, View permanent) {
+        // [LSJ 20021128]: Burning an in-play permanent also burns cards attached to it
+        // (e.g., Elder Michaelis's Hold's chosen action modifier).
+        for (View attached : List.copyOf(permanent.attachedViews())) {
+            permanent.detachView(attached);
+            if (attached.type() == EntityType.CARD) {
+                UUID attOwnerId = attached.optionalId(Attributes.OWNER).orElse(null);
+                attached.moveTo(Region.ASH_HEAP);
+                if (attOwnerId != null) {
+                    game.view().player(attOwnerId).reconcile();
+                }
+            }
+        }
         UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
         UUID ctrlId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
         UUID attachedToId = permanent.optionalId(Attributes.ATTACHED_TO).orElse(null);
@@ -960,6 +1070,7 @@ public final class ActionModifierReactionHelpers {
         return ActionEffectDefinition.reaction()
                 .id(EYES_OF_THE_WILD_INTERCEPT)
                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Eyes of the Wild")
+                .onAttach((game, action, effect) -> effect.subject().ifPresent(s -> payBlood(s, 1)))
                 .build();
     }
 
@@ -970,14 +1081,13 @@ public final class ActionModifierReactionHelpers {
                 .assignable(isVampire())
                 .usable(allOf(
                         CardRequirements.isReadyToReact(),
-                        canPayBlood(1),
+                        CardRequirements.hasRawBlood(1),
                         canGainIntercept(),
                         (game, subject) -> game != null && subject != null && game.view().currentAction()
                                 .map(a -> a.attachedEffects().stream()
                                         .anyMatch(e -> "102222".equals(e.optionalCardId().orElse(null))
                                                 && Optional.of(subject.id()).equals(e.subjectId())))
                                 .orElse(false)))
-                .variableBloodCost((game, av) -> 1)
                 .build();
     }
 
@@ -985,8 +1095,18 @@ public final class ActionModifierReactionHelpers {
         return ActionEffectDefinition.reaction()
                 .id(TRUTH_IN_DARKNESS_UNLOCK)
                 .usableAfterBlocking()
-                .onAttach((game, action, effect) -> effect.subject()
-                        .ifPresent(s -> s.set(Attributes.LOCKED, false)))
+                .onAttach((game, action, effect) -> effect.subject().ifPresent(s -> {
+                    StandardGameActions.payBlood(s, 1);
+                    s.set(Attributes.LOCKED, false);
+                    action.attachedEffects().stream()
+                            .filter(e -> "102284".equals(e.optionalCardId().orElse(null))
+                                    && Optional.of(s.id()).equals(e.subjectId())
+                                    && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                                    e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                                    && !e.optionalBoolean(Attributes.TRUTH_IN_DARKNESS_UNLOCK_USED, false))
+                            .findFirst()
+                            .ifPresent(e -> e.set(Attributes.TRUTH_IN_DARKNESS_UNLOCK_USED, true));
+                }))
                 .build();
     }
 
@@ -998,24 +1118,23 @@ public final class ActionModifierReactionHelpers {
                 .usable(allOf(
                         isReady(),
                         CardRequirements.isLocked(),
-                        canPayBlood(1),
+                        hasRawBlood(1),
                         (game, subject) -> game != null && subject != null && game.view().currentAction()
                                 .map(a -> a.attachedEffects().stream()
                                         .anyMatch(e -> "102284".equals(e.optionalCardId().orElse(null))
                                                 && Optional.of(subject.id()).equals(e.subjectId())
                                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                                                e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))))
+                                                e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                                                && !e.optionalBoolean(Attributes.TRUTH_IN_DARKNESS_UNLOCK_USED, false)))
                                 .orElse(false)))
-                .variableBloodCost((game, av) -> 1)
                 .build();
     }
 
     /**
      * Attaches {@code Melange [AUS]} to the acting minion when the reacting vampire
-     * blocks,
-     * preserving the reacting player as controller and recording the reacting
-     * vampire in
-     * {@link Attributes#SUBJECT}.
+     * blocks, preserving the reacting player as controller and recording the reacting
+     * vampire in {@link Attributes#SUBJECT}. Enforces {@code [ANK 20220805]} (card must
+     * still be in {@link Region#ASH_HEAP}) and {@code actingMinion.isInPlay()}.
      *
      * @param game   the current game instance
      * @param action the blocked action view
@@ -1031,14 +1150,19 @@ public final class ActionModifierReactionHelpers {
         }
         View actingMinion = action.actingMinion();
         UUID sourceId = effect.optionalId(Attributes.SOURCE_CARD).orElse(null);
-        if (actingMinion == null || sourceId == null) {
+        if (actingMinion == null || !actingMinion.isInPlay() || sourceId == null || !game.hasView(sourceId)) {
             return;
         }
         View card = game.getView(sourceId);
+        // [ANK 20220805]: Melange must still be in the ash heap to move into play.
+        if (card.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP) {
+            return;
+        }
         card.moveTo(Region.IN_PLAY);
         effect.effectPlayerId().ifPresent(pid -> card.set(Attributes.CONTROLLER, pid));
         card.set(Attributes.SUBJECT, subjectId);
         actingMinion.attachView(card);
+        card.syncProvidedGameActions();
         actingMinion.reconcile();
         effect.effectPlayerId().ifPresent(pid -> game.view().player(pid).reconcile());
     }
@@ -1063,8 +1187,7 @@ public final class ActionModifierReactionHelpers {
         if (subject == null) {
             return;
         }
-        boolean thisMinionBlocked = action.outcome().orElse(ActionOutcome.FAILED) == ActionOutcome.BLOCKED
-                && Optional.of(subject.id()).equals(action.blockingMinionId());
+        boolean thisMinionBlocked = action.hasMinionBlocked(subject.id());
         if (thisMinionBlocked) {
             return;
         }
@@ -1137,9 +1260,7 @@ public final class ActionModifierReactionHelpers {
         if (!isWraithOrZombie) {
             return false;
         }
-        return game.view().currentAction()
-                .map(a -> !a.isAwakeForAction(view.id()))
-                .orElse(false);
+        return !CardRequirements.isAwakeForCurrentAction().test(game, view);
     }
 
     /**
@@ -1705,6 +1826,21 @@ public final class ActionModifierReactionHelpers {
             if (action.optionalBoolean("intoThinAirInterceptAvailable", false)) {
                 var def = game.gameActionDefinitions()
                         .findById("101001:burn_intercept").orElse(null);
+                if (def != null && def.isUsable(game, subject)) {
+                    if (result == null) {
+                        result = new ArrayList<>(2);
+                    }
+                    result.add(def);
+                }
+            }
+            if (action.attachedEffects().stream().anyMatch(e ->
+                    "101840".equals(e.optionalCardId().orElse(null))
+                            && Optional.of(subject.id()).equals(e.subjectId())
+                            && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                            e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                            && !e.optionalBoolean(Attributes.SPEAK_WITH_SPIRITS_USED, false))) {
+                var def = game.gameActionDefinitions()
+                        .findById("101840:burn_intercept").orElse(null);
                 if (def != null && def.isUsable(game, subject)) {
                     if (result == null) {
                         result = new ArrayList<>(2);

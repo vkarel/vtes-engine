@@ -253,8 +253,16 @@ public class GameView extends View {
         set(Attributes.PHASE, phase);
         set(Attributes.GAME_WINDOW, baseWindowForPhase(phase));
         if (activeId.isPresent()) {
-            fireTriggers(TriggerContext.phaseBegin(phase, activeId.get()));
             PlayerView active = player(activeId.get());
+            if (phase == Phase.UNLOCK) {
+                // [ANK 20200629-2] [LSJ 20091208] [RTR 19951017]: Replace cards delayed until
+                // the unlock phase BEFORE unlocking cards or running other unlock-phase triggers.
+                if (!active.isOusted() && active.releaseDelayedReplacements(Phase.UNLOCK) > 0
+                        && active.hand().size() < active.effectiveHandSize()) {
+                    game().queue().push(Events.drawToHandsize(active.id()));
+                }
+            }
+            fireTriggers(TriggerContext.phaseBegin(phase, activeId.get()));
             if (phase == Phase.UNLOCK) {
                 active.set(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0);
                 net.vekn.vtes.effects.standard.StandardGameActions.burnShadowCloaksForPlayer(game(), active.id());
@@ -296,7 +304,7 @@ public class GameView extends View {
                             }
                         });
             }
-            if (!active.isOusted() && active.releaseDelayedReplacements(phase) > 0
+            if (phase != Phase.UNLOCK && !active.isOusted() && active.releaseDelayedReplacements(phase) > 0
                     && active.hand().size() < active.effectiveHandSize()) {
                 game().queue().push(Events.drawToHandsize(active.id()));
             }
@@ -406,20 +414,32 @@ public class GameView extends View {
         net.vekn.vtes.effects.standard.StandardGameActions.burnAllInPlayLoups(game());
         StandardGameActions.returnTemporaryControlMinions(game());
         TimedMinionRestrictions.expireForTurnEnd(game());
+        // Release "Do not replace until after the current turn" cards (e.g. Sonar) for all active players
+        List<PlayerView> allPlayers = players();
+        if (allPlayers != null) {
+            for (PlayerView pv : allPlayers) {
+                if (!pv.isOusted() && pv.releaseDelayedEndOfTurnReplacements() > 0
+                        && pv.hand().size() < pv.effectiveHandSize()) {
+                    game().queue().push(Events.drawToHandsize(pv.id()));
+                }
+            }
+        }
         UUID incomingId = outgoing.preyId();
         set(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1) + 1);
         set(Attributes.ACTIVE_PLAYER, incomingId);
         set(Attributes.PHASE, Phase.UNLOCK);
         set(Attributes.GAME_WINDOW, baseWindowForPhase(Phase.UNLOCK));
-        fireTriggers(TriggerContext.phaseBegin(Phase.UNLOCK, incomingId));
         PlayerView incoming = player(incomingId);
-        net.vekn.vtes.effects.standard.StandardGameActions.burnShadowCloaksForPlayer(game(), incomingId);
-        net.vekn.vtes.effects.standard.StandardGameActions.clearShadowSentinelForPlayer(game(), incomingId);
-        TimedMinionRestrictions.expireForPlayerUnlock(game(), incomingId);
+        // [ANK 20200629-2] [LSJ 20091208] [RTR 19951017]: Replace cards delayed until
+        // the unlock phase BEFORE unlocking cards or running other unlock-phase triggers.
         if (!incoming.isOusted() && incoming.releaseDelayedReplacements(Phase.UNLOCK) > 0
                 && incoming.hand().size() < incoming.effectiveHandSize()) {
             game().queue().push(Events.drawToHandsize(incoming.id()));
         }
+        fireTriggers(TriggerContext.phaseBegin(Phase.UNLOCK, incomingId));
+        net.vekn.vtes.effects.standard.StandardGameActions.burnShadowCloaksForPlayer(game(), incomingId);
+        net.vekn.vtes.effects.standard.StandardGameActions.clearShadowSentinelForPlayer(game(), incomingId);
+        TimedMinionRestrictions.expireForPlayerUnlock(game(), incomingId);
     }
 
     /**

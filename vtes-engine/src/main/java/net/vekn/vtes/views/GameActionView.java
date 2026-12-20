@@ -170,6 +170,11 @@ public class GameActionView extends View {
                             set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
                             delayed = true;
                         }
+                        if (this.definition.delayReplacementUntilEndOfTurn() && !delayed) {
+                            player.addDelayedEndOfTurnReplacement(drawCtx);
+                            set(Attributes.DELAYED_END_OF_TURN_REPLACEMENT_ADDED, true);
+                            delayed = true;
+                        }
                         boolean skidmarkActingNow = game().view().currentAction()
                                 .map(ActionView::actingMinion)
                                 .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null)
@@ -581,6 +586,10 @@ public class GameActionView extends View {
             if (optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)
                     && definition().delayedReplacementUntil() != null) {
                 player.removeDelayedReplacement(definition().delayedReplacementUntil(), playedCardId);
+                hadDelayed = true;
+            }
+            if (optionalBoolean(Attributes.DELAYED_END_OF_TURN_REPLACEMENT_ADDED, false)) {
+                player.removeDelayedEndOfTurnReplacement(playedCardId);
                 hadDelayed = true;
             }
             if (optionalBoolean(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, false)) {

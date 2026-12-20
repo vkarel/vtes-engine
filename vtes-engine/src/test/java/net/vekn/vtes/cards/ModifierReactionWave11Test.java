@@ -501,7 +501,7 @@ class ModifierReactionWave11Test {
         assertThat(aaBob.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(act6.intercept()).isEqualTo(1);
 
-        // 7. Speak with Spirits (101840): [SPI] burn 1 blood, unlock & attempt block +1 intercept (action _4)
+        // 7. Speak with Spirits (101840): [SPI] unlock & attempt block (_3), then burn 1 blood for +1 intercept
         CardTestHarness t7 = CardTestHarness.twoPlayer();
         CardView actor7 = t7.spawnVampire(t7.alice(), VAMP_SABBAT, 6);
         actor7.set(Attributes.STEALTH, 1); // intercept needed
@@ -511,8 +511,10 @@ class ModifierReactionWave11Test {
         t7.enterMinionPhase(t7.alice());
         ActionView act7 = t7.declareBleed(t7.alice(), actor7);
         t7.passActionImpulse(t7.alice());
-        t7.playAction(t7.bob(), "101840_4", spiBob, sws);
+        t7.playAction(t7.bob(), "101840_3", spiBob, sws);
         assertThat(spiBob.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        t7.passActionImpulseTo(t7.bob());
+        t7.playAction(t7.bob(), "101840:burn_intercept", spiBob, spiBob);
         assertThat(spiBob.integerValue(Attributes.BLOOD, 0).value()).isEqualTo(5);
         assertThat(act7.intercept()).isEqualTo(1);
 
@@ -540,7 +542,9 @@ class ModifierReactionWave11Test {
         t9.passReferendumImpulse(t9.alice());
         int baseAgainst = ref9.availableVotesForMinion(demBob, VoteSide.AGAINST);
         t9.playAction(t9.bob(), "102197_2", demBob, wac);
-        assertThat(ref9.availableVotesForMinion(demBob, VoteSide.AGAINST)).isEqualTo(baseAgainst + 4);
+        // [LSJ 20031119]: gaining against-only votes immediately forces the vampire to vote AGAINST
+        assertThat(ref9.castVotesAgainst()).isEqualTo(baseAgainst + 4);
+        assertThat(ref9.availableVotesForMinion(demBob, VoteSide.AGAINST)).isZero();
     }
 
     // -------------------------------------------------------------------------
@@ -638,7 +642,7 @@ class ModifierReactionWave11Test {
         assertThat(z1.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(z2.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
-        // 7. Minor Irritation (101221): when successfully blocking younger vampire -> unlocks in POST_BLOCK
+        // 7. Minor Irritation (101221): when successfully blocking younger vampire before combat -> does not lock for blocking
         CardTestHarness t7 = CardTestHarness.twoPlayer();
         CardView youngActor = t7.spawnVampire(t7.alice(), VAMP_LOW_CAP, 2); // cap 2
         CardView elderBob = t7.spawnVampire(t7.bob(), VAMP_SABBAT, 6); // cap 10
@@ -647,14 +651,15 @@ class ModifierReactionWave11Test {
         t7.declareBleed(t7.alice(), youngActor);
         t7.passActionImpulse(t7.alice());
         t7.declareBlock(t7.bob(), elderBob);
+        t7.passActionImpulseTo(t7.alice());
+        t7.declareBlocked(t7.alice());
+        t7.playAction(t7.bob(), "101221", elderBob, mi7);
         t7.passAllActionImpulse();
-        // Resolve the 1-round combat with both dodging so combat ends cleanly and POST_BLOCK opens
+        // Resolve the 1-round combat with both dodging so combat ends cleanly
         t7.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t7.chooseStrike(t7.alice(), StrikeKind.DODGE);
         t7.chooseStrike(t7.bob(), StrikeKind.DODGE);
         t7.finishCombat();
-        assertThat(t7.currentAction().state()).isEqualTo(ActionState.POST_BLOCK);
-        t7.playAction(t7.bob(), "101221", elderBob, mi7);
         assertThat(elderBob.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
         // 8. Their Master's Voice (101967): Tremere unlock slave Gargoyle (or gargoyle creature ally)
@@ -672,7 +677,7 @@ class ModifierReactionWave11Test {
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, slaveGarg.id()));
         assertThat(slaveGarg.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
-        // 9. Veil of Silence (102096): [QUI] blocking vampire gets first strike (hand/melee) & forbids dodge round 1
+        // 9. Veil of Silence (102096): [QUI] successfully blocking vampire gets first strike (hand/melee) & forbids dodge round 1
         CardTestHarness t9 = CardTestHarness.twoPlayer();
         CardView actor9 = t9.spawnVampire(t9.alice(), VAMP_SABBAT, 6);
         CardView quiBob = t9.spawnVampire(t9.bob(), VAMP_QUI, 6);
@@ -681,6 +686,8 @@ class ModifierReactionWave11Test {
         t9.declareBleed(t9.alice(), actor9);
         t9.passActionImpulse(t9.alice());
         t9.declareBlock(t9.bob(), quiBob);
+        t9.passActionImpulseTo(t9.alice());
+        t9.declareBlocked(t9.alice());
         t9.playAction(t9.bob(), "102096_2", quiBob, vos);
         t9.passAllActionImpulse();
         CombatView combat9 = t9.currentCombat();

@@ -298,8 +298,9 @@ public class PlayerView extends View {
         int phaseCount = parseDelayedReplacements().values().stream().mapToInt(Integer::intValue).sum();
         int actionCount = optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0);
         int combatCount = optionalInteger(Attributes.DELAYED_COMBAT_REPLACEMENTS, 0);
+        int endOfTurnCount = optionalInteger(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, 0);
         int hagarCount = optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0);
-        return phaseCount + actionCount + combatCount + hagarCount;
+        return phaseCount + actionCount + combatCount + endOfTurnCount + hagarCount;
     }
 
     /**
@@ -463,6 +464,57 @@ public class PlayerView extends View {
             return 0;
         }
         promoteDelayedDrawContexts("COMBAT");
+        return current;
+    }
+
+    /**
+     * Records one card whose replacement (with optional {@link DrawContext}) is delayed until
+     * the end of the current turn (e.g. {@code Sonar}).
+     *
+     * @param context optional draw context to promote when the current turn ends
+     */
+    public void addDelayedEndOfTurnReplacement(DrawContext context) {
+        int current = optionalInteger(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, 0);
+        set(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, current + 1);
+        if (context != null) {
+            addDelayedDrawContext("END_OF_TURN", context);
+        }
+    }
+
+    /**
+     * Removes one pending end-of-turn delayed replacement (e.g. when cancelling argument gathering
+     * or cancelling a card as played per {@code [LSJ 20080630]}).
+     *
+     * @param sourceCardId optional card entity UUID whose delayed context should be removed
+     */
+    public void removeDelayedEndOfTurnReplacement(UUID sourceCardId) {
+        int current = optionalInteger(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, 0);
+        if (current <= 1) {
+            set(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, (String) null);
+        } else {
+            set(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, current - 1);
+        }
+        if (sourceCardId != null) {
+            removeDelayedDrawContext("END_OF_TURN", sourceCardId);
+        }
+    }
+
+    /**
+     * Releases and clears any card replacements delayed until after the current turn,
+     * promoting any associated delayed {@link DrawContext} entries into the pending draw queue.
+     *
+     * @return number of end-of-turn delayed replacements released
+     */
+    public int releaseDelayedEndOfTurnReplacements() {
+        int current = optionalInteger(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, 0);
+        if (current <= 0) {
+            return 0;
+        }
+        set(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, (String) null);
+        if (deferDelayedReplacementsToHagarIfActive("END_OF_TURN", current)) {
+            return 0;
+        }
+        promoteDelayedDrawContexts("END_OF_TURN");
         return current;
     }
 
