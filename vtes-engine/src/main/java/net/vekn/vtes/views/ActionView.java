@@ -438,6 +438,14 @@ public class ActionView extends View {
             }
         }
 
+        actionView.sourceCard()
+                .filter(src -> src.isInPlay()
+                        && src.attachedToId().map(actingMinion.id()::equals).orElse(false)
+                        && src.optionalCard()
+                        .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                        .orElse(false))
+                .ifPresent(src -> actionView.set("requireProviderAttachedToActor", true));
+
         dispatchImmediateTriggers(game, TriggerContext.actionDeclared(actingMinion.id(), actionView.id()));
         if (ActionModifier.failsOnAnnouncement(game, actionView, actingMinion, actingPlayerId)) {
             actionView.enterResolving(ActionOutcome.FAILED);
@@ -513,7 +521,9 @@ public class ActionView extends View {
                 findPlayerView(game, targetPlayerId)
                         .filter(p -> !p.isOusted())
                         .ifPresent(p -> order.add(p.id()));
-            } else if (targetPlayerId == null) {
+                return order;
+            }
+            if (targetPlayerId == null) {
                 PlayerView cursor = findPlayerView(game, actingPlayerId).orElse(null);
                 while (cursor != null) {
                     UUID nextId = cursor.optionalId(Attributes.PREY).orElse(null);
@@ -526,8 +536,10 @@ public class ActionView extends View {
                     }
                     cursor = next;
                 }
+                return order;
             }
-            return order;
+            // Self-targeted directed action (targetPlayerId.equals(actingPlayerId)):
+            // per VTES rules, treated as undirected (prey, then predator may block).
         }
         findPlayerView(game, actingPlayerId).ifPresent(actor -> {
             actor.optionalId(Attributes.PREY)
@@ -750,7 +762,21 @@ public class ActionView extends View {
      * @return the action kind, defaulting to {@link ActionKind#OTHER}
      */
     public ActionKind actionKind() {
-        return optionalEnum(Attributes.ACTION_KIND, ActionKind.class, ActionKind.OTHER);
+        ActionKind explicit = optionalEnum(Attributes.ACTION_KIND, ActionKind.class, null);
+        if (explicit != null && explicit != ActionKind.OTHER) {
+            return explicit;
+        }
+        String defId = optionalString(Attributes.ACTION_DEFINITION_ID).orElse("");
+        boolean isPrimaryEquipmentEquip = sourceCard()
+                .flatMap(View::optionalCard)
+                .filter(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                .map(Card::id)
+                .map(cid -> cid.equals(defId) || defId.startsWith(cid + "_"))
+                .orElse(false);
+        if (isPrimaryEquipmentEquip) {
+            return ActionKind.EQUIP;
+        }
+        return explicit != null ? explicit : ActionKind.OTHER;
     }
 
     /**
@@ -1532,7 +1558,12 @@ public class ActionView extends View {
                 })
                 .sum() + unholyBonus;
         int modifierBleed = ActionModifier.bleedDelta(game(), this, actor, target);
-        return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + modifierBleed);
+        int cameraPhoneDeduction = net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                .isCameraPhoneBleedAction(this)
+                ? net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                .excludedOtherEquipmentBleedBonus(game(), this, actor)
+                : 0;
+        return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + modifierBleed - cameraPhoneDeduction);
     }
 
     /**
@@ -3118,7 +3149,6 @@ public class ActionView extends View {
         if (outcome == ActionOutcome.BLOCKED) {
             blockingMinionId().ifPresent(this::recordBlockedMinion);
             optionalId(Attributes.COTERIE_PARTNER_MINION).ifPresent(this::recordBlockedMinion);
-            burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop();
         }
         if (outcome == ActionOutcome.BLOCKED || outcome == ActionOutcome.FAILED) {
             dispatchImmediateTriggers(game(), TriggerContext.actionResolved(id(), outcome));
@@ -3137,24 +3167,33 @@ public class ActionView extends View {
         finishReferendum(outcome);
     }
 
-    private void burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop() {
-        View blocker = blockingMinionId().flatMap(id -> findView(game(), id)).orElse(null);
-        if (blocker == null) {
+    /**
+     * Burns {@code Unlicensed Taxicab} ({@code 102078}) immediately when the acting minion is blocked
+     * by a Prince or Archbishop ({@code [ANK 20220116]} / {@code [RTR 19991206]}), before
+     * {@code ACTION_BLOCKED} cards/effects such as {@code Change of Target}.
+     *
+     * @param game    active game
+     * @param action  blocked action view
+     * @param blocker blocking minion view
+     */
+    public static void burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop(
+            Game game, ActionView action, View blocker) {
+        if (game == null || action == null || blocker == null) {
             return;
         }
-        String title = blocker.value(Attributes.TITLE, "").value();
-        if (!"Prince".equalsIgnoreCase(title) && !"Archbishop".equalsIgnoreCase(title)) {
+        if (!CardRequirements.hasAnyTitle(Title.PRINCE, Title.ARCHBISHOP).test(game, blocker)) {
             return;
         }
-        View acting = findView(game(), actingMinionId()).orElse(null);
-        if (acting == null) {
+        View acting = findView(game, action.actingMinionId()).orElse(null);
+        if (acting == null || acting.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()) {
             return;
         }
         for (View attached : List.copyOf(acting.attachedViews())) {
-            if ("102078".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
-                    && attached instanceof CardView cv) {
-                cv.set(Attributes.ATTACHED_TO, (UUID) null);
-                cv.moveTo(Region.ASH_HEAP);
+            if (attached.isInPlay()
+                    && !attached.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, attached)
+                    && "102078".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                StandardGameActions.burnPermanentToAshHeap(game, attached);
             }
         }
     }
@@ -3292,6 +3331,10 @@ public class ActionView extends View {
         UUID previousImpulse = impulsePlayerId().orElse(null);
         set(Attributes.IMPULSE_PLAYER, playerId);
         try {
+            if (net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersTtoZ
+                    .hasPlayableZaireRiverFerryAnnouncement(game(), this, playerId)) {
+                return true;
+            }
             return player.hand().stream()
                     .map(CardView::card)
                     .flatMap(card -> card.gameActionIds().stream()

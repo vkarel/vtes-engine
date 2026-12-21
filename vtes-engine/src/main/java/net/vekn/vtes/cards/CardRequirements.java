@@ -95,6 +95,10 @@ public final class CardRequirements {
         if (actionView == null || target == null || !target.isInPlay() || target.isAnyContested()) {
             return false;
         }
+        if (net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
+                .forbidsGameActionTargetingBearer(actionView.game(), actionView, target)) {
+            return true;
+        }
         var def = actionView.definition();
         if (def.type() == net.vekn.vtes.enums.GameActionType.MASTER
                 && hasCardFlag(target, Attributes.IMMUNE_TO_OTHER_PLAYER_MASTERS)
@@ -884,6 +888,8 @@ public final class CardRequirements {
                 && (effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE
                 || canPlayCardsAsBasicDiscipline(subject)
                 || canPlayBasicNecromancyViaPhagian(game, subject, key)
+                || net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                .canPlayBasicTemporisViaAmulet(game, subject, key)
                 || isPetaniquaAdvWerewolfRecruit(subject)
                 || isWinterlichChangelingRecruit(game, subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, false)));
@@ -954,6 +960,10 @@ public final class CardRequirements {
                     || activePlay.actionType() == null
                     || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.MODIFIER
                     || activePlay.actionType() == net.vekn.vtes.enums.GameActionType.COMBAT)) {
+                return true;
+            }
+            if (net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                    .isConcoctionDisciplineForbidden(game, subject)) {
                 return true;
             }
             net.vekn.vtes.views.CombatView combat = game.view().currentCombat().orElse(null);

@@ -313,19 +313,34 @@ class V5CorePreconsBatch1Test {
         });
 
         CardView kevlar = spawnMinion(t, t.alice(), "101040", Region.IN_PLAY, 1);
+        CardView magnum = spawnMinion(t, t.bob(), "100001", Region.IN_PLAY, 1);
         roger.attachView(kevlar);
+        enemy.attachView(magnum);
         t.game().reconcile();
-        combat2.setStep(CombatStep.DAMAGE_RESOLUTION);
-        combat2.set(Attributes.IMPULSE_PLAYER, t.alice().id());
-        combat2.addPendingDamagePacket(new DamagePacket(
-                99, roger.id(), DamageSourceKind.MINION, enemy.id(), "100001",
-                DamageType.NORMAL, 2, 0, false, false));
-        chooseAction(t, t.aliceExt(), t.alice(), "101040:prevent_damage", t.alice().id(), kevlar.id());
-        assertThat(combat2.pendingDamagePackets().stream()
-                .filter(p -> p.packetId() == 99).findFirst().orElseThrow().remaining()).isEqualTo(0);
-
         t.game().view().set(Attributes.CURRENT_COMBAT, (UUID) null);
         t.game().removeEntity(combat2.id());
+        CombatView combat3 = CombatView.createStandalone(t.game(), roger.id(), enemy.id());
+        combat3.setStep(CombatStep.DAMAGE_RESOLUTION);
+        combat3.set(Attributes.IMPULSE_PLAYER, t.alice().id());
+        combat3.addPendingDamagePacket(DamagePacket.builder()
+                .packetId(99)
+                .targetMinionId(roger.id())
+                .sourceKind(DamageSourceKind.MINION)
+                .sourceEntityId(enemy.id())
+                .sourceCardId("100001")
+                .weaponEntityId(magnum.id())
+                .damageType(DamageType.NORMAL)
+                .initialAmount(2)
+                .build());
+        var kevlarGrant = combat3.availablePreventionGrants(roger.id()).stream()
+                .filter(g -> g.spec().grantId().equals("gun"))
+                .findFirst().orElseThrow();
+        combat3.preventDamage(t.alice().id(), kevlarGrant.sourceId(), kevlarGrant.spec().grantId(), 99, 2);
+        assertThat(combat3.pendingDamagePackets().stream()
+                .filter(p -> p.packetId() == 99).mapToInt(DamagePacket::remaining).sum()).isEqualTo(0);
+
+        t.game().view().set(Attributes.CURRENT_COMBAT, (UUID) null);
+        t.game().removeEntity(combat3.id());
         t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
         CardView bowl = spawnMinion(t, t.bob(), "100243", Region.IN_PLAY, 1);
         enemy.attachView(bowl);

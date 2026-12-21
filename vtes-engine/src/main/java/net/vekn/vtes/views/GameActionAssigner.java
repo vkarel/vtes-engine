@@ -21,11 +21,14 @@ final class GameActionAssigner {
             "100897:enter_combat",
             "101195:bleed",
             "101384:burn",
+            "101732:steal",
+            "101733:burn",
             "101872:burn",
             "100084:burn_referendum",
             "101191:destroy",
             "102003:enter_combat",
-            "102101:enter_combat");
+            "102101:enter_combat",
+            "102102:rush");
 
     private final View owner;
     private final GameActionMap gameActions = GameActionMap.create();

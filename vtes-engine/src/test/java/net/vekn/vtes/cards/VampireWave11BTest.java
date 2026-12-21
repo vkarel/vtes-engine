@@ -144,9 +144,8 @@ class VampireWave11BTest {
 
         // Negative checks placed last: Beast cannot equip equipment or play action cards
         beast.set(Attributes.LOCKED, false);
-        assertThatThrownBy(() -> t.playFirstUsableAction(t.alice(), beast, aliceMagnum))
-                .isInstanceOf(EngineInvalidArgumentException.class)
-                .hasMessageContaining("Beast");
+        assertThatThrownBy(() -> t.chooseAction(t.alice(), "100001", beast, aliceMagnum))
+                .isInstanceOf(EngineInvalidArgumentException.class);
 
         CardTestHarness t2 = CardTestHarness.twoPlayer();
         CardView beast2 = t2.spawnVampire(t2.alice(), "200179", 7);

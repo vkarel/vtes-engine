@@ -131,6 +131,8 @@ public final class LibraryActionHelpers {
                     }
                     eq.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
                     actor.attachView(eq);
+                    net.vekn.vtes.effects.standard.StandardCardFollowUpActions
+                            .applyPreContestEquipEffects(game, actorPlayer, eq);
                     game.checkContest(eq);
                     actorPlayer.reconcile();
                     actorPlayer.shuffle(actorPlayer.library());

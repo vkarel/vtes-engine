@@ -846,6 +846,10 @@ public interface CombatModifier {
         if (combat == null || subject.isContested()) {
             return false;
         }
+        if (net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
+                .forbidsPowderOfRigidityDiscipline(game, combat, subject, disciplineKey)) {
+            return true;
+        }
         for (View source : game.views().toList()) {
             if (!isActiveModifierSource(game, source)) {
                 continue;

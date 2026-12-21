@@ -554,7 +554,8 @@ public class GameView extends View {
                 "GameAction '${actionId}' is not usable");
         if (playerView instanceof PlayerView actingPlayer
                 && actingPlayer.optionalInteger(Attributes.HEART_OF_NIZCHETUS_PENDING_BOTTOM, 0) > 0) {
-            context.require(() -> "100903:bottom".equals(actionId),
+            context.require(() -> "100903:bottom".equals(actionId)
+                            || def.drawRole() != DrawActionRole.NONE,
                     "Must finish returning cards to the bottom of the library for Heart of Nizchetus first");
         }
         if (playerView instanceof PlayerView actingPlayer && isMinionMandatoryOnly(actingPlayer)) {

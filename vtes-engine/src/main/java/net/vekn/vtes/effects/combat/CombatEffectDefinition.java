@@ -351,6 +351,18 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this combat effect definition should be automatically attached to
+     * combat at combat start when its {@link #usableSteps()} is empty and its defining card is
+     * in play on a combatant. Set to {@code false} for conditionally-triggered combat effects
+     * registered on equipment/permanent cards (e.g., {@code Meat Hook}'s close-range press).
+     *
+     * @return {@code true} when eligible for automatic combat-start attachment (default {@code true})
+     */
+    default boolean autoAttachInCombat() {
+        return true;
+    }
+
+    /**
      * Returns {@code true} if strikes and retainer damage have no effect on the subject and
      * non-retainer cards on the subject this round (e.g., {@code Eyes of Blades [AUS][CEL]} {@code 100681}).
      *
@@ -763,6 +775,7 @@ public interface CombatEffectDefinition {
         private boolean frenzyCancelForbidden;
         private FirstStrikeScope firstStrikeScope = FirstStrikeScope.NONE;
         private boolean endCombatAfterStrike;
+        private boolean autoAttachInCombat = true;
         private final List<CostModifier> costModifiers = new ArrayList<>();
         private CombatEffectConsumer onAttachConsumer;
         private CombatEffectConsumer onRoundEndConsumer;
@@ -1053,6 +1066,19 @@ public interface CombatEffectDefinition {
          */
         public Builder additionalStrikeCurrentRoundOnly(boolean additionalStrikeCurrentRoundOnly) {
             this.additionalStrikeCurrentRoundOnly = additionalStrikeCurrentRoundOnly;
+            return this;
+        }
+
+        /**
+         * Configures whether this combat effect should be automatically attached at combat start
+         * when {@link #usableSteps()} is empty. Set to {@code false} for conditionally-triggered
+         * combat effects on equipment/permanents (e.g., {@code Meat Hook}'s close-range press).
+         *
+         * @param autoAttachInCombat {@code true} to auto-attach at combat start (default {@code true})
+         * @return this builder
+         */
+        public Builder autoAttachInCombat(boolean autoAttachInCombat) {
+            this.autoAttachInCombat = autoAttachInCombat;
             return this;
         }
 
@@ -1533,6 +1559,7 @@ public interface CombatEffectDefinition {
             boolean builtFrenzyCancelForbidden = frenzyCancelForbidden;
             FirstStrikeScope builtFirstStrikeScope = firstStrikeScope;
             boolean builtEndCombatAfterStrike = endCombatAfterStrike;
+            boolean builtAutoAttachInCombat = autoAttachInCombat;
             List<CostModifier> builtCostModifiers = List.copyOf(costModifiers);
             CombatEffectConsumer builtOnAttach = onAttachConsumer;
             CombatEffectConsumer builtOnRoundEnd = onRoundEndConsumer;
@@ -1769,6 +1796,11 @@ public interface CombatEffectDefinition {
                 @Override
                 public boolean endCombatAfterStrike() {
                     return builtEndCombatAfterStrike;
+                }
+
+                @Override
+                public boolean autoAttachInCombat() {
+                    return builtAutoAttachInCombat;
                 }
 
                 @Override

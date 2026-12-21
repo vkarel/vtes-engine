@@ -2589,7 +2589,9 @@ public class GameActionDefinitionBuilder {
                 }
                 base = base.and((game, subject) -> subject == null
                         || !isReactionCardPlay(game, cardId, actionType, isReflex)
-                        || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));
+                        || (!TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS)
+                        && !net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
+                        .forbidsPolarisCoachReaction(game, subject)));
                 if (!wakesSubject && !postBlock && !usableByLockedMinion) {
                     List<String> declaredReqDiscs = requiredDisciplines != null
                             ? List.copyOf(requiredDisciplines)
@@ -2925,6 +2927,11 @@ public class GameActionDefinitionBuilder {
                         && !game.view().optionalBoolean(Attributes.EVENT_PLAYED_THIS_TURN, false)
                         && !StandardGameActions.hasEventBeenPlayedThisGame(game, cardId);
             };
+            case USE -> cancelWindow
+                    ? CardRequirements.allOf(
+                    CardRequirements.inWindow(GameWindow.CANCEL_WINDOW),
+                    CardRequirements.hasPriority())
+                    : null;
             default -> null;
         };
     }

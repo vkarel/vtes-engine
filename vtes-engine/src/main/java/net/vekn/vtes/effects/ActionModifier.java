@@ -266,9 +266,21 @@ public interface ActionModifier {
     // =========================================================================
 
     private static boolean isActiveModifierSource(Game game, View source) {
-        return source.isInPlay()
-                && !source.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, source);
+        if (!source.isInPlay()
+                || source.isAnyContested()
+                || CombatModifier.isPermanentSuppressed(game, source)) {
+            return false;
+        }
+        boolean isNonLocationEquipment = source.optionalCard()
+                .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
+                .orElse(false);
+        if (isNonLocationEquipment) {
+            View host = source.attachedTo().orElse(null);
+            if (host != null && host.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<ActionModifier> modifiersOf(View source) {

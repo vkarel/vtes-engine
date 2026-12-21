@@ -276,6 +276,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 set(Attributes.CONTROLLER, ownerId);
             }
         }
+        if (currentRegion == Region.TORPOR && region != Region.TORPOR
+                && optionalInteger(Attributes.NO_UNLOCK_IN_TORPOR, 0) > 0) {
+            set(Attributes.NO_UNLOCK_IN_TORPOR, (String) null);
+        }
         if (currentRegion == Region.HAND && region != Region.HAND
                 && optionalBoolean("agaitasFaceUp", false)) {
             set("agaitasFaceUp", (String) null);
@@ -537,6 +541,18 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 }
             }
         }
+        boolean wasInPlay = currentRegion == Region.READY || currentRegion == Region.TORPOR
+                || currentRegion == Region.INCAPACITATED || currentRegion == Region.IN_PLAY;
+        if (wasInPlay && !isInPlay() && region != Region.CONTESTED && game() != null) {
+            List<View> storedRemoved = game().views()
+                    .filter(v -> Optional.of(id()).equals(v.optionalId(Attributes.ATTACHED_TO))
+                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED)
+                    .toList();
+            for (View stored : storedRemoved) {
+                detachView(stored);
+                stored.moveTo(Region.ASH_HEAP);
+            }
+        }
         context.fine("Moved to region " + region);
         context.leave();
     }
@@ -664,8 +680,24 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             return;
         }
         for (View attached : List.copyOf(attachedViews())) {
-            Region attachedTarget = resolveAttachedBurnRegion(attached, targetRegion);
-            attached.burn(attachedTarget);
+            if (net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT
+                    .shouldSkipAttachedBurnForSoulGem(game(), this, attached, targetRegion)) {
+                continue;
+            }
+            Region attachedRegion = attached.optionalEnum(Attributes.REGION, Region.class, null);
+            if (attachedRegion == Region.REMOVED) {
+                // [LSJ 20021128]: Cards stored out of play on a permanent (e.g. Shilmulo Tarot)
+                // are burned to their owner's Ash Heap when the host leaves play.
+                detachView(attached);
+                attached.moveTo(Region.ASH_HEAP);
+                attached.optionalId(Attributes.OWNER)
+                        .filter(game()::hasView)
+                        .map(id -> game().view().player(id))
+                        .ifPresent(PlayerView::reconcile);
+            } else {
+                Region attachedTarget = resolveAttachedBurnRegion(attached, targetRegion);
+                attached.burn(attachedTarget);
+            }
         }
         boolean alreadyQueued = game().queue().stream()
                 .anyMatch(existing -> existing instanceof BurnPermanentEvent burnEvent
@@ -893,7 +925,17 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .argument("view", view)
                 .requireNonNull(view, "View is null")
                 .enter();
+        UUID previousHostId = view.optionalId(Attributes.ATTACHED_TO).orElse(null);
         view.set(Attributes.ATTACHED_TO, id());
+        if (previousHostId != null && !previousHostId.equals(id())
+                && "101703".equals(view.optionalString(Attributes.CARD_ID).orElse(null))) {
+            view.set(Attributes.SEAL_OF_VEDDARTHA_COUNTERS, 0);
+        }
+        if (game() != null && game().view() != null) {
+            int nextSeq = game().view().optionalInteger(Attributes.NEXT_ATTACH_SEQUENCE, 0) + 1;
+            game().view().set(Attributes.NEXT_ATTACH_SEQUENCE, nextSeq);
+            view.set(Attributes.ATTACHED_SEQUENCE, nextSeq);
+        }
         if (!attachedViews.contains(view)) {
             attachedViews.add(view);
         }
@@ -947,6 +989,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .enter();
         if (Optional.of(id()).equals(view.optionalId(Attributes.ATTACHED_TO))) {
             view.set(Attributes.ATTACHED_TO, (String) null);
+            view.set(Attributes.ATTACHED_SEQUENCE, (String) null);
+            if ("101703".equals(view.optionalString(Attributes.CARD_ID).orElse(null))) {
+                view.set(Attributes.SEAL_OF_VEDDARTHA_COUNTERS, 0);
+            }
         }
         attachedViews.remove(view);
         removeGameActionsFrom(view.id());
@@ -1144,7 +1190,25 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .orElse(false))) {
             return Value.of(defaultValue);
         }
-        return attributeEffectPipeline.evaluateEnum(attribute, enumClass, defaultValue);
+        Value<E> evaluated = attributeEffectPipeline.evaluateEnum(attribute, enumClass, defaultValue);
+        if (Attributes.TITLE.equals(attribute)
+                && evaluated.value() instanceof net.vekn.vtes.enums.Title title
+                && title.sect() != net.vekn.vtes.enums.Sect.INDEPENDENT
+                && (type() == EntityType.MINION || optionalCard().map(Card::isVampire).orElse(false))) {
+            boolean hasAttachedSectOverride = attachedViews().stream()
+                    .anyMatch(att -> att.providedAttributeEffects(this).stream()
+                            .anyMatch(eff -> Attributes.SECT.equals(eff.attribute())
+                                    && eff.appliesTo(Attributes.SECT, att, this)));
+            if (hasAttachedSectOverride) {
+                net.vekn.vtes.enums.Sect effectiveSect = attributeEffectPipeline
+                        .evaluateEnum(Attributes.SECT, net.vekn.vtes.enums.Sect.class, null)
+                        .value();
+                if (effectiveSect != null && title.sect() != effectiveSect) {
+                    return Value.of(defaultValue, "Title " + title + " inappropriate for sect " + effectiveSect);
+                }
+            }
+        }
+        return evaluated;
     }
 
     /**

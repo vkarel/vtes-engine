@@ -19,6 +19,7 @@ import java.util.*;
 final class AttributeEffectPipeline {
 
     private static final ThreadLocal<Set<String>> ACTIVE_GLOBAL_EVAL = ThreadLocal.withInitial(HashSet::new);
+    private static final ThreadLocal<Boolean> CHECKING_EQUIP_FORBIDDEN = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private final View owner;
     private final List<AttributeEffect> directEffects = new ArrayList<>();
@@ -81,6 +82,9 @@ final class AttributeEffectPipeline {
                 || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(owner.game(), owner)) {
             return List.of();
         }
+        if (host != null && isNonLocationEquipmentOwner() && isHostEquipmentForbidden(host)) {
+            return List.of();
+        }
         List<AttributeEffect> effects = new ArrayList<>();
         for (AttributeEffect effect : directEffects) {
             if (!effect.isGlobal() && effect.matchesEffectLevel(owner)) {
@@ -95,6 +99,31 @@ final class AttributeEffectPipeline {
             }
         });
         return Collections.unmodifiableList(effects);
+    }
+
+    private boolean isNonLocationEquipmentOwner() {
+        return owner.optionalCard()
+                .map(card -> "Equipment".equalsIgnoreCase(card.get(Card.TYPE)) && !card.isLocation())
+                .orElse(false);
+    }
+
+    private boolean isHostEquipmentForbidden(View host) {
+        if (Boolean.TRUE.equals(CHECKING_EQUIP_FORBIDDEN.get())) {
+            return false;
+        }
+        CHECKING_EQUIP_FORBIDDEN.set(Boolean.TRUE);
+        try {
+            if (host.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()) {
+                return true;
+            }
+            Game game = owner.game();
+            return game.view().currentCombat()
+                    .filter(combat -> combat.isCombatant(host.id()))
+                    .map(combat -> combat.isEquipmentForbidden(host.id()))
+                    .orElse(false);
+        } finally {
+            CHECKING_EQUIP_FORBIDDEN.set(Boolean.FALSE);
+        }
     }
 
     /**
@@ -145,7 +174,13 @@ final class AttributeEffectPipeline {
                 current = applyCardEffects(mergedCard, attribute, current);
             }
         }
-        for (View attached : owner.attachedViews()) {
+        List<View> attachedList = owner.attachedViews();
+        if (Attributes.SECT.equals(attribute) && attachedList.size() > 1) {
+            attachedList = attachedList.stream()
+                    .sorted(Comparator.comparingInt(v -> v.optionalInteger(Attributes.ATTACHED_SEQUENCE, 0)))
+                    .toList();
+        }
+        for (View attached : attachedList) {
             for (AttributeEffect effect : attached.providedAttributeEffects(owner)) {
                 if (effect.appliesTo(attribute, attached, owner)) {
                     current = effect.alter(attached, owner, current);

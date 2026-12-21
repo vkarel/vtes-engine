@@ -167,15 +167,16 @@ public final class CardCostCalculator {
         Game game = context.game();
         if (game != null) {
             for (View view : game.views().toList()) {
-                if (!isInPlayRegion(view)) {
+                if (!isInPlayRegion(view)
+                        || view.isAnyContested()
+                        || CombatModifier.isPermanentSuppressed(game, view)) {
                     continue;
                 }
                 Optional<Card> cardOpt = view.optionalCard();
                 if (cardOpt.isEmpty()) {
                     continue;
                 }
-                if (!view.isContested()
-                        && "101100".equals(view.optionalString(Attributes.CARD_ID).orElse(null))
+                if ("101100".equals(view.optionalString(Attributes.CARD_ID).orElse(null))
                         && isLibertasSurchargeApplicable(game, view, context)) {
                     blood += 1;
                 }

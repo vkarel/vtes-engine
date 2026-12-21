@@ -93,7 +93,7 @@ class NewBlood3CSalubriAndWeaponsTest {
 
         // Advance to round 2 and test mode 2: 1 optional maneuver to close range
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
-        t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
+        t.chooseWeaponStrike(t.alice(), blade);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.advanceCombatTo(CombatStep.PRESS);
         combat.declarePress(t.alice().id(), blade.id(), "102359:press", PressDirection.CONTINUE);
@@ -185,6 +185,9 @@ class NewBlood3CSalubriAndWeaponsTest {
         // Pass 0: AK-47 deals 2R (Anson 8 -> 6), Assault Rifle deals 4R (Horatio 5 -> 1)
         t.chooseWeaponStrike(t.alice(), ak47);
         t.chooseWeaponStrike(t.bob(), assaultRifle);
+        t.advanceCombatTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        // Optional AK-47 self-restricted additional strike claimed in GAIN_ADDITIONAL_STRIKE
+        t.playAction(t.alice(), "100032:additional_strike", horatio, ak47);
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
 
         // Pass 1 (additional strike from AK-47): Anson has 6 blood, Horatio has 1 blood, strikePass == 1

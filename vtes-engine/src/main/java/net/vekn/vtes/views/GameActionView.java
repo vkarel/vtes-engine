@@ -136,6 +136,10 @@ public class GameActionView extends View {
                     if (actionType() == GameActionType.MASTER && controller() instanceof PlayerView player) {
                         player.set(Attributes.MASTER_ACTIONS, player.masterActions() - 1);
                         set(Attributes.MASTER_ACTION_SPENT, true);
+                        if (game().view().phase() == net.vekn.vtes.enums.Phase.MASTER
+                                && player.id().equals(game().view().activePlayerId())) {
+                            game().view().set(Attributes.MASTER_PLAYED_FROM_HAND_THIS_TURN, true);
+                        }
                         if (!player.id().equals(game().view().activePlayerId())) {
                             player.set(Attributes.OUT_OF_TURN_MASTER_USED, true);
                             set(Attributes.OUT_OF_TURN_MASTER_FLAGGED, true);
@@ -162,8 +166,14 @@ public class GameActionView extends View {
                         String usedDiscs = this.definition.requiredDisciplines().isEmpty()
                                 ? null
                                 : String.join(",", this.definition.requiredDisciplines());
+                        boolean playedByActingMinion = playingMinionId != null
+                                && (actionType() == GameActionType.ACTION
+                                || game().view().currentAction()
+                                .map(ActionView::actingMinionId)
+                                .map(playingMinionId::equals)
+                                .orElse(false));
                         DrawContext drawCtx = DrawContext.cardPlayReplacement(
-                                card.id(), cardDefId, playingMinionId, usedDiscs);
+                                card.id(), cardDefId, playingMinionId, usedDiscs, playedByActingMinion);
                         boolean delayed = false;
                         if (this.definition.delayedReplacementUntil() != null) {
                             player.addDelayedReplacement(this.definition.delayedReplacementUntil(), drawCtx);

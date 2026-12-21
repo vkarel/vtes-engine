@@ -237,8 +237,16 @@ public class GameEventHandler {
             }
             net.vekn.vtes.enums.Sect sect = view.enumValue(Attributes.SECT, net.vekn.vtes.enums.Sect.class).value();
             if (sect != null && title.sect() != sect) {
-                view.set(Attributes.TITLE, (String) null);
-                view.set(Attributes.CITY, (String) null);
+                boolean suppressedByWritOfAcceptance = sect == net.vekn.vtes.enums.Sect.CAMARILLA
+                        && !view.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                        && view.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                                && !att.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                                && "102196".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                if (!suppressedByWritOfAcceptance) {
+                    view.set(Attributes.TITLE, (String) null);
+                    view.set(Attributes.CITY, (String) null);
+                }
             }
         }
     }
@@ -535,6 +543,12 @@ public class GameEventHandler {
             context.leave();
             return;
         }
+        if (event.targetRegion() == Region.ASH_HEAP
+                && net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                .tryStealBurnedOpposingAllyInCombat(game, permanent)) {
+            context.leave();
+            return;
+        }
 
         UUID previousControllerId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
         UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
@@ -689,6 +703,9 @@ public class GameEventHandler {
                 .filter(t -> permanent.id().equals(t.sourceId()) && t.definition().matchSubject())
                 .toList();
 
+        net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT
+                .resolveSoulGemOnVampireBurn(game, permanent, effectiveTargetRegion, previousControllerId, minionCapacity);
+
         for (View stale : List.copyOf(permanent.attachedViews())) {
             permanent.detachView(stale);
         }
@@ -834,6 +851,8 @@ public class GameEventHandler {
         Objects.requireNonNull(event, "event is null");
         GameActionView actionView = game.getView(event.gameActionId(), GameActionView.class);
         checkInfernalFamiliarInvestment(game, actionView);
+        net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                .consumeAmuletTemporisOnCardPlay(game, actionView);
         boolean wasReady = actionView.state() == GameActionState.READY;
         GameActionType actionType = actionView.definition().type();
         DrawActionRole drawRole = actionView.definition().drawRole();
@@ -2083,7 +2102,18 @@ public class GameEventHandler {
             }
             if (!action.optionalBoolean(Attributes.COST_FIZZLED, false)) {
                 if (!action.optionalBoolean(Attributes.POST_ACTION_DONE, false)) {
-                    action.definition().resolve(game, action);
+                    boolean equipmentProviderDetached = action.optionalBoolean("requireProviderAttachedToActor", false)
+                            && action.sourceCard()
+                            .map(src -> !src.isInPlay()
+                                    || src.isAnyContested()
+                                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, src)
+                                    || !src.attachedToId().map(action.actingMinionId()::equals).orElse(false))
+                            .orElse(true);
+                    if (equipmentProviderDetached) {
+                        action.set(Attributes.COST_FIZZLED, true);
+                    } else {
+                        action.definition().resolve(game, action);
+                    }
                     if (action.state() == ActionState.IN_COMBAT
                             || game.view().currentGameAction().isPresent()) {
                         context.leave();
@@ -2237,6 +2267,11 @@ public class GameEventHandler {
                 context.leave();
                 return;
             }
+            net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                    .burnContinuedAmbulanceOnReblock(game, action);
+            net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                    .applyBansheeIronwailPreBlockBurn(game, action, blocker);
+            ActionView.burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop(game, action, blocker);
             if (openActionBlockedModifierWindowIfApplicable(game, action)) {
                 context.leave();
                 return;
@@ -3004,6 +3039,11 @@ public class GameEventHandler {
             context.leave();
             return;
         }
+        if (!hasQueuedCombat && net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                .openAmbulanceContinuePromptIfApplicable(game, actingMinionId, defendingMinionId, action)) {
+            context.leave();
+            return;
+        }
         if (game.view().optionalBoolean("queuedCombatAfterAction", false)) {
             // [ANK 20250613-2]: Hedonism / queued after-action combat cancels after-combat continuation.
             continueAction = false;
@@ -3296,8 +3336,10 @@ public class GameEventHandler {
                 changed = true;
             } else if (v.optionalBoolean(Attributes.CLEAVE_ENHANCED_WEAPON, false)) {
                 v.set(Attributes.CLEAVE_ENHANCED_WEAPON, (String) null);
-                StandardGameActions.burnPermanentToAshHeap(game, v);
-                changed = true;
+                if (!net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR.isCleaveBurnImmune(v)) {
+                    StandardGameActions.burnPermanentToAshHeap(game, v);
+                    changed = true;
+                }
             }
         }
         if (changed) {
@@ -3416,7 +3458,9 @@ public class GameEventHandler {
             hasBlockedBlockerUseAction = blockerCtrl.gameActionEntries().stream()
                     .filter(e -> "201267:block_discard_action".equals(e.definition().id()))
                     .anyMatch(e -> e.definition().isUsable(
-                            game, e.providerId() != null ? game.getView(e.providerId()) : null, blockerCtrl));
+                            game, e.providerId() != null ? game.getView(e.providerId()) : null, blockerCtrl))
+                    || net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                    .hasCanopicJarBlockedOption(game, action);
         }
         UUID firstDefendingBlockedReactor = null;
         if (!action.optionalBoolean("blockerActionBlockedDone", false)) {

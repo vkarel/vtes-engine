@@ -57,6 +57,7 @@ class CombatStrikesTest {
                                 Set.of(CombatRange.CLOSE, CombatRange.LONG),
                                 false))
                 .weaponType(WeaponDefinition.WeaponType.RANGED)
+                .oncePerRound(true)
                 .build();
         Card magnumCard = CardBuilder.create("magnum-card")
                 .name(".44 Magnum")

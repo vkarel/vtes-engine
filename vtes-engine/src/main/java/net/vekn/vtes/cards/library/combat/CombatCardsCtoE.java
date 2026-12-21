@@ -1200,8 +1200,11 @@ public final class CombatCardsCtoE {
                                                 .filter(w -> w.optionalBoolean(Attributes.CLEAVE_ENHANCED_WEAPON, false))
                                                 .ifPresent(w -> {
                                                     w.set(Attributes.CLEAVE_ENHANCED_WEAPON, (String) null);
-                                                    StandardGameActions.burnPermanentToAshHeap(game, w);
-                                                    game.reconcile();
+                                                    if (!net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
+                                                            .isCleaveBurnImmune(w)) {
+                                                        StandardGameActions.burnPermanentToAshHeap(game, w);
+                                                        game.reconcile();
+                                                    }
                                                 });
                                     }
                                 }))
@@ -1237,8 +1240,11 @@ public final class CombatCardsCtoE {
                                                 .filter(w -> w.optionalBoolean(Attributes.CLEAVE_ENHANCED_WEAPON, false))
                                                 .ifPresent(w -> {
                                                     w.set(Attributes.CLEAVE_ENHANCED_WEAPON, (String) null);
-                                                    StandardGameActions.burnPermanentToAshHeap(game, w);
-                                                    game.reconcile();
+                                                    if (!net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
+                                                            .isCleaveBurnImmune(w)) {
+                                                        StandardGameActions.burnPermanentToAshHeap(game, w);
+                                                        game.reconcile();
+                                                    }
                                                 });
                                     }
                                 }))

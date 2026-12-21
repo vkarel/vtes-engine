@@ -1506,7 +1506,24 @@ public final class StandardCardFollowUpActions {
         }
         View card = sourceOpt.get();
         View actingMinion = action.actingMinion();
-        if (Boolean.parseBoolean(actingMinion.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
+        boolean isLocationEquip = card.optionalCard().map(Card::isLocation).orElse(false);
+        boolean isEquipmentCard = card.optionalCard()
+                .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+        boolean isVehicleCard = card.optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE)))
+                .orElse(false);
+        boolean alreadyHasVehicle = isVehicleCard && actingMinion.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !att.id().equals(card.id())
+                        && att.optionalCard().map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE))).orElse(false));
+        if (actingMinion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                || alreadyHasVehicle
+                || (isEquipmentCard && !isLocationEquip
+                && (actingMinion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                || "102326".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))))) {
+            StandardGameActions.burnPermanentToAshHeap(game, card);
             return;
         }
         if (effectLevel != null) {
@@ -1526,6 +1543,7 @@ public final class StandardCardFollowUpActions {
         }
         card.moveTo(Region.IN_PLAY);
         actingMinion.attachView(card);
+        applyPreContestEquipEffects(game, action.actingPlayer(), card);
         game.checkContest(card);
         String actorName = actingMinion.optionalCard().map(Card::name).orElse("Minion");
         String cardName = card.optionalCard().map(Card::name).orElse("card");
@@ -1536,6 +1554,34 @@ public final class StandardCardFollowUpActions {
         UUID cardCtrlId = card.controllerId();
         if (!action.actingPlayerId().equals(cardCtrlId)) {
             game.view().player(cardCtrlId).reconcile();
+        }
+    }
+
+    /**
+     * Applies equipment on-equip side effects that must occur before {@link Game#checkContest(View)}
+     * runs (for example {@code Shilmulo Tarot} {@code 101767} moving the top 2 library cards onto
+     * itself face down and out of play per {@code [ANK 20221028]} / {@code [LSJ 20090506]}).
+     *
+     * @param game          the active game
+     * @param equippingPlayer the Methuselah equipping the card
+     * @param equippedCard  the equipment view just placed in play and attached
+     */
+    public static void applyPreContestEquipEffects(Game game, PlayerView equippingPlayer, View equippedCard) {
+        if (game == null || equippingPlayer == null || equippedCard == null) {
+            return;
+        }
+        if ("101767".equals(equippedCard.optionalString(Attributes.CARD_ID).orElse(null))) {
+            equippingPlayer.reconcile();
+            for (int i = 0; i < 2; i++) {
+                List<CardView> lib = equippingPlayer.library();
+                if (lib.isEmpty()) {
+                    break;
+                }
+                CardView top = lib.get(0);
+                top.moveTo(Region.REMOVED);
+                equippedCard.attachView(top);
+                equippingPlayer.reconcile();
+            }
         }
     }
 
@@ -1555,11 +1601,11 @@ public final class StandardCardFollowUpActions {
             }
             if (subject != null) {
                 String cardType = provider.optionalCard().map(c -> c.get(Card.TYPE)).orElse(null);
-                if (Boolean.parseBoolean(subject.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))
+                if (subject.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                         && ("Equipment".equals(cardType) || "Retainer".equals(cardType))) {
                     return false;
                 }
-                if (Boolean.parseBoolean(subject.get(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT))
+                if (subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
                         && "Equipment".equals(cardType)
                         && !provider.optionalCard().map(Card::isLocation).orElse(false)) {
                     return false;
@@ -1616,6 +1662,12 @@ public final class StandardCardFollowUpActions {
                     && Optional.of(subject.id()).equals(game.view().optionalId(Attributes.MASSASSI_HONOR_ACTOR))
                     && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                     && !subject.isContested()) {
+                return true;
+            }
+            if (net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
+                    .isPlayableFromLightIntensifyingGoggles(game, provider, subject)
+                    || net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
+                    .isPlayableFromMokoleBlood(game, provider, subject)) {
                 return true;
             }
             if (region != Region.REMOVED || subject == null || game == null

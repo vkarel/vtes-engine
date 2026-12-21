@@ -326,6 +326,9 @@ public record TriggerContext(
         if (ctx.usedDisciplines() != null && !ctx.usedDisciplines().isBlank()) {
             meta.put(META_USED_DISCIPLINES, ctx.usedDisciplines());
         }
+        if (ctx.playedByActingMinion()) {
+            meta.put("playedByActingMinion", Boolean.TRUE.toString());
+        }
         return new TriggerContext(TriggerType.CARD_PUT_IN_HAND, null, cardId, meta);
     }
 

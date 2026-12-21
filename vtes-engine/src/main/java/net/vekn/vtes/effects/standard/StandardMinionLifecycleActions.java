@@ -2158,17 +2158,23 @@ public final class StandardMinionLifecycleActions {
             victim.set(Attributes.BLOOD, 0);
         }
         UUID diableristCtrlId = diablerist.controllerId();
+        boolean diableristForbidsEquip = diablerist.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                || diablerist.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                || "102326".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null));
         for (View attached : List.copyOf(victim.attachedViews())) {
             boolean isEquipment = attached.optionalCard()
-                    .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
-                    .orElse(false);
+                    .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
+                    .orElse(false)
+                    && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
+                    && !net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT
+                            .isDiablerieTransferForbidden(attached);
             boolean transfersToSect = attached.optionalCard()
                     .map(c -> c.get(Attributes.TRANSFER_ON_DIABLERIE_SECT))
                     .filter(s -> !s.isBlank())
                     .map(Sect::valueOf)
                     .map(sect -> hasSect(sect).test(game, diablerist))
                     .orElse(false);
-            if (isEquipment || transfersToSect) {
+            if ((isEquipment && !diableristForbidsEquip) || transfersToSect) {
                 victim.detachView(attached);
                 attached.set(Attributes.CONTROLLER, diableristCtrlId);
                 diablerist.attachView(attached);

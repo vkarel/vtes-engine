@@ -233,12 +233,12 @@ class NewBlood2BrujahTest {
         assertThat(cruiser.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
         assertThat(atiena.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(atiena.optionalInteger(Attributes.STUN_COUNTERS, 0)).isEqualTo(1);
+        assertThat(atiena.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)).isTrue();
 
-        // Next unlock phase: Atiena does NOT unlock (stun counter consumed)
+        // Next unlock phase: Atiena does NOT unlock (skip-next-unlock flag consumed)
         t.advanceToNextUnlock(t.alice());
         assertThat(atiena.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(atiena.optionalInteger(Attributes.STUN_COUNTERS, 0)).isEqualTo(0);
+        assertThat(atiena.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)).isFalse();
 
         // Following unlock phase: Atiena unlocks normally
         t.advanceToNextUnlock(t.alice());

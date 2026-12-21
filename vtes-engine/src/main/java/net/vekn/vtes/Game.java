@@ -592,6 +592,11 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .toList();
 
         if (!matches.isEmpty()) {
+            // San Nicolás de los Servitas (101677): cannot be contested; burn incoming contesting copy.
+            if ("101677".equals(cardId)) {
+                net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(this, enteringView);
+                return context.leave(false);
+            }
             // Jimmy Dunn (200705): cannot be contested; if a second Jimmy enters play,
             // burn the first Jimmy in play instead of contesting him.
             if ("200705".equals(cardId)) {

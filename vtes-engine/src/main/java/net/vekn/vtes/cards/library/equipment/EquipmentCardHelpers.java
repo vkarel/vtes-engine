@@ -15,6 +15,7 @@ import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.View;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
@@ -91,7 +92,8 @@ public final class EquipmentCardHelpers {
                             }
                         }))
                 .assignable(assignable)
-                .usable(usable));
+                .usable(usable)
+                .usable(StandardGameActions.handProviderUsable()));
     }
 
     static CardBuilder baseEquipBuilder(
@@ -123,7 +125,8 @@ public final class EquipmentCardHelpers {
                             }
                         }))
                 .assignable(assignable)
-                .usable(poolCost > 0 ? readyWithPool(poolCost) : isReadyAndUnlocked());
+                .usable(poolCost > 0 ? readyWithPool(poolCost) : isReadyAndUnlocked())
+                .usable(StandardGameActions.handProviderUsable());
         if (delayReplacementAfterAction) {
             actionBuilder.delayReplacementAfterAction();
         }
@@ -221,6 +224,7 @@ public final class EquipmentCardHelpers {
                 })
                 .build();
         return baseEquipBuilder(id, name, poolCost, false, isMinion(), false, null)
+                .notGun()
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.RANGED));
     }
 
@@ -284,6 +288,38 @@ public final class EquipmentCardHelpers {
             boolean oncePerCombat,
             boolean longRangeOnly,
             int minRound) {
+        return rangedWeapon(id, name, poolCost, damage, damageType,
+                maneuverEachCombat, false, oncePerCombat, longRangeOnly, minRound, false);
+    }
+
+    /**
+     * Builds a ranged firearm / launcher weapon with explicit once-per-round and non-gun flags.
+     *
+     * @param id                 KRCG card identifier, must not be null
+     * @param name               printed card name, must not be null
+     * @param poolCost           pool cost to equip
+     * @param damage             fixed ranged damage per strike
+     * @param damageType         damage type
+     * @param maneuverEachCombat {@code true} to grant 1 optional maneuver (either direction) each combat
+     * @param oncePerRound       {@code true} if usable only once per round
+     * @param oncePerCombat      {@code true} if usable only once per combat
+     * @param longRangeOnly      {@code true} if usable only at {@link CombatRange#LONG}
+     * @param minRound           minimum 1-based combat round (1 for normal, 2 for {@code RPG Launcher})
+     * @param notGun             {@code true} if this ranged weapon is not classified as a gun
+     * @return configured {@link CardBuilder}
+     */
+    public static CardBuilder rangedWeapon(
+            String id,
+            String name,
+            int poolCost,
+            int damage,
+            DamageType damageType,
+            boolean maneuverEachCombat,
+            boolean oncePerRound,
+            boolean oncePerCombat,
+            boolean longRangeOnly,
+            int minRound,
+            boolean notGun) {
         Objects.requireNonNull(id, "Card id is null");
         Objects.requireNonNull(name, "Card name is null");
         Objects.requireNonNull(damageType, "DamageType is null");
@@ -296,6 +332,7 @@ public final class EquipmentCardHelpers {
                                 longRangeOnly ? LONG_ONLY : BOTH_RANGES,
                                 false))
                 .weaponType(WeaponDefinition.WeaponType.RANGED)
+                .oncePerRound(oncePerRound)
                 .oncePerCombat(oncePerCombat)
                 .minRound(minRound);
         if (maneuverEachCombat) {
@@ -304,7 +341,62 @@ public final class EquipmentCardHelpers {
                     .usage(CombatGrantUsage.ONCE_PER_COMBAT)
                     .build());
         }
-        return baseEquipBuilder(id, name, poolCost, false, isMinion(), false, null)
+        CardBuilder builder = baseEquipBuilder(id, name, poolCost, false, isMinion(), false, null)
                 .weapon(weaponBuilder);
+        if (notGun) {
+            builder.notGun();
+        }
+        return builder;
+    }
+
+    /**
+     * Registers an optional {@code GAIN_ADDITIONAL_STRIKE} {@code USE} ability granting 1 limited
+     * additional strike restricted to striking with the providing weapon after the bearer has
+     * struck with it this round (e.g., {@code AK-47}, {@code Kpist m/45}, {@code Foldable Machine Gun}).
+     *
+     * @param cardId card identifier used to form the action ID ({@code cardId + ":additional_strike"})
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder optionalSelfWeaponAdditionalStrikeAction(String cardId) {
+        return GameActionDefinitionBuilder.create()
+                .id(cardId + ":additional_strike")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isMinion())
+                .usable((game, provider, subject) -> {
+                    if (!LibraryCardSupport.isAttachedReadyBearer(game, provider, subject)
+                            || game.view().currentGameAction().isPresent()) {
+                        return false;
+                    }
+                    return game.view().currentCombat()
+                            .filter(combat -> combat.step() == CombatStep.GAIN_ADDITIONAL_STRIKE
+                                    && combat.isCombatant(subject.id())
+                                    && Optional.of(subject.controllerId()).equals(combat.impulsePlayerId())
+                                    && !combat.isWeaponForbidden(subject.id())
+                                    && combat.hasUsedWeaponThisRound(provider.id())
+                                    && combat.canGainLimitedAdditionalStrike(subject.id()))
+                            .isPresent();
+                })
+                .evaluate((game, gameAction) -> {
+                    View provider = gameAction.provider().orElse(null);
+                    View subject = gameAction.subject().orElse(null);
+                    if (provider == null || subject == null) {
+                        return;
+                    }
+                    game.view().currentCombat().ifPresent(combat -> {
+                        if (combat.step() == CombatStep.GAIN_ADDITIONAL_STRIKE
+                                && combat.isCombatant(subject.id())
+                                && !combat.isWeaponForbidden(subject.id())
+                                && combat.hasUsedWeaponThisRound(provider.id())
+                                && combat.canGainLimitedAdditionalStrike(subject.id())) {
+                            combat.addLimitedAdditionalStrike(subject.id());
+                            combat.set(combat.isActingMinion(subject.id())
+                                            ? net.vekn.vtes.views.Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                                            : net.vekn.vtes.views.Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON,
+                                    provider.id());
+                            combat.recordImpulsePlay(subject.controllerId());
+                        }
+                    });
+                });
     }
 }

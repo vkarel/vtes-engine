@@ -48,7 +48,7 @@ public final class LibraryCardSupport {
      */
     public static EntityChoiceArgument actorScopedMinionArgument(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .entityTypes(EntityType.CARD)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
                 .candidates(av -> {
                     View actor = av.subject().orElse(null);
                     if (actor == null) {
@@ -382,7 +382,7 @@ public final class LibraryCardSupport {
      */
     public static EntityChoiceArgument inPlayMinionArgument(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .entityTypes(EntityType.CARD)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
                 .candidates(av -> av.game().views()
                         .filter(v -> filter.test(av.game(), v))
                         .map(View::id)
@@ -404,10 +404,80 @@ public final class LibraryCardSupport {
      * Shared library card helper (isAttachedReadyBearer).
      */
     public static boolean isAttachedReadyBearer(Game game, View provider, View subject) {
-        return game != null
-                && provider != null && provider.isInPlay() && !provider.isContested()
-                && subject != null && isReady().test(game, subject)
-                && provider.attachedToId().map(subject.id()::equals).orElse(false);
+        if (game == null
+                || provider == null || !provider.isInPlay() || provider.isAnyContested()
+                || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                || subject == null || !isReady().test(game, subject)
+                || !provider.attachedToId().map(subject.id()::equals).orElse(false)) {
+            return false;
+        }
+        boolean isNonLocationEquipment = provider.optionalCard()
+                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
+                .orElse(false);
+        return !isNonLocationEquipment
+                || !subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value();
+    }
+
+    /**
+     * Returns {@code true} if {@code view} currently counts as Equipment in play, excluding
+     * Equipment-Locations ({@code [LSJ 20080114]}) and typeless attached cards such as
+     * {@code Enhanced Coagulant} ({@code [ANK 20220818]}).
+     *
+     * @param view candidate in-play view, may be null
+     * @return {@code true} when {@code view} is in play and counts as Equipment
+     */
+    public static boolean isInPlayEquipment(View view) {
+        return view != null
+                && view.isInPlay()
+                && !view.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
+                && view.optionalCard()
+                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
+                .orElse(false);
+    }
+
+    /**
+     * Enforces {@code [RTR 19960112]} when control of an Equipment-Location changes (e.g.
+     * {@code Ankara Citadel}, {@code Dartmoor}, {@code Inveraray}, {@code Living Manse},
+     * {@code Local 1111}, {@code Palatial Estate}): relocates it to a controlled minion of
+     * {@code newControllerId} if not already on one, or burns it if {@code newControllerId}
+     * controls no minions.
+     *
+     * @param game            active game
+     * @param location        the equipment-location view
+     * @param newControllerId new controlling Methuselah player UUID
+     */
+    public static void relocateEquipmentLocationOnControlChange(Game game, View location, UUID newControllerId) {
+        if (game == null || location == null || newControllerId == null || !location.isInPlay()) {
+            return;
+        }
+        boolean isEquipLocation = location.optionalCard()
+                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)) && c.isLocation())
+                .orElse(false);
+        if (!isEquipLocation) {
+            return;
+        }
+        location.set(Attributes.CONTROLLER, newControllerId);
+        Optional<View> currentHost = location.attachedToId()
+                .filter(game::hasView)
+                .map(game::getView);
+        if (currentHost.isPresent()
+                && newControllerId.equals(currentHost.get().optionalId(Attributes.CONTROLLER).orElse(null))
+                && currentHost.get().isInPlay()) {
+            return;
+        }
+        currentHost.ifPresent(h -> h.detachView(location));
+        Optional<View> replacement = game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && isMinion().test(game, v)
+                        && newControllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .findFirst();
+        if (replacement.isPresent()) {
+            replacement.get().attachView(location);
+            game.reconcile();
+        } else {
+            StandardGameActions.burnPermanentToAshHeap(game, location);
+        }
     }
 
     /**
@@ -625,11 +695,29 @@ public final class LibraryCardSupport {
      * Shared library card helper (retrieveAshHeapLibraryCard).
      */
     public static void retrieveAshHeapLibraryCard(Game game, ActionView action) {
+        UUID actingPlayerId = action.actingPlayerId();
         action.optionalId(Attributes.TARGET_CARD)
                 .flatMap(cid -> findView_ActionWave14(game, cid))
                 .ifPresent(card -> {
-                    card.moveTo(Region.HAND);
-                    action.actingPlayer().reconcile();
+                    View chosen = null;
+                    if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                            && actingPlayerId.equals(card.optionalId(Attributes.OWNER).orElse(null))) {
+                        chosen = card;
+                    } else {
+                        // [LSJ 20050228]: If the originally targeted copy left the ash heap,
+                        // another copy of the same named card still in the ash heap may be fetched.
+                        String wantedCardId = card.optionalString(Attributes.CARD_ID).orElse(null);
+                        if (wantedCardId != null) {
+                            chosen = action.actingPlayer().ashHeap().stream()
+                                    .filter(c -> wantedCardId.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .findFirst()
+                                    .orElse(null);
+                        }
+                    }
+                    if (chosen != null) {
+                        chosen.moveTo(Region.HAND);
+                        action.actingPlayer().reconcile();
+                    }
                 });
     }
 
@@ -660,11 +748,57 @@ public final class LibraryCardSupport {
     }
 
     /**
-     * Shared library card helper (transferEquipmentOrRetainer).
+     * Transfers an in-play equipment or retainer to {@code newHost}; refuses the transfer
+     * (leaving the card where it is) if {@code newHost} cannot legally hold it.
+     *
+     * @param game    the active game
+     * @param card    the equipment or retainer view
+     * @param newHost the destination minion view
      */
     public static void transferEquipmentOrRetainer(Game game, View card, View newHost) {
-        if (newHost == null
-                || newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+        transferEquipmentOrRetainer(game, card, newHost, false);
+    }
+
+    /**
+     * Transfers an in-play equipment or retainer to {@code newHost}. When {@code burnIfForbidden}
+     * is {@code true} (for forced combat transfers such as {@code Wooden Stake} per
+     * {@code [LSJ 19980831]}), burns {@code card} to the Ash Heap if {@code newHost} cannot hold
+     * it; otherwise refuses the transfer and leaves {@code card} untouched.
+     *
+     * @param game            the active game
+     * @param card            the equipment or retainer view
+     * @param newHost         the destination minion view
+     * @param burnIfForbidden whether to burn {@code card} if {@code newHost} cannot legally hold it
+     */
+    public static void transferEquipmentOrRetainer(Game game, View card, View newHost, boolean burnIfForbidden) {
+        if (newHost == null) {
+            return;
+        }
+        // Vial of Zapathasura's Vitae (102391): "This card cannot be moved or stolen to another minion."
+        if ("102391".equals(card.optionalString(Attributes.CARD_ID).orElse(null))
+                && card.optionalId(Attributes.ATTACHED_TO).filter(prev -> !prev.equals(newHost.id())).isPresent()) {
+            return;
+        }
+        boolean isEquip = card.optionalCard()
+                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+        boolean isLocation = card.optionalCard().map(Card::isLocation).orElse(false);
+        boolean isVehicle = card.optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE)))
+                .orElse(false);
+        boolean forbidden = newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                || (isEquip && !isLocation
+                && (newHost.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                || "102326".equals(newHost.optionalString(Attributes.CARD_ID).orElse(null))))
+                || (isVehicle && newHost.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !att.id().equals(card.id())
+                && att.optionalCard().map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE))).orElse(false)));
+        if (forbidden) {
+            if (burnIfForbidden) {
+                // [LSJ 19980831]: Forced equipment transfer to a minion that cannot have it burns the equipment.
+                StandardGameActions.burnPermanentToAshHeap(game, card);
+            }
             return;
         }
         UUID oldCtrlId = card.optionalId(Attributes.CONTROLLER).orElse(null);

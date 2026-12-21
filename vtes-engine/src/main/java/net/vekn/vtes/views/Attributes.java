@@ -3371,4 +3371,59 @@ public interface Attributes {
      * not double-fire it.
      */
     String WEATHER_CONTROL_ENQUEUED_ROUND = "weatherControlEnqueuedRound";
+
+    /**
+     * Monotonically increasing integer attachment sequence stamped on an attached view by
+     * {@link View#attachView(View)} so competing attached overrides (such as sect overrides per
+     * {@code [LSJ 20100811]}) resolve in deterministic attachment-recency order.
+     */
+    String ATTACHED_SEQUENCE = "attachedSequence";
+
+    /**
+     * Monotonically increasing counter on {@link GameView} used to allocate
+     * {@link #ATTACHED_SEQUENCE} values.
+     */
+    String NEXT_ATTACH_SEQUENCE = "nextAttachSequence";
+
+    /**
+     * Integer counter count on {@code Seal of Veddartha} ({@code 101703}), cleared if moved to another minion.
+     */
+    String SEAL_OF_VEDDARTHA_COUNTERS = "sealOfVeddarthaCounters";
+
+    /**
+     * Boolean flag on {@code Shackles of Enkidu} ({@code 101733}) indicating it has been put on an
+     * opposing vampire in combat and is actively locking/draining that bearer.
+     */
+    String SHACKLES_OF_ENKIDU_ACTIVATED = "shacklesOfEnkiduActivated";
+
+    /**
+     * Methuselah UUID on {@code Shackles of Enkidu} ({@code 101733}) recording the controller of the
+     * shackles (remains the original equipping Methuselah when placed on an opposing vampire per
+     * {@code [RTR 19960708]}).
+     */
+    String SHACKLES_OF_ENKIDU_CONTROLLER = "shacklesOfEnkiduController";
+
+    /**
+     * Discipline name ({@code "ani"}, {@code "obf"}, or {@code "pre"}) chosen when
+     * {@code Vial of Zapathasura's Vitae} ({@code 102391}) is equipped.
+     */
+    String VIAL_ZAPATHASURA_DISCIPLINE = "vialZapathasuraDiscipline";
+
+    /**
+     * Boolean flag on a vampire marked by {@code Sword of Nuln} ({@code 101920}) indicating each point
+     * of damage inflicted by the Sword requires double blood to mend ({@code [LSJ 20090901]}).
+     */
+    String SWORD_NULN_DAMAGE_PENDING = "swordNulnDamagePending";
+
+    /**
+     * Integer cumulative damage inflicted to the opposing vampire by {@code Wooden Stake} ({@code 102192})
+     * during the current combat, formatted as {@code "targetId:amount"} per combat.
+     */
+    String WOODEN_STAKE_COMBAT_DAMAGE = "woodenStakeCombatDamage";
+
+    /**
+     * Boolean flag on {@link GameView} (turn-scoped) tracking whether the active player played at least
+     * one Master card from hand during the current turn's Master phase ({@code Winchester Mansion} {@code 102184}).
+     */
+    String MASTER_PLAYED_FROM_HAND_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("masterPlayedFromHandThisTurn");
 }

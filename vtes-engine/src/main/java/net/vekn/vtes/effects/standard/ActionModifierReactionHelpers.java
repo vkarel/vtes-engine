@@ -1020,6 +1020,8 @@ public final class ActionModifierReactionHelpers {
                 permanent.detachView(attached);
             }
         }
+        net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersTtoZ
+                .onVialOfZapathasuraBurned(game, permanent);
         UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
         UUID ctrlId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
         UUID attachedToId = permanent.optionalId(Attributes.ATTACHED_TO).orElse(null);
@@ -1033,6 +1035,11 @@ public final class ActionModifierReactionHelpers {
                     });
         }
         permanent.moveTo(Region.ASH_HEAP);
+        if (attachedToId != null && permanent.optionalId(
+                net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT.SAN_NICOLAS_LAST_BEARER).isPresent()) {
+            net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT
+                    .applySanNicolasBurnDamageIfApplicable(game, permanent, attachedToId);
+        }
         if (ownerId != null) {
             game.view().player(ownerId).reconcile();
         }

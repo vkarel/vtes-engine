@@ -1,8 +1,12 @@
 package net.vekn.vtes.effects.combat;
 
+import net.vekn.vtes.Game;
+import net.vekn.vtes.views.View;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 
 /**
  * Immutable definition describing a weapon card's combat capabilities, including its dynamic
@@ -41,6 +45,8 @@ public final class WeaponDefinition {
     private final int minRound;
     private final boolean limitedAdditionalStrikeWithSelf;
     private final int limitedAdditionalStrikes;
+    private final boolean pressRequiresStrike;
+    private final BiPredicate<Game, View> usableBy;
 
     private WeaponDefinition(
             WeaponType weaponType,
@@ -52,7 +58,9 @@ public final class WeaponDefinition {
             boolean oncePerCombat,
             int minRound,
             boolean limitedAdditionalStrikeWithSelf,
-            int limitedAdditionalStrikes) {
+            int limitedAdditionalStrikes,
+            boolean pressRequiresStrike,
+            BiPredicate<Game, View> usableBy) {
         this.weaponType = weaponType;
         this.strike = strike;
         this.maneuverGrants = maneuverGrants;
@@ -63,6 +71,8 @@ public final class WeaponDefinition {
         this.minRound = minRound;
         this.limitedAdditionalStrikeWithSelf = limitedAdditionalStrikeWithSelf;
         this.limitedAdditionalStrikes = limitedAdditionalStrikes;
+        this.pressRequiresStrike = pressRequiresStrike;
+        this.usableBy = usableBy;
     }
 
     /**
@@ -160,6 +170,29 @@ public final class WeaponDefinition {
     }
 
     /**
+     * Returns {@code true} if {@link #pressGrants()} on this weapon are only available after the
+     * bearer has actually used this weapon to strike in the current round (e.g., {@code Righteous Blade}).
+     *
+     * @return {@code true} when press grants require striking with this weapon
+     */
+    public boolean pressRequiresStrike() {
+        return pressRequiresStrike;
+    }
+
+    /**
+     * Returns {@code true} if {@code bearer} satisfies any printed bearer-usage restriction on
+     * this weapon (e.g. {@code "Only usable by a Brujah antitribu."} on {@code Sword of Judgment}
+     * per {@code [ANK 20180719-3]}).
+     *
+     * @param game   active game
+     * @param bearer candidate weapon bearer, may be null
+     * @return {@code true} when {@code bearer} may use this weapon
+     */
+    public boolean isUsableBy(Game game, View bearer) {
+        return usableBy == null || (bearer != null && usableBy.test(game, bearer));
+    }
+
+    /**
      * Creates a new fluent builder initialized with the weapon's primary {@link StrikeDefinition}.
      *
      * @param strike primary strike definition, must not be null
@@ -178,11 +211,13 @@ public final class WeaponDefinition {
         private final List<ManeuverGrant> maneuverGrants = new ArrayList<>();
         private final List<PressGrant> pressGrants = new ArrayList<>();
         private int additionalStrikes;
-        private boolean oncePerRound = true;
+        private boolean oncePerRound;
         private boolean oncePerCombat;
         private int minRound = 1;
         private boolean limitedAdditionalStrikeWithSelf;
         private int limitedAdditionalStrikes;
+        private boolean pressRequiresStrike;
+        private BiPredicate<Game, View> usableBy;
 
         private Builder(StrikeDefinition strike) {
             this.strike = Objects.requireNonNull(strike, "StrikeDefinition is null");
@@ -303,6 +338,30 @@ public final class WeaponDefinition {
         }
 
         /**
+         * Configures whether {@link #pressGrants()} on this weapon require the bearer to have
+         * struck with this weapon in the current round before using the press.
+         *
+         * @param pressRequiresStrike {@code true} to gate press grants on striking with this weapon
+         * @return this builder
+         */
+        public Builder pressRequiresStrike(boolean pressRequiresStrike) {
+            this.pressRequiresStrike = pressRequiresStrike;
+            return this;
+        }
+
+        /**
+         * Restricts weapon usage (strikes, maneuvers, presses) to bearers satisfying {@code usableBy}
+         * (e.g., {@code "Only usable by a Brujah antitribu."}).
+         *
+         * @param usableBy bearer-usability predicate, or {@code null} for unrestricted
+         * @return this builder
+         */
+        public Builder usableBy(BiPredicate<Game, View> usableBy) {
+            this.usableBy = usableBy;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link WeaponDefinition}.
          *
          * @return constructed {@link WeaponDefinition}
@@ -318,7 +377,9 @@ public final class WeaponDefinition {
                     oncePerCombat,
                     minRound,
                     limitedAdditionalStrikeWithSelf,
-                    limitedAdditionalStrikes);
+                    limitedAdditionalStrikes,
+                    pressRequiresStrike,
+                    usableBy);
         }
     }
 }

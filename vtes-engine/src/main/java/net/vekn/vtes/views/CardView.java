@@ -151,35 +151,36 @@ public class CardView extends View {
         if (game() == null || !isInPlay() || isContested()) {
             return List.of();
         }
+        List<AttributeEffect> vialEffects = net.vekn.vtes.cards.library.equipment
+                .EquipmentShard2StubHelpersTtoZ.vialOfElderVitaeExtraEffects(this);
         boolean isRavnosVampire = optionalCard().map(Card::isVampire).orElse(false)
                 && optionalString(Attributes.CLAN)
                 .or(() -> optionalCard().map(c -> c.get(Card.CLAN)))
                 .map(cl -> "Ravnos".equalsIgnoreCase(cl))
                 .orElse(false);
-        if (!isRavnosVampire) {
-            return List.of();
-        }
-        boolean weekOfNightmaresInPlay = game().views().anyMatch(v -> v.isInPlay()
-                && !v.isContested()
-                && "102166".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        boolean weekOfNightmaresInPlay = isRavnosVampire
+                && game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isContested()
+                        && "102166".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
         if (!weekOfNightmaresInPlay) {
-            return List.of();
+            return vialEffects;
         }
-        return List.of(
-                new NumericAttributeEffect(
-                        Attributes.BLEED_AMOUNT, v -> v + 1, "+1 bleed from Week of Nightmares", null, null),
-                new NumericAttributeEffect(
-                        Attributes.STRENGTH, v -> v + 1, "+1 strength from Week of Nightmares", null, null),
-                new AttributeEffect() {
-                    @Override
-                    public String attribute() {
-                        return Attributes.CANNOT_HUNT;
-                    }
+        List<AttributeEffect> combined = new java.util.ArrayList<>(vialEffects);
+        combined.add(new NumericAttributeEffect(
+                Attributes.BLEED_AMOUNT, v -> v + 1, "+1 bleed from Week of Nightmares", null, null));
+        combined.add(new NumericAttributeEffect(
+                Attributes.STRENGTH, v -> v + 1, "+1 strength from Week of Nightmares", null, null));
+        combined.add(new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return Attributes.CANNOT_HUNT;
+            }
 
-                    @Override
-                    public Value<String> alter(Value<String> current) {
-                        return current.alter("true", "Cannot hunt normally during Week of Nightmares");
-                    }
-                });
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current.alter("true", "Cannot hunt normally during Week of Nightmares");
+            }
+        });
+        return List.copyOf(combined);
     }
 }

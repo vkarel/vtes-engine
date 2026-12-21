@@ -51,11 +51,17 @@ class EquipmentWave2BTest {
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
 
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
-        t.playAction(t.bob(), "100739:prevent_damage", t.bob(), flak);
+        t.passCombatImpulseTo(t.bob());
+        var flakGrant = combat.availablePreventionGrants(bobVamp.id()).stream()
+                .filter(g -> g.spec().grantId().equals("100739:prevent"))
+                .findFirst().orElseThrow();
+        combat.preventDamage(t.bob().id(), flakGrant.sourceId(), flakGrant.spec().grantId(),
+                flakGrant.targetPacketIds().getFirst(), 1);
 
         // Once per combat -> no longer usable this combat
-        assertThat(t.game().gameActionDefinitions().byId("100739:prevent_damage")
-                .isUsable(t.game(), flak, t.bob())).isFalse();
+        assertThat(combat.availablePreventionGrants(bobVamp.id()).stream()
+                .filter(g -> g.spec().grantId().equals("100739:prevent"))
+                .toList()).isEmpty();
         assertThat(combat.pendingDamagePackets().stream()
                 .filter(p -> bobVamp.id().equals(p.targetMinionId()))
                 .mapToInt(p -> p.remaining())
@@ -89,7 +95,14 @@ class EquipmentWave2BTest {
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
         t.chooseWeaponStrike(t.bob(), bangNakh);
 
-        t.playAction(t.alice(), "101081:prevent_strike", t.alice(), jacket);
+        t.passCombatImpulseTo(t.alice());
+        var jacketGrant = combat.availablePreventionGrants(aliceVamp.id()).stream()
+                .filter(g -> g.spec().grantId().equals("strike"))
+                .findFirst().orElseThrow();
+        int pktId = jacketGrant.targetPacketIds().getFirst();
+        int amt = combat.pendingDamagePackets().stream()
+                .filter(p -> p.packetId() == pktId).findFirst().orElseThrow().remaining();
+        combat.preventDamage(t.alice().id(), jacketGrant.sourceId(), jacketGrant.spec().grantId(), pktId, amt);
         assertThat(jacket.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(combat.pendingDamagePackets().stream()
                 .filter(p -> aliceVamp.id().equals(p.targetMinionId()))
@@ -110,7 +123,12 @@ class EquipmentWave2BTest {
         CombatView combat = t1.startCombatAtStep(a1, b1, CombatStep.CHOOSE_STRIKES, t1.alice());
         t1.chooseWeaponStrike(t1.alice(), bangNakh);
         t1.chooseStrike(t1.bob(), StrikeKind.HAND_STRIKE);
-        t1.playAction(t1.bob(), "100212:prevent", t1.bob(), tears1);
+        t1.passCombatImpulseTo(t1.bob());
+        var tearsGrant = combat.availablePreventionGrants(b1.id()).stream()
+                .filter(g -> g.spec().grantId().equals("100212:prevent"))
+                .findFirst().orElseThrow();
+        combat.preventDamage(t1.bob().id(), tearsGrant.sourceId(), tearsGrant.spec().grantId(),
+                tearsGrant.targetPacketIds().getFirst(), 2);
 
         assertThat(tears1.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(combat.pendingDamagePackets().stream()

@@ -428,7 +428,7 @@ class CombatRoundLoopTest {
         f.combat().declareManeuver(f.p2().id(), magnumEntity.id(), "magnum-maneuver", CombatRange.CLOSE);
         assertThat(f.combat().range()).isEqualTo(CombatRange.CLOSE);
         assertThat(f.combat().lastManeuverMinionId()).contains(f.defender().id());
-        assertThat(f.combat().hasCombatUsedAction(f.defender().id() + ":" + magnumEntity.id() + ":magnum-maneuver"))
+        assertThat(f.combat().hasCombatUsedAction("card:" + magnumEntity.id() + ":magnum-maneuver"))
                 .isTrue();
 
         // Range is CLOSE again, so p1's ONCE_PER_ROUND mandatory maneuver was already spent this round -> p1 can pass

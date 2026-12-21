@@ -160,6 +160,8 @@ class EquipmentWave2ATest {
         CombatView combat = t.startCombatAtStep(aliceVamp, bobVamp, CombatStep.CHOOSE_STRIKES, t.alice());
         t.chooseWeaponStrike(t.alice(), kpist);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
+        t.advanceCombatTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.playAction(t.alice(), "101065:additional_strike", aliceVamp, kpist);
 
         assertThat(combat.additionalStrikes(aliceVamp.id())).isEqualTo(1);
         assertThat(combat.optionalId(Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON))
@@ -179,11 +181,13 @@ class EquipmentWave2ATest {
         t.chooseWeaponStrike(t.alice(), sword);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
 
-        assertThat(combat.additionalStrikes(brujahA.id())).isEqualTo(1);
         assertThat(combat.pendingDamagePackets()).anySatisfy(p -> {
             assertThat(p.targetMinionId()).isEqualTo(bobVamp.id());
             assertThat(p.initialAmount()).isEqualTo(2);
         });
+        t.advanceCombatTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        t.playAction(t.alice(), "101919:additional_strike", brujahA, sword);
+        assertThat(combat.additionalStrikes(brujahA.id())).isEqualTo(1);
     }
 
     static Stream<Arguments> grenades() {

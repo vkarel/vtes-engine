@@ -568,6 +568,8 @@ public final class CombatCardsFtoL {
                                         combat.range() == CombatRange.CLOSE
                                                 && candidate.kind() != StrikeKind.HAND_STRIKE
                                                 && candidate.kind() != StrikeKind.NONE
+                                                && !net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                                                .isDualHandAndMeleeWeaponStrike(game, candidate)
                                                 ? Optional.of("Immortal Grapple allows only hand strikes at close range")
                                                 : Optional.empty()))
                         .assignable(vampireWith("pot"))
@@ -581,6 +583,8 @@ public final class CombatCardsFtoL {
                                         combat.range() == CombatRange.CLOSE
                                                 && candidate.kind() != StrikeKind.HAND_STRIKE
                                                 && candidate.kind() != StrikeKind.NONE
+                                                && !net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                                                .isDualHandAndMeleeWeaponStrike(game, candidate)
                                                 ? Optional.of("Immortal Grapple allows only hand strikes at close range")
                                                 : Optional.empty())
                                 .pressGrant(PressGrant.builder("press")

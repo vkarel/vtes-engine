@@ -477,7 +477,9 @@ public final class CombatContinuationActions {
             if (net.vekn.vtes.cards.library.LibraryCardSupport.oathCountersFrom(actingView, defendingId) >= 2) {
                 return false;
             }
-            CombatView combat = CombatView.createFromAction(game, action, actingId, defendingId, !notFromBlock);
+            // [LSJ 20010814]: A queued combat launched after a previous combat ends (e.g., Psyche!,
+            // Pocket Out of Time, Dog Pack) is not a combat resulting from a block.
+            CombatView combat = CombatView.createFromAction(game, action, actingId, defendingId, false);
             ActionModifierReactionHelpers.attachQueuedCombatEffects(game, combat);
             return true;
         }

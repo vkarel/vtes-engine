@@ -56,7 +56,7 @@ class WeaponAndStrikeDefinitionTest {
         assertTrue(magnum.weaponDefinition().isPresent());
         assertEquals(WeaponDefinition.WeaponType.RANGED, magnum.weaponDefinition().get().weaponType());
         assertEquals(1, magnum.weaponDefinition().get().maneuverGrants().size());
-        assertTrue(magnum.weaponDefinition().get().oncePerRound());
+        assertFalse(magnum.weaponDefinition().get().oncePerRound());
         assertEquals(0, magnum.weaponDefinition().get().additionalStrikes());
 
         Environment env = Environment.builder()

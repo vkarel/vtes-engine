@@ -877,13 +877,29 @@ public final class CardBuilder {
      * @return this builder
      */
     public CardBuilder frenzyImmune() {
+        return frenzyImmune(null);
+    }
+
+    /**
+     * Marks hosts satisfying {@code condition} as immune to frenzy cards via
+     * {@link net.vekn.vtes.views.Attributes#FRENZY_IMMUNE}.
+     *
+     * @param condition host predicate (or {@code null} for unconditional)
+     * @return this builder
+     */
+    public CardBuilder frenzyImmune(java.util.function.Predicate<net.vekn.vtes.views.View> condition) {
         String cardName = attributes.get(Card.NAME);
         String sourceLabel = cardName != null && !cardName.isBlank() ? cardName : attributes.get(Card.ID);
         String desc = "Immune to frenzy cards" + (sourceLabel != null ? " (" + sourceLabel + ")" : "");
-        return attributeEffect(new AttributeEffect() {
+        AttributeEffect effect = new AttributeEffect() {
             @Override
             public String attribute() {
                 return net.vekn.vtes.views.Attributes.FRENZY_IMMUNE;
+            }
+
+            @Override
+            public boolean test(net.vekn.vtes.views.View host) {
+                return condition == null || (host != null && condition.test(host));
             }
 
             @Override
@@ -892,7 +908,8 @@ public final class CardBuilder {
                         ? current.alter(Boolean.TRUE.toString(), desc)
                         : net.vekn.vtes.views.Value.of(Boolean.TRUE.toString(), desc);
             }
-        });
+        };
+        return attributeEffect(effect);
     }
 
     /**

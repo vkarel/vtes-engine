@@ -123,11 +123,13 @@ class V5SalubriTest {
         assertThat(salubri.blood()).isEqualTo(5);
         assertThat(combat.attachedEffects()).isEmpty();
 
-        // Restore combat window, strike with Sword (strength 1 + 1 = 2 agg) -> opp burns -> salubri unlocks
+        // Restore combat window, strike with Sword (strength 1 + 1 = 2 agg) -> opp burns -> salubri may unlock
         t.game().view().setWindow(combat.step().window());
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
                 .chooseWeaponStrike(t.alice(), sword)
                 .chooseStrike(t.bob(), StrikeKind.HAND_STRIKE)
+                .advanceCombatTo(CombatStep.END_OF_COMBAT)
+                .playAction(t.alice(), "102261:unlock", salubri, sword)
                 .finishCombat()
                 .passAllActionImpulse();
 

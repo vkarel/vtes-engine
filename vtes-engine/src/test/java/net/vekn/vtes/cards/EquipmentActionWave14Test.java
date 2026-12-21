@@ -269,9 +269,9 @@ class EquipmentActionWave14Test {
         CardView d1 = t.spawnHandCard(t.alice(), BLOOD_DOLL);
         CardView d2 = t.spawnHandCard(t.alice(), BLOOD_DOLL);
         abiku.set(Attributes.LOCKED, false);
-        t.playAction(t.alice(), RELIQUARY_TRINKET + ":discard", abiku, reliquary,
-                Arg.of(Attributes.TARGET_CARD_2, d1.id() + "," + d2.id()));
+        t.playAction(t.alice(), RELIQUARY_TRINKET + ":discard", abiku, reliquary);
         t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD_2, d1.id() + "," + d2.id());
         assertThat(d1.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
         assertThat(d2.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
 
@@ -318,9 +318,10 @@ class EquipmentActionWave14Test {
 
         // 12. Palatial Estate (101345) & Mummy's Tongue (101252) in master phase
         alcoan.set(Attributes.BLOOD, 2);
-        t.attachInPlayCard(t.alice(), alcoan, PALATIAL_ESTATE);
+        CardView estate = t.attachInPlayCard(t.alice(), alcoan, PALATIAL_ESTATE);
         CardView tongue = t.attachInPlayCard(t.alice(), amen, MUMMYS_TONGUE);
         t.enterMasterPhase(t.alice(), 1);
+        t.playAction(t.alice(), PALATIAL_ESTATE + ":master_blood", alcoan, estate);
         assertThat(alcoan.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         t.playAction(t.alice(), MUMMYS_TONGUE + ":lock", amen, tongue,
                 Arg.of(Attributes.TARGET_MINION, bobVamp.id().toString()));

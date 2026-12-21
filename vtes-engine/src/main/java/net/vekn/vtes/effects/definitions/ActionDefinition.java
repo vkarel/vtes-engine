@@ -124,6 +124,17 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns all clans explicitly accepted by a multi-clan action requirement (e.g.,
+     * {@code Tremere} or {@code Tremere antitribu} on {@code Veneficorum Artum Sanguis} per
+     * {@code [LSJ 20080604]}). Defaults to a singleton set of {@link #requiredClan()} if present.
+     *
+     * @return unmodifiable set of required clan names
+     */
+    default Set<String> requiredClans() {
+        return requiredClan().map(Set::of).orElse(Set.of());
+    }
+
+    /**
      * Returns the optional sect explicitly required to perform this action (e.g., provided actions
      * like {@code Kai Simmons}'s Sabbat steal referendum per {@code [LSJ 20080604]}).
      *
@@ -379,6 +390,7 @@ public interface ActionDefinition {
         private boolean putsVampireInPlay;
         private boolean burnsLocation;
         private String requiredClan;
+        private Set<String> requiredClans = Set.of();
         private Sect requiredSect;
         private boolean requiresTitled;
         private Region requiredActorRegion = Region.READY;
@@ -784,6 +796,30 @@ public interface ActionDefinition {
          */
         public Builder requiredClan(String clan) {
             this.requiredClan = clan;
+            this.requiredClans = (clan == null || clan.isBlank()) ? Set.of() : Set.of(clan);
+            return this;
+        }
+
+        /**
+         * Tags this action as explicitly requiring any of the specified clans ({@code [LSJ 20080604]}).
+         *
+         * @param clans one or more accepted clan names
+         * @return this builder
+         */
+        public Builder requiredClans(String... clans) {
+            if (clans == null || clans.length == 0) {
+                this.requiredClan = null;
+                this.requiredClans = Set.of();
+            } else {
+                Set<String> set = new LinkedHashSet<>();
+                for (String c : clans) {
+                    if (c != null && !c.isBlank()) {
+                        set.add(c);
+                    }
+                }
+                this.requiredClans = Set.copyOf(set);
+                this.requiredClan = set.isEmpty() ? null : set.iterator().next();
+            }
             return this;
         }
 
@@ -827,6 +863,7 @@ public interface ActionDefinition {
             final boolean putsVampire = this.putsVampireInPlay;
             final boolean burnsLoc = this.burnsLocation;
             final String reqClan = this.requiredClan;
+            final Set<String> reqClans = this.requiredClans;
             final Sect reqSect = this.requiredSect;
             final boolean reqTitled = this.requiresTitled;
             final String refDefId = this.referendumDefinitionId;
@@ -892,6 +929,11 @@ public interface ActionDefinition {
                 @Override
                 public Optional<String> requiredClan() {
                     return Optional.ofNullable(reqClan);
+                }
+
+                @Override
+                public Set<String> requiredClans() {
+                    return reqClans;
                 }
 
                 @Override

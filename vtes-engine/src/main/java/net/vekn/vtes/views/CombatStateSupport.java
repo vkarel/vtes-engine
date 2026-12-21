@@ -32,7 +32,8 @@ final class CombatStateSupport {
         if (game.hasView(minionId)) {
             View minion = game.getView(minionId);
             if ("102326".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
-                    || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+                    || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                    || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()) {
                 return true;
             }
         }
@@ -1207,6 +1208,10 @@ final class CombatStateSupport {
                     }
                     String token = CombatView.usageToken(minionId, effect.id(), spec.grantId());
                     int remainingBudget = combat.remainingPreventionBudget(spec, token);
+                    boolean midBudget = remainingBudget < spec.amount();
+                    if (!midBudget && combat.isContinuousAttachedSourceUnavailable(minionId, effect)) {
+                        continue;
+                    }
                     if (remainingBudget > 0) {
                         boolean isFortSource = combat.isFortitudePreventionSource(effect);
                         Set<String> sourceDiscs = preventionSourceDisciplines(game, effect);
@@ -1224,7 +1229,7 @@ final class CombatStateSupport {
                             if (!packet.allowsPreventionByDisciplines(sourceDiscs)) {
                                 continue;
                             }
-                            if (spec.matches(packet)) {
+                            if (spec.matches(game, combat, packet)) {
                                 matchingPacketIds.add(packet.packetId());
                             }
                         }
@@ -1240,29 +1245,6 @@ final class CombatStateSupport {
 
     static void finishCombatPostEffects(CombatView combat) {
         Game game = combat.game();
-        combat.optionalId(Attributes.SWORD_ARCHANGEL_STRUCK_BY).ifPresent(bearerId -> {
-            if (!combat.isCombatantReadyAndStaying(bearerId)) {
-                return;
-            }
-            UUID oppId = combat.opposingMinionId(bearerId);
-            View opp = game.getView(oppId);
-            boolean oppBurnedVampire = CardRequirements.isVampire().test(game, opp)
-                    && (combat.pendingRegionChange(oppId).map(c -> c.targetRegion() == Region.ASH_HEAP).orElse(false)
-                    || opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP);
-            if (!oppBurnedVampire) {
-                return;
-            }
-            View bearer = game.getView(bearerId);
-            bearer.attachedViews().stream()
-                    .filter(v -> v.isInPlay()
-                            && "102261".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                            && !v.isUsedInRound("unlock"))
-                    .findFirst()
-                    .ifPresent(sword -> {
-                        bearer.set(Attributes.LOCKED, false);
-                        sword.markUsedInRound("unlock");
-                    });
-        });
         combat.optionalId(Attributes.YAWP_COURT_DEFENDER).ifPresent(defenderId -> {
             if (combat.isCombatantReadyAndStaying(combat.actingMinionId()) && game.hasView(defenderId)) {
                 View defender = game.getView(defenderId);
@@ -2114,9 +2096,13 @@ final class CombatStateSupport {
         View striker = game.getView(minionId);
         if (!combat.isWeaponForbidden(minionId)) {
             for (View attached : striker.attachedViews()) {
-                if (attached.isInPlay() && !attached.isContested()
+                if (attached.isInPlay() && !attached.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, attached)
                         && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)) {
                     attached.optionalCard().flatMap(Card::weaponDefinition).ifPresent(weapon -> {
+                        if (!weapon.isUsableBy(game, striker)) {
+                            return;
+                        }
                         if (combat.isEquipmentLockedUntilNextRound(attached)) {
                             return;
                         }
@@ -2207,10 +2193,9 @@ final class CombatStateSupport {
             candidates.removeIf(c -> !combat.canAffordStrikeDeclarationSurcharge(striker, oppViewForCost, c));
         }
 
-        boolean optionalNoStrike = committedSourceId == null
-                && ((oppViewForCost != null
+        boolean optionalNoStrike = (oppViewForCost != null
                 && CombatModifier.allowsOptionalNoStrike(game, combat, striker, oppViewForCost))
-                || effectAllowsOptionalNoStrike(combat, minionId));
+                || effectAllowsOptionalNoStrike(combat, minionId);
         if (candidates.isEmpty() || optionalNoStrike) {
             StrikeCandidate none = StrikeCandidate.builder(StrikeKind.NONE).build();
             if (committedSourceId != null || optionalNoStrike
@@ -2311,13 +2296,16 @@ final class CombatStateSupport {
                         "WeaponCardId is required for WEAPON_STRIKE");
                 View weaponView = striker.attachedViews().stream()
                         .filter(v -> weaponCardId.equals(v.id()))
-                        .filter(v -> v.isInPlay() && !v.isContested()
+                        .filter(v -> v.isInPlay() && !v.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, v)
                                 && !v.optionalBoolean(Attributes.COAGULANT_PENALTY, false))
                         .findFirst()
                         .orElseThrow(() -> context.invalidArgument("Equipped weapon not found on striker").build());
                 WeaponDefinition weaponDef = weaponView.optionalCard()
                         .flatMap(Card::weaponDefinition)
                         .orElseThrow(() -> context.invalidArgument("Attached card has no WeaponDefinition").build());
+                context.require(() -> weaponDef.isUsableBy(game, striker),
+                        "Minion cannot use this weapon");
                 if ("101235".equals(weaponView.optionalString(Attributes.CARD_ID).orElse(null))) {
                     context.require(
                             () -> weaponView.optionalInteger(Attributes.MOLOTOV_EQUIPPED_ROUND, 0) != combat.round(),
@@ -2391,13 +2379,16 @@ final class CombatStateSupport {
                             "Weapons cannot be used in this combat");
                     View weaponView = striker.attachedViews().stream()
                             .filter(v -> weaponCardId.equals(v.id()))
-                            .filter(v -> v.isInPlay() && !v.isContested()
+                            .filter(v -> v.isInPlay() && !v.isAnyContested()
+                                    && !CombatModifier.isPermanentSuppressed(game, v)
                                     && !v.optionalBoolean(Attributes.COAGULANT_PENALTY, false))
                             .findFirst()
                             .orElseThrow(() -> context.invalidArgument("Equipped weapon not found on striker").build());
                     WeaponDefinition weaponDef = weaponView.optionalCard()
                             .flatMap(Card::weaponDefinition)
                             .orElseThrow(() -> context.invalidArgument("Attached card has no WeaponDefinition").build());
+                    context.require(() -> weaponDef.isUsableBy(game, striker),
+                            "Minion cannot use this weapon");
                     StrikeDefinition strikeDef = weaponDef.strike();
                     context.require(() -> strikeDef.kind() == StrikeKind.COMBAT_ENDS,
                             "Weapon strike is not COMBAT_ENDS");
@@ -2484,9 +2475,9 @@ final class CombatStateSupport {
                 View oppViewForNone = oppIdForNone != null && game.hasView(oppIdForNone)
                         ? game.getView(oppIdForNone)
                         : null;
-                boolean optionalNoStrike = combat.committedStrikeSource(minionId).isEmpty()
-                        && oppViewForNone != null
-                        && CombatModifier.allowsOptionalNoStrike(game, combat, strikerView, oppViewForNone);
+                boolean optionalNoStrike = (oppViewForNone != null
+                        && CombatModifier.allowsOptionalNoStrike(game, combat, strikerView, oppViewForNone))
+                        || effectAllowsOptionalNoStrike(combat, minionId);
                 boolean allowNone = combat.strikePass() > 0
                         || optionalNoStrike
                         || combat.legalStrikeCandidates(minionId).stream().allMatch(c -> c.kind() == StrikeKind.NONE);
@@ -2562,10 +2553,10 @@ final class CombatStateSupport {
         }
 
         if (usedWeapon != null) {
-            if (usedWeapon.oncePerRound()) {
+            if (weaponCardId != null) {
                 combat.markWeaponUsedThisRound(weaponCardId);
             }
-            if (usedWeapon.oncePerCombat()) {
+            if (usedWeapon.oncePerCombat() && weaponCardId != null) {
                 combat.markWeaponUsedThisCombat(weaponCardId);
             }
             if (weaponCardId != null
@@ -2579,21 +2570,6 @@ final class CombatStateSupport {
             if (combat.strikePass() == 0 && usedWeapon.additionalStrikes() > 0
                     && combat.canGainAdditionalStrike(minionId)) {
                 combat.addAdditionalStrikes(minionId, usedWeapon.additionalStrikes());
-            }
-            if (combat.strikePass() == 0 && usedWeapon.limitedAdditionalStrikes() > 0
-                    && combat.canGainLimitedAdditionalStrike(minionId)) {
-                combat.addLimitedAdditionalStrikes(minionId, usedWeapon.limitedAdditionalStrikes());
-            }
-            if (combat.strikePass() == 0 && weaponCardId != null && game.hasView(weaponCardId)) {
-                String weaponCardDefId = game.getView(weaponCardId)
-                        .optionalString(Attributes.CARD_ID).orElse(null);
-                if (("100032".equals(weaponCardDefId) || usedWeapon.limitedAdditionalStrikeWithSelf())
-                        && combat.canGainLimitedAdditionalStrike(minionId)) {
-                    combat.addLimitedAdditionalStrike(minionId);
-                    combat.set(combat.isActingMinion(minionId)
-                            ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
-                            : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON, weaponCardId);
-                }
             }
         }
 
@@ -2992,6 +2968,12 @@ final class CombatStateSupport {
                 blood -= fromSelf;
                 bloodBurned += fromSelf;
                 if (effectiveNormal > mendable) {
+                    int partial = net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT
+                            .consumeSwordOfNulnPartialMendBlood(vampireView, effectiveNormal, mendable, costPerPoint, blood);
+                    if (partial > 0) {
+                        blood -= partial;
+                        bloodBurned += partial;
+                    }
                     if (burnIfSentToTorpor) {
                         combat.recordPendingRegionChange(
                                 new PendingRegionChange(vampireId, Region.ASH_HEAP, RegionChangeCause.UNMENDED_DAMAGE));

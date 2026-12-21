@@ -185,15 +185,18 @@ public class CombatView extends View {
             action.optionalId(Attributes.PSEUDO_BLINDNESS_NO_CHI_OBF_MINION)
                     .filter(defendingMinionId::equals)
                     .ifPresent(id -> combat.set(Attributes.PSEUDO_BLINDNESS_NO_CHI_OBF_MINION, id));
-            View defendingMinion = game.getView(defendingMinionId);
-            String eligibleRifles = defendingMinion.attachedViews().stream()
-                    .filter(att -> att.isInPlay()
-                            && !att.isContested()
-                            && "101816".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .map(att -> att.id().toString())
-                    .collect(java.util.stream.Collectors.joining(","));
-            if (!eligibleRifles.isEmpty()) {
-                combat.set(Attributes.SNIPER_RIFLE_ELIGIBLE, eligibleRifles);
+            // [ANK 20200115]: Sniper Rifle cannot set range when a slave minion intercepts combat.
+            if (action.optionalId(Attributes.SLAVE_INTERCEPTOR).isEmpty()) {
+                View defendingMinion = game.getView(defendingMinionId);
+                String eligibleRifles = defendingMinion.attachedViews().stream()
+                        .filter(att -> att.isInPlay()
+                                && !att.isAnyContested()
+                                && "101816".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .map(att -> att.id().toString())
+                        .collect(java.util.stream.Collectors.joining(","));
+                if (!eligibleRifles.isEmpty()) {
+                    combat.set(Attributes.SNIPER_RIFLE_ELIGIBLE, eligibleRifles);
+                }
             }
         }
 
@@ -331,7 +334,7 @@ public class CombatView extends View {
                     && !CombatModifier.isPermanentSuppressed(game, attached)) {
                 attached.optionalCard().ifPresent(card -> {
                     for (CombatEffectDefinition def : card.definedCombatEffectDefinitions()) {
-                        if (def.usableSteps().isEmpty()) {
+                        if (def.usableSteps().isEmpty() && def.autoAttachInCombat()) {
                             promoteCarryover(game, combat, def.id(), combatantId,
                                     attached.id(), card.id(), attached.effectLevel().orElse(null));
                         }
@@ -2105,7 +2108,7 @@ public class CombatView extends View {
         CombatRange currentRange = range();
         for (GrantSource<ManeuverGrant> entry : activeManeuverGrants(minionId)) {
             ManeuverGrant grant = entry.grant();
-            String token = usageToken(minionId, entry.sourceView().id(), grant.grantId());
+            String token = usageToken(minionId, entry.sourceView(), grant.grantId());
             if (grant.isMandatory()
                     && grant.appliesTo(currentRange)
                     && isGrantUsageAvailable(grant.usage(), token)
@@ -2151,7 +2154,7 @@ public class CombatView extends View {
         boolean endForbidden = isPressToEndForbidden(minionId);
         for (GrantSource<PressGrant> entry : activePressGrants(minionId)) {
             PressGrant grant = entry.grant();
-            String token = usageToken(minionId, entry.sourceView().id(), grant.grantId());
+            String token = usageToken(minionId, entry.sourceView(), grant.grantId());
             PressDirection concreteDir = continuing ? PressDirection.END : PressDirection.CONTINUE;
             if ((concreteDir == PressDirection.CONTINUE && continueForbidden)
                     || (concreteDir == PressDirection.END && endForbidden)) {
@@ -2235,7 +2238,7 @@ public class CombatView extends View {
                 "Matching maneuver grant not found");
         ManeuverGrant grant = match.grant();
         View sourceView = match.sourceView();
-        String token = usageToken(minionId, sourceView.id(), grant.grantId());
+        String token = usageToken(minionId, sourceView, grant.grantId());
 
         context.require(() -> isGrantUsageAvailable(grant.usage(), token),
                 "Maneuver grant usage exhausted");
@@ -2334,7 +2337,7 @@ public class CombatView extends View {
                 "Matching press grant not found");
         PressGrant grant = match.grant();
         View sourceView = match.sourceView();
-        String token = usageToken(minionId, sourceView.id(), grant.grantId());
+        String token = usageToken(minionId, sourceView, grant.grantId());
 
         context.require(() -> isGrantUsageAvailable(grant.usage(), token),
                 "Press grant usage exhausted");
@@ -2675,7 +2678,7 @@ public class CombatView extends View {
         for (GrantSource<ManeuverGrant> entry : activeManeuverGrants(minionId)) {
             ManeuverGrant grant = entry.grant();
             View sourceView = entry.sourceView();
-            String token = usageToken(minionId, sourceView.id(), grant.grantId());
+            String token = usageToken(minionId, sourceView, grant.grantId());
             if (grant.appliesTo(currentRange)
                     && isGrantUsageAvailable(grant.usage(), token)
                     && (grant.bloodCost() <= 0 || minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost())
@@ -2697,7 +2700,18 @@ public class CombatView extends View {
         }
         Optional<WeaponDefinition> weaponOpt = sourceView.optionalCard().flatMap(Card::weaponDefinition);
         if (weaponOpt.isPresent()) {
-            StrikeDefinition strikeDef = weaponOpt.get().strike();
+            WeaponDefinition weapon = weaponOpt.get();
+            if (CombatModifier.isPermanentSuppressed(game(), sourceView)
+                    || isEquipmentLockedUntilNextRound(sourceView)
+                    || sourceView.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
+                    || (weapon.oncePerCombat() && hasUsedWeaponThisCombat(sourceView.id()))
+                    || (weapon.oncePerRound() && hasUsedWeaponThisRound(sourceView.id()))
+                    || round() < weapon.minRound()
+                    || (round() == 1 && Optional.of(sourceView.id())
+                    .equals(optionalId(Attributes.GIFT_OF_BELLONA_DISABLED_WEAPON)))) {
+                return true;
+            }
+            StrikeDefinition strikeDef = weapon.strike();
             StrikeKind kind = strikeDef.kind() == StrikeKind.COMBAT_ENDS
                     ? StrikeKind.COMBAT_ENDS
                     : StrikeKind.WEAPON_STRIKE;
@@ -2748,7 +2762,7 @@ public class CombatView extends View {
         for (GrantSource<PressGrant> entry : activePressGrants(minionId)) {
             PressGrant grant = entry.grant();
             View sourceView = entry.sourceView();
-            String token = usageToken(minionId, sourceView.id(), grant.grantId());
+            String token = usageToken(minionId, sourceView, grant.grantId());
             if (grant.appliesTo(continuing)
                     && isGrantUsageAvailable(grant.usage(), token)
                     && (grant.bloodCost() <= 0 || minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost())
@@ -2811,7 +2825,13 @@ public class CombatView extends View {
                 : Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE);
     }
 
-    boolean isEquipmentLockedUntilNextRound(View equip) {
+    /**
+     * Returns {@code true} if {@code equip} is temporarily locked until the next combat round.
+     *
+     * @param equip candidate equipment view, may be null
+     * @return {@code true} when locked until next round
+     */
+    public boolean isEquipmentLockedUntilNextRound(View equip) {
         if (equip == null) {
             return false;
         }
@@ -3321,16 +3341,19 @@ public class CombatView extends View {
                                 }
                             }
                             if (weaponBonus != 0 && after.size() > snapshot.size()) {
-                                int idx = after.size() - 1;
-                                DamagePacket last = after.get(idx);
-                                if (last.initialAmount() > 0 && !strikerId.equals(last.targetMinionId())) {
-                                    int adjusted = Math.max(0, last.initialAmount() + weaponBonus);
-                                    if (adjusted == 0) {
-                                        after.remove(idx);
-                                    } else {
-                                        after.set(idx, last.withInitialAmount(adjusted));
+                                for (int i = after.size() - 1; i >= snapshot.size(); i--) {
+                                    DamagePacket pkt = after.get(i);
+                                    if (pkt.initialAmount() > 0 && !strikerId.equals(pkt.targetMinionId())
+                                            && pkt.sourceKind() == DamageSourceKind.MINION) {
+                                        int adjusted = Math.max(0, pkt.initialAmount() + weaponBonus);
+                                        if (adjusted == 0) {
+                                            after.remove(i);
+                                        } else {
+                                            after.set(i, pkt.withInitialAmount(adjusted));
+                                        }
+                                        changed = true;
+                                        break;
                                     }
-                                    changed = true;
                                 }
                             }
                             if (changed) {
@@ -3442,6 +3465,7 @@ public class CombatView extends View {
             if (effect.duration() == CombatEffectDuration.STRIKE
                     && (!enteringDamageResolution
                     || (effect.definition().preventionSpecs().isEmpty()
+                    && effect.definition().mendingBloodCostPerPoint() <= 1
                     && !CombatStateSupport.isAimEffectId(effect.definition().id())))) {
                 game().removeEntity(effect.id());
             }
@@ -3618,7 +3642,7 @@ public class CombatView extends View {
         int remainingBudget = remainingPreventionBudget(spec, token);
         context.require(() -> remainingBudget > 0,
                 "Damage prevention grant usage exhausted");
-        context.require(() -> spec.matches(packet),
+        context.require(() -> spec.matches(game(), this, packet),
                 "Damage prevention spec does not match packet type or source");
         if (packet.fortitudeUnpreventable()) {
             boolean requiresFortitude = isFortitudePreventionSource(sourceView);
@@ -3656,6 +3680,8 @@ public class CombatView extends View {
         if (sourceView instanceof CombatEffectView effView) {
             effView.definition().onPreventedPacket(game(), this, effView, packet, applied);
         }
+        net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR.recordPokerPrevention(
+                game(), this, isFortitudePreventionSource(sourceView), packet, applied);
         consumePreventionBudget(spec, token, sourceView, remainingBudget, applied);
 
         if (!hasUnpreventedDamage()) {
@@ -3720,8 +3746,33 @@ public class CombatView extends View {
 
     boolean isEquipmentPreventionSource(View sourceView) {
         return resolvePreventionSourceCard(sourceView)
-                .map(card -> "Equipment".equals(card.get(Card.TYPE)))
+                .map(card -> "Equipment".equals(card.get(Card.TYPE)) && !card.isLocation())
                 .orElse(false);
+    }
+
+    boolean isContinuousAttachedSourceUnavailable(UUID minionId, CombatEffectView effect) {
+        if (!effect.definition().usableSteps().isEmpty() || !effect.definition().autoAttachInCombat()) {
+            return false;
+        }
+        UUID srcId = effect.sourceCardId().orElse(null);
+        if (srcId == null || minionId.equals(srcId) || !game().hasView(srcId)) {
+            return false;
+        }
+        View src = game().getView(srcId);
+        if (!(src instanceof CardView)) {
+            return false;
+        }
+        boolean isPermanentAttachment = src.optionalCard()
+                .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE))
+                        || "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+        if (!isPermanentAttachment) {
+            return false;
+        }
+        return !src.isInPlay()
+                || src.isAnyContested()
+                || CombatModifier.isPermanentSuppressed(game(), src)
+                || !Optional.of(minionId).equals(src.attachedToId());
     }
 
     private Optional<Card> resolvePreventionSourceCard(View sourceView) {
@@ -3745,6 +3796,11 @@ public class CombatView extends View {
             if (matchesSubject && matchesSource && effect.hasRemainingUses()) {
                 for (DamagePreventionSpec spec : effect.definition().preventionSpecs()) {
                     if (spec.grantId().equals(grantId)) {
+                        String token = usageToken(minionId, effect.id(), spec.grantId());
+                        boolean midBudget = remainingPreventionBudget(spec, token) < spec.amount();
+                        if (!midBudget && isContinuousAttachedSourceUnavailable(minionId, effect)) {
+                            continue;
+                        }
                         return new GrantSource<>(effect, spec);
                     }
                 }
@@ -3771,6 +3827,8 @@ public class CombatView extends View {
             return;
         }
         applyPendingBonecraftAttach();
+        net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
+                .checkPokerBurnAfterDamageResolution(game(), this);
         CombatStateSupport.expireDamageResolutionPreventionState(this);
         CombatStep returnStep = returnCombatStep().orElse(CombatStep.GAIN_ADDITIONAL_STRIKE);
         getEntity().set(Attributes.RETURN_COMBAT_STEP, null);
@@ -4198,9 +4256,16 @@ public class CombatView extends View {
             Function<WeaponDefinition, List<G>> weaponExtractor) {
         List<GrantSource<G>> grants = new ArrayList<>();
         boolean targetLegRestricted = CombatStateSupport.isTargetLegRestricted(this, minionId);
+        boolean equipmentForbidden = isEquipmentForbidden(minionId);
         for (CombatEffectView effect : attachedEffects()) {
             UUID subject = effect.subjectId().orElse(null);
             if ((subject == null || minionId.equals(subject)) && effect.hasRemainingUses()) {
+                if (equipmentForbidden && isEquipmentPreventionSource(effect)) {
+                    continue;
+                }
+                if (isContinuousAttachedSourceUnavailable(minionId, effect)) {
+                    continue;
+                }
                 if (targetLegRestricted && !CombatStateSupport.isTargetLegAllowedSource(game(), effect)) {
                     continue;
                 }
@@ -4217,11 +4282,18 @@ public class CombatView extends View {
         if (!isWeaponForbidden(minionId) && !targetLegRestricted) {
             View minion = game().getView(minionId);
             for (View attached : minion.attachedViews()) {
-                if (attached.isInPlay() && !attached.isContested()) {
+                if (attached.isInPlay() && !attached.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game(), attached)) {
                     attached.optionalCard()
                             .flatMap(Card::weaponDefinition)
+                            .filter(weapon -> weapon.isUsableBy(game(), minion))
                             .ifPresent(weapon -> {
                                 for (G grant : weaponExtractor.apply(weapon)) {
+                                    if (grant instanceof PressGrant
+                                            && weapon.pressRequiresStrike()
+                                            && !hasUsedWeaponThisRound(attached.id())) {
+                                        continue;
+                                    }
                                     grants.add(new GrantSource<>(attached, grant));
                                 }
                             });
@@ -4468,6 +4540,13 @@ public class CombatView extends View {
 
     static String usageToken(UUID minionId, UUID sourceId, String grantId) {
         return minionId + ":" + sourceId + ":" + grantId;
+    }
+
+    static String usageToken(UUID minionId, View sourceView, String grantId) {
+        if (sourceView instanceof CardView) {
+            return "card:" + sourceView.id() + ":" + grantId;
+        }
+        return usageToken(minionId, sourceView.id(), grantId);
     }
 
     private boolean isGrantUsageAvailable(CombatGrantUsage usage, String token) {
@@ -5049,6 +5128,7 @@ public class CombatView extends View {
             return;
         }
         boolean trackMultiPacket = spec.usage() == CombatGrantUsage.ONCE_PER_ROUND
+                || spec.usage() == CombatGrantUsage.ONCE_PER_COMBAT
                 || (spec.usage() == CombatGrantUsage.SINGLE_USE
                 && spec.bloodCost() == 0
                 && spec.amount() > 1

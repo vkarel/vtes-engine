@@ -195,29 +195,7 @@ public final class LibraryActionModifiers {
     }
 
     public static ActionModifier codexBleedAndStealthModifier() {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return action.actionKind() == ActionKind.BLEED && isAttachedTo(source, actingMinion) ? -2 : 0;
-            }
-
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!"100374:bleed".equals(action.definition().id())
-                        || !isAttachedTo(source, actingMinion)
-                        || targetPlayer == null) {
-                    return 0;
-                }
-                boolean noReadyUnlockedMinion = game.views().noneMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested()
-                                && targetPlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && !v.optionalBoolean(Attributes.LOCKED, false)
-                                && CardRequirements.isMinion().test(game, v));
-                return noReadyUnlockedMinion ? 3 : 0;
-            }
-        };
+        return net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC.codexBleedAndStealthModifier();
     }
 
     public static ActionModifier raisingThePortcullisBleed() {
@@ -509,27 +487,8 @@ public final class LibraryActionModifiers {
     }
 
     public static TriggerDefinitionBuilder enhancedCoagulantHuntCleanupTrigger() {
-        return TriggerDefinitionBuilder.create("102238:hunt_cleanup")
-                .name("Enhanced Coagulant: Burn Penalty on Host Hunt")
-                .onHuntResolved()
-                .effect((game, trigger, context) -> {
-                    UUID actorId = context.subjectId();
-                    if (actorId == null || !game.hasView(actorId)) {
-                        return;
-                    }
-                    View actor = game.getView(actorId);
-                    trigger.source(game)
-                            .filter(net.vekn.vtes.views.CardView.class::isInstance)
-                            .map(net.vekn.vtes.views.CardView.class::cast)
-                            .filter(cv -> cv.isInPlay()
-                                    && cv.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
-                                    && isAttachedTo(cv, actor))
-                            .ifPresent(cv -> {
-                                cv.set(Attributes.ATTACHED_TO, (UUID) null);
-                                cv.set(Attributes.COAGULANT_PENALTY, false);
-                                cv.moveTo(Region.ASH_HEAP);
-                            });
-                });
+        return net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersDtoK
+                .enhancedCoagulantHuntCleanupTrigger();
     }
 
     // =========================================================================

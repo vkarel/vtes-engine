@@ -1,9 +1,11 @@
 package net.vekn.vtes.effects.combat;
 
+import net.vekn.vtes.Game;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatGrantUsage;
 import net.vekn.vtes.enums.DamageSourceKind;
 import net.vekn.vtes.enums.DamageType;
+import net.vekn.vtes.views.CombatView;
 
 import java.util.EnumSet;
 import java.util.Objects;
@@ -21,6 +23,8 @@ import java.util.Set;
  * @param usage             activation budget per round or combat, must not be null
  * @param bloodCost         non-negative blood burned by the preventing minion when activating this grant
  * @param initialStrikeOnly {@code true} if this prevention grant applies only during the initial strike pass
+ * @param packetMatcher     optional contextual packet filter (e.g., gun strikes only, melee weapon strikes only,
+ *                          or opposing minion strike packets only), or {@code null} for no additional filter
  */
 public record DamagePreventionSpec(
         String grantId,
@@ -30,7 +34,51 @@ public record DamagePreventionSpec(
         CombatEffectDuration duration,
         CombatGrantUsage usage,
         int bloodCost,
-        boolean initialStrikeOnly) {
+        boolean initialStrikeOnly,
+        PacketMatcher packetMatcher) {
+
+    /**
+     * Functional predicate for contextual damage-packet filtering beyond {@link DamageType} and
+     * {@link DamageSourceKind} (e.g., gun strikes for {@code Kevlar Vest}, opposing minion's strike
+     * for {@code Leather Jacket}, or melee weapon strikes for {@code Bundi}).
+     */
+    @FunctionalInterface
+    public interface PacketMatcher {
+
+        /**
+         * Returns {@code true} if {@code packet} is eligible for prevention in {@code combat}.
+         *
+         * @param game   active game
+         * @param combat active combat view
+         * @param packet candidate damage packet
+         * @return {@code true} when {@code packet} matches
+         */
+        boolean matches(Game game, CombatView combat, DamagePacket packet);
+    }
+
+    /**
+     * Backward-compatible 8-argument constructor defaulting {@code packetMatcher} to {@code null}.
+     *
+     * @param grantId           identifier distinguishing this prevention capability, must not be blank
+     * @param amount            strictly positive maximum damage points preventable per activation
+     * @param allowedTypes      non-empty set of preventable damage types, must not be null
+     * @param allowedSources    non-empty set of preventable damage source kinds, must not be null
+     * @param duration          lifetime of the underlying prevention effect, must not be null
+     * @param usage             activation budget per round or combat, must not be null
+     * @param bloodCost         non-negative blood burned by the preventing minion when activating this grant
+     * @param initialStrikeOnly {@code true} if this prevention grant applies only during the initial strike pass
+     */
+    public DamagePreventionSpec(
+            String grantId,
+            int amount,
+            Set<DamageType> allowedTypes,
+            Set<DamageSourceKind> allowedSources,
+            CombatEffectDuration duration,
+            CombatGrantUsage usage,
+            int bloodCost,
+            boolean initialStrikeOnly) {
+        this(grantId, amount, allowedTypes, allowedSources, duration, usage, bloodCost, initialStrikeOnly, null);
+    }
 
     /**
      * Backward-compatible 6-argument constructor defaulting {@code bloodCost} to {@code 0}
@@ -96,6 +144,20 @@ public record DamagePreventionSpec(
     }
 
     /**
+     * Returns {@code true} if this prevention spec can legally prevent at least 1 remaining point
+     * from {@code packet} in the context of {@code combat}, including any contextual
+     * {@link #packetMatcher()}.
+     *
+     * @param game   active game
+     * @param combat active combat view
+     * @param packet candidate damage packet, may be null
+     * @return {@code true} if {@code packet} matches type, source, and contextual constraints
+     */
+    public boolean matches(Game game, CombatView combat, DamagePacket packet) {
+        return matches(packet) && (packetMatcher == null || packetMatcher.matches(game, combat, packet));
+    }
+
+    /**
      * Creates a new fluent builder initialized with {@code grantId}.
      *
      * @param grantId prevention grant identifier, must not be blank
@@ -117,6 +179,7 @@ public record DamagePreventionSpec(
         private CombatGrantUsage usage = CombatGrantUsage.SINGLE_USE;
         private int bloodCost;
         private boolean initialStrikeOnly;
+        private PacketMatcher packetMatcher;
 
         private Builder(String grantId) {
             if (grantId == null || grantId.isBlank()) {
@@ -243,13 +306,25 @@ public record DamagePreventionSpec(
         }
 
         /**
+         * Configures an optional contextual packet matcher predicate.
+         *
+         * @param packetMatcher contextual predicate, or {@code null} for none
+         * @return this builder
+         */
+        public Builder packetMatcher(PacketMatcher packetMatcher) {
+            this.packetMatcher = packetMatcher;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link DamagePreventionSpec}.
          *
          * @return constructed {@link DamagePreventionSpec}
          */
         public DamagePreventionSpec build() {
             return new DamagePreventionSpec(
-                    grantId, amount, allowedTypes, allowedSources, duration, usage, bloodCost, initialStrikeOnly);
+                    grantId, amount, allowedTypes, allowedSources, duration, usage,
+                    bloodCost, initialStrikeOnly, packetMatcher);
         }
     }
 }

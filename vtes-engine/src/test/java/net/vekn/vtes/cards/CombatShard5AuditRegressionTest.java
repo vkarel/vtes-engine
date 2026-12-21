@@ -412,10 +412,11 @@ class CombatShard5AuditRegressionTest {
         // Alice CANNOT play Skin of Rock (Fortitude), but CAN use Flak Jacket (Equipment)!
         t.passCombatImpulseTo(t.alice());
         assertThat(t.usableActions(skinOfRock, defender)).isEmpty();
-        assertThat(flakJacket.card().providedGameActions(t.game())
-                .filter(d -> d.isUsable(t.game(), flakJacket, t.alice()))
-                .toList()).isNotEmpty();
-        t.playAction(t.alice(), CARD_FLAK_JACKET + ":prevent_damage", t.alice(), flakJacket);
+        var flakGrant = cb.availablePreventionGrants(defender.id()).stream()
+                .filter(g -> g.spec().grantId().equals(CARD_FLAK_JACKET + ":prevent"))
+                .findFirst().orElseThrow();
+        cb.preventDamage(t.alice().id(), flakGrant.sourceId(), flakGrant.spec().grantId(),
+                flakGrant.targetPacketIds().getFirst(), 1);
         assertThat(cb.pendingDamagePackets().stream()
                 .filter(p -> p.targetMinionId().equals(defender.id()))
                 .mapToInt(DamagePacket::remaining).sum()).isEqualTo(1); // Baseball Bat 2 - 1 prevented = 1
