@@ -156,6 +156,10 @@ public final class CombatContinuationActions {
             return false;
         }
         CombatView combat = combatOpt.get();
+        if (combat.hasPlayedCombatModeInCombat(subject.id(), "100771:sce_sup")
+                || combat.hasPlayedCombatModeInCombat(subject.id(), "100771:sce_sup_continue")) {
+            return true;
+        }
         View scope = combat.parentAction().map(View.class::cast).orElse(combat);
         String raw = scope.optionalString(Attributes.FORM_OF_MIST_SUPERIOR_USED).orElse("");
         if (raw.isBlank()) {
@@ -390,6 +394,10 @@ public final class CombatContinuationActions {
     public static boolean canStartNewRoundAtEndOfCombat(Game game, View subject) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(subject, "subject is null");
+        if (hasQueuedCombat(game)
+                && !game.view().optionalBoolean(Attributes.QUEUED_COMBAT_NOT_FROM_BLOCK, false)) {
+            return false;
+        }
         return game.view().currentCombat()
                 .filter(c -> c.step() == CombatStep.END_OF_COMBAT
                         && c.isCombatant(subject.id())
@@ -400,14 +408,14 @@ public final class CombatContinuationActions {
     /**
      * Returns {@code true} if {@code subject} can queue a new combat from
      * {@link CombatStep#END_OF_COMBAT} (both combatants ready/staying and no
-     * combat is already queued).
+     * end-of-combat combat is already queued).
      *
      * @param game    the current game instance, may be {@code null}
      * @param subject the combatant view, may be {@code null}
      * @return {@code true} when a new combat can be queued
      */
     public static boolean canQueueCombatAtEndOfCombat(Game game, View subject) {
-        return canStartNewRoundAtEndOfCombat(game, subject) && !hasQueuedCombat(game);
+        return canStartNewRoundAtEndOfCombat(game, subject);
     }
 
     /**
@@ -458,11 +466,17 @@ public final class CombatContinuationActions {
         }
         boolean actingReady = game.views().anyMatch(v -> actingId.equals(v.id())
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !v.isContested());
+                && !v.isContested()
+                && !v.isUsedThisTurn("100907:restricted"));
         boolean defendingReady = game.views().anyMatch(v -> defendingId.equals(v.id())
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !v.isContested());
+                && !v.isContested()
+                && !v.isUsedThisTurn("100907:restricted"));
         if (actingReady && defendingReady) {
+            View actingView = game.getView(actingId);
+            if (net.vekn.vtes.cards.library.LibraryCardSupport.oathCountersFrom(actingView, defendingId) >= 2) {
+                return false;
+            }
             CombatView combat = CombatView.createFromAction(game, action, actingId, defendingId, !notFromBlock);
             ActionModifierReactionHelpers.attachQueuedCombatEffects(game, combat);
             return true;
@@ -510,7 +524,8 @@ public final class CombatContinuationActions {
     public static boolean isQuicknessUsedThisRound(Game game, View subject) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(subject, "subject is null");
-        return subject.isUsedInCombatRound("101538");
+        return !notPlayedCombatCardInRound("101532").test(game, subject)
+                || subject.isUsedInCombatRound("101532");
     }
 
     /**
@@ -523,7 +538,7 @@ public final class CombatContinuationActions {
     public static void recordQuicknessUsedThisRound(CombatView combat, View subject) {
         Objects.requireNonNull(combat, "combat is null");
         Objects.requireNonNull(subject, "subject is null");
-        subject.markUsedInCombatRound("101538");
+        subject.markUsedInCombatRound("101532");
     }
 
     static CombatEffectDefinition showOfForceStrengthInfEffect() {

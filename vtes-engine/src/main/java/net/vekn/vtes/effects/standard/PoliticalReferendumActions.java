@@ -730,6 +730,13 @@ public final class PoliticalReferendumActions {
         PlayerView ownerPlayer = game.view().player(ownerId);
         PlayerView previousController = game.view().player(previousControllerId);
 
+        if (targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !targetMinion.isContested()) {
+            net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
+                    game,
+                    net.vekn.vtes.triggers.TriggerContext.minionLeaveReady(
+                            targetMinion.id(), Region.UNCONTROLLED, previousControllerId));
+        }
         targetMinion.set(Attributes.LOCKED, false);
         targetMinion.set(Attributes.CONTROLLER, ownerId);
         if (targetMinion.type() == EntityType.CARD) {

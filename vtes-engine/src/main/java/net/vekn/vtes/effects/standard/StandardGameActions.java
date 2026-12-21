@@ -1462,7 +1462,9 @@ public final class StandardGameActions {
         }
         String token = "shotgunRitual:" + subject.id();
         return game.view().currentCombat()
-                .map(c -> token.equals(c.optionalString(Attributes.OPTION).orElse(null)))
+                .map(c -> token.equals(c.optionalString(Attributes.OPTION).orElse(null))
+                        || c.attachedEffects().stream().anyMatch(e -> subject.id().equals(e.subjectId().orElse(null))
+                        && e.definition().id().startsWith("101770:")))
                 .orElse(false);
     }
 

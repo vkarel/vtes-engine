@@ -201,7 +201,7 @@ class CombatWave15Test {
         // 1. Absorb the Mind (100013) [MYT]: steal 1 blood + steal master discipline card
         CombatView c1 = t.startCombatAtStep(arcadian, bobVamp, CombatStep.CHOOSE_STRIKES, t.alice());
         CardView absorb = t.spawnHandCard(t.alice(), ABSORB_MIND);
-        t.playCardAction(t.alice(), absorb, 2, arcadian);
+        t.playCardAction(t.alice(), absorb, 2, arcadian, Arg.of(Attributes.TARGET_CARD, bobDisc));
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         assertThat(bobDisc.attachedToId()).contains(arcadian.id());
         assertThat(bobVamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
@@ -211,13 +211,13 @@ class CombatWave15Test {
         // 2. Autonomic Mastery (100117) [dom]: burn non-wraith retainer
         CombatView c2 = t.startCombatAtStep(arcadian, bobVamp, CombatStep.CHOOSE_STRIKES, t.alice());
         CardView autoM = t.spawnHandCard(t.alice(), AUTONOMIC_MASTERY);
-        t.playCardAction(t.alice(), autoM, 0, arcadian);
+        t.playCardAction(t.alice(), autoM, 0, arcadian, Arg.of(Attributes.TARGET_CARD, bobRet));
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         assertThat(bobRet.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
         c2.enterEndOfCombat();
         t.finishCombat();
 
-        // 3. Body of Sun (100231) [PRO]: 3 agg close, retainers damaged, striker spared
+        // 3. Body of Sun (100231) [PRO]: 3 agg close, retainers damaged via damage resolution, striker spared
         CardView bobRet2 = t.attachInPlayCard(t.bob(), bobVamp, RAVEN_SPY);
         bobRet2.set(Attributes.LIFE, 2);
         alexis.set(Attributes.BLOOD, 6);
@@ -225,12 +225,18 @@ class CombatWave15Test {
         CardView bos = t.spawnHandCard(t.alice(), BODY_OF_SUN);
         t.playCardAction(t.alice(), bos, 1, alexis);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
-        assertThat(bobRet2.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
         assertThat(c3.pendingDamagePackets().stream()
                 .anyMatch(p -> bobVamp.id().equals(p.targetMinionId())
                         && p.damageType() == DamageType.AGGRAVATED && p.initialAmount() == 3)).isTrue();
+        assertThat(c3.pendingDamagePackets().stream()
+                .anyMatch(p -> bobRet2.id().equals(p.targetMinionId())
+                        && p.damageType() == DamageType.AGGRAVATED && p.initialAmount() == 3)).isTrue();
+        t.passCombatStep(); // resolve damage -> retainer burned
+        assertThat(bobRet2.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
         c3.enterEndOfCombat();
         t.finishCombat();
+        bobVamp.moveTo(Region.READY);
+        bobVamp.set(Attributes.BLOOD, 4);
 
         // 4. Fleshcraft (100750) [VIC]: 1 dmg + attach (-2 stealth) + burn action
         CombatView c4 = t.startCombatAtStep(adhiambo, bobVamp, CombatStep.CHOOSE_STRIKES, t.alice());
@@ -246,7 +252,7 @@ class CombatWave15Test {
         CardView bobRet3 = t.attachInPlayCard(t.bob(), bobVamp, RAVEN_SPY);
         CombatView c5 = t.startCombatAtStep(angela, bobVamp, CombatStep.BEFORE_RANGE, t.alice());
         CardView mask = t.spawnHandCard(t.alice(), MASK_EMPATHY);
-        t.playCardAction(t.alice(), mask, 1, angela);
+        t.playCardAction(t.alice(), mask, 1, angela, Arg.of(Attributes.TARGET_CARD, bobRet3.id().toString()));
         assertThat(bobRet3.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
         c5.enterEndOfCombat();
         t.finishCombat();
@@ -307,7 +313,9 @@ class CombatWave15Test {
         CombatView c1 = t.startCombatAtStep(adhiambo, bobVamp, CombatStep.BEFORE_RANGE, t.alice());
         CardView bloodform = t.spawnHandCard(t.alice(), BLOODFORM);
         t.playCardAction(t.alice(), bloodform, 1, adhiambo); // [VIC] immune normal, cannot strike, press end
-        assertThat(c1.legalStrikeCandidates(adhiambo.id())).isEmpty();
+        assertThat(c1.legalStrikeCandidates(adhiambo.id()))
+                .extracting(net.vekn.vtes.effects.combat.StrikeCandidate::kind)
+                .containsExactly(StrikeKind.NONE);
         c1.enterEndOfCombat();
         t.finishCombat();
 
@@ -333,7 +341,8 @@ class CombatWave15Test {
         t.passCombatImpulse(t.bob());
         CardView lapse3 = t.spawnHandCard(t.alice(), LAPSE);
         t.playCardAction(t.alice(), lapse3, 2, alMuntaqim);
-        assertThat(c3.legalStrikeCandidates(bobVamp.id())).isEmpty();
+        assertThat(c3.legalStrikeCandidates(bobVamp.id()))
+                .allMatch(cand -> cand.kind() == StrikeKind.NONE);
         c3.enterEndOfCombat();
         t.finishCombat();
 
@@ -414,7 +423,7 @@ class CombatWave15Test {
         t.playAction(t.bob(), "101203:unlock_dmg", t.bob(), mercy);
         assertThat(bobCam.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(bobBloodBefore - 1);
 
-        // 4. Mummify (101251) [ser]: S:CE + unlock + pending torpor + attach
+        // 4. Mummify (101251) [ser]: S:CE + unlock immediately + deferred torpor & attach after combat
         t.enterMinionPhase(t.alice());
         ankh.set(Attributes.LOCKED, true);
         CombatView c4 = t.startCombatAtStep(ankh, bobCam, CombatStep.CHOOSE_STRIKES, t.alice());
@@ -422,10 +431,11 @@ class CombatWave15Test {
         t.playCardAction(t.alice(), mummify, 0, ankh);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         assertThat(ankh.optionalBoolean(Attributes.LOCKED, false)).isFalse();
-        assertThat(mummify.attachedToId()).contains(ankh.id());
-        assertThat(c4.pendingRegionChange(ankh.id())).isPresent();
+        assertThat(mummify.attachedToId()).isEmpty();
         c4.enterEndOfCombat();
         t.finishCombat();
+        assertThat(mummify.attachedToId()).contains(ankh.id());
+        assertThat(ankh.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.TORPOR);
 
         // 5. Nosferatu Putrescence (101302): attach to Nosferatu in combat -> -1 strength
         CombatView c5 = t.startCombatAtStep(adonai, bobNos, CombatStep.BEFORE_RANGE, t.alice());
@@ -450,7 +460,7 @@ class CombatWave15Test {
 
         // 7. Street Cred (101882) [POT]: end of round -> +2 blood to younger unc
         CombatView c7 = t.startCombatAtStep(amelia, bobNos, CombatStep.END_OF_ROUND, t.alice());
-        c7.set(Attributes.ACTING_DAMAGE_INFLICTED_ROUND, 3);
+        c7.set(Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND, 3);
         CardView sc = t.spawnHandCard(t.alice(), STREET_CRED);
         t.playCardAction(t.alice(), sc, 1, amelia, Arg.of(Attributes.TARGET_CARD, adriUnc.id().toString()));
         assertThat(adriUnc.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
@@ -461,7 +471,7 @@ class CombatWave15Test {
         bobNos.set(Attributes.BLOOD, 4);
         CombatView c8 = t.startCombatAtStep(blanche, bobNos, CombatStep.BEFORE_RANGE, t.alice());
         CardView vb = t.spawnHandCard(t.alice(), VITAE_BLOCK);
-        t.playCardAction(t.alice(), vb, 2, blanche);
+        t.playCardAction(t.alice(), vb, 2, blanche, Arg.of(Attributes.AMOUNT, "3"));
         assertThat(bobNos.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
         assertThat(vb.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         c8.enterEndOfCombat();
@@ -494,10 +504,13 @@ class CombatWave15Test {
         c1.enterEndOfCombat();
         t.finishCombat();
 
-        // 2. Outside the Hourglass (101338) [TEM]: before range inflict 2 damage
+        // 2. Outside the Hourglass (101338) [TEM]: before range inflict 2 minion damage via DamagePacket
         CombatView c2 = t.startCombatAtStep(alMuntaqim, bobSmall, CombatStep.BEFORE_RANGE, t.alice());
         CardView oth = t.spawnHandCard(t.alice(), OUTSIDE_HOURGLASS);
         t.playCardAction(t.alice(), oth, 3, alMuntaqim);
+        t.passCombatStep(); // BEFORE_RANGE -> DAMAGE_RESOLUTION
+        assertThat(c2.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
+        t.passCombatStep(); // resolve 2 damage
         assertThat(bobSmall.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
         c2.enterEndOfCombat();
         t.finishCombat();
@@ -532,12 +545,12 @@ class CombatWave15Test {
         c5.enterEndOfCombat();
         t.finishCombat();
 
-        // 5. Rigor Mortis (101636) [THN]: forbid additional strikes & maneuvers
+        // 5. Rigor Mortis (101636) [THN]: forbid additional strikes & provide once/round maneuver cancel
         CombatView c6 = t.startCombatAtStep(baron, bobSmall, CombatStep.BEFORE_RANGE, t.alice());
         CardView rigor = t.spawnHandCard(t.alice(), RIGOR_MORTIS);
         t.playCardAction(t.alice(), rigor, 2, baron);
         assertThat(c6.isAdditionalStrikesForbidden(bobSmall.id())).isTrue();
-        assertThat(c6.isManeuverToCloseForbidden(bobSmall.id())).isTrue();
+        assertThat(rigor.attachedToId()).contains(baron.id());
         c6.enterEndOfCombat();
         t.finishCombat();
 
@@ -567,15 +580,15 @@ class CombatWave15Test {
         c8.enterEndOfCombat();
         t.finishCombat();
 
-        // 8. Serpent's Numbing Kiss (101727) [PRE][SER]: close range S:CE + lock + skip unlock
+        // 8. Serpent's Numbing Kiss (101727) [PRE][SER]: close range S:CE + post-combat lock + skip unlock
         CombatView c9 = t.startCombatAtStep(ankh, bobSmall, CombatStep.CHOOSE_STRIKES, t.alice());
         CardView kiss = t.spawnHandCard(t.alice(), SERPENTS_KISS);
         t.playCardAction(t.alice(), kiss, 1, ankh);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
-        assertThat(bobSmall.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(bobSmall.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)).isTrue();
         c9.enterEndOfCombat();
         t.finishCombat();
+        assertThat(bobSmall.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(bobSmall.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)).isTrue();
 
         // 9. Wave of Lethargy (102161) [QUI]: +1 blood cost on opposing strike/maneuver/press cards
         CombatView c10 = t.startCombatAtStep(alAshrad, bobSmall, CombatStep.BEFORE_RANGE, t.alice());

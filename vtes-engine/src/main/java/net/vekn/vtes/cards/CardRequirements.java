@@ -3506,6 +3506,57 @@ public final class CardRequirements {
 
     /**
      * Requires {@code subject} to have at least one pending unprevented
+     * {@link DamagePacket} in the active combat that can be prevented by a card
+     * requiring Fortitude (excludes {@code unpreventable} and {@code fortitudeUnpreventable}
+     * packets per {@code [LSJ 20050628]}).
+     *
+     * @param types optional damage type filter (empty matches any type)
+     * @return Fortitude-preventable pending-damage requirement predicate
+     */
+    public static BiPredicate<Game, View> hasPendingFortitudePreventableDamage(DamageType... types) {
+        Objects.requireNonNull(types, "types is null");
+        for (DamageType type : types) {
+            Objects.requireNonNull(type, "DamageType element is null");
+        }
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .map(combat -> combat.pendingDamagePackets().stream()
+                        .filter(packet -> packet.remaining() > 0
+                                && !packet.unpreventable()
+                                && !packet.fortitudeUnpreventable()
+                                && subject.id().equals(packet.targetMinionId()))
+                        .anyMatch(packet -> types.length == 0
+                                || Arrays.asList(types).contains(packet.damageType())))
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to have at least one pending unprevented
+     * {@link DamagePacket} from {@code sourceKind} (optionally filtered to {@code types}).
+     *
+     * @param sourceKind required damage source kind, must not be null
+     * @param types      optional damage type filter (empty matches any type)
+     * @return source-filtered pending-damage requirement predicate
+     */
+    public static BiPredicate<Game, View> hasPendingDamageFromSource(
+            DamageSourceKind sourceKind, DamageType... types) {
+        Objects.requireNonNull(sourceKind, "sourceKind is null");
+        Objects.requireNonNull(types, "types is null");
+        for (DamageType type : types) {
+            Objects.requireNonNull(type, "DamageType element is null");
+        }
+        return (game, subject) -> game != null && subject != null && game.view().currentCombat()
+                .map(combat -> combat.pendingDamagePackets().stream()
+                        .filter(packet -> packet.remaining() > 0
+                                && !packet.unpreventable()
+                                && packet.sourceKind() == sourceKind
+                                && subject.id().equals(packet.targetMinionId()))
+                        .anyMatch(packet -> types.length == 0
+                                || Arrays.asList(types).contains(packet.damageType())))
+                .orElse(false);
+    }
+
+    /**
+     * Requires {@code subject} to have at least one pending unprevented
      * {@link DamagePacket}
      * inflicted by the opposing minion ({@link DamageSourceKind#MINION}).
      *
@@ -3597,9 +3648,133 @@ public final class CardRequirements {
                 return false;
             }
             return game.view().currentCombat()
-                    .map(combat -> combat.attachedEffects().stream()
-                            .noneMatch(eff -> Optional.of(subject.id()).equals(eff.subjectId())
-                                    && Optional.of(cardId).equals(eff.optionalCardId())))
+                    .map(combat -> !combat.hasPlayedCombatCardInCombat(subject.id(), cardId))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires {@code subject} not to have already played (or had canceled per
+     * {@code [ANK 20190104]}) a combat card with {@code cardId} during the current
+     * combat round (e.g., {@code Angel's Gift}, {@code Blood of Acid}).
+     *
+     * @param cardId card identifier to check for uniqueness in the current round,
+     *               must not be null
+     * @return combat card round-uniqueness requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedCombatCardInRound(String cardId) {
+        Objects.requireNonNull(cardId, "CardId is null");
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            return game.view().currentCombat()
+                    .map(combat -> !combat.hasPlayedCombatCardInRound(subject.id(), cardId))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires {@code subject} not to have already played (or had canceled per
+     * {@code [ANK 20190104]}) the mode-specific combat action {@code modeKey} during the current
+     * combat (used when only one Discipline level of a card is once-per-combat, e.g.,
+     * {@code Crawling Chamber [VIS]} {@code 100439}).
+     *
+     * @param modeKey mode-specific action identifier (e.g., {@code "100439:VIS"}), must not be null
+     * @return combat mode uniqueness requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedCombatModeInCombat(String modeKey) {
+        Objects.requireNonNull(modeKey, "modeKey is null");
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            return game.view().currentCombat()
+                    .map(combat -> !combat.hasPlayedCombatModeInCombat(subject.id(), modeKey))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires {@code subject} not to have already played (or had canceled per
+     * {@code [ANK 20190104]}) the mode-specific combat action {@code modeKey} during the current
+     * combat round (e.g., {@code Sideslip [CEL]} {@code 101779}).
+     *
+     * @param modeKey mode-specific action identifier, must not be null
+     * @return combat mode round-uniqueness requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedCombatModeInRound(String modeKey) {
+        Objects.requireNonNull(modeKey, "modeKey is null");
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            return game.view().currentCombat()
+                    .map(combat -> !combat.hasPlayedCombatModeInRound(subject.id(), modeKey))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires {@code subject} not to have already played (or had canceled per
+     * {@code [ANK 20190104]}) a combat card with {@code cardId} during the current strike pass
+     * (e.g., {@code Shoulder Drop} {@code 101771}).
+     *
+     * @param cardId static card identifier, must not be null
+     * @return strike-pass card uniqueness requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedCombatCardInStrikePass(String cardId) {
+        Objects.requireNonNull(cardId, "cardId is null");
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            return game.view().currentCombat()
+                    .map(combat -> !combat.hasPlayedCombatCardInStrikePass(subject.id(), cardId))
+                    .orElse(false);
+        };
+    }
+
+    /**
+     * Requires {@code subject} not to have already played (or had canceled per
+     * {@code [ANK 20190104]}) a combat card with {@code cardId} during the current turn
+     * (e.g., {@code Street Cred} {@code 101882}).
+     *
+     * @param cardId static card identifier, must not be null
+     * @return turn-scoped combat card uniqueness requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedCombatCardInTurn(String cardId) {
+        Objects.requireNonNull(cardId, "cardId is null");
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            String raw = subject.optionalString(Attributes.TURN_PLAYED_COMBAT_CARDS).orElse("");
+            for (String token : raw.split(",")) {
+                if (cardId.equals(token.trim())) {
+                    return false;
+                }
+            }
+            return true;
+        };
+    }
+
+    /**
+     * Requires no minion in the active combat to have played (or had canceled per
+     * {@code [ANK 20190104]}) a combat card with {@code cardId} during this combat
+     * (e.g., {@code Save Face} {@code 101684}).
+     *
+     * @param cardId static card identifier, must not be null
+     * @return combat-wide uniqueness requirement predicate
+     */
+    public static BiPredicate<Game, View> notPlayedCombatCardByAnyoneInCombat(String cardId) {
+        Objects.requireNonNull(cardId, "cardId is null");
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            return game.view().currentCombat()
+                    .map(combat -> !combat.hasAnyMinionPlayedCombatCardInCombat(cardId))
                     .orElse(false);
         };
     }

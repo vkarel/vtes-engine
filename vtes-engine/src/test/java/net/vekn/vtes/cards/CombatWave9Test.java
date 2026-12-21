@@ -225,8 +225,7 @@ class CombatWave9Test {
             int baseStr = c.effectiveStrength(a.id());
             t.playAction(t.alice(), "100734_2", a, fitb);
             assertThat(c.effectiveStrength(a.id())).isEqualTo(baseStr + 1);
-            CombatEffectView eff = t.findCombatEffectByCard(a, "100734");
-            eff.definition().onRoundEnd(t.game(), c, eff);
+            c.set(Attributes.COMBAT_ROUND, 2);
             assertThat(c.effectiveStrength(a.id())).isEqualTo(baseStr + 2);
         }
 
@@ -241,10 +240,7 @@ class CombatWave9Test {
 
             CombatView c = t.startCombatAtStep(a, b, CombatStep.BEFORE_RANGE, t.alice());
             t.playAction(t.alice(), "101976_2", a, tb);
-            assertThat(c.strikeRestrictionReason(b.id(),
-                    net.vekn.vtes.effects.combat.StrikeCandidate.builder(StrikeKind.SPECIAL)
-                            .sourceCardId(java.util.UUID.randomUUID())
-                            .allowedRanges(CombatRange.CLOSE).build())).isPresent();
+            assertThat(c.isStrikeCardForbidden(b.id())).isTrue();
         }
 
         // 11. Thin Blood [QUI] (101970): opposing vampire burns 2 blood
@@ -317,6 +313,8 @@ class CombatWave9Test {
 
             CombatView c = t.startCombatAtStep(a, b, CombatStep.BEFORE_RANGE, t.alice());
             t.playAction(t.alice(), "100040_2", a, ag);
+            assertThat(c.step()).isEqualTo(CombatStep.END_OF_ROUND);
+            t.passCombatStep();
             assertThat(c.step()).isEqualTo(CombatStep.END_OF_COMBAT);
         }
 
@@ -331,7 +329,9 @@ class CombatWave9Test {
             CombatView c = t.startCombatAtStep(a, b, CombatStep.CHOOSE_STRIKES, t.alice());
             t.playAction(t.alice(), "100066_3", a, at);
             t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
-            t.passCombatStep(); // resolve Alice's first strike damage -> combat ends immediately
+            t.passCombatStep(); // resolve Alice's first strike damage -> ends combat via END_OF_ROUND ([RTR 20001020])
+            assertThat(c.step()).isEqualTo(CombatStep.END_OF_ROUND);
+            t.passCombatStep();
             assertThat(c.step()).isEqualTo(CombatStep.END_OF_COMBAT);
             assertThat(b.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
             assertThat(a.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5); // Bob never struck back
@@ -702,9 +702,13 @@ class CombatWave9Test {
             CombatView c = t.startCombatAtStep(a, b, CombatStep.CHOOSE_STRIKES, t.alice());
             c.setRange(CombatRange.LONG);
             t.playAction(t.alice(), "100702_2", a, ff);
-            CombatEffectView eff = t.findCombatEffectByCard(a, "100702");
-            assertThat(eff.definition().preventionSpecs()).hasSize(1);
-            assertThat(eff.definition().preventionSpecs().getFirst().amount()).isEqualTo(Integer.MAX_VALUE);
+            t.chooseStrike(t.bob(), StrikeKind.NONE);
+            CombatEffectView prevEff = c.attachedEffects().stream()
+                    .filter(e -> "100702:chi_prev".equals(e.definition().id()))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(prevEff.definition().preventionSpecs()).hasSize(1);
+            assertThat(prevEff.definition().preventionSpecs().getFirst().amount()).isEqualTo(Integer.MAX_VALUE);
         }
 
         // 38. Lead Fist [VIS] (101077): hand strike +2 + 1-blood press to continue

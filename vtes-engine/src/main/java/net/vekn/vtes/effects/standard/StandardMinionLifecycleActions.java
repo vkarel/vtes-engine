@@ -2035,6 +2035,55 @@ public final class StandardMinionLifecycleActions {
             }
             return;
         }
+        int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
+        int diableristCapacity = diablerist.integerValue(Attributes.CAPACITY, 0).value();
+        if (victimCapacity > diableristCapacity
+                && !combat.optionalBoolean(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, false)) {
+            PlayerView diableristCtrl = game.view().player(diablerist.controllerId());
+            boolean hasDisciplineInLibrary = diableristCtrl != null
+                    && diableristCtrl.library().stream().anyMatch(StandardGameActions::isDisciplineCard);
+            if (hasDisciplineInLibrary) {
+                UUID promptId = UUID.randomUUID();
+                UUID ctrlId = diablerist.controllerId();
+                Entity.Builder builder = Entity.builder()
+                        .id(promptId)
+                        .type(EntityType.GAME_ACTION)
+                        .attribute(Attributes.OWNER, ctrlId)
+                        .attribute(Attributes.CONTROLLER, ctrlId)
+                        .attribute(Attributes.GAME_ACTION_ID, DIABLERIE_SEARCH_DISCIPLINE)
+                        .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                        .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                        .attribute(Attributes.CURRENT_COMBAT, combat.id())
+                        .attribute(Attributes.ACTING_MINION, diablerist.id())
+                        .attribute(Attributes.TARGET_MINION, victim.id());
+                game.view().optionalId(Attributes.GAME_ACTION)
+                        .ifPresent(parentId -> builder.attribute(Attributes.PARENT, parentId));
+                game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                        .ifPresent(parentLogId -> builder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
+                game.registerEntity(builder.build());
+                game.view().set(Attributes.GAME_ACTION, promptId);
+                GameActionView promptView = game.getView(promptId, GameActionView.class);
+                promptView.initGameAction();
+                game.view().recordActionLog(promptView);
+                return;
+            }
+        }
+        completeCombatDiablerie(game, combat, diablerist, victim);
+    }
+
+    /**
+     * Completes combat diablerie after any older-vampire discipline search resolves.
+     *
+     * @param game       the current game instance, must not be {@code null}
+     * @param combat     the active combat view, must not be {@code null}
+     * @param diablerist the vampire committing diablerie, must not be {@code null}
+     * @param victim     the opposing vampire being diablerized, must not be {@code null}
+     */
+    public static void completeCombatDiablerie(Game game, CombatView combat, View diablerist, View victim) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(combat, "combat is null");
+        Objects.requireNonNull(diablerist, "diablerist is null");
+        Objects.requireNonNull(victim, "victim is null");
         combat.recordPendingRegionChange(new net.vekn.vtes.effects.combat.PendingRegionChange(
                 victim.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
         executeDiablerieCore(game, combat.parentAction().orElse(null), combat, diablerist, victim, false);

@@ -201,7 +201,7 @@ public final class CardCostCalculator {
             if (currentAction.isPresent()) {
                 for (ActionEffectView effectView : currentAction.get().attachedEffects()) {
                     for (CostModifier modifier : effectView.definition().costModifiers()) {
-                        CostDelta delta = modifier.delta(context);
+                        CostDelta delta = modifier.delta(effectView, context);
                         if (delta != null) {
                             blood += delta.bloodDelta();
                             pool += delta.poolDelta();
@@ -213,7 +213,7 @@ public final class CardCostCalculator {
             if (currentCombat.isPresent()) {
                 for (CombatEffectView effectView : currentCombat.get().attachedEffects()) {
                     for (CostModifier modifier : effectView.definition().costModifiers()) {
-                        CostDelta delta = modifier.delta(context);
+                        CostDelta delta = modifier.delta(effectView, context);
                         if (delta != null) {
                             blood += delta.bloodDelta();
                             pool += delta.poolDelta();
@@ -226,7 +226,8 @@ public final class CardCostCalculator {
                         && (context.sourceCardView() == null || !isInPlayRegion(context.sourceCardView()))) {
                     boolean hasInnerEssence = currentCombat.get().attachedEffects().stream()
                             .anyMatch(e -> Optional.of(context.payingMinion().id()).equals(e.subjectId())
-                                    && e.optionalBoolean(Attributes.INNER_ESSENCE_DISCOUNT_READY, false));
+                                    && e.optionalBoolean(Attributes.INNER_ESSENCE_DISCOUNT_READY, false)
+                                    && !e.optionalBoolean(Attributes.INNER_ESSENCE_DISCOUNT_OPT_OUT, false));
                     if (hasInnerEssence) {
                         blood -= 1;
                     }
@@ -452,9 +453,59 @@ public final class CardCostCalculator {
                 targetActionView.definition().variableBloodCost(game, targetActionView),
                 targetActionView.definition().variablePoolCost(game, targetActionView) + secureHavenSurcharge,
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.CONVICTION_COST),
-                0);
+                0,
+                targetActionView.definition());
 
         return openOrAutoPay(game, context, targetActionView, null);
+    }
+
+    /**
+     * Checks whether {@code subject} can pay the effective blood cost (including active combat
+     * surcharges such as {@code Wave of Lethargy} or {@code Terror Frenzy [ANI]}) for playing
+     * {@code def} as a hand-played combat card.
+     *
+     * @param game     current game instance
+     * @param provider card view being played, may be null
+     * @param subject  acting/paying minion view
+     * @param def      game action definition being evaluated
+     * @return {@code true} when effective blood cost is {@code 0} or affordable
+     */
+    public static boolean canAffordCombatCardAction(
+            Game game, View provider, View subject, GameActionDefinition def) {
+        if (game == null || subject == null || def == null) {
+            return true;
+        }
+        if (provider != null && isInPlayRegion(provider)) {
+            return true;
+        }
+        Card card = provider != null ? provider.optionalCard().orElse(null) : null;
+        if (card == null) {
+            card = def.cardId().flatMap(id -> Optional.ofNullable(game.cards().byId(id))).orElse(null);
+        }
+        if (card == null) {
+            return true;
+        }
+        int printedBlood = parsePrintedCost(card, Card.BLOOD_COST) + def.bloodCostDelta();
+        PlayerView payingPlayer = subject.optionalId(Attributes.CONTROLLER)
+                .filter(game::hasView)
+                .map(id -> game.getView(id, PlayerView.class))
+                .orElse(null);
+        CostContext ctx = new CostContext(
+                game,
+                card,
+                provider,
+                def.type(),
+                subject,
+                payingPlayer,
+                null,
+                printedBlood,
+                parsePrintedCost(card, Card.POOL_COST),
+                0,
+                0,
+                parsePrintedCost(card, Card.CONVICTION_COST),
+                0,
+                def);
+        return canPayEffectiveCost(ctx);
     }
 
     private static int computeSecureHavenMasterSurcharge(Game game, GameActionView masterAction) {
@@ -563,9 +614,18 @@ public final class CardCostCalculator {
                 && (context.baseBloodCost() + context.variableBloodCost()) > 0) {
             game.view().currentCombat().ifPresent(combat -> combat.attachedEffects().stream()
                     .filter(e -> Optional.of(context.payingMinion().id()).equals(e.subjectId())
-                            && e.optionalBoolean(Attributes.INNER_ESSENCE_DISCOUNT_READY, false))
+                            && e.optionalBoolean(Attributes.INNER_ESSENCE_DISCOUNT_READY, false)
+                            && !e.optionalBoolean(Attributes.INNER_ESSENCE_DISCOUNT_OPT_OUT, false))
                     .findFirst()
-                    .ifPresent(e -> e.set(Attributes.INNER_ESSENCE_DISCOUNT_READY, false)));
+                    .ifPresent(e -> {
+                        // Only consume Inner Essence if it actually reduced blood cost (>0 before Inner Essence).
+                        e.set(Attributes.INNER_ESSENCE_DISCOUNT_OPT_OUT, true);
+                        int bloodWithoutInnerEssence = effectiveCost(context).bloodCost();
+                        e.set(Attributes.INNER_ESSENCE_DISCOUNT_OPT_OUT, false);
+                        if (bloodWithoutInnerEssence > effective.bloodCost()) {
+                            e.set(Attributes.INNER_ESSENCE_DISCOUNT_READY, false);
+                        }
+                    }));
         }
         if (targetAction != null && effective.bloodCost() > 0) {
             targetAction.set(Attributes.PAID_BLOOD_COST, effective.bloodCost());

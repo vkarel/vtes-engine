@@ -313,18 +313,11 @@ class CombatContinuationCardsTest {
                 .gameId(t.game().id()).playerId(t.alice().id()).build());
         t.game().handleAllEvents();
 
-        // Even with a combat already queued, Telepathic Tracking [AUS] starts a new round!
-        t.game().input().receive(t.bobExt(), ChooseGameAction.builder()
+        // [ANK 20191219]: Telepathic Tracking [AUS] cannot be played after Psyche! [CEL] queued a combat
+        assertThatThrownBy(() -> t.game().input().receive(t.bobExt(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
-                .actionId("101950_2").subjectId(blocker.id()).providerId(telepathic.id()).build());
-        t.game().handleAllEvents();
-        passCancelWindow(t);
-
-        assertThat(combat.step()).isEqualTo(CombatStep.BEFORE_RANGE);
-        assertThat(combat.round()).isEqualTo(2);
-        assertThat(combat.impulsePlayerId()).contains(t.alice().id());
-        assertThat(combat.continueActionAfterCombat()).isFalse();
-        assertThat(blocker.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
+                .actionId("101950_2").subjectId(blocker.id()).providerId(telepathic.id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
         assertThat(StandardGameActions.hasQueuedCombat(t.game())).isTrue();
     }
 

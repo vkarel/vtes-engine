@@ -102,7 +102,7 @@ class CombatWave23Test {
         t3.playCardAction(t3.bob(), bm3, 0, b3);
         assertThat(copy3.region()).isEqualTo(Region.ASH_HEAP);
 
-        // 4. Brother's Blood (100257) [san]: non-combatant same-circle Blood Brother (Torrance: Ilse + Karl) burns 1 blood to prevent 1 dmg
+        // 4. Brother's Blood (100257) [san]: non-combatant same-circle Blood Brother (Torrance: Ilse + Karl) burns blood to heal circle-mate
         CardTestHarness t4 = CardTestHarness.twoPlayer();
         CardView ilse4 = t4.spawnVampire(t4.alice(), BB_ILSE, 5);
         CardView karl4 = t4.spawnVampire(t4.alice(), "200755", 4);
@@ -114,8 +114,11 @@ class CombatWave23Test {
                 .sourceKind(DamageSourceKind.MINION).sourceEntityId(opp4.id())
                 .damageType(DamageType.NORMAL).initialAmount(2).build());
         t4.playCardAction(t4.alice(), bb4, 0, karl4);
+        t4.passCombatImpulseTo(t4.alice());
+        t4.playAction(t4.alice(), "100257:burn_blood", karl4, bb4, Arg.of(Attributes.BLOOD_TO_BURN, "1"));
         assertThat(karl4.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
-        assertThat(cb4.pendingDamagePackets().getFirst().remaining()).isEqualTo(1);
+        t4.passCombatStep(); // resolve damage: 1 healed by Karl's blood, 1 mended by Ilse
+        assertThat(ilse4.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
 
         // 5. Chiram's Hold (100343): defending vampire attaches to acting controller with ash combat card
         CardTestHarness t5 = CardTestHarness.twoPlayer();
@@ -157,14 +160,15 @@ class CombatWave23Test {
         t8.playCardAction(t8.alice(), c8, 0, a8);
         assertThat(cb8.declaredStrike(a8.id())).map(DeclaredStrike::kind).contains(StrikeKind.DODGE);
 
-        // 9. Free Fight (100789) [san]: locks combatant and same-circle Blood Brothers (Torrance: Ilse + Karl)
+        // 9. Free Fight (100789) [san]: locks combatant and chosen same-circle Blood Brothers (Torrance: Ilse + Karl)
         CardTestHarness t9 = CardTestHarness.twoPlayer();
         CardView ilse9 = t9.spawnVampire(t9.alice(), BB_ILSE, 5);
         CardView karl9 = t9.spawnVampire(t9.alice(), "200755", 4);
         CardView opp9 = t9.spawnVampire(t9.bob(), ADELAIDE, 4);
         CardView ff9 = t9.spawnHandCard(t9.alice(), "100789");
         t9.startCombatAtStep(ilse9, opp9, CombatStep.BEFORE_RANGE, t9.alice());
-        t9.playCardAction(t9.alice(), ff9, 0, ilse9);
+        t9.playCardAction(t9.alice(), ff9, 0, ilse9,
+                CardTestHarness.Arg.of(Attributes.TARGET_MINION, karl9.id().toString()));
         assertThat(ilse9.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(karl9.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
@@ -186,15 +190,15 @@ class CombatWave23Test {
         t11.playCardAction(t11.alice(), c11, 0, a11);
         assertThat(cb11.attachedEffects()).isNotEmpty();
 
-        // 12. Haymaker (100900): hand strike +1 dmg at close range & grants opponent first strike
+        // 12. Haymaker (100900): hand strike +1 dmg at close range (BEFORE_STRIKES) & grants opponent first strike
         CardTestHarness t12 = CardTestHarness.twoPlayer();
         CardView a12 = t12.spawnVampire(t12.alice(), ADELAIDE, 4);
         CardView b12 = t12.spawnVampire(t12.bob(), ABID, 5);
         CardView c12 = t12.spawnHandCard(t12.alice(), "100900");
-        CombatView cb12 = t12.startCombatAtStep(a12, b12, CombatStep.CHOOSE_STRIKES, t12.alice());
+        CombatView cb12 = t12.startCombatAtStep(a12, b12, CombatStep.BEFORE_STRIKES, t12.alice());
         t12.playCardAction(t12.alice(), c12, 0, a12);
-        assertThat(cb12.declaredStrike(a12.id())).map(DeclaredStrike::kind).contains(StrikeKind.HAND_STRIKE);
-        assertThat(cb12.attachedEffects()).isNotEmpty();
+        assertThat(cb12.attachedEffects()).anyMatch(e -> "100900:haymaker".equals(e.definition().id()));
+        assertThat(cb12.attachedEffects()).anyMatch(e -> "100900:opp_fs".equals(e.definition().id()));
 
         // 13. Heaven's Gate (100907) [OBE]: saves dying ally & ends combat
         CardTestHarness t13 = CardTestHarness.twoPlayer();
@@ -205,7 +209,8 @@ class CombatWave23Test {
         CombatView cb13 = t13.startCombatAtStep(ally13, opp13, CombatStep.DAMAGE_RESOLUTION, t13.alice());
         cb13.recordPendingRegionChange(new PendingRegionChange(
                 ally13.id(), Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
-        t13.playCardAction(t13.alice(), hg13, 2, blanche13);
+        t13.playCardAction(t13.alice(), hg13, 2, blanche13,
+                CardTestHarness.Arg.of(Attributes.TARGET_MINION, ally13.id().toString()));
         assertThat(ally13.optionalInteger(Attributes.LIFE, 0)).isGreaterThanOrEqualTo(1);
 
         // 14. Horrid Reality (100935) [chi]: equips first weapon from library for free
@@ -222,7 +227,7 @@ class CombatWave23Test {
 
     @Test
     void part1Batch2IllusionsThroughMasqueOfJudas() {
-        // 15. Illusions of the Kindred (100954) [CHI]: brings bottom crypt vampire to ready at full cap
+        // 15. Illusions of the Kindred (100954) [CHI]: brings bottom crypt vampire to ready at full cap at combat end
         CardTestHarness t15 = CardTestHarness.twoPlayer();
         CardView a15 = t15.spawnVampire(t15.alice(), ALEXIS, 5);
         CardView b15 = t15.spawnVampire(t15.bob(), ADELAIDE, 4);
@@ -230,8 +235,10 @@ class CombatWave23Test {
         CardView c15 = t15.spawnHandCard(t15.alice(), "100954");
         t15.startCombatAtStep(a15, b15, CombatStep.BEFORE_RANGE, t15.alice());
         t15.playCardAction(t15.alice(), c15, 1, a15);
+        t15.passCombatStep();
         assertThat(crypt15.region()).isEqualTo(Region.READY);
         assertThat(crypt15.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
+        assertThat(t15.currentCombat().actingMinionId()).isEqualTo(crypt15.id());
 
         // 16. Imposing Phantasm (100962) [CHI]: +1 strength & limited additional strike
         CardTestHarness t16 = CardTestHarness.twoPlayer();
@@ -243,12 +250,13 @@ class CombatWave23Test {
         t16.playCardAction(t16.alice(), c16, 1, a16);
         assertThat(cb16.effectiveStrength(a16.id())).isEqualTo(strBefore + 1);
 
-        // 17. Infection (100977) [THN]: attaches to opposing vampire at end of round
+        // 17. Infection (100977) [THN]: attaches to opposing vampire at end of round after inflicting damage
         CardTestHarness t17 = CardTestHarness.twoPlayer();
         CardView a17 = t17.spawnVampire(t17.alice(), THE_BARON, 5);
         CardView b17 = t17.spawnVampire(t17.bob(), ADELAIDE, 4);
         CardView c17 = t17.spawnHandCard(t17.alice(), "100977");
-        t17.startCombatAtStep(a17, b17, CombatStep.END_OF_ROUND, t17.alice());
+        CombatView cb17 = t17.startCombatAtStep(a17, b17, CombatStep.END_OF_ROUND, t17.alice());
+        cb17.set(Attributes.DEFENDING_DAMAGE_INFLICTED_ROUND, 1);
         t17.playCardAction(t17.alice(), c17, 2, a17);
         assertThat(c17.attachedToId()).contains(b17.id());
 
@@ -281,17 +289,19 @@ class CombatWave23Test {
         CardView b20 = t20.spawnVampire(t20.bob(), ADELAIDE, 4);
         CardView c20 = t20.spawnHandCard(t20.alice(), "101071");
         CombatView cb20 = t20.startCombatAtStep(a20, b20, CombatStep.CHOOSE_STRIKES, t20.alice());
-        t20.playCardAction(t20.alice(), c20, 1, a20);
+        t20.playCardAction(t20.alice(), c20, 1, a20, CardTestHarness.Arg.of(Attributes.TARGET_CARD, ""));
         assertThat(cb20.declaredStrike(a20.id())).map(DeclaredStrike::kind).contains(StrikeKind.HAND_STRIKE);
 
-        // 21. Lessons in the Steel (101096) [AUS][FOR]: discards card from opposing controller's hand
+        // 21. Lessons in the Steel (101096) [AUS][FOR]: discards chosen card from opposing controller's hand after taking damage
         CardTestHarness t21 = CardTestHarness.twoPlayer();
         CardView a21 = t21.spawnVampire(t21.alice(), AIMERY, 5);
         CardView b21 = t21.spawnVampire(t21.bob(), ADELAIDE, 4);
         CardView bobHand21 = t21.spawnHandCard(t21.bob(), COMBAT_STUB);
         CardView c21 = t21.spawnHandCard(t21.alice(), "101096");
-        t21.startCombatAtStep(a21, b21, CombatStep.DAMAGE_RESOLUTION, t21.alice());
-        t21.playCardAction(t21.alice(), c21, 1, a21);
+        CombatView cb21 = t21.startCombatAtStep(a21, b21, CombatStep.DAMAGE_RESOLUTION, t21.alice());
+        cb21.set(Attributes.ACTING_DAMAGE_INFLICTED_ROUND, 1);
+        t21.playCardAction(t21.alice(), c21, 1, a21,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobHand21.id().toString()));
         assertThat(bobHand21.region()).isEqualTo(Region.ASH_HEAP);
 
         // 22. Liquefy the Mortal Coil (101111) [vic]: burns 3 blood from younger vampire
@@ -307,21 +317,25 @@ class CombatWave23Test {
         CardTestHarness t23 = CardTestHarness.twoPlayer();
         CardView a23 = t23.spawnVampire(t23.alice(), AL_ASHRAD, 5);
         CardView b23 = t23.spawnVampire(t23.bob(), ADELAIDE, 4);
-        t23.attachInPlayCard(t23.bob(), b23, MAGNUM);
+        CardView bobGun23 = t23.attachInPlayCard(t23.bob(), b23, MAGNUM);
         CardView c23 = t23.spawnHandCard(t23.alice(), "101137");
         CombatView cb23 = t23.startCombatAtStep(a23, b23, CombatStep.CHOOSE_STRIKES, t23.alice());
-        t23.playCardAction(t23.alice(), c23, 1, a23);
+        t23.playCardAction(t23.alice(), c23, 1, a23, Arg.of(Attributes.TARGET_CARD, bobGun23.id()));
         assertThat(cb23.declaredStrike(a23.id())).isPresent();
 
-        // 24. Magazine (101142): attaches to gun on minion before range
+        // 24. Magazine (101142): attaches to gun on minion before range and stores ammo card from hand
         CardTestHarness t24 = CardTestHarness.twoPlayer();
         CardView a24 = t24.spawnVampire(t24.alice(), ADELAIDE, 4);
         CardView b24 = t24.spawnVampire(t24.bob(), ABID, 5);
         CardView gun24 = t24.attachInPlayCard(t24.alice(), a24, MAGNUM);
+        CardView ammo24 = t24.spawnHandCard(t24.alice(), "101160");
         CardView c24 = t24.spawnHandCard(t24.alice(), "101142");
         t24.startCombatAtStep(a24, b24, CombatStep.BEFORE_RANGE, t24.alice());
-        t24.playCardAction(t24.alice(), c24, 0, a24);
+        t24.playCardAction(t24.alice(), c24, 0, a24,
+                Arg.of(Attributes.TARGET_CARD, gun24.id()),
+                Arg.of(Attributes.MAGAZINE_STORED_AMMO, ammo24.id()));
         assertThat(c24.attachedToId()).contains(gun24.id());
+        assertThat(c24.optionalId(Attributes.MAGAZINE_STORED_AMMO)).contains(ammo24.id());
 
         // 25. Masque of Judas (101181) [AUS][OBF]: opponent discards 2 cards
         CardTestHarness t25 = CardTestHarness.twoPlayer();
@@ -347,16 +361,17 @@ class CombatWave23Test {
         t26.playCardAction(t26.alice(), c26, 1, a26);
         assertThat(cb26.declaredStrike(a26.id())).map(DeclaredStrike::kind).contains(StrikeKind.HAND_STRIKE);
 
-        // 27. Reality Mirror (101561): Malkavian antitribu moves combat card from opponent's ash heap to hand
+        // 27. Reality Mirror (101561): Malkavian antitribu plays combat card from opponent's ash heap as if from hand
         CardTestHarness t27 = CardTestHarness.twoPlayer();
         CardView a27 = t27.spawnVampire(t27.alice(), ALICIA, 5);
         CardView b27 = t27.spawnVampire(t27.bob(), ADELAIDE, 4);
         CardView ash27 = t27.spawnAshHeapCard(t27.bob(), COMBAT_STUB);
         CardView c27 = t27.spawnHandCard(t27.alice(), "101561");
-        t27.startCombatAtStep(a27, b27, CombatStep.BEFORE_RANGE, t27.alice());
+        CombatView cb27 = t27.startCombatAtStep(a27, b27, CombatStep.CHOOSE_STRIKES, t27.alice());
         t27.playCardAction(t27.alice(), c27, 0, a27, Arg.of(Attributes.TARGET_CARD, ash27.id()));
-        assertThat(ash27.region()).isEqualTo(Region.HAND);
-        assertThat(ash27.controllerId()).isEqualTo(t27.alice().id());
+        assertThat(cb27.declaredStrike(a27.id())).isPresent();
+        assertThat(ash27.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(ash27.controllerId()).isEqualTo(t27.bob().id());
 
         // 28. Shared Strength (101756) [FOR]: non-combatant grants superior Fortitude to combatant
         CardTestHarness t28 = CardTestHarness.twoPlayer();
@@ -369,22 +384,26 @@ class CombatWave23Test {
         assertThat(a28.enumValue(Disciplines.FORTITUDE, DisciplineLevel.class, null).value())
                 .isEqualTo(DisciplineLevel.SUPERIOR);
 
-        // 29. Spiritual Guidance (101851): Giovanni retrieves combat card from ash heap to hand
+        // 29. Spiritual Guidance (101851): Giovanni plays combat card from ash heap as if from hand (removed when burned)
         CardTestHarness t29 = CardTestHarness.twoPlayer();
         CardView a29 = t29.spawnVampire(t29.alice(), ACCORRI, 5);
         CardView b29 = t29.spawnVampire(t29.bob(), ADELAIDE, 4);
-        CardView ash29 = t29.spawnAshHeapCard(t29.alice(), COMBAT_STUB);
+        CardView ash29 = t29.spawnAshHeapCard(t29.alice(), "101852"); // Spiritual Intervention ([nec], playable by ACCORRI)
         CardView c29 = t29.spawnHandCard(t29.alice(), "101851");
-        t29.startCombatAtStep(a29, b29, CombatStep.BEFORE_RANGE, t29.alice());
+        CombatView cb29 = t29.startCombatAtStep(a29, b29, CombatStep.CHOOSE_STRIKES, t29.alice());
         t29.playCardAction(t29.alice(), c29, 0, a29, Arg.of(Attributes.TARGET_CARD, ash29.id()));
-        assertThat(ash29.region()).isEqualTo(Region.HAND);
+        assertThat(cb29.declaredStrike(a29.id())).isPresent();
+        assertThat(ash29.region()).isEqualTo(Region.REMOVED);
 
-        // 30. Strike at the True Flesh (101885) [QUI]: attaches round combat effect
+        // 30. Strike at the True Flesh (101885) [QUI]: attaches round combat effect before melee weapon resolution
         CardTestHarness t30 = CardTestHarness.twoPlayer();
         CardView a30 = t30.spawnVampire(t30.alice(), ABID, 5);
         CardView b30 = t30.spawnVampire(t30.bob(), ADELAIDE, 4);
+        CardView w30 = t30.attachInPlayCard(t30.alice(), a30, BANG_NAKH);
         CardView c30 = t30.spawnHandCard(t30.alice(), "101885");
-        CombatView cb30 = t30.startCombatAtStep(a30, b30, CombatStep.BEFORE_STRIKES, t30.alice());
+        CombatView cb30 = t30.startCombatAtStep(a30, b30, CombatStep.CHOOSE_STRIKES, t30.alice());
+        t30.chooseWeaponStrike(t30.alice(), w30);
+        t30.chooseStrike(t30.bob(), StrikeKind.HAND_STRIKE);
         t30.playCardAction(t30.alice(), c30, 1, a30);
         assertThat(cb30.attachedEffects()).isNotEmpty();
 
@@ -411,10 +430,10 @@ class CombatWave23Test {
         CardTestHarness t33 = CardTestHarness.twoPlayer();
         CardView a33 = t33.spawnVampire(t33.alice(), ADONAI, 5);
         CardView b33 = t33.spawnVampire(t33.bob(), ADELAIDE, 4);
-        t33.attachInPlayCard(t33.alice(), a33, BANG_NAKH);
+        CardView w33 = t33.attachInPlayCard(t33.alice(), a33, BANG_NAKH);
         CardView c33 = t33.spawnHandCard(t33.alice(), "101921");
         CombatView cb33 = t33.startCombatAtStep(a33, b33, CombatStep.BEFORE_RANGE, t33.alice());
-        t33.playCardAction(t33.alice(), c33, 2, a33);
+        t33.playCardAction(t33.alice(), c33, 2, a33, Arg.of(Attributes.TARGET_CARD, w33.id()));
         assertThat(cb33.attachedEffects()).isNotEmpty();
 
         // 34. Target Hand (101938): Aim played at choose strikes
@@ -432,7 +451,7 @@ class CombatWave23Test {
         CardView b35 = t35.spawnVampire(t35.bob(), ABID, 5);
         CardView c35 = t35.spawnHandCard(t35.alice(), "101939");
         CombatView cb35 = t35.startCombatAtStep(a35, b35, CombatStep.CHOOSE_STRIKES, t35.alice());
-        t35.playCardAction(t35.alice(), c35, 0, a35);
+        t35.playCardAction(t35.alice(), c35, 0, a35, Arg.of(Attributes.OPTION, "NONE"));
         assertThat(cb35.attachedEffects()).isNotEmpty();
 
         // 36. Target Leg (101940): Aim played at choose strikes
@@ -461,19 +480,20 @@ class CombatWave23Test {
         CombatView cb38 = t38.startCombatAtStep(a38, b38, CombatStep.DAMAGE_RESOLUTION, t38.alice());
         cb38.recordPendingRegionChange(new PendingRegionChange(
                 b38.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
-        t38.playCardAction(t38.alice(), c38, 0, a38);
+        t38.playCardAction(t38.alice(), c38, 0, a38, Arg.of(Attributes.OPTION, "YES"));
         assertThat(cb38.step()).isEqualTo(CombatStep.END_OF_COMBAT);
 
-        // 39. Tracker's Mark (102003): Salubri antitribu attaches to opposing minion
+        // 39. Tracker's Mark (102003): Salubri antitribu attaches to opposing minion after damage loss
         CardTestHarness t39 = CardTestHarness.twoPlayer();
         CardView a39 = t39.spawnVampire(t39.alice(), ADONAI, 5);
         CardView b39 = t39.spawnVampire(t39.bob(), ADELAIDE, 4);
         CardView c39 = t39.spawnHandCard(t39.alice(), "102003");
-        t39.startCombatAtStep(a39, b39, CombatStep.DAMAGE_RESOLUTION, t39.alice());
+        CombatView cb39 = t39.startCombatAtStep(a39, b39, CombatStep.DAMAGE_RESOLUTION, t39.alice());
+        cb39.recordBloodLostToDamage(b39.id(), 1);
         t39.playCardAction(t39.alice(), c39, 0, a39);
         assertThat(c39.attachedToId()).contains(b39.id());
 
-        // 40. Twisting the Knife (102051) [POT]: adds +1 damage when inflicting 3+ damage
+        // 40. Twisting the Knife (102051) [POT]: adds +1 damage when inflicting 3+ hand/melee damage
         CardTestHarness t40 = CardTestHarness.twoPlayer();
         CardView a40 = t40.spawnVampire(t40.alice(), AMELIA, 5);
         CardView b40 = t40.spawnVampire(t40.bob(), ADELAIDE, 4);
@@ -482,7 +502,7 @@ class CombatWave23Test {
         cb40.addPendingDamagePacket(DamagePacket.builder()
                 .packetId(cb40.nextDamageSequence()).targetMinionId(b40.id())
                 .sourceKind(DamageSourceKind.MINION).sourceEntityId(a40.id())
-                .damageType(DamageType.NORMAL).initialAmount(3).build());
+                .damageType(DamageType.NORMAL).initialAmount(3).fromHandStrike(true).build());
         t40.playCardAction(t40.alice(), c40, 1, a40);
         assertThat(cb40.pendingDamagePackets().getFirst().initialAmount()).isEqualTo(4);
 

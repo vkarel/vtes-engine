@@ -575,13 +575,15 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .requireNonNull(enteringView, "enteringView is null")
                 .enter();
         Card card = enteringView.card();
-        if (card == null || !card.isUnique()) {
+        if (card == null || !card.isUnique()
+                || enteringView.optionalBoolean(Attributes.NON_CONTESTING, false)) {
             return context.leave(false);
         }
 
         String cardId = enteringView.cardId();
         List<View> matches = views()
                 .filter(v -> !v.id().equals(enteringView.id()))
+                .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
                 .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .filter(v -> v.isInPlay()
                         || v.isAnyContested()
@@ -647,6 +649,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         }
         return views()
                 .filter(v -> !v.id().equals(contestedView.id()))
+                .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
                 .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .anyMatch(v -> v.isInPlay()
                         || v.isAnyContested()
@@ -663,7 +666,8 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @return {@code true} if the title is contested by 2+ holders; {@code false} otherwise
      */
     public boolean checkTitleContest(View enteringOrTitledView) {
-        if (enteringOrTitledView == null || enteringOrTitledView.isAnyContested()) {
+        if (enteringOrTitledView == null || enteringOrTitledView.isAnyContested()
+                || enteringOrTitledView.optionalBoolean(Attributes.NON_CONTESTING, false)) {
             return false;
         }
         Title title = enteringOrTitledView.enumValue(Attributes.TITLE, Title.class, null).value();
@@ -771,7 +775,8 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         String normalizedCity = city != null ? city.trim() : null;
         String normalizedClan = clan != null ? clan.trim() : null;
         return views()
-                .filter(v -> v.isInPlay() && !v.isAnyContested())
+                .filter(v -> v.isInPlay() && !v.isAnyContested()
+                        && !v.optionalBoolean(Attributes.NON_CONTESTING, false))
                 .filter(v -> {
                     Title holderTitle = v.enumValue(Attributes.TITLE, Title.class, null).value();
                     if (holderTitle == null) {

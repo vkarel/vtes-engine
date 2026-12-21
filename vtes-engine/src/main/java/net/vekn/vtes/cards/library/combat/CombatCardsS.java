@@ -3,21 +3,18 @@ package net.vekn.vtes.cards.library.combat;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.cards.library.LibraryCombatHelpers;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.NumericAttributeEffect;
-import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.views.*;
 
 import java.util.*;
@@ -135,35 +132,7 @@ public final class CombatCardsS {
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .strikeDefinition(StrikeDefinition.builder("102260:sup_strike", StrikeKind.HAND_STRIKE)
                                         .allowedRanges(CombatRange.CLOSE)
-                                        .resolver((game, combat, striker, source, declared, opposing) -> {
-                                            UUID opposingId = combat.opposingMinionId(striker.id());
-                                            if (opposing.kind() != StrikeKind.DODGE) {
-                                                int dmg = Math.max(0, combat.effectiveStrength(striker.id()) + 1);
-                                                if (dmg > 0) {
-                                                    combat.addPendingDamagePacket(DamagePacket.builder()
-                                                            .packetId(combat.nextDamageSequence())
-                                                            .targetMinionId(opposingId)
-                                                            .sourceKind(DamageSourceKind.MINION)
-                                                            .sourceEntityId(striker.id())
-                                                            .sourceCardId("102260")
-                                                            .damageType(DamageType.NORMAL)
-                                                            .initialAmount(dmg)
-                                                            .build());
-                                                }
-                                            }
-                                            if (source != null && game.hasView(opposingId)) {
-                                                View opposingMinion = game.getView(opposingId);
-                                                View cardToAttach = source.optionalId(Attributes.SOURCE_CARD)
-                                                        .filter(game::hasView)
-                                                        .map(game::getView)
-                                                        .orElse(source);
-                                                if (cardToAttach.optionalCard().isPresent()) {
-                                                    cardToAttach.moveTo(Region.IN_PLAY);
-                                                    opposingMinion.attachView(cardToAttach);
-                                                    game.reconcile();
-                                                }
-                                            }
-                                        })
+                                        .resolver(CombatShard5StubHelpers::resolveSculptTheFleshSuperiorStrike)
                                         .build())
                                 .build())
                         .assignable(allOf(vampireWithSuperior("pro"), hasClan("Tzimisce")))
@@ -173,7 +142,8 @@ public final class CombatCardsS {
                         .use()
                         .mandatory()
                         .assignable(isPlayer())
-                        .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer()))
+                        .usable(allOf(inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
@@ -183,32 +153,7 @@ public final class CombatCardsS {
                                 .filter(host -> host.isInPlay()
                                         && subject.id().equals(host.optionalId(Attributes.CONTROLLER).orElse(null)))
                                 .isPresent())
-                        .evaluate((game, av) -> av.provider().ifPresent(provider -> {
-                            provider.markUsedThisTurn();
-                            provider.attachedTo().ifPresent(host -> {
-                                String hostName = host.optionalCard().map(Card::name).orElse("minion");
-                                if (isVampire().test(game, host)) {
-                                    if (host.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                                        StandardGameActions.payBlood(host, 1);
-                                        game.view().appendActionLogDetail(
-                                                av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
-                                                hostName + " burned 1 blood");
-                                    }
-                                } else {
-                                    int life = host.optionalInteger(Attributes.LIFE, 0);
-                                    if (life > 1) {
-                                        host.set(Attributes.LIFE, life - 1);
-                                    } else {
-                                        host.set(Attributes.LIFE, 0);
-                                        game.queue().pushFirst(net.vekn.vtes.events.Events.changeMinionRegion(
-                                                host.id(), Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
-                                    }
-                                    game.view().appendActionLogDetail(
-                                            av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
-                                            hostName + " burned 1 life");
-                                }
-                            });
-                        })))
+                        .evaluate(CombatShard5StubHelpers::resolveSculptTheFleshUnlockBurn))
                 .providedGameAction(GameActionDefinitionBuilder.create("102260:burn_card")
                         .name("Burn Sculpt the Flesh (+1 Stealth)")
                         .action(ActionDefinition.builder()
@@ -219,8 +164,7 @@ public final class CombatCardsS {
                                         .map(ctrl -> !ctrl.equals(action.actingPlayerId()))
                                         .orElse(false))
                                 .resolveAction((game, action) -> action.sourceCard().ifPresent(card -> {
-                                    card.attachedTo().ifPresent(host -> host.detachView(card));
-                                    card.burn(Region.ASH_HEAP);
+                                    StandardGameActions.burnPermanentToAshHeap(game, card);
                                     game.reconcile();
                                     game.view().appendCurrentActionLogDetail("burned Sculpt the Flesh");
                                 })))
@@ -249,7 +193,8 @@ public final class CombatCardsS {
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
                         .assignable(vampireWith("obt"))
-                        .usable(canPayBlood(1)))
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101735:sup")
                                 .duration(CombatEffectDuration.STRIKE)
@@ -257,21 +202,13 @@ public final class CombatCardsS {
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.builder("101735:sup", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
-                                        .resolver((game, combat, striker, source, declared, opposing) -> {
-                                            ActionView parentAction = combat.parentAction().orElse(null);
-                                            boolean canContinue = parentAction != null
-                                                    && striker != null
-                                                    && striker.id().equals(parentAction.actingMinionId())
-                                                    && parentAction.outcome().orElse(null) == ActionOutcome.BLOCKED
-                                                    && parentAction.actionKind() != ActionKind.BLEED
-                                                    && parentAction.actionKind() != ActionKind.POLITICAL;
-                                            if (canContinue) {
-                                                combat.setContinueActionAfterCombat(true);
-                                            }
-                                        })
+                                        .resolver((game, combat, striker, source, declared, opposing) ->
+                                                CombatShard5StubHelpers.resolveShadowBodySuperiorStrike(
+                                                        game, combat, striker))
                                         .build()))
                         .assignable(vampireWithSuperior("obt"))
-                        .usable(canPayBlood(1))));
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, shadowFeint("101738"));
 
@@ -286,7 +223,8 @@ public final class CombatCardsS {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(LibraryCombatHelpers.limitedAdditionalStrikeEffect())
                         .assignable(vampireWith("obl"))
-                        .usable(canGainLimitedAdditionalStrike()))
+                        .usable(canGainLimitedAdditionalStrike())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -295,7 +233,8 @@ public final class CombatCardsS {
                                         .direction(CombatRangeDirection.EITHER)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(vampireWithSuperior("obl"))));
+                        .assignable(vampireWithSuperior("obl"))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, shadowStep("101744"));
 
@@ -323,11 +262,13 @@ public final class CombatCardsS {
                                 .strikeDefinition(StrikeDefinition.builder("101778:dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(vampireWith("cel")))
+                        .assignable(vampireWith("cel"))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(LibraryCombatHelpers.limitedAdditionalStrikeEffect())
                         .assignable(vampireWithSuperior("cel"))
-                        .usable(canGainLimitedAdditionalStrike())));
+                        .usable(canGainLimitedAdditionalStrike())
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101779")
                 .name("Sideslip")
@@ -335,10 +276,11 @@ public final class CombatCardsS {
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(LibraryCombatHelpers.dodgeStrikeEffect("101779:inf"))
-                        .assignable(vampireWith("cel")))
+                        .assignable(vampireWith("cel"))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101779:sup")
-                                .duration(CombatEffectDuration.ROUND)
+                                .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
                                         .amount(1)
@@ -347,15 +289,14 @@ public final class CombatCardsS {
                                                 DamageSourceKind.MINION,
                                                 DamageSourceKind.RETAINER,
                                                 DamageSourceKind.CARD)
+                                        .duration(CombatEffectDuration.STRIKE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
-                                .onAttach((game, combat, effect) -> effect.subject()
-                                        .ifPresent(s -> s.markUsedInCombatRound("101779:sup"))))
+                                        .build()))
                         .assignable(vampireWithSuperior("cel"))
                         .usable(allOf(
                                 hasPendingDamage(),
-                                (game, subject) -> subject != null
-                                        && !subject.isUsedInCombatRound("101779:sup")))));
+                                notPlayedCombatModeInRound("101779:sup")))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, silenceOfDeath("101782"));
 
@@ -372,7 +313,10 @@ public final class CombatCardsS {
                                         CombatStep.BEFORE_STRIKES,
                                         CombatStep.CHOOSE_STRIKES,
                                         CombatStep.RESOLVE_STRIKES,
-                                        CombatStep.DAMAGE_RESOLUTION)
+                                        CombatStep.DAMAGE_RESOLUTION,
+                                        CombatStep.GAIN_ADDITIONAL_STRIKE,
+                                        CombatStep.PRESS,
+                                        CombatStep.END_OF_ROUND)
                                 .treatAggravatedAsNormal(true))
                         .assignable(vampireWith("for"))
                         .usable(StandardGameActions.handProviderUsable()))
@@ -388,10 +332,11 @@ public final class CombatCardsS {
                                                 DamageSourceKind.MINION,
                                                 DamageSourceKind.RETAINER,
                                                 DamageSourceKind.CARD)
+                                        .duration(CombatEffectDuration.STRIKE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
                         .assignable(vampireWithSuperior("for"))
-                        .usable(hasPendingDamage())
+                        .usable(hasPendingFortitudePreventableDamage())
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101791")
@@ -400,7 +345,7 @@ public final class CombatCardsS {
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101791:inf")
-                                .duration(CombatEffectDuration.ROUND)
+                                .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
                                         .amount(1)
@@ -409,14 +354,15 @@ public final class CombatCardsS {
                                                 DamageSourceKind.MINION,
                                                 DamageSourceKind.RETAINER,
                                                 DamageSourceKind.CARD)
+                                        .duration(CombatEffectDuration.STRIKE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
                         .assignable(vampireWith("for"))
-                        .usable(hasPendingDamage())
+                        .usable(hasPendingFortitudePreventableDamage())
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101791:sup")
-                                .duration(CombatEffectDuration.ROUND)
+                                .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
                                         .amount(2)
@@ -425,10 +371,11 @@ public final class CombatCardsS {
                                                 DamageSourceKind.MINION,
                                                 DamageSourceKind.RETAINER,
                                                 DamageSourceKind.CARD)
+                                        .duration(CombatEffectDuration.STRIKE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
                         .assignable(vampireWithSuperior("for"))
-                        .usable(hasPendingDamage())
+                        .usable(hasPendingFortitudePreventableDamage())
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101792")
@@ -438,38 +385,36 @@ public final class CombatCardsS {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
-                                .duration(CombatEffectDuration.ROUND)
+                                .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
-                                        .amount(2)
+                                        .amount(Integer.MAX_VALUE)
                                         .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
-                                        .allowedSources(
-                                                DamageSourceKind.MINION,
-                                                DamageSourceKind.RETAINER,
-                                                DamageSourceKind.CARD)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
+                                        .allowedSources(DamageSourceKind.MINION)
+                                        .duration(CombatEffectDuration.STRIKE)
+                                        .usage(CombatGrantUsage.UNLIMITED)
                                         .build()))
                         .assignable(vampireWith("for"))
-                        .usable(allOf(canPayBlood(1), hasPendingDamage())))
+                        .usable(allOf(
+                                canPayBlood(1),
+                                (g, s) -> CombatShard4StubHelpers.hasPreventableStrikeDamageForDiscipline(g, s, "for")))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
-                                        .amount(2)
+                                        .amount(Integer.MAX_VALUE)
                                         .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
-                                        .allowedSources(
-                                                DamageSourceKind.MINION,
-                                                DamageSourceKind.RETAINER,
-                                                DamageSourceKind.CARD)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
-                                .pressGrant(PressGrant.builder("press")
-                                        .direction(PressDirection.CONTINUE)
-                                        .usage(CombatGrantUsage.ONCE_PER_ROUND)
+                                        .allowedSources(DamageSourceKind.MINION)
+                                        .duration(CombatEffectDuration.ROUND)
+                                        .usage(CombatGrantUsage.UNLIMITED)
                                         .build()))
                         .assignable(vampireWithSuperior("for"))
-                        .usable(allOf(canPayBlood(1), hasPendingDamage()))));
+                        .usable(allOf(
+                                canPayBlood(1),
+                                (g, s) -> CombatShard4StubHelpers.hasPreventableStrikeDamageForDiscipline(g, s, "for")))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, skinOfTheAdder("101793"));
 
@@ -488,7 +433,8 @@ public final class CombatCardsS {
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "101798:inf", 2, DamageType.NORMAL, false)))
                         .assignable(vampireWith("pot"))
-                        .usable(canPayBlood(1)))
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
@@ -502,7 +448,8 @@ public final class CombatCardsS {
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
                         .assignable(vampireWithSuperior("pot"))
-                        .usable(canPayBlood(1))));
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, smite("101812"));
 
@@ -512,7 +459,7 @@ public final class CombatCardsS {
                 .disciplines("for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
-                                .duration(CombatEffectDuration.ROUND)
+                                .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
                                         .amount(2)
@@ -521,13 +468,17 @@ public final class CombatCardsS {
                                                 DamageSourceKind.MINION,
                                                 DamageSourceKind.RETAINER,
                                                 DamageSourceKind.CARD)
+                                        .duration(CombatEffectDuration.STRIKE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
                         .assignable(vampireWith("for"))
-                        .usable(hasPendingDamage(DamageType.NORMAL)))
+                        .usable(allOf(
+                                hasPendingFortitudePreventableDamage(DamageType.NORMAL),
+                                notPlayedCombatCardInRound("101817")))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
-                                .duration(CombatEffectDuration.ROUND)
+                                .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
                                         .amount(4)
@@ -536,10 +487,14 @@ public final class CombatCardsS {
                                                 DamageSourceKind.MINION,
                                                 DamageSourceKind.RETAINER,
                                                 DamageSourceKind.CARD)
+                                        .duration(CombatEffectDuration.STRIKE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
                         .assignable(vampireWithSuperior("for"))
-                        .usable(hasPendingDamage(DamageType.NORMAL))));
+                        .usable(allOf(
+                                hasPendingFortitudePreventableDamage(DamageType.NORMAL),
+                                notPlayedCombatCardInRound("101817")))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, songInTheDark("101825"));
     }
@@ -564,13 +519,8 @@ public final class CombatCardsS {
                                     effect.set(Attributes.SUBJECT, combat.opposingMinionId(casterId));
                                 })))
                         .assignable(vampireWith("ani"))
-                        .usable((game, subject) -> game != null && subject != null
-                                && game.view().currentCombat()
-                                .map(c -> c.attachedEffects().stream().noneMatch(e ->
-                                        "101827".equals(e.optionalCardId().orElse(null))
-                                                && Optional.of(subject.id()).equals(
-                                                e.optionalId(Attributes.ACTING_MINION))))
-                                .orElse(false)))
+                        .usable(notPlayedCombatCardInCombat("101827"))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101827:sup")
                                 .duration(CombatEffectDuration.COMBAT)
@@ -581,13 +531,8 @@ public final class CombatCardsS {
                                     effect.set(Attributes.SUBJECT, combat.opposingMinionId(casterId));
                                 })))
                         .assignable(vampireWithSuperior("ani"))
-                        .usable((game, subject) -> game != null && subject != null
-                                && game.view().currentCombat()
-                                .map(c -> c.attachedEffects().stream().noneMatch(e ->
-                                        "101827".equals(e.optionalCardId().orElse(null))
-                                                && Optional.of(subject.id()).equals(
-                                                e.optionalId(Attributes.ACTING_MINION))))
-                                .orElse(false))));
+                        .usable(notPlayedCombatCardInCombat("101827"))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("101829")
                 .name("Soul Burn")
@@ -599,33 +544,19 @@ public final class CombatCardsS {
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .initialUses(1)
-                                .strikeDefinition(StrikeDefinition.fixedDamage(
-                                        "101829:inf",
-                                        StrikeKind.SPECIAL,
-                                        1,
-                                        DamageType.NORMAL,
-                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
-                                        false,
-                                        true))
-                                .onAttach(LibraryCombatHelpers::suppressOpposingWeaponDamage))
+                                .strikeDefinition(CombatShard5StubHelpers.soulBurnStrike("101829:inf", 1)))
                         .assignable(vampireWith("tha"))
-                        .usable(canPayBlood(1)))
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .initialUses(1)
-                                .strikeDefinition(StrikeDefinition.fixedDamage(
-                                        "101829:sup",
-                                        StrikeKind.SPECIAL,
-                                        2,
-                                        DamageType.NORMAL,
-                                        Set.of(CombatRange.CLOSE, CombatRange.LONG),
-                                        false,
-                                        true))
-                                .onAttach(LibraryCombatHelpers::suppressOpposingWeaponDamage))
+                                .strikeDefinition(CombatShard5StubHelpers.soulBurnStrike("101829:sup", 2)))
                         .assignable(vampireWithSuperior("tha"))
-                        .usable(canPayBlood(1))));
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102340")
                 .name("Soulgrinder")
@@ -633,23 +564,45 @@ public final class CombatCardsS {
                 .path("Caine")
                 .disciplines("pot tha")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(CombatEffectDefinition.builder("102340:inf")
+                        .combat(CombatEffectDefinition.builder("102340:pot")
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
-                                        "102340:inf", 2, DamageType.NORMAL, false, false, false)))
-                        .assignable(allOf(vampireWithAny("pot", "tha"), hasPath("Caine")))
-                        .usable(inCombatRange(CombatRange.CLOSE)))
+                                        "102340:pot", 2, DamageType.NORMAL, false, false, false)))
+                        .assignable(allOf(vampireWith("pot"), hasPath("Caine")))
+                        .usable(inCombatRange(CombatRange.CLOSE))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(CombatEffectDefinition.builder("102340:sup")
+                        .combat(CombatEffectDefinition.builder("102340:POT")
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
-                                        "102340:sup", 2, DamageType.NORMAL, false, false, true)))
-                        .assignable(allOf(vampireWithAnySuperior("pot", "tha"), hasPath("Caine")))
-                        .usable(inCombatRange(CombatRange.CLOSE))));
+                                        "102340:POT", 2, DamageType.NORMAL, false, false, true)))
+                        .assignable(allOf(vampireWithSuperior("pot"), hasPath("Caine")))
+                        .usable(inCombatRange(CombatRange.CLOSE))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .combat(CombatEffectDefinition.builder("102340:tha")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        "102340:tha", 2, DamageType.NORMAL, false, false, false)))
+                        .assignable(allOf(vampireWith("tha"), hasPath("Caine")))
+                        .usable(inCombatRange(CombatRange.CLOSE))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .combat(CombatEffectDefinition.builder("102340:THA")
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        "102340:THA", 2, DamageType.NORMAL, false, false, true)))
+                        .assignable(allOf(vampireWithSuperior("tha"), hasPath("Caine")))
+                        .usable(inCombatRange(CombatRange.CLOSE))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, spiritualGuidance("101851"));
 
@@ -661,7 +614,8 @@ public final class CombatCardsS {
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(LibraryCombatHelpers.dodgeStrikeEffect("101859:inf"))
-                        .assignable(vampireWith("pre")))
+                        .assignable(vampireWith("pre"))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101859:sup")
                                 .duration(CombatEffectDuration.STRIKE)
@@ -670,7 +624,8 @@ public final class CombatCardsS {
                                 .strikeDefinition(StrikeDefinition.builder("101859:sup", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
                                         .build()))
-                        .assignable(vampireWithSuperior("pre"))));
+                        .assignable(vampireWithSuperior("pre"))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, starvationOfMarena("101861"));
 
@@ -720,7 +675,9 @@ public final class CombatCardsS {
                                         .usage(CombatGrantUsage.UNLIMITED)
                                         .build()))
                         .assignable(vampireWith("for"))
-                        .usable(allOf(canPayBlood(1), hasOpposingMinionDamage()))
+                        .usable(allOf(
+                                canPayBlood(1),
+                                (g, s) -> CombatShard4StubHelpers.hasPreventableStrikeDamageForDiscipline(g, s, "for")))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("101905:sup")
@@ -752,7 +709,7 @@ public final class CombatCardsS {
                                 canPayBlood(1),
                                 (game, subject) -> subject != null
                                         && subject.optionalInteger(Attributes.BLOOD, 0) >= 1,
-                                hasOpposingMinionDamage()))
+                                (g, s) -> CombatShard4StubHelpers.hasPreventableStrikeDamageForDiscipline(g, s, "for")))
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, supernaturalResistance("101906"));
@@ -762,40 +719,6 @@ public final class CombatCardsS {
         add(cards, swordOfTheRighteous("101921"));
 
         add(cards, sympatheticAgony("101923"));
-    }
-
-    private static final Set<String> ALL_DISCIPLINE_KEYS = Set.of(
-            "abo", "ani", "aus", "cel", "chi", "dai", "dem", "dom", "for", "mal",
-            "mel", "myt", "nec", "obe", "obf", "obl", "obt", "pot", "pre", "pro",
-            "qui", "san", "ser", "spi", "str", "tem", "tha", "thn", "val", "vic", "vis");
-
-    private static final Set<CombatRange> LONG_ONLY = Set.of(CombatRange.LONG);
-
-    private static final String ORUN_CARD_ID = "101334";
-
-    private static void applySympatheticAgonyLockout(CombatView combat, CombatEffectView eff, boolean superior) {
-        eff.subjectId().ifPresent(sid -> {
-            if (combat.bloodLostToDamageThisRound(sid) > 0
-                    || combat.damageInflictedThisRound(combat.opposingMinionId(sid)) > 0) {
-                UUID oppId = combat.opposingMinionId(sid);
-                if (combat.isActingMinion(oppId)) {
-                    combat.set(Attributes.ACTING_CANNOT_PRESS_ROUND, true);
-                } else {
-                    combat.set(Attributes.DEFENDING_CANNOT_PRESS_ROUND, true);
-                }
-                if (superior) {
-                    combat.set(Attributes.OPTION, "noAdditionalStrikes:" + oppId);
-                }
-            }
-        });
-    }
-
-    private static NumberRangeArgument ashHeapAnimalRetainerCountArgument() {
-        return NumberRangeArgument.builder(Attributes.AMOUNT)
-                .min(1)
-                .max(av -> av.subject().map(s -> countAshHeapAnimalRetainers(av.game(), s)).orElse(0))
-                .unit("retainers")
-                .build();
     }
 
     private static void burnElectronicEquipment(Game game, View minion) {
@@ -815,90 +738,9 @@ public final class CombatCardsS {
         }
     }
 
-    private static int capacityOf(View minion) {
-        return minion.integerValue(Attributes.CAPACITY, 0).value();
-    }
-
-    private static String clanOf(View minion) {
-        return minion.optionalString(Attributes.CLAN)
-                .or(() -> minion.optionalCard().map(c -> c.get(Card.CLAN)))
-                .orElse("");
-    }
-
-    private static int countAshHeapAnimalRetainers(Game game, View subject) {
-        if (subject == null) {
-            return 0;
-        }
-        return (int) game.view().player(subject.controllerId()).ashHeap().stream()
-                .filter(CombatCardsS::isAnimalRetainer)
-                .count();
-    }
-
-    private static int countAttachedByCardId(View host, String cardId) {
-        if (host == null) {
-            return 0;
-        }
-        return (int) host.attachedViews().stream()
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .count();
-    }
-
-    private static Optional<View> findYoungerSameClanCombatant(Game game, View subject) {
-        String clan = clanOf(subject);
-        int cap = capacityOf(subject);
-        if (clan.isBlank()) {
-            return Optional.empty();
-        }
-        return game.view().currentCombat().flatMap(c -> List.of(c.actingMinion(), c.defendingMinion()).stream()
-                .filter(m -> isVampire().test(game, m)
-                        && clan.equalsIgnoreCase(clanOf(m))
-                        && capacityOf(m) < cap)
-                .findFirst());
-    }
-
     private static BiPredicate<Game, View> hasVampireCombatant() {
         return (g, s) -> g.view().currentCombat()
                 .map(c -> isVampire().test(g, c.actingMinion()) || isVampire().test(g, c.defendingMinion()))
-                .orElse(false);
-    }
-
-    private static boolean isAnimalRetainer(View v) {
-        return v.optionalCard()
-                .map(c -> LibraryCardSupport.hasCardType(c, "Retainer") && c.hasSubtype("Animal"))
-                .orElse(false);
-    }
-
-    private static boolean isCancelWindowValidForSupernaturalResistance(Game game, View subject) {
-        GameActionView parent = game.view().currentGameAction().orElse(null);
-        if (parent == null) {
-            return false;
-        }
-        Card card = LibraryCardSupport.cancelWindowCard(parent).orElse(null);
-        if (card == null || !CardRequirements.gameActionUsesAnyDiscipline(parent, ALL_DISCIPLINE_KEYS)) {
-            return false;
-        }
-        if (CardRequirements.gameActionUsesAnyDiscipline(parent, Set.of("cel", "pot"))) {
-            return false;
-        }
-        boolean targetingSelf = LibraryCardSupport.hasCardType(card, "Action")
-                && subject.id().equals(parent.optionalId(Attributes.TARGET_MINION).orElse(null));
-        boolean combatStrike = LibraryCardSupport.hasCardType(card, "Combat")
-                && game.view().currentCombat().filter(c -> c.isCombatant(subject.id())).isPresent();
-        return targetingSelf || combatStrike;
-    }
-
-    private static List<View> meleeWeaponsOn(View subject) {
-        return CombatCardHelpers.weaponsOn(subject).stream()
-                .filter(v -> v.optionalCard().flatMap(Card::weaponDefinition)
-                        .map(wd -> wd.weaponType() == WeaponDefinition.WeaponType.MELEE).orElse(false))
-                .toList();
-    }
-
-    private static BiPredicate<Game, View> notUsedThisCombat(String cardId) {
-        return (game, subject) -> game != null
-                && subject != null
-                && game.view().currentCombat()
-                .map(c -> !c.hasCombatUsedAction(subject.id() + ":" + cardId))
                 .orElse(false);
     }
 
@@ -960,7 +802,8 @@ public final class CombatCardsS {
                                 .onAttach((game, combat, eff) -> eff.subject()
                                         .ifPresent(s -> combat.markRoundUsedAction(s.id() + ":" + id))))
                         .assignable(allOf(vampireWith("cel"), vampireWith("qui")))
-                        .usable(CombatCardHelpers.notUsedThisRound_Wave9(id)))
+                        .usable(notPlayedCombatCardInRound(id))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":sup")
                                 .duration(CombatEffectDuration.ROUND)
@@ -976,20 +819,20 @@ public final class CombatCardsS {
                                 .onAttach((game, combat, eff) -> eff.subject()
                                         .ifPresent(s -> combat.markRoundUsedAction(s.id() + ":" + id))))
                         .assignable(allOf(vampireWithSuperior("cel"), vampireWithSuperior("qui")))
-                        .usable(CombatCardHelpers.notUsedThisRound_Wave9(id)));
+                        .usable(notPlayedCombatCardInRound(id))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
-     * Builds {@code Save Face} ({@code 101684}): unlocked vampire not in combat; during press step
-     * if both combatants ready; choose a younger same-clan vampire in combat — mandatory press to
-     * continue combat, and if still ready after combat ends, gains 1 blood (once per combat).
+     * Builds {@code Save Face} ({@code 101684}): unlocked vampire not in combat (ready or torpor);
+     * during press step if both combatants ready; choose a younger same-clan vampire in combat —
+     * mandatory press to continue combat, and if still ready after combat ends, gains 1 blood
+     * (once per combat).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder saveFace(String id) {
-        BiPredicate<Game, View> hasYoungerSameClan = (game, subject) -> findYoungerSameClanCombatant(game, subject)
-                .isPresent();
         String mandPressDefId = id + ":mand_press";
         return CombatCardHelpers.combatCard_Wave19(id, "Save Face", null, null, 0, false, false, false)
                 .combatEffect(CombatEffectDefinition.builder(mandPressDefId)
@@ -1002,28 +845,18 @@ public final class CombatCardsS {
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .nonCombatant()
+                        .allowTorporNonCombatant()
                         .combat(CombatEffectDefinition.builder(id + ":press")
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.PRESS)
-                                .onAttach((game, combat, eff) -> eff.subjectId()
-                                        .flatMap(sid -> findYoungerSameClanCombatant(game, game.getView(sid)))
-                                        .ifPresent(target -> {
-                                            combat.markCombatUsedAction("global:" + id);
-                                            eff.set(Attributes.TARGET_MINION, target.id());
-                                            CombatCardHelpers.attachCombatSubEffect(game, combat, mandPressDefId,
-                                                    CombatEffectDuration.ROUND, target.id(), 1);
-                                        }))
-                                .onCombatEnd((game, combat, eff) -> eff.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> LibraryCardSupport.findView(game, tid))
-                                        .filter(t -> isReady().test(game, t))
-                                        .ifPresent(t -> CombatCardHelpers.addBlood(t, 1)))
+                                .onAttach((game, combat, eff) -> CombatShard5StubHelpers.attachSaveFace(
+                                        game, combat, eff, mandPressDefId))
+                                .onCombatEnd(CombatShard5StubHelpers::onSaveFaceCombatEnd)
                                 .build())
+                        .argument(CombatShard5StubHelpers.saveFaceTargetArgument())
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), hasYoungerSameClan,
-                                (game, subject) -> game.view().currentCombat()
-                                        .map(c -> c.areBothCombatantsReadyAndStaying()
-                                                && !c.hasCombatUsedAction("global:" + id))
-                                        .orElse(false))));
+                        .usable(CombatShard5StubHelpers::canPlaySaveFace)
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1036,27 +869,18 @@ public final class CombatCardsS {
      */
     private static CardBuilder scattershot(String id) {
         return CombatCardHelpers.combatCard_Wave19(id, "Scattershot", null, null, 0, false, false, false)
+                .ammo()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":ammo")
                                 .duration(CombatEffectDuration.COMBAT)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES,
-                                        CombatStep.CHOOSE_STRIKES, CombatStep.RESOLVE_STRIKES)
-                                .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
-                                    CombatCardHelpers.findSubjectGun(game, combat, sid).ifPresent(gun -> {
-                                        combat.markCombatUsedAction("ammo:" + gun.id());
-                                        eff.set(Attributes.TARGET_CARD, gun.id());
-                                        int delta = combat.range() == CombatRange.CLOSE ? 2 : -2;
-                                        CombatCardHelpers.upgradeWeaponPackets(combat, gun.id(), delta, null);
-                                    });
-                                }))
-                                .onStrikeResolve((game, combat, eff) -> eff.optionalId(Attributes.TARGET_CARD)
-                                        .ifPresent(wid -> {
-                                            int delta = combat.range() == CombatRange.CLOSE ? 2 : -2;
-                                            CombatCardHelpers.upgradeWeaponPackets(combat, wid, delta, null);
-                                        }))
+                                .usableSteps(CombatStep.RESOLVE_STRIKES)
+                                .onAttach(CombatShard5StubHelpers::attachScattershot)
+                                .onDamageQueued((game, combat, eff) ->
+                                        CombatShard5StubHelpers.applyScattershotOnDamageQueued(combat, eff))
                                 .build())
                         .assignable(isMinion())
-                        .usable(allOf(isReady(), CombatCardHelpers.hasUnusedAmmoGun())));
+                        .usable(allOf(isReady(), CombatShard5StubHelpers::hasUnusedAmmoGunForScattershot))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1072,99 +896,57 @@ public final class CombatCardsS {
                 .attributeEffect(NumericAttributeEffect.delta(
                         Attributes.STRENGTH, -1, "Scorpion's Touch (-1 strength)"))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(scorpionsTouchEffect(id + ":qui", id, false))
+                        .combat(CombatShard5StubHelpers.scorpionsTouchEffect(id + ":qui", id, false))
+                        .argument(CombatCardHelpers.optionalMeleeWeaponArgument())
                         .assignable(vampireWith("qui"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(scorpionsTouchEffect(id + ":QUI", id, true))
+                        .combat(CombatShard5StubHelpers.scorpionsTouchEffect(id + ":QUI", id, true))
+                        .argument(CombatCardHelpers.optionalMeleeWeaponArgument())
                         .assignable(vampireWithSuperior("qui"))
-                        .usable(allOf(isReady(), canPayBlood(1))))
+                        .usable(allOf(isReady(), canPayBlood(1)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
                         .name("Burn Scorpion's Touch")
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
-                                .directed(false)
+                                .directed((game, action) -> action != null && action.sourceCard()
+                                        .flatMap(View::attachedTo)
+                                        .flatMap(host -> host.optionalId(Attributes.CONTROLLER))
+                                        .map(ctrl -> !ctrl.equals(action.actingPlayerId()))
+                                        .orElse(false))
                                 .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
                                         .or(() -> action.optionalId(Attributes.PROVIDER))
                                         .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                         .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isContested()
+                                && provider.attachedTo().isPresent()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn_blood")
                         .name("Scorpion's Touch: Attached Minion Burns 1 Blood or Life")
                         .use()
                         .mandatory()
-                        .assignable(net.vekn.vtes.cards.CardRequirements.isPlayer())
+                        .assignable(isPlayer())
                         .usable(allOf(
-                                net.vekn.vtes.cards.CardRequirements.isPlayer(),
-                                net.vekn.vtes.cards.CardRequirements.inPhase(Phase.UNLOCK),
-                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
-                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
-                        .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isContested()
-                                && provider.optionalInteger(Attributes.COUNTERS, 0) > 0
-                                && !provider.isUsedThisTurn(id + ":unlock_burn_blood")
-                                && subject != null
-                                && provider.attachedToId()
-                                .flatMap(hid -> LibraryCardSupport.findView(game, hid))
-                                .filter(host -> Objects.equals(subject.id(), host.controllerId()))
-                                .isPresent())
-                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
-                            src.markUsedThisTurn(id + ":unlock_burn_blood");
-                            src.attachedToId()
-                                    .flatMap(hid -> LibraryCardSupport.findView(game, hid))
-                                    .ifPresent(host -> {
-                                        if (host.optionalInteger(Attributes.BLOOD, 0) > 0) {
-                                            StandardGameActions.payBlood(host, 1);
-                                        }
-                                    });
-                            game.reconcile();
-                        })));
-    }
-
-    private static CombatEffectDefinition scorpionsTouchEffect(String defId, String cardId, boolean superior) {
-        return CombatEffectDefinition.builder(defId)
-                .duration(CombatEffectDuration.STRIKE)
-                .usableSteps(CombatStep.CHOOSE_STRIKES)
-                .strikeDefinition(StrikeDefinition.builder(defId + ":s", StrikeKind.HAND_STRIKE)
-                        .allowedRanges(LibraryCardSupport.CLOSE_ONLY)
-                        .resolver((game, combat, striker, source, declared, opposing) -> {
-                            if (opposing.kind() == StrikeKind.DODGE) {
-                                return;
-                            }
-                            UUID oppId = combat.opposingMinionId(striker.id());
-                            int dmg = Math.max(0, combat.effectiveStrength(striker.id())
-                                    + combat.handStrikeDamageBonus(striker.id()));
-                            if (dmg > 0) {
-                                combat.addPendingDamagePacket(DamagePacket.builder()
-                                        .packetId(combat.nextDamageSequence())
-                                        .targetMinionId(oppId)
-                                        .sourceKind(DamageSourceKind.MINION)
-                                        .sourceEntityId(striker.id())
-                                        .sourceCardId(cardId)
-                                        .damageType(combat.handStrikeDamageType(striker.id()))
-                                        .initialAmount(dmg)
-                                        .build());
-                            }
-                            if (notHasAttachedCard(cardId).test(game, game.getView(oppId))) {
-                                CombatCardHelpers.attachCombatCardToTarget(game, source, oppId, card -> {
-                                    if (superior) {
-                                        card.set(Attributes.COUNTERS, 1);
-                                    }
-                                });
-                            }
-                        })
-                        .build())
-                .build();
+                        .usable(CombatShard5StubHelpers::canBurnScorpionsTouchUnlock)
+                        .evaluate(CombatShard5StubHelpers::resolveScorpionsTouchUnlockBurn));
     }
 
     private static CombatEffectDefinition.Builder scourgeEffect(String defId, boolean withManeuver) {
         CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(defId)
-                .duration(CombatEffectDuration.STRIKE)
-                .usableSteps(CombatStep.CHOOSE_STRIKES)
+                .duration(withManeuver ? CombatEffectDuration.ROUND : CombatEffectDuration.STRIKE)
+                .usableSteps(withManeuver
+                        ? new CombatStep[]{CombatStep.DETERMINE_RANGE, CombatStep.CHOOSE_STRIKES}
+                        : new CombatStep[]{CombatStep.CHOOSE_STRIKES})
                 .strikeDefinition(StrikeDefinition.builder(defId + ":strike", StrikeKind.SPECIAL)
                         .allowedRanges(CombatCardHelpers.BOTH_RANGES)
                         .resolver((game, combat, striker, source, declared, opposing) -> {
@@ -1184,6 +966,7 @@ public final class CombatCardsS {
                                         .targetMinionId(oppId)
                                         .sourceKind(DamageSourceKind.MINION)
                                         .sourceEntityId(striker.id())
+                                        .sourceCardId("101696")
                                         .damageType(DamageType.NORMAL)
                                         .initialAmount(dmg)
                                         .build());
@@ -1195,6 +978,8 @@ public final class CombatCardsS {
                     .direction(CombatRangeDirection.EITHER)
                     .usage(CombatGrantUsage.SINGLE_USE)
                     .build());
+        } else {
+            b.initialUses(1);
         }
         return b;
     }
@@ -1208,18 +993,22 @@ public final class CombatCardsS {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder scourgeOfAlecto(String id) {
-        BiPredicate<Game, View> vsVampOrWerewolf = (game, subject) -> CombatCardHelpers.opposingCombatant(game, subject)
-                .map(opp -> isVampire().test(game, opp) || CombatCardHelpers.isSubtype(opp, "Werewolf"))
-                .orElse(false);
+        BiPredicate<Game, View> vsVampOrWerewolf = allOf(
+                opposingCombatantCanBeAffectedByFrenzy(),
+                (game, subject) -> CombatCardHelpers.opposingCombatant(game, subject)
+                        .map(opp -> isVampire().test(game, opp) || CombatCardHelpers.isSubtype(opp, "Werewolf"))
+                        .orElse(false));
         return CombatCardHelpers.combatCard(id, "Scourge of Alecto", "cel pre", null, 0, true, false, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(scourgeEffect(id + ":inf", false))
                         .assignable(vampireWithAll("cel", "pre"))
-                        .usable(vsVampOrWerewolf))
+                        .usable(vsVampOrWerewolf)
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(scourgeEffect(id + ":sup", true))
                         .assignable(vampireWithAllSuperior("cel", "pre"))
-                        .usable(vsVampOrWerewolf));
+                        .usable(vsVampOrWerewolf)
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1232,16 +1021,23 @@ public final class CombatCardsS {
     private static CardBuilder selectiveSilence(String id) {
         BiPredicate<Game, View> roundOne = (game, subject) -> game != null
                 && game.view().currentCombat().map(c -> c.round() == 1).orElse(false);
+        BiPredicate<Game, View> supReq = allOf(
+                roundOne,
+                CombatShard4StubHelpers.hasRawBlood(1),
+                (game, subject) -> game.view().currentCombat()
+                        .map(c -> !c.isRangeSetThisRound())
+                        .orElse(false));
         return CombatCardHelpers.combatCard(id, "Selective Silence", "qui", 0)
                 .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.maneuverEffect(id + ":inf", CombatRangeDirection.EITHER), "qui", false, 0, roundOne))
-                .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.setRangeEffect(id + ":sup_close", CombatRange.CLOSE, 1, null), "qui", true, 1, roundOne))
-                .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.setRangeEffect(id + ":sup_long", CombatRange.LONG, 1, null), "qui", true, 1, roundOne));
+                .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.setRangeEffect(id + ":sup_close", CombatRange.CLOSE, 1, null), "qui", true, 0, supReq))
+                .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.setRangeEffect(id + ":sup_long", CombatRange.LONG, 1, null), "qui", true, 0, supReq));
     }
 
     /**
      * Builds {@code Serpent's Numbing Kiss} ({@code 101727}): {@code [pre][ser]} Strike: combat
-     * ends; {@code [PRE][SER]} as above, and if close range, burn 1 blood to lock opposing minion
-     * with {@code SKIP_NEXT_UNLOCK}.
+     * ends; {@code [PRE][SER]} as above, and if close range, burn 1 blood after combat to attach
+     * to opposing minion and lock them with {@code SKIP_NEXT_UNLOCK} (burned during their unlock
+     * phase).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -1249,25 +1045,27 @@ public final class CombatCardsS {
     private static CardBuilder serpentsNumbingKiss(String id) {
         return CombatCardHelpers.combatCard(id, "Serpent's Numbing Kiss", "pre ser", null, 0, false, false, false)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(CombatCardHelpers.sceEffect(id + ":inf", CombatCardHelpers.BOTH_RANGES))
-                        .assignable(vampireWithAll("pre", "ser")))
+                        .combat(CombatCardHelpers.sceEffect(id + ":inf", CombatCardHelpers.BOTH_RANGES).initialUses(1))
+                        .assignable(vampireWithAll("pre", "ser"))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":sup")
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.builder(id + ":sup_strike", StrikeKind.COMBAT_ENDS)
                                         .allowedRanges(CombatCardHelpers.BOTH_RANGES)
-                                        .resolver((game, combat, striker, source, declared, opposing) -> {
-                                            if (combat.range() == CombatRange.CLOSE
-                                                    && striker.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                                                StandardGameActions.payBlood(striker, 1);
-                                                View opp = game.getView(combat.opposingMinionId(striker.id()));
-                                                opp.set(Attributes.LOCKED, true);
-                                                opp.set(Attributes.SKIP_NEXT_UNLOCK, true);
-                                            }
-                                        })
+                                        .resolver(CombatShard5StubHelpers::resolveSerpentsNumbingKissSuperiorStrike)
                                         .build()))
-                        .assignable(vampireWithAllSuperior("pre", "ser")));
+                        .assignable(vampireWithAllSuperior("pre", "ser"))
+                        .usable(CombatShard5StubHelpers::canPlaySerpentsNumbingKissSuperior)
+                        .usable(StandardGameActions.handProviderUsable()))
+                .trigger(TriggerDefinitionBuilder.create()
+                        .id(id + ":unlock_burn")
+                        .name("Serpent's Numbing Kiss: Burn During Unlock Phase")
+                        .onPhaseBegin(Phase.UNLOCK)
+                        .matchSubject(false)
+                        .effect(CombatShard5StubHelpers::handleSerpentsNumbingKissUnlockBurn));
     }
 
     /**
@@ -1285,7 +1083,8 @@ public final class CombatCardsS {
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .firstStrikeScope(CombatEffectDefinition.FirstStrikeScope.ALL))
                         .assignable(allOf(vampireWith("cel"), vampireWith("obf")))
-                        .usable(canPayBlood(1)))
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":sup")
                                 .duration(CombatEffectDuration.ROUND)
@@ -1293,21 +1092,23 @@ public final class CombatCardsS {
                                 .firstStrikeScope(CombatEffectDefinition.FirstStrikeScope.ALL)
                                 .undodgeableStrikes(true))
                         .assignable(allOf(vampireWithSuperior("cel"), vampireWithSuperior("obf")))
-                        .usable(canPayBlood(1)));
+                        .usable(canPayBlood(1))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
      * Builds {@code Shadow of the Wolf} ({@code 101741}): cost 2, before range; {@code [pro]} 1 limited
-     * additional strike + +1 strength this round; {@code [PRO]} as above with optional press.
+     * additional strike + +1 strength on the additional strike this round; {@code [PRO]} as above with optional press.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder shadowOfTheWolf(String id) {
+        AttributeEffect addStrikeStr = CombatShard5StubHelpers.additionalStrikeStrengthEffect();
         CombatEffectDefinition.Builder inf = CombatEffectDefinition.builder(id + ":inf")
                 .duration(CombatEffectDuration.ROUND)
                 .usableSteps(CombatStep.BEFORE_RANGE)
-                .delta(Attributes.STRENGTH, 1, "Shadow of the Wolf: +1 strength")
+                .attributeEffect(addStrikeStr)
                 .limitedAdditionalStrike(true)
                 .onAttach((game, combat, e) -> e.subject().ifPresent(s -> {
                     if (combat.canGainLimitedAdditionalStrike(s.id())) {
@@ -1317,7 +1118,7 @@ public final class CombatCardsS {
         CombatEffectDefinition.Builder sup = CombatEffectDefinition.builder(id + ":sup")
                 .duration(CombatEffectDuration.ROUND)
                 .usableSteps(CombatStep.BEFORE_RANGE)
-                .delta(Attributes.STRENGTH, 1, "Shadow of the Wolf: +1 strength")
+                .attributeEffect(addStrikeStr)
                 .limitedAdditionalStrike(true)
                 .pressGrant(PressGrant.builder("press")
                         .direction(PressDirection.EITHER)
@@ -1353,10 +1154,15 @@ public final class CombatCardsS {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder shadowStep(String id) {
+        BiPredicate<Game, View> supReq = allOf(
+                CombatShard4StubHelpers.hasRawBlood(2),
+                (game, subject) -> game.view().currentCombat()
+                        .map(c -> !c.isRangeSetThisRound())
+                        .orElse(false));
         return CombatCardHelpers.combatCard(id, "Shadow Step", "obt", 0)
                 .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.maneuverEffect(id + ":inf", CombatRangeDirection.EITHER), "obt", false, 0, null))
-                .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.setRangeEffect(id + ":sup_close", CombatRange.CLOSE, 2, null), "obt", true, 2, null))
-                .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.setRangeEffect(id + ":sup_long", CombatRange.LONG, 2, null), "obt", true, 2, null));
+                .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.setRangeEffect(id + ":sup_close", CombatRange.CLOSE, 2, null), "obt", true, 0, supReq))
+                .gameAction(CombatCardHelpers.discOption(CombatCardHelpers.setRangeEffect(id + ":sup_long", CombatRange.LONG, 2, null), "obt", true, 0, supReq));
     }
 
     /**
@@ -1374,40 +1180,32 @@ public final class CombatCardsS {
 
     /**
      * Builds {@code Shape Mastery} ({@code 101754}): {@code [pro]} Combat cancel combat card
-     * requiring {@code [obt]}/{@code [pro]}/{@code [vic]}; {@code [PRO]} Reaction cancel action
-     * modifier card requiring {@code [obt]}/{@code [pro]}/{@code [vic]}.
+     * requiring {@code [obt]}/{@code [pro]}/{@code [vic]} (and opposing minion cannot play it
+     * again this action); {@code [PRO]} Reaction cancel action modifier card requiring
+     * {@code [obt]}/{@code [pro]}/{@code [vic]}.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder shapeMastery(String id) {
-        Set<String> discs = Set.of("obt", "pro", "vic");
         return CardBuilder.create(id)
                 .name("Shape Mastery")
                 .type(CombatCardHelpers.COMBAT_REACT_TYPE)
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .use()
+                        .combat()
+                        .cancelWindow()
                         .assignable(vampireWith("pro"))
-                        .usable(allOf(isReady(), inWindow(GameWindow.CANCEL_WINDOW), hasPriority(),
-                                (game, subject) -> game.view().currentCombat()
-                                        .filter(c -> c.isCombatant(subject.id()))
-                                        .isPresent()
-                                        && LibraryCardSupport.cancelWindowCardMatches(game, subject, false, Set.of("Combat"), discs)))
-                        .evaluate((game, av) -> {
-                            av.cancelParent();
-                            LibraryCardSupport.discardPlayedHandCard(game, av);
-                        }))
+                        .usable(allOf(isReady(), CombatShard5StubHelpers::canCancelCombatCardForShapeMastery))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate(CombatShard5StubHelpers::resolveShapeMasteryCombatCancel))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .use()
+                        .reaction()
+                        .cancelWindow()
                         .assignable(vampireWithSuperior("pro"))
-                        .usable(allOf(isReady(), inWindow(GameWindow.CANCEL_WINDOW), hasPriority(),
-                                (game, subject) -> LibraryCardSupport.cancelWindowCardMatches(game, subject, false,
-                                        Set.of("Action Modifier"), discs)))
-                        .evaluate((game, av) -> {
-                            av.cancelParent();
-                            LibraryCardSupport.discardPlayedHandCard(game, av);
-                        }));
+                        .usable(allOf(isReadyToReact(), CombatShard5StubHelpers::canCancelModifierForShapeMastery))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate((game, av) -> av.cancelParent()));
     }
 
     /**
@@ -1425,36 +1223,24 @@ public final class CombatCardsS {
                         .combat(sharedStrengthEffect(id + ":for", DisciplineLevel.INFERIOR))
                         .assignable(vampireWith("for"))
                         .usable(allOf(isReady(), canPayBlood(1), hasVampireCombatant()))
-                        .argument(vampireCombatantArg()))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .argument(CombatShard5StubHelpers.vampireCombatantArgument()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .nonCombatant()
                         .combat(sharedStrengthEffect(id + ":FOR", DisciplineLevel.SUPERIOR))
                         .assignable(vampireWithSuperior("for"))
                         .usable(allOf(isReady(), canPayBlood(1), hasVampireCombatant()))
-                        .argument(vampireCombatantArg()));
+                        .usable(StandardGameActions.handProviderUsable())
+                        .argument(CombatShard5StubHelpers.vampireCombatantArgument()));
     }
 
     private static CombatEffectDefinition sharedStrengthEffect(String defId, DisciplineLevel level) {
         return CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.COMBAT)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
-                        CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES,
-                        CombatStep.DAMAGE_RESOLUTION, CombatStep.PRESS)
-                .onAttach((game, combat, eff) -> eff.optionalId(Attributes.TARGET_CARD)
-                        .flatMap(tid -> CombatCardHelpers.findView_Wave23(game, tid))
-                        .ifPresent(v -> {
-                            String prev = v.get(Disciplines.FORTITUDE);
-                            eff.set(Attributes.OPTION, prev == null ? "" : prev);
-                            v.set(Disciplines.FORTITUDE, level);
-                            game.reconcile();
-                        }))
-                .onCombatEnd((game, combat, eff) -> eff.optionalId(Attributes.TARGET_CARD)
-                        .flatMap(tid -> CombatCardHelpers.findView_Wave23(game, tid))
-                        .ifPresent(v -> {
-                            String prev = eff.optionalString(Attributes.OPTION).orElse("");
-                            v.set(Disciplines.FORTITUDE, prev.isEmpty() ? null : prev);
-                            game.reconcile();
-                        }))
+                .usableSteps(CombatShard5StubHelpers.ALL_COMBAT_STEPS)
+                .onAttach((game, combat, eff) ->
+                        CombatShard5StubHelpers.attachSharedStrength(game, combat, eff, level))
+                .onCombatEnd(CombatShard5StubHelpers::detachSharedStrength)
                 .build();
     }
 
@@ -1472,12 +1258,14 @@ public final class CombatCardsS {
                         .combat(CombatCardHelpers.burnAttachedStrikeEffect(id + ":inf", false, true, false))
                         .argument(CombatCardHelpers.opposingEquipmentArgument())
                         .assignable(vampireWith("pot"))
-                        .usable(hasOppEquip))
+                        .usable(hasOppEquip)
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatCardHelpers.burnAttachedStrikeEffect(id + ":sup", true, true, false))
                         .argument(CombatCardHelpers.opposingEquipmentArgument())
                         .assignable(vampireWithSuperior("pot"))
-                        .usable(hasOppEquip));
+                        .usable(hasOppEquip)
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1496,19 +1284,19 @@ public final class CombatCardsS {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(shotgunRitualEffect(id + ":tha", false))
                         .assignable(vampireWith("tha"))
-                        .usable(allOf(isReady(), canPayBlood(2), roundOne)))
+                        .usable(allOf(isReady(), canPayBlood(2), roundOne))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(shotgunRitualEffect(id + ":THA", true))
                         .assignable(vampireWithSuperior("tha"))
-                        .usable(allOf(isReady(), canPayBlood(2), roundOne)));
+                        .usable(allOf(isReady(), canPayBlood(2), roundOne))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     private static CombatEffectDefinition shotgunRitualEffect(String defId, boolean withPress) {
         CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_RANGE)
-                .onAttach((game, combat, eff) -> eff.subjectId()
-                        .ifPresent(sid -> combat.set(Attributes.OPTION, "shotgunRitual:" + sid)));
+                .usableSteps(CombatStep.BEFORE_RANGE);
         if (withPress) {
             b.pressGrant(PressGrant.builder("press_continue")
                     .direction(PressDirection.CONTINUE)
@@ -1519,9 +1307,9 @@ public final class CombatCardsS {
     }
 
     /**
-     * Builds {@code Shoulder Drop} ({@code 101771}): Grapple; play when you successfully inflict
-     * damage from a hand strike (once/strike); opposing minion takes 1 additional damage and
-     * cannot press this round.
+     * Builds {@code Shoulder Drop} ({@code 101771}): Grapple; play after strike resolution when
+     * you successfully inflicted damage from a hand strike (once/strike); opposing minion takes
+     * 1 additional damage and cannot press this round.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -1532,35 +1320,12 @@ public final class CombatCardsS {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":drop")
                                 .duration(CombatEffectDuration.ROUND)
-                                .usableSteps(CombatStep.DAMAGE_RESOLUTION, CombatStep.RESOLVE_STRIKES,
-                                        CombatStep.PRESS)
-                                .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
-                                    combat.markRoundUsedAction(sid + ":" + id);
-                                    UUID oppId = combat.opposingMinionId(sid);
-                                    combat.addPendingDamagePacket(DamagePacket.builder()
-                                            .packetId(combat.nextDamageSequence())
-                                            .targetMinionId(oppId)
-                                            .sourceKind(DamageSourceKind.CARD)
-                                            .sourceEntityId(sid)
-                                            .sourceCardId(id)
-                                            .damageType(DamageType.NORMAL)
-                                            .initialAmount(1)
-                                            .build());
-                                    if (combat.isActingMinion(oppId)) {
-                                        combat.set(Attributes.ACTING_CANNOT_PRESS_ROUND, true);
-                                    } else {
-                                        combat.set(Attributes.DEFENDING_CANNOT_PRESS_ROUND, true);
-                                    }
-                                }))
+                                .usableSteps(CombatStep.GAIN_ADDITIONAL_STRIKE)
+                                .onAttach(CombatShard5StubHelpers::attachShoulderDrop)
                                 .build())
                         .assignable(isMinion())
-                        .usable(allOf(isReady(), CombatCardHelpers.oncePerRound(id),
-                                (game, subject) -> game.view().currentCombat()
-                                        .map(c -> c.damageInflictedThisRound(subject.id()) > 0
-                                                || c.declaredStrike(subject.id())
-                                                .map(d -> d.kind() == StrikeKind.HAND_STRIKE)
-                                                .orElse(false))
-                                        .orElse(false))));
+                        .usable(CombatShard5StubHelpers::canPlayShoulderDrop)
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1609,8 +1374,8 @@ public final class CombatCardsS {
                 .onAttach((game, combat, e) -> e.subject()
                         .ifPresent(s -> combat.markCombatUsedAction(s.id() + ":" + id)));
         return CombatCardHelpers.combatCard(id, "Skin of the Adder", "ser", 1)
-                .gameAction(CombatCardHelpers.discOption(inf, "ser", false, 1, notUsedThisCombat(id)))
-                .gameAction(CombatCardHelpers.discOption(sup, "ser", true, 1, notUsedThisCombat(id)));
+                .gameAction(CombatCardHelpers.discOption(inf, "ser", false, 1, notPlayedCombatCardInCombat(id)))
+                .gameAction(CombatCardHelpers.discOption(sup, "ser", true, 1, notPlayedCombatCardInCombat(id)));
     }
 
     /**
@@ -1624,41 +1389,26 @@ public final class CombatCardsS {
     private static CardBuilder skinTrap(String id) {
         return CombatCardHelpers.combatCard_Wave19(id, "Skin Trap", "vic", null, 1, false, false, false)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(skinTrapEffect(id + ":vic", id, false))
+                        .combat(skinTrapEffect(id + ":vic", false))
                         .assignable(vampireWith("vic"))
-                        .usable(allOf(isReady(), canPayBlood(1), CombatCardHelpers.oncePerRound(id))))
+                        .usable(allOf(isReady(), canPayBlood(1), notPlayedCombatCardInRound(id)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(skinTrapEffect(id + ":VIC", id, true))
+                        .combat(skinTrapEffect(id + ":VIC", true))
                         .assignable(vampireWithSuperior("vic"))
-                        .usable(allOf(isReady(), canPayBlood(1), CombatCardHelpers.oncePerRound(id))));
+                        .usable(allOf(isReady(), canPayBlood(1), notPlayedCombatCardInRound(id)))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(CombatShard5StubHelpers.skinTrapBurnChoiceAction());
     }
 
-    private static CombatEffectDefinition skinTrapEffect(String defId, String cardId, boolean superior) {
+    private static CombatEffectDefinition skinTrapEffect(String defId, boolean superior) {
         return CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.ROUND)
                 .usableSteps(CombatStep.BEFORE_RANGE)
-                .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
-                    combat.markRoundUsedAction(sid + ":" + cardId);
-                    if (superior) {
-                        View opp = game.getView(combat.opposingMinionId(sid));
-                        if (!isVampire().test(game, opp) || opp.optionalInteger(Attributes.BLOOD, 0) < 1) {
-                            eff.set(Attributes.COUNTERS, 1);
-                        } else {
-                            StandardGameActions.payBlood(opp, 1);
-                        }
-                    }
-                }))
-                .forbidsStrike((game, combat, eff, striker, candidate) -> {
-                    if (eff.subjectId().map(striker.id()::equals).orElse(true)) {
-                        return Optional.empty();
-                    }
-                    if (candidate.kind() == StrikeKind.DODGE) {
-                        return Optional.of("Skin Trap forbids dodge");
-                    }
-                    return (superior && eff.optionalInteger(Attributes.COUNTERS, 0) > 0)
-                            ? Optional.of("Skin Trap forbids striking without burning 1 blood")
-                            : Optional.empty();
-                })
+                .onAttach((game, combat, eff) ->
+                        CombatShard5StubHelpers.attachSkinTrap(game, combat, eff, superior))
+                .forbidsStrike((game, combat, eff, striker, candidate) ->
+                        CombatShard5StubHelpers.forbidsStrikeForSkinTrap(eff, striker, candidate, superior))
                 .build();
     }
 
@@ -1708,7 +1458,8 @@ public final class CombatCardsS {
                                 .initialUses(1)
                                 .strikeDefinition(strike))
                         .assignable(imbuedWith("ven"))
-                        .usable(canPayConviction(3)));
+                        .usable(canPayConviction(3))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1724,44 +1475,26 @@ public final class CombatCardsS {
     }
 
     /**
-     * Builds {@code Spiritual Guidance} ({@code 101851}): Giovanni, once per combat; retrieve a
-     * combat card from your ash heap to play as from hand (removed from game when burned).
+     * Builds {@code Spiritual Guidance} ({@code 101851}): Giovanni, once per combat; play a
+     * combat card from your ash heap as if from hand (removed from game when burned).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder spiritualGuidance(String id) {
-        BiPredicate<Game, View> hasAshCombat = (g, s) -> !CombatCardHelpers.combatCardsInAshHeap(g.view().player(s.controllerId())).isEmpty();
+        BiPredicate<Game, View> hasPlayableAshCombat = (g, s) ->
+                !CombatShard5StubHelpers.eligibleSpiritualGuidanceAshCards(g, s).isEmpty();
         return CombatCardHelpers.combatCard(id, "Spiritual Guidance", null, "Giovanni", 0, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":guidance")
                                 .duration(CombatEffectDuration.COMBAT)
-                                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.DETERMINE_RANGE,
-                                        CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES,
-                                        CombatStep.DAMAGE_RESOLUTION, CombatStep.PRESS)
-                                .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
-                                    combat.markCombatUsedAction(sid + ":" + id);
-                                    eff.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(cid -> CombatCardHelpers.findView_Wave23(game, cid))
-                                            .ifPresent(v -> {
-                                                if (v instanceof CardView cv) {
-                                                    cv.moveTo(Region.HAND);
-                                                    cv.set(Attributes.OPTION, "removeIfBurned");
-                                                    game.reconcile();
-                                                }
-                                            });
-                                }))
+                                .usableSteps(CombatShard5StubHelpers.ALL_COMBAT_STEPS)
+                                .onAttach(CombatShard5StubHelpers::resolveSpiritualGuidance)
                                 .build())
                         .assignable(vampireOfClan("Giovanni"))
-                        .usable(allOf(isReady(), CombatCardHelpers.oncePerCombat_Wave23(id), hasAshCombat))
-                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                                .entityTypes(EntityType.CARD)
-                                .regions(Region.ASH_HEAP)
-                                .candidates(av -> av.subject()
-                                        .map(s -> CombatCardHelpers.combatCardsInAshHeap(av.game().view().player(s.controllerId()))
-                                                .stream().map(View::id).toList())
-                                        .orElse(List.of()))
-                                .build()));
+                        .usable(allOf(isReady(), notPlayedCombatCardInCombat(id), hasPlayableAshCombat))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .argument(CombatShard5StubHelpers.spiritualGuidanceTargetArgument()));
     }
 
     /**
@@ -1806,8 +1539,8 @@ public final class CombatCardsS {
                     }
                     return isAlly().test(game, opp)
                             || (isVampire().test(game, opp)
-                            && opp.optionalInteger(Attributes.CAPACITY, 0)
-                            < subject.optionalInteger(Attributes.CAPACITY, 0));
+                            && LibraryCardSupport.capacityOf(opp)
+                            < LibraryCardSupport.capacityOf(subject));
                 })
                 .orElse(false);
         CombatEffectDefinition.Builder burnAlly = CombatEffectDefinition.builder(id + ":sup")
@@ -1872,38 +1605,27 @@ public final class CombatCardsS {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder streetCred(String id) {
-        BiPredicate<Game, View> inflictedMore = (game, subject) -> game.view().currentCombat()
-                .filter(c -> c.isCombatant(subject.id()))
-                .filter(c -> c.damageInflictedThisRound(subject.id())
-                        > c.damageInflictedThisRound(c.opposingMinionId(subject.id())))
-                .isPresent();
         return CombatCardHelpers.combatCard(id, "Street Cred", "pot", null, 1, false, false, false)
-                .gameAction(streetCredAction(id + ":inf", id, 1, vampireWith("pot"), inflictedMore))
-                .gameAction(streetCredAction(id + ":sup", id, 2, vampireWithSuperior("pot"), inflictedMore));
+                .gameAction(streetCredAction(id + ":inf", id, 1, vampireWith("pot")))
+                .gameAction(streetCredAction(id + ":sup", id, 2, vampireWithSuperior("pot")));
     }
 
     private static GameActionDefinitionBuilder streetCredAction(
-            String defId, String cardId, int amount, BiPredicate<Game, View> assignable,
-            BiPredicate<Game, View> inflictedMore) {
+            String defId, String cardId, int amount, BiPredicate<Game, View> assignable) {
         return GameActionDefinitionBuilder.create()
                 .combat(CombatEffectDefinition.builder(defId)
                         .duration(CombatEffectDuration.ROUND)
-                        .usableSteps(CombatStep.END_OF_ROUND)
-                        .onAttach((game, combat, eff) -> eff.subject().ifPresent(s -> {
-                            s.markUsedThisTurn(cardId);
-                            game.view().currentGameAction()
-                                    .flatMap(ga -> ga.optionalId(Attributes.TARGET_CARD))
-                                    .flatMap(cid -> CombatCardHelpers.findView(game, cid))
-                                    .ifPresent(unc -> unc.set(Attributes.BLOOD,
-                                            unc.optionalInteger(Attributes.BLOOD, 0) + amount));
-                        })))
-                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                        .entityTypes(EntityType.CARD)
-                        .candidates(av -> youngerUncontrolledIds(av.game(), av.subject().orElse(null)))
-                        .build())
+                        .usableSteps(CombatStep.END_OF_ROUND, CombatStep.END_OF_COMBAT)
+                        .onAttach((game, combat, eff) ->
+                                CombatShard5StubHelpers.attachStreetCred(game, combat, eff, amount)))
+                .argument(CombatShard5StubHelpers.streetCredTargetArgument())
                 .assignable(assignable)
-                .usable(allOf(canPayBlood(1), inflictedMore,
-                        (game, s) -> !s.isUsedThisTurn(cardId) && !youngerUncontrolledIds(game, s).isEmpty()));
+                .usable(allOf(
+                        canPayBlood(1),
+                        CombatShard5StubHelpers::inflictedMoreDamageThanOpponent,
+                        notPlayedCombatCardInTurn(cardId),
+                        (game, s) -> !CombatShard5StubHelpers.youngerUncontrolledIds(game, s).isEmpty()))
+                .usable(StandardGameActions.handProviderUsable());
     }
 
     /**
@@ -1929,6 +1651,10 @@ public final class CombatCardsS {
                 .pressGrant(PressGrant.builder("press")
                         .direction(PressDirection.EITHER)
                         .usage(CombatGrantUsage.SINGLE_USE)
+                        .usableWhen((game, combat, minion, source) ->
+                                combat instanceof CombatView cv
+                                        && (source == null
+                                        || cv.round() == source.optionalInteger(Attributes.PLAYED_ROUND, cv.round())))
                         .build());
         return CombatCardHelpers.combatCard(id, "Strength of the Bear", "spi ani", 1)
                 .gameAction(CombatCardHelpers.discOption(ani, "ani", false, 1, null))
@@ -1938,8 +1664,8 @@ public final class CombatCardsS {
 
     /**
      * Builds {@code Strike at the True Flesh} ({@code 101885}): before resolution of a melee weapon
-     * strike; {@code [qui]} melee weapon non-aggravated damage is unpreventable by non-equipment;
-     * {@code [QUI]} also +1 damage this round.
+     * strike; {@code [qui]} melee weapon non-aggravated damage is unpreventable except by equipment
+     * or strikes; {@code [QUI]} also +1 damage this round.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -1949,64 +1675,75 @@ public final class CombatCardsS {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(trueFleshEffect(id + ":qui", 0))
                         .assignable(vampireWith("qui"))
-                        .usable(isReady()))
+                        .usable(allOf(isReady(), CombatShard1StubHelpers::hasDeclaredMeleeWeaponStrike))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(trueFleshEffect(id + ":QUI", 1))
                         .assignable(vampireWithSuperior("qui"))
-                        .usable(isReady()));
+                        .usable(allOf(isReady(), CombatShard1StubHelpers::hasDeclaredMeleeWeaponStrike))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
      * Builds {@code Stunt Cycle} ({@code 101888}): only at long range; {@code [pot]} Strike: 3R
-     * damage + prevent 1 damage from opponent's strike; {@code [POT]} 4R damage + prevent 2 damage.
+     * damage + prevent 1 damage from opponent's strike; {@code [POT]} 4R damage + prevent 2 damage;
+     * opposing minion with Celerity may burn 1 blood to prevent all damage from this strike.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder stuntCycle(String id) {
+        String selfPrev1 = id + ":self_prev_1";
+        String selfPrev2 = id + ":self_prev_2";
+        String celPrev = id + ":cel_prevent";
         return CombatCardHelpers.combatCard(id, "Stunt Cycle", "pot", null, 0, false)
+                .combatEffect(CombatEffectDefinition.builder(selfPrev1)
+                        .duration(CombatEffectDuration.STRIKE)
+                        .preventionSpec(DamagePreventionSpec.builder("stunt_prev")
+                                .amount(1)
+                                .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                .allowedSources(DamageSourceKind.MINION)
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build())
+                        .build())
+                .combatEffect(CombatEffectDefinition.builder(selfPrev2)
+                        .duration(CombatEffectDuration.STRIKE)
+                        .preventionSpec(DamagePreventionSpec.builder("stunt_prev")
+                                .amount(2)
+                                .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                                .allowedSources(DamageSourceKind.MINION)
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .build())
+                        .build())
+                .combatEffect(CombatEffectDefinition.builder(celPrev)
+                        .duration(CombatEffectDuration.STRIKE)
+                        .preventionSpec(DamagePreventionSpec.builder("cel_prevent")
+                                .amount(Integer.MAX_VALUE)
+                                .allowedTypes(DamageType.NORMAL)
+                                .allowedSources(DamageSourceKind.MINION)
+                                .duration(CombatEffectDuration.STRIKE)
+                                .usage(CombatGrantUsage.SINGLE_USE)
+                                .bloodCost(1)
+                                .build())
+                        .build())
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(stuntCycleEffect(id + ":pot", id, 3, 1))
+                        .combat(CombatShard5StubHelpers.stuntCycleEffect(id + ":pot", 3, selfPrev1, celPrev))
                         .assignable(vampireWith("pot"))
-                        .usable(allOf(isReady(), CombatCardHelpers.atRange_Wave23(CombatRange.LONG))))
+                        .usable(allOf(isReady(), CombatCardHelpers.atRange_Wave23(CombatRange.LONG)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(stuntCycleEffect(id + ":POT", id, 4, 2))
+                        .combat(CombatShard5StubHelpers.stuntCycleEffect(id + ":POT", 4, selfPrev2, celPrev))
                         .assignable(vampireWithSuperior("pot"))
-                        .usable(allOf(isReady(), CombatCardHelpers.atRange_Wave23(CombatRange.LONG))));
-    }
-
-    private static CombatEffectDefinition stuntCycleEffect(String defId, String cardId, int dmg, int prevent) {
-        return CombatEffectDefinition.builder(defId)
-                .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.CHOOSE_STRIKES)
-                .strikeDefinition(StrikeDefinition.builder(defId + ":s", StrikeKind.SPECIAL)
-                        .allowedRanges(LONG_ONLY)
-                        .resolver((game, combat, striker, source, declared, opposing) -> {
-                            if (opposing.kind() == StrikeKind.DODGE) {
-                                return;
-                            }
-                            combat.addPendingDamagePacket(DamagePacket.builder()
-                                    .packetId(combat.nextDamageSequence())
-                                    .targetMinionId(combat.opposingMinionId(striker.id()))
-                                    .sourceKind(DamageSourceKind.CARD)
-                                    .sourceEntityId(striker.id())
-                                    .sourceCardId(cardId)
-                                    .damageType(DamageType.NORMAL)
-                                    .initialAmount(dmg)
-                                    .build());
-                        })
-                        .build())
-                .preventionSpec(DamagePreventionSpec.builder("stunt_prev")
-                        .amount(prevent)
-                        .duration(CombatEffectDuration.ROUND)
-                        .usage(CombatGrantUsage.SINGLE_USE)
-                        .build())
-                .build();
+                        .usable(allOf(isReady(), CombatCardHelpers.atRange_Wave23(CombatRange.LONG)))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
      * Builds {@code Stutter-Step} ({@code 101889}): {@code [cel]} Strike: dodge; {@code [CEL]} at
-     * close range, no additional strikes this round: Strike: hand strike and dodge.
+     * close range, initial strike only, no additional strikes this round: Strike: hand strike and
+     * dodge.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -2017,44 +1754,27 @@ public final class CombatCardsS {
                         .combat(CombatEffectDefinition.builder(id + ":cel")
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                .initialUses(1)
                                 .strikeDefinition(StrikeDefinition.builder(id + ":dodge", StrikeKind.DODGE)
                                         .allowedRanges(CombatCardHelpers.BOTH_RANGES)
                                         .build())
                                 .build())
                         .assignable(vampireWith("cel"))
-                        .usable(isReady()))
+                        .usable(isReady())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":CEL")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                                 .additionalStrikesForbidden(true)
-                                .strikeDefinition(CombatCardHelpers.handStrikeDefinition(id + ":CEL:s", id, 0))
-                                .onStrikeResolve((game, combat, eff) -> eff.subjectId()
-                                        .ifPresent(sid -> CombatCardHelpers.preventDamageTo(combat, sid, Integer.MAX_VALUE)))
+                                .strikeDefinition(StrikeDefinition.handStrikeBonus(
+                                        id + ":CEL:s", 0, DamageType.NORMAL, false, false, false))
+                                .onAttach((game, combat, eff) ->
+                                        CombatShard5StubHelpers.attachStutterStepSuperior(combat, eff))
                                 .build())
                         .assignable(vampireWithSuperior("cel"))
-                        .usable(allOf(isReady(), CombatCardHelpers.atRange_Wave23(CombatRange.CLOSE))));
-    }
-
-    private static void summonAshHeapAnimalRetainers(Game game, ActionEffectView eff) {
-        View subj = eff.subject().orElse(null);
-        if (subj == null) {
-            return;
-        }
-        int x = Math.max(0, eff.optionalInteger(Attributes.AMOUNT, 0));
-        PlayerView ctrl = game.view().player(subj.controllerId());
-        List<CardView> retainers = ctrl.ashHeap().stream()
-                .filter(CombatCardsS::isAnimalRetainer)
-                .toList();
-        for (int i = 0; i < Math.min(x, retainers.size()); i++) {
-            CardView r = retainers.get(i);
-            r.moveTo(Region.IN_PLAY);
-            r.set(Attributes.CONTROLLER, subj.controllerId());
-            r.set(Attributes.ATTACHED_TO, subj.id());
-            int life = LibraryCardSupport.startingLifeOf(r);
-            r.set(Attributes.LIFE, Math.max(1, life));
-        }
-        game.reconcile();
+                        .usable(CombatShard5StubHelpers::canPlayStutterStepSuperior)
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -2075,44 +1795,82 @@ public final class CombatCardsS {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":discard")
                                 .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatShard5StubHelpers.ALL_COMBAT_STEPS)
                                 .initialUses(-1)
-                                .onAttach((game, combat, eff) -> {
-                                    int x = Math.max(0, eff.optionalInteger(Attributes.AMOUNT, 0));
-                                    PlayerView ctrl = game.view().player(eff.controllerId());
-                                    List<CardView> hand = List.copyOf(ctrl.hand());
-                                    for (int i = 0; i < Math.min(x, hand.size()); i++) {
-                                        hand.get(i).moveTo(Region.ASH_HEAP);
-                                    }
-                                })
+                                .onAttach((game, combat, eff) ->
+                                        CombatShard5StubHelpers.resolveSummonSpiritBeastDiscard(game, eff))
                                 .build())
-                        .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
-                                .min(1)
-                                .max(av -> av.game().view().player(av.controllerId()).hand().size())
-                                .unit("cards")
-                                .build())
-                        .variableBloodCost((game, av) -> av.optionalInteger(Attributes.AMOUNT, 0))
+                        .argument(CombatShard5StubHelpers.summonSpiritBeastDiscardArgument())
+                        .variableBloodCost((game, av) -> CombatShard5StubHelpers.summonSpiritBeastVariableCost(av))
                         .assignable(vampireWith("ani"))
-                        .usable(allOf(isReady(), (game, s) -> !game.view().player(s.controllerId()).hand().isEmpty())))
+                        .usable(isReady())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
-                                .onAttach((game, action, eff) -> summonAshHeapAnimalRetainers(game, eff)))
-                        .argument(ashHeapAnimalRetainerCountArgument())
-                        .variableBloodCost((game, av) -> av.optionalInteger(Attributes.AMOUNT, 0))
+                                .onAttach((game, action, eff) -> eff.subject().ifPresent(subj -> {
+                                    String raw = eff.optionalString(Attributes.TARGET_CARD)
+                                            .or(() -> game.view().currentGameAction()
+                                                    .flatMap(ga -> ga.optionalString(Attributes.TARGET_CARD)))
+                                            .orElse("");
+                                    CombatShard5StubHelpers.resolveSummonSpiritBeastRetainers(
+                                            game, subj, raw, false);
+                                })))
+                        .argument(CombatShard5StubHelpers.summonSpiritBeastRetainerArgument())
+                        .variableBloodCost((game, av) -> CombatShard5StubHelpers.summonSpiritBeastVariableCost(av))
                         .assignable(vampireWith("spi"))
-                        .usable(allOf(isReadyToReact(), (game, s) -> countAshHeapAnimalRetainers(game, s) > 0)))
+                        .usable(isReadyToReact())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
-                                .onAttach((game, action, eff) -> summonAshHeapAnimalRetainers(game, eff)))
-                        .argument(ashHeapAnimalRetainerCountArgument())
-                        .variableBloodCost((game, av) -> av.optionalInteger(Attributes.AMOUNT, 0))
+                                .onAttach((game, action, eff) -> eff.subject().ifPresent(subj -> {
+                                    String raw = eff.optionalString(Attributes.TARGET_CARD)
+                                            .or(() -> game.view().currentGameAction()
+                                                    .flatMap(ga -> ga.optionalString(Attributes.TARGET_CARD)))
+                                            .orElse("");
+                                    CombatShard5StubHelpers.resolveSummonSpiritBeastRetainers(
+                                            game, subj, raw, true);
+                                })))
+                        .argument(CombatShard5StubHelpers.summonSpiritBeastRetainerArgument())
+                        .variableBloodCost((game, av) -> CombatShard5StubHelpers.summonSpiritBeastVariableCost(av))
                         .assignable(vampireWithSuperior("spi"))
-                        .usable(allOf(isReadyToReact(), (game, s) -> countAshHeapAnimalRetainers(game, s) > 0)));
+                        .usable(isReadyToReact())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .combat(CombatEffectDefinition.builder(id + ":spi_combat")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatShard5StubHelpers.ALL_COMBAT_STEPS)
+                                .initialUses(-1)
+                                .onAttach((game, combat, eff) -> eff.subject().ifPresent(subj ->
+                                        CombatShard5StubHelpers.resolveSummonSpiritBeastRetainers(
+                                                game, subj, eff.optionalString(Attributes.TARGET_CARD).orElse(""),
+                                                false)))
+                                .build())
+                        .argument(CombatShard5StubHelpers.summonSpiritBeastRetainerArgument())
+                        .variableBloodCost((game, av) -> CombatShard5StubHelpers.summonSpiritBeastVariableCost(av))
+                        .assignable(vampireWith("spi"))
+                        .usable(isReady())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .combat(CombatEffectDefinition.builder(id + ":SPI_combat")
+                                .duration(CombatEffectDuration.ROUND)
+                                .usableSteps(CombatShard5StubHelpers.ALL_COMBAT_STEPS)
+                                .initialUses(-1)
+                                .onAttach((game, combat, eff) -> eff.subject().ifPresent(subj ->
+                                        CombatShard5StubHelpers.resolveSummonSpiritBeastRetainers(
+                                                game, subj, eff.optionalString(Attributes.TARGET_CARD).orElse(""),
+                                                true)))
+                                .build())
+                        .argument(CombatShard5StubHelpers.summonSpiritBeastRetainerArgument())
+                        .variableBloodCost((game, av) -> CombatShard5StubHelpers.summonSpiritBeastVariableCost(av))
+                        .assignable(vampireWithSuperior("spi"))
+                        .usable(isReady())
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
-     * Builds {@code Supernatural Resistance} ({@code 101906}): burn option, Laibon with 3+ Orun;
-     * lock an Orun to cancel an action card targeting this Laibon or a strike card requiring a
-     * discipline other than {@code [cel]} or {@code [pot]}.
+     * Builds {@code Supernatural Resistance} ({@code 101906}): burn option, Laibon with 3+ Orun
+     * ({@code 101331}); lock an Orun to cancel an action card targeting this Laibon or a strike
+     * card requiring a discipline other than {@code [cel]} or {@code [pot]}.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -2123,18 +1881,25 @@ public final class CombatCardsS {
                 .type(CombatCardHelpers.COMBAT_REACT_TYPE)
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .use()
+                        .reaction()
+                        .cancelWindow()
                         .assignable(vampireOfSect(Sect.LAIBON))
-                        .usable(allOf(isReady(), inWindow(GameWindow.CANCEL_WINDOW), hasPriority(),
-                                (game, subject) -> countAttachedByCardId(subject, ORUN_CARD_ID) >= 3
-                                        && LibraryCardSupport.findUnlockedAttachedByCardId(subject, ORUN_CARD_ID).isPresent()
-                                        && isCancelWindowValidForSupernaturalResistance(game, subject)))
-                        .evaluate((game, av) -> {
-                            av.subject().flatMap(s -> LibraryCardSupport.findUnlockedAttachedByCardId(s, ORUN_CARD_ID))
-                                    .ifPresent(orun -> orun.set(Attributes.LOCKED, true));
-                            av.cancelParent();
-                            LibraryCardSupport.discardPlayedHandCard(game, av);
-                        }));
+                        .usable(allOf(
+                                isReadyToReact(),
+                                (game, subject) -> CombatShard5StubHelpers.hasThreeOrunAndUnlocked(subject)
+                                        && CombatShard5StubHelpers.isSupernaturalResistanceActionTarget(game, subject)))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate(CombatShard5StubHelpers::resolveSupernaturalResistanceCancel))
+                .gameAction(GameActionDefinitionBuilder.create()
+                        .combat()
+                        .cancelWindow()
+                        .assignable(vampireOfSect(Sect.LAIBON))
+                        .usable(allOf(
+                                isReady(),
+                                (game, subject) -> CombatShard5StubHelpers.hasThreeOrunAndUnlocked(subject)
+                                        && CombatShard5StubHelpers.isSupernaturalResistanceStrikeTarget(game, subject)))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .evaluate(CombatShard5StubHelpers::resolveSupernaturalResistanceCancel));
     }
 
     /**
@@ -2177,63 +1942,62 @@ public final class CombatCardsS {
                                 .onAttach((game, combat, eff) -> eff.subject()
                                         .ifPresent(s -> combat.markRoundUsedAction(s.id() + ":" + id))))
                         .assignable(allOf(isMinion(), CombatCardHelpers.hasFlight()))
-                        .usable(CombatCardHelpers.notUsedThisRound_Wave9(id)));
+                        .usable(notPlayedCombatCardInRound(id))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
      * Builds {@code Sword of the Righteous} ({@code 101921}): 1 blood, before range, once per
-     * combat, requires melee weapon; {@code [ani]} +1 damage with melee weapon; {@code [val]} +1
-     * aggravated damage; {@code [VAL]} as above + prevent 1 damage this round.
+     * combat, requires melee weapon; {@code [ani]} +1 damage with chosen melee weapon;
+     * {@code [val]} +1 aggravated damage; {@code [VAL]} as above + prevent 1 damage this round.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder swordOfTheRighteous(String id) {
-        BiPredicate<Game, View> hasMelee = (g, s) -> !meleeWeaponsOn(s).isEmpty();
+        BiPredicate<Game, View> hasMelee = (g, s) -> !CombatShard5StubHelpers.meleeWeaponsOn(s).isEmpty();
+        BiPredicate<Game, View> usable = allOf(
+                isReady(), canPayBlood(1), notPlayedCombatCardInCombat(id), hasMelee);
         return CombatCardHelpers.combatCard(id, "Sword of the Righteous", "val ani", null, 1, false)
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(swordRighteousEffect(id + ":ani", id, false, false))
+                        .combat(swordRighteousEffect(id + ":ani", false, false))
+                        .argument(CombatShard5StubHelpers.swordOfTheRighteousWeaponArgument())
                         .assignable(vampireWith("ani"))
-                        .usable(allOf(isReady(), canPayBlood(1), CombatCardHelpers.oncePerCombat_Wave23(id), hasMelee)))
+                        .usable(usable)
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(swordRighteousEffect(id + ":val", id, true, false))
+                        .combat(swordRighteousEffect(id + ":val", true, false))
+                        .argument(CombatShard5StubHelpers.swordOfTheRighteousWeaponArgument())
                         .assignable(vampireWith("val"))
-                        .usable(allOf(isReady(), canPayBlood(1), CombatCardHelpers.oncePerCombat_Wave23(id), hasMelee)))
+                        .usable(usable)
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
-                        .combat(swordRighteousEffect(id + ":VAL", id, true, true))
+                        .combat(swordRighteousEffect(id + ":VAL", true, true))
+                        .argument(CombatShard5StubHelpers.swordOfTheRighteousWeaponArgument())
                         .assignable(vampireWithSuperior("val"))
-                        .usable(allOf(isReady(), canPayBlood(1), CombatCardHelpers.oncePerCombat_Wave23(id), hasMelee)));
+                        .usable(usable)
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     private static CombatEffectDefinition swordRighteousEffect(
-            String defId, String cardId, boolean aggravated, boolean preventOne) {
+            String defId, boolean aggravated, boolean preventOne) {
         CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.COMBAT)
                 .usableSteps(CombatStep.BEFORE_RANGE)
-                .onAttach((game, combat, eff) -> eff.subjectId()
-                        .ifPresent(sid -> combat.markCombatUsedAction(sid + ":" + cardId)))
-                .onStrikeResolve((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
-                    UUID oppId = combat.opposingMinionId(sid);
-                    for (DamagePacket p : combat.pendingDamagePackets()) {
-                        if (oppId.equals(p.targetMinionId()) && p.sourceKind() == DamageSourceKind.MINION) {
-                            combat.updateDamagePacket(DamagePacket.builder()
-                                    .packetId(p.packetId())
-                                    .targetMinionId(p.targetMinionId())
-                                    .sourceKind(p.sourceKind())
-                                    .sourceEntityId(p.sourceEntityId())
-                                    .sourceCardId(p.optionalSourceCardId().orElse(null))
-                                    .damageType(aggravated ? DamageType.AGGRAVATED : p.damageType())
-                                    .initialAmount(p.initialAmount() + 1)
-                                    .preventedAmount(p.preventedAmount())
-                                    .fortitudeUnpreventable(p.fortitudeUnpreventable())
-                                    .unpreventable(p.unpreventable())
-                                    .build());
-                        }
-                    }
-                }));
+                .onAttach(CombatShard5StubHelpers::attachSwordOfTheRighteous)
+                .onDamageQueued((game, combat, eff) ->
+                        CombatShard5StubHelpers.applySwordOfTheRighteousOnDamageQueued(combat, eff));
+        if (aggravated) {
+            b.aggravatedMeleeWeapon(true);
+        }
         if (preventOne) {
             b.preventionSpec(DamagePreventionSpec.builder("sword_prev")
                     .amount(1)
+                    .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
+                    .allowedSources(
+                            DamageSourceKind.MINION,
+                            DamageSourceKind.RETAINER,
+                            DamageSourceKind.CARD)
                     .duration(CombatEffectDuration.ROUND)
                     .usage(CombatGrantUsage.SINGLE_USE)
                     .build());
@@ -2251,77 +2015,52 @@ public final class CombatCardsS {
      */
     private static CardBuilder sympatheticAgony(String id) {
         return CombatCardHelpers.combatCard_Wave19(id, "Sympathetic Agony", "chi for", null, 0, false, false, false)
+                .combatEffect(CombatEffectDefinition.builder(id + ":opp_no_add")
+                        .duration(CombatEffectDuration.ROUND)
+                        .additionalStrikesForbidden(true)
+                        .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(sympatheticAgonyEffect(id + ":inf", false))
                         .assignable(vampireWithAll("chi", "for"))
-                        .usable(isReady()))
+                        .usable(isReady())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(sympatheticAgonyEffect(id + ":sup", true))
                         .assignable(vampireWithAllSuperior("chi", "for"))
-                        .usable(isReady()));
+                        .usable(isReady())
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     private static CombatEffectDefinition sympatheticAgonyEffect(String defId, boolean superior) {
-        CombatEffectDefinition.Builder b = CombatEffectDefinition.builder(defId)
+        return CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.COMBAT)
-                .usableSteps(CombatStep.BEFORE_RANGE, CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES,
-                        CombatStep.DAMAGE_RESOLUTION, CombatStep.PRESS)
-                .onAttach((game, combat, eff) -> applySympatheticAgonyLockout(combat, eff, superior))
-                .onStrikeResolve((game, combat, eff) -> applySympatheticAgonyLockout(combat, eff, superior))
-                .onPressStep((game, combat, eff) -> applySympatheticAgonyLockout(combat, eff, superior));
-        if (superior) {
-            b.additionalStrikesForbidden(true);
-        }
-        return b.build();
+                .usableSteps(
+                        CombatStep.BEFORE_RANGE,
+                        CombatStep.DETERMINE_RANGE,
+                        CombatStep.BEFORE_STRIKES,
+                        CombatStep.CHOOSE_STRIKES,
+                        CombatStep.RESOLVE_STRIKES,
+                        CombatStep.DAMAGE_RESOLUTION,
+                        CombatStep.GAIN_ADDITIONAL_STRIKE,
+                        CombatStep.PRESS)
+                .onAttach((game, combat, eff) ->
+                        CombatShard5StubHelpers.applySympatheticAgonyLockout(game, combat, eff, superior))
+                .onDamageInflicted((game, combat, eff, victimId, totalDamage, oppStrike, fromHand) -> {
+                    if (totalDamage > 0 && eff.subjectId().map(victimId::equals).orElse(false)) {
+                        CombatShard5StubHelpers.applySympatheticAgonyLockout(game, combat, eff, superior);
+                    }
+                })
+                .build();
     }
 
     private static CombatEffectDefinition trueFleshEffect(String defId, int bonusDamage) {
         return CombatEffectDefinition.builder(defId)
                 .duration(CombatEffectDuration.ROUND)
-                .usableSteps(CombatStep.BEFORE_STRIKES, CombatStep.CHOOSE_STRIKES)
-                .onStrikeResolve((game, combat, eff) -> eff.subjectId().ifPresent(sid -> {
-                    UUID oppId = combat.opposingMinionId(sid);
-                    for (DamagePacket p : combat.pendingDamagePackets()) {
-                        if (oppId.equals(p.targetMinionId()) && p.sourceKind() == DamageSourceKind.MINION) {
-                            combat.updateDamagePacket(DamagePacket.builder()
-                                    .packetId(p.packetId())
-                                    .targetMinionId(p.targetMinionId())
-                                    .sourceKind(p.sourceKind())
-                                    .sourceEntityId(p.sourceEntityId())
-                                    .sourceCardId(p.optionalSourceCardId().orElse(null))
-                                    .damageType(p.damageType())
-                                    .initialAmount(p.initialAmount() + bonusDamage)
-                                    .preventedAmount(p.preventedAmount())
-                                    .fortitudeUnpreventable(true)
-                                    .unpreventable(p.damageType() == DamageType.NORMAL)
-                                    .build());
-                        }
-                    }
-                }))
+                .usableSteps(CombatStep.RESOLVE_STRIKES)
+                .onAttach((game, combat, eff) ->
+                        CombatShard5StubHelpers.attachStrikeAtTheTrueFlesh(game, combat, eff, bonusDamage))
+                .onDamageQueued((game, combat, eff) ->
+                        CombatShard5StubHelpers.applyStrikeAtTheTrueFleshOnDamageQueued(combat, eff, bonusDamage))
                 .build();
-    }
-
-    private static EntityChoiceArgument vampireCombatantArg() {
-        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                .entityTypes(EntityType.MINION, EntityType.CARD)
-                .regions(Region.READY)
-                .candidates(av -> av.game().view().currentCombat()
-                        .map(c -> List.of(c.actingMinion(), c.defendingMinion()).stream()
-                                .filter(m -> isVampire().test(av.game(), m))
-                                .map(View::id).toList())
-                        .orElse(List.of()))
-                .build();
-    }
-
-    private static List<UUID> youngerUncontrolledIds(Game game, View actor) {
-        if (game == null || actor == null) {
-            return List.of();
-        }
-        int actorCap = CombatCardHelpers.capacityOf(actor);
-        return game.view().player(actor.controllerId()).uncontrolled().stream()
-                .filter(c -> c.optionalCard().map(Card::isVampire).orElse(false))
-                .filter(c -> CombatCardHelpers.capacityOf(c) < actorCap)
-                .map(View::id)
-                .toList();
     }
 }

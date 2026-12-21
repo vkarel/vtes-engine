@@ -163,18 +163,16 @@ class TwoPlayerCombatBatchC2Test {
         t.chooseWeaponStrike(t.bob(), magnum);
 
         // Bob's .44 Magnum inflicted 0 damage; Alice's 3N damage cannot be prevented by Skin of Steel ([for])
+        // [LSJ 20050628]: Fortitude prevention card cannot even be played when all damage is Fortitude-unpreventable
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
         assertThat(combat.pendingDamagePackets()).hasSize(1);
-        t.passCombatImpulseTo(t.bob()).playAction(t.bob(), "101792", bobDefender, skinOfSteel);
-        CombatEffectView skinEffect = t.findCombatEffect("101792");
-        int packetId = combat.pendingDamagePackets().getFirst().packetId();
-
-        assertThatThrownBy(() -> t.preventDamage(t.bob(), packetId, skinEffect.id(), "prevent", 1))
+        t.passCombatImpulseTo(t.bob());
+        assertThatThrownBy(() -> t.playAction(t.bob(), "101792", bobDefender, skinOfSteel))
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
         t.passCombatStep();
         assertThat(aliceActor.blood()).isEqualTo(4); // Weapon damage suppressed
-        assertThat(bobDefender.blood()).isEqualTo(2); // 6 - 1 (Skin of Steel) - 3N unprevented
+        assertThat(bobDefender.blood()).isEqualTo(3); // 6 - 3N unprevented
     }
 
     @Test
@@ -198,16 +196,13 @@ class TwoPlayerCombatBatchC2Test {
         t.chooseWeaponStrike(t.bob(), magnum);
 
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
-        t.passCombatImpulseTo(t.bob()).playAction(t.bob(), "101792", bobDefender, skinOfSteel);
-        CombatEffectView skinEffect = t.findCombatEffect("101792");
-        int packetId = combat.pendingDamagePackets().getFirst().packetId();
-
-        assertThatThrownBy(() -> t.preventDamage(t.bob(), packetId, skinEffect.id(), "prevent", 1))
+        t.passCombatImpulseTo(t.bob());
+        assertThatThrownBy(() -> t.playAction(t.bob(), "101792", bobDefender, skinOfSteel))
                 .isInstanceOf(EngineInvalidArgumentException.class);
 
         t.passCombatStep();
         assertThat(aliceActor.blood()).isEqualTo(4); // No weapon damage
-        assertThat(bobDefender.blood()).isEqualTo(2); // 5 - 1 (Skin of Steel) - 2R
+        assertThat(bobDefender.blood()).isEqualTo(3); // 5 - 2R unprevented
     }
 
     @Test
@@ -289,7 +284,8 @@ class TwoPlayerCombatBatchC2Test {
         t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
         combat.setRange(CombatRange.LONG);
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
-                .playAction(t.alice(), "102266_2", aliceActor, vermin);
+                .playAction(t.alice(), "102266_2", aliceActor, vermin,
+                        CardTestHarness.Arg.of(Attributes.TARGET_CARD, magnum));
         assertThat(combat.additionalStrikes(aliceActor.id())).isEqualTo(1);
         CombatEffectView burnEffect = t.findCombatEffect("102266:burn_weapon");
 

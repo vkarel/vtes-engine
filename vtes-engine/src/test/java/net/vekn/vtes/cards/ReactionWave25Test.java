@@ -165,9 +165,11 @@ class ReactionWave25Test {
 
         CardView bb1 = t.spawnVampire(t.bob(), VAMPIRE_IND, 4);
         bb1.set(Card.CLAN, "Blood Brothers");
+        bb1.set(Card.SUBTYPE, "Torrance");
         bb1.set(Disciplines.SANGUINUS, "SUPERIOR");
         CardView bb2 = t.spawnVampire(t.bob(), VAMPIRE_IND, 4);
         bb2.set(Card.CLAN, "Blood Brothers");
+        bb2.set(Card.SUBTYPE, "Torrance");
         bb2.set(Disciplines.FORTITUDE, "SUPERIOR");
 
         t.enterMinionPhase(t.alice());

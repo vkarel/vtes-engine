@@ -491,15 +491,23 @@ class ClientContextAndPromptsProjectionTest {
                 .build());
         drain(t.game());
 
-        // Advance BEFORE_RANGE -> DETERMINE_RANGE
-        t.game().input().receive(t.aliceExt(), PassCombatImpulse.builder()
+        // Alice plays Torn Signpost [POT] (strength = 3) before range, then advance BEFORE_RANGE -> DETERMINE_RANGE
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
+                .actionId("101993_2")
+                .subjectId(actor.id())
+                .providerId(tornSignpost.id())
                 .build());
-        drain(t.game());
+        passAllCancelPriority(t.game());
         t.game().input().receive(t.bobExt(), PassCombatImpulse.builder()
                 .gameId(t.game().id())
                 .playerId(t.bob().id())
+                .build());
+        drain(t.game());
+        t.game().input().receive(t.aliceExt(), PassCombatImpulse.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
                 .build());
         drain(t.game());
 
@@ -522,22 +530,7 @@ class ClientContextAndPromptsProjectionTest {
                     assertThat(opt.mandatory()).isFalse();
                 });
 
-        // Bob skips maneuver (keeps CLOSE so Torn Signpost hand strike hits) -> BEFORE_STRIKES
-        t.game().input().receive(t.bobExt(), PassCombatImpulse.builder()
-                .gameId(t.game().id())
-                .playerId(t.bob().id())
-                .build());
-        drain(t.game());
-
-        // Alice plays Torn Signpost [POT] (+2 strength = 3) -> advance BEFORE_STRIKES -> CHOOSE_STRIKES
-        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
-                .gameId(t.game().id())
-                .playerId(t.alice().id())
-                .actionId("101993_2")
-                .subjectId(actor.id())
-                .providerId(tornSignpost.id())
-                .build());
-        passAllCancelPriority(t.game());
+        // Bob skips maneuver (keeps CLOSE so Torn Signpost hand strike hits) -> BEFORE_STRIKES -> CHOOSE_STRIKES
         t.game().input().receive(t.bobExt(), PassCombatImpulse.builder()
                 .gameId(t.game().id())
                 .playerId(t.bob().id())
@@ -546,6 +539,11 @@ class ClientContextAndPromptsProjectionTest {
         t.game().input().receive(t.aliceExt(), PassCombatImpulse.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
+                .build());
+        drain(t.game());
+        t.game().input().receive(t.bobExt(), PassCombatImpulse.builder()
+                .gameId(t.game().id())
+                .playerId(t.bob().id())
                 .build());
         drain(t.game());
 

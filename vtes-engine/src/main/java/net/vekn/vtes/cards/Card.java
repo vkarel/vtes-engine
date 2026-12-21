@@ -205,6 +205,10 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     String AIM = "aim";
     /**
+     * Ammo combat card trait attribute key (e.g., {@code Dragon's Breath Rounds}, {@code Glaser Rounds}).
+     */
+    String AMMO = "ammo";
+    /**
      * Archetype trait attribute key.
      */
     String ARCHETYPE = "archetype";
@@ -401,6 +405,15 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean isAim() {
         return Boolean.parseBoolean(get(AIM));
+    }
+
+    /**
+     * Checks whether this card has the {@code Ammo} combat trait.
+     *
+     * @return {@code true} if ammo, {@code false} otherwise
+     */
+    default boolean isAmmo() {
+        return Boolean.parseBoolean(get(AMMO));
     }
 
     /**

@@ -100,6 +100,7 @@ class V5RavnosTest {
 
         // Advance combat to round 2; [ANI] burns attached Feral Hound and attaches Pack Alpha for +1 strength
         combat.set(Attributes.COMBAT_ROUND, combat.round() + 1);
+        combat.clearRoundTrackers();
         combat.setImpulsePlayer(t.alice().id());
         t.game().view().setWindow(combat.step().window());
         int strengthBefore = ravnos.integerValue(Attributes.STRENGTH, 0).value();

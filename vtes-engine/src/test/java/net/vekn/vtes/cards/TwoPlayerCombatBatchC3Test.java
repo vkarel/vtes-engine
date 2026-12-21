@@ -152,7 +152,8 @@ class TwoPlayerCombatBatchC3Test {
         CardView skinOfSteel = t.spawnHandCard(t.bob(), "101792"); // normally 1 blood -> 2 blood under [THA] Morbidity
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
-        t.playAction(t.alice(), "102332_2", aliceActor, morbidity);
+        t.playAction(t.alice(), "102332_2", aliceActor, morbidity,
+                CardTestHarness.Arg.of(Attributes.AMOUNT, "2"));
 
         // Moved 2 blood from Bob (5 -> 3) onto Morbidity in play
         assertThat(bobDefender.blood()).isEqualTo(3);
@@ -218,19 +219,20 @@ class TwoPlayerCombatBatchC3Test {
         CardView tornSignpost = t.spawnHandCard(t.alice(), "101993");
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
-        t.advanceCombatTo(CombatStep.BEFORE_STRIKES)
-                .playAction(t.alice(), "101993", aliceActor, tornSignpost) // +1 strength -> 2N vs Bob's 1N
-                .passCombatStep() // -> CHOOSE_STRIKES
+        t.playAction(t.alice(), "101993", aliceActor, tornSignpost) // base strength 2 -> 2N vs Bob's 1N
+                .advanceCombatTo(CombatStep.CHOOSE_STRIKES)
                 .chooseStrike(t.alice(), StrikeKind.HAND_STRIKE)
                 .chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
 
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
         t.advanceCombatTo(CombatStep.END_OF_ROUND);
 
-        // Play Pulled Fangs at END_OF_ROUND: attaches to Bob and inflicts 1 damage (3 -> 2)
+        // Play Pulled Fangs at END_OF_ROUND: attaches to Bob and queues 1 damage through DAMAGE_RESOLUTION (3 -> 2)
         t.playAction(t.alice(), "101515", aliceActor, pulledFangs);
         assertThat(pulledFangs.region()).isEqualTo(Region.IN_PLAY);
         assertThat(bobDefender.attachedViews()).extracting(View::id).contains(pulledFangs.id());
+        assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
+        t.passCombatStep(); // resolve 1 damage packet -> back to END_OF_ROUND
         assertThat(bobDefender.blood()).isEqualTo(2);
 
         t.finishCombat();
@@ -267,8 +269,11 @@ class TwoPlayerCombatBatchC3Test {
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
         t.passCombatImpulseTo(t.bob())
                 // Unlocked non-combatant bobSupporter plays [AUS][FOR] Martyr's Resilience, burns 0 blood -> prevents 1 damage
-                .playAction(t.bob(), "101175_2", bobSupporter, martyrs, Arg.of(Attributes.BLOOD_TO_BURN, "0"));
+                .playAction(t.bob(), "101175_2", bobSupporter, martyrs,
+                        Arg.of(Attributes.BLOOD_TO_BURN, "0"),
+                        Arg.of(Attributes.TARGET_MINION, bobDefender.id()));
 
+        t.passCombatStep(); // complete damage resolution -> Bob prevented 1N, Alice takes 1N
         assertThat(bobDefender.blood()).isEqualTo(5); // 1N completely prevented
     }
 

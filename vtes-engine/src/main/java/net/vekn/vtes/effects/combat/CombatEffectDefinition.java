@@ -41,6 +41,56 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Callback invoked when a damage prevention effect actually prevents damage from a specific
+     * {@link DamagePacket} (e.g., {@code Armor of Vitality [FOR]} burning the melee weapon whose
+     * damage was prevented).
+     */
+    @FunctionalInterface
+    interface PreventionCallback {
+
+        /**
+         * Invoked after {@code preventedAmount} points of {@code packet} are prevented by
+         * {@code effectView}.
+         *
+         * @param game            the current game instance
+         * @param combat          the host combat view
+         * @param effectView      the combat effect providing the prevention
+         * @param packet          the damage packet before prevention was applied
+         * @param preventedAmount positive number of damage points prevented
+         */
+        void accept(Game game, CombatView combat, CombatEffectView effectView, DamagePacket packet, int preventedAmount);
+    }
+
+    /**
+     * Callback invoked immediately after unprevented damage is applied to a combatant during damage
+     * resolution (e.g., {@code Basilisk's Touch} hand-strike torpor trigger, {@code Blood of Acid}
+     * reactive environmental damage).
+     */
+    @FunctionalInterface
+    interface DamageInflictedCallback {
+
+        /**
+         * Invoked after damage is applied to {@code victimId} during damage resolution.
+         *
+         * @param game                 the current game instance
+         * @param combat               the host combat view
+         * @param effectView           the attached combat effect view
+         * @param victimId             UUID of the damaged combatant
+         * @param totalDamage          total unprevented damage applied to {@code victimId}
+         * @param opposingStrikeDamage unprevented non-environmental damage from the opposing minion's strike
+         * @param fromHandStrike       {@code true} if any of the applied damage came from a hand strike
+         */
+        void accept(
+                Game game,
+                CombatView combat,
+                CombatEffectView effectView,
+                UUID victimId,
+                int totalDamage,
+                int opposingStrikeDamage,
+                boolean fromHandStrike);
+    }
+
+    /**
      * Consumer callback invoked at combat lifecycle hooks such as attachment or end of round.
      */
     @FunctionalInterface
@@ -175,12 +225,202 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if aggravated damage specifically from the opposing minion's strike
+     * (excluding environmental card/retainer damage) is treated as normal damage during mending
+     * (e.g., {@code Adaptability [pro]}).
+     *
+     * @return {@code true} when opposing-strike aggravated damage is treated as normal
+     */
+    default boolean treatStrikeAggravatedAsNormal() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the subject takes no non-aggravated damage (true immunity, not
+     * damage prevention — ignores even unpreventable normal damage; e.g., {@code Bloodform [VIC]}
+     * per {@code [LSJ 20010627]}).
+     *
+     * @return {@code true} when the subject is immune to non-aggravated damage
+     */
+    default boolean immuneToNonAggravatedDamage() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the subject takes no aggravated damage (true immunity, not
+     * damage prevention — ignores even unpreventable aggravated damage; e.g.,
+     * {@code Ignore the Searing Flames [DAI]} {@code 100949} per {@code [LSJ 20010627]}).
+     *
+     * @return {@code true} when the subject is immune to aggravated damage
+     */
+    default boolean immuneToAggravatedDamage() {
+        return false;
+    }
+
+    /**
+     * Returns an optional base-strength override replacing the combatant's base strength before
+     * additive modifiers are applied (e.g., {@code Torn Signpost [pot]=2 / [POT]=3} per
+     * {@code [PIB 20130303] [LSJ 20100813]}).
+     *
+     * @return optional base strength override
+     */
+    default Optional<Integer> baseStrengthOverride() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns {@code true} if the subject is forbidden from playing strike cards from hand
+     * (e.g., {@code Thoughts Betrayed [DOM]} {@code 101976} per {@code [ANK 20210928-2]}).
+     *
+     * @return {@code true} when playing strike cards is forbidden
+     */
+    default boolean strikeCardsForbidden() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the subject is forbidden from canceling frenzy cards during this
+     * combat (e.g., {@code Taming the Beast} {@code 101934}).
+     *
+     * @return {@code true} when canceling frenzy cards is forbidden
+     */
+    default boolean frenzyCancelForbidden() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this effect forbids the opposing combatant from playing grapple cards
+     * in combat (e.g., {@code Immense Size} {@code 100958}).
+     *
+     * @return {@code true} when opposing grapple card plays are forbidden
+     */
+    default boolean forbidsGrappleCards() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if a {@link CombatEffectDuration#ROUND} strike definition on this effect
+     * may be chosen and resolved more than once during the same round (e.g., {@code Hunger of Marduk}
+     * {@code 102227} per {@code [ANK 20220207]}).
+     *
+     * @return {@code true} when the strike definition is reusable across additional strike passes
+     */
+    default boolean reusableInRound() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if {@link #pressGrants()} on a {@link CombatEffectDuration#COMBAT} effect
+     * are only usable during the round in which the effect was played ({@code [TOM 19960521] [ANK 20180110]}).
+     *
+     * @return {@code true} when press grants expire after the round in which the effect was played
+     */
+    default boolean pressCurrentRoundOnly() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if {@link #additionalStrikes()} / {@link #limitedAdditionalStrike()} on a
+     * {@link CombatEffectDuration#COMBAT} effect apply only to the round in which the effect was played
+     * (not re-granted in subsequent rounds; e.g., {@code Imposing Phantasm [CHI]} {@code 100962}).
+     *
+     * @return {@code true} when additional strikes are not re-applied on later rounds
+     */
+    default boolean additionalStrikeCurrentRoundOnly() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the opposing combatant's weapons inflict no damage on this effect's
+     * subject across the entire combat (e.g., {@code Mayaparisatya [chi]} {@code 101188}).
+     *
+     * @return {@code true} when opposing weapon damage is suppressed for the combat
+     */
+    default boolean opposingWeaponsNoDamage() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if retainers attached to the opposing combatant lose their abilities
+     * for the duration of this combat (e.g., {@code Olid Loa} {@code 101319}).
+     *
+     * @return {@code true} when opposing retainers are suppressed
+     */
+    default boolean opposingRetainersSuppressed() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if strikes and retainer damage have no effect on the subject and
+     * non-retainer cards on the subject this round (e.g., {@code Eyes of Blades [AUS][CEL]} {@code 100681}).
+     *
+     * @return {@code true} when opposing strikes and retainer damage have no effect on the subject
+     */
+    default boolean strikesAndRetainersHaveNoEffect() {
+        return false;
+    }
+
+    /**
+     * Returns an additional damage bonus added to every damage source received by the subject
+     * (e.g., {@code +1} from {@code Dam the Heart's River} {@code 100489}, applied across strikes,
+     * retainers, press-step environmental damage, and post-combat damage).
+     *
+     * @return non-negative incoming damage bonus (default {@code 0})
+     */
+    default int incomingDamageBonus() {
+        return 0;
+    }
+
+    /**
+     * Returns an additional blood/life surcharge that the subject must pay to declare any strike
+     * (e.g., {@code 1} from {@code Dam the Heart's River [QUI]} {@code 100489}).
+     *
+     * @return non-negative strike declaration blood/life surcharge (default {@code 0})
+     */
+    default int strikeDeclarationExtraCost() {
+        return 0;
+    }
+
+    /**
+     * Returns {@code true} if this effect allows its subject to optionally choose no strike
+     * ({@link StrikeKind#NONE}) even when legal strikes exist (e.g., {@code Dam the Heart's River [QUI]}).
+     *
+     * @return {@code true} when optional {@link StrikeKind#NONE} is enabled
+     */
+    default boolean allowsOptionalNoStrike() {
+        return false;
+    }
+
+    /**
+     * Returns an extra separate aggravated damage packet amount added when the subject resolves a
+     * strike with the gun identified by {@code TARGET_CARD} on this effect view (e.g., {@code 2}
+     * for {@code Dragon's Breath Rounds} {@code 100580} per {@code [LSJ 20030419-2]} and
+     * {@code [LSJ 20001127-2]}).
+     *
+     * @return non-negative separate aggravated damage bonus (default {@code 0})
+     */
+    default int ammoAggravatedBonus() {
+        return 0;
+    }
+
+    /**
      * Returns {@code true} if the subject's hand strikes deal aggravated damage while this effect
      * is attached.
      *
      * @return {@code true} when hand-strike damage is aggravated
      */
     default boolean aggravatedHandDamage() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if the subject's melee weapon strikes deal aggravated damage while this
+     * effect is attached (scoped to {@code TARGET_CARD} if present on the effect view; e.g.,
+     * {@code Baal's Bloody Talons}, {@code Blood Agony}).
+     *
+     * @return {@code true} when melee weapon strikes deal aggravated damage
+     */
+    default boolean aggravatedMeleeWeapon() {
         return false;
     }
 
@@ -357,6 +597,18 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Executes simultaneous pre-strike-resolution triggers at the start of normal strike resolution
+     * before individual strikes mutate retainers or attachments (e.g., {@code Bestial Vengeance}
+     * checking animal retainers per {@code [LSJ 20090616]}).
+     *
+     * @param game       the current game instance
+     * @param combat     the host combat view
+     * @param effectView the attached combat effect view
+     */
+    default void onBeforeStrikeResolve(Game game, CombatView combat, CombatEffectView effectView) {
+    }
+
+    /**
      * Executes strike-resolution triggers (such as retainer or environmental card damage) during
      * normal strike resolution while this effect is attached to {@code combat}.
      *
@@ -365,6 +617,68 @@ public interface CombatEffectDefinition {
      * @param effectView the attached combat effect view
      */
     default void onStrikeResolve(Game game, CombatView combat, CombatEffectView effectView) {
+    }
+
+    /**
+     * Executes immediately after damage packets are queued for ANY strike resolution phase
+     * (First Strike, normal pass-0 strikes plus retainer damage, or additional strikes) and
+     * before entering {@link CombatStep#DAMAGE_RESOLUTION} (e.g., {@code Increased Strength},
+     * {@code Inflict}, {@code King of the Mountain [FOR]}, {@code Glaser Rounds},
+     * {@code Forearm Block}, {@code Gemini's Mirror [OBF]}).
+     *
+     * @param game       the current game instance
+     * @param combat     the host combat view
+     * @param effectView the attached combat effect view
+     */
+    default void onDamageQueued(Game game, CombatView combat, CombatEffectView effectView) {
+    }
+
+    /**
+     * Executes at the start of each new combat round (Round 2+) AFTER round trackers have cleared
+     * (e.g., {@code Octopod} {@code 101314} additional strikes, {@code Relentless Pursuit} {@code 101594}
+     * hand-size bonus + refill draw).
+     *
+     * @param game       the current game instance
+     * @param combat     the host combat view
+     * @param effectView the attached combat effect view
+     */
+    default void onNewRoundStart(Game game, CombatView combat, CombatEffectView effectView) {
+    }
+
+    /**
+     * Executes a callback after this effect prevents {@code preventedAmount} points of
+     * {@code packet}.
+     *
+     * @param game            the current game instance
+     * @param combat          the host combat view
+     * @param effectView      the attached combat effect view
+     * @param packet          the damage packet before prevention was applied
+     * @param preventedAmount positive number of damage points prevented
+     */
+    default void onPreventedPacket(
+            Game game, CombatView combat, CombatEffectView effectView, DamagePacket packet, int preventedAmount) {
+    }
+
+    /**
+     * Executes a callback immediately after unprevented damage is applied to {@code victimId}
+     * during damage resolution.
+     *
+     * @param game                 the current game instance
+     * @param combat               the host combat view
+     * @param effectView           the attached combat effect view
+     * @param victimId             UUID of the damaged combatant
+     * @param totalDamage          total unprevented damage applied to {@code victimId}
+     * @param opposingStrikeDamage unprevented non-environmental damage from the opposing minion's strike
+     * @param fromHandStrike       {@code true} if any of the applied damage came from a hand strike
+     */
+    default void onDamageInflicted(
+            Game game,
+            CombatView combat,
+            CombatEffectView effectView,
+            UUID victimId,
+            int totalDamage,
+            int opposingStrikeDamage,
+            boolean fromHandStrike) {
     }
 
     /**
@@ -417,7 +731,22 @@ public interface CombatEffectDefinition {
         private boolean limitedAdditionalStrike;
         private boolean limitedAdditionalStrikeExplicit;
         private boolean treatAggravatedAsNormal;
+        private boolean treatStrikeAggravatedAsNormal;
+        private boolean immuneToNonAggravatedDamage;
+        private boolean immuneToAggravatedDamage;
+        private boolean forbidsGrappleCards;
+        private boolean reusableInRound;
+        private boolean pressCurrentRoundOnly;
+        private boolean additionalStrikeCurrentRoundOnly;
+        private boolean opposingWeaponsNoDamage;
+        private boolean opposingRetainersSuppressed;
+        private boolean strikesAndRetainersHaveNoEffect;
+        private int incomingDamageBonus;
+        private int strikeDeclarationExtraCost;
+        private boolean allowsOptionalNoStrike;
+        private int ammoAggravatedBonus;
         private boolean aggravatedHandDamage;
+        private boolean aggravatedMeleeWeapon;
         private boolean undodgeableStrikes;
         private int mendingBloodCostPerPoint = 1;
         private boolean mendingForbidden;
@@ -429,14 +758,22 @@ public interface CombatEffectDefinition {
         private boolean maneuverToCloseForbidden;
         private boolean pressToContinueForbidden;
         private boolean additionalStrikesForbidden;
+        private Integer baseStrengthOverride;
+        private boolean strikeCardsForbidden;
+        private boolean frenzyCancelForbidden;
         private FirstStrikeScope firstStrikeScope = FirstStrikeScope.NONE;
         private boolean endCombatAfterStrike;
         private final List<CostModifier> costModifiers = new ArrayList<>();
         private CombatEffectConsumer onAttachConsumer;
         private CombatEffectConsumer onRoundEndConsumer;
         private CombatEffectConsumer onCombatEndConsumer;
+        private CombatEffectConsumer onBeforeStrikeResolveConsumer;
         private CombatEffectConsumer onStrikeResolveConsumer;
+        private CombatEffectConsumer onDamageQueuedConsumer;
+        private CombatEffectConsumer onNewRoundStartConsumer;
         private CombatEffectConsumer onPressStepConsumer;
+        private PreventionCallback onPreventedPacketCallback;
+        private DamageInflictedCallback onDamageInflictedCallback;
 
         private Builder() {
         }
@@ -636,6 +973,173 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Configures whether aggravated damage from the opposing minion's strike (excluding
+         * environmental damage) is treated as normal damage during mending.
+         *
+         * @param treatStrikeAggravatedAsNormal {@code true} to treat opposing-strike aggravated damage as normal
+         * @return this builder
+         */
+        public Builder treatStrikeAggravatedAsNormal(boolean treatStrikeAggravatedAsNormal) {
+            this.treatStrikeAggravatedAsNormal = treatStrikeAggravatedAsNormal;
+            return this;
+        }
+
+        /**
+         * Configures whether the subject is immune to non-aggravated damage (true immunity, not
+         * damage prevention; e.g., {@code Bloodform [VIC]}).
+         *
+         * @param immuneToNonAggravatedDamage {@code true} for immunity to non-aggravated damage
+         * @return this builder
+         */
+        public Builder immuneToNonAggravatedDamage(boolean immuneToNonAggravatedDamage) {
+            this.immuneToNonAggravatedDamage = immuneToNonAggravatedDamage;
+            return this;
+        }
+
+        /**
+         * Configures whether the subject is immune to aggravated damage (true immunity, not
+         * damage prevention; e.g., {@code Ignore the Searing Flames [DAI]} per {@code [LSJ 20010627]}).
+         *
+         * @param immuneToAggravatedDamage {@code true} for immunity to aggravated damage
+         * @return this builder
+         */
+        public Builder immuneToAggravatedDamage(boolean immuneToAggravatedDamage) {
+            this.immuneToAggravatedDamage = immuneToAggravatedDamage;
+            return this;
+        }
+
+        /**
+         * Configures whether the opposing combatant is forbidden from playing grapple cards while
+         * this effect is attached (e.g., {@code Immense Size} {@code 100958}).
+         *
+         * @param forbidsGrappleCards {@code true} to forbid opposing grapple cards
+         * @return this builder
+         */
+        public Builder forbidsGrappleCards(boolean forbidsGrappleCards) {
+            this.forbidsGrappleCards = forbidsGrappleCards;
+            return this;
+        }
+
+        /**
+         * Configures whether a {@link CombatEffectDuration#ROUND} strike definition may be chosen
+         * multiple times in the same round (e.g., {@code Hunger of Marduk} per {@code [ANK 20220207]}).
+         *
+         * @param reusableInRound {@code true} to allow reuse across strike passes in the round
+         * @return this builder
+         */
+        public Builder reusableInRound(boolean reusableInRound) {
+            this.reusableInRound = reusableInRound;
+            return this;
+        }
+
+        /**
+         * Restricts {@link #pressGrants()} on a {@link CombatEffectDuration#COMBAT} effect to the
+         * round in which the effect was played ({@code [TOM 19960521] [ANK 20180110]}).
+         *
+         * @param pressCurrentRoundOnly {@code true} to restrict press grants to the played round
+         * @return this builder
+         */
+        public Builder pressCurrentRoundOnly(boolean pressCurrentRoundOnly) {
+            this.pressCurrentRoundOnly = pressCurrentRoundOnly;
+            return this;
+        }
+
+        /**
+         * Restricts {@link #additionalStrikes()} / {@link #limitedAdditionalStrike()} on a
+         * {@link CombatEffectDuration#COMBAT} effect to the round in which the effect was played.
+         *
+         * @param additionalStrikeCurrentRoundOnly {@code true} to prevent re-granting on later rounds
+         * @return this builder
+         */
+        public Builder additionalStrikeCurrentRoundOnly(boolean additionalStrikeCurrentRoundOnly) {
+            this.additionalStrikeCurrentRoundOnly = additionalStrikeCurrentRoundOnly;
+            return this;
+        }
+
+        /**
+         * Configures whether the opposing combatant's weapons inflict no damage on this effect's
+         * subject across the entire combat (e.g., {@code Mayaparisatya [chi]} {@code 101188}).
+         *
+         * @param opposingWeaponsNoDamage {@code true} to suppress opposing weapon damage
+         * @return this builder
+         */
+        public Builder opposingWeaponsNoDamage(boolean opposingWeaponsNoDamage) {
+            this.opposingWeaponsNoDamage = opposingWeaponsNoDamage;
+            return this;
+        }
+
+        /**
+         * Configures whether retainers on the opposing combatant lose their abilities for the
+         * duration of this combat (e.g., {@code Olid Loa} {@code 101319}).
+         *
+         * @param opposingRetainersSuppressed {@code true} to suppress opposing retainers
+         * @return this builder
+         */
+        public Builder opposingRetainersSuppressed(boolean opposingRetainersSuppressed) {
+            this.opposingRetainersSuppressed = opposingRetainersSuppressed;
+            return this;
+        }
+
+        /**
+         * Configures whether opposing strikes and retainer damage have no effect on the subject
+         * and non-retainer cards on the subject while attached (e.g., {@code Eyes of Blades [AUS][CEL]}).
+         *
+         * @param strikesAndRetainersHaveNoEffect {@code true} to grant strike/retainer immunity
+         * @return this builder
+         */
+        public Builder strikesAndRetainersHaveNoEffect(boolean strikesAndRetainersHaveNoEffect) {
+            this.strikesAndRetainersHaveNoEffect = strikesAndRetainersHaveNoEffect;
+            return this;
+        }
+
+        /**
+         * Configures an additional incoming damage bonus added to every damage packet targeting
+         * the subject (e.g., {@code +1} for {@code Dam the Heart's River}).
+         *
+         * @param incomingDamageBonus non-negative bonus
+         * @return this builder
+         */
+        public Builder incomingDamageBonus(int incomingDamageBonus) {
+            this.incomingDamageBonus = Math.max(0, incomingDamageBonus);
+            return this;
+        }
+
+        /**
+         * Configures an extra blood/life surcharge required whenever the subject declares a strike
+         * (e.g., {@code 1} for {@code Dam the Heart's River [QUI]}).
+         *
+         * @param strikeDeclarationExtraCost non-negative surcharge
+         * @return this builder
+         */
+        public Builder strikeDeclarationExtraCost(int strikeDeclarationExtraCost) {
+            this.strikeDeclarationExtraCost = Math.max(0, strikeDeclarationExtraCost);
+            return this;
+        }
+
+        /**
+         * Configures whether the subject may optionally choose {@link StrikeKind#NONE}.
+         *
+         * @param allowsOptionalNoStrike {@code true} to permit optional no-strike
+         * @return this builder
+         */
+        public Builder allowsOptionalNoStrike(boolean allowsOptionalNoStrike) {
+            this.allowsOptionalNoStrike = allowsOptionalNoStrike;
+            return this;
+        }
+
+        /**
+         * Configures a separate aggravated damage packet bonus added to strikes made with the
+         * gun stored on {@code TARGET_CARD} (e.g., {@code 2} for {@code Dragon's Breath Rounds}).
+         *
+         * @param ammoAggravatedBonus non-negative bonus
+         * @return this builder
+         */
+        public Builder ammoAggravatedBonus(int ammoAggravatedBonus) {
+            this.ammoAggravatedBonus = Math.max(0, ammoAggravatedBonus);
+            return this;
+        }
+
+        /**
          * Configures whether the subject's hand strikes deal aggravated damage while attached.
          *
          * @param aggravatedHandDamage {@code true} when hand strikes deal aggravated damage
@@ -643,6 +1147,18 @@ public interface CombatEffectDefinition {
          */
         public Builder aggravatedHandDamage(boolean aggravatedHandDamage) {
             this.aggravatedHandDamage = aggravatedHandDamage;
+            return this;
+        }
+
+        /**
+         * Configures whether the subject's melee weapon strikes deal aggravated damage while attached
+         * (scoped to {@code TARGET_CARD} if present on the effect view).
+         *
+         * @param aggravatedMeleeWeapon {@code true} when melee weapon strikes deal aggravated damage
+         * @return this builder
+         */
+        public Builder aggravatedMeleeWeapon(boolean aggravatedMeleeWeapon) {
+            this.aggravatedMeleeWeapon = aggravatedMeleeWeapon;
             return this;
         }
 
@@ -774,6 +1290,42 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Configures a base-strength override replacing the subject's base strength before additive
+         * modifiers are applied (e.g., {@code Torn Signpost [pot]=2 / [POT]=3}).
+         *
+         * @param baseStrengthOverride non-negative base strength value
+         * @return this builder
+         */
+        public Builder baseStrengthOverride(int baseStrengthOverride) {
+            this.baseStrengthOverride = Math.max(0, baseStrengthOverride);
+            return this;
+        }
+
+        /**
+         * Configures whether playing strike cards from hand is forbidden for the subject
+         * (e.g., {@code Thoughts Betrayed [DOM]} {@code 101976}).
+         *
+         * @param strikeCardsForbidden {@code true} to forbid strike cards
+         * @return this builder
+         */
+        public Builder strikeCardsForbidden(boolean strikeCardsForbidden) {
+            this.strikeCardsForbidden = strikeCardsForbidden;
+            return this;
+        }
+
+        /**
+         * Configures whether canceling frenzy cards is forbidden for the subject during this combat
+         * (e.g., {@code Taming the Beast} {@code 101934}).
+         *
+         * @param frenzyCancelForbidden {@code true} to forbid frenzy cancellation
+         * @return this builder
+         */
+        public Builder frenzyCancelForbidden(boolean frenzyCancelForbidden) {
+            this.frenzyCancelForbidden = frenzyCancelForbidden;
+            return this;
+        }
+
+        /**
          * Configures the {@link FirstStrikeScope} granted to the subject while attached.
          *
          * @param firstStrikeScope first-strike scope, must not be null
@@ -840,6 +1392,18 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Registers a callback invoked at the start of normal strike resolution before strikes
+         * resolve (preserving simultaneous state such as retainers).
+         *
+         * @param consumer pre-strike-resolution callback, may be null
+         * @return this builder
+         */
+        public Builder onBeforeStrikeResolve(CombatEffectConsumer consumer) {
+            this.onBeforeStrikeResolveConsumer = consumer;
+            return this;
+        }
+
+        /**
          * Registers a callback invoked during normal strike resolution (e.g. retainer or
          * environmental combat damage effects).
          *
@@ -848,6 +1412,55 @@ public interface CombatEffectDefinition {
          */
         public Builder onStrikeResolve(CombatEffectConsumer consumer) {
             this.onStrikeResolveConsumer = consumer;
+            return this;
+        }
+
+        /**
+         * Registers a callback invoked immediately after strike/retainer damage packets are queued
+         * (across First Strikes, normal strikes + retainer damage, and additional strikes) and
+         * before entering {@link CombatStep#DAMAGE_RESOLUTION}.
+         *
+         * @param consumer damage-queued callback, may be null
+         * @return this builder
+         */
+        public Builder onDamageQueued(CombatEffectConsumer consumer) {
+            this.onDamageQueuedConsumer = consumer;
+            return this;
+        }
+
+        /**
+         * Registers a callback invoked at the start of each new combat round (Round 2+) after
+         * round trackers have been cleared (e.g., {@code Octopod}, {@code Relentless Pursuit}).
+         *
+         * @param consumer new-round-start callback, may be null
+         * @return this builder
+         */
+        public Builder onNewRoundStart(CombatEffectConsumer consumer) {
+            this.onNewRoundStartConsumer = consumer;
+            return this;
+        }
+
+        /**
+         * Registers a callback invoked after this effect prevents damage from a specific
+         * {@link DamagePacket}.
+         *
+         * @param callback prevention callback, may be null
+         * @return this builder
+         */
+        public Builder onPreventedPacket(PreventionCallback callback) {
+            this.onPreventedPacketCallback = callback;
+            return this;
+        }
+
+        /**
+         * Registers a callback invoked immediately after unprevented damage is applied to a
+         * combatant during damage resolution.
+         *
+         * @param callback damage-inflicted callback, may be null
+         * @return this builder
+         */
+        public Builder onDamageInflicted(DamageInflictedCallback callback) {
+            this.onDamageInflictedCallback = callback;
             return this;
         }
 
@@ -888,7 +1501,22 @@ public interface CombatEffectDefinition {
                     ? limitedAdditionalStrike
                     : additionalStrikes > 0;
             boolean builtTreatAggAsNormal = treatAggravatedAsNormal;
+            boolean builtTreatStrikeAggAsNormal = treatStrikeAggravatedAsNormal;
+            boolean builtImmuneNonAgg = immuneToNonAggravatedDamage;
+            boolean builtImmuneAgg = immuneToAggravatedDamage;
+            boolean builtForbidsGrapple = forbidsGrappleCards;
+            boolean builtReusableInRound = reusableInRound;
+            boolean builtPressCurrentRoundOnly = pressCurrentRoundOnly;
+            boolean builtAddStrikeCurrentRoundOnly = additionalStrikeCurrentRoundOnly;
+            boolean builtOppWeaponsNoDamage = opposingWeaponsNoDamage;
+            boolean builtOppRetainersSuppressed = opposingRetainersSuppressed;
+            boolean builtStrikesRetainersNoEffect = strikesAndRetainersHaveNoEffect;
+            int builtIncomingDamageBonus = incomingDamageBonus;
+            int builtStrikeExtraCost = strikeDeclarationExtraCost;
+            boolean builtAllowsOptionalNoStrike = allowsOptionalNoStrike;
+            int builtAmmoAggBonus = ammoAggravatedBonus;
             boolean builtAggHandDamage = aggravatedHandDamage;
+            boolean builtAggMeleeWeapon = aggravatedMeleeWeapon;
             boolean builtUndodgeableStrikes = undodgeableStrikes;
             int builtMendCost = mendingBloodCostPerPoint;
             boolean builtMendForbidden = mendingForbidden;
@@ -900,14 +1528,22 @@ public interface CombatEffectDefinition {
             boolean builtManeuverToCloseForbidden = maneuverToCloseForbidden;
             boolean builtPressToContinueForbidden = pressToContinueForbidden;
             boolean builtAdditionalStrikesForbidden = additionalStrikesForbidden;
+            Integer builtBaseStrengthOverride = baseStrengthOverride;
+            boolean builtStrikeCardsForbidden = strikeCardsForbidden;
+            boolean builtFrenzyCancelForbidden = frenzyCancelForbidden;
             FirstStrikeScope builtFirstStrikeScope = firstStrikeScope;
             boolean builtEndCombatAfterStrike = endCombatAfterStrike;
             List<CostModifier> builtCostModifiers = List.copyOf(costModifiers);
             CombatEffectConsumer builtOnAttach = onAttachConsumer;
             CombatEffectConsumer builtOnRoundEnd = onRoundEndConsumer;
             CombatEffectConsumer builtOnCombatEnd = onCombatEndConsumer;
+            CombatEffectConsumer builtOnBeforeStrikeResolve = onBeforeStrikeResolveConsumer;
             CombatEffectConsumer builtOnStrikeResolve = onStrikeResolveConsumer;
+            CombatEffectConsumer builtOnDamageQueued = onDamageQueuedConsumer;
+            CombatEffectConsumer builtOnNewRoundStart = onNewRoundStartConsumer;
             CombatEffectConsumer builtOnPressStep = onPressStepConsumer;
+            PreventionCallback builtOnPreventedPacket = onPreventedPacketCallback;
+            DamageInflictedCallback builtOnDamageInflicted = onDamageInflictedCallback;
 
             return new CombatEffectDefinition() {
                 @Override
@@ -976,8 +1612,83 @@ public interface CombatEffectDefinition {
                 }
 
                 @Override
+                public boolean treatStrikeAggravatedAsNormal() {
+                    return builtTreatStrikeAggAsNormal;
+                }
+
+                @Override
+                public boolean immuneToNonAggravatedDamage() {
+                    return builtImmuneNonAgg;
+                }
+
+                @Override
+                public boolean immuneToAggravatedDamage() {
+                    return builtImmuneAgg;
+                }
+
+                @Override
+                public boolean forbidsGrappleCards() {
+                    return builtForbidsGrapple;
+                }
+
+                @Override
+                public boolean reusableInRound() {
+                    return builtReusableInRound;
+                }
+
+                @Override
+                public boolean pressCurrentRoundOnly() {
+                    return builtPressCurrentRoundOnly;
+                }
+
+                @Override
+                public boolean additionalStrikeCurrentRoundOnly() {
+                    return builtAddStrikeCurrentRoundOnly;
+                }
+
+                @Override
+                public boolean opposingWeaponsNoDamage() {
+                    return builtOppWeaponsNoDamage;
+                }
+
+                @Override
+                public boolean opposingRetainersSuppressed() {
+                    return builtOppRetainersSuppressed;
+                }
+
+                @Override
+                public boolean strikesAndRetainersHaveNoEffect() {
+                    return builtStrikesRetainersNoEffect;
+                }
+
+                @Override
+                public int incomingDamageBonus() {
+                    return builtIncomingDamageBonus;
+                }
+
+                @Override
+                public int strikeDeclarationExtraCost() {
+                    return builtStrikeExtraCost;
+                }
+
+                @Override
+                public boolean allowsOptionalNoStrike() {
+                    return builtAllowsOptionalNoStrike;
+                }
+
+                @Override
+                public int ammoAggravatedBonus() {
+                    return builtAmmoAggBonus;
+                }
+
+                @Override
                 public boolean aggravatedHandDamage() {
                     return builtAggHandDamage;
+                }
+
+                @Override
+                public boolean aggravatedMeleeWeapon() {
+                    return builtAggMeleeWeapon;
                 }
 
                 @Override
@@ -1036,6 +1747,21 @@ public interface CombatEffectDefinition {
                 }
 
                 @Override
+                public Optional<Integer> baseStrengthOverride() {
+                    return Optional.ofNullable(builtBaseStrengthOverride);
+                }
+
+                @Override
+                public boolean strikeCardsForbidden() {
+                    return builtStrikeCardsForbidden;
+                }
+
+                @Override
+                public boolean frenzyCancelForbidden() {
+                    return builtFrenzyCancelForbidden;
+                }
+
+                @Override
                 public FirstStrikeScope firstStrikeScope() {
                     return builtFirstStrikeScope;
                 }
@@ -1072,9 +1798,57 @@ public interface CombatEffectDefinition {
                 }
 
                 @Override
+                public void onBeforeStrikeResolve(Game game, CombatView combat, CombatEffectView effectView) {
+                    if (builtOnBeforeStrikeResolve != null) {
+                        builtOnBeforeStrikeResolve.accept(game, combat, effectView);
+                    }
+                }
+
+                @Override
                 public void onStrikeResolve(Game game, CombatView combat, CombatEffectView effectView) {
                     if (builtOnStrikeResolve != null) {
                         builtOnStrikeResolve.accept(game, combat, effectView);
+                    }
+                }
+
+                @Override
+                public void onDamageQueued(Game game, CombatView combat, CombatEffectView effectView) {
+                    if (builtOnDamageQueued != null) {
+                        builtOnDamageQueued.accept(game, combat, effectView);
+                    }
+                }
+
+                @Override
+                public void onNewRoundStart(Game game, CombatView combat, CombatEffectView effectView) {
+                    if (builtOnNewRoundStart != null) {
+                        builtOnNewRoundStart.accept(game, combat, effectView);
+                    }
+                }
+
+                @Override
+                public void onPreventedPacket(
+                        Game game,
+                        CombatView combat,
+                        CombatEffectView effectView,
+                        DamagePacket packet,
+                        int preventedAmount) {
+                    if (builtOnPreventedPacket != null) {
+                        builtOnPreventedPacket.accept(game, combat, effectView, packet, preventedAmount);
+                    }
+                }
+
+                @Override
+                public void onDamageInflicted(
+                        Game game,
+                        CombatView combat,
+                        CombatEffectView effectView,
+                        UUID victimId,
+                        int totalDamage,
+                        int opposingStrikeDamage,
+                        boolean fromHandStrike) {
+                    if (builtOnDamageInflicted != null) {
+                        builtOnDamageInflicted.accept(
+                                game, combat, effectView, victimId, totalDamage, opposingStrikeDamage, fromHandStrike);
                     }
                 }
 

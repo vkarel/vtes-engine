@@ -159,8 +159,7 @@ class TwoPlayerCombatBatchC1Test {
         CardView rego2 = t.spawnHandCard(t.bob(), "101588");
 
         CombatView combat = startRushCombat(t, aliceActor, bobDefender);
-        t.advanceCombatTo(CombatStep.BEFORE_STRIKES)
-                .playAction(t.alice(), "101993_2", aliceActor, tornSignpost) // 3 strength
+        t.playAction(t.alice(), "101993_2", aliceActor, tornSignpost) // 3 strength (before range)
                 .advanceCombatTo(CombatStep.CHOOSE_STRIKES)
                 .chooseStrike(t.alice(), StrikeKind.HAND_STRIKE)
                 .chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);

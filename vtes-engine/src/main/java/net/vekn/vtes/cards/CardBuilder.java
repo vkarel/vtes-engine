@@ -849,6 +849,16 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this card as having the {@code Ammo} combat trait.
+     *
+     * @return this builder
+     */
+    public CardBuilder ammo() {
+        this.attributes.put(Card.AMMO, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
      * Marks this library card as making a vampire Anarch (for {@code Powerbase: Los Angeles}
      * and {@code CrimethInc.}).
      *

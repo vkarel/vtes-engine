@@ -2,6 +2,7 @@ package net.vekn.vtes.effects;
 
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
@@ -99,6 +100,7 @@ public interface CostModifier {
      * @param variablePoolCost       additional variable (X) pool cost
      * @param baseConvictionCost     printed conviction cost of the card
      * @param variableConvictionCost additional variable (X) conviction cost
+     * @param gameActionDefinition   optional game action definition being evaluated, may be null
      */
     record CostContext(
             Game game,
@@ -113,7 +115,44 @@ public interface CostModifier {
             int variableBloodCost,
             int variablePoolCost,
             int baseConvictionCost,
-            int variableConvictionCost) {
+            int variableConvictionCost,
+            GameActionDefinition gameActionDefinition) {
+
+        /**
+         * Creates a cost context without a specific {@link GameActionDefinition}.
+         *
+         * @param game                   current game instance
+         * @param card                   static card definition being paid for, may be null
+         * @param sourceCardView         entity view of the card being played, may be null
+         * @param actionType             classification of the game action or card play, may be null
+         * @param payingMinion           minion paying blood or conviction cost, may be null
+         * @param payingPlayer           Methuselah paying pool cost, may be null
+         * @param effectLevel            optional discipline effect level, may be null
+         * @param baseBloodCost          printed blood cost of the card
+         * @param basePoolCost           printed pool cost of the card
+         * @param variableBloodCost      additional variable blood cost
+         * @param variablePoolCost       additional variable pool cost
+         * @param baseConvictionCost     printed conviction cost of the card
+         * @param variableConvictionCost additional variable conviction cost
+         */
+        public CostContext(
+                Game game,
+                Card card,
+                View sourceCardView,
+                GameActionType actionType,
+                View payingMinion,
+                PlayerView payingPlayer,
+                String effectLevel,
+                int baseBloodCost,
+                int basePoolCost,
+                int variableBloodCost,
+                int variablePoolCost,
+                int baseConvictionCost,
+                int variableConvictionCost) {
+            this(game, card, sourceCardView, actionType, payingMinion, payingPlayer, effectLevel,
+                    baseBloodCost, basePoolCost, variableBloodCost, variablePoolCost,
+                    baseConvictionCost, variableConvictionCost, null);
+        }
 
         /**
          * Creates a blood/pool cost context with zero conviction cost.
@@ -143,7 +182,7 @@ public interface CostModifier {
                 int variableBloodCost,
                 int variablePoolCost) {
             this(game, card, sourceCardView, actionType, payingMinion, payingPlayer, effectLevel,
-                    baseBloodCost, basePoolCost, variableBloodCost, variablePoolCost, 0, 0);
+                    baseBloodCost, basePoolCost, variableBloodCost, variablePoolCost, 0, 0, null);
         }
     }
 

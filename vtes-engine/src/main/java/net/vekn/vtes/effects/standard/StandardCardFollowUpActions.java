@@ -1201,16 +1201,32 @@ public final class StandardCardFollowUpActions {
                 .build();
     }
 
+    private static int requiredAimCancelDiscards(GameActionView targetGa) {
+        if (targetGa == null) {
+            return 0;
+        }
+        String cid = targetGa.definition().cardId().orElse(null);
+        if ("101939".equals(cid)) {
+            return 1;
+        }
+        if ("101938".equals(cid) || "101940".equals(cid) || "101941".equals(cid) || "101942".equals(cid)) {
+            return 2;
+        }
+        return 0;
+    }
+
     /**
      * Creates the cancel-window {@link GameActionDefinition} allowing the opposing
-     * Methuselah to discard 2 combat cards from hand to cancel {@code Target Vitals}
-     * ({@code 101942}) as it is played.
+     * Methuselah to discard combat card(s) from hand to cancel Aim cards
+     * ({@code Target Head} {@code 101939}: 1 combat card; {@code Target Hand} {@code 101938},
+     * {@code Target Leg} {@code 101940}, {@code Target Retainer} {@code 101941}, and
+     * {@code Target Vitals} {@code 101942}: 2 combat cards) as they are played.
      *
-     * @return the {@code Target Vitals} discard-to-cancel definition
+     * @return the unified Aim discard-to-cancel definition
      */
     public static GameActionDefinition targetVitalsCancel() {
         return GameActionDefinitionBuilder.create(TARGET_VITALS_CANCEL)
-                .name("Cancel Target Vitals (Discard 2 Combat Cards)")
+                .name("Cancel Aim (Discard Combat Card(s))")
                 .use()
                 .assignable(isPlayer())
                 .usable(allOf(
@@ -1222,8 +1238,8 @@ public final class StandardCardFollowUpActions {
                                 return false;
                             }
                             GameActionView currentGa = game.view().currentGameAction().orElse(null);
-                            if (currentGa == null
-                                    || !"101942".equals(currentGa.definition().cardId().orElse(null))) {
+                            int required = requiredAimCancelDiscards(currentGa);
+                            if (required <= 0) {
                                 return false;
                             }
                             CombatView combat = game.view().currentCombat().orElse(null);
@@ -1245,13 +1261,20 @@ public final class StandardCardFollowUpActions {
                                                     && card.get(Card.TYPE).contains("Combat"))
                                             .orElse(false))
                                     .count();
-                            return combatCards >= 2;
+                            return combatCards >= required;
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                        .description("Choose 2 combat cards from your hand to discard")
+                        .description("Choose combat card(s) from your hand to discard to cancel the Aim")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.HAND)
-                        .selections(2, 2)
+                        .minSelections(av -> {
+                            int req = requiredAimCancelDiscards(av.parent());
+                            return req > 0 ? req : 2;
+                        })
+                        .maxSelections(av -> {
+                            int req = requiredAimCancelDiscards(av.parent());
+                            return req > 0 ? req : 2;
+                        })
                         .candidates(av -> av.controller() instanceof PlayerView player
                                 ? player.hand().stream()
                                 .filter(c -> c.optionalCard()
@@ -1275,19 +1298,10 @@ public final class StandardCardFollowUpActions {
                         }
                     }
                     player.reconcile();
-                    // Target Vitals ruling: any blood cost surcharge (e.g. Terror Frenzy [ANI]) is still paid
+                    // [PIB 20121031]: Any blood cost surcharge (e.g. Terror Frenzy [ANI]) on a
+                    // canceled Aim card is still paid through CardCostCalculator.
                     if (av.parent() != null) {
-                        View sourceView = av.parent().provider().orElse(null);
-                        Card card = sourceView != null ? sourceView.optionalCard().orElse(null) : null;
-                        View payingMinion = av.parent().subject().orElse(null);
-                        PlayerView payingPlayer = av.parent().controller() instanceof PlayerView p ? p : null;
-                        CostModifier.CostContext ctx = new CostModifier.CostContext(
-                                game, card, sourceView, GameActionType.COMBAT,
-                                payingMinion, payingPlayer, null, 0, 0, 0, 0);
-                        CardCostCalculator.EffectiveCost cost = CardCostCalculator.effectiveCost(ctx);
-                        if (cost.bloodCost() > 0 && payingMinion != null) {
-                            payBlood(payingMinion, cost.bloodCost());
-                        }
+                        av.parent().set(Attributes.COST_STILL_PAID, true);
                     }
                     av.cancelParent();
                 })
@@ -1377,7 +1391,6 @@ public final class StandardCardFollowUpActions {
                         })
                         .build())
                 .evaluate((game, promptView) -> {
-                    ActionView action = game.getView(promptView.mandatoryId(Attributes.ACTION), ActionView.class);
                     View actor = game.getView(promptView.mandatoryId(Attributes.ACTING_MINION));
                     promptView.optionalId(Attributes.TARGET_CARD)
                             .map(game::getView)
@@ -1390,6 +1403,15 @@ public final class StandardCardFollowUpActions {
                                 game.checkContest(card);
                             });
                     shuffleLibrary(promptView.controller().as(PlayerView.class));
+                    Optional<UUID> combatIdOpt = promptView.optionalId(Attributes.CURRENT_COMBAT);
+                    if (combatIdOpt.isPresent()) {
+                        CombatView combat = game.getView(combatIdOpt.get(), CombatView.class);
+                        View target = game.getView(promptView.mandatoryId(Attributes.TARGET_MINION));
+                        combat.set(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, true);
+                        StandardMinionLifecycleActions.completeCombatDiablerie(game, combat, actor, target);
+                        return;
+                    }
+                    ActionView action = game.getView(promptView.mandatoryId(Attributes.ACTION), ActionView.class);
                     action.set(Attributes.DIABLERIE_DISCIPLINE_RESOLVED, true);
                     game.queue().pushFirst(Events.resolveAction(action.id()));
                 })

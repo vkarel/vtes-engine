@@ -277,9 +277,20 @@ public class GameEventHandler {
         }
 
         // Resolve or establish the DrawContext for this single draw step.
+        // When Infernal Pursuit [CEL] is active for this player in combat and hand is still below
+        // effective hand size, finish replacement draws before direct extra draws ([ANK 20180925-1]).
         DrawContext activeCtx = player.activeDrawContext().orElse(null);
         if (activeCtx == null) {
-            if (player.pendingDirectDraws() > 0) {
+            boolean infernalPursuitActive = game.view().currentCombat()
+                    .map(c -> c.optionalString(Attributes.INFERNAL_PURSUIT_PLAYERS).orElse(""))
+                    .map(raw -> !raw.isBlank() && java.util.Arrays.stream(raw.split(","))
+                            .map(String::trim)
+                            .anyMatch(player.id().toString()::equals))
+                    .orElse(false);
+            if (infernalPursuitActive && player.hand().size() < player.effectiveHandSize()) {
+                activeCtx = player.pollPendingDrawContext().orElseGet(DrawContext::handSizeRefill);
+                player.setActiveDrawContext(activeCtx);
+            } else if (player.pendingDirectDraws() > 0) {
                 activeCtx = DrawContext.directLibraryDraw();
                 player.setActiveDrawContext(activeCtx);
             } else {
@@ -1015,6 +1026,27 @@ public class GameEventHandler {
                     }
                 }
             }
+            // [ANK 20190104] [RBK cancel-a-card]: A canceled combat card still counts as played
+            // for per-combat and per-round play limits (e.g., Angel's Gift, Aura Reading, Bear's Skin).
+            if (actionType == GameActionType.COMBAT) {
+                UUID subjectId = actionView.subject().map(View::id).orElse(null);
+                String playedCardDefId = actionView.provider().flatMap(v -> v.optionalString(Attributes.CARD_ID))
+                        .or(() -> actionView.subject().flatMap(v -> v.optionalString(Attributes.CARD_ID)))
+                        .orElse(null);
+                if (subjectId != null && playedCardDefId != null) {
+                    UUID playedCardEntityId = actionView.provider().map(View::id).orElse(null);
+                    game.view().currentCombat().ifPresent(combat -> {
+                        combat.recordCardPlayedInCombat(playedCardEntityId);
+                        combat.recordPlayedCombatCard(subjectId, playedCardDefId);
+                        String modeId = actionView.definition().combatEffectDefinition()
+                                .map(def -> def.id())
+                                .orElse(actionView.definition().id());
+                        if (modeId != null && !modeId.isBlank()) {
+                            combat.recordPlayedCombatMode(subjectId, modeId);
+                        }
+                    });
+                }
+            }
             // [LSJ 19980212] [ANK 20190701]: A card played by Marthe Dizier (200942) during combat
             // that is canceled as it is played is still considered played and can be recovered.
             game.view().currentCombat().ifPresent(combat -> {
@@ -1076,6 +1108,26 @@ public class GameEventHandler {
             // in-play effect such as Hagar Stone or Skidmark delays it).
             if (controllerView instanceof PlayerView cancelledPlayer) {
                 UUID playedCardId = actionView.optionalId(Attributes.PLAYED_FROM_HAND_CARD).orElse(null);
+                String cancelledCardDefId = actionView.definition().cardId()
+                        .or(() -> playedCardId != null && game.hasView(playedCardId)
+                                ? game.getView(playedCardId).optionalString(Attributes.CARD_ID)
+                                : Optional.empty())
+                        .orElse(null);
+                if (cancelledCardDefId != null && !cancelledCardDefId.isBlank()) {
+                    String existingCanceled = cancelledPlayer.optionalString(Attributes.CANCELED_PLAYED_CARDS)
+                            .orElse("");
+                    String token = playedCardId != null ? playedCardId.toString() : cancelledCardDefId;
+                    cancelledPlayer.set(Attributes.CANCELED_PLAYED_CARDS,
+                            existingCanceled.isBlank() ? token : existingCanceled + "," + token);
+                    if ("101561".equals(cancelledCardDefId)) {
+                        String existingOnce = game.view().optionalString(Attributes.PLAYED_ONCE_PER_GAME_CARDS)
+                                .orElse("");
+                        if (!java.util.Arrays.asList(existingOnce.split(",")).contains("101561")) {
+                            game.view().set(Attributes.PLAYED_ONCE_PER_GAME_CARDS,
+                                    existingOnce.isBlank() ? "101561" : existingOnce + ",101561");
+                        }
+                    }
+                }
                 boolean cardDelayCanceled = false;
                 if (actionView.optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)
                         && actionView.definition().delayedReplacementUntil() != null) {
@@ -1540,6 +1592,14 @@ public class GameEventHandler {
         if (targetRegion == Region.TORPOR && previousRegion != Region.TORPOR) {
             game.queue().push(new TriggerEvent(TriggerContext.of(TriggerType.MINION_ENTER_TORPOR, minionView.id())));
         }
+        if (previousRegion == Region.TORPOR && targetRegion != Region.TORPOR) {
+            for (View attached : List.copyOf(minionView.attachedViews())) {
+                if (attached.isInPlay()
+                        && "101251".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    StandardGameActions.burnPermanentToAshHeap(game, attached);
+                }
+            }
+        }
         reconcileAffectedPlayers(ownerPlayer, previousController);
         context.leave();
     }
@@ -1604,10 +1664,32 @@ public class GameEventHandler {
      */
     public void handleSwitchPhase(Game game, SwitchPhaseEvent event) {
         GameView gameView = game.view();
+        Phase previousPhase = gameView.phase();
+        UUID activeBefore = gameView.optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
         if (event.phase() != null) {
             gameView.setPhase(event.phase());
         } else {
             gameView.nextPhase();
+        }
+        if (previousPhase == Phase.MINION && gameView.phase() != Phase.MINION) {
+            for (View v : game.views().toList()) {
+                if (!v.isInPlay()) {
+                    continue;
+                }
+                String expiry = v.optionalString(Attributes.SUMMON_SPIRIT_BEAST_EXPIRY).orElse(null);
+                if (expiry == null || expiry.isBlank()) {
+                    continue;
+                }
+                if ("CURRENT".equals(expiry)) {
+                    v.set(Attributes.SUMMON_SPIRIT_BEAST_EXPIRY, (String) null);
+                    StandardGameActions.burnPermanentToAshHeap(game, v);
+                } else if (activeBefore != null && ("NEXT:" + activeBefore).equals(expiry)) {
+                    v.set(Attributes.SUMMON_SPIRIT_BEAST_EXPIRY, (String) null);
+                    StandardGameActions.burnPermanentToAshHeap(game, v);
+                } else if (activeBefore != null && ("NEXT_AFTER:" + activeBefore).equals(expiry)) {
+                    v.set(Attributes.SUMMON_SPIRIT_BEAST_EXPIRY, "NEXT:" + activeBefore);
+                }
+            }
         }
         if (gameView.phase() == Phase.MASTER) {
             UUID activeId = gameView.optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
@@ -1775,7 +1857,13 @@ public class GameEventHandler {
         }
     }
 
-    private static void dispatchTriggersNow(Game game, TriggerContext context) {
+    /**
+     * Dispatches all matching active triggers synchronously for {@code context}.
+     *
+     * @param game    current game instance
+     * @param context trigger context to dispatch
+     */
+    public static void dispatchTriggersNow(Game game, TriggerContext context) {
         for (Trigger trigger : game.view().matchingTriggers(context)) {
             game.view().trigger(trigger.id())
                     .filter(t -> t.definition().condition().test(game, t))
@@ -2916,6 +3004,11 @@ public class GameEventHandler {
             context.leave();
             return;
         }
+        if (game.view().optionalBoolean("queuedCombatAfterAction", false)) {
+            // [ANK 20250613-2]: Hedonism / queued after-action combat cancels after-combat continuation.
+            continueAction = false;
+            formOfMistContinuePending = false;
+        }
         if (!game.view().optionalBoolean("queuedCombatAfterAction", false)
                 && StandardGameActions.launchQueuedCombatForActionIfPresent(game, action)) {
             context.leave();
@@ -2960,7 +3053,23 @@ public class GameEventHandler {
 
         if (continueAction && actingReadyAndUncontested) {
             boolean canFinishContinuation = true;
-            if (formOfMistContinuePending) {
+            // [LSJ 20070808-1]: If a blocked Action card left the ash heap (or limbo) during
+            // combat (e.g., removed from game or shuffled back to library/hand), it cannot continue.
+            if (action.sourceCardId().isPresent() && game.hasView(action.sourceCardId().get())) {
+                View srcCard = game.getView(action.sourceCardId().get());
+                boolean isActionCard = srcCard.optionalCard()
+                        .map(c -> {
+                            String t = c.get(Card.TYPE);
+                            return t != null && t.contains("Action") && !t.contains("Action Modifier");
+                        })
+                        .orElse(false);
+                Region srcReg = srcCard.optionalEnum(Attributes.REGION, Region.class, null);
+                if (isActionCard && srcReg != Region.AS_IS_PLAYED && srcReg != Region.ASH_HEAP
+                        && srcReg != Region.IN_PLAY) {
+                    canFinishContinuation = false;
+                }
+            }
+            if (canFinishContinuation && formOfMistContinuePending) {
                 if (actingMinion.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                     StandardGameActions.payBlood(actingMinion, 1);
                     action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
@@ -3157,12 +3266,42 @@ public class GameEventHandler {
 
     private static void releaseDelayedActionReplacements(Game game) {
         Objects.requireNonNull(game, "game is null");
+        if (game.view().currentCombat().isEmpty()) {
+            resolveEndOfActionCombatEffects(game);
+        }
         for (PlayerView player : game.view().players()) {
             if (!player.isOusted()
                     && player.releaseDelayedActionReplacements() > 0
                     && player.hand().size() < player.effectiveHandSize()) {
                 game.queue().push(Events.drawToHandsize(player.id()));
             }
+        }
+    }
+
+    private static void resolveEndOfActionCombatEffects(Game game) {
+        boolean changed = false;
+        for (View v : game.views().toList()) {
+            if (!game.hasView(v.id()) || !v.isInPlay()) {
+                continue;
+            }
+            if (v.optionalBoolean(Attributes.COBRA_FANGS_BURN_AFTER_ACTION, false)) {
+                v.set(Attributes.COBRA_FANGS_BURN_AFTER_ACTION, (String) null);
+                StandardGameActions.burnPermanentToAshHeap(game, v);
+                changed = true;
+            }
+            if (v.optionalBoolean(Attributes.ILLUSION_REMOVE_AFTER_COMBAT, false)) {
+                v.set(Attributes.ILLUSION_REMOVE_AFTER_COMBAT, (String) null);
+                v.set(Attributes.NON_CONTESTING, (String) null);
+                v.moveTo(Region.REMOVED);
+                changed = true;
+            } else if (v.optionalBoolean(Attributes.CLEAVE_ENHANCED_WEAPON, false)) {
+                v.set(Attributes.CLEAVE_ENHANCED_WEAPON, (String) null);
+                StandardGameActions.burnPermanentToAshHeap(game, v);
+                changed = true;
+            }
+        }
+        if (changed) {
+            game.reconcile();
         }
     }
 

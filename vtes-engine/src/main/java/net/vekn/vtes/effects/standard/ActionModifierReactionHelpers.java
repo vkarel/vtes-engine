@@ -1011,16 +1011,13 @@ public final class ActionModifierReactionHelpers {
      * @param permanent the in-play permanent card view to burn
      */
     public static void burnPermanentToAshHeap(Game game, View permanent) {
-        // [LSJ 20021128]: Burning an in-play permanent also burns cards attached to it
-        // (e.g., Elder Michaelis's Hold's chosen action modifier).
+        // [LSJ 20021128]: Burning an in-play permanent also recursively burns cards attached to it
+        // (e.g., Elder Michaelis's Hold's chosen action modifier, Magazine -> stored ammo).
         for (View attached : List.copyOf(permanent.attachedViews())) {
-            permanent.detachView(attached);
             if (attached.type() == EntityType.CARD) {
-                UUID attOwnerId = attached.optionalId(Attributes.OWNER).orElse(null);
-                attached.moveTo(Region.ASH_HEAP);
-                if (attOwnerId != null) {
-                    game.view().player(attOwnerId).reconcile();
-                }
+                burnPermanentToAshHeap(game, attached);
+            } else {
+                permanent.detachView(attached);
             }
         }
         UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);

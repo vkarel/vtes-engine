@@ -242,15 +242,12 @@ class SV5PathOfCaineTest {
         t.advanceCombatTo(CombatStep.DAMAGE_RESOLUTION);
         assertThat(t.damagePacketFor(aaradhya).fortitudeUnpreventable()).isTrue();
         t.passCombatImpulse(t.alice());
-        t.playAction(t.bob(), SKIN_OF_STEEL, aaradhya, skin2);
-        t.passCombatImpulse(t.alice());
-        var skinEff2 = t.findCombatEffectByCard(aaradhya, SKIN_OF_STEEL);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> combat2.preventDamage(
-                        t.bob().id(), skinEff2.id(), "prevent",
-                        t.damagePacketFor(aaradhya).packetId(), 2))
-                .hasMessageContaining("Fortitude");
+        // [LSJ 20050628]: Skin of Steel ([for]) cannot be played on Fortitude-unpreventable damage
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> t.playAction(t.bob(), SKIN_OF_STEEL, aaradhya, skin2))
+                .isInstanceOf(net.vekn.vtes.exceptions.EngineInvalidArgumentException.class);
         t.finishCombat();
-        assertThat(aaradhya.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(aaradhyaBloodBefore - 3 - 1);
+        assertThat(aaradhya.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(aaradhyaBloodBefore - 3);
     }
 
     @Test

@@ -117,17 +117,17 @@ class StandardCardsCombatIntegrationTest {
         CombatEffectView bumsManeuver = t.findCombatEffect("100266:maneuver");
         assertThat(bumsManeuver).isNotNull();
 
+        // Alice plays Torn Signpost [POT] (strength = 3, COMBAT duration) before range
+        t.playAction(t.alice(), "101993_2", aliceActor, tornSignpost);
+        assertThat(combat.effectiveStrength(aliceActor.id())).isEqualTo(3);
+
         // Advance BEFORE_RANGE -> DETERMINE_RANGE -> BEFORE_STRIKES
         t.passCombatStep();
         assertThat(combat.step()).isEqualTo(CombatStep.DETERMINE_RANGE);
         t.passCombatStep();
         assertThat(combat.step()).isEqualTo(CombatStep.BEFORE_STRIKES);
 
-        // Alice plays Torn Signpost [POT] (+2 strength, COMBAT duration)
-        t.playAction(t.alice(), "101993_2", aliceActor, tornSignpost);
-        assertThat(combat.effectiveStrength(aliceActor.id())).isEqualTo(3);
-
-        // Bob passes impulse back to Alice, Alice plays Immortal Grapple [POT] (ROUND duration)
+        // Alice plays Immortal Grapple [POT] (ROUND duration)
         t.passCombatImpulseTo(t.alice())
                 .playAction(t.alice(), "100959_2", aliceActor, immortalGrapple)
                 .passCombatStep();
@@ -402,10 +402,9 @@ class StandardCardsCombatIntegrationTest {
         CombatView combat = t.currentCombat();
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.COMBAT_BEFORE_RANGE);
 
-        // Advance to BEFORE_STRIKES, play Torn Signpost [POT] (+2 strength -> 3N), and trade hand strikes
-        t.advanceCombatTo(CombatStep.BEFORE_STRIKES)
-                .playAction(t.alice(), "101993_2", aliceActor, tornSignpost)
-                .passCombatStep();
+        // Play Torn Signpost [POT] (base strength 3 -> 3N) before range, advance to CHOOSE_STRIKES, and trade hand strikes
+        t.playAction(t.alice(), "101993_2", aliceActor, tornSignpost)
+                .advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         assertThat(combat.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
 
         t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE)

@@ -78,7 +78,15 @@ class CombatStrikesWave3ATest {
         CardView card = t.spawnHandCard(t.alice(), cardId);
         t.game().reconcile();
 
-        CombatView combat = t.startCombatAtStep(aliceVamp, bobVamp, CombatStep.CHOOSE_STRIKES, t.alice());
+        CombatView combat;
+        if (continuesAction) {
+            aliceVamp.set(Attributes.LOCKED, false);
+            bobVamp.set(Attributes.LOCKED, false);
+            combat = t.bleedAndBlock(t.alice(), aliceVamp, t.bob(), bobVamp);
+            t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
+        } else {
+            combat = t.startCombatAtStep(aliceVamp, bobVamp, CombatStep.CHOOSE_STRIKES, t.alice());
+        }
         t.playAction(t.alice(), actionId, aliceVamp, card);
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
 
@@ -101,6 +109,9 @@ class CombatStrikesWave3ATest {
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
 
         assertThat(combat.optionalBoolean(Attributes.COMBAT_ENDED_BY_STRIKE, false)).isTrue();
+        // [RTR 19970630] [RTR 20020501]: Blood gain occurs after combat ends
+        assertThat(bobVamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
+        t.finishCombat();
         assertThat(bobVamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
     }
 

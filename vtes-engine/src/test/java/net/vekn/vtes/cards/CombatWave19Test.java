@@ -83,34 +83,42 @@ class CombatWave19Test {
                 .damageType(DamageType.NORMAL).initialAmount(3).build());
         baron.set(Attributes.LOCKED, true);
         t1.playCardAction(t1.alice(), ata, 2, baron);
-        assertThat(baron.region()).isEqualTo(Region.TORPOR);
+        assertThat(c1.isGoingToTorpor(baron.id())).isTrue();
+        assertThat(c1.step()).isEqualTo(CombatStep.END_OF_ROUND);
         assertThat(baron.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(6);
         assertThat(baron.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        t1.passCombatStep(); // END_OF_ROUND -> END_OF_COMBAT
+        t1.finishCombat();
+        assertThat(baron.region()).isEqualTo(Region.TORPOR);
 
         // 2. Aura Reading (100113) [AUS]: +2 hand size during combat
         CardTestHarness t2 = CardTestHarness.twoPlayer();
         CardView adonai = t2.spawnVampire(t2.alice(), ADONAI, 5);
         CardView opp2 = t2.spawnVampire(t2.bob(), ADELAIDE, 4);
         CardView ar = t2.spawnHandCard(t2.alice(), "100113");
-        int hsBefore = t2.alice().optionalInteger(Attributes.HAND_SIZE, 7);
+        int hsBefore = t2.alice().handSize();
         t2.startCombatAtStep(adonai, opp2, CombatStep.BEFORE_RANGE, t2.alice());
         t2.playCardAction(t2.alice(), ar, 1, adonai);
-        assertThat(t2.alice().optionalInteger(Attributes.HAND_SIZE, 7)).isEqualTo(hsBefore + 2);
+        assertThat(t2.alice().handSize()).isEqualTo(hsBefore + 2);
 
-        // 3. Baal's Bloody Talons (100121) [QUI]: upgrades melee weapon packet to +1 aggravated
+        // 3. Baal's Bloody Talons (100121) [QUI]: playable in RESOLVE_STRIKES, upgrades melee weapon to +1 aggravated
         CardTestHarness t3 = CardTestHarness.twoPlayer();
         CardView ashrad = t3.spawnVampire(t3.alice(), AL_ASHRAD, 5);
         CardView opp3 = t3.spawnVampire(t3.bob(), ADELAIDE, 4);
         CardView melee = t3.attachInPlayCard(t3.alice(), ashrad, BANG_NAKH);
         CardView bbt = t3.spawnHandCard(t3.alice(), "100121");
-        CombatView c3 = t3.startCombatAtStep(ashrad, opp3, CombatStep.BEFORE_STRIKES, t3.alice());
-        c3.addPendingDamagePacket(DamagePacket.builder()
-                .packetId(c3.nextDamageSequence()).targetMinionId(opp3.id())
-                .sourceKind(DamageSourceKind.CARD).sourceEntityId(melee.id())
-                .damageType(DamageType.NORMAL).initialAmount(2).build());
+        CombatView c3 = t3.startCombatAtStep(ashrad, opp3, CombatStep.CHOOSE_STRIKES, t3.alice());
+        t3.chooseWeaponStrike(t3.alice(), melee);
+        t3.chooseStrike(t3.bob(), StrikeKind.HAND_STRIKE);
+        assertThat(c3.step()).isEqualTo(CombatStep.RESOLVE_STRIKES);
         t3.playCardAction(t3.alice(), bbt, 1, ashrad);
-        assertThat(c3.pendingDamagePackets().getFirst().damageType()).isEqualTo(DamageType.AGGRAVATED);
-        assertThat(c3.pendingDamagePackets().getFirst().initialAmount()).isEqualTo(3);
+        t3.passCombatImpulse(t3.bob());
+        DamagePacket meleePkt = c3.pendingDamagePackets().stream()
+                .filter(p -> opp3.id().equals(p.targetMinionId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(meleePkt.damageType()).isEqualTo(DamageType.AGGRAVATED);
+        assertThat(meleePkt.initialAmount()).isEqualTo(4);
 
         // 4. Bestial Vengeance (100153) [ANI]: frenzy immunity + 2 damage during strike resolution
         CardTestHarness t4 = CardTestHarness.twoPlayer();
@@ -131,7 +139,7 @@ class CombatWave19Test {
         t5.playCardAction(t5.alice(), ba, 0, amavi5);
         assertThat(c5.declaredStrike(amavi5.id())).isPresent();
 
-        // 6. Bonecraft (100238) [VIC]: attaches with -2 strength
+        // 6. Bonecraft (100238) [VIC]: attaches with -2 strength after strike resolution
         CardTestHarness t6 = CardTestHarness.twoPlayer();
         CardView vic = t6.spawnVampire(t6.alice(), ADHIAMBO, 5);
         CardView opp6 = t6.spawnVampire(t6.bob(), ADELAIDE, 4);
@@ -139,6 +147,7 @@ class CombatWave19Test {
         CombatView c6 = t6.startCombatAtStep(vic, opp6, CombatStep.CHOOSE_STRIKES, t6.alice());
         t6.playCardAction(t6.alice(), bc, 1, vic);
         t6.chooseStrike(t6.bob(), StrikeKind.HAND_STRIKE);
+        t6.passCombatStep(); // complete damage resolution -> Bonecraft attaches
         assertThat(bc.region()).isEqualTo(Region.IN_PLAY);
         assertThat(bc.attachedToId()).contains(opp6.id());
 
@@ -151,15 +160,18 @@ class CombatWave19Test {
         t7.playCardAction(t7.alice(), cwh, 0, zack);
         assertThat(c7.isFrenzyBlocked(zack.id())).isTrue();
 
-        // 8. Caseless Rounds (100304): Ammo grants limited additional strike with gun
+        // 8. Caseless Rounds (100304): Ammo grants gun-restricted limited additional strike during RESOLVE_STRIKES
         CardTestHarness t8 = CardTestHarness.twoPlayer();
         CardView actor8 = t8.spawnVampire(t8.alice(), AMELIA, 5);
         CardView opp8 = t8.spawnVampire(t8.bob(), ADELAIDE, 4);
-        t8.attachInPlayCard(t8.alice(), actor8, MAGNUM);
+        CardView gun8 = t8.attachInPlayCard(t8.alice(), actor8, MAGNUM);
         CardView cr = t8.spawnHandCard(t8.alice(), "100304");
-        CombatView c8 = t8.startCombatAtStep(actor8, opp8, CombatStep.BEFORE_STRIKES, t8.alice());
+        CombatView c8 = t8.startCombatAtStep(actor8, opp8, CombatStep.CHOOSE_STRIKES, t8.alice());
+        t8.chooseWeaponStrike(t8.alice(), gun8);
+        t8.chooseStrike(t8.bob(), StrikeKind.HAND_STRIKE);
         t8.playCardAction(t8.alice(), cr, 0, actor8);
         assertThat(c8.additionalStrikes(actor8.id())).isEqualTo(1);
+        assertThat(c8.optionalId(Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)).contains(gun8.id());
 
         // 9. Clockwerx (100363) [SAN]: moves equipment from same-circle Blood Brother (Torrance: Ilse + Karl)
         CardTestHarness t9 = CardTestHarness.twoPlayer();
@@ -172,15 +184,14 @@ class CombatWave19Test {
         t9.playCardAction(t9.alice(), cw, 1, ilse, Arg.of(Attributes.TARGET_CARD, eq9.id()));
         assertThat(eq9.attachedToId()).contains(ilse.id());
 
-        // 10. Cobra Fangs (100370) [ser]: hand strike marks ally for burn
+        // 10. Cobra Fangs (100370) [ser]: hand strike marks ally for burn after action/combat
         CardTestHarness t10 = CardTestHarness.twoPlayer();
         CardView ser = t10.spawnVampire(t10.alice(), ANKH, 5);
         CardView ally10 = t10.spawnAlly(t10.bob(), BRIGITTE, 3);
         CardView cf = t10.spawnHandCard(t10.alice(), "100370");
-        CombatView c10 = t10.startCombatAtStep(ser, ally10, CombatStep.CHOOSE_STRIKES, t10.alice());
+        t10.startCombatAtStep(ser, ally10, CombatStep.CHOOSE_STRIKES, t10.alice());
         t10.playCardAction(t10.alice(), cf, 0, ser);
         t10.chooseStrike(t10.bob(), StrikeKind.HAND_STRIKE);
-        c10.enterEndOfCombat();
         t10.finishCombat();
         assertThat(ally10.region()).isEqualTo(Region.ASH_HEAP);
 
@@ -206,14 +217,14 @@ class CombatWave19Test {
         assertThat(ci.region()).isEqualTo(Region.IN_PLAY);
         assertThat(ci.attachedToId()).contains(opp12.id());
 
-        // 13. Dam the Heart's River (100489) [QUI]: attaches combat buff & cost surcharge
+        // 13. Dam the Heart's River (100489) [QUI]: attaches combat buff & strike surcharge
         CardTestHarness t13 = CardTestHarness.twoPlayer();
         CardView qui13 = t13.spawnVampire(t13.alice(), AL_ASHRAD, 5);
         CardView opp13 = t13.spawnVampire(t13.bob(), ADELAIDE, 4);
         CardView dhr = t13.spawnHandCard(t13.alice(), "100489");
         CombatView c13 = t13.startCombatAtStep(qui13, opp13, CombatStep.BEFORE_RANGE, t13.alice());
         t13.playCardAction(t13.alice(), dhr, 1, qui13);
-        assertThat(c13.hasCombatUsedAction(qui13.id() + ":100489")).isTrue();
+        assertThat(c13.hasPlayedCombatCardInCombat(qui13.id(), "100489")).isTrue();
 
         // 14. Darkling Trickery (100496) [obt]: press to end combat
         CardTestHarness t14 = CardTestHarness.twoPlayer();
@@ -225,14 +236,15 @@ class CombatWave19Test {
         t14.playCardAction(t14.alice(), dt, 0, obt14);
         assertThat(c14.pressContinues()).isFalse();
 
-        // 15. Darkness Within (100497) [OBT]: grants maneuver and drains on strike resolve
+        // 15. Darkness Within (100497) [OBT]: puts card in play, grants maneuver, drains on strike resolve
         CardTestHarness t15 = CardTestHarness.twoPlayer();
         CardView obt15 = t15.spawnVampire(t15.alice(), ARCADIAN, 5);
         CardView opp15 = t15.spawnVampire(t15.bob(), ADELAIDE, 4);
         CardView dw = t15.spawnHandCard(t15.alice(), "100497");
         CombatView c15 = t15.startCombatAtStep(obt15, opp15, CombatStep.BEFORE_RANGE, t15.alice());
         t15.playCardAction(t15.alice(), dw, 1, obt15);
-        assertThat(c15.hasCombatUsedAction(obt15.id() + ":100497")).isTrue();
+        assertThat(c15.hasPlayedCombatCardInCombat(obt15.id(), "100497")).isTrue();
+        assertThat(dw.region()).isEqualTo(Region.IN_PLAY);
 
         // 16. Devil-Channel: Feet (100538) [ABO]: dodge + press + locks Aye to unlock
         CardTestHarness t16 = CardTestHarness.twoPlayer();
@@ -259,20 +271,23 @@ class CombatWave19Test {
 
     @Test
     void part1Batch2DragonsBreathThroughManstopperRounds() {
-        // 18. Dragon's Breath Rounds (100580): Ammo upgrades gun packet to +2 aggravated
+        // 18. Dragon's Breath Rounds (100580): Ammo adds separate +2 aggravated packet and burns gun after resolution
         CardTestHarness t18 = CardTestHarness.twoPlayer();
         CardView a18 = t18.spawnVampire(t18.alice(), AMELIA, 5);
         CardView o18 = t18.spawnVampire(t18.bob(), ADELAIDE, 4);
         CardView g18 = t18.attachInPlayCard(t18.alice(), a18, MAGNUM);
         CardView dbr = t18.spawnHandCard(t18.alice(), "100580");
-        CombatView c18 = t18.startCombatAtStep(a18, o18, CombatStep.BEFORE_STRIKES, t18.alice());
-        c18.addPendingDamagePacket(DamagePacket.builder()
-                .packetId(c18.nextDamageSequence()).targetMinionId(o18.id())
-                .sourceKind(DamageSourceKind.CARD).sourceEntityId(g18.id())
-                .damageType(DamageType.NORMAL).initialAmount(2).build());
+        CombatView c18 = t18.startCombatAtStep(a18, o18, CombatStep.CHOOSE_STRIKES, t18.alice());
+        t18.chooseWeaponStrike(t18.alice(), g18);
+        t18.chooseStrike(t18.bob(), StrikeKind.HAND_STRIKE);
         t18.playCardAction(t18.alice(), dbr, 0, a18);
-        assertThat(c18.pendingDamagePackets().getFirst().damageType()).isEqualTo(DamageType.AGGRAVATED);
-        assertThat(c18.pendingDamagePackets().getFirst().initialAmount()).isEqualTo(4);
+        t18.passCombatStep(); // resolve strikes -> base 2 normal + separate 2 aggravated, gun burned
+        assertThat(c18.pendingDamagePackets())
+                .anyMatch(p -> o18.id().equals(p.targetMinionId())
+                        && p.damageType() == DamageType.NORMAL && p.initialAmount() == 2)
+                .anyMatch(p -> o18.id().equals(p.targetMinionId())
+                        && p.damageType() == DamageType.AGGRAVATED && p.initialAmount() == 2);
+        assertThat(g18.region()).isEqualTo(Region.ASH_HEAP);
 
         // 19. Elemental Stoicism (100625) [for][obf]: treats aggravated damage as normal
         CardTestHarness t19 = CardTestHarness.twoPlayer();
@@ -320,20 +335,21 @@ class CombatWave19Test {
         t23.playCardAction(t23.alice(), frac, 0, cel23);
         assertThat(c23.declaredStrike(cel23.id()).map(DeclaredStrike::kind)).contains(StrikeKind.DODGE);
 
-        // 24. Glaser Rounds (100836): Ammo +2 damage on previously used gun
+        // 24. Glaser Rounds (100836): Ammo +2 damage on 2nd strike with gun (RESOLVE_STRIKES)
         CardTestHarness t24 = CardTestHarness.twoPlayer();
         CardView a24 = t24.spawnVampire(t24.alice(), AMELIA, 5);
         CardView o24 = t24.spawnVampire(t24.bob(), ADELAIDE, 4);
         CardView g24 = t24.attachInPlayCard(t24.alice(), a24, MAGNUM);
         CardView gr = t24.spawnHandCard(t24.alice(), "100836");
-        CombatView c24 = t24.startCombatAtStep(a24, o24, CombatStep.BEFORE_STRIKES, t24.alice());
-        c24.markWeaponUsedThisCombat(g24.id());
-        c24.addPendingDamagePacket(DamagePacket.builder()
-                .packetId(c24.nextDamageSequence()).targetMinionId(o24.id())
-                .sourceKind(DamageSourceKind.CARD).sourceEntityId(g24.id())
-                .damageType(DamageType.NORMAL).initialAmount(2).build());
+        CombatView c24 = t24.startCombatAtStep(a24, o24, CombatStep.CHOOSE_STRIKES, t24.alice());
+        c24.set(Attributes.GUN_STRIKE_COUNTS_COMBAT, g24.id() + "=1");
+        t24.chooseWeaponStrike(t24.alice(), g24);
+        t24.chooseStrike(t24.bob(), StrikeKind.HAND_STRIKE);
+        assertThat(c24.step()).isEqualTo(CombatStep.RESOLVE_STRIKES);
         t24.playCardAction(t24.alice(), gr, 0, a24);
-        assertThat(c24.pendingDamagePackets().getFirst().initialAmount()).isEqualTo(4);
+        t24.passCombatStep();
+        assertThat(c24.pendingDamagePackets()).anyMatch(p -> o24.id().equals(p.targetMinionId())
+                && p.initialAmount() == 4);
 
         // 25. Grasp of the Python (100850) [SER]: hand strike + press to continue
         CardTestHarness t25 = CardTestHarness.twoPlayer();
@@ -362,7 +378,8 @@ class CombatWave19Test {
         CardView isz = t27.spawnHandCard(t27.alice(), "100958");
         CombatView c27 = t27.startCombatAtStep(vic27, o27, CombatStep.BEFORE_RANGE, t27.alice());
         t27.playCardAction(t27.alice(), isz, 1, vic27);
-        assertThat(c27.hasCombatUsedAction(vic27.id() + ":100958")).isTrue();
+        assertThat(c27.hasPlayedCombatCardInCombat(vic27.id(), "100958")).isTrue();
+        assertThat(c27.isGrappleCardForbidden(o27.id())).isTrue();
 
         // 28. Increased Strength (100971) [POT]: attaches Potence damage buff
         CardTestHarness t28 = CardTestHarness.twoPlayer();
@@ -381,7 +398,8 @@ class CombatWave19Test {
         CardView ip = t29.spawnHandCard(t29.alice(), "100980");
         CombatView c29 = t29.startCombatAtStep(cel29, o29, CombatStep.BEFORE_RANGE, t29.alice());
         t29.playCardAction(t29.alice(), ip, 1, cel29);
-        assertThat(c29.optionalString(Attributes.OPTION).orElse("")).contains("infernalPursuit");
+        assertThat(c29.optionalString(Attributes.INFERNAL_PURSUIT_PLAYERS).orElse(""))
+                .contains(t29.alice().id().toString());
 
         // 30. Invoke Poison Glands (101005) [ABO]: hand strike +X Orun damage
         CardTestHarness t30 = CardTestHarness.twoPlayer();
@@ -403,7 +421,8 @@ class CombatWave19Test {
         CardView aye31 = t31.attachInPlayCard(t31.alice(), for31, AYE);
         CardView jv = t31.spawnHandCard(t31.alice(), "101027");
         CombatView c31 = t31.startCombatAtStep(for31, o31, CombatStep.BEFORE_RANGE, t31.alice());
-        t31.playCardAction(t31.alice(), jv, 1, for31);
+        t31.playCardAction(t31.alice(), jv, 1, for31,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, aye31.id().toString()));
         assertThat(aye31.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(c31.attachedEffects()).anyMatch(e -> e.definition().treatAggravatedAsNormal());
 
@@ -413,7 +432,9 @@ class CombatWave19Test {
         CardView o32 = t32.spawnVampire(t32.bob(), ADELAIDE, 4);
         CardView g32 = t32.attachInPlayCard(t32.alice(), a32, MAGNUM);
         CardView msr = t32.spawnHandCard(t32.alice(), "101160");
-        CombatView c32 = t32.startCombatAtStep(a32, o32, CombatStep.BEFORE_STRIKES, t32.alice());
+        CombatView c32 = t32.startCombatAtStep(a32, o32, CombatStep.CHOOSE_STRIKES, t32.alice());
+        t32.chooseWeaponStrike(t32.alice(), g32);
+        t32.chooseStrike(t32.bob(), StrikeKind.HAND_STRIKE);
         c32.addPendingDamagePacket(DamagePacket.builder()
                 .packetId(c32.nextDamageSequence()).targetMinionId(o32.id())
                 .sourceKind(DamageSourceKind.CARD).sourceEntityId(g32.id())
@@ -430,12 +451,13 @@ class CombatWave19Test {
         CardView o33 = t33.spawnVampire(t33.bob(), ADELAIDE, 4);
         CardView kh = t33.spawnHandCard(t33.alice(), "101044");
         CombatView c33 = t33.startCombatAtStep(bh33, o33, CombatStep.CHOOSE_STRIKES, t33.alice());
+        c33.set(Attributes.CONTRACT_HUNTER_ID, bh33.id());
         t33.playCardAction(t33.alice(), kh, 0, bh33);
         t33.chooseStrike(t33.bob(), StrikeKind.HAND_STRIKE);
         assertThat(c33.pendingDamagePackets()).anyMatch(p -> o33.id().equals(p.targetMinionId())
                 && p.initialAmount() >= 4);
 
-        // 34. Morphean Blow (101244) [val]: S:CE + attaches & prohibits actions this turn
+        // 34. Morphean Blow (101244) [val]: S:CE + deferred attach & prohibits actions/blocking after combat
         CardTestHarness t34 = CardTestHarness.twoPlayer();
         CardView val34 = t34.spawnVampire(t34.alice(), ADONAI, 5);
         CardView o34 = t34.spawnVampire(t34.bob(), ADELAIDE, 4);
@@ -443,6 +465,8 @@ class CombatWave19Test {
         t34.startCombatAtStep(val34, o34, CombatStep.CHOOSE_STRIKES, t34.alice());
         t34.playCardAction(t34.alice(), mb, 1, val34);
         t34.chooseStrike(t34.bob(), StrikeKind.HAND_STRIKE);
+        assertThat(mb.attachedToId()).isEmpty();
+        t34.finishCombat();
         assertThat(mb.attachedToId()).contains(o34.id());
         assertThat(o34.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN)).contains("*");
 
@@ -505,18 +529,19 @@ class CombatWave19Test {
         CardView o40 = t40.spawnVampire(t40.bob(), ADELAIDE, 4);
         CardView rt = t40.spawnHandCard(t40.alice(), "101544");
         CombatView c40 = t40.startCombatAtStep(cel40, o40, CombatStep.CHOOSE_STRIKES, t40.alice());
-        t40.playCardAction(t40.alice(), rt, 1, cel40);
-        assertThat(c40.optionalString(Attributes.OPTION)).contains("strikeOrderSwapped");
+        t40.playCardAction(t40.alice(), rt, 2, cel40);
+        assertThat(c40.impulsePlayerId()).contains(t40.bob().id());
 
-        // 41. Revelation of Wrath (101626) [SER]: puts 2 corruption counters if opp dealt 3+ damage
+        // 41. Revelation of Wrath (101626) [SER]: puts 2 corruption counters if opp dealt 3+ strike damage
         CardTestHarness t41 = CardTestHarness.twoPlayer();
         CardView ser41 = t41.spawnVampire(t41.alice(), ANKH, 5);
         CardView o41 = t41.spawnVampire(t41.bob(), ADELAIDE, 4);
         CardView row = t41.spawnHandCard(t41.alice(), "101626");
-        CombatView c41 = t41.startCombatAtStep(ser41, o41, CombatStep.PRESS, t41.alice());
-        c41.recordDamageInflicted(o41.id(), 3);
+        CombatView c41 = t41.startCombatAtStep(ser41, o41, CombatStep.END_OF_ROUND, t41.alice());
+        c41.set(Attributes.DEFENDING_RAW_STRIKE_NORMAL_ROUND, 3);
         t41.playCardAction(t41.alice(), row, 1, ser41);
-        assertThat(o41.optionalInteger(Attributes.CORRUPTION_COUNTERS, 0)).isEqualTo(2);
+        assertThat(net.vekn.vtes.effects.standard.MinionActionResolvers.corruptionCounters(
+                o41, t41.alice().id())).isEqualTo(2);
 
         // 42. Roll (101648) [FLIGHT]: grants maneuver and returns from ash heap to hand
         CardTestHarness t42 = CardTestHarness.twoPlayer();
@@ -535,16 +560,18 @@ class CombatWave19Test {
         CardView o43 = t43.spawnVampire(t43.bob(), AMELIA, 5);
         CardView sf = t43.spawnHandCard(t43.alice(), "101684");
         CombatView c43 = t43.startCombatAtStep(young43, o43, CombatStep.PRESS, t43.alice());
-        t43.playCardAction(t43.alice(), sf, 0, older43);
+        t43.playCardAction(t43.alice(), sf, 0, older43, Arg.of(Attributes.TARGET_MINION, young43.id()));
         assertThat(c43.hasUnfulfilledMandatoryPress(young43.id())).isTrue();
 
-        // 44. Scattershot (101689): Ammo +2 damage at close range
+        // 44. Scattershot (101689): Ammo +2 damage at close range during RESOLVE_STRIKES
         CardTestHarness t44 = CardTestHarness.twoPlayer();
         CardView a44 = t44.spawnVampire(t44.alice(), AMELIA, 5);
         CardView o44 = t44.spawnVampire(t44.bob(), ADELAIDE, 4);
         CardView g44 = t44.attachInPlayCard(t44.alice(), a44, MAGNUM);
         CardView sc = t44.spawnHandCard(t44.alice(), "101689");
-        CombatView c44 = t44.startCombatAtStep(a44, o44, CombatStep.BEFORE_STRIKES, t44.alice());
+        CombatView c44 = t44.startCombatAtStep(a44, o44, CombatStep.CHOOSE_STRIKES, t44.alice());
+        t44.chooseWeaponStrike(t44.alice(), g44);
+        t44.chooseStrike(t44.bob(), StrikeKind.HAND_STRIKE);
         c44.addPendingDamagePacket(DamagePacket.builder()
                 .packetId(c44.nextDamageSequence()).targetMinionId(o44.id())
                 .sourceKind(DamageSourceKind.CARD).sourceEntityId(g44.id())
@@ -558,7 +585,7 @@ class CombatWave19Test {
         CardView o45 = t45.spawnVampire(t45.bob(), ADELAIDE, 4);
         CardView st = t45.spawnHandCard(t45.alice(), "101694");
         t45.startCombatAtStep(qui45, o45, CombatStep.CHOOSE_STRIKES, t45.alice());
-        t45.playCardAction(t45.alice(), st, 1, qui45);
+        t45.playCardAction(t45.alice(), st, 1, qui45, Arg.of(Attributes.TARGET_CARD, ""));
         t45.chooseStrike(t45.bob(), StrikeKind.HAND_STRIKE);
         assertThat(st.attachedToId()).contains(o45.id());
 
@@ -569,27 +596,29 @@ class CombatWave19Test {
         CardView sr = t46.spawnHandCard(t46.alice(), "101770");
         CombatView c46 = t46.startCombatAtStep(tha46, o46, CombatStep.BEFORE_RANGE, t46.alice());
         t46.playCardAction(t46.alice(), sr, 1, tha46);
-        assertThat(c46.optionalString(Attributes.OPTION).orElse("")).contains("shotgunRitual");
+        assertThat(net.vekn.vtes.effects.standard.StandardGameActions
+                .allowsFirstRoundBloodSorceryStrike(t46.game(), tha46)).isTrue();
 
         // 47. Shoulder Drop (101771): +1 damage packet and opp cannot press this round
         CardTestHarness t47 = CardTestHarness.twoPlayer();
         CardView a47 = t47.spawnVampire(t47.alice(), AMELIA, 5);
         CardView o47 = t47.spawnVampire(t47.bob(), ADELAIDE, 4);
         CardView sd = t47.spawnHandCard(t47.alice(), "101771");
-        CombatView c47 = t47.startCombatAtStep(a47, o47, CombatStep.DAMAGE_RESOLUTION, t47.alice());
-        c47.recordDamageInflicted(a47.id(), 1);
+        CombatView c47 = t47.startCombatAtStep(a47, o47, CombatStep.GAIN_ADDITIONAL_STRIKE, t47.alice());
+        c47.set(Attributes.HAND_DAMAGE_INFLICTED_PASS_ACTING, true);
         t47.playCardAction(t47.alice(), sd, 0, a47);
         assertThat(c47.isCannotPressThisRound(o47.id())).isTrue();
         assertThat(c47.pendingDamagePackets()).anyMatch(p -> o47.id().equals(p.targetMinionId())
                 && p.initialAmount() == 1);
 
-        // 48. Skin Trap (101795) [VIC]: burns 1 blood from opponent vampire & forbids dodge
+        // 48. Skin Trap (101795) [VIC]: opponent may burn 1 blood to strike & forbids dodge
         CardTestHarness t48 = CardTestHarness.twoPlayer();
         CardView vic48 = t48.spawnVampire(t48.alice(), ADHIAMBO, 5);
         CardView o48 = t48.spawnVampire(t48.bob(), ADELAIDE, 4);
         CardView skt = t48.spawnHandCard(t48.alice(), "101795");
         CombatView c48 = t48.startCombatAtStep(vic48, o48, CombatStep.BEFORE_RANGE, t48.alice());
         t48.playCardAction(t48.alice(), skt, 1, vic48);
+        t48.provideArg(t48.bob(), Attributes.OPTION, "BURN");
         assertThat(o48.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(c48.hasRoundUsedAction(vic48.id() + ":101795")).isTrue();
 
@@ -602,13 +631,13 @@ class CombatWave19Test {
         t49.playCardAction(t49.alice(), sten, 0, an49);
         assertThat(c49.declaredStrike(an49.id()).map(DeclaredStrike::kind)).contains(StrikeKind.HAND_STRIKE);
 
-        // 50. Sympathetic Agony (101923) [chi][for]: opponent cannot press after dealing damage
+        // 50. Sympathetic Agony (101923) [chi][for]: opponent cannot press after dealing damage to this vampire
         CardTestHarness t50 = CardTestHarness.twoPlayer();
         CardView cf50 = t50.spawnVampire(t50.alice(), ALEXIS, 5);
         CardView o50 = t50.spawnVampire(t50.bob(), ADELAIDE, 4);
         CardView sa = t50.spawnHandCard(t50.alice(), "101923");
         CombatView c50 = t50.startCombatAtStep(cf50, o50, CombatStep.PRESS, t50.alice());
-        c50.recordDamageInflicted(o50.id(), 1);
+        c50.recordDamageInflicted(cf50.id(), 1);
         t50.playCardAction(t50.alice(), sa, 0, cf50);
         assertThat(c50.isCannotPressThisRound(o50.id())).isTrue();
 

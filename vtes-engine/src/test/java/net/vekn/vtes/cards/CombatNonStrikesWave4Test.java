@@ -99,6 +99,21 @@ class CombatNonStrikesWave4Test {
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.passCombatImpulseTo(t.bob());
         t.playAction(t.bob(), "100089_2", defender, armor);
+        CombatEffectView armorEff = t.findCombatEffectByCard(defender, "100089");
+        net.vekn.vtes.effects.combat.DamagePacket swordPkt = t.currentCombat().pendingDamagePackets().stream()
+                .filter(p -> defender.id().equals(p.targetMinionId()))
+                .findFirst()
+                .orElseThrow();
+        t.passCombatImpulseTo(t.bob());
+        t.game().input().receive(t.bobExt(), net.vekn.vtes.messages.PreventDamage.builder()
+                .gameId(t.game().id())
+                .playerId(t.bob().id())
+                .sourceId(armorEff.id())
+                .grantId("prevent")
+                .packetId(swordPkt.packetId())
+                .amount(swordPkt.remaining())
+                .build());
+        t.game().handleAllEvents();
 
         assertThat(sword.region()).isEqualTo(Region.ASH_HEAP);
     }
@@ -132,7 +147,7 @@ class CombatNonStrikesWave4Test {
         t1.startCombatAtStep(a1, b1, CombatStep.BEFORE_RANGE, t1.alice());
         t1.playAction(t1.alice(), "100021", a1, adapt);
         CombatEffectView eff1 = t1.findCombatEffectByCard(a1, "100021");
-        assertThat(eff1.definition().treatAggravatedAsNormal()).isTrue();
+        assertThat(eff1.definition().treatStrikeAggravatedAsNormal()).isTrue();
 
         // Ignore the Searing Flames [DAI] burns 1 blood and grants unlimited agg prevention this round
         CardTestHarness t2 = CardTestHarness.twoPlayer();
@@ -145,8 +160,7 @@ class CombatNonStrikesWave4Test {
         t2.playAction(t2.alice(), "100949_3", a2, ignore);
         assertThat(a2.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
         CombatEffectView eff2 = t2.findCombatEffectByCard(a2, "100949");
-        assertThat(eff2.definition().preventionSpecs().getFirst().allowedTypes())
-                .containsExactly(DamageType.AGGRAVATED);
+        assertThat(eff2.definition().immuneToAggravatedDamage()).isTrue();
     }
 
     @Test
@@ -332,6 +346,9 @@ class CombatNonStrikesWave4Test {
 
         t2.passCombatImpulseTo(t2.alice());
         t2.playAction(t2.alice(), "101741_2", pro, wolf);
+        // [LSJ 19970331]: Shadow of the Wolf's +1 strength applies ONLY on the additional strike pass
+        assertThat(c2.effectiveStrength(pro.id())).isEqualTo(3);
+        c2.set(Attributes.STRIKE_PASS, 1);
         assertThat(c2.effectiveStrength(pro.id())).isEqualTo(4);
         assertThat(c2.additionalStrikes(pro.id())).isEqualTo(1);
     }

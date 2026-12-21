@@ -125,8 +125,9 @@ class CombatReactionWave25Test {
         CardView bobVamp = t.spawnVampire(t.bob(), VAMPIRE_B, 4);
         CardView aliceVamp = t.spawnVampire(t.alice(), VAMPIRE_A, 6);
 
-        // First oath counter via combat
-        t.startStandaloneCombat(aliceVamp, bobVamp);
+        // First oath counter via combat (triggered after Alice stole/gained blood)
+        CombatView oathCombat = t.startStandaloneCombat(aliceVamp, bobVamp);
+        oathCombat.recordOathEligiblePair(aliceVamp.id(), bobVamp.id());
         t.passCombatImpulseTo(t.bob());
         CardView oath = t.spawnHandCard(t.bob(), "101307");
         t.playAction(t.bob(), "101307:combat", bobVamp, oath);

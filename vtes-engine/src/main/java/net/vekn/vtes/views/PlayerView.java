@@ -193,11 +193,17 @@ public class PlayerView extends View {
                 .map(c -> c.optionalInteger(Attributes.GIFT_OF_BELLONA_HAND_BONUS, 0))
                 .orElse(0)
                 : 0;
+        int combatHandBonus = game() != null
+                ? game().view().currentCombat()
+                .map(c -> c.combatHandSizeBonus(id()))
+                .orElse(0)
+                : 0;
         return Math.max(0, integerValue(Attributes.HAND_SIZE, 0).value()
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0)
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0)
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0)
-                + bellonaCombatBonus);
+                + bellonaCombatBonus
+                + combatHandBonus);
     }
 
     /**
@@ -1066,7 +1072,8 @@ public class PlayerView extends View {
             for (String cancelId : List.of(
                     StandardGameActions.TRUE_LOVES_FACE_CANCEL,
                     StandardGameActions.CROCODILES_TONGUE_CANCEL,
-                    StandardGameActions.FALSE_RESONANCE_ACTIVATE_CANCEL)) {
+                    StandardGameActions.FALSE_RESONANCE_ACTIVATE_CANCEL,
+                    StandardGameActions.TARGET_VITALS_CANCEL)) {
                 GameActionDefinition cancelDef = game().gameActionDefinitions().findById(cancelId).orElse(null);
                 if (cancelDef != null && cancelDef.isUsable(game(), this)) {
                     if (extras == null) {

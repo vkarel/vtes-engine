@@ -109,10 +109,8 @@ class VampireWave10HTest {
         // Ardan Lane (200128): steals +1 extra blood on [tha] blood-stealing strikes (Theft of Vitae [THA]: 2 -> 3)
         ardan.set(Attributes.BLOOD, 3);
         int bobSabbatBloodBefore = bobSabbat.blood();
-        CombatView ardanCombat = t.startCombatAtStep(ardan, bobSabbat, CombatStep.BEFORE_STRIKES, t.alice());
+        CombatView ardanCombat = t.startCombatAtStep(ardan, bobSabbat, CombatStep.CHOOSE_STRIKES, t.alice());
         t.playAction(t.alice(), aliceTheft.card().gameActions(t.game()).toList().get(1).id(), ardan, aliceTheft);
-        t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
-        t.chooseStrikeDefinition(t.alice(), StrikeKind.SPECIAL, "101966:sup");
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.advanceCombatTo(CombatStep.PRESS);
         assertThat(bobSabbat.blood()).isEqualTo(bobSabbatBloodBefore - 3);

@@ -103,7 +103,8 @@ class V5LasombraGangrelTest {
                 .chooseStrike(t.bob(), StrikeKind.DODGE);
         assertThat(combat.handStrikeDamageType(actor.id())).isEqualTo(DamageType.AGGRAVATED);
 
-        // Also verify playing Claws [pro] during DAMAGE_RESOLUTION upgrades pending hand-strike damage to AGGRAVATED
+        // Also verify playing Claws [pro] after strikes are chosen (RESOLVE_STRIKES, per [RTR 19960112])
+        // makes the resolving hand strike deal AGGRAVATED damage (and is not playable in DAMAGE_RESOLUTION)
         CardTestHarness tDmg = CardTestHarness.threePlayer();
         CardView a2 = tDmg.spawnVampire(tDmg.alice(), "201800", 6);
         a2.set(Disciplines.PROTEAN, "INFERIOR");
@@ -114,11 +115,12 @@ class V5LasombraGangrelTest {
         tDmg.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
                 .chooseStrike(tDmg.alice(), StrikeKind.HAND_STRIKE)
                 .chooseStrike(tDmg.bob(), StrikeKind.HAND_STRIKE);
-        assertThat(c2.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
-        assertThat(c2.pendingDamagePackets())
-                .anyMatch(p -> a2.id().equals(p.sourceEntityId()) && p.damageType() == DamageType.NORMAL);
+        assertThat(c2.step()).isEqualTo(CombatStep.RESOLVE_STRIKES);
 
-        tDmg.passCombatImpulseTo(tDmg.alice()).playAction(tDmg.alice(), "100356", a2, clawsDmg);
+        tDmg.passCombatImpulseTo(tDmg.alice())
+                .playAction(tDmg.alice(), "100356", a2, clawsDmg)
+                .passCombatStep();
+        assertThat(c2.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
         assertThat(c2.pendingDamagePackets())
                 .anyMatch(p -> a2.id().equals(p.sourceEntityId()) && p.damageType() == DamageType.AGGRAVATED);
         assertThat(c2.pendingDamagePackets())

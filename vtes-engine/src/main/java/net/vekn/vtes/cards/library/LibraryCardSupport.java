@@ -182,8 +182,13 @@ public final class LibraryCardSupport {
         if (parent == null) {
             return Optional.empty();
         }
-        return parent.provider().flatMap(View::optionalCard)
-                .or(() -> parent.subject().flatMap(View::optionalCard));
+        Optional<UUID> playedFromHand = parent.optionalId(Attributes.PLAYED_FROM_HAND_CARD);
+        if (playedFromHand.isPresent() && parent.game().hasView(playedFromHand.get())) {
+            return parent.game().getView(playedFromHand.get()).optionalCard();
+        }
+        return parent.provider()
+                .filter(p -> !parent.subjectId().map(p.id()::equals).orElse(false))
+                .flatMap(View::optionalCard);
     }
 
     /**
@@ -235,7 +240,8 @@ public final class LibraryCardSupport {
             BiPredicate<Game, View> extraUsable) {
         GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create()
                 .combat(effect)
-                .assignable(superior ? vampireWithSuperior(discCode) : vampireWith(discCode));
+                .assignable(superior ? vampireWithSuperior(discCode) : vampireWith(discCode))
+                .usable(StandardGameActions.handProviderUsable());
         BiPredicate<Game, View> usable = bloodCost > 0 ? canPayBlood(bloodCost) : null;
         if (extraUsable != null) {
             usable = usable == null ? extraUsable : allOf(usable, extraUsable);
@@ -275,7 +281,9 @@ public final class LibraryCardSupport {
             return Optional.empty();
         }
         return host.attachedViews().stream()
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                .filter(v -> v.isInPlay()
+                        && !v.isContested()
+                        && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && !v.optionalBoolean(Attributes.LOCKED, false))
                 .findFirst();
     }
@@ -567,6 +575,11 @@ public final class LibraryCardSupport {
                 return false;
             }
             if (subject == null) {
+                return false;
+            }
+            if (game.view().currentCombat()
+                    .map(c -> c.isFrenzyCancelForbidden(subject.id()))
+                    .orElse(false)) {
                 return false;
             }
             if (Optional.of(subject.id()).equals(ga.subjectId())

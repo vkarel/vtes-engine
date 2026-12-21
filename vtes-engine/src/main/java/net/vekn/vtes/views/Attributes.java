@@ -2843,4 +2843,532 @@ public interface Attributes {
      * Serialized comma-separated {@code minionUuid=amount} map on a {@link ReferendumView} tracking cast votes that came from {@code VOTES_AGAINST}-only bonuses so flipping forced vote sides to {@code FOR} strips them and flipping back restores them ({@code [LSJ 20031115]}).
      */
     String REFERENDUM_CAST_AGAINST_ONLY_VOTES = "referendumCastAgainstOnlyVotes";
+    /**
+     * Comma-separated {@code subjectUuid:cardId} entries on a {@link CombatView} recording combat cards played (including canceled plays, {@code [ANK 20190104]}) during the current combat.
+     */
+    String COMBAT_PLAYED_CARDS = "combatPlayedCards";
+    /**
+     * Comma-separated {@code subjectUuid:cardId} entries on a {@link CombatView} recording combat cards played (including canceled plays) during the current combat round.
+     */
+    String ROUND_PLAYED_CARDS = "roundPlayedCards";
+    /**
+     * Comma-separated Methuselah player UUIDs on a {@link CombatView} whose hands are revealed open for the duration of the current combat (e.g., {@code Aura Reading [aus]}).
+     */
+    String COMBAT_OPEN_HAND_PLAYERS = "combatOpenHandPlayers";
+    /**
+     * Serialized comma-separated {@code playerUuid=bonus} map on a {@link CombatView} granting temporary combat-scoped hand-size bonuses (e.g., {@code Aura Reading [AUS]}).
+     */
+    String COMBAT_PLAYER_HAND_SIZE_BONUS = "combatPlayerHandSizeBonus";
+    /**
+     * Boolean flag on a {@link CombatView} set only when an {@code endCombatAfterStrike} strike actually resolves (never on declaration), fixing premature combat termination on opponent First Strike.
+     */
+    String END_COMBAT_AFTER_STRIKE_RESOLVED = "endCombatAfterStrikeResolved";
+    /**
+     * Total unprevented non-environmental opposing-minion strike damage inflicted on the acting minion during the current round (e.g., {@code Backstep}).
+     */
+    String ACTING_OPPOSING_STRIKE_DAMAGE_ROUND = "actingOpposingStrikeDamageRound";
+    /**
+     * Total unprevented non-environmental opposing-minion strike damage inflicted on the defending minion during the current round (e.g., {@code Backstep}).
+     */
+    String DEFENDING_OPPOSING_STRIKE_DAMAGE_ROUND = "defendingOpposingStrikeDamageRound";
+    /**
+     * Serialized comma-separated {@code scope:token=remaining} map on a {@link CombatView} tracking remaining prevention points for multi-point {@code ONCE_PER_ROUND} / {@code SINGLE_USE} prevention grants ({@code [ANK 20200318]}).
+     */
+    String EFFECT_PREVENTION_REMAINING = "effectPreventionRemaining";
+    /**
+     * Serialized {@code cardUuid:targetMinionUuid:penalty} entry on a {@link CombatView} scheduling {@code Bonecraft} ({@code 100238}) attachment after strike resolution when not dodged ({@code [LSJ 19990106-2]}).
+     */
+    String PENDING_BONECRAFT_ATTACH = "pendingBonecraftAttach";
+    /**
+     * Serialized comma-separated {@code minionUuid=bloodAmount} map on a {@link CombatView} storing blood burned by circle-mates via {@code Brother's Blood} ({@code 100257}) to heal or prevent destruction during the current damage resolution ({@code [LSJ 20100527]}).
+     */
+    String BROTHERS_BLOOD_MEND_BUDGET = "brothersBloodMendBudget";
+    /**
+     * Attribute key on a {@link CombatView} storing the diablerist vampire UUID awaiting burn-replacement during combat diablerie (e.g., {@code Amaranth}, {@code [LSJ 19970224]}).
+     */
+    String PENDING_COMBAT_DIABLERIE_ACTOR = "pendingCombatDiablerieActor";
+    /**
+     * Attribute key on a {@link CombatView} storing the victim vampire UUID awaiting burn-replacement during combat diablerie (e.g., {@code Amaranth}, {@code [LSJ 19970224]}).
+     */
+    String PENDING_COMBAT_DIABLERIE_VICTIM = "pendingCombatDiablerieVictim";
+
+    /**
+     * Attribute key on a vampire {@link CardView} marking that {@code Cobra Fangs [SER]} ({@code 100370}) will send it to torpor during its controller's next unlock phase.
+     */
+    String COBRA_FANGS_TORPOR_PENDING = "cobraFangsTorporPending";
+
+    /**
+     * Attribute key on an ally {@link CardView} marking that {@code Cobra Fangs} ({@code 100370}) will burn it after the current action resolves.
+     */
+    String COBRA_FANGS_BURN_AFTER_ACTION = "cobraFangsBurnAfterAction";
+
+    /**
+     * Attribute key on an in-play weapon {@link CardView} marking that {@code Cleave} ({@code 100358}) enhances it (+1 damage, bypasses non-aggravated immunity) until end of the current action and burns it when the action ends ({@code [LSJ 20060412]}).
+     */
+    String CLEAVE_ENHANCED_WEAPON = "cleaveEnhancedWeapon";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated weapon entity UUIDs whose damage is suppressed for the current round (e.g., {@code Darkling Trickery [MYT]} {@code 100496}).
+     */
+    String SUPPRESSED_WEAPON_IDS_ROUND = "suppressedWeaponIdsRound";
+
+    /**
+     * Attribute key on a {@link CombatView} storing {@code "victimId:controllerId"} for {@code Eye of Unforgiving Heaven} ({@code 100679}) so burning the striker during that strike's damage resolution grants its controller 2 pool.
+     */
+    String EYE_OF_HEAVEN_BURN_WATCH = "eyeOfHeavenBurnWatch";
+
+    /**
+     * Attribute key on {@link GameView} / {@link CombatView} marking that a queued follow-up combat from {@code Coordinate Attacks} ({@code 100423}) forbids the opposing minion from playing strike cards during round 1.
+     */
+    String QUEUED_COMBAT_NO_OPPOSING_STRIKE_CARDS_R1 = "queuedCombatNoOpposingStrikeCardsR1";
+
+    /**
+     * Attribute key on {@link GameView} / {@link CombatView} marking that a queued follow-up combat from {@code Coordinate Attacks [SAN]} ({@code 100423}) grants the acting vampire an optional maneuver during round 1.
+     */
+    String QUEUED_COMBAT_ACTING_MANEUVER_R1 = "queuedCombatActingManeuverR1";
+
+    /**
+     * Attribute key on a {@link CombatView} storing the minion UUID whose strike cards are forbidden during round 1 (from {@code Coordinate Attacks} {@code 100423}).
+     */
+    String COORDINATE_ATTACKS_RESTRICTED_MINION = "coordinateAttacksRestrictedMinion";
+
+    /**
+     * Attribute key on a {@link CardView} storing the UUID of the vampire who attached {@code Creeping Infection [THN]} ({@code 100443}) so that vampire gets {@code +1} bleed against the attached minion's controller.
+     */
+    String CREEPING_INFECTION_BLEED_ACTOR = "creepingInfectionBleedActor";
+
+    /**
+     * Attribute key on a {@link CardView} storing a card ID whose plays cost {@code +1} blood via {@code Chiram's Hold} ({@code 100343}).
+     */
+    String CHIRAMS_HOLD_CARD_ID = "chiramsHoldCardId";
+
+    /**
+     * Attribute key on a {@link CombatView} storing a comma-separated set of {@code subjectId:actionKey} tokens for mode-scoped once-per-combat plays (including canceled plays per {@code [ANK 20190104]}, e.g., {@code Crawling Chamber [VIS]} {@code 100439}).
+     */
+    String COMBAT_PLAYED_MODES = "combatPlayedModes";
+
+    /**
+     * Attribute key on an in-play {@link CardView} marking that it does not contest any other
+     * card or title in play (e.g., {@code Horrid Reality} {@code 100935}, {@code Illusions of the Kindred} {@code 100954}).
+     */
+    String NON_CONTESTING = "nonContesting";
+
+    /**
+     * Attribute key on a {@link CombatEffectView} recording the 1-based combat round in which
+     * the effect was attached (used by current-round-only press/strike/first-strike checks).
+     */
+    String PLAYED_ROUND = "playedRound";
+
+    /**
+     * Attribute key on a {@link CombatEffectView} storing comma-separated lowercase discipline codes
+     * required by the played mode (used to stamp {@code DamagePacket.usedDisciplines} per {@code [LSJ 20011204-3]}).
+     */
+    String EFFECT_USED_DISCIPLINES = "effectUsedDisciplines";
+
+    /**
+     * Attribute key on a {@link CombatView} storing a next-round range lock ({@code "CLOSE"} or {@code "LONG"})
+     * consumed at the start of the next combat round (e.g., {@code Grasp of the Python [SER]}, {@code Immortal Grapple [POT]}, {@code Lam Into [vic]}, {@code Fear of the Void Below}).
+     */
+    String NEXT_ROUND_RANGE_LOCK = "nextRoundRangeLock";
+
+    /**
+     * Attribute key on a {@link CombatView} marking that the next round skips {@link net.vekn.vtes.enums.CombatStep#DETERMINE_RANGE}
+     * by pre-setting {@link #RANGE_SET_THIS_ROUND} ({@code [RTR 19970630] [PIB 20120214]}).
+     */
+    String NEXT_ROUND_SKIP_DETERMINE_RANGE = "nextRoundSkipDetermineRange";
+
+    /**
+     * Attribute key on a {@link CombatView} tracking cumulative blood/life lost to damage by the acting minion across the entire combat ({@code Imposing Phantasm} {@code 100962}).
+     */
+    String ACTING_BLOOD_LOST_TO_DAMAGE_COMBAT = "actingBloodLostToDamageCombat";
+
+    /**
+     * Attribute key on a {@link CombatView} tracking cumulative blood/life lost to damage by the defending minion across the entire combat ({@code Imposing Phantasm} {@code 100962}).
+     */
+    String DEFENDING_BLOOD_LOST_TO_DAMAGE_COMBAT = "defendingBloodLostToDamageCombat";
+
+    /**
+     * Attribute key on a {@link CombatView} storing a {@code gunUuid=count} map of strikes declared with each gun this combat ({@code Glaser Rounds} {@code 100836} per {@code [RTR 19941109]}).
+     */
+    String GUN_STRIKE_COUNTS_COMBAT = "gunStrikeCountsCombat";
+
+    /**
+     * Attribute key on a {@link CombatView} preserving the acting minion's last declared weapon entity UUID into {@link net.vekn.vtes.enums.CombatStep#DAMAGE_RESOLUTION} ({@code King of the Mountain [for]} {@code 101057}).
+     */
+    String LAST_DECLARED_ACTING_WEAPON = "lastDeclaredActingWeapon";
+
+    /**
+     * Attribute key on a {@link CombatView} preserving the defending minion's last declared weapon entity UUID into {@link net.vekn.vtes.enums.CombatStep#DAMAGE_RESOLUTION} ({@code King of the Mountain [for]} {@code 101057}).
+     */
+    String LAST_DECLARED_DEFENDING_WEAPON = "lastDeclaredDefendingWeapon";
+
+    /**
+     * Attribute key on a {@link CombatView} marking that subsequent "would end" combat effects are blocked ({@code Hunting the Quarry [cel]/[tha]} {@code 102329} per {@code [ANK 20191219]}).
+     */
+    String COMBAT_WOULD_END_BLOCKED = "combatWouldEndBlocked";
+
+    /**
+     * Attribute key on an illusionary vampire {@link CardView} from {@code Illusions of the Kindred} ({@code 100954}) marking that it must be removed from the game when combat/action ends ({@code [PIB 20110810]}).
+     */
+    String ILLUSION_REMOVE_AFTER_COMBAT = "illusionRemoveAfterCombat";
+
+    /**
+     * Attribute key on an attached {@code Infection [THN]} ({@code 100977}) card storing the UUID of the vampire that the attached host cannot block.
+     */
+    String INFECTION_CANNOT_BLOCK_ACTOR = "infectionCannotBlockActor";
+
+    /**
+     * Attribute key on an ally {@link CardView} saved by {@code Heaven's Gate [obe]/[OBE]} ({@code 100907}) storing the turn number during which the ally cannot act, block, or enter combat ({@code [ANK 20220429]}).
+     */
+    String HEAVENS_GATE_RESTRICTED_TURN = "heavensGateRestrictedTurn";
+
+    /**
+     * Attribute key on a {@link CombatView} storing a {@code minionUuid=round} map of the last round each combatant played {@code Haymaker} ({@code 100900}).
+     */
+    String HAYMAKER_PLAYED_ROUND = "haymakerPlayedRound";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated UUIDs of locked same-circle Blood Brothers eligible to swap in via {@code Free Fight} ({@code 100789}).
+     */
+    String FREE_FIGHT_PARTICIPANTS = "freeFightParticipants";
+
+    /**
+     * Attribute key on a {@link CombatView} storing the last round in which the {@code Free Fight} ({@code 100789}) before-range swap was used.
+     */
+    String FREE_FIGHT_SWAPPED_ROUND = "freeFightSwappedRound";
+
+    /**
+     * Attribute key on a {@link CombatView} storing the controller UUID who played {@code Free Fight} ({@code 100789}).
+     */
+    String FREE_FIGHT_CONTROLLER = "freeFightController";
+
+    /**
+     * Attribute key on a {@link CombatEffectView} tracking damage taken by the striker since playing {@code Kraken's Kiss} ({@code 101066} per {@code [LSJ 20010610]}).
+     */
+    String KRAKENS_KISS_DAMAGE_TAKEN = "krakensKissDamageTaken";
+
+    /**
+     * Attribute key on a {@link CombatEffectView} storing the target round ({@code playedRound + 1}) for {@code Liquefy the Mortal Coil [VIC]} ({@code 101111}) diablerie strike.
+     */
+    String LIQUEFY_DIABLERIE_ROUND = "liquefyDiablerieRound";
+
+    /**
+     * Attribute key on a {@link CombatEffectView} storing the target round ({@code playedRound + 1}) for {@code Forearm Block} ({@code 100763}) next-round-only First Strike.
+     */
+    String FOREARM_BLOCK_FIRST_STRIKE_ROUND = "forearmBlockFirstStrikeRound";
+
+    /**
+     * Attribute key on a {@link CombatEffectView} marking whether {@code Flesh of Marble [PRO]} ({@code 100749}) should keep 1 aggravated damage instead of 1 normal damage when both arrive simultaneously ({@code [LSJ 20021001]}).
+     */
+    String FLESH_OF_MARBLE_KEEP_AGG = "fleshOfMarbleKeepAgg";
+
+    /**
+     * Attribute key on a {@link CombatEffectView} marking that {@code Loving Agony [VAL]} ({@code 101128}) may optionally burn 1 blood to unlock anytime before combat ends ({@code [ANK 20180618]}).
+     */
+    String LOVING_AGONY_UNLOCK_READY = "lovingAgonyUnlockReady";
+
+    /**
+     * Attribute key on an {@link ActionView} storing comma-separated minion UUIDs immune to aggravated damage for the remainder of the action ({@code Jua Vema [FOR]} {@code 101027}).
+     */
+    String JUA_VEMA_ACTION_IMMUNE_AGG = "juaVemaActionImmuneAgg";
+
+    /**
+     * Attribute key on a {@link CombatView} marking that a {@code CombatEffectView} for {@code Illusions of the Kindred} ({@code 100954}) has a deferred illusion combat queued upon combat end ({@code [RTR 20020501]}).
+     */
+    String ILLUSIONS_OF_THE_KINDRED_PENDING = "illusionsOfTheKindredPending";
+
+    /**
+     * Attribute key on a {@link CombatView} storing the striker UUID who played {@code Form of Mist [PRO]} ({@code 100771}) and may optionally burn 1 blood after combat ends to continue the blocked action.
+     */
+    String FORM_OF_MIST_SUP_STRIKER = "formOfMistSupStriker";
+
+    /**
+     * Attribute key on a {@link CombatView} marking that {@code Inner Essence} ({@code 100986}) optional combat blood-cost discount is armed by player toggle (defaults to {@code true} when ready).
+     */
+    String INNER_ESSENCE_DISCOUNT_OPT_OUT = "innerEssenceDiscountOptOut";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated player IDs currently viewing their opponent's hand from {@code Lessons in the Steel} ({@code 101096}).
+     */
+    String LESSONS_IN_THE_STEEL_REVEALED_TO = "lessonsInTheSteelRevealedTo";
+
+    /**
+     * Attribute key on a {@link CombatView} recording the source entity UUID that declared the most recent maneuver (used by {@code Rigor Mortis [THN]} {@code 101636} per {@code [ANK 20230114]}).
+     */
+    String LAST_MANEUVER_SOURCE = "lastManeuverSource";
+
+    /**
+     * Attribute key on a {@link CombatView} tracking raw normal non-environmental strike damage dealt BY the acting minion this round (including prevented/immune damage; {@code Revelation of Wrath} {@code 101626}).
+     */
+    String ACTING_RAW_STRIKE_NORMAL_ROUND = "actingRawStrikeNormalRound";
+
+    /**
+     * Attribute key on a {@link CombatView} tracking raw aggravated non-environmental strike damage dealt BY the acting minion this round (including prevented/immune damage; {@code Revelation of Wrath} {@code 101626}).
+     */
+    String ACTING_RAW_STRIKE_AGG_ROUND = "actingRawStrikeAggRound";
+
+    /**
+     * Attribute key on a {@link CombatView} tracking raw normal non-environmental strike damage dealt BY the defending minion this round (including prevented/immune damage; {@code Revelation of Wrath} {@code 101626}).
+     */
+    String DEFENDING_RAW_STRIKE_NORMAL_ROUND = "defendingRawStrikeNormalRound";
+
+    /**
+     * Attribute key on a {@link CombatView} tracking raw aggravated non-environmental strike damage dealt BY the defending minion this round (including prevented/immune damage; {@code Revelation of Wrath} {@code 101626}).
+     */
+    String DEFENDING_RAW_STRIKE_AGG_ROUND = "defendingRawStrikeAggRound";
+
+    /**
+     * Attribute key on an attached {@code Magazine} ({@code 101142}) card storing the entity UUID of the ammo card placed on it.
+     */
+    String MAGAZINE_STORED_AMMO = "magazineStoredAmmo";
+
+    /**
+     * Attribute key on a {@link CombatView} storing {@code "targetId:cardId"} for deferred {@code Morphean Blow} ({@code 101244}) attachment after combat ends ({@code [RTR 20020501]}).
+     */
+    String MORPHEAN_BLOW_PENDING = "morpheanBlowPending";
+
+    /**
+     * Attribute key on a {@link CombatView} storing the opposing vampire UUID to gain 1 blood after combat ends from {@code Mercy for the Weak} ({@code 101204} per {@code [RTR 19970630]}).
+     */
+    String MERCY_FOR_THE_WEAK_PENDING_TARGET = "mercyForTheWeakPendingTarget";
+
+    /**
+     * Attribute key on a {@link CombatView} storing {@code "strikerId:cardId:effectLevel"} for deferred {@code Mummify} ({@code 101251}) torpor and attachment after combat ends ({@code [RTR 20020501]}).
+     */
+    String MUMMIFY_PENDING_ATTACH = "mummifyPendingAttach";
+
+    /**
+     * Attribute key on an attached {@code Putrefaction [THN]} ({@code 101525}) card marking that the host takes 1 unpreventable environmental damage on strike/action and may choose not to strike.
+     */
+    String PUTREFACTION_SUPERIOR_ACTIVE = "putrefactionSuperiorActive";
+
+    /**
+     * Attribute key on a {@link PlayerView} storing comma-separated card entity UUIDs whose play was canceled, suppressing self-replacement clauses such as {@code Roll} ({@code 101648} per {@code [LSJ 20080630]}).
+     */
+    String CANCELED_PLAYED_CARDS = "canceledPlayedCards";
+
+    /**
+     * Attribute key on a {@link GameView} storing comma-separated {@code "playerId:cardDefId"} tokens for once-per-game combat cards played (including canceled plays per {@code [ANK 20190104]}, e.g. {@code Reality Mirror} {@code 101561}).
+     */
+    String PLAYED_ONCE_PER_GAME_CARDS = "playedOncePerGameCards";
+
+    /**
+     * Attribute key on a {@link CombatView} / {@link ActionView} storing comma-separated {@code "victimId:thiefId"} pairs recording blood stolen or gained from {@code Taste of Vitae} for {@code The Oath} ({@code 101307}).
+     */
+    String OATH_ELIGIBLE_PAIRS = "oathEligiblePairs";
+
+    /**
+     * Attribute key on a {@link CombatView} marking that an in-play {@code Molotov Cocktail} ({@code 101235}) acts as equipment while attached in combat.
+     */
+    String MOLOTOV_IS_EQUIPMENT = "molotovIsEquipment";
+
+    /**
+     * Attribute key on a {@link CombatView} storing the minion UUID whose normal-speed strike is canceled by First Strike {@code Pounce} ({@code 101426} per {@code [LSJ 20011214]}).
+     */
+    String POUNCE_FIRST_STRIKE_CANCELED_MINION = "pounceFirstStrikeCanceledMinion";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated minion UUIDs queued for post-combat 1 blood/life burn by {@code Oubliette [OBT]} ({@code 101334}).
+     */
+    String OUBLIETTE_PENDING_TARGETS = "oubliettePendingTargets";
+
+    /**
+     * Attribute key on a {@link CombatView} recording comma-separated {@code "minionId:modeKey"}
+     * tokens played (or canceled per {@code [ANK 20190104]}) in the current combat round
+     * (e.g., {@code Sideslip [CEL]} {@code 101779}).
+     */
+    String ROUND_PLAYED_MODES = "roundPlayedModes";
+
+    /**
+     * Attribute key on a {@link CombatView} recording comma-separated {@code "minionId:cardId"}
+     * tokens played (or canceled per {@code [ANK 20190104]}) during the current strike pass
+     * (e.g., {@code Shoulder Drop} {@code 101771}).
+     */
+    String STRIKE_PASS_PLAYED_CARDS = "strikePassPlayedCards";
+
+    /**
+     * Attribute key on a minion tracking comma-separated card definition IDs of combat cards
+     * played (or canceled per {@code [ANK 20190104]}) by that minion this turn
+     * (e.g., {@code Street Cred} {@code 101882}).
+     */
+    String TURN_PLAYED_COMBAT_CARDS = MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL.key("turnPlayedCombatCards");
+
+    /**
+     * Attribute key on an {@link ActionView} and {@link CombatView} storing comma-separated
+     * {@code "minionId:cardId"} pairs prohibited from being played again during this action
+     * (e.g., {@code Shape Mastery [pro]} {@code 101754}).
+     */
+    String ACTION_PROHIBITED_COMBAT_CARDS = "actionProhibitedCombatCards";
+
+    /**
+     * Attribute key on a {@link CombatView} set to {@code true} when the acting minion inflicted
+     * unprevented damage with a hand strike during the current strike pass ({@code Shoulder Drop}).
+     */
+    String HAND_DAMAGE_INFLICTED_PASS_ACTING = "handDamageInflictedPassActing";
+
+    /**
+     * Attribute key on a {@link CombatView} set to {@code true} when the defending minion inflicted
+     * unprevented damage with a hand strike during the current strike pass ({@code Shoulder Drop}).
+     */
+    String HAND_DAMAGE_INFLICTED_PASS_DEFENDING = "handDamageInflictedPassDefending";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated {@code "cardId:targetId:level"}
+     * entries for deferred {@code Scorpion's Touch} ({@code 101694}) attachment after the current
+     * strike sub-phase finishes ({@code [PIB 20110830]}).
+     */
+    String SCORPIONS_TOUCH_PENDING_ATTACH = "scorpionsTouchPendingAttach";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated {@code "cardId:strikerId:targetId"}
+     * entries for deferred {@code Serpent's Numbing Kiss [PRE][SER]} ({@code 101727}) post-combat
+     * burn-1-blood, lock, and attachment ({@code [RTR 19970630]}, {@code [RTR 20020501]}).
+     */
+    String SERPENTS_NUMBING_KISS_PENDING = "serpentsNumbingKissPending";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated target vampire UUIDs to gain 1
+     * capped blood after combat ends from {@code Save Face} ({@code 101684}).
+     */
+    String SAVE_FACE_PENDING = "saveFacePending";
+
+    /**
+     * Attribute key on an attached {@code Summon Spirit Beast} ({@code 101899}) retainer recording
+     * {@code "CURRENT"} (burn at end of current minion phase), {@code "NEXT:<controllerId>"}
+     * (burn after end of controller's next minion phase), or {@code "NEXT_AFTER:<controllerId>"}
+     * (transitioning to {@code "NEXT:<controllerId>"} after the current minion phase).
+     */
+    String SUMMON_SPIRIT_BEAST_EXPIRY = "summonSpiritBeastExpiry";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated {@code "effectId:grantId"}
+     * tokens whose paid prevention grant (e.g., {@code Superior Mettle [FOR]}) was already paid
+     * during the current {@link CombatStep#DAMAGE_RESOLUTION} window so it can cover multiple
+     * simultaneous packets without paying blood twice.
+     */
+    String PAID_PREVENTION_GRANTS_STEP = "paidPreventionGrantsStep";
+
+    /**
+     * Boolean attribute on an in-play library card indicating it counts as equipment while in play
+     * and does not count as a combat card (e.g., {@code Weighted Walking Stick} {@code 102169},
+     * {@code Zip Gun} {@code 102208}, {@code Molotov Cocktail} {@code 101235}).
+     */
+    String ACTS_AS_EQUIPMENT_IN_PLAY = "actsAsEquipmentInPlay";
+
+    /**
+     * Boolean card marker indicating Ammo cards cannot be used with this gun weapon
+     * (e.g., {@code Zip Gun} {@code 102208}).
+     */
+    String AMMO_FORBIDDEN = "ammoForbidden";
+
+    /**
+     * Boolean attribute on an attached {@code Withering [THN]} ({@code 102188}) card forbidding its
+     * host minion from playing cards requiring Disciplines.
+     */
+    String WITHERING_NO_DISCIPLINES = "witheringNoDisciplines";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated {@code "cardId:targetId:superior"}
+     * entries for deferred {@code Withering} ({@code 102188}) attachment after the current strike
+     * sub-phase finishes ({@code [LSJ 20020211]}).
+     */
+    String WITHERING_PENDING_ATTACH = "witheringPendingAttach";
+
+    /**
+     * Attribute key on a {@link CombatView} storing comma-separated {@code "cardId:strikerId:targetId"}
+     * entries for deferred {@code Unholy Penance [PRE]} ({@code 102072}) post-combat attachment
+     * ({@code [RTR 20020501]}).
+     */
+    String UNHOLY_PENANCE_PENDING = "unholyPenancePending";
+
+    /**
+     * Optional UUID on an attached {@code Unholy Penance} ({@code 102072}) card identifying the
+     * striking vampire who gets {@code +1} bleed against the host minion's controller.
+     */
+    String UNHOLY_PENANCE_OWNER = "unholyPenanceOwner";
+
+    /**
+     * Optional UUID on an attached {@code Tracker's Mark} ({@code 102003}) card identifying the
+     * Salubri antitribu who played it (granting {@code +1} intercept vs. host and {@code D} enter
+     * combat vs. Tremere/Baali).
+     */
+    String TRACKERS_MARK_MARKER = "trackersMarkMarker";
+
+    /**
+     * Boolean flag on a {@link CombatView} marking that {@code Undead Persistence [for]} ({@code 102060})
+     * is active and enables the 3-round no-card-played stalemate rule (distinct from
+     * {@code Undying Tenacity [for]} {@code 102068}).
+     */
+    String UNDEAD_PERSISTENCE_STALEMATE = "undeadPersistenceStalemate";
+
+    /**
+     * Comma-separated vampire UUIDs on {@link GameView} whose {@code Undead Persistence} /
+     * {@code Undying Tenacity} torpor transition was deferred into a queued follow-up combat
+     * ({@code [LSJ 20030214] [ANK 20190624]}).
+     */
+    String DEFERRED_UNDEAD_PERSISTENCE_TORPOR = "deferredUndeadPersistenceTorpor";
+
+    /**
+     * Comma-separated {@code "minionId:penalty"} tokens on {@link ActionView} tracking action-scoped
+     * strength penalties applied by combat cards such as {@code Target Hand} ({@code 101938}).
+     */
+    String ACTION_STRENGTH_PENALTY_MINIONS = "actionStrengthPenaltyMinions";
+
+    /**
+     * Comma-separated minion UUIDs on {@link ActionView} (and standalone {@link CombatView})
+     * restricted by {@code Target Leg} ({@code 101940}) to maneuvers and presses requiring
+     * {@code [obf]}, {@code [tha]}, or {@code [FLIGHT]} for the remainder of the action.
+     */
+    String ACTION_TARGET_LEG_MINIONS = "actionTargetLegMinions";
+
+    /**
+     * Optional retainer entity UUID stored on a {@code Target Retainer} ({@code 101941})
+     * {@link CombatEffectView} to redirect the striker's strike damage to that retainer.
+     */
+    String TARGET_RETAINER_ID = "targetRetainerId";
+
+    /**
+     * Optional next-round range choice ({@code "CLOSE"}, {@code "LONG"}, or {@code "NONE"}) stored
+     * on a {@code Target Head} ({@code 101939}) {@link CombatEffectView} and applied if strike
+     * damage is successfully inflicted.
+     */
+    String TARGET_HEAD_RANGE_CHOICE = "targetHeadRangeChoice";
+
+    /**
+     * Optional opposing weapon entity UUID chosen on a {@code Target Hand} ({@code 101938})
+     * {@link CombatEffectView} to destroy if strike damage is successfully inflicted.
+     */
+    String TARGET_HAND_WEAPON_CHOICE = "targetHandWeaponChoice";
+
+    /**
+     * Boolean flag on a {@link CombatView} set while resolving simultaneous strikes in a sub-phase
+     * so steal-blood strikes snapshot blood/life and flush net transfers simultaneously
+     * ({@code [ANK 20200123] [LSJ 20041027]}).
+     */
+    String IN_SIMULTANEOUS_STRIKE_SUBPHASE = "inSimultaneousStrikeSubphase";
+
+    /**
+     * Semicolon-delimited pending simultaneous steal-blood transfers on {@link CombatView}
+     * formatted as {@code "strikerId|targetId|amount|targetKind"}.
+     */
+    String PENDING_STEAL_BLOOD_QUEUE = "pendingStealBloodQueue";
+
+    /**
+     * Comma-separated {@code "viewerPlayerId:targetPlayerId"} tokens on {@link CombatView}
+     * recording optional hand reveals via {@code Tortured Confession} ({@code 101996}).
+     */
+    String TORTURED_CONFESSION_REVEALED_HAND = "torturedConfessionRevealedHand";
+
+    /**
+     * Comma-separated weapon entity UUIDs on {@link CombatView} whose once-per-combat recoil damage
+     * (e.g., {@code Zip Gun} {@code 102208} per {@code [LSJ 19970801]}) has already fired.
+     */
+    String ZIP_GUN_RECOIL_USED = "zipGunRecoilUsed";
+
+    /**
+     * Boolean flag on {@link CombatView} recording that {@code Weather Control} damage was already
+     * enqueued during the current round's {@code BEFORE_RANGE} exit so premature combat end does
+     * not double-fire it.
+     */
+    String WEATHER_CONTROL_ENQUEUED_ROUND = "weatherControlEnqueuedRound";
 }

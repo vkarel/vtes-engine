@@ -20,6 +20,15 @@ import java.util.*;
  * @param preventedAmount        cumulative prevented points in {@code [0, initialAmount]}
  * @param fortitudeUnpreventable {@code true} if this damage cannot be prevented by cards requiring Fortitude
  * @param unpreventable          {@code true} if this damage cannot be prevented at all
+ * @param burnsIfSentToTorpor         {@code true} if a vampire that would be sent to torpor by this damage is burned instead ({@code Ahriman's Demesne [OBT]})
+ * @param fromHandStrike              {@code true} if this damage originated from a hand strike ({@code Basilisk's Touch})
+ * @param weaponEntityId              optional equipped weapon entity UUID that dealt this damage, or {@code null}
+ * @param ignoresNonAggravatedImmunity {@code true} if this normal damage bypasses non-aggravated damage immunity ({@code Cleave} {@code 100358})
+ * @param onlyPreventableByDisciplines optional comma-separated discipline allowlist (e.g. {@code "for,vis"} for {@code Death of the Drum} {@code 100508}), or {@code null}
+ * @param usedDisciplines              optional comma-separated lowercase discipline codes used to play the strike card (e.g. {@code "pot"} per {@code [LSJ 20011204-3]}), or {@code null}
+ * @param equipmentUnpreventable            {@code true} if this damage cannot be prevented by equipment ({@code Personal Scourge} {@code 101395})
+ * @param cannotBeAggravated                {@code true} if effects that would make this damage aggravated leave it normal instead ({@code Psychic Assault} {@code 101508})
+ * @param onlyEquipmentOrStrikePreventable  {@code true} if this damage can only be prevented by equipment or by other strikes ({@code Strike at the True Flesh} {@code 101885})
  */
 public record DamagePacket(
         int packetId,
@@ -31,11 +40,19 @@ public record DamagePacket(
         int initialAmount,
         int preventedAmount,
         boolean fortitudeUnpreventable,
-        boolean unpreventable) {
+        boolean unpreventable,
+        boolean burnsIfSentToTorpor,
+        boolean fromHandStrike,
+        UUID weaponEntityId,
+        boolean ignoresNonAggravatedImmunity,
+        String onlyPreventableByDisciplines,
+        String usedDisciplines,
+        boolean equipmentUnpreventable,
+        boolean cannotBeAggravated,
+        boolean onlyEquipmentOrStrikePreventable) {
 
     /**
-     * Backward-compatible 8-argument constructor defaulting {@code fortitudeUnpreventable} and
-     * {@code unpreventable} to {@code false}.
+     * Backward-compatible 8-argument constructor defaulting optional flags to {@code false} / {@code null}.
      */
     public DamagePacket(
             int packetId,
@@ -47,11 +64,11 @@ public record DamagePacket(
             int initialAmount,
             int preventedAmount) {
         this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
-                damageType, initialAmount, preventedAmount, false, false);
+                damageType, initialAmount, preventedAmount, false, false, false, false, null, false, null, null, false, false, false);
     }
 
     /**
-     * Backward-compatible 9-argument constructor defaulting {@code unpreventable} to {@code false}.
+     * Backward-compatible 9-argument constructor defaulting {@code unpreventable} and extra flags to {@code false} / {@code null}.
      */
     public DamagePacket(
             int packetId,
@@ -64,7 +81,128 @@ public record DamagePacket(
             int preventedAmount,
             boolean fortitudeUnpreventable) {
         this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
-                damageType, initialAmount, preventedAmount, fortitudeUnpreventable, false);
+                damageType, initialAmount, preventedAmount, fortitudeUnpreventable, false, false, false, null, false, null, null, false, false, false);
+    }
+
+    /**
+     * Backward-compatible 10-argument constructor defaulting extra metadata flags to {@code false} / {@code null}.
+     */
+    public DamagePacket(
+            int packetId,
+            UUID targetMinionId,
+            DamageSourceKind sourceKind,
+            UUID sourceEntityId,
+            String sourceCardId,
+            DamageType damageType,
+            int initialAmount,
+            int preventedAmount,
+            boolean fortitudeUnpreventable,
+            boolean unpreventable) {
+        this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
+                damageType, initialAmount, preventedAmount, fortitudeUnpreventable, unpreventable,
+                false, false, null, false, null, null, false, false, false);
+    }
+
+    /**
+     * Backward-compatible 13-argument constructor defaulting immunity-bypass, discipline allowlist, and extra flags to {@code false} / {@code null}.
+     */
+    public DamagePacket(
+            int packetId,
+            UUID targetMinionId,
+            DamageSourceKind sourceKind,
+            UUID sourceEntityId,
+            String sourceCardId,
+            DamageType damageType,
+            int initialAmount,
+            int preventedAmount,
+            boolean fortitudeUnpreventable,
+            boolean unpreventable,
+            boolean burnsIfSentToTorpor,
+            boolean fromHandStrike,
+            UUID weaponEntityId) {
+        this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
+                damageType, initialAmount, preventedAmount, fortitudeUnpreventable, unpreventable,
+                burnsIfSentToTorpor, fromHandStrike, weaponEntityId, false, null, null, false, false, false);
+    }
+
+    /**
+     * Backward-compatible 15-argument constructor defaulting {@code usedDisciplines} and extra flags to {@code null} / {@code false}.
+     */
+    public DamagePacket(
+            int packetId,
+            UUID targetMinionId,
+            DamageSourceKind sourceKind,
+            UUID sourceEntityId,
+            String sourceCardId,
+            DamageType damageType,
+            int initialAmount,
+            int preventedAmount,
+            boolean fortitudeUnpreventable,
+            boolean unpreventable,
+            boolean burnsIfSentToTorpor,
+            boolean fromHandStrike,
+            UUID weaponEntityId,
+            boolean ignoresNonAggravatedImmunity,
+            String onlyPreventableByDisciplines) {
+        this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
+                damageType, initialAmount, preventedAmount, fortitudeUnpreventable, unpreventable,
+                burnsIfSentToTorpor, fromHandStrike, weaponEntityId, ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines, null, false, false, false);
+    }
+
+    /**
+     * Backward-compatible 16-argument constructor defaulting {@code equipmentUnpreventable},
+     * {@code cannotBeAggravated}, and {@code onlyEquipmentOrStrikePreventable} to {@code false}.
+     */
+    public DamagePacket(
+            int packetId,
+            UUID targetMinionId,
+            DamageSourceKind sourceKind,
+            UUID sourceEntityId,
+            String sourceCardId,
+            DamageType damageType,
+            int initialAmount,
+            int preventedAmount,
+            boolean fortitudeUnpreventable,
+            boolean unpreventable,
+            boolean burnsIfSentToTorpor,
+            boolean fromHandStrike,
+            UUID weaponEntityId,
+            boolean ignoresNonAggravatedImmunity,
+            String onlyPreventableByDisciplines,
+            String usedDisciplines) {
+        this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
+                damageType, initialAmount, preventedAmount, fortitudeUnpreventable, unpreventable,
+                burnsIfSentToTorpor, fromHandStrike, weaponEntityId, ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines, usedDisciplines, false, false, false);
+    }
+
+    /**
+     * Backward-compatible 18-argument constructor defaulting {@code onlyEquipmentOrStrikePreventable} to {@code false}.
+     */
+    public DamagePacket(
+            int packetId,
+            UUID targetMinionId,
+            DamageSourceKind sourceKind,
+            UUID sourceEntityId,
+            String sourceCardId,
+            DamageType damageType,
+            int initialAmount,
+            int preventedAmount,
+            boolean fortitudeUnpreventable,
+            boolean unpreventable,
+            boolean burnsIfSentToTorpor,
+            boolean fromHandStrike,
+            UUID weaponEntityId,
+            boolean ignoresNonAggravatedImmunity,
+            String onlyPreventableByDisciplines,
+            String usedDisciplines,
+            boolean equipmentUnpreventable,
+            boolean cannotBeAggravated) {
+        this(packetId, targetMinionId, sourceKind, sourceEntityId, sourceCardId,
+                damageType, initialAmount, preventedAmount, fortitudeUnpreventable, unpreventable,
+                burnsIfSentToTorpor, fromHandStrike, weaponEntityId, ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines, usedDisciplines, equipmentUnpreventable, cannotBeAggravated, false);
     }
 
     /**
@@ -86,6 +224,10 @@ public record DamagePacket(
                     "preventedAmount must be in [0, " + initialAmount + "], got: " + preventedAmount);
         }
         sourceCardId = (sourceCardId == null || sourceCardId.isBlank()) ? null : sourceCardId.trim();
+        onlyPreventableByDisciplines = (onlyPreventableByDisciplines == null || onlyPreventableByDisciplines.isBlank())
+                ? null : onlyPreventableByDisciplines.trim().toLowerCase(Locale.ROOT);
+        usedDisciplines = (usedDisciplines == null || usedDisciplines.isBlank())
+                ? null : usedDisciplines.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -129,7 +271,277 @@ public record DamagePacket(
                 initialAmount,
                 nextPrevented,
                 fortitudeUnpreventable,
-                unpreventable);
+                unpreventable,
+                burnsIfSentToTorpor,
+                fromHandStrike,
+                weaponEntityId,
+                ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines,
+                usedDisciplines,
+                equipmentUnpreventable,
+                cannotBeAggravated,
+                onlyEquipmentOrStrikePreventable);
+    }
+
+    /**
+     * Returns an updated copy of this packet with a different {@link DamageType}.
+     *
+     * @param newType replacement damage type, must not be null
+     * @return updated {@link DamagePacket}
+     */
+    public DamagePacket withDamageType(DamageType newType) {
+        return new DamagePacket(
+                packetId,
+                targetMinionId,
+                sourceKind,
+                sourceEntityId,
+                sourceCardId,
+                Objects.requireNonNull(newType, "newType is null"),
+                initialAmount,
+                preventedAmount,
+                fortitudeUnpreventable,
+                unpreventable,
+                burnsIfSentToTorpor,
+                fromHandStrike,
+                weaponEntityId,
+                ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines,
+                usedDisciplines,
+                equipmentUnpreventable,
+                cannotBeAggravated,
+                onlyEquipmentOrStrikePreventable);
+    }
+
+    /**
+     * Returns an updated copy of this packet with a different {@code initialAmount}.
+     *
+     * @param newInitialAmount strictly positive replacement damage amount
+     * @return updated {@link DamagePacket}
+     */
+    public DamagePacket withInitialAmount(int newInitialAmount) {
+        return new DamagePacket(
+                packetId,
+                targetMinionId,
+                sourceKind,
+                sourceEntityId,
+                sourceCardId,
+                damageType,
+                newInitialAmount,
+                Math.min(preventedAmount, newInitialAmount),
+                fortitudeUnpreventable,
+                unpreventable,
+                burnsIfSentToTorpor,
+                fromHandStrike,
+                weaponEntityId,
+                ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines,
+                usedDisciplines,
+                equipmentUnpreventable,
+                cannotBeAggravated,
+                onlyEquipmentOrStrikePreventable);
+    }
+
+    /**
+     * Returns an updated copy of this packet tagged with {@code fromHandStrike}.
+     *
+     * @param isHandStrike whether this packet originated from a hand strike
+     * @return updated {@link DamagePacket}
+     */
+    public DamagePacket withFromHandStrike(boolean isHandStrike) {
+        return new DamagePacket(
+                packetId,
+                targetMinionId,
+                sourceKind,
+                sourceEntityId,
+                sourceCardId,
+                damageType,
+                initialAmount,
+                preventedAmount,
+                fortitudeUnpreventable,
+                unpreventable,
+                burnsIfSentToTorpor,
+                isHandStrike,
+                weaponEntityId,
+                ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines,
+                usedDisciplines,
+                equipmentUnpreventable,
+                cannotBeAggravated,
+                onlyEquipmentOrStrikePreventable);
+    }
+
+    /**
+     * Returns an updated copy of this packet tagged with {@code weaponId}.
+     *
+     * @param weaponId equipped weapon entity UUID, may be null
+     * @return updated {@link DamagePacket}
+     */
+    public DamagePacket withWeaponEntityId(UUID weaponId) {
+        return new DamagePacket(
+                packetId,
+                targetMinionId,
+                sourceKind,
+                sourceEntityId,
+                sourceCardId,
+                damageType,
+                initialAmount,
+                preventedAmount,
+                fortitudeUnpreventable,
+                unpreventable,
+                burnsIfSentToTorpor,
+                fromHandStrike,
+                weaponId,
+                ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines,
+                usedDisciplines,
+                equipmentUnpreventable,
+                cannotBeAggravated,
+                onlyEquipmentOrStrikePreventable);
+    }
+
+    /**
+     * Returns an updated copy of this packet tagged with {@code ignoresImmunity}.
+     *
+     * @param ignoresImmunity whether this packet bypasses non-aggravated damage immunity
+     * @return updated {@link DamagePacket}
+     */
+    public DamagePacket withIgnoresNonAggravatedImmunity(boolean ignoresImmunity) {
+        return new DamagePacket(
+                packetId,
+                targetMinionId,
+                sourceKind,
+                sourceEntityId,
+                sourceCardId,
+                damageType,
+                initialAmount,
+                preventedAmount,
+                fortitudeUnpreventable,
+                unpreventable,
+                burnsIfSentToTorpor,
+                fromHandStrike,
+                weaponEntityId,
+                ignoresImmunity,
+                onlyPreventableByDisciplines,
+                usedDisciplines,
+                equipmentUnpreventable,
+                cannotBeAggravated,
+                onlyEquipmentOrStrikePreventable);
+    }
+
+    /**
+     * Returns an updated copy of this packet tagged with {@code disciplines} used to play the strike.
+     *
+     * @param disciplines comma-separated lowercase discipline codes, may be null
+     * @return updated {@link DamagePacket}
+     */
+    public DamagePacket withUsedDisciplines(String disciplines) {
+        return new DamagePacket(
+                packetId,
+                targetMinionId,
+                sourceKind,
+                sourceEntityId,
+                sourceCardId,
+                damageType,
+                initialAmount,
+                preventedAmount,
+                fortitudeUnpreventable,
+                unpreventable,
+                burnsIfSentToTorpor,
+                fromHandStrike,
+                weaponEntityId,
+                ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines,
+                disciplines,
+                equipmentUnpreventable,
+                cannotBeAggravated);
+    }
+
+    /**
+     * Returns {@code true} if {@code disciplineCode} (case-insensitive, e.g., {@code "pot"}) was
+     * among the disciplines used to play this strike packet.
+     *
+     * @param disciplineCode lowercase or uppercase discipline code
+     * @return {@code true} when {@code disciplineCode} is present in {@link #usedDisciplines()}
+     */
+    public boolean hasUsedDiscipline(String disciplineCode) {
+        if (usedDisciplines == null || usedDisciplines.isBlank()
+                || disciplineCode == null || disciplineCode.isBlank()) {
+            return false;
+        }
+        String needle = disciplineCode.trim().toLowerCase(Locale.ROOT);
+        for (String token : usedDisciplines.split(",")) {
+            if (needle.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if a prevention source with {@code sourceDisciplines} is allowed
+     * to prevent this packet under {@link #onlyPreventableByDisciplines()}.
+     *
+     * @param sourceDisciplines lowercase discipline tokens required by the prevention source
+     * @return {@code true} when prevention is allowed by the discipline allowlist
+     */
+    public boolean allowsPreventionByDisciplines(Collection<String> sourceDisciplines) {
+        if (onlyPreventableByDisciplines == null || onlyPreventableByDisciplines.isBlank()) {
+            return true;
+        }
+        if (sourceDisciplines == null || sourceDisciplines.isEmpty()) {
+            return false;
+        }
+        Set<String> allowed = new HashSet<>();
+        for (String token : onlyPreventableByDisciplines.split(",")) {
+            String t = token.trim().toLowerCase(Locale.ROOT);
+            if (!t.isEmpty()) {
+                allowed.add(t);
+            }
+        }
+        for (String d : sourceDisciplines) {
+            if (d != null && allowed.contains(d.trim().toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns an updated copy of this packet with a different {@code onlyEquipmentOrStrikePreventable} flag.
+     *
+     * @param flag {@code true} if damage can only be prevented by equipment or other strikes
+     * @return updated {@link DamagePacket}
+     */
+    public DamagePacket withOnlyEquipmentOrStrikePreventable(boolean flag) {
+        return new DamagePacket(
+                packetId,
+                targetMinionId,
+                sourceKind,
+                sourceEntityId,
+                sourceCardId,
+                damageType,
+                initialAmount,
+                preventedAmount,
+                fortitudeUnpreventable,
+                unpreventable,
+                burnsIfSentToTorpor,
+                fromHandStrike,
+                weaponEntityId,
+                ignoresNonAggravatedImmunity,
+                onlyPreventableByDisciplines,
+                usedDisciplines,
+                equipmentUnpreventable,
+                cannotBeAggravated,
+                flag);
+    }
+
+    /**
+     * Returns the optional equipped weapon entity UUID that generated this packet.
+     *
+     * @return optional weapon entity UUID
+     */
+    public Optional<UUID> optionalWeaponEntityId() {
+        return Optional.ofNullable(weaponEntityId);
     }
 
     /**
@@ -147,7 +559,7 @@ public record DamagePacket(
      * @return encoded packet string
      */
     public String encode() {
-        return packetId
+        String base = packetId
                 + "|" + targetMinionId
                 + "|" + sourceKind.name()
                 + "|" + sourceEntityId
@@ -157,6 +569,39 @@ public record DamagePacket(
                 + "|" + preventedAmount
                 + "|" + (fortitudeUnpreventable ? "1" : "0")
                 + "|" + (unpreventable ? "1" : "0");
+        if (!burnsIfSentToTorpor && !fromHandStrike && weaponEntityId == null
+                && !ignoresNonAggravatedImmunity && onlyPreventableByDisciplines == null
+                && usedDisciplines == null && !equipmentUnpreventable && !cannotBeAggravated
+                && !onlyEquipmentOrStrikePreventable) {
+            return base;
+        }
+        String ext = base
+                + "|" + (burnsIfSentToTorpor ? "1" : "0")
+                + "|" + (fromHandStrike ? "1" : "0")
+                + "|" + (weaponEntityId != null ? weaponEntityId : "");
+        if (!ignoresNonAggravatedImmunity && onlyPreventableByDisciplines == null
+                && usedDisciplines == null && !equipmentUnpreventable && !cannotBeAggravated
+                && !onlyEquipmentOrStrikePreventable) {
+            return ext;
+        }
+        String ext2 = ext
+                + "|" + (ignoresNonAggravatedImmunity ? "1" : "0")
+                + "|" + (onlyPreventableByDisciplines != null ? onlyPreventableByDisciplines : "");
+        if (usedDisciplines == null && !equipmentUnpreventable && !cannotBeAggravated
+                && !onlyEquipmentOrStrikePreventable) {
+            return ext2;
+        }
+        String ext3 = ext2 + "|" + (usedDisciplines != null ? usedDisciplines : "");
+        if (!equipmentUnpreventable && !cannotBeAggravated && !onlyEquipmentOrStrikePreventable) {
+            return ext3;
+        }
+        String ext4 = ext3
+                + "|" + (equipmentUnpreventable ? "1" : "0")
+                + "|" + (cannotBeAggravated ? "1" : "0");
+        if (!onlyEquipmentOrStrikePreventable) {
+            return ext4;
+        }
+        return ext4 + "|1";
     }
 
     /**
@@ -170,7 +615,7 @@ public record DamagePacket(
     public static DamagePacket decode(String encoded) {
         Objects.requireNonNull(encoded, "encoded packet is null");
         String[] parts = encoded.split("\\|", -1);
-        if (parts.length < 8 || parts.length > 10) {
+        if (parts.length < 8 || parts.length > 19) {
             throw new IllegalArgumentException("Malformed DamagePacket encoding: '" + encoded + "'");
         }
         int id = Integer.parseInt(parts[0]);
@@ -182,9 +627,19 @@ public record DamagePacket(
         int initial = Integer.parseInt(parts[6]);
         int prevented = Integer.parseInt(parts[7]);
         boolean fortUnpreventable = parts.length >= 9 && "1".equals(parts[8]);
-        boolean isUnpreventable = parts.length == 10 && "1".equals(parts[9]);
+        boolean isUnpreventable = parts.length >= 10 && "1".equals(parts[9]);
+        boolean burnsOnTorpor = parts.length >= 11 && "1".equals(parts[10]);
+        boolean handStrike = parts.length >= 12 && "1".equals(parts[11]);
+        UUID weaponId = (parts.length >= 13 && !parts[12].isBlank()) ? UUID.fromString(parts[12]) : null;
+        boolean ignoresNonAgg = parts.length >= 14 && "1".equals(parts[13]);
+        String onlyDiscs = (parts.length >= 15 && !parts[14].isBlank()) ? parts[14] : null;
+        String usedDiscs = (parts.length >= 16 && !parts[15].isBlank()) ? parts[15] : null;
+        boolean equipUnprev = parts.length >= 17 && "1".equals(parts[16]);
+        boolean noAgg = parts.length >= 18 && "1".equals(parts[17]);
+        boolean onlyEquipOrStrike = parts.length >= 19 && "1".equals(parts[18]);
         return new DamagePacket(id, target, kind, sourceEntity, cardId, type, initial, prevented,
-                fortUnpreventable, isUnpreventable);
+                fortUnpreventable, isUnpreventable, burnsOnTorpor, handStrike, weaponId,
+                ignoresNonAgg, onlyDiscs, usedDiscs, equipUnprev, noAgg, onlyEquipOrStrike);
     }
 
     /**
@@ -244,6 +699,15 @@ public record DamagePacket(
         private int preventedAmount;
         private boolean fortitudeUnpreventable;
         private boolean unpreventable;
+        private boolean burnsIfSentToTorpor;
+        private boolean fromHandStrike;
+        private UUID weaponEntityId;
+        private boolean ignoresNonAggravatedImmunity;
+        private String onlyPreventableByDisciplines;
+        private String usedDisciplines;
+        private boolean equipmentUnpreventable;
+        private boolean cannotBeAggravated;
+        private boolean onlyEquipmentOrStrikePreventable;
 
         /**
          * Creates an empty damage packet builder.
@@ -362,6 +826,111 @@ public record DamagePacket(
         }
 
         /**
+         * Marks whether a vampire sent to torpor by this packet is burned instead
+         * (e.g., {@code Ahriman's Demesne [OBT]} per {@code [LSJ 20040608]}).
+         *
+         * @param burnsIfSentToTorpor {@code true} to burn instead of sending to torpor
+         * @return this builder
+         */
+        public Builder burnsIfSentToTorpor(boolean burnsIfSentToTorpor) {
+            this.burnsIfSentToTorpor = burnsIfSentToTorpor;
+            return this;
+        }
+
+        /**
+         * Marks whether this damage packet originated from a hand strike.
+         *
+         * @param fromHandStrike {@code true} if dealt by a hand strike
+         * @return this builder
+         */
+        public Builder fromHandStrike(boolean fromHandStrike) {
+            this.fromHandStrike = fromHandStrike;
+            return this;
+        }
+
+        /**
+         * Associates the equipped weapon entity UUID that generated this packet.
+         *
+         * @param weaponEntityId equipped weapon entity UUID, may be null
+         * @return this builder
+         */
+        public Builder weaponEntityId(UUID weaponEntityId) {
+            this.weaponEntityId = weaponEntityId;
+            return this;
+        }
+
+        /**
+         * Marks whether this damage packet bypasses non-aggravated damage immunity
+         * (e.g., {@code Cleave} {@code 100358}).
+         *
+         * @param ignoresNonAggravatedImmunity {@code true} to bypass non-aggravated immunity
+         * @return this builder
+         */
+        public Builder ignoresNonAggravatedImmunity(boolean ignoresNonAggravatedImmunity) {
+            this.ignoresNonAggravatedImmunity = ignoresNonAggravatedImmunity;
+            return this;
+        }
+
+        /**
+         * Restricts prevention of this damage packet to cards requiring at least one of the
+         * comma-separated discipline codes (e.g., {@code "for,vis"} for {@code Death of the Drum}).
+         *
+         * @param onlyPreventableByDisciplines comma-separated discipline codes, or {@code null}
+         * @return this builder
+         */
+        public Builder onlyPreventableByDisciplines(String onlyPreventableByDisciplines) {
+            this.onlyPreventableByDisciplines = onlyPreventableByDisciplines;
+            return this;
+        }
+
+        /**
+         * Tags the comma-separated lowercase discipline codes used to play the strike card that
+         * generated this packet (e.g., {@code "pot"} per {@code [LSJ 20011204-3]}).
+         *
+         * @param usedDisciplines comma-separated lowercase discipline codes, or {@code null}
+         * @return this builder
+         */
+        public Builder usedDisciplines(String usedDisciplines) {
+            this.usedDisciplines = usedDisciplines;
+            return this;
+        }
+
+        /**
+         * Marks whether this damage packet cannot be prevented by equipment (e.g., {@code Personal Scourge}).
+         *
+         * @param equipmentUnpreventable {@code true} if unpreventable by equipment
+         * @return this builder
+         */
+        public Builder equipmentUnpreventable(boolean equipmentUnpreventable) {
+            this.equipmentUnpreventable = equipmentUnpreventable;
+            return this;
+        }
+
+        /**
+         * Marks whether effects that would make this damage aggravated leave it normal instead
+         * (e.g., {@code Psychic Assault} {@code 101508}).
+         *
+         * @param cannotBeAggravated {@code true} to keep this damage normal
+         * @return this builder
+         */
+        public Builder cannotBeAggravated(boolean cannotBeAggravated) {
+            this.cannotBeAggravated = cannotBeAggravated;
+            return this;
+        }
+
+        /**
+         * Marks whether this damage can only be prevented by equipment or by other strikes
+         * (e.g., {@code Strike at the True Flesh} {@code 101885}).
+         *
+         * @param onlyEquipmentOrStrikePreventable {@code true} to restrict prevention to equipment/strikes
+         * @return this builder
+         */
+        public Builder onlyEquipmentOrStrikePreventable(boolean onlyEquipmentOrStrikePreventable) {
+            this.onlyEquipmentOrStrikePreventable = onlyEquipmentOrStrikePreventable;
+            return this;
+        }
+
+        /**
          * Builds the immutable {@link DamagePacket}.
          *
          * @return constructed {@link DamagePacket}
@@ -377,7 +946,15 @@ public record DamagePacket(
                     initialAmount,
                     preventedAmount,
                     fortitudeUnpreventable,
-                    unpreventable);
+                    unpreventable,
+                    burnsIfSentToTorpor,
+                    fromHandStrike,
+                    weaponEntityId,
+                    ignoresNonAggravatedImmunity,
+                    onlyPreventableByDisciplines,
+                    usedDisciplines,
+                    equipmentUnpreventable,
+                    cannotBeAggravated);
         }
     }
 }

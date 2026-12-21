@@ -10,6 +10,8 @@ import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.MarkerLifetime;
 import net.vekn.vtes.enums.Phase;
 import net.vekn.vtes.enums.Region;
+import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.MarkerLifetimes;
 import net.vekn.vtes.views.PlayerView;
@@ -75,11 +77,24 @@ public final class StandardTriggers {
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
                             unlockControlledPermanents(player);
+                            resolveCobraFangsUnlockTorpor(game, player);
                             StandardGameActions.returnTemporaryControlMinions(game);
                             clearTurnStartFlags(game, player);
                             resolveUncontestedPermanentsAndTitles(game, player);
                         }))
                 .build();
+    }
+
+    private static void resolveCobraFangsUnlockTorpor(Game game, PlayerView player) {
+        player.controlledPermanents().stream()
+                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && v.optionalBoolean(Attributes.COBRA_FANGS_TORPOR_PENDING, false))
+                .toList()
+                .forEach(v -> {
+                    v.set(Attributes.COBRA_FANGS_TORPOR_PENDING, (String) null);
+                    game.queue().push(Events.changeMinionRegion(
+                            v.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));
+                });
     }
 
     private static void unlockControlledPermanents(PlayerView player) {

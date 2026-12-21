@@ -1623,7 +1623,8 @@ public final class ClientStateSerializer {
                     && controllerId.equals(combat.actingPlayerId());
             boolean combatForcesDefendingOpen = combat.optionalBoolean(Attributes.OPEN_OPPONENT_HAND_IN_COMBAT, false)
                     && controllerId.equals(combat.defendingPlayerId());
-            return actingForcesOpen || defendingForcesOpen || combatForcesDefendingOpen;
+            boolean explicitCombatOpenHand = combat.isHandOpenForPlayer(controllerId);
+            return actingForcesOpen || defendingForcesOpen || combatForcesDefendingOpen || explicitCombatOpenHand;
         }).orElse(false);
     }
 

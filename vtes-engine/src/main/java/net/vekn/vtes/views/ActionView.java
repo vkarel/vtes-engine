@@ -193,6 +193,42 @@ public class ActionView extends View {
         if (sourceCard != null) {
             net.vekn.vtes.effects.standard.StandardGameActions.recordActionDisciplines(actionView, sourceCard);
         }
+        boolean hasPutrefactionSuperior = actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                && "101525".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                && att.optionalBoolean(Attributes.PUTREFACTION_SUPERIOR_ACTIVE, false));
+        if (hasPutrefactionSuperior) {
+            boolean isMortalAllyTrick = actingMinion.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false);
+            boolean isImbued = actingMinion.optionalCard().map(Card::isImbued).orElse(false);
+            boolean isAlly = actingMinion.optionalBoolean(Attributes.TEMP_COMBAT_ALLY, false)
+                    || actingMinion.optionalCard().map(c -> "Ally".equals(c.get(Card.TYPE))).orElse(false);
+            if (isMortalAllyTrick) {
+                int nextBlood = Math.max(0, actingMinion.optionalInteger(Attributes.BLOOD, 0) - 1);
+                actingMinion.set(Attributes.BLOOD, nextBlood);
+                if (nextBlood <= 0) {
+                    game.queue().push(Events.changeMinionRegion(
+                            actingMinionId, Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
+                }
+            } else if (isImbued || isAlly) {
+                int nextLife = Math.max(0, actingMinion.optionalInteger(Attributes.LIFE, 0) - 1);
+                actingMinion.set(Attributes.LIFE, nextLife);
+                if (nextLife <= 0) {
+                    game.queue().push(Events.changeMinionRegion(
+                            actingMinionId,
+                            isImbued ? Region.INCAPACITATED : Region.ASH_HEAP,
+                            RegionChangeCause.ZERO_LIFE));
+                }
+            } else {
+                int currentBlood = actingMinion.optionalInteger(Attributes.BLOOD, 0);
+                if (currentBlood > 0) {
+                    actingMinion.set(Attributes.BLOOD, currentBlood - 1);
+                } else {
+                    game.queue().push(Events.changeMinionRegion(
+                            actingMinionId, Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
+                }
+            }
+        }
         boolean directed = actionDef.isDirected(game, actionView);
         actionView.set(Attributes.DIRECTED, directed);
         if (directed) {
@@ -459,7 +495,11 @@ public class ActionView extends View {
         return action.optionalId(Attributes.SOURCE_CARD)
                 .flatMap(id -> findView(game, id))
                 .filter(View::isInPlay)
-                .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
+                .flatMap(v -> v.attachedToId()
+                        .flatMap(hid -> findView(game, hid))
+                        .filter(CardView.class::isInstance)
+                        .flatMap(h -> h.optionalId(Attributes.CONTROLLER))
+                        .or(() -> v.optionalId(Attributes.CONTROLLER)));
     }
 
     private static List<UUID> computeBlockingOrder(
@@ -1343,7 +1383,8 @@ public class ActionView extends View {
         int blockerIntercept = blockerView.integerValue(Attributes.INTERCEPT, 0).value();
         int actionIntercept = integerValue(Attributes.INTERCEPT, 0).value();
         int actorModifierIntercept = ActionModifier.actorInterceptDelta(game(), this, actorView, blockerView);
-        int blockerModifierIntercept = ActionModifier.blockerInterceptDelta(game(), this, actorView, blockerView);
+        int blockerModifierIntercept = ActionModifier.blockerInterceptDelta(game(), this, actorView, blockerView)
+                + trackersMarkInterceptBonus(actorView, blockerView);
         int dinPenalty = optionalBoolean(Attributes.DIN_OF_THE_DAMNED_ACTIVE, false)
                 ? dinOfTheDamnedSuppressedIntercept(blockerView)
                 : 0;
@@ -1356,7 +1397,8 @@ public class ActionView extends View {
         if (partnerOpt.isPresent()) {
             View partnerView = partnerOpt.get();
             int pBase = partnerView.integerValue(Attributes.INTERCEPT, 0).value();
-            int pMod = ActionModifier.blockerInterceptDelta(game(), this, actorView, partnerView);
+            int pMod = ActionModifier.blockerInterceptDelta(game(), this, actorView, partnerView)
+                    + trackersMarkInterceptBonus(actorView, partnerView);
             int pDin = optionalBoolean(Attributes.DIN_OF_THE_DAMNED_ACTIVE, false)
                     ? dinOfTheDamnedSuppressedIntercept(partnerView)
                     : 0;
@@ -1365,6 +1407,38 @@ public class ActionView extends View {
         int total = blockerIntercept + actionIntercept + actorModifierIntercept + blockerModifierIntercept
                 - dinPenalty + partnerIntercept;
         return ActionModifier.clampBlockerIntercept(game(), this, blockerView, total);
+    }
+
+    private int trackersMarkInterceptBonus(View actorView, View blockerView) {
+        if (actorView == null || blockerView == null) {
+            return 0;
+        }
+        return (int) actorView.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                        && "102003".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && Optional.of(blockerView.id()).equals(att.optionalId(Attributes.TRACKERS_MARK_MARKER)))
+                .count();
+    }
+
+    private int unholyPenanceBleedBonus(View actorView, PlayerView targetPlayer) {
+        if (actorView == null || targetPlayer == null) {
+            return 0;
+        }
+        UUID actorId = actorView.id();
+        UUID targetPlayerId = targetPlayer.id();
+        return (int) game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && "102072".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && Optional.of(actorId).equals(v.optionalId(Attributes.UNHOLY_PENANCE_OWNER))
+                        && v.attachedTo()
+                        .filter(host -> host.isInPlay()
+                                && targetPlayerId.equals(host.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .isPresent())
+                .count();
     }
 
     private int dinOfTheDamnedSuppressedIntercept(View blockerView) {
@@ -1436,9 +1510,9 @@ public class ActionView extends View {
         int deltaBleed = integerValue(Attributes.BLEED_AMOUNT, 0).value();
         PlayerView target = targetPlayer()
                 .or(() -> effectiveTargetPlayerId()
-                        .filter(game()::hasView)
-                        .map(id -> game().getView(id, PlayerView.class)))
+                        .flatMap(id -> findPlayerView(game(), id)))
                 .orElse(null);
+        int unholyBonus = unholyPenanceBleedBonus(actor, target);
         int dynamicEffectBleed = attachedEffects().stream()
                 .mapToInt(eff -> {
                     // Inevitability of the Void [AUS][NEC] (100974): +1 bleed per 10 cards in target's ash heap,
@@ -1456,7 +1530,7 @@ public class ActionView extends View {
                         return 0;
                     }
                 })
-                .sum();
+                .sum() + unholyBonus;
         int modifierBleed = ActionModifier.bleedDelta(game(), this, actor, target);
         return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + modifierBleed);
     }
@@ -1585,7 +1659,8 @@ public class ActionView extends View {
     }
 
     private boolean isBlockingForbiddenDirect(View candidateMinion) {
-        if (TimedMinionRestrictions.hasRestriction(candidateMinion, MinionRestriction.CANNOT_BLOCK)) {
+        if (TimedMinionRestrictions.hasRestriction(candidateMinion, MinionRestriction.CANNOT_BLOCK)
+                || candidateMinion.isUsedThisTurn("100907:restricted")) {
             return true;
         }
         if ("200502:take_control".equals(optionalString(Attributes.ACTION_DEFINITION_ID).orElse(null))
@@ -1593,6 +1668,18 @@ public class ActionView extends View {
             return true;
         }
         View actor = actingMinion();
+        if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isContested()
+                && "100977".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                && Optional.of(actor.id()).equals(att.optionalId(Attributes.INFECTION_CANNOT_BLOCK_ACTOR)))) {
+            return true;
+        }
+        if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                && "101244".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            return true;
+        }
         if (ActionModifier.isBlockingForbidden(game(), this, actor, candidateMinion)) {
             return true;
         }
@@ -1908,6 +1995,16 @@ public class ActionView extends View {
      */
     public void resumeSelectBlockersAfterCombat(UUID previousBlockerId) {
         set(Attributes.ACTION_OUTCOME, (String) null);
+        // [LSJ 20070808-1]: Continuing a blocked action card restores it from the ash heap to limbo.
+        optionalId(Attributes.SOURCE_CARD)
+                .flatMap(id -> findView(game(), id))
+                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                .ifPresent(c -> {
+                    c.moveTo(Region.AS_IS_PLAYED);
+                    c.optionalId(Attributes.OWNER)
+                            .flatMap(oid -> findPlayerView(game(), oid))
+                            .ifPresent(PlayerView::reconcile);
+                });
         returnFromFailedBlock(previousBlockerId, false);
     }
 

@@ -40,7 +40,7 @@ class AnarchsGangrelBatch2Test {
 
     @Test
     void boneSpurUpgradesHandDamageForRoundOrCombatIncludingAfterStrikesChosen() {
-        // Inferior [pro]: playable after strikes chosen (in DAMAGE_RESOLUTION), expires after round
+        // Inferior [pro]: playable after strikes chosen (in RESOLVE_STRIKES before strikes resolve), expires after round
         CardTestHarness t1 = CardTestHarness.threePlayer();
         CardView alice = t1.spawnVampire(t1.alice(), BRUNHILDE, 6);
         CardView bob = t1.spawnVampire(t1.bob(), FELICIA_MOSTROM, 5);
@@ -49,11 +49,13 @@ class AnarchsGangrelBatch2Test {
         CombatView c1 = t1.startCombatAtStep(alice, bob, CombatStep.CHOOSE_STRIKES, t1.alice());
         t1.chooseStrike(t1.alice(), StrikeKind.HAND_STRIKE);
         t1.chooseStrike(t1.bob(), StrikeKind.HAND_STRIKE);
-        assertThat(c1.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
+        assertThat(c1.step()).isEqualTo(CombatStep.RESOLVE_STRIKES);
 
-        // Play Bone Spur [pro] during DAMAGE_RESOLUTION -> upgrades pending hand damage to aggravated
+        // Play Bone Spur [pro] during RESOLVE_STRIKES -> upgrades hand damage to aggravated before resolution
         t1.playAction(t1.alice(), "100237", alice, boneSpurInf);
         assertThat(alice.blood()).isEqualTo(5);
+        t1.passCombatStep(); // RESOLVE_STRIKES -> DAMAGE_RESOLUTION
+        assertThat(c1.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
         assertThat(c1.pendingDamagePackets().stream()
                 .filter(p -> bob.id().equals(p.targetMinionId()))
                 .findFirst().orElseThrow().damageType()).isEqualTo(DamageType.AGGRAVATED);
@@ -334,6 +336,7 @@ class AnarchsGangrelBatch2Test {
         t2.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t2.playAction(t2.alice(), "101693", alice2, sting2);
         t2.chooseStrike(t2.bob(), StrikeKind.HAND_STRIKE);
+        t2.advanceCombatTo(CombatStep.DAMAGE_RESOLUTION);
         assertThat(c2.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
 
         t2.passCombatImpulseTo(t2.bob()).playAction(t2.bob(), "101790_2", bob2, skinSup);

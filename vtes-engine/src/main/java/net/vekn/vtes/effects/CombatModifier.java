@@ -809,6 +809,22 @@ public interface CombatModifier {
                 }
             }
         }
+        CombatView activeCombat = game.view().currentCombat().orElse(null);
+        if (activeCombat != null
+                && permanent.isInPlay()
+                && permanent.optionalCard()
+                .map(c -> "Retainer".equals(c.get(net.vekn.vtes.cards.Card.TYPE)))
+                .orElse(false)) {
+            UUID hostId = permanent.attachedToId().orElse(null);
+            if (hostId != null && activeCombat.isCombatant(hostId)) {
+                UUID oppId = activeCombat.opposingMinionId(hostId);
+                if (oppId != null && activeCombat.attachedEffects().stream()
+                        .filter(e -> oppId.equals(e.subjectId().orElse(null)) && e.hasRemainingUses())
+                        .anyMatch(e -> e.definition().opposingRetainersSuppressed())) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 
@@ -1024,6 +1040,14 @@ public interface CombatModifier {
                     return true;
                 }
             }
+        }
+        if (combat.committedStrikeSource(striker.id()).isEmpty()
+                && striker.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !isPermanentSuppressed(game, att)
+                && "101525".equals(att.optionalString(net.vekn.vtes.views.Attributes.CARD_ID).orElse(null))
+                && att.optionalBoolean(net.vekn.vtes.views.Attributes.PUTREFACTION_SUPERIOR_ACTIVE, false))) {
+            return true;
         }
         return false;
     }

@@ -226,20 +226,48 @@ class AnarchsGangsBatch1Test {
                 .toList();
         assertThat(alicePackets).hasSize(2);
 
-        // Play Skin of Rock [FOR] (prevent 2, SINGLE_USE): applying to a 1-dmg packet prevents 1 and exhausts it
+        // Play Skin of Rock [FOR] (prevent 2): splits across simultaneous packets in the same DAMAGE_RESOLUTION
         t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "101791_2", alice, skinSup);
         UUID skinSupEffId = t.findCombatEffectByCard(alice, "101791").id();
         t.preventDamage(t.alice(), alicePackets.get(0).packetId(), skinSupEffId, "prevent", 1);
-        // Unused 2nd point cannot carry over to the second packet
-        assertThatThrownBy(() -> t.preventDamage(t.alice(), alicePackets.get(1).packetId(), skinSupEffId, "prevent", 1))
-                .isInstanceOf(EngineInvalidArgumentException.class);
+        t.passCombatImpulseTo(t.alice());
+        t.preventDamage(t.alice(), alicePackets.get(1).packetId(), skinSupEffId, "prevent", 1);
+        t.passCombatStep(); // Bob's pending 1 damage resolves -> DAMAGE_RESOLUTION completes
+        assertThat(alice.blood()).isEqualTo(6);
+        // After DAMAGE_RESOLUTION finishes, Skin of Rock [FOR] expires and cannot carry over to a later strike
+        assertThat(combat.attachedEffects()).noneMatch(e -> e.id().equals(skinSupEffId));
 
-        // Play Skin of Rock [for] (prevent 1) to prevent the remaining 1-damage packet
-        t.passCombatImpulseTo(t.alice()).playAction(t.alice(), "101791", alice, skinInf);
+        // Verify [FOR] unused 2nd point does not carry over across separate DAMAGE_RESOLUTION steps
+        // and [for] prevents 1 damage in a single DAMAGE_RESOLUTION step
+        combat.clearRoundTrackers();
+        combat.set(Attributes.COMBAT_ROUND, 2);
+        int singlePktId = combat.nextDamageSequence();
+        combat.addPendingDamagePacket(net.vekn.vtes.effects.combat.DamagePacket.builder()
+                .packetId(singlePktId).targetMinionId(alice.id())
+                .sourceKind(DamageSourceKind.MINION).sourceEntityId(bob.id())
+                .damageType(DamageType.NORMAL).initialAmount(1).build());
+        combat.setStep(CombatStep.DAMAGE_RESOLUTION);
+        combat.setImpulsePlayer(t.alice().id());
+        CardView skinSup2 = t.spawnHandCard(t.alice(), "101791");
+        t.playAction(t.alice(), "101791_2", alice, skinSup2);
+        UUID skinSup2EffId = t.findCombatEffectByCard(alice, "101791").id();
+        t.preventDamage(t.alice(), singlePktId, skinSup2EffId, "prevent", 1);
+        // Unused 2nd point expired when DAMAGE_RESOLUTION completed — cannot carry over to later damage!
+        assertThat(combat.attachedEffects()).noneMatch(e -> e.id().equals(skinSup2EffId));
+
+        // Play Skin of Rock [for] (prevent 1) on a subsequent 1-damage packet
+        int thirdPktId = combat.nextDamageSequence();
+        combat.addPendingDamagePacket(net.vekn.vtes.effects.combat.DamagePacket.builder()
+                .packetId(thirdPktId).targetMinionId(alice.id())
+                .sourceKind(DamageSourceKind.MINION).sourceEntityId(bob.id())
+                .damageType(DamageType.NORMAL).initialAmount(1).build());
+        combat.setStep(CombatStep.DAMAGE_RESOLUTION);
+        combat.setImpulsePlayer(t.alice().id());
+        t.playAction(t.alice(), "101791", alice, skinInf);
         UUID skinInfEffId = combat.attachedEffects().stream()
                 .filter(e -> "101791:inf".equals(e.definition().id()))
                 .findFirst().orElseThrow().id();
-        t.preventDamage(t.alice(), alicePackets.get(1).packetId(), skinInfEffId, "prevent", 1);
+        t.preventDamage(t.alice(), thirdPktId, skinInfEffId, "prevent", 1);
         t.finishCombat();
 
         assertThat(alice.blood()).isEqualTo(6);

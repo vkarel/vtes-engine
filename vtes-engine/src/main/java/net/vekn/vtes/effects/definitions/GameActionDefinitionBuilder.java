@@ -56,7 +56,9 @@ public class GameActionDefinitionBuilder {
     private ToIntBiFunction<Game, GameActionView> variablePoolCostFn;
     private int bloodCostDelta;
     private boolean nonCombatant;
+    private boolean allowTorporNonCombatant;
     private boolean cancelWindow;
+    private boolean anyCancelSubject;
     private boolean endOfCombatReaction;
     private boolean beforeRangeCombatReaction;
     private boolean usableByLockedMinion;
@@ -440,6 +442,19 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Marks a {@link GameActionType#COMBAT} definition as playable by a non-combatant
+     * vampire in either the ready region or torpor (e.g. {@code Martyr's Resilience}
+     * per {@code [LSJ 20020416]}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder allowTorporNonCombatant() {
+        this.nonCombatant = true;
+        this.allowTorporNonCombatant = true;
+        return this;
+    }
+
+    /**
      * Marks a {@link GameActionType#COMBAT}, {@link GameActionType#MODIFIER}, or
      * {@link GameActionType#REACTION} definition as playable specifically during
      * {@link GameWindow#CANCEL_WINDOW} when the controller holds cancel priority.
@@ -448,6 +463,19 @@ public class GameActionDefinitionBuilder {
      */
     public GameActionDefinitionBuilder cancelWindow() {
         this.cancelWindow = true;
+        return this;
+    }
+
+    /**
+     * Marks a {@link GameActionType#COMBAT} cancel-window definition as usable by any vampire
+     * (including locked, in torpor, non-combatant, acting, or defending) rather than requiring a
+     * ready combatant (e.g., {@code Bliss [dom][pre]} per {@code [LSJ 20020416]}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder anyCancelSubject() {
+        this.cancelWindow = true;
+        this.anyCancelSubject = true;
         return this;
     }
 
@@ -1213,7 +1241,7 @@ public class GameActionDefinitionBuilder {
         final String actionName = this.name != null ? this.name : this.id;
         final GameActionType actionType = this.type;
         final DrawActionRole actionDrawRole = this.drawRole;
-        final List<GameActionArgument> actionArgs = List.copyOf(this.arguments);
+        final List<GameActionArgument> rawActionArgs = List.copyOf(this.arguments);
         final BiConsumer<Game, GameActionView> actionEvaluator = this.evaluator;
 
         final ReferendumDefinition resolvedRefDef;
@@ -1311,7 +1339,23 @@ public class GameActionDefinitionBuilder {
                 ? this.assignability
                 : (actionType == GameActionType.MASTER ? CardRequirements.isPlayer() : null);
         final BiPredicate<Game, View> actionMandatory = this.mandatoryPredicate;
-        final ProviderPredicate actionProviderUsability = this.providerUsability;
+        final List<GameActionArgument> actionArgs = (resolvedActionDef != null
+                && resolvedActionDef.actionKind() == ActionKind.ENTER_COMBAT)
+                ? rawActionArgs.stream()
+                .map(arg -> Attributes.TARGET_MINION.equals(arg.name())
+                        ? wrapEnterCombatTargetForOath(arg)
+                        : arg)
+                .toList()
+                : rawActionArgs;
+        final ProviderPredicate baseProviderUsability = this.providerUsability;
+        final ProviderPredicate actionProviderUsability = (resolvedActionDef != null
+                && resolvedActionDef.actionKind() == ActionKind.ENTER_COMBAT)
+                ? (game, provider, subject) -> (baseProviderUsability == null
+                || baseProviderUsability.test(game, provider, subject))
+                && (provider == null || subject == null
+                || !CardRequirements.isMinion().test(game, provider)
+                || net.vekn.vtes.cards.library.LibraryCardSupport.oathCountersFrom(subject, provider.id()) < 2)
+                : baseProviderUsability;
         final boolean isReflexFlag = this.reflexAction;
         final boolean isInPlayProvidedFlag = this.inPlayProvidedAbility;
         final boolean endOfCombatFlag = this.endOfCombatReaction;
@@ -1321,12 +1365,15 @@ public class GameActionDefinitionBuilder {
         final List<String> resolvedDisciplines = this.requiredDisciplines != null
                 ? List.copyOf(this.requiredDisciplines)
                 : CardRequirements.extractDisciplines(actionAssignability);
+        final boolean hasTargetCardArg = this.arguments.stream()
+                .anyMatch(a -> Attributes.TARGET_CARD.equals(a.name()));
         final BiPredicate<Game, View> baselineUsability = buildBaselineUsability(
-                actionType, this.outOfTurn, this.outOfTurnAllowOwnTurn, this.nonCombatant, this.cancelWindow,
-                endOfCombatFlag, beforeRangeCombatFlag, usableByLockedFlag,
+                actionType, this.outOfTurn, this.outOfTurnAllowOwnTurn, this.nonCombatant,
+                this.allowTorporNonCombatant, this.cancelWindow,
+                this.anyCancelSubject, endOfCombatFlag, beforeRangeCombatFlag, usableByLockedFlag,
                 isReflexFlag, isInPlayProvidedFlag, actionId, actionCardId.orElse(null),
                 effectiveLimitedBleed, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef,
-                resolvedDisciplines);
+                resolvedDisciplines, hasTargetCardArg);
         final BiPredicate<Game, View> actionUsability;
         if (baselineUsability != null && this.usability != null) {
             actionUsability = baselineUsability.and(this.usability);
@@ -1504,6 +1551,11 @@ public class GameActionDefinitionBuilder {
                     return false;
                 }
                 if (actionType == GameActionType.ACTION
+                        && subject != null
+                        && subject.isUsedThisTurn("100907:restricted")) {
+                    return false;
+                }
+                if (actionType == GameActionType.ACTION
                         && resolvedActionDef != null
                         && resolvedActionDef.actionKind() == ActionKind.POLITICAL
                         && subject != null
@@ -1548,6 +1600,23 @@ public class GameActionDefinitionBuilder {
                             .isPresent()) {
                         return false;
                     }
+                    // Fata Amria (100706): attached vampire cannot play cards requiring any superior Disciplines.
+                    boolean requiresSuperior = resolvedDisciplines.stream()
+                            .anyMatch(d -> d != null && !d.isBlank()
+                                    && d.equals(d.toUpperCase(java.util.Locale.ROOT))
+                                    && !d.equals(d.toLowerCase(java.util.Locale.ROOT)));
+                    if (requiresSuperior
+                            && subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                            && !att.isContested()
+                            && "100706".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        return false;
+                    }
+                    // Withering [THN] (102188): attached minion cannot play cards requiring Disciplines.
+                    if (subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                            && !att.isContested()
+                            && att.optionalBoolean(Attributes.WITHERING_NO_DISCIPLINES, false))) {
+                        return false;
+                    }
                     boolean discForbidden = CardRequirements.evaluateWithPlayAsVampire(
                             game, subject, actionCardId.orElse(null), actionType,
                             () -> resolvedDisciplines.stream()
@@ -1583,6 +1652,12 @@ public class GameActionDefinitionBuilder {
                     return false;
                 }
                 if (!isUsable(game, subject)) {
+                    return false;
+                }
+                if (actionType == GameActionType.COMBAT
+                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                        && !net.vekn.vtes.effects.CardCostCalculator.canAffordCombatCardAction(
+                        game, provider, subject, this)) {
                     return false;
                 }
                 return actionProviderUsability == null || actionProviderUsability.test(game, provider, subject);
@@ -1752,6 +1827,19 @@ public class GameActionDefinitionBuilder {
                         actionCardId.ifPresent(cid -> ongoing.recordPlayedEffect(actionType, subjId, cid));
                     });
                 }
+                if (actionType == GameActionType.COMBAT && actionView.parent() != null) {
+                    game.view().currentCombat().ifPresent(combat -> {
+                        if (actionView.subjectId().isPresent() && actionCardId.isPresent()) {
+                            combat.recordPlayedCombatCard(actionView.subjectId().get(), actionCardId.get());
+                        }
+                        if (actionView.subjectId().isPresent()) {
+                            String modeId = resolvedCombatEffectDef != null ? resolvedCombatEffectDef.id() : actionId;
+                            if (modeId != null && !modeId.isBlank()) {
+                                combat.recordPlayedCombatMode(actionView.subjectId().get(), modeId);
+                            }
+                        }
+                    });
+                }
                 if (actionType == GameActionType.COMBAT && actionView.parent() == null) {
                     Optional<CombatView> combatOpt = game.view().currentCombat();
                     if (combatOpt.isPresent()) {
@@ -1779,6 +1867,26 @@ public class GameActionDefinitionBuilder {
                                 : "";
                         combat.recordCombatLog("CARD", actionView.subjectId().orElse(null),
                                 playedName + modeSuffix + descSuffix);
+                        if (actionView.subjectId().isPresent() && actionCardId.isPresent()) {
+                            combat.recordPlayedCombatCard(actionView.subjectId().get(), actionCardId.get());
+                        }
+                        if ("101561".equals(actionCardId.orElse(null))) {
+                            String existingOnce = game.view().optionalString(Attributes.PLAYED_ONCE_PER_GAME_CARDS)
+                                    .orElse("");
+                            if (!Arrays.asList(existingOnce.split(",")).contains("101561")) {
+                                game.view().set(Attributes.PLAYED_ONCE_PER_GAME_CARDS,
+                                        existingOnce.isBlank() ? "101561" : existingOnce + ",101561");
+                            }
+                        }
+                        if (actionView.subjectId().isPresent()) {
+                            String modeId = resolvedCombatEffectDef != null ? resolvedCombatEffectDef.id() : actionId;
+                            if (modeId != null && !modeId.isBlank()) {
+                                combat.recordPlayedCombatMode(actionView.subjectId().get(), modeId);
+                            }
+                        }
+                        int tasteBeforeBlood = "101945".equals(actionCardId.orElse(null))
+                                ? actionView.subject().map(v -> v.optionalInteger(Attributes.BLOOD, 0)).orElse(0)
+                                : -1;
                         if (actionEvaluator != null) {
                             actionEvaluator.accept(game, actionView);
                         }
@@ -1796,16 +1904,44 @@ public class GameActionDefinitionBuilder {
                                     .cardId(actionCardId.orElse(null))
                                     .effectLevel(actionView.effectLevel().orElse(null))
                                     .build();
-                            UUID targetCardId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
-                            if (targetCardId != null) {
-                                effectView.set(Attributes.TARGET_CARD, targetCardId);
+                            String targetCardRaw = actionView.optionalString(Attributes.TARGET_CARD).orElse(null);
+                            if (targetCardRaw != null && !targetCardRaw.isBlank()) {
+                                effectView.set(Attributes.TARGET_CARD, targetCardRaw);
                             }
                             UUID targetMinionId = actionView.optionalId(Attributes.TARGET_MINION).orElse(null);
                             if (targetMinionId != null) {
                                 effectView.set(Attributes.TARGET_MINION, targetMinionId);
                             }
+                            Integer amountVal = actionView.optionalInteger(Attributes.AMOUNT).orElse(null);
+                            if (amountVal != null) {
+                                effectView.set(Attributes.AMOUNT, amountVal);
+                            }
+                            String optionVal = actionView.optionalString(Attributes.OPTION).orElse(null);
+                            if (optionVal != null && !optionVal.isBlank()) {
+                                effectView.set(Attributes.OPTION, optionVal);
+                            }
+                            effectView.set(Attributes.PLAYED_ROUND, combat.round());
+                            if (!playedDiscs.isEmpty()) {
+                                String discCsv = playedDiscs.stream()
+                                        .filter(d -> d != null && !d.isBlank())
+                                        .map(d -> d.trim().toLowerCase(java.util.Locale.ROOT))
+                                        .distinct()
+                                        .collect(java.util.stream.Collectors.joining(","));
+                                if (!discCsv.isEmpty()) {
+                                    effectView.set(Attributes.EFFECT_USED_DISCIPLINES, discCsv);
+                                }
+                            }
                             combat.reconcile();
                             resolvedCombatEffectDef.onAttach(game, combat, effectView);
+                        }
+                        if (tasteBeforeBlood >= 0 && actionView.subjectId().isPresent()) {
+                            UUID gainerId = actionView.subjectId().get();
+                            int afterBlood = game.hasView(gainerId)
+                                    ? game.getView(gainerId).optionalInteger(Attributes.BLOOD, 0)
+                                    : tasteBeforeBlood;
+                            if (afterBlood > tasteBeforeBlood && combat.isCombatant(gainerId)) {
+                                combat.recordOathEligiblePair(gainerId, combat.opposingMinionId(gainerId));
+                            }
                         }
                         actionView.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
                         actionView.subject().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
@@ -1817,13 +1953,33 @@ public class GameActionDefinitionBuilder {
                                 .map(id -> combat.isCombatant(id) && combat.declaredStrike(id).isEmpty())
                                 .orElse(false)) {
                             StrikeDefinition strikeDef = resolvedCombatEffectDef.strikeDefinition().get();
+                            UUID declaredWeaponId = null;
+                            boolean declaredFirstStrike = strikeDef.firstStrike();
+                            if (strikeDef.kind() == StrikeKind.HAND_STRIKE) {
+                                UUID targetWeaponId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
+                                if (targetWeaponId != null && game.hasView(targetWeaponId)) {
+                                    View weaponView = game.getView(targetWeaponId);
+                                    if (weaponView.isInPlay()
+                                            && !weaponView.isContested()
+                                            && actionView.subjectId().equals(weaponView.attachedToId())) {
+                                        var weaponDefOpt = weaponView.optionalCard()
+                                                .flatMap(net.vekn.vtes.cards.Card::weaponDefinition)
+                                                .filter(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE);
+                                        if (weaponDefOpt.isPresent()) {
+                                            declaredWeaponId = targetWeaponId;
+                                            declaredFirstStrike = declaredFirstStrike
+                                                    || weaponDefOpt.get().strike().firstStrike();
+                                        }
+                                    }
+                                }
+                            }
                             combat.chooseStrike(
                                     actionView.controllerId(),
                                     strikeDef.kind(),
-                                    null,
+                                    declaredWeaponId,
                                     effectView.id(),
                                     effectView.definitionId(),
-                                    strikeDef.firstStrike(),
+                                    declaredFirstStrike,
                                     strikeDef.continueActionAfterCombat());
                             return;
                         }
@@ -1875,7 +2031,8 @@ public class GameActionDefinitionBuilder {
                             }
                         }
                         if (combat.step() == stepBeforeAttach
-                                && combat.isInteractiveImpulseStep(combat.step())
+                                && (combat.isInteractiveImpulseStep(combat.step())
+                                || combat.step() == CombatStep.RESOLVE_STRIKES)
                                 && Optional.of(actionView.controllerId()).equals(combat.impulsePlayerId())) {
                             combat.recordImpulsePlay(actionView.controllerId());
                         }
@@ -1951,12 +2108,103 @@ public class GameActionDefinitionBuilder {
         return Optional.ofNullable(paidFallback);
     }
 
+    private static GameActionArgument wrapEnterCombatTargetForOath(GameActionArgument delegate) {
+        return new GameActionArgument() {
+            @Override
+            public String name() {
+                return delegate.name();
+            }
+
+            @Override
+            public String description() {
+                return delegate.description();
+            }
+
+            @Override
+            public String targetActionLabel() {
+                return delegate.targetActionLabel();
+            }
+
+            @Override
+            public ClientLocalizedText targetActionLabelI18n() {
+                return delegate.targetActionLabelI18n();
+            }
+
+            @Override
+            public GameActionArgument unwrap() {
+                return delegate.unwrap();
+            }
+
+            @Override
+            public boolean isApplicable(GameActionView actionView) {
+                return delegate.isApplicable(actionView);
+            }
+
+            @Override
+            public void evaluate(GameActionView actionView) {
+                delegate.evaluate(actionView);
+            }
+
+            private boolean forbiddenByOath(GameActionView actionView, String rawValue) {
+                if (actionView == null || rawValue == null || rawValue.isBlank()) {
+                    return false;
+                }
+                View actor = actionView.subject().orElse(null);
+                if (actor == null) {
+                    return false;
+                }
+                try {
+                    UUID targetId = UUID.fromString(rawValue.trim());
+                    return net.vekn.vtes.cards.library.LibraryCardSupport.oathCountersFrom(actor, targetId) >= 2;
+                } catch (IllegalArgumentException ignored) {
+                    return false;
+                }
+            }
+
+            @Override
+            public boolean validate(GameActionView actionView, net.vekn.vtes.messages.ArgumentValue value) {
+                if (value != null && forbiddenByOath(actionView, value.toCanonicalString())) {
+                    return false;
+                }
+                return delegate.validate(actionView, value);
+            }
+
+            @Override
+            public boolean validate(GameActionView actionView, String value) {
+                if (forbiddenByOath(actionView, value)) {
+                    return false;
+                }
+                return delegate.validate(actionView, value);
+            }
+
+            @Override
+            public boolean isValid(GameActionView actionView, String value) {
+                if (forbiddenByOath(actionView, value)) {
+                    return false;
+                }
+                return delegate.isValid(actionView, value);
+            }
+
+            @Override
+            public boolean validate(String value) {
+                return delegate.validate(value);
+            }
+
+            @Override
+            public boolean isValid(String value) {
+                return delegate.isValid(value);
+            }
+        };
+    }
+
     private static BiPredicate<Game, View> buildBaselineUsability(
             GameActionType actionType,
             boolean outOfTurn,
             boolean outOfTurnAllowOwnTurn,
             boolean nonCombatant,
+            boolean allowTorporNonCombatant,
             boolean cancelWindow,
+            boolean anyCancelSubject,
             boolean endOfCombatReaction,
             boolean beforeRangeCombatReaction,
             boolean usableByLockedMinion,
@@ -1968,10 +2216,16 @@ public class GameActionDefinitionBuilder {
             ActionDefinition actionDef,
             ActionEffectDefinition effectDef,
             CombatEffectDefinition combatEffectDef,
-            List<String> requiredDisciplines) {
+            List<String> requiredDisciplines,
+            boolean hasMeleeWeaponChoice) {
         if (cancelWindow && (actionType == GameActionType.COMBAT
                 || actionType == GameActionType.MODIFIER
                 || actionType == GameActionType.REACTION)) {
+            if (anyCancelSubject && actionType == GameActionType.COMBAT) {
+                return CardRequirements.allOf(
+                        CardRequirements.inWindow(GameWindow.CANCEL_WINDOW),
+                        CardRequirements.hasPriority());
+            }
             BiPredicate<Game, View> cancelBase = CardRequirements.allOf(
                     CardRequirements.inWindow(GameWindow.CANCEL_WINDOW),
                     CardRequirements.hasPriority(),
@@ -2055,6 +2309,15 @@ public class GameActionDefinitionBuilder {
                         (game, subject) -> !isActionProhibitedThisTurn(game, subject, actionKey, actionDef),
                         (game, subject) -> net.vekn.vtes.effects.ActionModifier
                                 .actionDefinitionProhibitionReason(game, subject, actionId).isEmpty());
+                if (net.vekn.vtes.effects.standard.StandardGameActions.RESCUE_SELF.equals(actionId)) {
+                    base = base.and((game, subject) -> subject == null || subject.attachedViews().stream()
+                            .noneMatch(att -> att.isInPlay()
+                                    && !att.isAnyContested()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                                    && "101251".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && Attributes.EFFECT_LEVEL_INFERIOR.equals(
+                                    att.optionalString(Attributes.EFFECT_LEVEL).orElse(null))));
+                }
                 if (actionDef != null && actionDef.putsVampireInPlay()) {
                     base = base.and(CardRequirements.isNonSterile());
                 }
@@ -2366,8 +2629,48 @@ public class GameActionDefinitionBuilder {
                         nonCombatant
                                 ? CardRequirements.not(CardRequirements.isCombatant())
                                 : CardRequirements.isCombatant(),
-                        CardRequirements.isReady(),
-                        CardRequirements.hasCombatImpulse());
+                        allowTorporNonCombatant
+                                ? CardRequirements.anyOf(
+                                CardRequirements.isReady(),
+                                CardRequirements.inRegion(Region.TORPOR))
+                                : CardRequirements.isReady(),
+                        nonCombatant
+                                ? (game, subject) -> game != null && subject != null
+                                && game.view().currentCombat().map(c -> {
+                                    if (c.impulsePlayerId().isEmpty()) {
+                                        return false;
+                                    }
+                                    UUID ctrl = subject.controllerId();
+                                    boolean isCombatPlayer = ctrl != null
+                                            && (ctrl.equals(c.actingPlayerId()) || ctrl.equals(c.defendingPlayerId()));
+                                    return !isCombatPlayer || ctrl.equals(c.impulsePlayerId().get());
+                                }).orElse(false)
+                                : CardRequirements.hasCombatImpulse());
+                if (!nonCombatant && cardId != null && !cardId.isBlank()) {
+                    String finalCardId = cardId;
+                    base = base.and((game, subject) -> {
+                        if (game == null || subject == null) {
+                            return false;
+                        }
+                        if (game.view().currentCombat()
+                                .map(cb -> cb.isCombatCardProhibitedForAction(subject.id(), finalCardId))
+                                .orElse(false)) {
+                            return false;
+                        }
+                        try {
+                            net.vekn.vtes.cards.Card c = game.cards().byId(finalCardId);
+                            if (c != null && c.isGrapple()
+                                    && game.view().currentCombat()
+                                    .map(cb -> cb.isGrappleCardForbidden(subject.id()))
+                                    .orElse(false)) {
+                                return false;
+                            }
+                        } catch (RuntimeException ignored) {
+                            // Non-card or unknown ID
+                        }
+                        return true;
+                    });
+                }
                 if (combatEffectDef != null && !combatEffectDef.usableSteps().isEmpty()) {
                     base = base.and(CardRequirements.inCombatStep(
                             combatEffectDef.usableSteps().toArray(CombatStep[]::new)));
@@ -2378,6 +2681,47 @@ public class GameActionDefinitionBuilder {
                     } else if (combatEffectDef.additionalStrikes() > 0) {
                         base = base.and(CardRequirements.canGainAdditionalStrike());
                     }
+                }
+                if (!nonCombatant && combatEffectDef != null
+                        && !combatEffectDef.preventionSpecs().isEmpty()
+                        && combatEffectDef.usableSteps().contains(CombatStep.DAMAGE_RESOLUTION)
+                        && !combatEffectDef.usableSteps().contains(CombatStep.BEFORE_RANGE)
+                        && !combatEffectDef.usableSteps().contains(CombatStep.BEFORE_STRIKES)
+                        && !combatEffectDef.usableSteps().contains(CombatStep.CHOOSE_STRIKES)) {
+                    List<DamagePreventionSpec> prevSpecs = combatEffectDef.preventionSpecs();
+                    boolean isFortCard = requiredDisciplines.stream()
+                            .anyMatch(d -> "for".equalsIgnoreCase(d) || "fortitude".equalsIgnoreCase(d));
+                    List<String> discCodes = List.copyOf(requiredDisciplines);
+                    boolean damageResOnly = combatEffectDef.usableSteps().equals(Set.of(CombatStep.DAMAGE_RESOLUTION));
+                    base = base.and((game, subject) -> {
+                        if (game == null || subject == null) {
+                            return false;
+                        }
+                        CombatView combat = game.view().currentCombat().orElse(null);
+                        if (combat == null || combat.step() != CombatStep.DAMAGE_RESOLUTION) {
+                            return true;
+                        }
+                        UUID subjectId = subject.id();
+                        boolean isStrikeDef = combatEffectDef.strikeDefinition().isPresent();
+                        List<DamagePacket> matchingPackets = combat.pendingDamagePackets().stream()
+                                .filter(p -> p.remaining() > 0
+                                        && !p.unpreventable()
+                                        && (!p.onlyEquipmentOrStrikePreventable() || isStrikeDef)
+                                        && subjectId.equals(p.targetMinionId())
+                                        && prevSpecs.stream().anyMatch(s -> s.matches(p)))
+                                .toList();
+                        if (matchingPackets.isEmpty()) {
+                            return false;
+                        }
+                        boolean hasAnyDiscRestriction = matchingPackets.stream()
+                                .anyMatch(p -> p.onlyPreventableByDisciplines() != null);
+                        if (!isFortCard && !hasAnyDiscRestriction) {
+                            return damageResOnly || !matchingPackets.isEmpty();
+                        }
+                        return matchingPackets.stream()
+                                .filter(p -> !isFortCard || !p.fortitudeUnpreventable())
+                                .anyMatch(p -> p.allowsPreventionByDisciplines(discCodes));
+                    });
                 }
                 if (!nonCombatant && combatEffectDef != null
                         && !combatEffectDef.maneuverGrants().isEmpty()
@@ -2397,6 +2741,10 @@ public class GameActionDefinitionBuilder {
                         UUID subjectId = subject.id();
                         if (!combat.isCombatant(subjectId)
                                 || subjectId.equals(combat.lastManeuverMinionId().orElse(null))) {
+                            return false;
+                        }
+                        if (combat.isTargetLegRestricted(subjectId)
+                                && !CombatView.isTargetLegAllowedDisciplines(requiredDisciplines)) {
                             return false;
                         }
                         CombatRange currentRange = combat.range();
@@ -2439,6 +2787,10 @@ public class GameActionDefinitionBuilder {
                                 || combat.isCannotPressThisRound(subjectId)) {
                             return false;
                         }
+                        if (combat.isTargetLegRestricted(subjectId)
+                                && !CombatView.isTargetLegAllowedDisciplines(requiredDisciplines)) {
+                            return false;
+                        }
                         boolean continuing = combat.pressContinues();
                         PressDirection concreteDir = continuing ? PressDirection.END : PressDirection.CONTINUE;
                         for (PressGrant grant : grants) {
@@ -2469,14 +2821,49 @@ public class GameActionDefinitionBuilder {
                         if (combat == null) {
                             return false;
                         }
-                        if (combat.step() != CombatStep.CHOOSE_STRIKES) {
+                        if (combat.isStrikeCardForbidden(subject.id())) {
+                            return false;
+                        }
+                        CombatStep currentStep = combat.step();
+                        if (currentStep == CombatStep.DETERMINE_RANGE) {
+                            if (!combat.isCombatant(subject.id())
+                                    || combat.committedStrikeSource(subject.id()).isPresent()) {
+                                return false;
+                            }
+                            StrikeCandidate candidate = StrikeCandidate.builder(strikeDef.kind())
+                                    .strikeDefinitionId(effectDefId)
+                                    .firstStrike(strikeDef.firstStrike())
+                                    .allowedRanges(strikeDef.allowedRanges())
+                                    .build();
+                            return combat.strikeRestrictionReason(subject.id(), candidate).isEmpty();
+                        }
+                        if (currentStep != CombatStep.CHOOSE_STRIKES) {
                             return true;
                         }
                         if (!combat.isCombatant(subject.id()) || combat.declaredStrike(subject.id()).isPresent()) {
                             return false;
                         }
                         if (combat.strikePass() == 0 && combat.committedStrikeSource(subject.id()).isPresent()) {
-                            return false;
+                            UUID committedId = combat.committedStrikeSource(subject.id()).get();
+                            boolean allowsCommittedMelee = (strikeDef.kind() == StrikeKind.WEAPON_STRIKE
+                                    || effectDefId.startsWith("100180:")
+                                    || (strikeDef.kind() == StrikeKind.HAND_STRIKE && hasMeleeWeaponChoice))
+                                    && subject.attachedViews().stream()
+                                    .filter(v -> committedId.equals(v.id()) && v.isInPlay() && !v.isContested())
+                                    .flatMap(v -> v.optionalCard().stream())
+                                    .flatMap(c -> c.weaponDefinition().stream())
+                                    .anyMatch(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE);
+                            boolean allowsCommittedGun = "101493".equals(cardId)
+                                    && subject.attachedViews().stream()
+                                    .filter(v -> committedId.equals(v.id()) && v.isInPlay() && !v.isContested())
+                                    .anyMatch(v -> v.optionalCard()
+                                            .filter(c -> !Boolean.parseBoolean(c.get(Attributes.NOT_GUN)))
+                                            .flatMap(net.vekn.vtes.cards.Card::weaponDefinition)
+                                            .map(w -> w.weaponType() == WeaponDefinition.WeaponType.RANGED)
+                                            .orElse(false));
+                            if (!allowsCommittedMelee && !allowsCommittedGun) {
+                                return false;
+                            }
                         }
                         if (!strikeDef.allowedRanges().contains(combat.range())) {
                             return false;
@@ -2486,7 +2873,28 @@ public class GameActionDefinitionBuilder {
                                 .firstStrike(strikeDef.firstStrike())
                                 .allowedRanges(strikeDef.allowedRanges())
                                 .build();
-                        return combat.strikeRestrictionReason(subject.id(), candidate).isEmpty();
+                        if (combat.strikeRestrictionReason(subject.id(), candidate).isEmpty()) {
+                            return true;
+                        }
+                        if (strikeDef.kind() == StrikeKind.HAND_STRIKE
+                                && hasMeleeWeaponChoice
+                                && !combat.isWeaponForbidden(subject.id())) {
+                            return subject.attachedViews().stream()
+                                    .filter(v -> v.isInPlay() && !v.isContested())
+                                    .anyMatch(v -> v.optionalCard()
+                                            .flatMap(net.vekn.vtes.cards.Card::weaponDefinition)
+                                            .filter(w -> w.weaponType() == WeaponDefinition.WeaponType.MELEE)
+                                            .map(w -> StrikeCandidate.builder(StrikeKind.WEAPON_STRIKE)
+                                                    .weaponCardId(v.id())
+                                                    .strikeDefinitionId(w.strike().id())
+                                                    .firstStrike(w.strike().firstStrike())
+                                                    .allowedRanges(w.strike().allowedRanges())
+                                                    .build())
+                                            .map(wc -> wc.usableAt(combat.range())
+                                                    && combat.strikeRestrictionReason(subject.id(), wc).isEmpty())
+                                            .orElse(false));
+                        }
+                        return false;
                     });
                 }
                 yield base;

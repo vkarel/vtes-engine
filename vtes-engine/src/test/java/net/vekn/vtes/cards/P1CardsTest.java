@@ -273,16 +273,9 @@ class P1CardsTest {
         var carrionDef = t.game().gameActionDefinitions().byId(carrion2.card().gameActionIds().get(1));
         assertThat(carrionDef.isUsable(t.game(), bobVamp)).isFalse();
 
-        t.advanceCombatTo(CombatStep.BEFORE_STRIKES);
-        if (t.alice().id().equals(combat.impulsePlayerId().orElse(null))) {
-            t.playCardAction(t.alice(), theft, 1, aliceVamp)
-                    .playCardAction(t.bob(), stick, 0, bobVamp);
-        } else {
-            t.playCardAction(t.bob(), stick, 0, bobVamp)
-                    .playCardAction(t.alice(), theft, 1, aliceVamp);
-        }
+        t.passCombatImpulseTo(t.bob()).playCardAction(t.bob(), stick, 0, bobVamp);
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
-                .chooseCardStrike(t.alice(), StrikeKind.SPECIAL, theft, "101966:sup")
+                .playCardAction(t.alice(), theft, 1, aliceVamp)
                 .chooseWeaponStrike(t.bob(), stick, "102169:strike");
 
         assertThat(bobVamp.blood()).isEqualTo(3);
@@ -307,7 +300,8 @@ class P1CardsTest {
         UUID soakEffId = t.findCombatEffectByCard(aliceVamp, "101817").id();
         t.preventDamage(t.alice(), cardPacket.packetId(), soakEffId, "prevent", 2);
 
-        assertThat(aliceVamp.blood()).isEqualTo(6);
+        // Superior Rolling with the Punches [FOR] burns 1 blood ([ANK 20210226]); all damage prevented.
+        assertThat(aliceVamp.blood()).isEqualTo(5);
     }
 
     @Test
@@ -521,7 +515,7 @@ class P1CardsTest {
         CardView tornSignpost = t3.spawnHandCard(t3.alice(), "101993");
         CardView skinOfSteel = t3.spawnHandCard(t3.bob(), "101792");
 
-        CombatView combat5 = t3.startCombatAtStep(defaultStrVamp, defender3, CombatStep.BEFORE_STRIKES, t3.alice());
+        CombatView combat5 = t3.startCombatAtStep(defaultStrVamp, defender3, CombatStep.BEFORE_RANGE, t3.alice());
         t3.playAction(t3.alice(), "101993_2", defaultStrVamp, tornSignpost)
                 .advanceCombatTo(CombatStep.CHOOSE_STRIKES)
                 .chooseWeaponStrike(t3.alice(), stick4, "102169:strike")

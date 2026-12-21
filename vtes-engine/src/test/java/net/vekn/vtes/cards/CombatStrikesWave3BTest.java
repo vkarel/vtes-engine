@@ -67,7 +67,7 @@ class CombatStrikesWave3BTest {
                 Arguments.of("102171", "102171_2", VAMP_ANI, CombatRange.LONG, 2, StrikeKind.SPECIAL, 4, DamageType.NORMAL, false, false),
                 Arguments.of("100368", "100368_2", VAMP_CEL, CombatRange.LONG, 1, StrikeKind.SPECIAL, 2, DamageType.NORMAL, false, false),
                 Arguments.of("101874", "101874_3", VAMP_VIS, CombatRange.LONG, 1, StrikeKind.SPECIAL, 3, DamageType.NORMAL, false, false),
-                Arguments.of("100328", "100328", VAMP_ANI, CombatRange.CLOSE, 1, StrikeKind.SPECIAL, 2, DamageType.NORMAL, false, false),
+                Arguments.of("100328", "100328", VAMP_ANI, CombatRange.CLOSE, 1, StrikeKind.HAND_STRIKE, 2, DamageType.NORMAL, false, false),
                 Arguments.of("100309", "100309_2", VAMP_THA, CombatRange.CLOSE, 2, StrikeKind.HAND_STRIKE, 5, DamageType.NORMAL, false, false),
                 Arguments.of("100503", "100503_2", VAMP_NEC, CombatRange.CLOSE, 1, StrikeKind.HAND_STRIKE, 2, DamageType.NORMAL, false, true),
                 Arguments.of("102091", "102091_2", VAMP_CEL, CombatRange.CLOSE, 1, StrikeKind.SPECIAL, 3, DamageType.NORMAL, true, false),
@@ -89,7 +89,12 @@ class CombatStrikesWave3BTest {
         combat.set(Attributes.COMBAT_RANGE, range);
         combat.set(Attributes.COMBAT_ROUND, round);
 
-        t.playAction(t.alice(), actionId, aliceVamp, card);
+        if ("100328".equals(cardId) || "100862".equals(cardId)) {
+            t.playAction(t.alice(), actionId, aliceVamp, card,
+                    CardTestHarness.Arg.of(Attributes.TARGET_CARD, ""));
+        } else {
+            t.playAction(t.alice(), actionId, aliceVamp, card);
+        }
         t.chooseStrike(t.bob(), range == CombatRange.LONG ? StrikeKind.NONE : StrikeKind.HAND_STRIKE);
 
         assertThat(combat.pendingDamagePackets()).anySatisfy(p -> {

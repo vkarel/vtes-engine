@@ -907,9 +907,9 @@ public interface ActionModifier {
         if (circleB != null) {
             return matchesExplicitCircle(circleB, a);
         }
-        int ca = a.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);
-        int cb = b.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);
-        return ca >= 0 && ca == cb;
+        // [LSJ 20020609]: Vampires without a circle designation are each in their own unique
+        // circle of one and do not share a circle based on crypt group.
+        return false;
     }
 
     private static String explicitBloodBrotherCircle(View v) {
@@ -931,6 +931,12 @@ public interface ActionModifier {
         if (explicitCircle.regionMatches(true, 0, "unique:", 0, 7)) {
             String targetId = explicitCircle.substring(7).trim();
             return targetId.equalsIgnoreCase(other.id().toString());
+        }
+        boolean printedBloodBrother = other.optionalCard()
+                .map(c -> "Blood Brother".equalsIgnoreCase(c.get(Card.CLAN)))
+                .orElse(false);
+        if (!printedBloodBrother) {
+            return false;
         }
         int explicitGroup = mapCircleNameToGroup(explicitCircle);
         int otherGroup = other.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);

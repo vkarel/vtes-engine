@@ -322,6 +322,7 @@ public final class StrikeDefinition {
                             .damageType(effectiveType)
                             .initialAmount(amount)
                             .fortitudeUnpreventable(fortitudeUnpreventable)
+                            .fromHandStrike(kind == StrikeKind.HAND_STRIKE)
                             .build());
                 })
                 .build();
@@ -432,6 +433,7 @@ public final class StrikeDefinition {
                             .damageType(effectiveType)
                             .initialAmount(amount)
                             .fortitudeUnpreventable(fortitudeUnpreventable)
+                            .fromHandStrike(kind == StrikeKind.HAND_STRIKE)
                             .build());
                 })
                 .build();

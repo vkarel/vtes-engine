@@ -24,6 +24,7 @@ final class GameActionAssigner {
             "101872:burn",
             "100084:burn_referendum",
             "101191:destroy",
+            "102003:enter_combat",
             "102101:enter_combat");
 
     private final View owner;
@@ -192,18 +193,12 @@ final class GameActionAssigner {
         Optional<UUID> hostId = owner.attachedToId();
         boolean attachedToNonPlayer = isAttachedToNonPlayer(game, hostId);
         if (attachedToNonPlayer) {
-            game.views()
-                    .filter(target -> target.id().equals(hostId.get()))
-                    .filter(View::canReceiveProvidedGameActions)
-                    .findFirst()
-                    .ifPresent(host -> provided.stream()
-                            .filter(def -> def.isAssignable(game, host))
-                            .forEach(def -> host.gameActionAssigner().add(ownerId, def)));
+            Set<UUID> ancestorHosts = collectAncestorHostIds(game, owner);
             for (View target : game.views().toList()) {
-                if (!target.canReceiveProvidedGameActions() || target.id().equals(hostId.get())) {
+                if (!target.canReceiveProvidedGameActions() || target.id().equals(ownerId)) {
                     continue;
                 }
-                if (target.type() == EntityType.PLAYER) {
+                if (ancestorHosts.contains(target.id()) || target.type() == EntityType.PLAYER) {
                     provided.stream()
                             .filter(def -> def.isAssignable(game, target))
                             .forEach(def -> target.gameActionAssigner().add(ownerId, def));
@@ -261,7 +256,7 @@ final class GameActionAssigner {
             Optional<UUID> attachedTarget = provider.attachedToId();
             boolean attachedToNonPlayer = isAttachedToNonPlayer(game, attachedTarget);
             boolean applies = attachedToNonPlayer
-                    ? (ownerId.equals(attachedTarget.get()) || owner.type() == EntityType.PLAYER)
+                    ? (collectAncestorHostIds(game, provider).contains(ownerId) || owner.type() == EntityType.PLAYER)
                     : !requiresAttachment(provider);
             provider.optionalCard().ifPresent(card -> card.providedGameActions(game)
                     .filter(def -> applies
@@ -279,6 +274,22 @@ final class GameActionAssigner {
     /**
      * Refreshes self and provided game actions for the owning view.
      */
+    private static Set<UUID> collectAncestorHostIds(Game game, View provider) {
+        Set<UUID> hosts = new LinkedHashSet<>();
+        UUID current = provider.attachedToId().orElse(null);
+        while (current != null && hosts.add(current)) {
+            if (!game.hasView(current)) {
+                break;
+            }
+            View hostView = game.getView(current);
+            if (hostView.type() == EntityType.PLAYER) {
+                break;
+            }
+            current = hostView.attachedToId().orElse(null);
+        }
+        return hosts;
+    }
+
     void refresh() {
         assignSelf();
         syncProvided();
