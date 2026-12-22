@@ -4189,4 +4189,170 @@ public interface Attributes {
      * {@code Week of Nightmares} ({@code 102166}) special hunt this turn.
      */
     String WEEK_OF_NIGHTMARES_HUNT_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("weekOfNightmaresHuntUsed");
+
+    /**
+     * Boolean attribute indicating that this minion cannot take any actions.
+     */
+    String CANNOT_ACT = "cannotAct";
+
+    /**
+     * UUID of the minion that recruited this ally into play (e.g., {@code Hexaped} {@code 100914}).
+     */
+    String RECRUITED_BY_MINION = "recruitedByMinion";
+
+    /**
+     * Boolean marker indicating this ally was recruited using the superior discipline level
+     * (e.g., {@code Infernal Servitor} {@code 100981} recruited at {@code [DAI]}).
+     */
+    String RECRUITED_WITH_SUPERIOR = "recruitedWithSuperior";
+
+    /**
+     * Boolean marker restricting a play-as-vampire ally to non-ally cards only
+     * ({@code Nocturn} {@code 101293}).
+     */
+    String PLAY_AS_VAMPIRE_NON_ALLY_ONLY = "playAsVampireNonAllyOnly";
+
+    /**
+     * Boolean marker enabling an ally to play basic cards of any attached {@code Master: Discipline}
+     * as a vampire ({@code Bima} {@code 100160}, {@code [LSJ 20071006]}).
+     */
+    String PLAY_AS_VAMPIRE_ATTACHED_DISCIPLINE = "playAsVampireAttachedDiscipline";
+
+    /**
+     * Boolean marker restricting a play-as-vampire ally to at most one discipline card per turn
+     * ({@code Ananasi Vampirephile} {@code 100051}).
+     */
+    String PLAY_AS_VAMPIRE_ONCE_PER_TURN = "playAsVampireOncePerTurn";
+
+    /**
+     * Sect name mimicked while an ally is playing discipline cards as a vampire
+     * ({@code Grey Thorne} {@code 100858} as {@code ANARCH}, {@code [ANK 20180731-1]}).
+     */
+    String PLAY_AS_VAMPIRE_SECT = "playAsVampireSect";
+
+    /**
+     * Boolean card/entity marker indicating this ally/minion cannot block actions
+     * ({@code Informant} {@code 100983}).
+     */
+    String CANNOT_BLOCK = "cannotBlock";
+
+    /**
+     * Boolean card/entity marker indicating this ally/minion cannot bleed
+     * ({@code Caiaphas Smith} {@code 100276}).
+     */
+    String CANNOT_BLEED = "cannotBleed";
+
+    /**
+     * Action-scoped UUID of {@code Brigitte Gebauer} ({@code 100254}) locked to grant +1 bleed
+     * (burns 1 life if blocked and combat occurs).
+     */
+    String BRIGITTE_BLEED_ALLY = MarkerLifetime.ACTION_END.key("brigitteBleedAlly");
+
+    /**
+     * Boolean marker on {@code Cry Wolf} ({@code 100475}) indicating it must enter combat as its
+     * mandatory minion action ({@code [LSJ 20090226]}).
+     */
+    String CRY_WOLF_MUST_ENTER_COMBAT = "cryWolfMustEnterCombat";
+
+    /**
+     * Action-scoped flag recording that {@code Harzomatuili} ({@code 100890}) already burned 1 life
+     * for +1 intercept during the current directed action.
+     */
+    String HARZOMATUILI_USED = MarkerLifetime.ACTION_END.key("harzomatuiliUsed");
+
+    /**
+     * Action-scoped flag recording that a {@code Neighborhood Watch Commander} ({@code 101270})
+     * already dealt 1 damage for the current unsuccessful action (max 1 copy per action).
+     */
+    String NEIGHBORHOOD_WATCH_USED = MarkerLifetime.ACTION_END.key("neighborhoodWatchUsed");
+
+    /**
+     * Integer count of pathos counters on an ash-heap retainer brought into play by
+     * {@code Ambrosius, The Ferryman} ({@code 100044}).
+     */
+    String AMBROSIUS_PATHOS_COUNTERS = "ambrosiusPathosCounters";
+
+    /**
+     * UUID of the recruiting Tremere antitribu linked to a Methuselah by {@code Hexaped}
+     * ({@code 100914}) via a link counter.
+     */
+    String HEXAPED_LINK_RECRUITER = "hexapedLinkRecruiter";
+
+    /**
+     * Action-scoped UUID of {@code Iara} ({@code 102382}) redirecting a blocked minion into combat
+     * with Iara instead of the acting minion.
+     */
+    String IARA_REDIRECT_COMBAT = MarkerLifetime.ACTION_END.key("iaraRedirectCombat");
+
+    /**
+     * Turn-scoped integer count of {@code Nocturn} ({@code 101293}) {@code [OBT]} recruits
+     * performed by a vampire this turn (cumulative +1 blood cost per additional recruit).
+     */
+    String NOCTURN_REPEAT_COUNT = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("nocturnRepeatCount");
+
+    /**
+     * Combat-round-1 boolean marker indicating {@code Ossian} ({@code 101333}) locks out
+     * opposing strikes/maneuvers unless opponent has Auspex ({@code [LSJ 20050201]}).
+     */
+    String OSSIAN_BLOOD_SPENT_ROUND = "ossianBloodSpentRound";
+
+    /**
+     * Action-scoped boolean indicating {@code Aaron Fletcher, Silent Investor} ({@code 102367})
+     * stored this face-down equipment card.
+     */
+    String AARON_STORED_EQUIPMENT = "aaronStoredEquipment";
+
+    /**
+     * Action-scoped UUID of an {@code Ohoyo Hopoksia (Bastet)} ({@code 101317}) locked to
+     * intercept incoming combat on behalf of a minion controlled by her Methuselah.
+     */
+    String OHOYO_INTERCEPTOR = MarkerLifetime.ACTION_END.key("ohoyoInterceptor");
+
+    /**
+     * Transient boolean marker set on a location when its controller declined to burn
+     * {@code Guardian Ghoul} ({@code 100867}) to prevent burning it.
+     */
+    String GUARDIAN_GHOUL_DECLINED = "guardianGhoulDeclined";
+
+    /**
+     * Turn-scoped marker indicating a minion was temporarily stolen by {@code Puppeteer}
+     * ({@code 101519}) until end of turn, storing the original controller UUID.
+     */
+    String PUPPETEER_ORIGINAL_CONTROLLER = "puppeteerOriginalController";
+
+    /**
+     * Boolean attribute on an Ally card restricting its {@code PLAY_AS_VAMPIRE_DISCIPLINES}
+     * ability to {@code Combat} cards only (e.g., {@code Reanimated Corpse} {@code 101563}).
+     */
+    String PLAY_AS_VAMPIRE_COMBAT_ONLY = "playAsVampireCombatOnly";
+
+    /**
+     * Boolean attribute on an Ally card enforcing that its multi-discipline
+     * {@code PLAY_AS_VAMPIRE_DISCIPLINES} ("X or Y") ability can satisfy at most one discipline
+     * requirement on a multi-discipline card ({@code [LSJ 20011217]}, {@code [LSJ 20090508]}).
+     */
+    String PLAY_AS_VAMPIRE_SINGLE_DISCIPLINE = "playAsVampireSingleDiscipline";
+
+    /**
+     * Boolean marker on a combat card stored out-of-play ({@link net.vekn.vtes.enums.Region#REMOVED})
+     * on {@code Shadow Court Satyr} ({@code 101737}).
+     */
+    String SATYR_STORED_COMBAT_CARD = "satyrStoredCombatCard";
+
+    /**
+     * Integer count of pathos counters on {@code Reanimated Corpse} ({@code 101563}).
+     */
+    String REANIMATED_CORPSE_PATHOS = "reanimatedCorpsePathos";
+
+    /**
+     * Turn-scoped boolean flag on an acting minion who successfully recruited {@code Repo Man}
+     * ({@code 101605}), unlocking them at the end of the turn if ready and uncontested.
+     */
+    String REPO_MAN_EOT_UNLOCK = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("repoManEotUnlock");
+
+    /**
+     * Combat-round-scoped comma-separated packet IDs to which {@code Valerie Diaz, Antigen Commander}
+     * ({@code 102245}) granted immunity to non-aggravated damage.
+     */
+    String VALERIE_DIAZ_IMMUNE_PACKETS = "valerieDiazImmunePackets";
 }

@@ -934,6 +934,31 @@ public class GameEventHandler {
                     return;
                 }
             }
+            // [ANK 20180928-1]: If an ally playing as a vampire spent its last life to pay for an
+            // action modifier, the action immediately fails; if to pay for a strike card, combat
+            // ends before strike resolution.
+            if (!actionView.optionalBoolean(Attributes.COST_FIZZLED, false)
+                    && actionView.subject().isPresent()) {
+                View payingSubj = actionView.subject().get();
+                boolean allyBurnedPayingCost = payingSubj.optionalCard().map(Card::isAlly).orElse(false)
+                        && !payingSubj.isInPlay();
+                if (allyBurnedPayingCost) {
+                    if (actionType == GameActionType.MODIFIER) {
+                        game.view().currentAction()
+                                .filter(a -> payingSubj.id().equals(a.actingMinionId()))
+                                .ifPresent(ActionView::failFromEffect);
+                        actionView.set(Attributes.COST_FIZZLED, true);
+                    } else if (actionType == GameActionType.COMBAT
+                            && actionView.definition().combatEffectDefinition()
+                                    .map(d -> d.strikeDefinition().isPresent())
+                                    .orElse(false)) {
+                        game.view().currentCombat()
+                                .filter(c -> c.isCombatant(payingSubj.id()))
+                                .ifPresent(CombatView::enterEndOfCombat);
+                        actionView.set(Attributes.COST_FIZZLED, true);
+                    }
+                }
+            }
             if (!actionView.optionalBoolean(Attributes.COST_FIZZLED, false)) {
                 java.util.Set<UUID> handBeforeDraw = (drawRole != DrawActionRole.NONE
                         && controllerView instanceof PlayerView drawingPlayer)
@@ -971,7 +996,18 @@ public class GameEventHandler {
                     }
                 }
                 actionView.definition().evaluate(game, actionView);
+                // Shadow Court Satyr (101737) [LSJ 20010716]: mark once-per-combat use of stored card,
+                // and clear SATYR_STORED_COMBAT_CARD if the card's own effect moved it out of REMOVED.
+                if (actionView.optionalBoolean("playedFromSatyr", false)) {
+                    actionView.subject().ifPresent(satyr -> satyr.markUsedInCombat("101737:use_card"));
+                    actionView.provider().ifPresent(storedCard -> {
+                        if (storedCard.optionalEnum(Attributes.REGION, Region.class, null) != Region.REMOVED) {
+                            storedCard.set(Attributes.SATYR_STORED_COMBAT_CARD, (String) null);
+                        }
+                    });
+                }
                 recordVicissitudePoisoningCardPlay(game, actionView);
+                recordAllyShard1CardPlayHooks(game, actionView);
                 // Track non-canceled Chimerstry action modifier plays for Permanency [chi] (101389)
                 // and clear Hay Ride / XTC-Laced Blood windows once a new minion action begins.
                 if (actionView.definition().type() == GameActionType.ACTION && controllerView instanceof PlayerView actingP) {
@@ -1629,6 +1665,12 @@ public class GameEventHandler {
             context.leave();
             return;
         }
+        // [LSJ 20060409]: If an ally would be sent to torpor (e.g., playing Reform Body as a vampire),
+        // it burns instead.
+        if (targetRegion == Region.TORPOR
+                && minionView.optionalCard().map(Card::isAlly).orElse(false)) {
+            targetRegion = Region.ASH_HEAP;
+        }
         if ((targetRegion == Region.TORPOR || targetRegion == Region.ASH_HEAP || targetRegion == Region.REMOVED)
                 && "200582".equals(minionView.optionalString(Attributes.CARD_ID).orElse(null))
                 && !minionView.isContested()) {
@@ -1755,6 +1797,7 @@ public class GameEventHandler {
             if (minionView.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) != 0) {
                 minionView.set(Attributes.HOSTAGE_COUNTERS, (String) null);
             }
+            clearTransientMinionAttributes(minionView);
             if (wasVampire && currentRegion == Region.READY) {
                 markCodeOfSamielUnlockEligible(game, minionView);
             }
@@ -2001,7 +2044,7 @@ public class GameEventHandler {
         context.leave();
     }
 
-    private static TriggerContext buildCardBurnedContext(
+    public static TriggerContext buildCardBurnedContext(
             Game game,
             View permanent,
             UUID previousControllerId,
@@ -2051,7 +2094,7 @@ public class GameEventHandler {
         return TriggerContext.cardBurned(permanent.id(), previousControllerId, targetRegion, meta);
     }
 
-    private static void dispatchCardBurnedTriggers(
+    public static void dispatchCardBurnedTriggers(
             Game game,
             UUID burnedId,
             List<Trigger> selfBurnTriggers,
@@ -2505,7 +2548,9 @@ public class GameEventHandler {
             // [RBK resolve-the-action]: If the acting minion left ready before block resolution
             // (e.g., Revelation of Despair [ser] burned a 1-life ally's last life, or Millicent Smith
             // burned the acting vampire), the action ends without entering combat.
-            UUID preResolveCombatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
+            UUID preResolveCombatActorId = action.optionalId(Attributes.IARA_REDIRECT_COMBAT)
+                    .or(() -> action.optionalId(Attributes.SLAVE_INTERCEPTOR))
+                    .orElse(actingMinionId);
             Region expectedActorRegion = action.definition().requiredActorRegion() != null
                     ? action.definition().requiredActorRegion()
                     : Region.READY;
@@ -2544,7 +2589,9 @@ public class GameEventHandler {
                         StandardGameActions.payBlood(actorForAelswith, 1);
                     }
                 }
-                UUID combatActorId = action.optionalId(Attributes.SLAVE_INTERCEPTOR).orElse(actingMinionId);
+                UUID combatActorId = action.optionalId(Attributes.IARA_REDIRECT_COMBAT)
+                        .or(() -> action.optionalId(Attributes.SLAVE_INTERCEPTOR))
+                        .orElse(actingMinionId);
                 boolean actorStillReady = game.getView(combatActorId)
                         .optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
                 PlayerView blockerController = game.view().player(blocker.controllerId());
@@ -2639,6 +2686,17 @@ public class GameEventHandler {
                             }
                         });
             }
+            // [ANK 20220507]: If a directed action burned a Red List minion outside combat, offer Trophy search.
+            UUID burnedId = action.optionalId(Attributes.BURNED_MINION_ID).orElse(null);
+            UUID killerId = action.optionalId(Attributes.BURNED_BY_MINION).orElse(null);
+            if (burnedId != null && killerId != null && game.hasView(burnedId) && game.hasView(killerId)) {
+                View burned = game.getView(burnedId);
+                View killer = game.getView(killerId);
+                if (burned.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                        && killer.isInPlay()) {
+                    StandardGameActions.openRedListTrophySearchIfApplicable(game, killer, burned);
+                }
+            }
         }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
@@ -2649,6 +2707,7 @@ public class GameEventHandler {
             }
         }
         checkVicissitudePoisoningBurn(game);
+        applyAllyShard1EndOfActionHooks(game, action, outcome);
         if (action.optionalBoolean("zhengaNeedsHandReplace", false)) {
             action.set("zhengaNeedsHandReplace", (String) null);
             game.queue().push(Events.drawToHandsize(action.actingPlayerId()));
@@ -3460,6 +3519,17 @@ public class GameEventHandler {
                             }
                         });
             }
+            // [ANK 20220507]: If a directed action burned a Red List minion outside combat, offer Trophy search.
+            UUID burnedId = action.optionalId(Attributes.BURNED_MINION_ID).orElse(null);
+            UUID killerId = action.optionalId(Attributes.BURNED_BY_MINION).orElse(null);
+            if (burnedId != null && killerId != null && game.hasView(burnedId) && game.hasView(killerId)) {
+                View burned = game.getView(burnedId);
+                View killer = game.getView(killerId);
+                if (burned.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                        && killer.isInPlay()) {
+                    StandardGameActions.openRedListTrophySearchIfApplicable(game, killer, burned);
+                }
+            }
         }
         if (outcome == ActionOutcome.SUCCESSFUL
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
@@ -3470,6 +3540,7 @@ public class GameEventHandler {
             }
         }
         checkVicissitudePoisoningBurn(game);
+        applyAllyShard1EndOfActionHooks(game, action, outcome);
         if (action.optionalBoolean("zhengaNeedsHandReplace", false)) {
             action.set("zhengaNeedsHandReplace", (String) null);
             game.queue().push(Events.drawToHandsize(action.actingPlayerId()));
@@ -4211,8 +4282,18 @@ public class GameEventHandler {
                                             || (def.isAssignable(game, actingPlayer)
                                             && def.isUsable(game, v, actingPlayer))))
                             .orElse(false));
+            boolean hasPlayableSelfPostActionUse = game.views()
+                    .filter(v -> v.isInPlay() && !v.isAnyContested())
+                    .filter(v -> actingPlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .anyMatch(v -> v.gameActionEntries().stream()
+                            .filter(e -> e.definition().isPostActionUse())
+                            .anyMatch(e -> e.definition().isUsable(
+                                    game,
+                                    e.providerId() != null ? game.getView(e.providerId()) : null,
+                                    v)));
             if (hasPlayablePostAction || hasPlayableAttachedPostAction
-                    || hasPlayableControlledPostAction || hasPlayablePostActionUnlock) {
+                    || hasPlayableControlledPostAction || hasPlayablePostActionUnlock
+                    || hasPlayableSelfPostActionUse) {
                 return true;
             }
         }
@@ -4450,6 +4531,108 @@ public class GameEventHandler {
         for (View v : toBurn) {
             game.queue().push(Events.changeMinionRegion(
                     v.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
+        }
+    }
+
+    private static void clearTransientMinionAttributes(View view) {
+        if (view == null) {
+            return;
+        }
+        for (String attr : List.of(
+                Attributes.STRENGTH,
+                Attributes.BLEED_AMOUNT,
+                Attributes.STEALTH,
+                Attributes.INTERCEPT,
+                Attributes.USED_THIS_TURN,
+                Attributes.COUNTERS,
+                Attributes.STARTING_LIFE,
+                Attributes.RECRUITED_BY_MINION,
+                Attributes.RECRUITED_WITH_SUPERIOR,
+                Attributes.PROHIBITED_ACTIONS_THIS_TURN,
+                Attributes.PUPPETEER_ORIGINAL_CONTROLLER,
+                Attributes.REANIMATED_CORPSE_PATHOS,
+                Attributes.SATYR_STORED_COMBAT_CARD,
+                "warGhoulSacrificeTriggered",
+                "rottingBehemothEnterTriggered",
+                "satyrEnterTriggered")) {
+            if (view.optionalEntityString(attr).isPresent()) {
+                view.set(attr, (String) null);
+            }
+        }
+    }
+
+    private static void recordAllyShard1CardPlayHooks(Game game, GameActionView actionView) {
+        if (game == null || actionView == null) {
+            return;
+        }
+        View subject = actionView.subject().orElse(null);
+        View provider = actionView.provider().orElse(null);
+        if (subject == null || !subject.isInPlay()) {
+            return;
+        }
+        boolean fromHand = actionView.optionalId(Attributes.PLAYED_FROM_HAND_CARD).isPresent();
+        if (fromHand && provider != null && !provider.id().equals(subject.id())) {
+            // Ananasi Vampirephile (100051): at most one [ani] card played as a vampire per turn.
+            if (("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN))
+                    || subject.booleanValue(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN, false).value())
+                    && provider.optionalCard().map(c -> c.get(net.vekn.vtes.cards.Disciplines.ANIMALISM) != null)
+                            .orElse(false)) {
+                subject.markUsedThisTurn("playAsVampire");
+            }
+            // Ossian (101333) [LSJ 20050201] [ANK 20210614]: track vampires who play an [aus] card
+            // during an action (prior to combat strike choice) for Ossian's round-1 lockout.
+            boolean isCombatCard = actionView.definition().type() == GameActionType.COMBAT;
+            if (!isCombatCard && CardRequirements.isVampire().test(game, subject)) {
+                boolean reqAus = actionView.definition().requiredDisciplines().stream()
+                        .anyMatch(d -> "aus".equalsIgnoreCase(d)
+                                || net.vekn.vtes.cards.Disciplines.AUSPEX.equalsIgnoreCase(d));
+                if (!reqAus && actionView.definition().requiredDisciplines().isEmpty()) {
+                    String el = actionView.optionalString(Attributes.EFFECT_LEVEL).orElse("");
+                    reqAus = "aus".equalsIgnoreCase(el)
+                            || (el.isBlank() && provider.optionalCard()
+                                    .map(c -> c.get(net.vekn.vtes.cards.Disciplines.AUSPEX) != null)
+                                    .orElse(false));
+                }
+                if (reqAus) {
+                    game.view().currentAction().ifPresent(act -> {
+                        String existing = act.optionalString("ausPlayedByMinions").orElse("");
+                        String token = subject.id().toString();
+                        if (existing.isBlank()) {
+                            act.set("ausPlayedByMinions", token);
+                        } else if (!java.util.Arrays.asList(existing.split(",")).contains(token)) {
+                            act.set("ausPlayedByMinions", existing + "," + token);
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    private static void applyAllyShard1EndOfActionHooks(Game game, ActionView action, ActionOutcome outcome) {
+        if (game == null || action == null) {
+            return;
+        }
+        View actor = action.actingMinion();
+        // Cry Wolf (100475) [ANK 20220116]: if recruit action is blocked, acting vampire goes to torpor.
+        if (outcome == ActionOutcome.BLOCKED
+                && action.sourceCard()
+                        .flatMap(v -> v.optionalString(Attributes.CARD_ID))
+                        .map("100475"::equals)
+                        .orElse(false)
+                && actor != null
+                && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && CardRequirements.isVampire().test(game, actor)) {
+            actor.set(Attributes.LOCKED, true);
+            game.queue().push(Events.changeMinionRegion(actor.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));
+        }
+        // Infernal Servitor (100981): remove from the game after a successful action.
+        if (outcome == ActionOutcome.SUCCESSFUL
+                && actor != null
+                && actor.isInPlay()
+                && !actor.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, actor)
+                && "100981".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+            game.queue().push(Events.changeMinionRegion(actor.id(), Region.REMOVED, RegionChangeCause.CARD_EFFECT));
         }
     }
 

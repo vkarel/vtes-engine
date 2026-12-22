@@ -115,12 +115,22 @@ public final class AllyCardHelpers {
 
     static GameActionDefinitionBuilder.ProviderPredicate providerSameControllerAsSubject() {
         return (game, provider, subject) -> provider != null && subject != null
-                && provider.isInPlay() && !provider.isContested()
+                && provider.isInPlay()
+                && !provider.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                 && provider.controllerId().equals(subject.controllerId());
     }
 
     static GameActionDefinitionBuilder stealBloodOrLifeAction(
             String actionId, String name, boolean otherPlayerOnly) {
+        return stealBloodOrLifeAction(actionId, name, otherPlayerOnly, false);
+    }
+
+    static GameActionDefinitionBuilder stealBloodOrLifeAction(
+            String actionId, String name, boolean otherPlayerOnly, boolean includeTorpor) {
+        Region[] regions = includeTorpor
+                ? new Region[]{Region.READY, Region.TORPOR}
+                : new Region[]{Region.READY};
         return GameActionDefinitionBuilder.create(actionId)
                 .name(name)
                 .action(ActionDefinition.builder(actionId)
@@ -128,31 +138,53 @@ public final class AllyCardHelpers {
                         .directed(true)
                         .resolveAction((game, action) -> {
                             View ally = action.actingMinion();
+                            if (ally == null || !ally.isInPlay() || ally.isAnyContested()) {
+                                return;
+                            }
                             action.targetMinion().ifPresent(target -> {
+                                Region reg = target.optionalEnum(Attributes.REGION, Region.class, null);
+                                boolean validRegion = reg == Region.READY || (includeTorpor && reg == Region.TORPOR);
+                                if (!validRegion
+                                        || target.isAnyContested()
+                                        || !isMinion().test(game, target)
+                                        || target.id().equals(ally.id())
+                                        || (otherPlayerOnly && ally.controllerId().equals(target.controllerId()))) {
+                                    return;
+                                }
                                 if (isVampire().test(game, target)) {
                                     int cur = target.optionalInteger(Attributes.BLOOD, 0);
                                     if (cur > 0) {
                                         target.set(Attributes.BLOOD, cur - 1);
                                         ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + 1);
                                     }
-                                } else if (isAlly().test(game, target)) {
+                                } else if (isAlly().test(game, target) || isImbued().test(game, target)) {
                                     int cur = target.optionalInteger(Attributes.LIFE, 0);
                                     if (cur > 0) {
                                         int rem = cur - 1;
                                         target.set(Attributes.LIFE, rem);
                                         ally.set(Attributes.LIFE, ally.optionalInteger(Attributes.LIFE, 0) + 1);
                                         if (rem <= 0) {
-                                            StandardGameActions.burnPermanentToAshHeap(game, target);
+                                            if (isImbued().test(game, target)) {
+                                                game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
+                                                        target.id(), Region.INCAPACITATED,
+                                                        net.vekn.vtes.enums.RegionChangeCause.ZERO_LIFE));
+                                            } else {
+                                                StandardGameActions.burnPermanentToAshHeap(game, target);
+                                            }
                                         }
                                     }
                                 }
                             });
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                        .entityTypes(EntityType.MINION)
-                        .regions(Region.READY)
+                        .description("Choose a minion to steal 1 blood or life from")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(regions)
                         .candidates(av -> av.subject().map(s -> av.game().views()
-                                .filter(v -> isMinion().test(av.game(), v) && isReady().test(av.game(), v)
+                                .filter(v -> isMinion().test(av.game(), v)
+                                        && !v.isAnyContested()
+                                        && (isReady().test(av.game(), v)
+                                                || (includeTorpor && inRegion(Region.TORPOR).test(av.game(), v)))
                                         && !s.id().equals(v.id())
                                         && (!otherPlayerOnly || !s.controllerId().equals(v.controllerId())))
                                 .map(View::id)
@@ -160,7 +192,10 @@ public final class AllyCardHelpers {
                         .build())
                 .assignable(isAlly())
                 .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked(),
-                        (game, s) -> game.views().anyMatch(v -> isMinion().test(game, v) && isReady().test(game, v)
+                        (game, s) -> game.views().anyMatch(v -> isMinion().test(game, v)
+                                && !v.isAnyContested()
+                                && (isReady().test(game, v)
+                                        || (includeTorpor && inRegion(Region.TORPOR).test(game, v)))
                                 && !s.id().equals(v.id())
                                 && (!otherPlayerOnly || !s.controllerId().equals(v.controllerId())))))
                 .usable(StandardGameActions.inPlaySelfProviderUsable());

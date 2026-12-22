@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class VampireWave10GTest {
 
-    private static final String CARD_ALIA = "100039";             // Alia, God's Messenger (Ally)
+    private static final String CARD_ALIA = "100855";             // Gregory Winter (Ally, no recruit req)
     private static final String CARD_ARSON = "100094";            // Arson (D action targeting location)
     private static final String CARD_BARRENS = "100135";          // The Barrens (Location)
     private static final String CARD_BLOOD_DOLL = "100199";       // Blood Doll (Master)

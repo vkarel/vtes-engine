@@ -233,6 +233,27 @@ public final class CardCostCalculator {
                         blood -= 1;
                     }
                 }
+                // Father Anthony (102380): cards requiring a Discipline played by a vampire in combat
+                // with Father Anthony cost an additional blood.
+                if (context.actionType() == GameActionType.COMBAT
+                        && context.payingMinion() != null
+                        && (context.sourceCardView() == null || !isInPlayRegion(context.sourceCardView()))
+                        && net.vekn.vtes.cards.CardRequirements.isVampire().test(game, context.payingMinion())
+                        && cardRequiresAnyDiscipline(context)) {
+                    CombatView combat = currentCombat.get();
+                    if (combat.isCombatant(context.payingMinion().id())) {
+                        UUID oppId = combat.opposingMinionId(context.payingMinion().id());
+                        if (oppId != null && game.hasView(oppId)) {
+                            View opp = game.getView(oppId);
+                            if (opp.isInPlay()
+                                    && !opp.isAnyContested()
+                                    && !CombatModifier.isPermanentSuppressed(game, opp)
+                                    && "102380".equals(opp.optionalString(Attributes.CARD_ID).orElse(null))) {
+                                blood += 1;
+                            }
+                        }
+                    }
+                }
             }
         }
         blood = Math.max(0, blood);
@@ -638,6 +659,13 @@ public final class CardCostCalculator {
         net.vekn.vtes.effects.definitions.GameActionDefinition gaDef = game.gameActionDefinitions()
                 .findById(targetAction.definition().id())
                 .orElse(null);
+        int aliaPoolSurcharge = (targetAction.isDirected()
+                && targetAction.targetMinion()
+                        .filter(m -> m.isInPlay()
+                                && !m.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, m)
+                                && "100039".equals(m.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .isPresent()) ? 1 : 0;
         CostContext context = new CostContext(
                 game,
                 card,
@@ -649,7 +677,7 @@ public final class CardCostCalculator {
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST),
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetAction.definition().variableBloodCost(game, targetAction),
-                targetAction.definition().variablePoolCost(game, targetAction),
+                targetAction.definition().variablePoolCost(game, targetAction) + aliaPoolSurcharge,
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.CONVICTION_COST),
                 0,
                 gaDef);
@@ -962,6 +990,26 @@ public final class CardCostCalculator {
         game.view().set(Attributes.PRIORITY_PLAYER, (UUID) null);
         game.view().setWindow(prevWindow);
         game.removeGameAction(payCostView);
+    }
+
+    private static boolean cardRequiresAnyDiscipline(CostContext context) {
+        if (context == null) {
+            return false;
+        }
+        if (context.gameActionDefinition() != null
+                && !context.gameActionDefinition().requiredDisciplines().isEmpty()) {
+            return true;
+        }
+        Card card = context.card();
+        if (card == null) {
+            return false;
+        }
+        for (String d : net.vekn.vtes.cards.Disciplines.ALL) {
+            if (card.get(d) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isInPlayRegion(View view) {

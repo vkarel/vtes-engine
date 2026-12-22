@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class VampireWave10DTest {
 
-    private static final String CARD_ALIA = "100039";             // Alia, God's Messenger (Ally)
+    private static final String CARD_ALIA = "100855";             // Gregory Winter (Ally, no recruit req)
     private static final String CARD_ANCILLA = "100065";        // Ancilla Empowerment (Political Action)
     private static final String CARD_CRYPTS_SONS = "100476";      // Crypt's Sons (Retainer)
     private static final String CARD_ENCHANT = "100640";        // Enchant Kindred ([pre] Action)

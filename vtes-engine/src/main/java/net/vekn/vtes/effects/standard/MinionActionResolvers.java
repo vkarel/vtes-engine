@@ -944,6 +944,22 @@ public final class MinionActionResolvers {
                 && net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(game, target, damageSource)) {
             return;
         }
+        if (!aggravated
+                && !target.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)
+                && (target.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
+                || target.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
+                        .orElse(false))) {
+            return;
+        }
+        // Remnant of the Endless Storm (101600): cap each damaging effect to at most 2 damage.
+        if (!target.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)
+                && "101600".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && amount > 2) {
+            amount = 2;
+        }
         if (aggravated && CardRequirements.isVampire().test(game, target)) {
             applyNonCombatAggravatedDamage(game, damageSource, target, amount);
             return;
@@ -1536,8 +1552,15 @@ public final class MinionActionResolvers {
             UUID subjectId,
             UUID parentActionId,
             Map<String, String> extraAttributes) {
+        UUID effectiveParentActionId = parentActionId != null
+                ? parentActionId
+                : game.view().currentAction()
+                        .filter(a -> a.state() == net.vekn.vtes.enums.ActionState.RESOLVING
+                                && !a.optionalBoolean("actionBodyResolved", false))
+                        .map(View::id)
+                        .orElse(null);
         UUID parentLogId = null;
-        if (parentActionId != null) {
+        if (effectiveParentActionId != null) {
             parentLogId = game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID).orElse(null);
         }
         if (parentLogId == null) {
@@ -1557,8 +1580,8 @@ public final class MinionActionResolvers {
                 .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
                 .attribute(Attributes.CURRENT_ARGUMENT_INDEX, "0")
                 .attribute(Attributes.SUBJECT, subjectId.toString());
-        if (parentActionId != null) {
-            builder.attribute(Attributes.ACTION, parentActionId.toString());
+        if (effectiveParentActionId != null) {
+            builder.attribute(Attributes.ACTION, effectiveParentActionId.toString());
         }
         if (parentLogId != null) {
             builder.attribute(Attributes.PARENT_LOG_ID, parentLogId.toString());

@@ -227,8 +227,28 @@ public final class CardBuilder {
      * @param subtype subtype name
      * @return this builder
      */
+    /**
+     * Appends a creature or card subtype (e.g. {@code Zombie}, {@code Ghoul}, {@code Mortal},
+     * {@code Operation Antigen}) without overwriting previously added subtypes.
+     *
+     * @param subtype subtype name
+     * @return this builder
+     */
     public CardBuilder subtype(String subtype) {
-        attributes.put(Card.SUBTYPE, subtype);
+        if (subtype == null || subtype.isBlank()) {
+            return this;
+        }
+        String existing = attributes.get(Card.SUBTYPE);
+        if (existing == null || existing.isBlank()) {
+            attributes.put(Card.SUBTYPE, subtype.trim());
+            return this;
+        }
+        for (String token : existing.split(",")) {
+            if (token.trim().equalsIgnoreCase(subtype.trim())) {
+                return this;
+            }
+        }
+        attributes.put(Card.SUBTYPE, existing + ", " + subtype.trim());
         return this;
     }
 
@@ -1073,6 +1093,26 @@ public final class CardBuilder {
     }
 
     /**
+     * Marks this card as unable to block actions (e.g., {@code Informant} {@code 100983}).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotBlock() {
+        this.attributes.put(Card.CANNOT_BLOCK, "true");
+        return this;
+    }
+
+    /**
+     * Marks this card as unable to bleed (e.g., {@code Caiaphas Smith} {@code 100276}).
+     *
+     * @return this builder
+     */
+    public CardBuilder cannotBleed() {
+        this.attributes.put(Card.CANNOT_BLEED, "true");
+        return this;
+    }
+
+    /**
      * Marks this vampire card as unable to perform political actions (e.g. Bela).
      *
      * @return this builder
@@ -1202,6 +1242,52 @@ public final class CardBuilder {
         if (capacity > 0) {
             this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_VAMPIRE_CAPACITY, Integer.toString(capacity));
         }
+        return this;
+    }
+
+    /**
+     * Allows an ally to play cards requiring the specified {@code disciplines} as a vampire of
+     * {@code sect} with the given {@code capacity}.
+     *
+     * @param disciplines comma- or space-separated discipline codes
+     * @param capacity    effective vampire capacity when playing those cards
+     * @param sect        effective vampire sect while playing those cards, or {@code null} for Independent
+     * @return this builder
+     */
+    public CardBuilder playDisciplineCardsAsVampire(String disciplines, int capacity, Sect sect) {
+        playDisciplineCardsAsVampire(disciplines, capacity);
+        if (sect != null) {
+            this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_VAMPIRE_SECT, sect.name());
+        }
+        return this;
+    }
+
+    /**
+     * Allows an ally to play cards requiring one of the specified {@code disciplines} ("X or Y")
+     * as a vampire with the given {@code capacity}, enforcing that at most one discipline
+     * requirement is satisfied per card ({@code [LSJ 20011217]}, {@code [LSJ 20090508]}).
+     *
+     * @param disciplines comma- or space-separated discipline codes
+     * @param capacity    effective vampire capacity when playing those cards
+     * @return this builder
+     */
+    public CardBuilder playSingleDisciplineCardsAsVampire(String disciplines, int capacity) {
+        playDisciplineCardsAsVampire(disciplines, capacity);
+        this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_VAMPIRE_SINGLE_DISCIPLINE, "true");
+        return this;
+    }
+
+    /**
+     * Allows an ally to play {@code Combat} cards only requiring the specified {@code disciplines}
+     * as a vampire with the given {@code capacity} (e.g., {@code Reanimated Corpse} {@code 101563}).
+     *
+     * @param disciplines comma- or space-separated discipline codes
+     * @param capacity    effective vampire capacity when playing those combat cards
+     * @return this builder
+     */
+    public CardBuilder playCombatDisciplineCardsAsVampire(String disciplines, int capacity) {
+        playDisciplineCardsAsVampire(disciplines, capacity);
+        this.attributes.put(net.vekn.vtes.views.Attributes.PLAY_AS_VAMPIRE_COMBAT_ONLY, "true");
         return this;
     }
 

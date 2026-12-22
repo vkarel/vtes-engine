@@ -25,7 +25,8 @@ public final class CardRequirements {
             UUID allyId,
             Set<String> inferiorDisciplines,
             Set<String> superiorDisciplines,
-            int capacity) {
+            int capacity,
+            Sect sect) {
     }
 
     private record ActiveCardPlay(UUID subjectId, Card card, net.vekn.vtes.enums.GameActionType actionType) {
@@ -74,7 +75,15 @@ public final class CardRequirements {
             return false;
         }
         String raw = view.get(Attributes.PLAY_AS_VAMPIRE_DISCIPLINES);
-        return raw != null && !raw.isBlank();
+        if (raw != null && !raw.isBlank()) {
+            return true;
+        }
+        if ("100981".equals(view.optionalString(Attributes.CARD_ID).orElse(null))
+                && view.optionalBoolean(Attributes.RECRUITED_WITH_SUPERIOR, false)) {
+            return true;
+        }
+        return "true".equalsIgnoreCase(view.get(Attributes.PLAY_AS_VAMPIRE_ATTACHED_DISCIPLINE))
+                || view.booleanValue(Attributes.PLAY_AS_VAMPIRE_ATTACHED_DISCIPLINE, false).value();
     }
 
     /**
@@ -108,6 +117,33 @@ public final class CardRequirements {
         if (def.type() == net.vekn.vtes.enums.GameActionType.ACTION
                 && isMinionImmuneToOtherPlayerAction(actionView.controllerId(), target)) {
             return true;
+        }
+        // Draeven Softfoot (100579): cards requiring Chimerstry [chi] cannot target him.
+        if ("100579".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(actionView.game(), target)
+                && requiresChimerstry(def.requiredDisciplines())) {
+            return true;
+        }
+        // Veneficti (102103): cannot be the target of a directed action performed by an ally
+        // or a vampire with capacity 6 or less.
+        if (def.type() == net.vekn.vtes.enums.GameActionType.ACTION
+                && "102103".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(actionView.game(), target)) {
+            boolean isVenefictiDirected;
+            try {
+                isVenefictiDirected = actionView.game().actionDefinitions().byId(def.id())
+                        .isDirected(actionView.game(), null);
+            } catch (NoSuchElementException e) {
+                isVenefictiDirected = false;
+            }
+            if (isVenefictiDirected) {
+                View actor = actionView.subject().orElse(null);
+                if (actor != null && (isAlly().test(actionView.game(), actor)
+                        || (isVampire().test(actionView.game(), actor)
+                        && hasMaxCapacity(6).test(actionView.game(), actor)))) {
+                    return true;
+                }
+            }
         }
         String immuneRaw = target.get(Attributes.UNTARGETABLE_BY_DIRECTED_DISCIPLINES);
         // True Faith (102040): attached host is immune to directed actions requiring [dom] or [pre].
@@ -152,6 +188,63 @@ public final class CardRequirements {
             if (req != null && immuneCodes.contains(req.trim().toLowerCase(java.util.Locale.ROOT))) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if {@code requiredDisciplines} includes Chimerstry ({@code chi}).
+     *
+     * @param requiredDisciplines list of required discipline codes, may be null
+     * @return {@code true} if Chimerstry is required
+     */
+    public static boolean requiresChimerstry(java.util.Collection<String> requiredDisciplines) {
+        if (requiredDisciplines == null || requiredDisciplines.isEmpty()) {
+            return false;
+        }
+        for (String req : requiredDisciplines) {
+            if (req != null
+                    && ("chi".equalsIgnoreCase(req.trim())
+                    || Disciplines.CHIMERSTRY.equalsIgnoreCase(req.trim()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if playing a card requiring {@code requiredDisciplines} is forbidden by
+     * {@code Draeven Softfoot} ({@code 100579}) because an active uncontested, unsuppressed Draeven
+     * is currently acting, blocking, or in combat.
+     *
+     * @param game                current game, may be null
+     * @param requiredDisciplines required discipline codes, may be null
+     * @return {@code true} if forbidden by Draeven Softfoot
+     */
+    public static boolean isBlockedByDraevenChimerstryBan(
+            Game game, java.util.Collection<String> requiredDisciplines) {
+        if (game == null || !requiresChimerstry(requiredDisciplines)) {
+            return false;
+        }
+        java.util.function.Predicate<View> isActiveDraeven = v -> v != null
+                && v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                && "100579".equals(v.optionalString(Attributes.CARD_ID).orElse(null));
+        ActionView action = game.view().currentAction().orElse(null);
+        if (action != null) {
+            if (isActiveDraeven.test(action.actingMinion())) {
+                return true;
+            }
+            if (action.blockingMinion().filter(isActiveDraeven).isPresent()) {
+                return true;
+            }
+        }
+        CombatView combat = game.view().currentCombat().orElse(null);
+        if (combat != null) {
+            View act = game.hasView(combat.actingMinionId()) ? game.getView(combat.actingMinionId()) : null;
+            View def = game.hasView(combat.defendingMinionId()) ? game.getView(combat.defendingMinionId()) : null;
+            return isActiveDraeven.test(act) || isActiveDraeven.test(def);
         }
         return false;
     }
@@ -246,6 +339,49 @@ public final class CardRequirements {
             Card card,
             net.vekn.vtes.enums.GameActionType actionType,
             BooleanSupplier evaluator) {
+        // Shadow Court Satyr (101737): once each combat, can play a combat card stored on itself
+        // as if from hand as a vampire (including disciplineless vampire combat cards per [LSJ 20080717],
+        // or choosing 1 basic discipline on a split-discipline card per [LSJ 20021210-2]).
+        if ("101737".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                && actionType == net.vekn.vtes.enums.GameActionType.COMBAT
+                && !subject.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject)
+                && !subject.isUsedInCombat("101737:use_card")
+                && game != null
+                && game.hasView(game.id())
+                && game.view().currentCombat().map(c -> c.isCombatant(subject.id())).orElse(false)
+                && subject.attachedViews().stream().anyMatch(att ->
+                        att.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false)
+                                && card.id().equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            Set<String> satyrCardDiscs = new HashSet<>();
+            for (String d : Disciplines.ALL) {
+                if (card.get(d) != null) {
+                    satyrCardDiscs.add(d);
+                }
+            }
+            PlayAsVampireContext prev = PLAY_AS_VAMPIRE_CONTEXT.get();
+            try {
+                if (satyrCardDiscs.isEmpty()) {
+                    PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(
+                            subject.id(), Set.of(), Set.of(), 0, Sect.INDEPENDENT));
+                    return evaluator.getAsBoolean();
+                }
+                for (String disc : satyrCardDiscs) {
+                    PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(
+                            subject.id(), Set.of(disc), Set.of(), 0, Sect.INDEPENDENT));
+                    if (evaluator.getAsBoolean()) {
+                        return true;
+                    }
+                }
+                return false;
+            } finally {
+                if (prev == null) {
+                    PLAY_AS_VAMPIRE_CONTEXT.remove();
+                } else {
+                    PLAY_AS_VAMPIRE_CONTEXT.set(prev);
+                }
+            }
+        }
         if (!hasPlayAsVampireDisciplines(subject)) {
             if (!game.hasView(game.id())) {
                 return evaluator.getAsBoolean();
@@ -277,7 +413,7 @@ public final class CardRequirements {
             }
             PlayAsVampireContext prev = PLAY_AS_VAMPIRE_CONTEXT.get();
             PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(
-                    subject.id(), Set.copyOf(grantedBasic), Set.of(), 0));
+                    subject.id(), Set.copyOf(grantedBasic), Set.of(), 0, null));
             try {
                 return evaluator.getAsBoolean();
             } finally {
@@ -286,6 +422,25 @@ public final class CardRequirements {
                 } else {
                     PLAY_AS_VAMPIRE_CONTEXT.set(prev);
                 }
+            }
+        }
+        if (("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN))
+                || subject.booleanValue(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN, false).value())
+                && subject.isUsedThisTurn("playAsVampire")) {
+            return evaluator.getAsBoolean();
+        }
+        if (("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_NON_ALLY_ONLY))
+                || subject.booleanValue(Attributes.PLAY_AS_VAMPIRE_NON_ALLY_ONLY, false).value())
+                && "Ally".equalsIgnoreCase(card.get(Card.TYPE))) {
+            return evaluator.getAsBoolean();
+        }
+        if ("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_COMBAT_ONLY))) {
+            if (actionType != net.vekn.vtes.enums.GameActionType.COMBAT) {
+                return evaluator.getAsBoolean();
+            }
+            String cardType = card.get(Card.TYPE);
+            if (cardType == null || !cardType.contains("Combat")) {
+                return evaluator.getAsBoolean();
             }
         }
         if ("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_NON_ACTION_ONLY))) {
@@ -315,14 +470,46 @@ public final class CardRequirements {
         Set<String> inferior = new HashSet<>();
         Set<String> superior = new HashSet<>();
         String raw = subject.get(Attributes.PLAY_AS_VAMPIRE_DISCIPLINES);
-        for (String token : raw.split("[,\\s]+")) {
-            if (token.isBlank()) {
-                continue;
+        if ((raw == null || raw.isBlank())
+                && "100981".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                && subject.optionalBoolean(Attributes.RECRUITED_WITH_SUPERIOR, false)) {
+            raw = "dai,obf";
+        }
+        if (raw != null && !raw.isBlank()) {
+            for (String token : raw.split("[,\\s]+")) {
+                if (token.isBlank()) {
+                    continue;
+                }
+                String key = resolveDisciplineKey(token);
+                inferior.add(key);
+                if (token.equals(token.toUpperCase()) && !token.equals(token.toLowerCase())) {
+                    superior.add(key);
+                }
             }
-            String key = resolveDisciplineKey(token);
-            inferior.add(key);
-            if (token.equals(token.toUpperCase()) && !token.equals(token.toLowerCase())) {
-                superior.add(key);
+        }
+        if ("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_ATTACHED_DISCIPLINE))
+                || subject.booleanValue(Attributes.PLAY_AS_VAMPIRE_ATTACHED_DISCIPLINE, false).value()) {
+            for (View att : subject.attachedViews()) {
+                if (!att.isInPlay()
+                        || att.isAnyContested()
+                        || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)) {
+                    continue;
+                }
+                Card attCard = att.optionalCard().orElse(null);
+                if (attCard != null && "Master".equals(attCard.get(Card.TYPE))
+                        && (attCard.hasSubtype("Discipline")
+                        || "true".equalsIgnoreCase(attCard.get(Attributes.DISCIPLINE_CARD))
+                        || attCard.get(Card.DISCIPLINE_MASTER) != null)) {
+                    String dmCode = attCard.get(Card.DISCIPLINE_MASTER);
+                    if (dmCode != null && !dmCode.isBlank()) {
+                        inferior.add(resolveDisciplineKey(dmCode.trim()));
+                    }
+                    for (String d : Disciplines.ALL) {
+                        if (attCard.attributeEffects().stream().anyMatch(e -> d.equals(e.attribute()))) {
+                            inferior.add(d);
+                        }
+                    }
+                }
             }
         }
         boolean matchesAny = cardDisciplines.stream().anyMatch(inferior::contains);
@@ -330,9 +517,43 @@ public final class CardRequirements {
             return evaluator.getAsBoolean();
         }
         int cap = subject.optionalInteger(Attributes.PLAY_AS_VAMPIRE_CAPACITY, 0);
+        Sect pavSect = null;
+        String rawPavSect = subject.get(Attributes.PLAY_AS_VAMPIRE_SECT);
+        if ((rawPavSect == null || rawPavSect.isBlank())
+                && ("100858".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                || "102128".equals(subject.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            rawPavSect = Sect.ANARCH.name();
+        }
+        if (rawPavSect != null && !rawPavSect.isBlank()) {
+            try {
+                pavSect = Sect.valueOf(rawPavSect.trim().toUpperCase(java.util.Locale.ROOT));
+            } catch (IllegalArgumentException ignored) {
+                pavSect = null;
+            }
+        }
+        // [LSJ 20020503] [LSJ 20060126]: Allies without a specified sect count as Independent when playing as a vampire.
+        if (pavSect == null) {
+            pavSect = Sect.INDEPENDENT;
+        }
+        boolean singleDisciplineOnly = "true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_SINGLE_DISCIPLINE));
         PlayAsVampireContext prev = PLAY_AS_VAMPIRE_CONTEXT.get();
-        PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(subject.id(), inferior, superior, cap));
         try {
+            if (singleDisciplineOnly && inferior.size() > 1) {
+                // [LSJ 20011217] [LSJ 20090508]: "X or Y" play-as-vampire can satisfy at most one discipline per card.
+                for (String disc : inferior) {
+                    if (!cardDisciplines.contains(disc)) {
+                        continue;
+                    }
+                    Set<String> supForDisc = superior.contains(disc) ? Set.of(disc) : Set.of();
+                    PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(
+                            subject.id(), Set.of(disc), supForDisc, cap, pavSect));
+                    if (evaluator.getAsBoolean()) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(subject.id(), inferior, superior, cap, pavSect));
             return evaluator.getAsBoolean();
         } finally {
             if (prev == null) {
@@ -1541,6 +1762,15 @@ public final class CardRequirements {
                     || isWinterlichChangelingRecruit(game, subject)) {
                 return true;
             }
+            if (subject.optionalCard().map(Card::isAlly).orElse(false)) {
+                PlayAsVampireContext pav = activePlayAsVampire(subject);
+                if (pav != null && pav.sect() == sect) {
+                    return true;
+                }
+                // [ANK 20230417]: Library Card.SECT on an ally is a recruit requirement, NOT an in-play sect.
+                String rawEntitySect = subject.optionalEntityString(Attributes.SECT).orElse(null);
+                return rawEntitySect != null && sect.name().equalsIgnoreCase(rawEntitySect.trim());
+            }
             return subject.enumValue(Attributes.SECT, Sect.class).value() == sect;
         };
     }
@@ -1598,6 +1828,17 @@ public final class CardRequirements {
                     || isWinterlichChangelingRecruit(game, subject)) {
                 return true;
             }
+            if (subject.optionalCard().map(Card::isAlly).orElse(false)) {
+                PlayAsVampireContext pav = activePlayAsVampire(subject);
+                if (pav != null && pav.sect() != null) {
+                    return allowed.contains(pav.sect());
+                }
+                String rawEntitySect = subject.optionalEntityString(Attributes.SECT).orElse(null);
+                if (rawEntitySect == null || rawEntitySect.isBlank()) {
+                    return false;
+                }
+                return allowed.stream().anyMatch(s -> s.name().equalsIgnoreCase(rawEntitySect.trim()));
+            }
             Sect actual = subject.enumValue(Attributes.SECT, Sect.class).value();
             return actual != null && allowed.contains(actual);
         };
@@ -1617,6 +1858,17 @@ public final class CardRequirements {
             }
             if (isTegyriusAllegianceCamarilla(subject)) {
                 return sect != Sect.CAMARILLA;
+            }
+            if (subject.optionalCard().map(Card::isAlly).orElse(false)) {
+                PlayAsVampireContext pav = activePlayAsVampire(subject);
+                if (pav != null && pav.sect() != null) {
+                    return pav.sect() != sect;
+                }
+                String rawEntitySect = subject.optionalEntityString(Attributes.SECT).orElse(null);
+                if (rawEntitySect == null || rawEntitySect.isBlank()) {
+                    return false;
+                }
+                return !sect.name().equalsIgnoreCase(rawEntitySect.trim());
             }
             Sect actual = subject.enumValue(Attributes.SECT, Sect.class).value();
             return actual != null && actual != sect;

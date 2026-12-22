@@ -51,6 +51,7 @@ class TwoPlayerActionModifiersBatchATest {
                 "101056", // Kine Resources Contested
                 "101318", // Old Friends
                 "101387", // Perfect Paragon
+                "101411", // Political Ally
                 "102278", // Ominous Chorus
                 "102285", // Where the Veil Thins
                 "102308", // Absolute Tyranny
@@ -347,7 +348,7 @@ class TwoPlayerActionModifiersBatchATest {
     void perfectParagonReducesInterceptForAlliesAndYoungerVampiresOnly() {
         TwoPlayerFixture f = createFixture("201736", "201711"); // Agnieszka (PRE, cap 10) vs Braden (cap 4)
         f.bobVamp().set(Attributes.INTERCEPT, 1);
-        View bobAlly = createCard(f.game(), f.bob(), "100298", Region.READY); // Carlton Van Wyk
+        View bobAlly = createCard(f.game(), f.bob(), "101411", Region.READY); // Political Ally (0 innate intercept)
         bobAlly.set(Attributes.INTERCEPT, 1);
         View bobOlder = createMinion(f.game(), f.bob(), "201733", Region.READY, 4); // cap 10
         bobOlder.set(Attributes.INTERCEPT, 1);
@@ -525,7 +526,8 @@ class TwoPlayerActionModifiersBatchATest {
     @Test
     void unthinkableHumiliationChargesBloodOrLifeAndReducesIntercept() {
         TwoPlayerFixture f = createFixture("201733", "201711"); // Aaradhya (Power & Inner Voice, POT PRE)
-        View bobAlly = createCard(f.game(), f.bob(), "100298", Region.READY); // life 2
+        View bobAlly = createCard(f.game(), f.bob(), "101411", Region.READY); // Political Ally (0 innate intercept)
+        bobAlly.set(Attributes.LIFE, 2);
         bobAlly.set(Attributes.INTERCEPT, 1);
         View uh = createCard(f.game(), f.alice(), "102346", Region.HAND);
 

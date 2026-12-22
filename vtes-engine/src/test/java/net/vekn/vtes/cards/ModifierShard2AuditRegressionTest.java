@@ -384,7 +384,7 @@ class ModifierShard2AuditRegressionTest {
         t.playCardAction(t.alice(), lobo, 0, vic);
         t.resolveCurrentActionUnblocked();
 
-        assertThat(ally.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.UNCONTROLLED);
+        assertThat(ally.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.READY);
         assertThat(lobo.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.IN_PLAY);
         assertThat(lobo.attachedToId()).contains(ally.id());
         assertThat(ally.optionalBoolean(Attributes.LOCKED, false)).isTrue();

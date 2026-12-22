@@ -136,7 +136,7 @@ class NewBlood3CTzimisceTest {
                 .isEqualTo(StandardGameActions.WAR_GHOUL_SACRIFICE);
         t.provideArg(t.alice(), Attributes.TARGET_CARD, fodder);
         assertThat(fodder.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(vozhd.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(vozhd.region()).isEqualTo(Region.READY);
 
         // Move Vozhd to ready for combat tests
         vozhd.moveTo(Region.READY);
@@ -157,16 +157,13 @@ class NewBlood3CTzimisceTest {
         assertThat(bloodFury.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(combat.declaredStrike(antonio.id())).isEmpty();
 
-        // 3. Prevent 1 damage during DAMAGE_RESOLUTION
+        // 3. Prevent 1 damage during DAMAGE_RESOLUTION via passive 102363:prevent_1 combat effect
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         assertThat(combat.step()).isEqualTo(CombatStep.DAMAGE_RESOLUTION);
-        assertThat(isUsable(t, "102363:prevent", vozhd, vozhd)).isTrue();
-        t.playAction(t.alice(), "102363:prevent", vozhd, vozhd);
         var preventEffect = combat.attachedEffects().stream()
-                .filter(e -> "102363:prevent_eff".equals(e.definition().id()))
+                .filter(e -> "102363:prevent_1".equals(e.definition().id()))
                 .findFirst().orElseThrow();
-        t.passCombatImpulse(t.bob());
-        combat.preventDamage(t.alice().id(), preventEffect.id(), "prevent",
+        combat.preventDamage(t.alice().id(), preventEffect.id(), "102363:prevent_1_spec",
                 t.damagePacketFor(vozhd).packetId(), 1);
         t.advanceCombatTo(CombatStep.PRESS);
         // Prevented the 1 damage from Antonio's hand strike -> life stays 4

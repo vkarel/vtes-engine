@@ -101,6 +101,14 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     String SCARCE = "scarce";
     /**
+     * Cannot-block trait attribute key (minion cannot block actions).
+     */
+    String CANNOT_BLOCK = "cannotBlock";
+    /**
+     * Cannot-bleed trait attribute key (minion cannot attempt bleed actions).
+     */
+    String CANNOT_BLEED = "cannotBleed";
+    /**
      * Blood Cursed trait attribute key (vampire cannot commit diablerie).
      */
     String BLOOD_CURSED = "bloodCursed";
@@ -319,6 +327,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean cannotAct() {
         return Boolean.parseBoolean(get(CANNOT_ACT));
+    }
+
+    /**
+     * Checks whether this card is permanently prohibited from blocking actions.
+     *
+     * @return {@code true} if cannot block, {@code false} otherwise
+     */
+    default boolean cannotBlock() {
+        return Boolean.parseBoolean(get(CANNOT_BLOCK));
+    }
+
+    /**
+     * Checks whether this card is permanently prohibited from bleeding.
+     *
+     * @return {@code true} if cannot bleed, {@code false} otherwise
+     */
+    default boolean cannotBleed() {
+        return Boolean.parseBoolean(get(CANNOT_BLEED));
     }
 
     /**

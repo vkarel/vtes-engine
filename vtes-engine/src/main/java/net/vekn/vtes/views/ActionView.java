@@ -784,16 +784,32 @@ public class ActionView extends View {
         if (isPrimaryEquipmentEquip) {
             return ActionKind.EQUIP;
         }
+        boolean isPrimaryAllyRecruit = sourceCard()
+                .filter(v -> !v.isInPlay())
+                .flatMap(View::optionalCard)
+                .filter(Card::isAlly)
+                .map(Card::id)
+                .map(cid -> cid.equals(defId) || defId.startsWith(cid + "_") || defId.startsWith(cid + ":"))
+                .orElse(false);
+        if (isPrimaryAllyRecruit) {
+            return ActionKind.RECRUIT;
+        }
         return explicit != null ? explicit : ActionKind.OTHER;
     }
 
     /**
      * Returns {@code true} if this action is directed at another Methuselah.
+     * Per VTES rules ({@code [ANK 20180917]}), an action targeting your own card, minion, or
+     * yourself is undirected even if declared from a {@code Ⓓ} action definition.
      *
      * @return {@code true} if directed; {@code false} if undirected
      */
     public boolean isDirected() {
-        return optionalBoolean(Attributes.DIRECTED, false);
+        if (!optionalBoolean(Attributes.DIRECTED, false)) {
+            return false;
+        }
+        Optional<UUID> targetPlayer = effectiveTargetPlayerId();
+        return targetPlayer.isEmpty() || !targetPlayer.get().equals(actingPlayerId());
     }
 
     /**
@@ -1384,7 +1400,8 @@ public class ActionView extends View {
         boolean isLibraryPoliticalCard = actionKind() == ActionKind.POLITICAL
                 && optionalCardId().map(id -> {
             Card card = game().cards().byId(id);
-            return card == null || !card.isCrypt();
+            return card != null && net.vekn.vtes.cards.library.LibraryCardSupport.hasCardType(
+                    card, "Political Action");
         }).orElse(false);
         int inherentStealth = isLibraryPoliticalCard ? 1 : 0;
         int actionStealth = integerValue(Attributes.STEALTH, 0).value();
@@ -1406,8 +1423,38 @@ public class ActionView extends View {
                         && "101879".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
             strainedPenalty = -1;
         }
+        int hexapedBonus = hexapedLinkBonus(actor);
+        int aaronEquipStealth = actionKind() == ActionKind.EQUIP
+                && sourceCard().map(c -> c.optionalBoolean(Attributes.AARON_STORED_EQUIPMENT, false)).orElse(false)
+                ? 1
+                : 0;
         return inherentStealth + actionStealth + minionStealth + turnStealth + putVampStealth
-                + modifierStealth + strainedPenalty;
+                + modifierStealth + strainedPenalty + hexapedBonus + aaronEquipStealth;
+    }
+
+    private int hexapedLinkBonus(View actor) {
+        if (actionKind() != ActionKind.BLEED || actor == null
+                || !CardRequirements.hasClan("Tremere antitribu").test(game(), actor)) {
+            return 0;
+        }
+        PlayerView target = targetPlayer()
+                .or(() -> effectiveTargetPlayerId().flatMap(id -> findPlayerView(game(), id)))
+                .orElse(null);
+        if (target == null) {
+            return 0;
+        }
+        String raw = target.optionalString(Attributes.HEXAPED_LINK_RECRUITER).orElse("");
+        if (raw.isBlank()) {
+            return 0;
+        }
+        String actorIdStr = actor.id().toString();
+        int count = 0;
+        for (String token : raw.split(",")) {
+            if (actorIdStr.equals(token.trim())) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**
@@ -1603,8 +1650,10 @@ public class ActionView extends View {
                 ? net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
                 .excludedOtherEquipmentBleedBonus(game(), this, actor)
                 : 0;
+        int hexapedBleedBonus = hexapedLinkBonus(actor);
         int rawBleed = Math.max(0,
-                baseBleed + deltaBleed + dynamicEffectBleed + modifierBleed - cameraPhoneDeduction);
+                baseBleed + deltaBleed + dynamicEffectBleed + modifierBleed + hexapedBleedBonus
+                        - cameraPhoneDeduction);
         if (optionalBoolean(Attributes.CONTINGENCY_PLANNING_BLEED_CAP, false)) {
             return Math.min(1, rawBleed);
         }
@@ -1736,7 +1785,9 @@ public class ActionView extends View {
 
     private boolean isBlockingForbiddenDirect(View candidateMinion) {
         if (TimedMinionRestrictions.hasRestriction(candidateMinion, MinionRestriction.CANNOT_BLOCK)
-                || candidateMinion.isUsedThisTurn("100907:restricted")) {
+                || candidateMinion.isUsedThisTurn("100907:restricted")
+                || candidateMinion.optionalCard().map(Card::cannotBlock).orElse(false)
+                || candidateMinion.booleanValue(Attributes.CANNOT_BLOCK, false).value()) {
             return true;
         }
         if ("200502:take_control".equals(optionalString(Attributes.ACTION_DEFINITION_ID).orElse(null))
@@ -1782,6 +1833,8 @@ public class ActionView extends View {
             }
         }
         if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_VAMPIRES))
+                && !candidateMinion.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), candidateMinion)
                 && CardRequirements.isVampire().test(game(), actor)) {
             return true;
         }
@@ -2438,6 +2491,20 @@ public class ActionView extends View {
                 && game().view().edgeHolderId().map(actingPlayerId()::equals).orElse(false)) {
             game().view().set(Attributes.EDGE_HOLDER, (UUID) null);
         }
+        // Member of the Entourage (101197): burn Member of the Entourage if it blocks a vampire (before block resolution).
+        View blockerBeforeBlock = blockingMinion().orElse(null);
+        if (blockerBeforeBlock != null
+                && blockerBeforeBlock.isInPlay()
+                && !blockerBeforeBlock.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), blockerBeforeBlock)
+                && "101197".equals(blockerBeforeBlock.optionalString(Attributes.CARD_ID).orElse(null))
+                && CardRequirements.isVampire().test(game(), actor)) {
+            net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(game(), blockerBeforeBlock);
+            set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
+            enterResolving(ActionOutcome.BLOCKED);
+            context.leave();
+            return;
+        }
         // Rebel (101564): gain 1 blood before block resolution (before ACTION_BLOCKED window opens).
         blockingMinion().ifPresent(blockerView ->
                 net.vekn.vtes.effects.standard.ArchetypeMasterActions.applyRebelBeforeBlock(
@@ -2489,7 +2556,9 @@ public class ActionView extends View {
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
         if (current == ActionState.BLOCK_ATTEMPT && blockingMinionId().isPresent()) {
-            context.require(() -> !(Optional.of(playerId).equals(currentBlockingPlayerId()) && stealth() > intercept()),
+            context.require(() -> !(Optional.of(playerId).equals(currentBlockingPlayerId())
+                            && stealth() > intercept()
+                            && !hasOtherPlayerBlockAttemptAction(playerId)),
                     "Blocking player cannot pass impulse when stealth exceeds intercept; must add intercept or cease/decline block");
             context.require(() -> !(playerId.equals(actingPlayerId()) && intercept() >= stealth()),
                     "Acting player cannot pass impulse when intercept meets or exceeds stealth; must add stealth or declare action blocked");
@@ -3317,6 +3386,21 @@ public class ActionView extends View {
     }
 
     /**
+     * Fails the active block attempt if {@code minionId} is the current blocking minion and has
+     * left play (e.g., {@code Harzomatuili} {@code 100890} burning its last life for +1 intercept).
+     *
+     * @param minionId minion UUID that just left play
+     */
+    public void failBlockIfBlockerLeftPlay(UUID minionId) {
+        if (minionId == null || state() != ActionState.BLOCK_ATTEMPT) {
+            return;
+        }
+        if (blockingMinionId().filter(minionId::equals).isPresent()) {
+            returnFromFailedBlock(minionId);
+        }
+    }
+
+    /**
      * Adds an action-scoped strength delta for {@code minionId} persisted on this {@link ActionView}
      * so it survives even if the granting permanent burns on its last counter
      * (e.g., {@code In Memory of the Two Lands} {@code 100967}).
@@ -3676,6 +3760,18 @@ public class ActionView extends View {
                     .anyMatch(station -> warsawUnlock.isUsable(game(), station, player))) {
                 return true;
             }
+            // Screamer (102292) [ANK 20190425] [LSJ 20081105]: burn as an action targeting another ally you control is announced.
+            net.vekn.vtes.effects.definitions.GameActionDefinition screamerFail = game().gameActionDefinitions()
+                    .findById("102292:fail_action").orElse(null);
+            if (screamerFail != null && game().views()
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                            && "102292".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .anyMatch(screamer -> screamerFail.isUsable(game(), screamer, player))) {
+                return true;
+            }
             return player.hand().stream()
                     .map(CardView::card)
                     .flatMap(card -> card.gameActionIds().stream()
@@ -3736,6 +3832,18 @@ public class ActionView extends View {
             if (hasReaction) {
                 return true;
             }
+            // In-play post-action USE abilities on controlled views (e.g. Neighborhood Watch Commander 101270,
+            // Mulher de Branco 102386).
+            boolean hasInPlayPostActionUse = controlledInPlay.stream()
+                    .anyMatch(v -> v.gameActionEntries().stream()
+                            .filter(e -> e.definition().isPostActionUse())
+                            .anyMatch(e -> e.definition().isUsable(
+                                    game(),
+                                    e.providerId() != null ? game().getView(e.providerId()) : null,
+                                    v)));
+            if (hasInPlayPostActionUse) {
+                return true;
+            }
             // Only open POST_ACTION for a wake card if the player also holds a post-action reaction
             // assignable to a ready locked minion they could wake.
             boolean hasPostActionReactionInHand = player.hand().stream()
@@ -3774,6 +3882,47 @@ public class ActionView extends View {
                             game(),
                             e.providerId() != null ? game().getView(e.providerId()) : null,
                             player));
+        } finally {
+            set(Attributes.IMPULSE_PLAYER, previousImpulse);
+        }
+    }
+
+    /**
+     * Checks whether any active Methuselah other than {@code blockingPlayerId} currently has a
+     * playable out-of-turn provided {@link GameActionType#USE} ability during
+     * {@link ActionState#BLOCK_ATTEMPT} (e.g., {@code Political Antagonist} or {@code Ponticulus}
+     * granting {@code +1 intercept} to another player's blocking minion).
+     *
+     * @param blockingPlayerId the currently blocking Methuselah's UUID
+     * @return {@code true} if another player can act during this block attempt
+     */
+    public boolean hasOtherPlayerBlockAttemptAction(UUID blockingPlayerId) {
+        if (state() != ActionState.BLOCK_ATTEMPT || blockingMinionId().isEmpty()) {
+            return false;
+        }
+        UUID previousImpulse = impulsePlayerId().orElse(null);
+        try {
+            for (UUID otherId : impulseOrder()) {
+                if (otherId.equals(blockingPlayerId)) {
+                    continue;
+                }
+                Optional<PlayerView> otherOpt = findPlayerView(game(), otherId);
+                if (otherOpt.isEmpty() || otherOpt.get().isOusted()) {
+                    continue;
+                }
+                PlayerView other = otherOpt.get();
+                set(Attributes.IMPULSE_PLAYER, otherId);
+                boolean usable = other.gameActionEntries().stream()
+                        .filter(e -> e.providerId() != null
+                                && e.definition().type() == GameActionType.USE
+                                && e.definition().isOutOfTurn())
+                        .anyMatch(e -> e.definition().isUsable(
+                                game(), game().getView(e.providerId()), other));
+                if (usable) {
+                    return true;
+                }
+            }
+            return false;
         } finally {
             set(Attributes.IMPULSE_PLAYER, previousImpulse);
         }

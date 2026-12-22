@@ -124,7 +124,7 @@ public final class CombatCardsAtoB {
                                     View victim = game.getView(combat.opposingMinionId(diablerist.id()));
                                     StandardGameActions.performCombatDiablerie(game, combat, diablerist, victim);
                                 })))
-                        .assignable(isVampire())
+                        .assignable(allOf(isVampire(), not(isAlly())))
                         .usable(allOf(
                                 isVampire(),
                                 not(isBloodCursed()),

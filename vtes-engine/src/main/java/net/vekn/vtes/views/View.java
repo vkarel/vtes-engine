@@ -120,7 +120,8 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .requireNonNull(attribute, "attribute is null");
         String current = get(attribute);
         if (Attributes.LIFE.equals(attribute) && current != null && value != null
-                && isInPlay() && !isContested()
+                && isInPlay() && !isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), this)
                 && "true".equalsIgnoreCase(get(Attributes.CANNOT_GAIN_LIFE))) {
             try {
                 if (Integer.parseInt(value) > Integer.parseInt(current)) {
@@ -1664,6 +1665,18 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      */
     public Boolean mandatoryBoolean(String attribute) {
         return convert(attribute, Boolean::valueOf);
+    }
+
+    /**
+     * Retrieves an optional string attribute directly from the underlying entity without
+     * falling back to static {@link Card} metadata.
+     *
+     * @param attribute the attribute name
+     * @return optional raw entity string value
+     */
+    public Optional<String> optionalEntityString(String attribute) {
+        String raw = getEntity().get(attribute);
+        return (raw == null || raw.isEmpty()) ? Optional.empty() : Optional.of(raw);
     }
 
     /**

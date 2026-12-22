@@ -1381,7 +1381,7 @@ public final class MasterShard7StubHelpersWtoZ {
                         .name("Zoning Board: Call Referendum to Burn (+1 Stealth)")
                         .action(ActionDefinition.builder(burnRefId)
                                 .actionKind(ActionKind.POLITICAL)
-                                .baseStealth(0)
+                                .baseStealth(1)
                                 .directed(false)
                                 .referendumDefinitionId(burnRefId))
                         .assignable(isVampire())

@@ -205,7 +205,7 @@ class CryptShard4AuditRegressionTest {
         CardView aliceGiovanni = t.spawnVampire(t.alice(), "200245", 7);
         t.playAction(t.alice(), wraithHand.card().gameActionIds().getFirst(), aliceGiovanni, wraithHand);
         t.resolveCurrentActionUnblocked();
-        assertThat(wraithHand.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(wraithHand.region()).isEqualTo(Region.READY);
         assertThat(wraithHand.optionalInteger(Attributes.LIFE, 0)).isEqualTo(3);
 
         // Carmine locks from torpor to give acting ally +1 stealth

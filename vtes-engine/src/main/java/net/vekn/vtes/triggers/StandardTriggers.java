@@ -80,9 +80,30 @@ public final class StandardTriggers {
                             resolveCobraFangsUnlockTorpor(game, player);
                             StandardGameActions.returnTemporaryControlMinions(game);
                             clearTurnStartFlags(game, player);
+                            decayAmbrosiusPathosCounters(game, player);
                             resolveUncontestedPermanentsAndTitles(game, player);
                         }))
                 .build();
+    }
+
+    private static void decayAmbrosiusPathosCounters(Game game, PlayerView player) {
+        player.controlledPermanents().stream()
+                .filter(v -> v.isInPlay()
+                        && v.optionalInteger(Attributes.AMBROSIUS_PATHOS_COUNTERS, 0) > 0
+                        && !v.isUsedThisTurn("100044:pathos_decay"))
+                .toList()
+                .forEach(ret -> {
+                    ret.markUsedThisTurn("100044:pathos_decay");
+                    int remaining = ret.optionalInteger(Attributes.AMBROSIUS_PATHOS_COUNTERS, 0) - 1;
+                    if (remaining <= 0) {
+                        ret.set(Attributes.AMBROSIUS_PATHOS_COUNTERS, (String) null);
+                        ret.attachedTo().ifPresent(host -> host.detachView(ret));
+                        ret.moveTo(Region.REMOVED);
+                        game.reconcile();
+                    } else {
+                        ret.set(Attributes.AMBROSIUS_PATHOS_COUNTERS, remaining);
+                    }
+                });
     }
 
     private static void resolveCobraFangsUnlockTorpor(Game game, PlayerView player) {
@@ -114,7 +135,8 @@ public final class StandardTriggers {
     private static void attemptNormalUnlock(View v) {
         if (v.booleanValue(Card.INFERNAL, false).value()
                 || v.integerValue(Attributes.DOES_NOT_UNLOCK, 0).value() > 0
-                || v.booleanValue(Attributes.SKIP_NORMAL_UNLOCK, false).value()) {
+                || v.booleanValue(Attributes.SKIP_NORMAL_UNLOCK, false).value()
+                || "100475".equals(v.optionalString(Attributes.CARD_ID).orElse(null))) {
             return;
         }
         if (v.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)) {
@@ -400,6 +422,15 @@ public final class StandardTriggers {
                                 MarkerLifetimes.expireForPlayer(game, MarkerLifetime.DISCARD_PHASE_END_ACTIVE, player.id());
                                 MarkerLifetimes.expireForOwner(game, MarkerLifetime.DISCARD_PHASE_END_OWNER, player.id());
                             });
+                    game.views().toList().forEach(v -> {
+                        if (v.optionalBoolean(Attributes.REPO_MAN_EOT_UNLOCK, false)) {
+                            v.set(Attributes.REPO_MAN_EOT_UNLOCK, (String) null);
+                            if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !v.isAnyContested()) {
+                                v.set(Attributes.LOCKED, false);
+                            }
+                        }
+                    });
                     MarkerLifetimes.expireAll(game, MarkerLifetime.DISCARD_PHASE_END_GLOBAL);
                     game.views().toList().forEach(v -> {
                         if (v.optionalInteger(Attributes.FUTURE_ACTION_STEALTH_CHARGES, 0) > 0) {

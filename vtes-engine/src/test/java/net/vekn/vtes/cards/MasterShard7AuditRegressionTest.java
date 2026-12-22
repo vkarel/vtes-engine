@@ -1556,8 +1556,10 @@ class MasterShard7AuditRegressionTest {
                 t.game(), aliceVamp, StandardGameActions.HUNT)).isEmpty();
 
         // Any ready unlocked vampire can burn XTC-Laced Blood as a +1 stealth (D) action
-        t.enterMinionPhase(t.bob());
-        t.playAction(t.bob(), "102198:burn", bobVamp, xtc);
+        // (directed when targeting Bob's XTC-Laced Blood by Alice's vampire)
+        CardView aliceBurner = t.spawnVampire(t.alice(), VAMP_VENTRUE_6, 5);
+        t.enterMinionPhase(t.alice());
+        t.playAction(t.alice(), "102198:burn", aliceBurner, xtc);
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         assertThat(t.currentAction().isDirected()).isTrue();
         t.resolveCurrentActionUnblocked();

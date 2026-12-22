@@ -336,6 +336,17 @@ public interface ActionModifier {
                 return Optional.of("Shock Troops vampires must hunt on the turn they are created");
             }
         }
+        // Cry Wolf (100475) [LSJ 20090226]: must attempt to enter combat if any ready target exists.
+        if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
+                && actingMinion.booleanValue(Attributes.CRY_WOLF_MUST_ENTER_COMBAT, false).value()
+                && !"100475:enter_combat".equals(actionDefId)
+                && game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isAnyContested()
+                        && !v.id().equals(actingMinion.id())
+                        && net.vekn.vtes.cards.CardRequirements.isMinion().test(game, v)
+                        && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
+            return Optional.of("Cry Wolf must enter combat with a minion controlled by another Methuselah");
+        }
         // XTC-Laced Blood (102198): attached vampire must hunt (even at full capacity) during its controller's minion phase.
         if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
                 && actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
@@ -446,6 +457,16 @@ public interface ActionModifier {
                     && action.actionKind() != ActionKind.HUNT) {
                 return Optional.of("Shock Troops vampires must hunt on the turn they are created");
             }
+        }
+        if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
+                && actingMinion.booleanValue(Attributes.CRY_WOLF_MUST_ENTER_COMBAT, false).value()
+                && !"100475:enter_combat".equals(action.actionDefinitionId())
+                && game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isAnyContested()
+                        && !v.id().equals(actingMinion.id())
+                        && net.vekn.vtes.cards.CardRequirements.isMinion().test(game, v)
+                        && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
+            return Optional.of("Cry Wolf must enter combat with a minion controlled by another Methuselah");
         }
         if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
                 && action.actionKind() != ActionKind.HUNT
@@ -1093,8 +1114,9 @@ public interface ActionModifier {
         if (action.actionKind() == ActionKind.RECRUIT) {
             return true;
         }
-        return action.sourceCard().flatMap(View::optionalCard)
-                .or(() -> action.optionalCardId().map(game.cards()::byId))
+        return action.sourceCard()
+                .filter(v -> !v.isInPlay())
+                .flatMap(View::optionalCard)
                 .map(Card::isAlly)
                 .orElse(false);
     }

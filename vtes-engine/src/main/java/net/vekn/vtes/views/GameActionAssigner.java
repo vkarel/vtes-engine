@@ -205,6 +205,10 @@ final class GameActionAssigner {
         List<GameActionDefinition> provided = new ArrayList<>();
         owner.optionalCard().ifPresent(card -> card.providedGameActions(game).forEach(provided::add));
         owner.optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game).forEach(provided::add));
+        if (providerActiveInPlay && net.vekn.vtes.cards.CardRequirements.isRedList().test(game, owner)) {
+            addUniqueProvidedDef(game, provided, net.vekn.vtes.effects.standard.StandardGameActions.RED_LIST_MARK);
+            addUniqueProvidedDef(game, provided, net.vekn.vtes.effects.standard.StandardGameActions.RED_LIST_ENTER_COMBAT);
+        }
         if (!providerActiveInPlay) {
             provided.removeIf(def -> !def.allowOutOfPlayProvider());
         }
@@ -300,7 +304,23 @@ final class GameActionAssigner {
                             || (attachedToNonPlayer && isGlobalAttachedProvidedAction(def.id())))
                     .filter(def -> def.isAssignable(game, owner))
                     .forEach(def -> gameActions.add(provider.id(), def)));
+            if (applies && net.vekn.vtes.cards.CardRequirements.isRedList().test(game, provider)) {
+                for (String rlId : List.of(
+                        net.vekn.vtes.effects.standard.StandardGameActions.RED_LIST_MARK,
+                        net.vekn.vtes.effects.standard.StandardGameActions.RED_LIST_ENTER_COMBAT)) {
+                    game.gameActionDefinitions().findById(rlId)
+                            .filter(def -> def.isAssignable(game, owner))
+                            .ifPresent(def -> gameActions.add(provider.id(), def));
+                }
+            }
         }
+    }
+
+    private static void addUniqueProvidedDef(Game game, List<GameActionDefinition> target, String actionId) {
+        if (target.stream().anyMatch(def -> actionId.equals(def.id()))) {
+            return;
+        }
+        game.gameActionDefinitions().findById(actionId).ifPresent(target::add);
     }
 
     /**

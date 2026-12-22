@@ -196,6 +196,10 @@ public final class MasterCardsAtoB {
                                 })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
                         .name("Anarch Revolt: Burn")
+                        .action(net.vekn.vtes.effects.definitions.ActionDefinition.builder()
+                                .political()
+                                .baseStealth(1)
+                                .directed(false))
                         .political(ReferendumDefinition.builder(id + ":burn")
                                 .resolvePassed((game, referendum) -> referendum
                                         .sourceCard()

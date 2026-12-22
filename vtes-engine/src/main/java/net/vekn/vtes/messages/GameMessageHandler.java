@@ -348,7 +348,8 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         if (action.state() == ActionState.BLOCK_ATTEMPT && action.blockingMinionId().isPresent()) {
             context.require(
                     () -> !(Optional.of(message.playerId()).equals(action.currentBlockingPlayerId())
-                            && action.stealth() > action.intercept()),
+                            && action.stealth() > action.intercept()
+                            && !action.hasOtherPlayerBlockAttemptAction(message.playerId())),
                     "Blocking player cannot pass impulse when stealth exceeds intercept; must add intercept or cease/decline block");
             context.require(
                     () -> !(message.playerId().equals(action.actingPlayerId())

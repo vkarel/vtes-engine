@@ -281,7 +281,8 @@ class StandardCardsAlliesTest {
         recruitAlly(t, lasombra, abyssal, "100014", null);
         assertThat(t.alice().pool()).isEqualTo(18);
         View abyssalView = t.game().getView(abyssal.id());
-        assertThat(abyssalView.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(abyssalView.region()).isEqualTo(Region.READY);
+        assertThat(abyssalView.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN)).contains("*");
         assertThat(abyssalView.optionalInteger(Attributes.LIFE, 0)).isEqualTo(4);
         assertThat(abyssalView.optionalInteger(Attributes.STRENGTH, -1)).isEqualTo(3);
         assertThat(abyssalView.optionalInteger(Attributes.BLEED_AMOUNT, -1)).isZero();
@@ -289,7 +290,7 @@ class StandardCardsAlliesTest {
         recruitAlly(t, hecata, corpse, "102286", null);
         assertThat(hecata.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         View corpseView = t.game().getView(corpse.id());
-        assertThat(corpseView.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(corpseView.region()).isEqualTo(Region.READY);
         assertThat(corpseView.optionalInteger(Attributes.LIFE, 0)).isEqualTo(3);
         assertThat(corpseView.optionalInteger(Attributes.STRENGTH, -1)).isEqualTo(2);
 
@@ -297,7 +298,7 @@ class StandardCardsAlliesTest {
         hecata.set(Attributes.LOCKED, false);
         recruitAlly(t, hecata, akhenaten, "100033", null);
         assertThat(t.alice().pool()).isEqualTo(14);
-        assertThat(t.game().getView(akhenaten.id()).region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(t.game().getView(akhenaten.id()).region()).isEqualTo(Region.READY);
 
         // Bob sees Alice's recruited allies face-up with LIFE, while Alice's uncontrolled crypt remains hidden
         ClientStateSerializer serializer = ClientStateSerializer.create();
@@ -306,7 +307,7 @@ class StandardCardsAlliesTest {
                 .filter(e -> e.id().equals(abyssal.id()))
                 .findFirst().orElseThrow();
         assertThat(bobAbyssal.cardId()).isEqualTo("100014");
-        assertThat(bobAbyssal.attributes()).containsEntry(Attributes.LIFE, "4");
+        assertThat(bobAbyssal.evaluatedAttributes().get(Attributes.LIFE).value()).isEqualTo("4");
         ClientEntity bobCrypt = bobUpdate.entities().stream()
                 .filter(e -> e.id().equals(uncontrolledCrypt.id()))
                 .findFirst().orElseThrow();
@@ -328,7 +329,10 @@ class StandardCardsAlliesTest {
         assertThat(corpseView.region()).isEqualTo(Region.READY);
         assertThat(t.game().getView(akhenaten.id()).region()).isEqualTo(Region.READY);
 
-        // Switch around back to MINION phase and verify allies bleed with their exact BLEED_AMOUNT (0 and 1)
+        // Switch around back to MINION phase on next turn and verify allies bleed with their exact BLEED_AMOUNT (0 and 1)
+        abyssalView.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null);
+        corpseView.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null);
+        t.game().getView(akhenaten.id()).set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null);
         t.game().view().setPhase(Phase.MINION);
         drainQueue(t.game());
         t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
@@ -402,7 +406,7 @@ class StandardCardsAlliesTest {
         recruitAlly(t, thnVamp, corpse, "101563", 3);
         assertThat(thnVamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
         View corpseView = t.game().getView(corpse.id());
-        assertThat(corpseView.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(corpseView.region()).isEqualTo(Region.READY);
         assertThat(corpseView.optionalInteger(Attributes.LIFE, 0)).isEqualTo(2);
         assertThat(corpseView.optionalInteger(Attributes.STRENGTH, -1)).isEqualTo(2);
         assertThat(corpseView.optionalInteger(Attributes.BLEED_AMOUNT, -1)).isEqualTo(2);

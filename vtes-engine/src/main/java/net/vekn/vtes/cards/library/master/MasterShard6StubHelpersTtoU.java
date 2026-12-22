@@ -418,8 +418,12 @@ public final class MasterShard6StubHelpersTtoU {
                                 StandardGameActions.discardPlayedMasterCard(game, av);
                                 return;
                             }
-                            View attached = MasterCardHelpers.attachMasterTransferringController(game, av, target);
+                            View attached = av.provider().orElse(null);
                             if (attached != null) {
+                                attached.moveTo(Region.IN_PLAY);
+                                target.attachView(attached);
+                                game.checkContest(attached);
+                                attached.syncProvidedGameActions();
                                 attached.set(TREATMENT_HOST_WAS_LOCKED,
                                         target.optionalBoolean(Attributes.LOCKED, false));
                             }

@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class VampireWave10ETest {
 
-    private static final String CARD_ALIA = "100039";             // Alia, God's Messenger (Ally)
+    private static final String CARD_ALIA = "100855";             // Gregory Winter (Ally, no recruit req)
     private static final String CARD_ANCILLA = "100065";          // Ancilla Empowerment (Political Action)
     private static final String CARD_TASHA = "101943";            // Tasha Morgan (Retainer)
     private static final String CARD_TELEPATHIC = "101950";       // Telepathic Tracking ([aus] Combat)

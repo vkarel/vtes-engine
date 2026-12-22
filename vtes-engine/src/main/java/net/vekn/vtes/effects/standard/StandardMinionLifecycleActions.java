@@ -2261,6 +2261,7 @@ public final class StandardMinionLifecycleActions {
         Objects.requireNonNull(victim, "victim is null");
         if (!combat.isGoingToTorpor(victim.id())
                 || hasHostageCounters(victim)
+                || CardRequirements.isAlly().test(game, diablerist)
                 || CardRequirements.isBloodCursed().test(game, diablerist)
                 || net.vekn.vtes.effects.ActionModifier
                 .actionDefinitionProhibitionReason(game, diablerist, StandardGameActions.DIABLERIE)

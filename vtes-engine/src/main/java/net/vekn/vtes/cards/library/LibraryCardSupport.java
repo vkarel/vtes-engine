@@ -732,6 +732,23 @@ public final class LibraryCardSupport {
         PlayerView owner = game.view().player(card.ownerId());
         card.set(Attributes.CONTROLLER, owner.id());
         card.set(Attributes.LOCKED, false);
+        for (String attr : List.of(
+                Attributes.LIFE,
+                Attributes.BLOOD,
+                Attributes.STRENGTH,
+                Attributes.BLEED_AMOUNT,
+                Attributes.STEALTH,
+                Attributes.INTERCEPT,
+                Attributes.USED_THIS_TURN,
+                Attributes.COUNTERS,
+                Attributes.STARTING_LIFE,
+                Attributes.RECRUITED_BY_MINION,
+                Attributes.RECRUITED_WITH_SUPERIOR,
+                Attributes.PROHIBITED_ACTIONS_THIS_TURN)) {
+            if (card.optionalEntityString(attr).isPresent()) {
+                card.set(attr, (String) null);
+            }
+        }
         card.moveTo(Region.LIBRARY);
         owner.reconcile();
         owner.shuffle(owner.library());

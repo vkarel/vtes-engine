@@ -65,7 +65,7 @@ class V5CTzimisceFinishTest {
         // Burn Raven Spy so War Ghoul survives
         t.provideArg(t.alice(), Attributes.TARGET_CARD, retainer);
         assertThat(retainer.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(warGhoulHand.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(warGhoulHand.region()).isEqualTo(Region.READY);
 
         // Verify sacrifice follow-up was logged under War Ghoul's ActionLog entry
         List<ActionLogView> logs = t.game().views()

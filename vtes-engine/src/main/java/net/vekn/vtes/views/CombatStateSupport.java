@@ -1087,6 +1087,40 @@ final class CombatStateSupport {
         if (incomingBonus > 0) {
             effectivePacket = effectivePacket.withInitialAmount(effectivePacket.initialAmount() + incomingBonus);
         }
+        // Nephandus (101272) [PIB 20111017] [LSJ 20100519] [LSJ 20091123-2]: each strike or
+        // damaging effect made by the opposing minion inflicts 1 less damage (non-environmental).
+        if (target != null
+                && !target.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, target)
+                && "101272".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && effectivePacket.sourceKind() == DamageSourceKind.MINION
+                && effectivePacket.initialAmount() > 0) {
+            int reduced = effectivePacket.initialAmount() - 1;
+            if (reduced <= 0) {
+                return null;
+            }
+            effectivePacket = effectivePacket.withInitialAmount(reduced);
+        }
+        // Composable incoming damage deltas (e.g., Walks-With-Might 102141: -1 per strike or damaging effect).
+        if (target != null && effectivePacket.initialAmount() > 0) {
+            int incomingModDelta = CombatModifier.totalIncomingDamageDelta(game, combat, effectivePacket, target);
+            if (incomingModDelta != 0) {
+                int adjusted = effectivePacket.initialAmount() + incomingModDelta;
+                if (adjusted <= 0) {
+                    return null;
+                }
+                effectivePacket = effectivePacket.withInitialAmount(adjusted);
+            }
+        }
+        // Remnant of the Endless Storm (101600): "If any effect does more than 2 damage to the Remnant,
+        // ignore the excess."
+        if (target != null
+                && !target.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, target)
+                && "101600".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && effectivePacket.initialAmount() > 2) {
+            effectivePacket = effectivePacket.withInitialAmount(2);
+        }
         if (effectivePacket.damageType() == DamageType.NORMAL
                 && !effectivePacket.cannotBeAggravated()
                 && target != null) {
@@ -1143,6 +1177,36 @@ final class CombatStateSupport {
                         effectivePacket.equipmentUnpreventable(),
                         effectivePacket.cannotBeAggravated(),
                         effectivePacket.onlyEquipmentOrStrikePreventable());
+            }
+        }
+        if (effectivePacket.damageType() == DamageType.AGGRAVATED
+                && target != null
+                && target.isInPlay()
+                && !target.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, target)
+                && "100014".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && effectivePacket.initialAmount() > 0) {
+            boolean rangedSource = combat.range() == CombatRange.LONG
+                    || (effectivePacket.sourceEntityId() != null
+                    && combat.isCombatant(effectivePacket.sourceEntityId())
+                    && combat.isDeclaredRangedStrike(effectivePacket.sourceEntityId()))
+                    || (effectivePacket.weaponEntityId() != null
+                    && combat.findViewById(effectivePacket.weaponEntityId())
+                            .flatMap(View::optionalCard)
+                            .flatMap(Card::weaponDefinition)
+                            .map(w -> w.weaponType() == WeaponDefinition.WeaponType.RANGED
+                                    || w.strike().allowedRanges().contains(CombatRange.LONG))
+                            .orElse(false))
+                    || (effectivePacket.sourceKind() == DamageSourceKind.MINION
+                    && !effectivePacket.fromHandStrike()
+                    && effectivePacket.sourceCardId() != null
+                    && combat.game().combatEffectDefinitions() != null
+                    && combat.game().combatEffectDefinitions().findById(effectivePacket.sourceCardId())
+                            .flatMap(CombatEffectDefinition::strikeDefinition)
+                            .map(sd -> sd.allowedRanges().contains(CombatRange.LONG))
+                            .orElse(false));
+            if (rangedSource) {
+                combat.set("abyssalHunterBurnPending", target.id());
             }
         }
         View striker = combat.findViewById(effectivePacket.sourceEntityId()).orElse(null);
@@ -1327,6 +1391,68 @@ final class CombatStateSupport {
         }
         // Vicissitude Poisoning (102117): burn any in-play vampire with poison counters > capacity at end of combat.
         net.vekn.vtes.events.GameEventHandler.checkVicissitudePoisoningBurn(game);
+        // Brigitte Gebauer (100254): if bleed was blocked and combat occurred, burn 1 life from Brigitte.
+        combat.parentAction().flatMap(a -> a.optionalId(Attributes.BRIGITTE_BLEED_ALLY)).ifPresent(brigId -> {
+            combat.parentAction().ifPresent(a -> a.set(Attributes.BRIGITTE_BLEED_ALLY, (UUID) null));
+            if (game.hasView(brigId)) {
+                View brig = game.getView(brigId);
+                if (brig.isInPlay()) {
+                    int rem = Math.max(0, brig.optionalInteger(Attributes.LIFE, 0) - 1);
+                    brig.set(Attributes.LIFE, rem);
+                    if (rem <= 0) {
+                        StandardGameActions.burnPermanentToAshHeap(game, brig);
+                    }
+                }
+            }
+        });
+        // Caiaphas Smith (100276): if blocked by a vampire, burn the blocking vampire after combat.
+        combat.parentAction().ifPresent(act -> {
+            if (act.outcome().orElse(null) == ActionOutcome.BLOCKED
+                    && act.actingMinionId().equals(combat.actingMinionId())
+                    && game.hasView(combat.actingMinionId())
+                    && "100276".equals(game.getView(combat.actingMinionId())
+                            .optionalString(Attributes.CARD_ID).orElse(null))
+                    && game.hasView(combat.defendingMinionId())) {
+                View blocker = game.getView(combat.defendingMinionId());
+                if (blocker.isInPlay() && CardRequirements.isVampire().test(game, blocker)) {
+                    game.queue().push(Events.changeMinionRegion(
+                            blocker.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
+                }
+            }
+        });
+        // Valerie Diaz, Antigen Commander (102245): once each turn after combat involving Valerie
+        // ends, she can unlock if the opposing vampire is not ready (optional player-chosen prompt).
+        for (UUID valerieId : List.of(combat.actingMinionId(), combat.defendingMinionId())) {
+            if (valerieId == null || !game.hasView(valerieId)) {
+                continue;
+            }
+            View valerie = game.getView(valerieId);
+            if (!"102245".equals(valerie.optionalString(Attributes.CARD_ID).orElse(null))
+                    || valerie.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    || valerie.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, valerie)
+                    || !valerie.optionalBoolean(Attributes.LOCKED, false)
+                    || valerie.isUsedThisTurn("102245:post_combat_unlock")
+                    || combat.pendingRegionChanges().containsKey(valerieId)) {
+                continue;
+            }
+            UUID oppId = combat.opposingMinionId(valerieId);
+            if (oppId == null || !game.hasView(oppId)) {
+                continue;
+            }
+            View opp = game.getView(oppId);
+            boolean oppWasVampire = CardRequirements.isVampire().test(game, opp);
+            boolean oppNotReady = opp.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    || combat.pendingRegionChanges().containsKey(oppId);
+            if (oppWasVampire && oppNotReady && game.view().currentGameAction().isEmpty()
+                    && game.gameActionDefinitions().findById("102245:post_combat_unlock").isPresent()) {
+                PlayerView ctrl = game.view().player(valerie.controllerId());
+                if (ctrl != null && !ctrl.isOusted()) {
+                    StandardGameActions.openFollowUpPrompt(
+                            game, "102245:post_combat_unlock", ctrl.id(), valerie.id(), null);
+                }
+            }
+        }
         combat.set(Attributes.CONSECUTIVE_PASSES, 0);
         combat.clearImpulsePlayer();
         boolean queuedCombat = game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).isPresent();
@@ -1804,6 +1930,7 @@ final class CombatStateSupport {
         Map<UUID, Boolean> mortalAllyFlags = new LinkedHashMap<>();
         Map<UUID, Boolean> imbuedFlags = new LinkedHashMap<>();
         List<UUID[]> oathPairs = new ArrayList<>();
+        List<Object[]> tunnelRunnerRetaliations = new ArrayList<>();
 
         for (String entry : raw.split(";")) {
             String[] parts = entry.trim().split("\\|", -1);
@@ -1829,6 +1956,14 @@ final class CombatStateSupport {
                     imbuedFlags.put(targetId, true);
                 } else {
                     lifeLost.merge(targetId, stolen, Integer::sum);
+                    View victimView = game.getView(targetId);
+                    View stealerView = game.getView(strikerId);
+                    if ("102047".equals(victimView.optionalString(Attributes.CARD_ID).orElse(null))
+                            && !victimView.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, victimView)
+                            && CardRequirements.isVampire().test(game, stealerView)) {
+                        tunnelRunnerRetaliations.add(new Object[]{targetId, strikerId, stolen});
+                    }
                 }
                 vampDelta.merge(strikerId, stolen, Integer::sum);
                 oathPairs.add(new UUID[]{targetId, strikerId});
@@ -1876,6 +2011,21 @@ final class CombatStateSupport {
         }
         for (UUID[] pair : oathPairs) {
             combat.recordOathEligiblePair(pair[0], pair[1]);
+        }
+        // Tunnel Runner (102047) [RTR 19970630] [ANK 20200517-2]: vampire stealing life from
+        // Tunnel Runner takes 1 environmental normal damage per life stolen in the same strike pass.
+        for (Object[] ret : tunnelRunnerRetaliations) {
+            UUID runnerId = (UUID) ret[0];
+            UUID stealerId = (UUID) ret[1];
+            int stolen = (Integer) ret[2];
+            combat.addPendingDamagePacket(DamagePacket.builder()
+                    .targetMinionId(stealerId)
+                    .sourceKind(DamageSourceKind.CARD)
+                    .sourceEntityId(runnerId)
+                    .sourceCardId("102047")
+                    .damageType(DamageType.NORMAL)
+                    .initialAmount(stolen)
+                    .build());
         }
     }
 
@@ -3025,6 +3175,14 @@ final class CombatStateSupport {
         if (targetView.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
             return;
         }
+        if (!targetView.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, targetView)
+                && (targetView.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
+                || targetView.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
+                        .orElse(false))) {
+            return;
+        }
         int effectiveAmount = amount + incomingDamageBonus(combat, targetId);
         UUID oppStrikerId = combat.isCombatant(targetId) ? combat.opposingMinionId(targetId) : null;
         if (oppStrikerId != null) {
@@ -3035,6 +3193,31 @@ final class CombatStateSupport {
                     game.removeEntity(effect.id());
                 }
             }
+            // Nephandus (101272) [LSJ 20080630] [ANK 20170111]: strike damage from opposing minion
+            // inflicted after combat (e.g. Catatonic Fear) is also reduced by 1.
+            if (!targetView.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, targetView)
+                    && "101272".equals(targetView.optionalString(Attributes.CARD_ID).orElse(null))) {
+                effectiveAmount = Math.max(0, effectiveAmount - 1);
+            }
+        }
+        View oppStrikerView = oppStrikerId != null && game.hasView(oppStrikerId)
+                ? game.getView(oppStrikerId)
+                : null;
+        int postCombatDelta = CombatModifier.totalIncomingPostCombatDamageDelta(
+                game, combat, oppStrikerView, targetView);
+        if (postCombatDelta != 0) {
+            effectiveAmount = Math.max(0, effectiveAmount + postCombatDelta);
+        }
+        // Remnant of the Endless Storm (101600): cap each damaging effect at 2.
+        if (!targetView.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, targetView)
+                && "101600".equals(targetView.optionalString(Attributes.CARD_ID).orElse(null))
+                && effectiveAmount > 2) {
+            effectiveAmount = 2;
+        }
+        if (effectiveAmount <= 0) {
+            return;
         }
         Optional<Card> optCard = targetView.optionalCard();
         boolean isImbued = optCard.map(Card::isImbued).orElse(false);
@@ -3174,6 +3357,19 @@ final class CombatStateSupport {
         if (combat.isCombatant(vampireId)) {
             combat.recordBloodLostToDamage(vampireId, bloodBurned);
             combat.recordDamageInflicted(vampireId, effectiveNormal + effectiveAgg, handDamage);
+            if (bloodBurned > 0) {
+                UUID oppId = combat.opposingMinionId(vampireId);
+                if (oppId != null && combat.game().hasView(oppId)) {
+                    View opp = combat.game().getView(oppId);
+                    if (opp.isInPlay()
+                            && !opp.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(combat.game(), opp)
+                            && "101333".equals(opp.optionalString(Attributes.CARD_ID).orElse(null))) {
+                        combat.set(Attributes.OSSIAN_BLOOD_SPENT_ROUND,
+                                combat.optionalInteger(Attributes.OSSIAN_BLOOD_SPENT_ROUND, 0) + bloodBurned);
+                    }
+                }
+            }
         }
     }
 

@@ -3097,8 +3097,12 @@ public final class StandardGameActions {
             minion.set(Attributes.LIFE, remaining);
             if (remaining <= 0 && minion.isInPlay()) {
                 boolean isImbued = "Imbued".equalsIgnoreCase(minion.get(Card.TYPE));
-                minion.moveTo(isImbued ? Region.INCAPACITATED : Region.ASH_HEAP);
-                minion.game().reconcile();
+                if (isImbued) {
+                    minion.moveTo(Region.INCAPACITATED);
+                    minion.game().reconcile();
+                } else {
+                    burnPermanentToAshHeap(minion.game(), minion);
+                }
             }
             return;
         }

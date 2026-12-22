@@ -118,6 +118,17 @@ public class CombatView extends View {
                 .requireNonNull(defendingMinionId, "defendingMinionId is null")
                 .enter();
 
+        UUID ohoyoId = action.optionalId(Attributes.OHOYO_INTERCEPTOR).orElse(null);
+        if (ohoyoId != null && game.hasView(ohoyoId)) {
+            View ohoyo = game.getView(ohoyoId);
+            if (ohoyo.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !ohoyo.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, ohoyo)) {
+                defendingMinionId = ohoyoId;
+            }
+            action.set(Attributes.OHOYO_INTERCEPTOR, (UUID) null);
+        }
+
         UUID actingPlayerId = game.getView(actingMinionId).controllerId();
         UUID defendingPlayerId = game.getView(defendingMinionId).controllerId();
 
@@ -1448,6 +1459,13 @@ public class CombatView extends View {
      */
     public int effectiveStrength(UUID minionId) {
         Objects.requireNonNull(minionId, "minionId is null");
+        if (optionalBoolean(Attributes.IN_SIMULTANEOUS_STRIKE_SUBPHASE, false)) {
+            String snapKey = isActingMinion(minionId) ? "snapshotStrengthActing" : "snapshotStrengthDefending";
+            Optional<Integer> snapped = optionalInteger(snapKey);
+            if (snapped.isPresent()) {
+                return snapped.get();
+            }
+        }
         View minion = game().getView(minionId);
         int cardBase = minion.optionalCard()
                 .map(card -> card.get(Card.STRENGTH))
@@ -2466,6 +2484,23 @@ public class CombatView extends View {
      * on all active attached effects.
      */
     public void enterEndOfRound() {
+        // Ossian (101333) [RTR 20030519] [ANK 20171109]: gains 1 life at the end of each round
+        // for each blood the opposing vampire used to heal damage or prevent destruction that round.
+        int ossianBlood = optionalInteger(Attributes.OSSIAN_BLOOD_SPENT_ROUND, 0);
+        if (ossianBlood > 0) {
+            set(Attributes.OSSIAN_BLOOD_SPENT_ROUND, 0);
+            for (UUID cid : List.of(actingMinionId(), defendingMinionId())) {
+                if (cid != null && game().hasView(cid)) {
+                    View c = game().getView(cid);
+                    if (c.isInPlay()
+                            && !c.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game(), c)
+                            && "101333".equals(c.optionalString(Attributes.CARD_ID).orElse(null))) {
+                        c.set(Attributes.LIFE, c.optionalInteger(Attributes.LIFE, 0) + ossianBlood);
+                    }
+                }
+            }
+        }
         set(Attributes.CONSECUTIVE_PASSES, 0);
         setImpulsePlayer(actingPlayerId());
         setStep(CombatStep.END_OF_ROUND);
@@ -2612,6 +2647,24 @@ public class CombatView extends View {
                 return Optional.of("Infernal minions cannot strike a minion with True Faith");
             }
         }
+        if (candidate.kind() != StrikeKind.NONE
+                && isOssianRoundOneAuspexLocked(strikerId)) {
+            return Optional.of("Ossian forbids strikes in round 1 from a vampire who played an Auspex card this action");
+        }
+        if ("100808".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
+                && candidate.weaponCardId() != null
+                && game().hasView(candidate.weaponCardId())) {
+            View weaponView = game().getView(candidate.weaponCardId());
+            boolean isRanged = weaponView.optionalCard()
+                    .map(c -> c.weaponDefinition()
+                            .map(w -> w.weaponType() == WeaponDefinition.WeaponType.RANGED
+                                    || w.strike().allowedRanges().contains(CombatRange.LONG))
+                            .orElse(false))
+                    .orElse(false);
+            if (isRanged) {
+                return Optional.of("Gargoyle Slave cannot use ranged weapons");
+            }
+        }
         if (candidate.kind() == StrikeKind.COMBAT_ENDS) {
             UUID oppId = isCombatant(strikerId) ? opposingMinionId(strikerId) : null;
             if (oppId != null && hasAttachedInPlayCard(oppId, "100568")) {
@@ -2695,7 +2748,9 @@ public class CombatView extends View {
                 .argument("minionId", minionId)
                 .requireNonNull(minionId, "minionId is null");
         context.require(() -> isCombatant(minionId), "Minion '${minionId}' is not a participant in combat");
-        if (step() != CombatStep.DETERMINE_RANGE || minionId.equals(lastManeuverMinionId().orElse(null))) {
+        if (step() != CombatStep.DETERMINE_RANGE
+                || minionId.equals(lastManeuverMinionId().orElse(null))
+                || isOssianRoundOneAuspexLocked(minionId)) {
             return List.of();
         }
         View minion = game().getView(minionId);
@@ -2785,9 +2840,17 @@ public class CombatView extends View {
         View minion = game().getView(minionId);
         boolean continuing = pressContinues();
         List<AvailablePress> result = new ArrayList<>();
+        boolean cannotUseRangedWeapons = minion.booleanValue(
+                Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value();
         for (GrantSource<PressGrant> entry : activePressGrants(minionId)) {
             PressGrant grant = entry.grant();
             View sourceView = entry.sourceView();
+            if (cannotUseRangedWeapons && sourceView != null
+                    && sourceView.optionalCard()
+                            .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                            .orElse(false)) {
+                continue;
+            }
             String token = usageToken(minionId, sourceView, grant.grantId());
             if (grant.appliesTo(continuing)
                     && isGrantUsageAvailable(grant.usage(), token)
@@ -3158,6 +3221,13 @@ public class CombatView extends View {
         }
 
         UUID pounceCanceled = optionalId(Attributes.POUNCE_FIRST_STRIKE_CANCELED_MINION).orElse(null);
+        // [LSJ 20030307] [LSJ 20100119]: Snapshot effective strength before simultaneous normal-speed
+        // strikes resolve so synchronous life-burn effects don't reduce dynamic-strength minions
+        // (e.g., Shambling Hordes) during the same strike resolution pass.
+        int actingStrengthSnap = effectiveStrength(actingMinionId());
+        int defendingStrengthSnap = effectiveStrength(defendingMinionId());
+        set("snapshotStrengthActing", actingStrengthSnap);
+        set("snapshotStrengthDefending", defendingStrengthSnap);
         set(Attributes.IN_SIMULTANEOUS_STRIKE_SUBPHASE, true);
         try {
             if (shouldResolveInPhase(acting, false) && !actingMinionId().equals(pounceCanceled)) {
@@ -3168,6 +3238,8 @@ public class CombatView extends View {
             }
         } finally {
             set(Attributes.IN_SIMULTANEOUS_STRIKE_SUBPHASE, false);
+            set("snapshotStrengthActing", (String) null);
+            set("snapshotStrengthDefending", (String) null);
         }
         CombatStateSupport.flushPendingStealBlood(this);
         CombatStateSupport.applyPendingScorpionsTouchAttach(this);
@@ -3853,6 +3925,16 @@ public class CombatView extends View {
             return;
         }
         applyPendingBonecraftAttach();
+        // Abyssal Hunter (100014) [PIB 20110818]: burn if ranged aggravated damage was inflicted (even if prevented).
+        optionalId("abyssalHunterBurnPending").ifPresent(hunterId -> {
+            set("abyssalHunterBurnPending", (UUID) null);
+            if (game().hasView(hunterId)) {
+                View hunter = game().getView(hunterId);
+                if (hunter.isInPlay()) {
+                    net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(game(), hunter);
+                }
+            }
+        });
         net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
                 .checkPokerBurnAfterDamageResolution(game(), this);
         CombatStateSupport.expireDamageResolutionPreventionState(this);
@@ -3987,7 +4069,79 @@ public class CombatView extends View {
         recordPendingRegionChange(new PendingRegionChange(minionId, targetRegion, cause));
     }
 
+    private boolean isOssianRoundOneAuspexLocked(UUID minionId) {
+        if (minionId == null || round() != 1 || !isCombatant(minionId)) {
+            return false;
+        }
+        UUID oppId = opposingMinionId(minionId);
+        if (oppId == null || !game().hasView(oppId)) {
+            return false;
+        }
+        View opp = game().getView(oppId);
+        if (!opp.isInPlay()
+                || opp.isAnyContested()
+                || CombatModifier.isPermanentSuppressed(game(), opp)
+                || !"101333".equals(opp.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return false;
+        }
+        View minion = game().hasView(minionId) ? game().getView(minionId) : null;
+        if (minion == null || !net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), minion)) {
+            return false;
+        }
+        String ausPlayed = parentAction()
+                .flatMap(a -> a.optionalString("ausPlayedByMinions"))
+                .orElse("");
+        if (ausPlayed.isBlank()) {
+            return false;
+        }
+        String needle = minionId.toString();
+        for (String token : ausPlayed.split(",")) {
+            if (needle.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Inflicts {@code amount} unpreventable normal damage on {@code targetId} during
+     * {@link CombatStep#PRESS} (e.g., {@code Ron Zertnert, S.A.D. Agent} {@code 102389}),
+     * ending combat immediately if the target is now scheduled to leave {@link Region#READY}.
+     *
+     * @param targetId opposing combatant UUID
+     * @param amount   positive unpreventable damage amount
+     */
+    public void applyPressStepUnpreventableDamage(UUID targetId, int amount) {
+        if (targetId == null || amount <= 0) {
+            return;
+        }
+        CombatStateSupport.applyPostCombatUnpreventableDamage(this, targetId, amount);
+        if (pendingRegionChanges().containsKey(targetId)) {
+            enterEndOfCombat();
+        }
+    }
+
     private void advanceFromGainAdditionalStrike() {
+        // [PIB 20121028]: Black Spiral Buddy (100170), High Top (100929), and Renegade Garou (101602)
+        // have a mandatory limited additional strike each round.
+        if (strikePass() == 0) {
+            for (UUID cid : List.of(actingMinionId(), defendingMinionId())) {
+                if (cid == null || !game().hasView(cid) || isAdditionalStrikesForbidden(cid)
+                        || additionalStrikes(cid) > 0
+                        || hasRoundUsedAction("mandatoryAddStrike:" + cid)) {
+                    continue;
+                }
+                View v = game().getView(cid);
+                String cardId = v.optionalString(Attributes.CARD_ID).orElse(null);
+                if (v.isInPlay()
+                        && !v.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game(), v)
+                        && ("100170".equals(cardId) || "100929".equals(cardId) || "101602".equals(cardId))) {
+                    markRoundUsedAction("mandatoryAddStrike:" + cid);
+                    addAdditionalStrikes(cid, 1);
+                }
+            }
+        }
         int actingAdd = isAdditionalStrikesForbidden(actingMinionId()) ? 0 : additionalStrikes(actingMinionId());
         int defendingAdd = isAdditionalStrikesForbidden(defendingMinionId())
                 ? 0

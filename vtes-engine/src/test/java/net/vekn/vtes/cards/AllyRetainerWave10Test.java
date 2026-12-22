@@ -350,17 +350,24 @@ class AllyRetainerWave10Test {
             assertThat(eq.region()).isEqualTo(Region.ASH_HEAP);
         }
 
-        // 22. Arms Dealer (100090): searches library for weapon to hand
+        // 22. Arms Dealer (100090): searches library for weapon to hand, then discards a card
         {
             CardTestHarness t = CardTestHarness.twoPlayer();
             CardView ally = t.spawnAlly(t.alice(), "100090", 1);
             CardView w = t.spawnLibraryCard(t.alice(), WEAPON_MELEE);
+            CardView discardable = t.spawnHandCard(t.alice(), LOCATION_CARD);
+            for (int i = 0; i < 6; i++) {
+                t.spawnHandCard(t.alice(), LOCATION_CARD);
+            }
             t.game().reconcile();
 
             t.enterMinionPhase(t.alice());
-            t.playAction(t.alice(), "100090:find_weapon", ally, ally, CardTestHarness.Arg.of(Attributes.TARGET_CARD, w));
+            t.playAction(t.alice(), "100090:find_weapon", ally, ally);
             t.resolveCurrentActionUnblocked();
+            t.provideArg(t.alice(), Attributes.TARGET_CARD, w);
+            t.provideArg(t.alice(), Attributes.TARGET_CARD, discardable);
             assertThat(w.region()).isEqualTo(Region.HAND);
+            assertThat(discardable.region()).isEqualTo(Region.ASH_HEAP);
         }
 
         // 23. The Bruisers (100259): burns prey location
@@ -477,17 +484,22 @@ class AllyRetainerWave10Test {
             assertThat(c.range()).isEqualTo(CombatRange.CLOSE);
         }
 
-        // 31. Black Spiral Buddy (100170): agg hand + limited add strike once/combat + unlock heal
+        // 31. Black Spiral Buddy (100170): agg hand + mandatory limited additional strike each round + unlock heal
         {
             CardTestHarness t = CardTestHarness.twoPlayer();
             CardView ally = t.spawnAlly(t.alice(), "100170", 2);
             CardView b = t.spawnVampire(t.bob(), VAMP_THA, 5);
             t.game().reconcile();
 
-            CombatView c = t.startCombatAtStep(ally, b, CombatStep.GAIN_ADDITIONAL_STRIKE, t.alice());
+            CombatView c = t.startCombatAtStep(ally, b, CombatStep.CHOOSE_STRIKES, t.alice());
             assertThat(c.handStrikeDamageType(ally.id())).isEqualTo(DamageType.AGGRAVATED);
-            t.playAction(t.alice(), "100170:add_strike", ally, ally);
-            assertThat(c.additionalStrikes(ally.id())).isEqualTo(1);
+            t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE);
+            t.chooseStrike(t.bob(), StrikeKind.DODGE);
+            t.passCombatStep(); // GAIN_ADDITIONAL_STRIKE -> mandatory limited additional strike pass 1
+            assertThat(c.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
+            assertThat(c.strikePass()).isEqualTo(1);
+            c.enterEndOfCombat();
+            t.finishCombat();
             t.enterUnlockPhase(t.alice());
             assertThat(ally.optionalInteger(Attributes.LIFE, 0)).isEqualTo(3);
         }
@@ -501,7 +513,7 @@ class AllyRetainerWave10Test {
 
             t.startCombatAtStep(ally, b, CombatStep.CHOOSE_STRIKES, t.alice());
             CombatEffectView eff = t.findCombatEffect("100661:agg_strike");
-            t.chooseCardStrike(t.alice(), StrikeKind.SPECIAL, eff, "100661:agg_strike");
+            t.chooseCardStrike(t.alice(), StrikeKind.HAND_STRIKE, eff, "100661:agg_strike");
             t.chooseStrike(t.bob(), StrikeKind.DODGE);
             t.passCombatStep(); // GAIN_ADDITIONAL_STRIKE
             t.passCombatStep(); // PRESS
@@ -616,7 +628,7 @@ class AllyRetainerWave10Test {
             t.game().reconcile();
 
             t.startCombatAtStep(ally, b, CombatStep.PRESS, t.alice());
-            assertThat(t.findCombatEffect("101527:press").definition().pressGrants().getFirst().direction())
+            assertThat(t.findCombatEffect("101527:combat").definition().pressGrants().getFirst().direction())
                     .isEqualTo(PressDirection.END);
             t.pushAndHandle(Events.changeMinionRegion(ally.id(), Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
             assertThat(ally.region()).isEqualTo(Region.LIBRARY);
@@ -630,8 +642,11 @@ class AllyRetainerWave10Test {
             t.game().reconcile();
 
             CombatView c = t.startCombatAtStep(ally, b, CombatStep.GAIN_ADDITIONAL_STRIKE, t.alice());
-            t.playAction(t.alice(), "101602:add_strike", ally, ally);
-            assertThat(c.additionalStrikes(ally.id())).isEqualTo(1);
+            // [PIB 20121028]: Renegade Garou's limited additional strike is mandatory and granted automatically.
+            t.passCombatImpulse(t.alice());
+            t.passCombatImpulse(t.bob());
+            assertThat(c.strikePass()).isEqualTo(1);
+            assertThat(c.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
             assertThat(t.findCombatEffect("101602:maneuver").definition().maneuverGrants()).hasSize(1);
         }
     }

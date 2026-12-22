@@ -138,6 +138,7 @@ public class GameActionView extends View {
                                 && isPlayableAsFromHandRegion(s, isCardPlayType)))
                 .ifPresent(card -> {
                     boolean fromHand = card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND;
+                    boolean fromSatyr = card.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false);
                     boolean fromErciyesOrFleshforge = card.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
                             || card.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false);
                     if (fromErciyesOrFleshforge) {
@@ -151,10 +152,17 @@ public class GameActionView extends View {
                         card.set(Attributes.ERCIYES_STORED_CARD, (String) null);
                         card.set(Attributes.FLESHFORGE_STORED_CARD, (String) null);
                     }
-                    card.moveTo(Region.AS_IS_PLAYED);
-                    set(Attributes.PLAYED_FROM_HAND_CARD, card.id());
-                    if (!fromHand) {
+                    if (fromSatyr) {
+                        // [LSJ 20010716] [ANK 20221011]: Shadow Court Satyr's stored combat card stays on
+                        // Satyr (not moved to AS_IS_PLAYED / ash heap) and cannot be canceled as a played card.
+                        set("playedFromSatyr", true);
                         set("playedAsIfFromHand", true);
+                    } else {
+                        card.moveTo(Region.AS_IS_PLAYED);
+                        set(Attributes.PLAYED_FROM_HAND_CARD, card.id());
+                        if (!fromHand) {
+                            set("playedAsIfFromHand", true);
+                        }
                     }
                     if (actionType() == GameActionType.MASTER && controller() instanceof PlayerView player) {
                         boolean outOfMasterPhase = !player.id().equals(game().view().activePlayerId())
@@ -320,6 +328,7 @@ public class GameActionView extends View {
                 && (card.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)
                 || card.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
                 || card.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false)
+                || card.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false)
                 || card.optionalBoolean(
                 net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB.BLESSING_OF_THE_BEAST_STORED_FLAG,
                 false));
@@ -569,11 +578,13 @@ public class GameActionView extends View {
                     || actionType() == GameActionType.MASTER)
                     && optionalId(Attributes.PLAYED_FROM_HAND_CARD).isEmpty()
                     && provider().map(View::isInPlay).orElse(false);
+            boolean playedFromSatyr = optionalBoolean("playedFromSatyr", false);
             if (actionType() == GameActionType.USE
                     || actionType() == GameActionType.REFERENDUM
                     || actionType() == GameActionType.PAY_COST
                     || nonCancellableCardlessAction
-                    || inPlayEffectAbility) {
+                    || inPlayEffectAbility
+                    || playedFromSatyr) {
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {

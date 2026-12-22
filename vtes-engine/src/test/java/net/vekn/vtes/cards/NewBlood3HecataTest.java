@@ -58,7 +58,7 @@ class NewBlood3HecataTest {
         t.provideArg(t.alice(), Attributes.TARGET_CARD, ashAlly);
 
         assertThat(ashAlly.region()).isEqualTo(Region.REMOVED);
-        assertThat(behemothHand.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(behemothHand.region()).isEqualTo(Region.READY);
 
         // 2. Cannot gain life
         behemothHand.moveTo(Region.READY);

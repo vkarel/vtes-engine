@@ -559,15 +559,14 @@ class CryptShard17AuditRegressionTest {
         timb.playAction(timb.bob(), "201299:pox_unlock_damage", bobImbued, griet);
         assertThat(bobImbued.region()).isEqualTo(Region.INCAPACITATED);
 
-        // Shemti (201282): also damages controller's own minion performing a directed action targeting controller
+        // Shemti (201282): damages opposing minion performing a directed action targeting controller
+        // (while self-targeted actions are undirected per RBK 6.1.1 / [ANK 20180917])
         CardView shemti = timb.spawnVampire(timb.alice(), "201282", 9);
-        CardView aliceOwn = timb.spawnVampire(timb.alice(), VAMP_CAP_4, 4);
-        timb.enterMinionPhase(timb.alice());
-        // Simulate directed action by Alice's own minion targeting Alice's card (e.g. steal/rescue directed at Alice)
-        ActionView selfDir = timb.declareBleed(timb.alice(), aliceOwn);
-        selfDir.set(Attributes.TARGET_PLAYER, timb.alice().id());
+        CardView bobActor = timb.spawnVampire(timb.bob(), VAMP_CAP_4, 4);
+        timb.enterMinionPhase(timb.bob());
+        timb.declareBleed(timb.bob(), bobActor);
         timb.resolveCurrentActionUnblocked();
-        assertThat(aliceOwn.blood()).isEqualTo(3);
+        assertThat(bobActor.blood()).isEqualTo(3);
         assertThat(shemti.isInPlay()).isTrue();
 
         // 3. Sri Sansa (201652): moving last life FROM_ALLY burns 0-life ally to ASH_HEAP

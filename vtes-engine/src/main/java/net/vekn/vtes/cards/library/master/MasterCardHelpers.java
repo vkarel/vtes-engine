@@ -1345,6 +1345,7 @@ public final class MasterCardHelpers {
             boolean requiresTitled) {
         ActionDefinition.Builder ad = ActionDefinition.builder()
                 .actionKind(ActionKind.POLITICAL)
+                .baseStealth(1)
                 .directed(false)
                 .referendumDefinitionId(actionId + ":ref");
         if (requiresTitled) {

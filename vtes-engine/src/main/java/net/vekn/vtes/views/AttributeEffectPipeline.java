@@ -164,7 +164,8 @@ final class AttributeEffectPipeline {
                 current = effect.alter(owner, current);
             }
         }
-        if (!Attributes.HAND_SIZE.equals(attribute) && owner.isInPlay()) {
+        if (!Attributes.HAND_SIZE.equals(attribute) && owner.isInPlay()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(owner.game(), owner)) {
             Card card = owner.optionalCard().orElse(null);
             if (card != null && (card.isVampire() || card.isAlly() || card.isImbued() || card.isLocation())) {
                 current = applyCardEffects(card, attribute, current);

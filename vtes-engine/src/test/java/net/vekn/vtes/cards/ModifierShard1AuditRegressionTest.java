@@ -709,7 +709,7 @@ class ModifierShard1AuditRegressionTest {
         t.playCardAction(t.alice(), ghouled, 0, actor);
         t.resolveCurrentActionUnblocked();
 
-        assertThat(mortal.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(mortal.region()).isEqualTo(Region.READY);
         assertThat(ghouled.region()).isEqualTo(Region.IN_PLAY);
         assertThat(ghouled.attachedToId()).contains(mortal.id());
         // Arcanum Investigator base 2 life + 1 from Ghouled = 3 life; subtype changed to Ghoul

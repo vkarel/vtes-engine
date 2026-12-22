@@ -1013,11 +1013,47 @@ public final class ActionModifierReactionHelpers {
      */
     public static void burnPermanentToAshHeap(Game game, View permanent) {
         boolean wasInPlay = permanent.isInPlay();
+        // Guardian Ghoul (100867): burn Guardian Ghoul to prevent a location you control from being burned.
+        if (wasInPlay
+                && permanent.optionalCard().map(Card::isLocation).orElse(false)
+                && !permanent.optionalBoolean(Attributes.GUARDIAN_GHOUL_DECLINED, false)
+                && game.gameActionDefinitions().findById("100867:prevent_location_burn").isPresent()) {
+            UUID locCtrlId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+            PlayerView locCtrl = locCtrlId != null && game.hasView(locCtrlId)
+                    ? game.view().player(locCtrlId)
+                    : null;
+            if (locCtrl != null && !locCtrl.isOusted()) {
+                View guardian = game.views()
+                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !v.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                                && locCtrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && "100867".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .findFirst()
+                        .orElse(null);
+                if (guardian != null) {
+                    StandardGameActions.openFollowUpPrompt(
+                            game, "100867:prevent_location_burn", locCtrlId, permanent.id(), guardian.id());
+                    return;
+                }
+            }
+        }
         boolean wasReadyMinion = permanent.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !permanent.isAnyContested()
                 && isMinion().test(game, permanent);
         UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
         UUID ctrlId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        boolean wasMinion = isMinion().test(game, permanent);
+        boolean wasVampire = isVampire().test(game, permanent);
+        net.vekn.vtes.triggers.TriggerContext burnContext = wasInPlay
+                ? net.vekn.vtes.events.GameEventHandler.buildCardBurnedContext(
+                        game, permanent, ctrlId, Region.ASH_HEAP, wasMinion, wasVampire)
+                : null;
+        List<net.vekn.vtes.triggers.Trigger> selfBurnTriggers = burnContext != null
+                ? game.view().matchingTriggers(burnContext).stream()
+                        .filter(t -> permanent.id().equals(t.sourceId()) && t.definition().matchSubject())
+                        .toList()
+                : List.of();
         // Dispatch MINION_LEAVE_READY before recursively burning attached cards so attached
         // UNCONTESTED_IN_PLAY triggers (e.g. Priority Contract 101487 on an ally) still fire.
         if (wasReadyMinion) {
@@ -1065,6 +1101,12 @@ public final class ActionModifierReactionHelpers {
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, permanent)
                 && "100926".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null));
         permanent.moveTo(Region.ASH_HEAP);
+        if (burnContext != null) {
+            net.vekn.vtes.events.GameEventHandler.dispatchCardBurnedTriggers(
+                    game, permanent.id(), selfBurnTriggers, burnContext);
+        }
+        // Harzomatuili (100890): if burning this permanent removes the active blocking minion, fail the block.
+        game.view().currentAction().ifPresent(act -> act.failBlockIfBlockerLeftPlay(permanent.id()));
         if (wasUncontestedHighMuseum && ctrlId != null && game.hasView(ctrlId)) {
             PlayerView ctrl = game.view().player(ctrlId);
             if (ctrl != null && !ctrl.isOusted()) {

@@ -1374,11 +1374,19 @@ public class GameActionDefinitionBuilder {
                 isReflexFlag, isInPlayProvidedFlag, actionId, actionCardId.orElse(null),
                 effectiveLimitedBleed, resolvedActionDef, resolvedEffectDef, resolvedCombatEffectDef,
                 resolvedDisciplines, hasTargetCardArg);
-        final BiPredicate<Game, View> actionUsability;
+        final BiPredicate<Game, View> combinedUsability;
         if (baselineUsability != null && this.usability != null) {
-            actionUsability = baselineUsability.and(this.usability);
+            combinedUsability = baselineUsability.and(this.usability);
         } else {
-            actionUsability = baselineUsability != null ? baselineUsability : this.usability;
+            combinedUsability = baselineUsability != null ? baselineUsability : this.usability;
+        }
+        final BiPredicate<Game, View> actionUsability;
+        if (CardRequirements.requiresChimerstry(resolvedDisciplines)) {
+            BiPredicate<Game, View> draevenCheck = (game, subject) ->
+                    !CardRequirements.isBlockedByDraevenChimerstryBan(game, resolvedDisciplines);
+            actionUsability = combinedUsability != null ? draevenCheck.and(combinedUsability) : draevenCheck;
+        } else {
+            actionUsability = combinedUsability;
         }
 
         final Phase delayedReplacement = this.delayedReplacementUntil;
@@ -2348,9 +2356,18 @@ public class GameActionDefinitionBuilder {
                         CardRequirements.not(CardRequirements.hasActiveAction()),
                         CardRequirements.not(CardRequirements.hasActiveCombat()),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty(),
+                        (game, subject) -> subject == null
+                                || (!subject.optionalCard().map(net.vekn.vtes.cards.Card::cannotAct).orElse(false)
+                                && !subject.booleanValue(Attributes.CANNOT_ACT, false).value()),
                         (game, subject) -> !isActionProhibitedThisTurn(game, subject, actionKey, actionDef),
                         (game, subject) -> net.vekn.vtes.effects.ActionModifier
                                 .actionDefinitionProhibitionReason(game, subject, actionId).isEmpty());
+                if ((actionDef != null && actionDef.actionKind() == ActionKind.BLEED)
+                        || net.vekn.vtes.effects.standard.StandardGameActions.BLEED.equals(actionId)) {
+                    base = base.and((game, subject) -> subject == null
+                            || (!subject.optionalCard().map(net.vekn.vtes.cards.Card::cannotBleed).orElse(false)
+                            && !subject.booleanValue(Attributes.CANNOT_BLEED, false).value()));
+                }
                 if (net.vekn.vtes.effects.standard.StandardGameActions.RESCUE_SELF.equals(actionId)) {
                     base = base.and((game, subject) -> subject == null || subject.attachedViews().stream()
                             .noneMatch(att -> att.isInPlay()

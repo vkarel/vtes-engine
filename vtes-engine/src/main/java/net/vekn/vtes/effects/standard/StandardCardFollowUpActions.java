@@ -171,6 +171,10 @@ public final class StandardCardFollowUpActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(warGhoul, "warGhoul is null");
         Objects.requireNonNull(controllerId, "controllerId is null");
+        if (warGhoul.optionalBoolean("warGhoulSacrificeTriggered", false)) {
+            return;
+        }
+        warGhoul.set("warGhoulSacrificeTriggered", true);
         List<View> candidates = game.views()
                 .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> isControlledAllyOrRetainerInPlay(game, v))
@@ -189,7 +193,7 @@ public final class StandardCardFollowUpActions {
     }
 
     private static boolean isControlledAllyOrRetainerInPlay(Game game, View view) {
-        if (view == null || view.isContested()) {
+        if (view == null || view.isAnyContested()) {
             return false;
         }
         Region r = view.optionalEnum(Attributes.REGION, Region.class, null);
@@ -205,11 +209,7 @@ public final class StandardCardFollowUpActions {
         if (target == null) {
             return;
         }
-        target.optionalId(Attributes.ATTACHED_TO)
-                .filter(game::hasView)
-                .ifPresent(hostId -> game.getView(hostId).detachView(target));
-        target.burn(Region.ASH_HEAP);
-        game.reconcile();
+        StandardGameActions.burnPermanentToAshHeap(game, target);
     }
 
     /**
@@ -465,16 +465,17 @@ public final class StandardCardFollowUpActions {
                 card.set(Attributes.INTERCEPT, intercept);
             }
             card.set(Attributes.INDEX, player.uncontrolled().size());
-            card.moveTo(Region.UNCONTROLLED);
+            card.moveTo(Region.READY);
+            card.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, "*");
             game.checkContest(card);
             card.syncProvidedGameActions();
             player.reconcile();
             game.view().appendActionLogDetail(
                     actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
                     "recruited " + staticCard.name() + " (" + life + " life)");
-            if ("102144".equals(staticCard.id())) {
-                triggerWarGhoulEnterPlaySacrifice(game, card, player.id(), null);
-            }
+            net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
+                    game, net.vekn.vtes.triggers.TriggerContext.of(
+                            net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
         } else if ("Retainer".equalsIgnoreCase(staticCard.get(Card.TYPE))) {
             int life = parseCardStat(staticCard, Card.LIFE, 1);
             if (life > 0) {
@@ -537,15 +538,19 @@ public final class StandardCardFollowUpActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(behemoth, "behemoth is null");
         Objects.requireNonNull(controllerId, "controllerId is null");
+        if (behemoth.optionalBoolean("rottingBehemothEnterTriggered", false)) {
+            return;
+        }
+        behemoth.set("rottingBehemothEnterTriggered", true);
         PlayerView player = game.view().player(controllerId);
         boolean hasAshHeapMinion = player.ashHeap().stream()
                 .anyMatch(v -> v.optionalCard()
                         .map(c -> c.isAlly() || c.isVampire())
                         .orElse(false));
+        String allyName = behemoth.optionalCard().map(Card::name).orElse("ally");
         if (!hasAshHeapMinion) {
-            behemoth.burn(Region.ASH_HEAP);
-            game.reconcile();
-            game.view().appendCurrentActionLogDetail("burned Rotting Behemoth (no ash heap minion)");
+            StandardGameActions.burnPermanentToAshHeap(game, behemoth);
+            game.view().appendCurrentActionLogDetail("burned " + allyName + " (no ash heap minion)");
             return;
         }
         openFollowUpPrompt(game, ROTTING_BEHEMOTH_REMOVE, controllerId, behemoth.id(), parentActionId);
@@ -553,18 +558,18 @@ public final class StandardCardFollowUpActions {
 
     /**
      * Creates the internal follow-up {@link GameActionDefinition} for
-     * {@code Rotting Behemoth}: remove an ally or vampire from controller's ash heap
-     * from the game, or burn {@code Rotting Behemoth} if none chosen.
+     * {@code Rotting Behemoth} / {@code Shambling Hordes}: remove an ally or vampire from
+     * controller's ash heap from the game, or burn the ally if none chosen.
      *
-     * @return the {@code Rotting Behemoth} enter-play removal definition
+     * @return the enter-play ash-heap removal definition
      */
     public static GameActionDefinition rottingBehemothRemove() {
         return GameActionDefinitionBuilder.create(ROTTING_BEHEMOTH_REMOVE)
-                .name("Rotting Behemoth: Remove Ally or Vampire from Ash Heap (or Burn Self)")
+                .name("Remove Ally or Vampire from Ash Heap (or Burn Ally)")
                 .use()
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                        .description("Choose an ally or vampire from your ash heap to remove (or skip to burn Rotting Behemoth)")
+                        .description("Choose an ally or vampire from your ash heap to remove from the game (or skip to burn this ally)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.ASH_HEAP)
                         .selections(0, 1)
@@ -593,10 +598,11 @@ public final class StandardCardFollowUpActions {
                                 "removed " + name + " from game");
                     } else {
                         av.subject().ifPresent(behemoth -> {
-                            behemoth.burn(Region.ASH_HEAP);
+                            String allyName = behemoth.optionalCard().map(Card::name).orElse("ally");
+                            StandardGameActions.burnPermanentToAshHeap(game, behemoth);
                             game.view().appendActionLogDetail(
                                     av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
-                                    "burned Rotting Behemoth");
+                                    "burned " + allyName);
                         });
                     }
                     game.reconcile();
@@ -605,7 +611,7 @@ public final class StandardCardFollowUpActions {
                             .map(id -> game.getView(id, ActionView.class))
                             .ifPresent(action -> {
                                 action.set(Attributes.FOLLOWUP_DONE, true);
-                                game.queue().pushFirst(Events.resolveAction(action.id()));
+                                game.queue().push(Events.resolveAction(action.id()));
                             });
                 })
                 .build();
@@ -703,9 +709,9 @@ public final class StandardCardFollowUpActions {
                     game.view().appendActionLogDetail(
                             av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
                             "moved " + allyName + " to ready (" + life + " life)");
-                    if (staticCard != null && "102304".equals(staticCard.id())) {
-                        triggerRottingBehemothEnterPlay(game, ally, player.id(), null);
-                    }
+                    net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
+                            game, net.vekn.vtes.triggers.TriggerContext.of(
+                                    net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, ally.id()));
                 })
                 .build();
     }
@@ -1802,6 +1808,36 @@ public final class StandardCardFollowUpActions {
                     .isPlayableFromBlessingOfTheBeast(game, provider, subject)) {
                 return true;
             }
+            // Aaron Fletcher, Silent Investor (102367): minions you control can equip with face-down
+            // equipment cards stored on Aaron as a +1 stealth equip action.
+            if (provider.optionalBoolean(Attributes.AARON_STORED_EQUIPMENT, false)
+                    && subject != null
+                    && game != null
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !subject.isAnyContested()
+                    && provider.attachedToId().filter(game::hasView).map(game::getView)
+                            .filter(aaron -> aaron.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !aaron.isAnyContested()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, aaron)
+                                    && "102367".equals(aaron.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && subject.controllerId().equals(aaron.controllerId()))
+                            .isPresent()) {
+                return true;
+            }
+            // Shadow Court Satyr (101737): once each combat, Satyr can play a combat card stored on
+            // itself as if from hand while Satyr is in combat.
+            if (provider.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false)
+                    && subject != null
+                    && game != null
+                    && "101737".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !subject.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject)
+                    && !subject.isUsedInCombat("101737:use_card")
+                    && provider.attachedToId().map(subject.id()::equals).orElse(false)
+                    && game.view().currentCombat().map(c -> c.isCombatant(subject.id())).orElse(false)) {
+                return true;
+            }
             // The Erciyes Fragments (100656): controller may play the face-down library card as if from hand.
             if (provider.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
                     && subject != null
@@ -1850,7 +1886,8 @@ public final class StandardCardFollowUpActions {
                 && subject != null
                 && provider.id().equals(subject.id())
                 && provider.isInPlay()
-                && !provider.isContested();
+                && !provider.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider);
     }
 
     /**
@@ -1929,6 +1966,7 @@ public final class StandardCardFollowUpActions {
             Integer bleedOverride,
             String effectLevel) {
         return ActionDefinition.builder()
+                .actionKind(ActionKind.RECRUIT)
                 .baseStealth(1)
                 .directed(false)
                 .resolveAction((game, action) -> resolveRecruitAllyAction(
@@ -1941,8 +1979,7 @@ public final class StandardCardFollowUpActions {
      * cost Ally card
      * from hand (undirected, {@code +1} stealth).
      *
-     * @param entersReady {@code true} if the ally enters {@link Region#READY}
-     *                    immediately
+     * @param entersReady {@code true} if the ally can act on the turn it is recruited
      * @param effectLevel optional play-mode effect level marker to persist, or
      *                    {@code null}
      * @return configured recruit ally action definition builder
@@ -1951,6 +1988,7 @@ public final class StandardCardFollowUpActions {
             boolean entersReady,
             String effectLevel) {
         return ActionDefinition.builder()
+                .actionKind(ActionKind.RECRUIT)
                 .baseStealth(1)
                 .directed(false)
                 .variableBloodCost((game, action) -> Math.max(0, action.optionalInteger(Attributes.AMOUNT, 0)))
@@ -2013,8 +2051,13 @@ public final class StandardCardFollowUpActions {
         int intercept = parseCardStat(staticCard, Card.INTERCEPT, 0);
 
         card.set(Attributes.LIFE, life);
+        card.set(Attributes.STARTING_LIFE, life);
         card.set(Attributes.STRENGTH, strength);
         card.set(Attributes.BLEED_AMOUNT, bleed);
+        card.set(Attributes.RECRUITED_BY_MINION, action.actingMinionId());
+        if (Attributes.EFFECT_LEVEL_SUPERIOR.equals(effectLevel)) {
+            card.set(Attributes.RECRUITED_WITH_SUPERIOR, true);
+        }
         if (poolCost > 0) {
             card.set(Attributes.RECRUITED_POOL_COST, poolCost);
         }
@@ -2028,14 +2071,25 @@ public final class StandardCardFollowUpActions {
             card.set(Attributes.INTERCEPT, intercept);
         }
 
-        if (entersReady) {
-            card.moveTo(Region.READY);
-        } else {
-            PlayerView ctrl = game.view().player(card.controllerId());
-            card.set(Attributes.INDEX, ctrl.uncontrolled().size());
-            card.moveTo(Region.UNCONTROLLED);
+        // Per VTES 5E rules (RTR 03/03/2018 / [ANK 20180517]): recruited allies enter the READY
+        // region immediately so non-action abilities, enter-play triggers, and burn triggers work
+        // on the turn recruited; allies without entersReady simply cannot act on that turn.
+        card.moveTo(Region.READY);
+        if (!entersReady) {
+            card.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, "*");
         }
-        action.actingMinion().markUsedThisTurn("recruit_ally");
+        // Nocturn (101293): if this is the first ally the acting vampire recruits this turn, unlock it.
+        View recruiter = action.actingMinion();
+        if (staticCard != null
+                && "101293".equals(staticCard.id())
+                && recruiter != null
+                && recruiter.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !recruiter.isUsedThisTurn("recruit_ally")) {
+            recruiter.set(Attributes.LOCKED, false);
+        }
+        if (recruiter != null) {
+            recruiter.markUsedThisTurn("recruit_ally");
+        }
         game.checkContest(card);
         String allyName = card.optionalCard().map(Card::name).orElse("Ally");
         game.view().appendCurrentActionLogDetail("recruited " + allyName + " (" + life + " life)");
@@ -2044,6 +2098,71 @@ public final class StandardCardFollowUpActions {
         if (!action.actingPlayerId().equals(cardCtrlId)) {
             game.view().player(cardCtrlId).reconcile();
         }
+        net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
+                game, net.vekn.vtes.triggers.TriggerContext.of(
+                        net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
+    }
+
+    /**
+     * Returns the effective starting life of {@code ally}, preferring {@link Attributes#STARTING_LIFE}
+     * and falling back to printed {@link Card#LIFE}.
+     *
+     * @param ally the ally view, may be {@code null}
+     * @return starting life (at least 0)
+     */
+    public static int startingLife(View ally) {
+        if (ally == null) {
+            return 0;
+        }
+        int printed = parseCardStat(ally.optionalCard().orElse(null), Card.LIFE, 0);
+        return Math.max(0, ally.optionalInteger(Attributes.STARTING_LIFE, printed));
+    }
+
+    /**
+     * Builds a mandatory unlock-phase {@link GameActionDefinitionBuilder} that heals an ally by
+     * {@code healAmount} life during its controller's unlock phase when its current life is
+     * at most {@code maxLifeInclusive} (per VTES Rulebook §6.1, active player orders unlock actions).
+     *
+     * @param cardId           card ID
+     * @param cardName         display card name
+     * @param maxLifeInclusive maximum current life threshold for healing
+     * @param healAmount       life gained
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder allyUnlockPhaseHealAction(
+            String cardId, String cardName, int maxLifeInclusive, int healAmount) {
+        String actionId = cardId + ":unlock_heal";
+        return GameActionDefinitionBuilder.create(actionId)
+                .name(cardName + ": Gain " + healAmount + " Life During Unlock Phase")
+                .use()
+                .mandatory((game, subject) -> true)
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction()))
+                .usable((game, provider, subject) -> provider != null
+                        && subject instanceof PlayerView player
+                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !provider.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && !provider.isUsedThisTurn(actionId)
+                        && player.id().equals(provider.controllerId())
+                        && provider.optionalInteger(Attributes.LIFE, 0) <= maxLifeInclusive)
+                .evaluate((game, av) -> av.provider().ifPresent(ally -> {
+                    if (ally.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || ally.isAnyContested()
+                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, ally)
+                            || ally.isUsedThisTurn(actionId)) {
+                        return;
+                    }
+                    int cur = ally.optionalInteger(Attributes.LIFE, 0);
+                    if (cur <= maxLifeInclusive) {
+                        ally.markUsedThisTurn(actionId);
+                        ally.set(Attributes.LIFE, cur + healAmount);
+                    }
+                }));
     }
 
     /**
@@ -2118,29 +2237,56 @@ public final class StandardCardFollowUpActions {
             BiPredicate<Game, View> extraTargetFilter,
             int lifeCost,
             int baseStealth) {
+        return allyEnterCombatAction(vampiresOnly, extraTargetFilter, lifeCost, baseStealth, false);
+    }
+
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for an in-play Ally's enter-combat
+     * {@code Ⓓ} action, optionally allowing self-controlled minions as targets.
+     *
+     * @param vampiresOnly      {@code true} if the ally can only enter combat with a ready vampire
+     * @param extraTargetFilter optional extra requirement on the target minion, or {@code null}
+     * @param lifeCost          optional life burned by the acting ally when the action succeeds
+     * @param baseStealth       innate stealth bonus on this enter-combat action
+     * @param allowOwnMinions   {@code true} when card text allows targeting any minion/vampire
+     *                          (not restricted to "controlled by another Methuselah")
+     * @return configured enter-combat game action builder
+     */
+    public static GameActionDefinitionBuilder allyEnterCombatAction(
+            boolean vampiresOnly,
+            BiPredicate<Game, View> extraTargetFilter,
+            int lifeCost,
+            int baseStealth,
+            boolean allowOwnMinions) {
         BiPredicate<Game, View> usability = allOf(
                 inPhase(Phase.MINION),
                 isActivePlayer(),
                 isReadyAndUnlocked(),
                 (game, subject) -> subject != null
                         && (lifeCost <= 0 || subject.optionalInteger(Attributes.LIFE, 0) >= lifeCost)
-                        && !eligibleAllyCombatTargets(game, subject, vampiresOnly, extraTargetFilter).isEmpty());
+                        && !eligibleAllyCombatTargets(game, subject, vampiresOnly, extraTargetFilter, allowOwnMinions)
+                                .isEmpty());
         return GameActionDefinitionBuilder.create()
                 .name("Enter Combat")
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .baseStealth(baseStealth)
                         .enterCombat()
-                        .resolveAction((game, action) -> resolveAllyEnterCombatAction(game, action, lifeCost)))
+                        .resolveAction((game, action) -> resolveAllyEnterCombatAction(
+                                game, action, lifeCost, allowOwnMinions)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .description(vampiresOnly
-                                ? "Choose a ready vampire controlled by another Methuselah to enter combat with"
-                                : "Choose a ready minion controlled by another Methuselah to enter combat with")
+                                ? (allowOwnMinions
+                                        ? "Choose a ready vampire to enter combat with"
+                                        : "Choose a ready vampire controlled by another Methuselah to enter combat with")
+                                : (allowOwnMinions
+                                        ? "Choose a ready minion to enter combat with"
+                                        : "Choose a ready minion controlled by another Methuselah to enter combat with"))
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> actionView.subject()
                                 .map(subj -> eligibleAllyCombatTargets(
-                                        actionView.game(), subj, vampiresOnly, extraTargetFilter))
+                                        actionView.game(), subj, vampiresOnly, extraTargetFilter, allowOwnMinions))
                                 .orElse(List.of()))
                         .build())
                 .assignable(isAlly())
@@ -2152,15 +2298,17 @@ public final class StandardCardFollowUpActions {
             Game game,
             View actingAlly,
             boolean vampiresOnly,
-            BiPredicate<Game, View> extraTargetFilter) {
+            BiPredicate<Game, View> extraTargetFilter,
+            boolean allowOwnMinions) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(actingAlly, "actingAlly is null");
         UUID controllerId = actingAlly.controllerId();
         return game.views()
                 .filter(v -> !v.id().equals(actingAlly.id()))
                 .filter(v -> isMinion().test(game, v))
-                .filter(v -> isReady().test(game, v) && !v.isContested())
-                .filter(v -> controllerId == null
+                .filter(v -> isReady().test(game, v) && !v.isAnyContested())
+                .filter(v -> allowOwnMinions
+                        || controllerId == null
                         || !controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> !vampiresOnly || isVampire().test(game, v))
                 .filter(v -> extraTargetFilter == null || extraTargetFilter.test(game, v))
@@ -2168,15 +2316,31 @@ public final class StandardCardFollowUpActions {
                 .toList();
     }
 
-    private static void resolveAllyEnterCombatAction(Game game, ActionView action, int lifeCost) {
+    private static void resolveAllyEnterCombatAction(
+            Game game, ActionView action, int lifeCost, boolean allowOwnMinions) {
         if (lifeCost > 0) {
             View ally = action.actingMinion();
             int nextLife = Math.max(0, ally.optionalInteger(Attributes.LIFE, 0) - lifeCost);
             ally.set(Attributes.LIFE, nextLife);
             if (nextLife <= 0) {
-                ally.burn(Region.ASH_HEAP);
+                StandardGameActions.burnPermanentToAshHeap(game, ally);
                 return;
             }
+        }
+        if (allowOwnMinions) {
+            UUID targetMinionId = action.optionalId(Attributes.TARGET_MINION)
+                    .or(() -> action.optionalId(Attributes.TARGET))
+                    .orElse(null);
+            if (targetMinionId != null && game.hasView(targetMinionId)
+                    && !targetMinionId.equals(action.actingMinionId())) {
+                View targetMinion = game.getView(targetMinionId);
+                if (isMinion().test(game, targetMinion)
+                        && targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !targetMinion.isAnyContested()) {
+                    CombatView.createFromAction(game, action, targetMinionId, false);
+                }
+            }
+            return;
         }
         resolveEnterCombatAction(game, action);
     }
@@ -2224,7 +2388,9 @@ public final class StandardCardFollowUpActions {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(ally -> ally.isInPlay() && !ally.isContested())
+                        .filter(ally -> ally.isInPlay()
+                                && !ally.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, ally))
                         .ifPresent(ally -> {
                             int maxLife = ally.optionalCard()
                                     .map(card -> parseCardStat(card, Card.LIFE, 0))

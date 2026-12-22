@@ -367,10 +367,6 @@ class TwoPlayerEquipmentAndRetainersTest {
                 .gameId(t.game().id()).playerId(t.alice().id())
                 .actionId("102267").subjectId(actorE.id()).providerId(vozhdE.id()).build());
         t.game().handleAllEvents();
-        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
-                .gameId(t.game().id()).playerId(t.alice().id())
-                .argumentName(Attributes.TARGET_CARD).value(vozhdE.id().toString()).build());
-        t.game().handleAllEvents();
         passCancelWindowIfOpen(t);
         t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(t.game().id()).playerId(t.alice().id()).build());

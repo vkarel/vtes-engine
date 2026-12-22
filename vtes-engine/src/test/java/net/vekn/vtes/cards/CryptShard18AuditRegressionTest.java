@@ -35,7 +35,7 @@ class CryptShard18AuditRegressionTest {
     private static final String CARD_LEATHER_JACKET = "101081";
     private static final String CARD_CONVICTION = "101557";
     private static final String CARD_RETAINER = "100286";
-    private static final String CARD_ALLY_1_LIFE = "100042";
+    private static final String CARD_ALLY_1_LIFE = "101411";
     private static final String CARD_GEHENNA = "100011";
     private static final String CARD_WASH = "102151";
     private static final String CARD_TOY_CHEST_TEST = "102002";

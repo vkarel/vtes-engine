@@ -383,8 +383,8 @@ class MasterShard1AuditRegressionTest {
         t2.enterUnlockPhase(t2.alice());
         assertThat(t2.alice().usableGameActions()).extracting(d -> d.id()).doesNotContain("102311_2");
 
-        // Spawn a damaged Zombie ally (Shambling Hordes 101751, starting life 4)
-        CardView zombie = t2.spawnAlly(t2.alice(), "101751", 2);
+        // Spawn a damaged Zombie ally that can gain life (Freakish Conglomeration 102324, starting life 3)
+        CardView zombie = t2.spawnAlly(t2.alice(), "102324", 2);
         t2.game().reconcile();
         t2.playAction(t2.alice(), "102311_2", t2.alice(), bshg, Arg.of(Attributes.TARGET_MINION, zombie));
         assertThat(zombie.optionalInteger(Attributes.LIFE, 0)).isEqualTo(3);

@@ -220,9 +220,9 @@ class P2CardsBatch1Test {
                 .passActionImpulse(t.bob());
 
         CombatView combat = t.currentCombat();
-        t.advanceCombatTo(CombatStep.DETERMINE_RANGE)
-                .maneuver(t.alice(), combat.availableManeuverGrants(thadius.id()).getFirst().sourceId(),
-                        "101963:maneuver", CombatRange.LONG);
+        t.advanceCombatTo(CombatStep.DETERMINE_RANGE);
+        var thadiusManeuver = combat.availableManeuverGrants(thadius.id()).getFirst();
+        t.maneuver(t.alice(), thadiusManeuver.sourceId(), thadiusManeuver.grant().grantId(), CombatRange.LONG);
         assertThat(combat.range()).isEqualTo(CombatRange.LONG);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)

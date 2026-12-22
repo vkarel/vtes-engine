@@ -771,8 +771,9 @@ class ReactionShard2AuditRegressionTest {
         CardView tremere = t.spawnVampire(t.bob(), VAMP_VENTRUE, 5);
         tremere.set(Attributes.CLAN, "Tremere");
         tremere.set(Attributes.LOCKED, true);
-        CardView gSlave = t.spawnAlly(t.bob(), CARD_GARGOYLE_SLAVE, 3);
-        gSlave.set(Attributes.LOCKED, true);
+        // [LSJ 20011210-4]: Rock Cat (101645) is a Gargoyle creature ally (Gargoyle Slave 100808 is NOT)
+        CardView gCreature = t.spawnAlly(t.bob(), "101645", 4);
+        gCreature.set(Attributes.LOCKED, true);
 
         t.enterMinionPhase(t.alice());
         t.declareBleed(t.alice(), actor);
@@ -780,8 +781,8 @@ class ReactionShard2AuditRegressionTest {
 
         CardView tmv = t.spawnHandCard(t.bob(), "101967");
         t.playCardAction(t.bob(), tmv, 0, tremere,
-                CardTestHarness.Arg.of(Attributes.TARGET_MINION, gSlave.id()));
-        assertThat(gSlave.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+                CardTestHarness.Arg.of(Attributes.TARGET_MINION, gCreature.id()));
+        assertThat(gCreature.optionalBoolean(Attributes.LOCKED, false)).isFalse();
     }
 
     @Test

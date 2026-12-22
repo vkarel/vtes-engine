@@ -45,7 +45,7 @@ class TwoPlayerAlliesTest {
                 .resolveCurrentActionUnblocked();
 
         assertThat(t.alice().pool()).isEqualTo(18);
-        assertThat(politicalAlly.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(politicalAlly.region()).isEqualTo(Region.READY);
         assertThat(politicalAlly.optionalInteger(Attributes.BLEED_AMOUNT, 0)).isEqualTo(3);
     }
 
@@ -202,13 +202,14 @@ class TwoPlayerAlliesTest {
         CardView discardAlly = t.spawnHandCard(t.alice(), "101411");
         CardView defender = spawnVampireMatching(t, null, null, null, t.bob());
 
-        // Recruit The Vozhd of Sofia and burn fodder ally
-        t.playAction(t.alice(), "102267", tzimisce, sofia, Arg.of(Attributes.TARGET_CARD, fodder))
+        // Recruit The Vozhd of Sofia and answer enter-play sacrifice follow-up prompt ([ANK 20170210])
+        t.playAction(t.alice(), "102267", tzimisce, sofia)
                 .resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, fodder);
 
         assertThat(t.alice().pool()).isEqualTo(17);
         assertThat(fodder.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(sofia.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(sofia.region()).isEqualTo(Region.READY);
 
         // Move Sofia to READY with 2 life remaining and test Unlock discard for +2 life
         sofia.moveTo(Region.READY);
@@ -243,15 +244,16 @@ class TwoPlayerAlliesTest {
         CardView ravenSpy = t.spawnHandCard(t.alice(), "101550");
         CardView govern = t.spawnHandCard(t.alice(), "100856");
 
-        // Recruit Vozhd of Juiz de Fora and burn fodder ally
-        t.playAction(t.alice(), "102364", tzimisce, vozhd, Arg.of(Attributes.TARGET_CARD, fodder))
+        // Recruit Vozhd of Juiz de Fora and answer enter-play sacrifice follow-up prompt ([ANK 20170210])
+        t.playAction(t.alice(), "102364", tzimisce, vozhd)
                 .resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, fodder);
 
         assertThat(t.alice().pool()).isEqualTo(17);
         assertThat(fodder.region()).isEqualTo(Region.ASH_HEAP);
 
-        // Move Vozhd to READY (5 life) and verify play-as-vampire rules
-        vozhd.moveTo(Region.READY);
+        // Advance past recruit-turn action prohibition (5E: enters READY with PROHIBITED_ACTIONS_THIS_TURN="*")
+        vozhd.set(Attributes.PROHIBITED_ACTIONS_THIS_TURN, (String) null);
         vozhd.set(Attributes.LOCKED, false);
         t.game().reconcile();
 

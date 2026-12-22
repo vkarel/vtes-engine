@@ -173,6 +173,39 @@ public interface CombatModifier {
     }
 
     /**
+     * Returns signed damage delta applied to an incoming combat {@code packet} targeting
+     * {@code target} (e.g., {@code Walks-With-Might} {@code 102141} reducing every strike or
+     * damaging effect against him by {@code 1}).
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param source uncontested in-play entity providing this modifier
+     * @param packet incoming damage packet
+     * @param target damaged minion view
+     * @return signed damage delta
+     */
+    default int incomingDamageDelta(
+            Game game, CombatView combat, View source, DamagePacket packet, View target) {
+        return 0;
+    }
+
+    /**
+     * Returns signed damage delta applied to post-combat / additional unpreventable damage
+     * inflicted by {@code attacker} onto {@code target}.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view, may be null
+     * @param source   uncontested in-play entity providing this modifier
+     * @param attacker damaging source minion view, may be null
+     * @param target   damaged minion view
+     * @return signed damage delta
+     */
+    default int incomingPostCombatDamageDelta(
+            Game game, CombatView combat, View source, View attacker, View target) {
+        return 0;
+    }
+
+    /**
      * Returns additional blood (for vampires) or life (for allies/Imbued) required to declare
      * {@code candidate} strike against {@code opponent} (e.g., {@code Lucian, the Perfect}
      * {@code 200871} per {@code [LSJ 20090703]}).
@@ -1085,5 +1118,61 @@ public interface CombatModifier {
             }
         }
         return false;
+    }
+
+    /**
+     * Aggregates signed incoming combat damage deltas across all active in-play
+     * {@link CombatModifier}s for {@code packet} targeting {@code target}.
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param packet incoming damage packet
+     * @param target damaged minion view
+     * @return summed signed damage delta
+     */
+    static int totalIncomingDamageDelta(
+            Game game, CombatView combat, DamagePacket packet, View target) {
+        Objects.requireNonNull(game, "game is null");
+        if (packet == null || target == null) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                total += mod.incomingDamageDelta(game, combat, source, packet, target);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Aggregates signed post-combat damage deltas across all active in-play
+     * {@link CombatModifier}s for damage inflicted by {@code attacker} on {@code target}.
+     *
+     * @param game     current game instance
+     * @param combat   active combat view, may be null
+     * @param attacker damaging source minion view, may be null
+     * @param target   damaged minion view
+     * @return summed signed damage delta
+     */
+    static int totalIncomingPostCombatDamageDelta(
+            Game game, CombatView combat, View attacker, View target) {
+        Objects.requireNonNull(game, "game is null");
+        if (target == null) {
+            return 0;
+        }
+        int total = 0;
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                total += mod.incomingPostCombatDamageDelta(game, combat, source, attacker, target);
+            }
+        }
+        return total;
     }
 }

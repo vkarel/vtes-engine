@@ -163,6 +163,8 @@ public final class MasterShard1StubHelpersB {
                 .providedGameAction(GameActionDefinitionBuilder.create(polId)
                         .name("Black Forest Base: Call Referendum (+2 Pool)")
                         .action(ActionDefinition.builder()
+                                .political()
+                                .baseStealth(1)
                                 .directed(false)
                                 .requiredSect(Sect.SABBAT))
                         .political(ReferendumDefinition.builder(polId)

@@ -816,8 +816,9 @@ class MasterShard5AuditRegressionTest {
                 Arg.of(Attributes.TARGET_MINION, anarch),
                 Arg.of(Attributes.TARGET_CARD, carlton));
         assertThat(anarch.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        // NOTE: Engine moves recruited allies to Region.UNCONTROLLED (same as standard recruit ally action)
-        assertThat(carlton.region()).isEqualTo(Region.UNCONTROLLED);
+        // VTES 5E [RTR 03/03/2018]: recruited allies enter READY with PROHIBITED_ACTIONS_THIS_TURN="*"
+        assertThat(carlton.region()).isEqualTo(Region.READY);
+        assertThat(carlton.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN)).contains("*");
         // Carlton Van Wyk costs 2 pool; full 2 pool paid (Charisma did NOT reduce to 1 pool!)
         assertThat(t.alice().pool()).isEqualTo(8);
     }

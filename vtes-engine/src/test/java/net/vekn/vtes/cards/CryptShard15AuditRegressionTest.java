@@ -489,7 +489,8 @@ class CryptShard15AuditRegressionTest {
                 .gameActions(t3.game()).findFirst().orElseThrow().id();
         t3.playAction(t3.alice(), cryWolfActionId, petAdv, cryWolf);
         t3.resolveCurrentActionUnblocked();
-        assertThat(cryWolf.region()).isEqualTo(Region.UNCONTROLLED);
+        assertThat(cryWolf.region()).isEqualTo(Region.READY);
+        assertThat(cryWolf.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN)).contains("*");
 
         // Once/combat 1-blood press during PRESS step
         CombatView advCombat = t3.startCombatAtStep(petAdv, bobVamp3, CombatStep.PRESS, t3.alice());

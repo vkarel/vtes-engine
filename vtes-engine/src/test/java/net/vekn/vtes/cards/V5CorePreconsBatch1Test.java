@@ -380,6 +380,9 @@ class V5CorePreconsBatch1Test {
         t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
         t.game().view().set(Attributes.ACTIVE_PLAYER, t.bob().id());
         chooseAction(t, t.bobExt(), t.bob(), StandardGameActions.BLEED, enemy.id(), null);
+        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        t.game().handleAllEvents();
         chooseAction(t, t.aliceExt(), t.alice(), "102065:unlock", t.alice().id(), stray.id());
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_MINION, silvian.id().toString());
         assertThat(stray.region()).isEqualTo(Region.ASH_HEAP);

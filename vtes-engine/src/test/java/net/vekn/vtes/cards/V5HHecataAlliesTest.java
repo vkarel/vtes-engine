@@ -83,21 +83,29 @@ class V5HHecataAlliesTest {
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.passActionImpulse(t.alice());
 
-        // Bob has impulse in SELECT_BLOCKERS: Screamer can burn to give -1 stealth OR to fail the action!
-        assertThat(isUsable(t, "102292:minus_stealth", t.bob(), screamer1)).isTrue();
+        // Per [ANK 20190425], Bob first gets impulse in AS_THE_ACTION_IS_ANNOUNCED for Screamer's fail_action
+        assertThat(t.currentAction().state()).isEqualTo(net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED);
         assertThat(isUsable(t, "102292:fail_action", t.bob(), screamer2)).isTrue();
+        assertThat(isUsable(t, "102292:minus_stealth", t.bob(), screamer1)).isFalse();
 
-        // First burn screamer1 for -1 stealth
-        t.playAction(t.bob(), "102292:minus_stealth", t.bob(), screamer1);
-        assertThat(screamer1.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(t.currentAction().stealth()).isEqualTo(0);
-
-        // Now burn screamer2 to fail the action directed at bobAlly
+        // Burn screamer2 as the action is announced to fail the directed action against bobAlly
         t.playAction(t.bob(), "102292:fail_action", t.bob(), screamer2);
         assertThat(screamer2.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(t.game().view().currentAction()).isEmpty();
         // Action failed -> bobAlly stays controlled by Bob
         assertThat(bobAlly.controllerId()).isEqualTo(t.bob().id());
+
+        // 2. Alice declares a Hunt (+1 stealth); Bob burns screamer1 for -1 stealth on Alice's acting minion
+        gideon.set(Attributes.LOCKED, false);
+        gideon.set(Attributes.BLOOD, 2);
+        t.playAction(t.alice(), StandardGameActions.HUNT, gideon, null);
+        assertThat(t.currentAction().stealth()).isEqualTo(1);
+        t.passActionImpulseTo(t.bob());
+        assertThat(isUsable(t, "102292:minus_stealth", t.bob(), screamer1)).isTrue();
+        assertThat(isUsable(t, "102292:fail_action", t.bob(), screamer1)).isFalse();
+        t.playAction(t.bob(), "102292:minus_stealth", t.bob(), screamer1);
+        assertThat(screamer1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.currentAction().stealth()).isEqualTo(0);
         assertThat(huntCard.region()).isEqualTo(Region.HAND);
     }
 
