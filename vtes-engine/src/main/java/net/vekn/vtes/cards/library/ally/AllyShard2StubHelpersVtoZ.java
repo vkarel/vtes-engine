@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.ally;
 
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -40,19 +46,10 @@ import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
  */
 public final class AllyShard2StubHelpersVtoZ {
 
-    private static final String SUBTYPE_DEMON = "Demon";
-    private static final String SUBTYPE_GHOUL = "Ghoul";
-    private static final String SUBTYPE_MAGE = "Mage";
-    private static final String SUBTYPE_MORTAL = "Mortal";
-    private static final String SUBTYPE_OPERATION_ANTIGEN = "Operation Antigen";
-    private static final String SUBTYPE_WEREWOLF = "Werewolf";
 
-    private static final String RETAINER_TYPE = "Retainer";
     private static final String WAR_GHOUL_SACRIFICE_FLAG = "warGhoulSacrificeTriggered";
     private static final String VALERIE_PREVENT_ACTION_ID = "102245:prevent_non_agg";
     private static final String VALERIE_POST_COMBAT_UNLOCK_ID = "102245:post_combat_unlock";
-    private static final String OPTION_UNLOCK = "UNLOCK";
-    private static final String OPTION_DECLINE = "DECLINE";
 
     private AllyShard2StubHelpersVtoZ() {
     }
@@ -90,7 +87,7 @@ public final class AllyShard2StubHelpersVtoZ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder vagabondMystic(String id) {
-        return AllyCardHelpers.allyBase(id, "Vagabond Mystic", SUBTYPE_MORTAL, 2, 0, 0,
+        return AllyCardHelpers.allyBase(id, "Vagabond Mystic", CardSubtypes.MORTAL, 2, 0, 0,
                         true, null, 0, 0, isMinion(), isReadyAndUnlocked())
                 .cannotBlockVampires()
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":heal_ally")
@@ -171,9 +168,9 @@ public final class AllyShard2StubHelpersVtoZ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder valerieDiaz(String id) {
-        return AllyCardHelpers.allyBase(id, "Valerie Diaz, Antigen Commander", SUBTYPE_MORTAL, 3, 1, 1,
+        return AllyCardHelpers.allyBase(id, "Valerie Diaz, Antigen Commander", CardSubtypes.MORTAL, 3, 1, 1,
                         true, null, 0, 3, isMinion(), readyWithPool(3))
-                .subtype(SUBTYPE_OPERATION_ANTIGEN)
+                .subtype(CardSubtypes.OPERATION_ANTIGEN)
                 .providedGameAction(GameActionDefinitionBuilder.create(VALERIE_PREVENT_ACTION_ID)
                         .name("Valerie Diaz, Antigen Commander: Burn 1 Pool for Non-Aggravated Immunity")
                         .use()
@@ -213,13 +210,13 @@ public final class AllyShard2StubHelpersVtoZ {
                                 .description("Choose whether to unlock Valerie Diaz, Antigen Commander")
                                 .options(List.of(
                                         new ArgumentPromptSpec.OptionItem(
-                                                OPTION_UNLOCK, "Unlock Valerie Diaz, Antigen Commander"),
+                                                OptionTokens.UNLOCK, "Unlock Valerie Diaz, Antigen Commander"),
                                         new ArgumentPromptSpec.OptionItem(
-                                                OPTION_DECLINE, "Leave locked")))
+                                                OptionTokens.DECLINE, "Leave locked")))
                                 .build())
                         .evaluate((game, av) -> {
                             String choice = av.optionalString(Attributes.OPTION).orElse("").trim();
-                            if (!OPTION_UNLOCK.equalsIgnoreCase(choice)) {
+                            if (!OptionTokens.UNLOCK.equalsIgnoreCase(choice)) {
                                 return;
                             }
                             av.provider().or(av::subject).ifPresent(valerie -> {
@@ -308,7 +305,7 @@ public final class AllyShard2StubHelpersVtoZ {
      */
     private static CardBuilder veneficti(String id) {
         String actionId = id + ":steal_or_burn_demon";
-        return AllyCardHelpers.allyBase(id, "Veneficti", SUBTYPE_MAGE, 2, 1, 2,
+        return AllyCardHelpers.allyBase(id, "Veneficti", CardSubtypes.MAGE, 2, 1, 2,
                         true, Clan.BAALI, 0, 1,
                         allOf(vampireOfClan(Clan.BAALI), isInfernal()), readyWithPool(1))
                 .stealth(1)
@@ -363,7 +360,7 @@ public final class AllyShard2StubHelpersVtoZ {
             return false;
         }
         Card card = candidate.optionalCard().orElse(null);
-        if (card == null || !card.hasSubtype(SUBTYPE_DEMON)) {
+        if (card == null || !card.hasSubtype(CardSubtypes.DEMON)) {
             return false;
         }
         if (isAlly().test(game, candidate)) {
@@ -371,7 +368,7 @@ public final class AllyShard2StubHelpersVtoZ {
                     && actingCtrlId != null
                     && !actingCtrlId.equals(candidate.controllerId());
         }
-        return candidate.isInPlay() && RETAINER_TYPE.equalsIgnoreCase(card.get(Card.TYPE));
+        return candidate.isInPlay() && CardTypes.RETAINER.equalsIgnoreCase(card.get(Card.TYPE));
     }
 
     /**
@@ -387,7 +384,7 @@ public final class AllyShard2StubHelpersVtoZ {
     private static CardBuilder vivienneGeroux(String id) {
         String giveActionId = id + ":give_control";
         String stealActionId = id + ":steal";
-        return AllyCardHelpers.allyBase(id, "Vivienne G\u00e9roux", SUBTYPE_GHOUL, 2, 2, 1,
+        return AllyCardHelpers.allyBase(id, "Vivienne G\u00e9roux", CardSubtypes.GHOUL, 2, 2, 1,
                         true, null, 0, 1, vampireOfSect(Sect.ANARCH), readyWithPool(1))
                 .sect(Sect.ANARCH)
                 .playDisciplineCardsAsVampire("cel,for", 0, Sect.ANARCH)
@@ -491,8 +488,8 @@ public final class AllyShard2StubHelpersVtoZ {
     private static CardBuilder vozhdOfGravesend(String id) {
         return CardBuilder.create(id)
                 .name("The Vozhd of Gravesend")
-                .type(AllyCardHelpers.ALLY_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.ALLY)
+                .subtype(CardSubtypes.GHOUL)
                 .life(5)
                 .strength(4)
                 .bleed(0)
@@ -586,8 +583,8 @@ public final class AllyShard2StubHelpersVtoZ {
         String stealBloodId = id + ":steal_blood";
         return CardBuilder.create(id)
                 .name("The Vozhd of Juiz de Fora")
-                .type(AllyCardHelpers.ALLY_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.ALLY)
+                .subtype(CardSubtypes.GHOUL)
                 .life(5)
                 .strength(4)
                 .bleed(0)
@@ -705,8 +702,8 @@ public final class AllyShard2StubHelpersVtoZ {
         String discardId = id + ":discard_for_life";
         return CardBuilder.create(id)
                 .name("The Vozhd of Sofia")
-                .type(AllyCardHelpers.ALLY_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.ALLY)
+                .subtype(CardSubtypes.GHOUL)
                 .life(5)
                 .strength(3)
                 .bleed(0)
@@ -779,7 +776,7 @@ public final class AllyShard2StubHelpersVtoZ {
                 && candidate.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
                 && controllerId.equals(candidate.controllerId())
                 && candidate.optionalCard()
-                .map(c -> c.isAlly() || RETAINER_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                .map(c -> c.isAlly() || CardTypes.RETAINER.equalsIgnoreCase(c.get(Card.TYPE)))
                 .orElse(false);
     }
 
@@ -797,8 +794,8 @@ public final class AllyShard2StubHelpersVtoZ {
         String preventId = id + ":prevent";
         return CardBuilder.create(id)
                 .name("The Vozhd of Szczecin")
-                .type(AllyCardHelpers.ALLY_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.ALLY)
+                .subtype(CardSubtypes.GHOUL)
                 .life(5)
                 .strength(4)
                 .bleed(0)
@@ -922,7 +919,7 @@ public final class AllyShard2StubHelpersVtoZ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder walksWithMight(String id) {
-        return AllyCardHelpers.allyBase(id, "Walks-With-Might", SUBTYPE_WEREWOLF, 4, 3, 0,
+        return AllyCardHelpers.allyBase(id, "Walks-With-Might", CardSubtypes.WEREWOLF, 4, 3, 0,
                         true, null, 0, 2, isMinion(), readyWithPool(2))
                 .actionModifier(new ActionModifier() {
                     @Override
@@ -998,8 +995,8 @@ public final class AllyShard2StubHelpersVtoZ {
     private static CardBuilder warGhoul(String id) {
         return CardBuilder.create(id)
                 .name("War Ghoul")
-                .type(AllyCardHelpers.ALLY_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.ALLY)
+                .subtype(CardSubtypes.GHOUL)
                 .life(5)
                 .strength(4)
                 .bleed(0)
@@ -1093,7 +1090,7 @@ public final class AllyShard2StubHelpersVtoZ {
      */
     private static CardBuilder wendellDelburton(String id) {
         String unlockDamageId = id + ":unlock_damage";
-        return AllyCardHelpers.allyBase(id, "Wendell Delburton", SUBTYPE_MORTAL, 3, 0, 0,
+        return AllyCardHelpers.allyBase(id, "Wendell Delburton", CardSubtypes.MORTAL, 3, 0, 0,
                         true, null, 0, 3, isMinion(), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 2, DamageType.NORMAL, true, null))
                 .combatModifier(new CombatModifier() {
@@ -1186,7 +1183,7 @@ public final class AllyShard2StubHelpersVtoZ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder werewolfPack(String id) {
-        return AllyCardHelpers.allyBase(id, "Werewolf Pack", SUBTYPE_WEREWOLF, 3, 3, 0,
+        return AllyCardHelpers.allyBase(id, "Werewolf Pack", CardSubtypes.WEREWOLF, 3, 3, 0,
                         true, Clan.GANGREL, 0, 4, vampireOfClan(Clan.GANGREL), readyWithPool(4))
                 .combatModifier(new CombatModifier() {
                     @Override
@@ -1260,7 +1257,7 @@ public final class AllyShard2StubHelpersVtoZ {
      */
     private static CardBuilder youngBloods(String id) {
         String burnBloodId = id + ":burn_blood";
-        return AllyCardHelpers.allyBase(id, "Young Bloods", SUBTYPE_MORTAL, 3, 2, 0,
+        return AllyCardHelpers.allyBase(id, "Young Bloods", CardSubtypes.MORTAL, 3, 2, 0,
                         true, null, 0, 2, isMinion(), readyWithPool(2))
                 .gameAction(GameActionDefinitionBuilder.create(burnBloodId)
                         .name("Young Bloods: Burn 2 Blood from Locked Vampire (Cap < 8) (+1 Stealth)")

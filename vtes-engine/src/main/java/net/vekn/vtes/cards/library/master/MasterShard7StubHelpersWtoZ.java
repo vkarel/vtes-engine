@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -40,10 +46,7 @@ import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
  */
 public final class MasterShard7StubHelpersWtoZ {
 
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
 
-    private static final String OPTION_PAY = "PAY";
-    private static final String OPTION_BURN = "BURN";
 
     /**
      * Combat strike definition identifier for {@code Watchtower: The Wolves Feed} ({@code 102158})
@@ -99,11 +102,11 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder wallStreetNight(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String stealActionId = id + ":steal_investment";
         return CardBuilder.create(id)
                 .name("Wall Street Night, Financial Newspaper")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -179,10 +182,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder warningSirens(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Warning Sirens")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .name("Warning Sirens: Give Targeted Minion +1 Intercept")
                         .masterOutOfTurnPlayableOnOwnTurn()
@@ -258,10 +261,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder warsawStation(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Warsaw Station")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.NOSFERATU)
@@ -340,10 +343,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder warzoneHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Warzone Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.BRUJAH)
                 .poolCost(2)
                 .unique()
@@ -365,10 +368,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder wash(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Wash")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .gameAction(StandardGameActions.wash());
     }
@@ -385,10 +388,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder wasserschlossAnifAustria(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Wasserschloss Anif, Austria")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.TREMERE)
@@ -413,10 +416,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder wasteManagementOperation(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Waste Management Operation")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.BRUJAH_ANTITRIBU)
@@ -439,11 +442,11 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder watchtowerChosenAreCalled(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String name = "Watchtower: Chosen are Called";
         return CardBuilder.create(id)
                 .name(name)
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .watchtower()
                 .poolCost(1)
                 .burnOption()
@@ -494,11 +497,11 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder watchtowerFourRideForth(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String name = "Watchtower: Four Ride Forth";
         return CardBuilder.create(id)
                 .name(name)
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .watchtower()
                 .poolCost(1)
                 .burnOption()
@@ -557,12 +560,12 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder watchtowerTheWolvesFeed(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String name = "Watchtower: The Wolves Feed";
         String upkeepActionId = id + ":upkeep";
         return CardBuilder.create(id)
                 .name(name)
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .watchtower()
                 .poolCost(1)
                 .burnOption()
@@ -622,10 +625,10 @@ public final class MasterShard7StubHelpersWtoZ {
                                     List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
                                     if (ctrl != null && !ctrl.isOusted() && ctrl.pool() >= cost) {
                                         items.add(new ArgumentPromptSpec.OptionItem(
-                                                OPTION_PAY, "Burn " + cost + " pool"));
+                                                OptionTokens.PAY, "Burn " + cost + " pool"));
                                     }
                                     items.add(new ArgumentPromptSpec.OptionItem(
-                                            OPTION_BURN, "Burn Watchtower: The Wolves Feed"));
+                                            OptionTokens.BURN, "Burn Watchtower: The Wolves Feed"));
                                     return items;
                                 })
                                 .build())
@@ -637,8 +640,8 @@ public final class MasterShard7StubHelpersWtoZ {
                                     ? game.view().player(av.controllerId())
                                     : null;
                             int cost = Math.max(1, countGehennasInPlay(game));
-                            String choice = av.optionalString(Attributes.OPTION).orElse(OPTION_BURN);
-                            if (OPTION_PAY.equalsIgnoreCase(choice)
+                            String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.BURN);
+                            if (OptionTokens.PAY.equalsIgnoreCase(choice)
                                     && ctrl != null
                                     && !ctrl.isOusted()
                                     && ctrl.pool() >= cost) {
@@ -733,11 +736,11 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder weekOfNightmares(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String huntActionId = id + ":hunt";
         return CardBuilder.create(id)
                 .name("Week of Nightmares")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.RAVNOS)
                 .usesCounters(Attributes.NIGHTMARE_COUNTERS)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -862,10 +865,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder weepingStone(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Weeping Stone")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(3)
@@ -889,10 +892,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder whispersOfTheNictuku(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Whispers of the Nictuku")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
@@ -938,10 +941,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder widerView(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Wider View")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -970,10 +973,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder wmrhTalkRadio(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("WMRH Talk Radio")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -996,11 +999,11 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder xtcLacedBlood(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String burnActionId = id + ":burn";
         return CardBuilder.create(id)
                 .name("XTC-Laced Blood")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
                         .assignable(isPlayer())
@@ -1058,10 +1061,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder yawpCourt(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Yawp Court")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(
@@ -1083,10 +1086,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder yorubaShrine(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Yoruba Shrine")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.BANU_HAQIM)
@@ -1165,10 +1168,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder zillahsValley(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Zillah's Valley")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(5)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1210,12 +1213,12 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder zoningBoard(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String bounceActionId = id + ":bounce_location";
         String burnRefId = id + ":burn_referendum";
         return CardBuilder.create(id)
                 .name("Zoning Board")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(1)
                 .referendumDefinition(MasterCardHelpers.referendumBurnMasterDef(burnRefId, 0))
@@ -1370,10 +1373,10 @@ public final class MasterShard7StubHelpersWtoZ {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder zooHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Zoo Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.GANGREL)
                 .poolCost(2)
                 .unique()

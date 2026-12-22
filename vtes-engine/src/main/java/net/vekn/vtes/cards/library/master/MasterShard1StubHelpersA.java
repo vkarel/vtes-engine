@@ -1,5 +1,15 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.cards.WellKnownCards;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -44,18 +54,8 @@ import static net.vekn.vtes.cards.CardRequirements.*;
 public final class MasterShard1StubHelpersA {
 
     private static final String CARD_ALVUSIA = "100041";
-    private static final String CARD_AYE = "100120";
-    private static final String CARD_ORUN = "101331";
-    private static final String CARD_SECURE_HAVEN = "101711";
 
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
-    private static final String TYPE_EQUIPMENT = "Equipment";
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String PROMPT_CHOOSE_HAND_DISCARD = "Choose a card from your hand to discard";
-    private static final String MODE_UNLOCK = "UNLOCK";
-    private static final String MODE_EQUIP = "EQUIP";
-    private static final String MODE_BLEED = "BLEED";
-    private static final String MODE_STRENGTH = "STRENGTH";
     private static final String UNIQUE_CIRCLE_PREFIX = "unique:";
     private static final String ALVUSIA_STRENGTH_KEY_PREFIX = "counterBuffStrength:" + CARD_ALVUSIA + ":";
     private static final String AYE_BURN_QUEUED_ATTR = "ayeBurnQueued";
@@ -125,10 +125,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder abombwe(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Abombwe")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .disciplineMaster()
                 .disciplineMasterEffects("abo")
@@ -145,9 +145,9 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder absolutionOfTheDiabolist(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.masterCard(id, "Absolution of the Diabolist", null, 1, false, false, false, false)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
                         .usable(canPayCardPool(1))
@@ -179,12 +179,12 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder academiaDeCampeoesSaoPaulo(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         Predicate<Card> potCombat = c -> MasterCardHelpers.hasCardType(c, "Combat")
                 && MasterCardHelpers.requiresDiscipline(c, Disciplines.POTENCE);
         return CardBuilder.create(id)
                 .name("Academia de Campe\u00f5es, S\u00e3o Paulo")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.BRUJAH)
@@ -247,7 +247,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder achillesHeel(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> opponentVampire = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -255,7 +255,7 @@ public final class MasterShard1StubHelpersA {
                 && isReadyOrTorpor(v);
         return CardBuilder.create(id)
                 .name("Achilles' Heel")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.BLOOD_BROTHER)
                 .actionModifier(new ActionModifier() {
@@ -335,7 +335,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder achingBeauty(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validToreador = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -344,7 +344,7 @@ public final class MasterShard1StubHelpersA {
                 && isReadyOrTorpor(v);
         return CardBuilder.create(id)
                 .name("Aching Beauty")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.TOREADOR)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -386,7 +386,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder acquiredVentrueAssets(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> controlledGiovanni = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -394,7 +394,7 @@ public final class MasterShard1StubHelpersA {
                 && vampireOfClan(Clan.GIOVANNI).test(game, v);
         return CardBuilder.create(id)
                 .name("Acquired Ventrue Assets")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.GIOVANNI)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -482,10 +482,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theAdmonitions(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Admonitions")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":discard")
@@ -561,7 +561,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder agentOfPower(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String chooseDiscId = id + ":choose_discipline";
         GameActionDefinition chooseDiscPrompt = GameActionDefinitionBuilder.create(chooseDiscId)
                 .name("Agent of Power: Choose a Discipline")
@@ -595,7 +595,7 @@ public final class MasterShard1StubHelpersA {
 
         return CardBuilder.create(id)
                 .name("Agent of Power")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .disciplineMaster()
                 .trifle()
@@ -673,7 +673,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder alsArmyApparatus(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String discardPromptId = id + ":discard";
         GameActionDefinition discardPrompt = GameActionDefinitionBuilder.create(discardPromptId)
                 .name("Al's Army Apparatus: Discard 1 Card")
@@ -701,7 +701,7 @@ public final class MasterShard1StubHelpersA {
 
         return CardBuilder.create(id)
                 .name("Al's Army Apparatus")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.BRUJAH)
@@ -763,10 +763,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder alamut(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Alamut")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.BANU_HAQIM)
@@ -864,7 +864,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder alvusia(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> slaveGargoyle = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -873,7 +873,7 @@ public final class MasterShard1StubHelpersA {
                 && isSlave().test(game, v);
         return CardBuilder.create(id)
                 .name("Alvusia")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.TREMERE)
                 .attributeEffect(MasterCardHelpers.actionScopedStrengthEffect(id, "Alvusia"))
@@ -940,9 +940,9 @@ public final class MasterShard1StubHelpersA {
                                 .options(av -> {
                                     List<ArgumentPromptSpec.OptionItem> opts = new ArrayList<>();
                                     if (canAlvusiaBuffBleed(av.game(), av.controllerId(), slaveGargoyle)) {
-                                        opts.add(new ArgumentPromptSpec.OptionItem(MODE_BLEED, "+1 bleed"));
+                                        opts.add(new ArgumentPromptSpec.OptionItem(OptionTokens.BLEED, "+1 bleed"));
                                     }
-                                    opts.add(new ArgumentPromptSpec.OptionItem(MODE_STRENGTH, "+1 strength"));
+                                    opts.add(new ArgumentPromptSpec.OptionItem(OptionTokens.STRENGTH, "+1 strength"));
                                     return opts;
                                 })
                                 .build())
@@ -951,8 +951,8 @@ public final class MasterShard1StubHelpersA {
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> {
-                                    String mode = av.optionalString(Attributes.OPTION).orElse(MODE_STRENGTH);
-                                    if (MODE_BLEED.equalsIgnoreCase(mode)) {
+                                    String mode = av.optionalString(Attributes.OPTION).orElse(OptionTokens.STRENGTH);
+                                    if (OptionTokens.BLEED.equalsIgnoreCase(mode)) {
                                         return av.game().view().currentAction()
                                                 .map(ActionView::actingMinion)
                                                 .filter(a -> av.controllerId().equals(a.controllerId())
@@ -986,14 +986,14 @@ public final class MasterShard1StubHelpersA {
                                 return;
                             }
                             String mode = av.optionalString(Attributes.OPTION).orElse("").toUpperCase(Locale.ROOT);
-                            if (MODE_BLEED.equals(mode)) {
+                            if (OptionTokens.BLEED.equals(mode)) {
                                 if (!canAlvusiaBuffBleed(game, ctrl.id(), slaveGargoyle)
                                         || !target.id().equals(action.actingMinionId())) {
                                     return;
                                 }
                                 action.set(Attributes.BLEED_AMOUNT,
                                         action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
-                            } else if (MODE_STRENGTH.equals(mode)) {
+                            } else if (OptionTokens.STRENGTH.equals(mode)) {
                                 String key = ALVUSIA_STRENGTH_KEY_PREFIX + target.id();
                                 action.set(key, action.optionalInteger(key, 0) + 1);
                             } else {
@@ -1019,7 +1019,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder anachronism(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -1075,10 +1075,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theAnarchFreePress(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Anarch Free Press")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .sect(Sect.ANARCH)
                 .unique()
                 .poolCost(1)
@@ -1150,10 +1150,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder anarchRailroad(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Anarch Railroad")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(2)
@@ -1204,7 +1204,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder anarchTroublemaker(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> preyVampire = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -1212,7 +1212,7 @@ public final class MasterShard1StubHelpersA {
                 && isVampire().test(game, v);
         return CardBuilder.create(id)
                 .name("Anarch Troublemaker")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":lock_vampires")
@@ -1317,11 +1317,11 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder angelOfBerlin(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Angel of Berlin")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())
@@ -1336,11 +1336,11 @@ public final class MasterShard1StubHelpersA {
                                 .options(av -> {
                                     List<ArgumentPromptSpec.OptionItem> opts = new ArrayList<>();
                                     if (!lockedReadyImbuedIds(av.game()).isEmpty()) {
-                                        opts.add(new ArgumentPromptSpec.OptionItem(MODE_UNLOCK, "Unlock an Imbued"));
+                                        opts.add(new ArgumentPromptSpec.OptionItem(OptionTokens.UNLOCK, "Unlock an Imbued"));
                                     }
                                     if (!controlledReadyImbuedWithEquipIds(av.game(), av.controllerId()).isEmpty()) {
                                         opts.add(new ArgumentPromptSpec.OptionItem(
-                                                MODE_EQUIP, "Equip a ready Imbued you control from hand"));
+                                                OptionTokens.EQUIP, "Equip a ready Imbued you control from hand"));
                                     }
                                     return opts;
                                 })
@@ -1350,8 +1350,8 @@ public final class MasterShard1StubHelpersA {
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> {
-                                    String mode = av.optionalString(Attributes.OPTION).orElse(MODE_UNLOCK);
-                                    if (MODE_EQUIP.equalsIgnoreCase(mode)) {
+                                    String mode = av.optionalString(Attributes.OPTION).orElse(OptionTokens.UNLOCK);
+                                    if (OptionTokens.EQUIP.equalsIgnoreCase(mode)) {
                                         return controlledReadyImbuedWithEquipIds(av.game(), av.controllerId());
                                     }
                                     return lockedReadyImbuedIds(av.game());
@@ -1366,14 +1366,14 @@ public final class MasterShard1StubHelpersA {
                                         .map(imb -> eligibleHandEquipmentForImbued(av.game(), imb))
                                         .orElse(List.of()))
                                 .build()
-                                .when(av -> MODE_EQUIP.equalsIgnoreCase(
+                                .when(av -> OptionTokens.EQUIP.equalsIgnoreCase(
                                         av.optionalString(Attributes.OPTION).orElse(""))))
                         .evaluate((game, av) -> {
                             String mode = av.optionalString(Attributes.OPTION).orElse("").toUpperCase(Locale.ROOT);
                             View target = av.optionalId(Attributes.TARGET_MINION)
                                     .flatMap(mid -> findViewSafe(game, mid))
                                     .orElse(null);
-                            if (MODE_UNLOCK.equals(mode)) {
+                            if (OptionTokens.UNLOCK.equals(mode)) {
                                 if (target != null
                                         && target.isInPlay()
                                         && !target.isAnyContested()
@@ -1381,7 +1381,7 @@ public final class MasterShard1StubHelpersA {
                                         && isImbued().test(game, target)) {
                                     target.set(Attributes.LOCKED, false);
                                 }
-                            } else if (MODE_EQUIP.equals(mode)) {
+                            } else if (OptionTokens.EQUIP.equals(mode)) {
                                 PlayerView ctrl = game.view().player(av.controllerId());
                                 CardView equip = av.optionalId(Attributes.TARGET_CARD)
                                         .flatMap(cid -> findCardViewSafe(game, cid))
@@ -1411,10 +1411,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder animalism(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Animalism")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .disciplineMaster()
                 .disciplineMasterEffects("ani")
                 .gameAction(MasterCardHelpers.disciplineMaster("ani", null));
@@ -1429,7 +1429,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder antediluvianAwakening(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String unlockBurnKey = id + ":unlock_burn";
         BiPredicate<Game, View> cap4Vamp = (game, v) -> v != null
                 && v.isInPlay()
@@ -1439,7 +1439,7 @@ public final class MasterShard1StubHelpersA {
                 && hasMinCapacity(4).test(game, v);
         return CardBuilder.create(id)
                 .name("Antediluvian Awakening")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(unlockBurnKey)
@@ -1528,7 +1528,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder arcaneLibrary(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return clanUncontrolledBloodLocation(
                 id, "Arcane Library", Clan.TREMERE, 2);
     }
@@ -1542,11 +1542,11 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder arcanumChapterhouseAlexandria(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String burnKey = id + ":unlock_burn";
         return CardBuilder.create(id)
                 .name("Arcanum Chapterhouse, Alexandria")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -1605,11 +1605,11 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder archonInvestigation(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Archon Investigation")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
@@ -1663,7 +1663,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder artMuseum(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return clanUncontrolledBloodLocation(id, "Art Museum", Clan.TOREADOR, 2);
     }
 
@@ -1678,7 +1678,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theArtOfLove(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> stealableAlly = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -1731,7 +1731,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder artisticallyInept(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> readyBrujah = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -1799,7 +1799,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ashurTablets(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String chooseCardsId = id + ":choose_cards";
         GameActionDefinition chooseCardsPrompt = GameActionDefinitionBuilder.create(chooseCardsId)
                 .name("Ashur Tablets: Choose up to 13 Library Cards from Ash Heap")
@@ -1866,7 +1866,7 @@ public final class MasterShard1StubHelpersA {
 
         return CardBuilder.create(id)
                 .name("Ashur Tablets")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .providedGameAction(chooseCardsPrompt)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1911,10 +1911,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder auspex(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Auspex")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .disciplineMaster()
                 .disciplineMasterEffects("aus")
                 .gameAction(MasterCardHelpers.disciplineMaster("aus", null));
@@ -1932,7 +1932,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder aye(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validLaibon = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -1942,7 +1942,7 @@ public final class MasterShard1StubHelpersA {
 
         return CardBuilder.create(id)
                 .name("Aye")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -2067,7 +2067,7 @@ public final class MasterShard1StubHelpersA {
                                             .filter(a -> a.isInPlay()
                                                     && !a.isAnyContested()
                                                     && !CombatModifier.isPermanentSuppressed(game, a)
-                                                    && CARD_AYE.equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                                    && WellKnownCards.AYE.equals(a.optionalString(Attributes.CARD_ID).orElse(null))
                                                     && !a.optionalBoolean(AYE_BURN_QUEUED_ATTR, false))
                                             .findFirst()
                                             .orElse(null);
@@ -2112,7 +2112,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder barUltimoTragoCampinaGrande(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String combatEffId = id + ":combat_effect";
         String lockPromptId = id + ":lock_prompt";
 
@@ -2172,7 +2172,7 @@ public final class MasterShard1StubHelpersA {
 
         return CardBuilder.create(id)
                 .name("Bar \u00daltimo Trago, Campina Grande")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .combatEffect(combatEff)
@@ -2215,10 +2215,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theBarrens(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Barrens")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -2269,10 +2269,10 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder bastilleOperaHouse(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Bastille Opera House")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -2319,7 +2319,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder battleFrenzy(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String combatEffId = id + ":combat_effect";
         CombatEffectDefinition combatEff = CombatEffectDefinition.builder(combatEffId)
                 .duration(CombatEffectDuration.COMBAT)
@@ -2345,8 +2345,8 @@ public final class MasterShard1StubHelpersA {
 
         return CardBuilder.create(id)
                 .name("Battle Frenzy")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .frenzy()
                 .clan(Clan.OSEBO)
                 .combatEffect(combatEff)
@@ -2391,7 +2391,7 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder bayAndHowl(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.clanBloodToUncontrolledMaster(id, "Bay and Howl", "Gangrel antitribu");
     }
 
@@ -2407,12 +2407,12 @@ public final class MasterShard1StubHelpersA {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder betrayer(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String unlockKey = id + ":unlock_burn";
         String guessKey = id + ":guess";
         return CardBuilder.create(id)
                 .name("Betrayer")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2586,7 +2586,7 @@ public final class MasterShard1StubHelpersA {
                 && hasClan(requiredClan).test(game, v);
         return CardBuilder.create(id)
                 .name(name)
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(requiredClan)
                 .poolCost(poolCost)
                 .unique()
@@ -2941,7 +2941,7 @@ public final class MasterShard1StubHelpersA {
             return false;
         }
         boolean isEquipment = v.optionalCard()
-                .map(c -> TYPE_EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)))
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)))
                 .orElse(false);
         if (!isEquipment) {
             return false;
@@ -3004,7 +3004,7 @@ public final class MasterShard1StubHelpersA {
             return false;
         }
         Card card = cardView.card();
-        if (!TYPE_EQUIPMENT.equalsIgnoreCase(card.get(Card.TYPE))) {
+        if (!CardTypes.EQUIPMENT.equalsIgnoreCase(card.get(Card.TYPE))) {
             return false;
         }
         if (imbued.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
@@ -3096,7 +3096,7 @@ public final class MasterShard1StubHelpersA {
                 .anyMatch(att -> att.isInPlay()
                         && !att.isAnyContested()
                         && !CombatModifier.isPermanentSuppressed(game, att)
-                        && CARD_SECURE_HAVEN.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                        && WellKnownCards.SECURE_HAVEN.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     private static boolean isBlockedByMasterTargetingImmunity(UUID masterPlayerId, View target) {
@@ -3152,13 +3152,13 @@ public final class MasterShard1StubHelpersA {
                         && !att.isAnyContested()
                         && !CombatModifier.isPermanentSuppressed(game, att)
                         && !att.optionalBoolean(Attributes.LOCKED, false)
-                        && CARD_AYE.equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && WellKnownCards.AYE.equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
                 .toList();
     }
 
     private static boolean isAyeOrOrunCard(View att) {
         String cid = att.optionalString(Attributes.CARD_ID).orElse(null);
-        return CARD_AYE.equals(cid) || CARD_ORUN.equals(cid);
+        return WellKnownCards.AYE.equals(cid) || WellKnownCards.ORUN.equals(cid);
     }
 
     private static boolean wasInPlayMinionEquipmentOrLocationBurned(Game game, TriggerContext context) {
@@ -3175,7 +3175,7 @@ public final class MasterShard1StubHelpersA {
         UUID burnedId = context.subjectId();
         return findViewSafe(game, burnedId)
                 .flatMap(View::optionalCard)
-                .map(c -> TYPE_EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)) || c.isLocation())
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)) || c.isLocation())
                 .orElse(false);
     }
 

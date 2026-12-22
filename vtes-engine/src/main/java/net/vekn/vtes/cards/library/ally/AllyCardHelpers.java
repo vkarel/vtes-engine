@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.ally;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
@@ -25,7 +27,6 @@ public final class AllyCardHelpers {
     private AllyCardHelpers() {
     }
 
-    static final String ALLY_TYPE = "Ally";
 
     static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
 
@@ -44,7 +45,7 @@ public final class AllyCardHelpers {
             BiPredicate<Game, View> recruitUsable) {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
-                .type(ALLY_TYPE)
+                .type(CardTypes.ALLY)
                 .life(life)
                 .strength(strength)
                 .bleed(bleed);

@@ -1,5 +1,15 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.cards.WellKnownCards;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -34,19 +44,11 @@ import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
  */
 public final class MasterShard6StubHelpersTtoU {
 
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
-    private static final String SUBTYPE_HUNTER_LIST = "Hunter-list";
 
-    private static final String CARD_AYE = "100120";
-    private static final String CARD_ORUN = "101331";
 
     private static final String TREATMENT_HOST_WAS_LOCKED = "treatmentHostWasLocked";
     private static final String TREATMENT_LAST_NORMAL_UNLOCK_TURN = "treatmentLastNormalUnlockTurn";
-    private static final String UNLOCKED_NORMALLY_THIS_TURN = "unlockedNormallyThisTurn";
 
-    private static final String OPTION_MAKE_ANARCH = "MAKE_ANARCH";
-    private static final String OPTION_DECLINE = "DECLINE";
 
     private static final Set<String> IMBUED_CREEDS = Set.of(
             "avenger",
@@ -118,10 +120,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder tragicLoveAffair(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Tragic Love Affair")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .attributeEffect(Attributes.DOES_NOT_UNLOCK, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -251,10 +253,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder transcendentLaibon(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Transcendent Laibon")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .sect(Sect.LAIBON)
                 .burnOption()
@@ -356,11 +358,11 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theTreatment(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String burnActionId = id + ":burn";
         return CardBuilder.create(id)
                 .name("The Treatment")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.RAVNOS)
                 .poolCost(1)
                 .trigger(TriggerDefinitionBuilder.create(id + ":unlock_phase_damage")
@@ -450,10 +452,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder treatyOfLaibach(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Treaty of Laibach")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan("Ministry / Tremere")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -483,11 +485,11 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder tremereConvocation(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String burnActionId = id + ":burn";
         return CardBuilder.create(id)
                 .name("Tremere Convocation")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.TREMERE)
                 .actionModifier(new ActionModifier() {
@@ -547,10 +549,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder tributeToTheMaster(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Tribute to the Master")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -591,10 +593,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder trueFaith(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("True Faith")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(1)
                 .trigger(TriggerDefinitionBuilder.create(id + ":burn_if_infernal")
@@ -655,11 +657,11 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder twilightCamp(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String makeAnarchId = id + ":make_anarch";
         return CardBuilder.create(id)
                 .name("Twilight Camp")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .makesAnarch()
                 .usesCounters(Attributes.BLOOD)
                 .burnsAtZeroBlood()
@@ -718,13 +720,13 @@ public final class MasterShard6StubHelpersTtoU {
                                 .description("Choose whether to burn 1 blood from Twilight Camp to make the vampire Anarch")
                                 .options(List.of(
                                         new ArgumentPromptSpec.OptionItem(
-                                                OPTION_MAKE_ANARCH, "Burn 1 blood to make Anarch"),
+                                                OptionTokens.MAKE_ANARCH, "Burn 1 blood to make Anarch"),
                                         new ArgumentPromptSpec.OptionItem(
-                                                OPTION_DECLINE, "Decline")))
+                                                OptionTokens.DECLINE, "Decline")))
                                 .build())
                         .evaluate((game, av) -> {
                             String opt = av.mandatoryString(Attributes.OPTION).toUpperCase(Locale.ROOT);
-                            if (!OPTION_MAKE_ANARCH.equals(opt)) {
+                            if (!OptionTokens.MAKE_ANARCH.equals(opt)) {
                                 return;
                             }
                             View camp = av.optionalId(Attributes.TARGET_CARD)
@@ -805,10 +807,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder twistedForest(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Twisted Forest")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.GANGREL_ANTITRIBU)
@@ -839,12 +841,12 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder twoWrongs(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Two Wrongs")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())
@@ -886,12 +888,12 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder unacceptableAppearance(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String enterCombatId = id + ":enter_combat";
         String burnActionId = id + ":burn";
         return CardBuilder.create(id)
                 .name("Unacceptable Appearance")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .attributeEffect(new AttributeEffect() {
                     @Override
                     public String attribute() {
@@ -993,10 +995,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder underworldHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Underworld Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.BANU_HAQIM)
                 .poolCost(2)
                 .unique()
@@ -1018,10 +1020,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder unholySacrament(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Unholy Sacrament")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1064,10 +1066,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder unity(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Unity")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .hunterList()
                 .clan(Clan.VISIONARY)
@@ -1168,10 +1170,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder universityHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("University Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.TREMERE_ANTITRIBU)
                 .poolCost(2)
                 .unique()
@@ -1193,10 +1195,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder unnaturalDisaster(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Unnatural Disaster")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1233,10 +1235,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder uptownHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Uptown Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.VENTRUE)
                 .poolCost(2)
                 .unique()
@@ -1258,10 +1260,10 @@ public final class MasterShard6StubHelpersTtoU {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder usingTheAdvantage(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Using the Advantage")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.NOSFERATU_ANTITRIBU)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU_ANTITRIBU)))
@@ -1363,8 +1365,8 @@ public final class MasterShard6StubHelpersTtoU {
         if (host == null
                 || !host.isInPlay()
                 || host.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                || countAttachedByCardId(host, CARD_AYE) < 3
-                || countAttachedByCardId(host, CARD_ORUN) < 3) {
+                || countAttachedByCardId(host, WellKnownCards.AYE) < 3
+                || countAttachedByCardId(host, WellKnownCards.ORUN) < 3) {
             src.set("transcendentBurning", true);
             StandardGameActions.burnPermanentToAshHeap(game, src);
             src.set("transcendentBurning", (String) null);
@@ -1381,7 +1383,7 @@ public final class MasterShard6StubHelpersTtoU {
         }
         boolean nowLocked = host.optionalBoolean(Attributes.LOCKED, false);
         boolean wasLocked = treatment.optionalBoolean(TREATMENT_HOST_WAS_LOCKED, false);
-        boolean unlockedNormally = host.optionalBoolean(UNLOCKED_NORMALLY_THIS_TURN, false);
+        boolean unlockedNormally = host.optionalBoolean(Attributes.UNLOCKED_NORMALLY_THIS_TURN, false);
         int lastNormalUnlockTurn = treatment.optionalInteger(TREATMENT_LAST_NORMAL_UNLOCK_TURN, -1);
         int curTurn = game.view().turnNumber();
 
@@ -1470,8 +1472,8 @@ public final class MasterShard6StubHelpersTtoU {
         return isReadyUncontestedHost(game, v)
                 && isVampire().test(game, v)
                 && hasSect(Sect.LAIBON).test(game, v)
-                && countAttachedByCardId(v, CARD_AYE) >= 3
-                && countAttachedByCardId(v, CARD_ORUN) >= 3;
+                && countAttachedByCardId(v, WellKnownCards.AYE) >= 3
+                && countAttachedByCardId(v, WellKnownCards.ORUN) >= 3;
     }
 
     private static List<UUID> eligibleTranscendentHosts(Game game) {
@@ -1674,7 +1676,7 @@ public final class MasterShard6StubHelpersTtoU {
         if ("Conviction".equalsIgnoreCase(type) || "Power".equalsIgnoreCase(type)) {
             return true;
         }
-        if (card.hasSubtype(SUBTYPE_HUNTER_LIST) || IMBUED_REQUIRED_CARD_IDS.contains(card.id())) {
+        if (card.hasSubtype(CardSubtypes.HUNTER_LIST) || IMBUED_REQUIRED_CARD_IDS.contains(card.id())) {
             return true;
         }
         String convictionCost = card.get(Card.CONVICTION_COST);

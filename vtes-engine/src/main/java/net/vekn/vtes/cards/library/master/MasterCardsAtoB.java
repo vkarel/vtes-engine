@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -117,7 +119,7 @@ public final class MasterCardsAtoB {
     private static CardBuilder clanHuntingGround(String id, String name, String clan) {
         return CardBuilder.create(id)
                 .name(name)
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(clan)
                 .poolCost(2)
                 .unique()
@@ -130,7 +132,7 @@ public final class MasterCardsAtoB {
     private static CardBuilder aggressiveTactics(String id) {
         return CardBuilder.create(id)
                 .name("Aggressive Tactics")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(2)
                 .attributeEffect(Attributes.HAND_SIZE, -1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -157,7 +159,7 @@ public final class MasterCardsAtoB {
     private static CardBuilder anarchRevolt(String id) {
         return CardBuilder.create(id)
                 .name("Anarch Revolt")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .evaluate((game, actionView) -> actionView.provider()
@@ -221,7 +223,7 @@ public final class MasterCardsAtoB {
                 isVampire(), hasSect(Sect.LAIBON), hasMinCapacity(5), anyOf(isReady(), isInTorpor()));
         return CardBuilder.create(id)
                 .name("Ancestor Spirit")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1)
                 .referendumModifier(new ReferendumModifier() {
@@ -244,7 +246,7 @@ public final class MasterCardsAtoB {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("The Art Hole, New York")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -275,7 +277,7 @@ public final class MasterCardsAtoB {
     private static CardBuilder theArtOfPain(String id) {
         return CardBuilder.create(id)
                 .name("The Art of Pain")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan("Toreador antitribu")
                 .poolCost(2)
@@ -302,7 +304,7 @@ public final class MasterCardsAtoB {
     private static CardBuilder ascendance(String id) {
         return CardBuilder.create(id)
                 .name("Ascendance")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .description("Gain 1 pool")
@@ -316,7 +318,7 @@ public final class MasterCardsAtoB {
     private static CardBuilder backways(String id) {
         return CardBuilder.create(id)
                 .name("Backways")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan("Gangrel")
@@ -333,7 +335,7 @@ public final class MasterCardsAtoB {
     private static CardBuilder bestialVisage(String id) {
         return CardBuilder.create(id)
                 .name("Bestial Visage")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .attributeEffect(Attributes.STEALTH, -1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -355,7 +357,7 @@ public final class MasterCardsAtoB {
         BiPredicate<Game, View> validHost = allOf(isVampire(), hasClan(Clan.BLOOD_BROTHER), isReady());
         return CardBuilder.create(id)
                 .name("Blood Buff")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .clan("Blood Brother")
                 .disciplineEffect("san")

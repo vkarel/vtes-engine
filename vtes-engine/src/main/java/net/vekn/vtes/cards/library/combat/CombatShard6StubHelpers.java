@@ -9,6 +9,7 @@ import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionTokens;
 import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
@@ -305,7 +306,7 @@ public final class CombatShard6StubHelpers {
     }
 
     /**
-     * Builds the optional hand-inspection choice ({@link OptionChoiceArgument#OPT_YES}/{@link OptionChoiceArgument#OPT_NO}) for
+     * Builds the optional hand-inspection choice ({@link OptionTokens#YES}/{@link OptionTokens#NO}) for
      * {@code Tortured Confession} ({@code 101996}).
      *
      * @return configured {@link OptionChoiceArgument}
@@ -320,7 +321,7 @@ public final class CombatShard6StubHelpers {
 
     /**
      * Resolves {@code Tortured Confession} ({@code 101996}): records the optional hand reveal in
-     * {@link Attributes#TORTURED_CONFESSION_REVEALED_HAND} and combat log when {@link OptionChoiceArgument#OPT_YES} is
+     * {@link Attributes#TORTURED_CONFESSION_REVEALED_HAND} and combat log when {@link OptionTokens#YES} is
      * selected, then transitions combat to {@link CombatStep#END_OF_COMBAT}.
      *
      * @param game   current game instance

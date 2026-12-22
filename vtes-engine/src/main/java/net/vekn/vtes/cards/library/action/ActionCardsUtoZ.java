@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -683,7 +685,7 @@ public final class ActionCardsUtoZ {
     private static CardBuilder zipLine(String id) {
         return CardBuilder.create(id)
                 .name("Zip Line")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(2)

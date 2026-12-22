@@ -1,5 +1,9 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -1137,7 +1141,6 @@ public final class ActionCardsEtoG {
                         .usable(isReadyAndUnlocked())));
     }
 
-    private static final String OPTION_BLOOD = "blood";
 
     private static EntityChoiceArgument anyActivePlayerArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
@@ -1239,7 +1242,7 @@ public final class ActionCardsEtoG {
     private static CardBuilder elementalStoicism(String id) {
         return CardBuilder.create(id)
                 .name("Elemental Stoicism")
-                .type(ActionCardHelpers.ACTION_COMBAT_TYPE)
+                .type(CardTypes.ACTION_COMBAT)
                 .disciplines("for obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":for")
@@ -1433,7 +1436,7 @@ public final class ActionCardsEtoG {
     private static CardBuilder ensconced(String id) {
         return CardBuilder.create(id)
                 .name("Ensconced")
-                .type(ActionCardHelpers.ACTION_REACT_TYPE)
+                .type(CardTypes.ACTION_REACTION)
                 .disciplines("vis")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -1580,7 +1583,7 @@ public final class ActionCardsEtoG {
         BiPredicate<Game, View> unlockedSabbat = allOf(isVampire(), isReady(), isUnlocked(), hasSect(Sect.SABBAT));
         return CardBuilder.create(id)
                 .name("Esbat")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1852,7 +1855,7 @@ public final class ActionCardsEtoG {
                                     if (actor == null || target == null) {
                                         return;
                                     }
-                                    if (OPTION_BLOOD.equals(choice)) {
+                                    if (OptionTokens.BLOOD.equalsIgnoreCase(choice)) {
                                         if (target.optionalInteger(Attributes.BLOOD, 0) > 0) {
                                             StandardGameActions.payBlood(target, 1);
                                             StandardGameActions.gainBloodCapped(actor, 1);
@@ -1878,7 +1881,7 @@ public final class ActionCardsEtoG {
                                         return items;
                                     }
                                     if (target.optionalInteger(Attributes.BLOOD, 0) > 0) {
-                                        items.add(new ArgumentPromptSpec.OptionItem(OPTION_BLOOD, "Move 1 blood"));
+                                        items.add(new ArgumentPromptSpec.OptionItem(OptionTokens.BLOOD, "Move 1 blood"));
                                     }
                                     for (View att : stealableAttachments(target)) {
                                         String label = att.optionalCard().map(Card::name).orElse("Card");
@@ -2019,7 +2022,7 @@ public final class ActionCardsEtoG {
     private static CardBuilder goAnarch(String id) {
         return CardBuilder.create(id)
                 .name("Go Anarch")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .makesAnarch()
                 .attributeEffect(EnumAttributeEffect.set(Attributes.SECT, Sect.ANARCH, "Anarch from Go Anarch"))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2137,7 +2140,7 @@ public final class ActionCardsEtoG {
     private static CardBuilder theEmbrace(String id) {
         return CardBuilder.create(id)
                 .name("The Embrace")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .capacity(1)
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()

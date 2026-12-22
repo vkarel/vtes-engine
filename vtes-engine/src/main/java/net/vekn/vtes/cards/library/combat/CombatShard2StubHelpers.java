@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -26,7 +28,6 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 public final class CombatShard2StubHelpers {
 
-    private static final String EQUIPMENT_TYPE = "Equipment";
 
     private CombatShard2StubHelpers() {
     }
@@ -305,7 +306,7 @@ public final class CombatShard2StubHelpers {
     private static boolean isEligibleHandWeaponForEquip(
             Game game, View subject, PlayerView controller, CardView cardView, boolean concealedRestrictions) {
         Card card = cardView.optionalCard().orElse(null);
-        if (card == null || !EQUIPMENT_TYPE.equals(card.get(Card.TYPE))) {
+        if (card == null || !CardTypes.EQUIPMENT.equals(card.get(Card.TYPE))) {
             return false;
         }
         WeaponDefinition wd = card.weaponDefinition().orElse(null);
@@ -775,7 +776,7 @@ public final class CombatShard2StubHelpers {
                 .filter(eq -> eq.isInPlay() && !eq.isContested() && eq.optionalCard()
                         .map(c -> {
                             String t = c.get(Card.TYPE);
-                            return t != null && t.contains(EQUIPMENT_TYPE);
+                            return t != null && t.contains(CardTypes.EQUIPMENT);
                         })
                         .orElse(false))
                 .toList();

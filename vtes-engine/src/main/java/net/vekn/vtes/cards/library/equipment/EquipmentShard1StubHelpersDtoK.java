@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.equipment;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -187,13 +193,9 @@ public final class EquipmentShard1StubHelpersDtoK {
 
     private static final String CARD_TRUE_FAITH = "102040";
     private static final String CARD_DAGGER = "100487";
-    private static final String CARD_EYE_OF_HAZIMEL = "100678";
     private static final String CARD_MAGIC_OF_THE_SMITH = "101143";
     private static final String CARD_GIFT_OF_BELLONA = "100825";
     private static final String CARD_CONCEALED_WEAPON = "100392";
-    private static final String CARD_DISGUISED_WEAPON = "100557";
-    private static final String SUBTYPE_HAVEN = "Haven";
-    private static final String SUBTYPE_WEREWOLF = "Werewolf";
 
     // =========================================================================
     // Public Shared Hooks (EquipmentCardsAtoR / LibraryActionModifiers)
@@ -218,7 +220,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(name, "Card name is null");
         CardBuilder builder = CardBuilder.create(id)
                 .name(name)
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .vehicle();
         if (poolCost > 0) {
             builder.poolCost(poolCost);
@@ -314,7 +316,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                 || CombatModifier.isPermanentSuppressed(game, equipment)) {
             return false;
         }
-        if (!CARD_EYE_OF_HAZIMEL.equals(equipment.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (!WellKnownCards.EYE_OF_HAZIMEL.equals(equipment.optionalString(Attributes.CARD_ID).orElse(null))) {
             return false;
         }
         return equipment.attachedTo()
@@ -1197,9 +1199,9 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Highway Haven: RV")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .vehicle()
-                .subtype(SUBTYPE_HAVEN)
+                .subtype(CardSubtypes.HAVEN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -1276,7 +1278,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                         .orElse(List.of()))
                                 .build())
                         .assignable((game, subject) -> isMinion().test(game, subject)
-                                && subject.optionalCard().map(c -> c.hasSubtype(SUBTYPE_WEREWOLF)).orElse(false))
+                                && subject.optionalCard().map(c -> c.hasSubtype(CardSubtypes.WEREWOLF)).orElse(false))
                         .usable((game, provider, subject) -> {
                             if (game == null || provider == null || !provider.isInPlay()
                                     || provider.isAnyContested()
@@ -1353,7 +1355,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Incriminating Videotape")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .poolCost(1)
                 .actionModifier(incriminatingVideotapeModifier())
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1393,7 +1395,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Inscription")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .disciplines("tha")
                 .gameAction(inscriptionEquipAction(id, false))
                 .gameAction(inscriptionEquipAction(id, true))
@@ -2011,7 +2013,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Flaming Candle")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -2558,7 +2560,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         return (game, subject) -> subject != null
                 && subject.attachedViews().stream()
                 .anyMatch(v -> v.isInPlay()
-                        && v.optionalCard().map(c -> c.hasSubtype(SUBTYPE_HAVEN)).orElse(false));
+                        && v.optionalCard().map(c -> c.hasSubtype(CardSubtypes.HAVEN)).orElse(false));
     }
 
     private static void resolveDaggerStrike(
@@ -2749,7 +2751,7 @@ public final class EquipmentShard1StubHelpersDtoK {
 
     private static boolean isNonLocationEquipmentCard(View view) {
         return view != null && view.optionalCard()
-                .map(c -> EquipmentCardHelpers.EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
                 .orElse(false);
     }
 
@@ -2778,7 +2780,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         if (card.isVehicle() && hasAttachedVehicle().test(game, subject)) {
             return false;
         }
-        if (card.hasSubtype(SUBTYPE_HAVEN) && hasAttachedHaven().test(game, subject)) {
+        if (card.hasSubtype(CardSubtypes.HAVEN) && hasAttachedHaven().test(game, subject)) {
             return false;
         }
         boolean assignable = CardRequirements.evaluateWithPlayAsVampire(
@@ -3195,7 +3197,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         return CARD_MAGIC_OF_THE_SMITH.equals(srcCardId)
                 || CARD_GIFT_OF_BELLONA.equals(srcCardId)
                 || CARD_CONCEALED_WEAPON.equals(srcCardId)
-                || CARD_DISGUISED_WEAPON.equals(srcCardId);
+                || WellKnownCards.DISGUISED_WEAPON.equals(srcCardId);
     }
 
     private static boolean isEquipmentLockedUntilNextRound(CombatView combat, View equip) {

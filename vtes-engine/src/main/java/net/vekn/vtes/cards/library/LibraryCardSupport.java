@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
@@ -38,10 +40,6 @@ public final class LibraryCardSupport {
      */
     public static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
 
-    /**
-     * Shared library card helper (EQUIPMENT_TYPE).
-     */
-    public static final String EQUIPMENT_TYPE = "Equipment";
 
     /**
      * Shared library card helper (actorScopedMinionArgument).
@@ -412,7 +410,7 @@ public final class LibraryCardSupport {
             return false;
         }
         boolean isNonLocationEquipment = provider.optionalCard()
-                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
                 .orElse(false);
         return !isNonLocationEquipment
                 || !subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value();
@@ -431,7 +429,7 @@ public final class LibraryCardSupport {
                 && view.isInPlay()
                 && !view.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
                 && view.optionalCard()
-                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
                 .orElse(false);
     }
 
@@ -451,7 +449,7 @@ public final class LibraryCardSupport {
             return;
         }
         boolean isEquipLocation = location.optionalCard()
-                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)) && c.isLocation())
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)) && c.isLocation())
                 .orElse(false);
         if (!isEquipLocation) {
             return;
@@ -808,7 +806,7 @@ public final class LibraryCardSupport {
             return false;
         }
         boolean isEquip = card.optionalCard()
-                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)))
                 .orElse(false);
         boolean isLocation = card.optionalCard().map(Card::isLocation).orElse(false);
         boolean isVehicle = card.optionalCard()

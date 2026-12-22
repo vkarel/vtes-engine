@@ -1,5 +1,9 @@
 package net.vekn.vtes.cards.library.ally;
 
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -34,14 +38,6 @@ import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
  */
 public final class AllyShard1StubHelpersMtoQ {
 
-    private static final String SUBTYPE_CHANGELING = "Changeling";
-    private static final String SUBTYPE_DEMON = "Demon";
-    private static final String SUBTYPE_GHOUL = "Ghoul";
-    private static final String SUBTYPE_MAGE = "Mage";
-    private static final String SUBTYPE_MORTAL = "Mortal";
-    private static final String SUBTYPE_MUMMY = "Mummy";
-    private static final String SUBTYPE_WEREWOLF = "Werewolf";
-    private static final String SUBTYPE_WRAITH = "Wraith";
 
     private AllyShard1StubHelpersMtoQ() {
     }
@@ -90,7 +86,7 @@ public final class AllyShard1StubHelpersMtoQ {
                 && v.integerValue(Attributes.CAPACITY, 0).value() >= 8;
 
         String actionId = id + ":unlock_vampire";
-        return AllyCardHelpers.allyBase(id, "Mylan Horseed", SUBTYPE_CHANGELING, 1, 0, 1,
+        return AllyCardHelpers.allyBase(id, "Mylan Horseed", CardSubtypes.CHANGELING, 1, 0, 1,
                         true, null, 0, 1, isMinion(), readyWithPool(1))
                 .cannotBlockVampires()
                 .combatEffect(CombatEffectDefinition.builder(id + ":dodge")
@@ -145,7 +141,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder neighborhoodWatchCommander(String id) {
         String actionId = id + ":inflict_damage";
-        return AllyCardHelpers.allyBase(id, "Neighborhood Watch Commander", SUBTYPE_MORTAL, 1, 1, 0,
+        return AllyCardHelpers.allyBase(id, "Neighborhood Watch Commander", CardSubtypes.MORTAL, 1, 1, 0,
                         false, null, 2, 0, isVampire(), readyWithBlood(2))
                 .gameAction(GameActionDefinitionBuilder.create(actionId)
                         .name("Neighborhood Watch Commander: Lock for 1 Damage on Acting Vampire")
@@ -220,7 +216,7 @@ public final class AllyShard1StubHelpersMtoQ {
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR;
 
         String actionId = id + ":burn_torpor";
-        return AllyCardHelpers.allyBase(id, "Nephandus", SUBTYPE_MAGE, 2, 0, 1,
+        return AllyCardHelpers.allyBase(id, "Nephandus", CardSubtypes.MAGE, 2, 0, 1,
                         false, Clan.TREMERE_ANTITRIBU, 0, 2,
                         vampireOfClan(Clan.TREMERE_ANTITRIBU), readyWithPool(2))
                 .combatEffect(AllyCardHelpers.allyCombatKit(
@@ -270,7 +266,7 @@ public final class AllyShard1StubHelpersMtoQ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder nephrenKa(String id) {
-        return AllyCardHelpers.allyBase(id, "Nephren-Ka", SUBTYPE_MUMMY, 5, 2, 0,
+        return AllyCardHelpers.allyBase(id, "Nephren-Ka", CardSubtypes.MUMMY, 5, 2, 0,
                         true, Clan.MINISTRY, 0, 3, vampireOfClan(Clan.MINISTRY), readyWithPool(3))
                 .playDisciplineCardsAsVampire("nec", 0)
                 .combatEffect(CombatEffectDefinition.builder(id + ":prevent")
@@ -303,8 +299,8 @@ public final class AllyShard1StubHelpersMtoQ {
 
         return CardBuilder.create(id)
                 .name("Nocturn")
-                .type(AllyCardHelpers.ALLY_TYPE)
-                .subtype(SUBTYPE_DEMON)
+                .type(CardTypes.ALLY)
+                .subtype(CardSubtypes.DEMON)
                 .life(1)
                 .strength(1)
                 .bleed(1)
@@ -395,7 +391,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder ohoyoHopoksia(String id) {
         String actionId = id + ":intercept_combat";
-        return AllyCardHelpers.allyBase(id, "Ohoyo Hopoksia (Bastet)", SUBTYPE_WEREWOLF, 3, 3, 0,
+        return AllyCardHelpers.allyBase(id, "Ohoyo Hopoksia (Bastet)", CardSubtypes.WEREWOLF, 3, 3, 0,
                         true, Clan.AHRIMANE, 0, 3, vampireOfClan(Clan.AHRIMANE), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 0, DamageType.NORMAL, true, null))
                 .gameAction(GameActionDefinitionBuilder.create(actionId)
@@ -466,7 +462,7 @@ public final class AllyShard1StubHelpersMtoQ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder orderOfHermesCabal(String id) {
-        return AllyCardHelpers.allyBase(id, "Order of Hermes Cabal", SUBTYPE_MAGE, 2, 0, 1,
+        return AllyCardHelpers.allyBase(id, "Order of Hermes Cabal", CardSubtypes.MAGE, 2, 0, 1,
                         true, null, 0, 4, isMinion(), readyWithPool(4))
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 1, DamageType.AGGRAVATED, false, null))
                 .gameAction(StandardGameActions.allyEnterCombatAction(true, hasClan(Clan.TREMERE), 0, 0));
@@ -482,7 +478,7 @@ public final class AllyShard1StubHelpersMtoQ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder ossian(String id) {
-        return AllyCardHelpers.allyBase(id, "Ossian", SUBTYPE_WEREWOLF, 4, 2, 0,
+        return AllyCardHelpers.allyBase(id, "Ossian", CardSubtypes.WEREWOLF, 4, 2, 0,
                         true, null, 0, 3, isMinion(), readyWithPool(3))
                 .redList()
                 .gameAction(StandardCardFollowUpActions.allyEnterCombatAction(true, null, 0, 1, true));
@@ -496,7 +492,7 @@ public final class AllyShard1StubHelpersMtoQ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder outcastMage(String id) {
-        return AllyCardHelpers.allyBase(id, "Outcast Mage", SUBTYPE_MAGE, 2, 0, 1,
+        return AllyCardHelpers.allyBase(id, "Outcast Mage", CardSubtypes.MAGE, 2, 0, 1,
                         false, Clan.TREMERE, 0, 3, vampireOfClan(Clan.TREMERE), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 2, DamageType.NORMAL, true, null));
     }
@@ -508,7 +504,7 @@ public final class AllyShard1StubHelpersMtoQ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder politicalAlly(String id) {
-        return AllyCardHelpers.allyBase(id, "Political Ally", SUBTYPE_MORTAL, 1, 0, 3,
+        return AllyCardHelpers.allyBase(id, "Political Ally", CardSubtypes.MORTAL, 1, 0, 3,
                 true, Clan.VENTRUE, 0, 2, vampireOfClan(Clan.VENTRUE), readyWithPool(2));
     }
 
@@ -522,7 +518,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder politicalAntagonist(String id) {
         BiPredicate<Game, View> blockerFilter = vampireOfClan(Clan.VENTRUE_ANTITRIBU);
-        return AllyCardHelpers.allyBase(id, "Political Antagonist", SUBTYPE_MORTAL, 1, 1, 1,
+        return AllyCardHelpers.allyBase(id, "Political Antagonist", CardSubtypes.MORTAL, 1, 1, 1,
                         false, Clan.VENTRUE_ANTITRIBU, 0, 2,
                         vampireOfClan(Clan.VENTRUE_ANTITRIBU), readyWithPool(2))
                 .providedGameAction(ownClanInterceptGrant(
@@ -549,7 +545,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder ponticulus(String id) {
         BiPredicate<Game, View> tremereFilter = vampireOfClan(Clan.TREMERE);
-        return AllyCardHelpers.allyBase(id, "Ponticulus", SUBTYPE_WRAITH, 1, 0, 0,
+        return AllyCardHelpers.allyBase(id, "Ponticulus", CardSubtypes.WRAITH, 1, 0, 0,
                         true, Clan.TREMERE, 0, 2, vampireOfClan(Clan.TREMERE), readyWithPool(2))
                 .cannotAct()
                 .cannotHaveOrUseEquipment()
@@ -605,7 +601,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder procurer(String id) {
         String actionId = id + ":add_blood";
-        return AllyCardHelpers.allyBase(id, "Procurer", SUBTYPE_GHOUL, 1, 1, 0,
+        return AllyCardHelpers.allyBase(id, "Procurer", CardSubtypes.GHOUL, 1, 1, 0,
                         false, null, 2, 0, isVampire(), readyWithBlood(2))
                 .gameAction(GameActionDefinitionBuilder.create(actionId)
                         .name("Procurer: Move 1 Blood to Controlled Vampire (+2 Stealth)")
@@ -664,8 +660,8 @@ public final class AllyShard1StubHelpersMtoQ {
         String actionId = id + ":steal_control";
         return CardBuilder.create(id)
                 .name("Puppeteer")
-                .type(AllyCardHelpers.ALLY_TYPE)
-                .subtype(SUBTYPE_WRAITH)
+                .type(CardTypes.ALLY)
+                .subtype(CardSubtypes.WRAITH)
                 .life(1)
                 .strength(1)
                 .bleed(0)
@@ -765,7 +761,7 @@ public final class AllyShard1StubHelpersMtoQ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder qetuTheEvilDoer(String id) {
-        return AllyCardHelpers.allyBase(id, "Qetu the Evil Doer", SUBTYPE_MUMMY, 3, 1, 2,
+        return AllyCardHelpers.allyBase(id, "Qetu the Evil Doer", CardSubtypes.MUMMY, 3, 1, 2,
                         true, Clan.MINISTRY, 0, 3, vampireOfClan(Clan.MINISTRY), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(
                         id, 0, DamageType.NORMAL, false, PressDirection.END))

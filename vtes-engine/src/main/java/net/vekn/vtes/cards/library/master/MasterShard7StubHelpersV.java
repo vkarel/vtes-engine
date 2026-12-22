@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -31,8 +37,6 @@ import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
  */
 public final class MasterShard7StubHelpersV {
 
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
 
     private static final String DISC_VICISSITUDE = "vic";
 
@@ -78,10 +82,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder vampiricDisease(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Vampiric Disease")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -118,11 +122,11 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder vastWealth(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String equipActionId = id + ":equip";
         return CardBuilder.create(id)
                 .name("Vast Wealth")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -179,10 +183,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ventrueDirectorateAssembly(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Ventrue Directorate Assembly")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.VENTRUE)
                 .poolCost(2)
                 .attributeEffect(new AttributeEffect() {
@@ -240,10 +244,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ventrueHeadquarters(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Ventrue Headquarters")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.VENTRUE)
                 .poolCost(1)
                 .unique()
@@ -299,7 +303,7 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ventrueInvestment(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.investmentMaster(
                 id,
                 "Ventrue Investment",
@@ -329,10 +333,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder vessel(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Vessel")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .poolCost(1)
                 .gameAction(StandardGameActions.vesselMaster())
@@ -352,10 +356,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder vicissitude(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Vicissitude")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .disciplineMasterEffects(DISC_VICISSITUDE)
                 .gameAction(StandardGameActions.disciplineMaster(DISC_VICISSITUDE));
     }
@@ -375,10 +379,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder vicissitudePoisoning(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Vicissitude Poisoning")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .usesCounters(Attributes.POISON_COUNTERS)
                 .survivesZeroCounters()
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -421,12 +425,12 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder vigilTheThinLine(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String interceptId = id + ":intercept";
         String interceptOtherId = id + ":intercept_other";
         return CardBuilder.create(id)
                 .name("Vigil: The Thin Line")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .hunterList()
                 .clan(Clan.DEFENDER)
@@ -530,10 +534,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder villein(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Villein")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .gameAction(StandardGameActions.villeinMaster());
     }
@@ -552,11 +556,11 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder virolaxFacility(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String searchCryptId = id + ":search_crypt";
         return CardBuilder.create(id)
                 .name("Virolax Facility")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .trigger(TriggerDefinitionBuilder.create(id + ":on_vampire_burned")
@@ -668,10 +672,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder visitFromTheCapuchin(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Visit from the Capuchin")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .usesCounters()
                 .attributeEffect(LibraryActionModifiers.visitFromTheCapuchinHandSize())
@@ -739,11 +743,11 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder voxDomini(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Vox Domini")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
@@ -788,10 +792,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder voxSenis(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Vox Senis")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -874,10 +878,10 @@ public final class MasterShard7StubHelpersV {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder vulnerability(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Vulnerability")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()

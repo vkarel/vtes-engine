@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
@@ -48,10 +50,6 @@ public final class CombatShard5StubHelpers {
             CombatStep.END_OF_COMBAT
     };
 
-    /**
-     * Canonical KRCG card identifier for {@code Orun} ({@code 101331}).
-     */
-    public static final String ORUN_CARD_ID = "101331";
 
     /**
      * All 31 vampire/imbued discipline keys recognized for discipline-requirement checks.
@@ -1956,10 +1954,10 @@ public final class CombatShard5StubHelpers {
         long inPlayUncontested = subject.attachedViews().stream()
                 .filter(v -> v.isInPlay()
                         && !v.isContested()
-                        && ORUN_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && WellKnownCards.ORUN.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .count();
         return inPlayUncontested >= 3
-                && LibraryCardSupport.findUnlockedAttachedByCardId(subject, ORUN_CARD_ID).isPresent();
+                && LibraryCardSupport.findUnlockedAttachedByCardId(subject, WellKnownCards.ORUN).isPresent();
     }
 
     /**
@@ -2026,7 +2024,7 @@ public final class CombatShard5StubHelpers {
      */
     public static void resolveSupernaturalResistanceCancel(Game game, GameActionView av) {
         av.subject()
-                .flatMap(s -> LibraryCardSupport.findUnlockedAttachedByCardId(s, ORUN_CARD_ID))
+                .flatMap(s -> LibraryCardSupport.findUnlockedAttachedByCardId(s, WellKnownCards.ORUN))
                 .ifPresent(orun -> orun.set(Attributes.LOCKED, true));
         av.cancelParent();
     }

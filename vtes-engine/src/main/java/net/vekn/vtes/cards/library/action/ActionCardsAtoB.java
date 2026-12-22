@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -1073,7 +1075,7 @@ public final class ActionCardsAtoB {
                 && v.optionalCard().map(Card::isGehenna).orElse(false);
         return CardBuilder.create(id)
                 .name("Black Hand Ritual")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1262,7 +1264,7 @@ public final class ActionCardsAtoB {
     private static CardBuilder blooding(String id) {
         return CardBuilder.create(id)
                 .name("Blooding")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .attributeEffect(booleanTrueEffect(Card.BLACK_HAND, "Black Hand from Blooding"))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -1287,7 +1289,7 @@ public final class ActionCardsAtoB {
     private static CardBuilder bloodwork(String id) {
         return CardBuilder.create(id)
                 .name("Bloodwork")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .bleed(1)
@@ -1414,7 +1416,7 @@ public final class ActionCardsAtoB {
                 .filter(c -> c.optionalCard().map(card -> {
                     String t = card.get(Card.TYPE);
                     String sub = card.get(Card.SUBTYPE);
-                    return t != null && t.contains(ActionCardHelpers.EQUIPMENT_TYPE)
+                    return t != null && t.contains(CardTypes.EQUIPMENT)
                             && (sub == null || !sub.toLowerCase().contains("location"));
                 }).orElse(false))
                 .toList();

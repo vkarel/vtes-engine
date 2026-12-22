@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -814,7 +816,6 @@ public final class CombatCardsCtoE {
         add(cards, eyesOfBlades("100681"));
     }
 
-    private static final String EQUIPMENT_TYPE = "Equipment";
 
     private static List<View> attachedMeleeWeapons(View minion) {
         return minion.attachedViews().stream()
@@ -1261,7 +1262,7 @@ public final class CombatCardsCtoE {
                             }
                             StandardGameActions.payConviction(subject, 1);
                             card.moveTo(Region.IN_PLAY);
-                            card.set(Card.TYPE, EQUIPMENT_TYPE);
+                            card.set(Card.TYPE, CardTypes.EQUIPMENT);
                             card.set(Attributes.CLEAVE_ENHANCED_WEAPON, true);
                             subject.attachView(card);
                             game.reconcile();
@@ -2311,7 +2312,7 @@ public final class CombatCardsCtoE {
     private static CardBuilder denialOfAphroditesFavor(String id) {
         return CardBuilder.create(id)
                 .name("Denial of Aphrodite's Favor")
-                .type(CombatCardHelpers.COMBAT_REACT_TYPE)
+                .type(CardTypes.COMBAT_REACTION)
                 .disciplines("dom for")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()
@@ -2867,7 +2868,7 @@ public final class CombatCardsCtoE {
     private static CardBuilder evilEye(String id) {
         return CardBuilder.create(id)
                 .name("Evil Eye")
-                .type(CombatCardHelpers.COMBAT_REACT_TYPE)
+                .type(CardTypes.COMBAT_REACTION)
                 .disciplines("mal")
                 .bloodCost(1)
                 .burnOption()

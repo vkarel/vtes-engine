@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -912,7 +914,7 @@ public final class ActionCardsHtoL {
         return game.view().player(subject.controllerId()).hand().stream()
                 .filter(c -> c.optionalCard().map(card -> {
                     String t = card.get(Card.TYPE);
-                    return t != null && (t.contains(ActionCardHelpers.EQUIPMENT_TYPE) || t.contains(ActionCardHelpers.RETAINER_TYPE));
+                    return t != null && (t.contains(CardTypes.EQUIPMENT) || t.contains(CardTypes.RETAINER));
                 }).orElse(false))
                 .toList();
     }
@@ -1571,7 +1573,7 @@ public final class ActionCardsHtoL {
                 && ActionCardHelpers.capacityOf(v) <= 5;
         return CardBuilder.create(id)
                 .name("Liberty Club Intrigue")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)

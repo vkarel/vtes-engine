@@ -1,6 +1,7 @@
 package net.vekn.vtes;
 
 import net.vekn.vtes.cards.*;
+import net.vekn.vtes.effects.arguments.OptionTokens;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
@@ -1410,7 +1411,7 @@ class ActionEndToEndTest {
 
         fA.game().input().receive(fA.bobExtId(), ProvideGameActionArgument.builder()
                 .gameId(fA.game().id()).playerId(fA.bob().id())
-                .argumentName(Attributes.DIABLERIE_CHOICE).value(StandardGameActions.CHOICE_DECLINE)
+                .argumentName(Attributes.DIABLERIE_CHOICE).value(OptionTokens.DECLINE)
                 .build());
         drainQueue(fA.game());
 
@@ -1457,7 +1458,7 @@ class ActionEndToEndTest {
 
         fB.game().input().receive(fB.bobExtId(), ProvideGameActionArgument.builder()
                 .gameId(fB.game().id()).playerId(fB.bob().id())
-                .argumentName(Attributes.DIABLERIE_CHOICE).value(StandardGameActions.CHOICE_DIABLERIE)
+                .argumentName(Attributes.DIABLERIE_CHOICE).value(OptionTokens.DIABLERIE)
                 .build());
         drainQueue(fB.game());
 
@@ -1558,7 +1559,7 @@ class ActionEndToEndTest {
 
         fC.game().input().receive(fC.bobExtId(), ProvideGameActionArgument.builder()
                 .gameId(fC.game().id()).playerId(fC.bob().id())
-                .argumentName(Attributes.DIABLERIE_CHOICE).value(StandardGameActions.CHOICE_DIABLERIE)
+                .argumentName(Attributes.DIABLERIE_CHOICE).value(OptionTokens.DIABLERIE)
                 .build());
         drainQueue(fC.game());
 

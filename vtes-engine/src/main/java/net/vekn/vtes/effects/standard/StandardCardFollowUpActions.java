@@ -92,15 +92,15 @@ public final class StandardCardFollowUpActions {
                         .builder(Attributes.DIABLERIE_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose whether to commit diablerie or decline")
                         .options(List.of(
-                                new ArgumentPromptSpec.OptionItem(CHOICE_DIABLERIE, "Commit Diablerie"),
-                                new ArgumentPromptSpec.OptionItem(CHOICE_DECLINE, "Decline")))
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.DIABLERIE, "Commit Diablerie"),
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.DECLINE, "Decline")))
                         .build())
                 .evaluate((game, promptView) -> {
                     ActionView action = game.getView(promptView.mandatoryId(Attributes.ACTION), ActionView.class);
                     action.set(Attributes.POST_BLOCK_DONE, true);
                     String choice = promptView.optionalString(Attributes.DIABLERIE_CHOICE)
-                            .orElse(CHOICE_DECLINE);
-                    if (CHOICE_DIABLERIE.equals(choice)) {
+                            .orElse(OptionTokens.DECLINE);
+                    if (OptionTokens.DIABLERIE.equals(choice)) {
                         View blocker = game.getView(promptView.mandatoryId(Attributes.ACTING_MINION));
                         View victim = game.getView(promptView.mandatoryId(Attributes.TARGET_MINION));
                         completeDiablerie(game, action, blocker, victim);

@@ -155,16 +155,6 @@ public final class StandardGameActions {
     public static final String BLOOD_HUNT_REFERENDUM = "standard_blood_hunt";
 
     /**
-     * Option value representing committing diablerie on a blocked self-rescue.
-     */
-    public static final String CHOICE_DIABLERIE = "DIABLERIE";
-
-    /**
-     * Option value representing declining diablerie on a blocked self-rescue.
-     */
-    public static final String CHOICE_DECLINE = "DECLINE";
-
-    /**
      * Standard game action identifier for committing diablerie on a vampire in
      * torpor.
      */
@@ -407,7 +397,7 @@ public final class StandardGameActions {
     /**
      * Card ID for {@code Blood Doll}.
      */
-    public static final String CARD_BLOOD_DOLL = "100199";
+    public static final String CARD_BLOOD_DOLL = WellKnownCards.BLOOD_DOLL;
     /**
      * Card ID for {@code The Coven}.
      */
@@ -431,7 +421,7 @@ public final class StandardGameActions {
     /**
      * Card ID for {@code Villein}.
      */
-    public static final String CARD_VILLEIN = "102121";
+    public static final String CARD_VILLEIN = WellKnownCards.VILLEIN;
     /**
      * Card ID for {@code Wash}.
      */
@@ -1059,7 +1049,7 @@ public final class StandardGameActions {
     /**
      * Card ID for {@code Disputed Territory}.
      */
-    public static final String CARD_DISPUTED_TERRITORY = "100557";
+    public static final String CARD_DISPUTED_TERRITORY = WellKnownCards.DISPUTED_TERRITORY;
     /**
      * Card ID for {@code Domain Challenge}.
      */

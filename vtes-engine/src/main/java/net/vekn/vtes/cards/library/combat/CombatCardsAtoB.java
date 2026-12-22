@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -629,7 +631,6 @@ public final class CombatCardsAtoB {
         add(cards, burstOfSunlight("100273"));
     }
 
-    private static final String COMBAT_REACT_TYPE = "Combat / Reaction";
 
     /**
      * Builds {@code Abandoning the Flesh} ({@code 100005}): {@code [dem]} Combat / Reaction —
@@ -1450,7 +1451,7 @@ public final class CombatCardsAtoB {
     private static CardBuilder bliss(String id) {
         return CardBuilder.create(id)
                 .name("Bliss")
-                .type(COMBAT_REACT_TYPE)
+                .type(CardTypes.COMBAT_REACTION)
                 .disciplines("dom pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()

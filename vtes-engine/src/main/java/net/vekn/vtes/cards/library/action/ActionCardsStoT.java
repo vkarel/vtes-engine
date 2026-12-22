@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -1155,9 +1157,7 @@ public final class ActionCardsStoT {
                         .usable(readyWithBlood(2))));
     }
 
-    private static final String EQUIPMENT_TYPE = "Equipment";
 
-    private static final String REACTION_TYPE = "Reaction";
 
     private static List<UUID> ashHeapLibraryCardIds(Game game, UUID playerId) {
         return game.view().player(playerId).ashHeap().stream()
@@ -1451,7 +1451,7 @@ public final class ActionCardsStoT {
     private static CardBuilder scrounging(String id) {
         return CardBuilder.create(id)
                 .name("Scrounging")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1760,7 +1760,7 @@ public final class ActionCardsStoT {
     private static CardBuilder sheepdog(String id) {
         return CardBuilder.create(id)
                 .name("Sheepdog")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .directed(false)
@@ -1799,7 +1799,7 @@ public final class ActionCardsStoT {
         BiPredicate<Game, View> readyLaibon = allOf(isVampire(), isReady(), hasSect(Sect.LAIBON));
         return CardBuilder.create(id)
                 .name("Sires Command, Childer Inherit")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1944,7 +1944,7 @@ public final class ActionCardsStoT {
                                     CardView stolen = null;
                                     for (CardView card : List.copyOf(target.hand())) {
                                         boolean isEq = card.optionalCard()
-                                                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                                                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)))
                                                 .orElse(false);
                                         if (isEq) {
                                             boolean nonLoc = card.optionalCard()
@@ -2071,7 +2071,7 @@ public final class ActionCardsStoT {
     private static CardBuilder soundOfABreakingOath(String id) {
         return CardBuilder.create(id)
                 .name("Sound of a Breaking Oath")
-                .type(ActionCardHelpers.ACTION_REACT_TYPE)
+                .type(CardTypes.ACTION_REACTION)
                 .disciplines("aus dom")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -2229,7 +2229,7 @@ public final class ActionCardsStoT {
     private static CardBuilder steelyTenacity(String id) {
         return CardBuilder.create(id)
                 .name("Steely Tenacity")
-                .type(ActionCardHelpers.ACTION_COMBAT_TYPE)
+                .type(CardTypes.ACTION_COMBAT)
                 .sect(Sect.ANARCH)
                 .disciplines("ani dom qui")
                 .bloodCost(1)
@@ -2478,7 +2478,7 @@ public final class ActionCardsStoT {
                         .id(surchargeId)
                         .costModifier(ctx -> {
                             if (ctx != null && ctx.card() != null
-                                    && REACTION_TYPE.equalsIgnoreCase(ctx.card().get(Card.TYPE))) {
+                                    && CardTypes.REACTION.equalsIgnoreCase(ctx.card().get(Card.TYPE))) {
                                 return CostModifier.CostDelta.blood(1);
                             }
                             return CostModifier.CostDelta.ZERO;
@@ -2520,7 +2520,7 @@ public final class ActionCardsStoT {
                 && isBlackHand().test(actor.game(), v);
         return CardBuilder.create(id)
                 .name("Tattoo Signal")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -2674,7 +2674,7 @@ public final class ActionCardsStoT {
     private static CardBuilder treatTheSickMind(String id) {
         return CardBuilder.create(id)
                 .name("Treat the Sick Mind")
-                .type(ActionCardHelpers.ACTION_REACT_TYPE)
+                .type(CardTypes.ACTION_REACTION)
                 .disciplines("dem obe")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()

@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.modifier;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -1032,7 +1034,7 @@ public final class ModifierCardsStoZ {
     private static CardBuilder senseTheSin(String id) {
         return CardBuilder.create(id)
                 .name("Sense the Sin")
-                .type(ModifierCardHelpers.AM_REACT_TYPE)
+                .type(CardTypes.ACTION_MODIFIER_REACTION)
                 .disciplines("dai aus")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1102,7 +1104,7 @@ public final class ModifierCardsStoZ {
         String str2Id = id + ":str2";
         return CardBuilder.create(id)
                 .name("Serenading the Kami")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("tha")
                 .bloodCost(1)
                 .combatEffect(CombatEffectDefinition.builder(str1Id)
@@ -1359,7 +1361,7 @@ public final class ModifierCardsStoZ {
     private static CardBuilder spoilsOfWar(String id) {
         return CardBuilder.create(id)
                 .name("Spoils of War")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .clan("Brujah antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -1382,7 +1384,7 @@ public final class ModifierCardsStoZ {
     private static CardBuilder stealthRitus(String id) {
         return CardBuilder.create(id)
                 .name("Stealth Ritus")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .sect(Sect.SABBAT)
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1705,7 +1707,7 @@ public final class ModifierCardsStoZ {
     private static CardBuilder underMySkin(String id) {
         return CardBuilder.create(id)
                 .name("Under My Skin")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("thn obf")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()

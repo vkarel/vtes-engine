@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.reaction;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -94,7 +96,6 @@ public final class ReactionShard2StubHelpers {
                     }))
                     .build();
 
-    private static final String AYE_CARD_ID = "100121";
 
     private static final Set<String> BLEED_RETARGET_CHOSEN_PLAYER_CARDS = Set.of(
             "100518", // Deflection
@@ -525,7 +526,7 @@ public final class ReactionShard2StubHelpers {
             if (att.isInPlay()
                     && !att.isContested()
                     && !att.optionalBoolean(Attributes.LOCKED, false)
-                    && AYE_CARD_ID.equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && WellKnownCards.AYE.equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
                 out.add(att.id());
             }
         }

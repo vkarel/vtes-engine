@@ -1,5 +1,7 @@
 package net.vekn.vtes.effects.standard;
 
+import net.vekn.vtes.effects.EngineConstants;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.enums.EntityType;
@@ -26,8 +28,6 @@ import static net.vekn.vtes.cards.CardRequirements.isVampire;
  */
 public final class StandardTargetArguments {
 
-    private static final String ERR_REQUIREMENT_NULL = "requirement is null";
-    private static final String ERR_MINION_REQUIREMENT_NULL = "minionRequirement is null";
 
     private StandardTargetArguments() {
     }
@@ -43,7 +43,7 @@ public final class StandardTargetArguments {
     public static EntityChoiceArgument blockingMinionTargetArgument(
             boolean ownControlOnly,
             BiPredicate<Game, View> requirement) {
-        Objects.requireNonNull(requirement, ERR_REQUIREMENT_NULL);
+        Objects.requireNonNull(requirement, EngineConstants.ERR_REQUIREMENT_NULL);
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .description("Choose the blocking minion")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -73,7 +73,7 @@ public final class StandardTargetArguments {
      * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
      */
     public static EntityChoiceArgument unlockAndBlockTargetArgument(BiPredicate<Game, View> minionRequirement) {
-        Objects.requireNonNull(minionRequirement, ERR_MINION_REQUIREMENT_NULL);
+        Objects.requireNonNull(minionRequirement, EngineConstants.ERR_MINION_REQUIREMENT_NULL);
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .description("Choose a locked minion to unlock and attempt to block")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -101,7 +101,7 @@ public final class StandardTargetArguments {
     public static BiPredicate<GameActionView, String> blockingMinionTargetValidator(
             boolean ownControlOnly,
             BiPredicate<Game, View> requirement) {
-        Objects.requireNonNull(requirement, ERR_REQUIREMENT_NULL);
+        Objects.requireNonNull(requirement, EngineConstants.ERR_REQUIREMENT_NULL);
         return (actionView, valueStr) -> {
             if (actionView == null || valueStr == null || valueStr.isBlank()) {
                 return false;
@@ -135,7 +135,7 @@ public final class StandardTargetArguments {
      */
     public static BiPredicate<GameActionView, String> unlockAndBlockTargetValidator(
             BiPredicate<Game, View> minionRequirement) {
-        Objects.requireNonNull(minionRequirement, ERR_MINION_REQUIREMENT_NULL);
+        Objects.requireNonNull(minionRequirement, EngineConstants.ERR_MINION_REQUIREMENT_NULL);
         return (actionView, valueStr) -> {
             if (actionView == null || valueStr == null || valueStr.isBlank()) {
                 return false;
@@ -166,7 +166,7 @@ public final class StandardTargetArguments {
     public static EntityChoiceArgument minionTargetArgument(
             BiPredicate<Game, View> minionRequirement,
             Region... regions) {
-        Objects.requireNonNull(minionRequirement, ERR_MINION_REQUIREMENT_NULL);
+        Objects.requireNonNull(minionRequirement, EngineConstants.ERR_MINION_REQUIREMENT_NULL);
         Region[] effectiveRegions = (regions == null || regions.length == 0)
                 ? new Region[]{Region.READY}
                 : regions;
@@ -195,7 +195,7 @@ public final class StandardTargetArguments {
      */
     public static EntityChoiceArgument otherControllerMinionTargetArgument(
             BiPredicate<Game, View> minionRequirement) {
-        Objects.requireNonNull(minionRequirement, ERR_MINION_REQUIREMENT_NULL);
+        Objects.requireNonNull(minionRequirement, EngineConstants.ERR_MINION_REQUIREMENT_NULL);
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .description("Choose a ready minion controlled by another Methuselah")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -254,7 +254,7 @@ public final class StandardTargetArguments {
      */
     public static BiPredicate<GameActionView, String> minionTargetValidator(
             BiPredicate<Game, View> minionRequirement) {
-        Objects.requireNonNull(minionRequirement, ERR_MINION_REQUIREMENT_NULL);
+        Objects.requireNonNull(minionRequirement, EngineConstants.ERR_MINION_REQUIREMENT_NULL);
         return (actionView, valueStr) -> {
             if (actionView == null || valueStr == null || valueStr.isBlank()) {
                 return false;

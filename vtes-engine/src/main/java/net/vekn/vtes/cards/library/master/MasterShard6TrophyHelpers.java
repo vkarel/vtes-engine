@@ -1,5 +1,9 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -51,10 +55,6 @@ public final class MasterShard6TrophyHelpers {
     private static final String CARD_TROPHY_SAFE_PASSAGE = "102038";
     private static final String CARD_TROPHY_WEALTH = "102039";
 
-    private static final String OPT_KEEP = "KEEP";
-    private static final String OPT_BURN = "BURN";
-    private static final String TYPE_EQUIPMENT = "Equipment";
-    private static final String TYPE_RETAINER = "Retainer";
     private static final String USED_ACTION_PREFIX = "usedAction:";
     private static final String NO_QUESTIONS_USED_PREFIX = "trophyNoQuestionsUsed:";
 
@@ -153,10 +153,10 @@ public final class MasterShard6TrophyHelpers {
                         .description("Choose whether to keep Trophy: Chosen or burn it instead")
                         .options(List.of(
                                 new ArgumentPromptSpec.OptionItem(
-                                        OPT_KEEP,
+                                        OptionTokens.KEEP,
                                         "Keep Trophy: Chosen (+4 blood, become Sabbat, unlock, Black Hand)"),
                                 new ArgumentPromptSpec.OptionItem(
-                                        OPT_BURN,
+                                        OptionTokens.BURN,
                                         "Burn Trophy: Chosen (no other effect)")))
                         .build())
                 .evaluate((game, av) -> {
@@ -164,14 +164,14 @@ public final class MasterShard6TrophyHelpers {
                     if (trophy == null || !trophy.isInPlay()) {
                         return;
                     }
-                    String choice = av.optionalString(Attributes.OPTION).orElse(OPT_KEEP).trim();
-                    if (OPT_BURN.equalsIgnoreCase(choice)) {
+                    String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.KEEP).trim();
+                    if (OptionTokens.BURN.equalsIgnoreCase(choice)) {
                         // [LSJ 20070309-1]: Burning has no other effect (no blood, no sect change, no unlock).
                         StandardGameActions.burnPermanentToAshHeap(game, trophy);
                         game.reconcile();
                         return;
                     }
-                    if (OPT_KEEP.equalsIgnoreCase(choice)) {
+                    if (OptionTokens.KEEP.equalsIgnoreCase(choice)) {
                         trophy.attachedTo()
                                 .filter(host -> host.isInPlay() && isVampire().test(game, host))
                                 .ifPresent(host -> {
@@ -187,7 +187,7 @@ public final class MasterShard6TrophyHelpers {
 
         return CardBuilder.create(id)
                 .name("Trophy: Chosen")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .attributeEffect(attachedVampireBooleanEffect(
                         Card.BLACK_HAND, "Black Hand from Trophy: Chosen", false))
@@ -234,7 +234,7 @@ public final class MasterShard6TrophyHelpers {
 
         return CardBuilder.create(id)
                 .name("Trophy: Clan Respect")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -267,7 +267,7 @@ public final class MasterShard6TrophyHelpers {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Trophy: Diablerie")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .attributeEffect(attachedVampireBooleanEffect(
                         Attributes.CANNOT_CALL_BLOOD_HUNT,
@@ -325,7 +325,7 @@ public final class MasterShard6TrophyHelpers {
 
         return CardBuilder.create(id)
                 .name("Trophy: Discipline")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -394,7 +394,7 @@ public final class MasterShard6TrophyHelpers {
         String usedKey = USED_ACTION_PREFIX + id;
         return CardBuilder.create(id)
                 .name("Trophy: Domain")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .attributeEffect(Attributes.INTERCEPT, 1,
                         host -> host != null && isVampire().test(host.game(), host))
@@ -433,7 +433,7 @@ public final class MasterShard6TrophyHelpers {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Trophy: Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .huntingGround()
                 .gameAction(playUnattachedTrophy(0))
@@ -476,7 +476,7 @@ public final class MasterShard6TrophyHelpers {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Trophy: Library")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -540,7 +540,7 @@ public final class MasterShard6TrophyHelpers {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Trophy: No Questions")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .gameAction(playUnattachedTrophy(0))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unblockable")
@@ -667,7 +667,7 @@ public final class MasterShard6TrophyHelpers {
 
         return CardBuilder.create(id)
                 .name("Trophy: Progeny")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .capacity(2)
                 .gameAction(playUnattachedTrophy(0))
@@ -693,7 +693,7 @@ public final class MasterShard6TrophyHelpers {
         String employId = id + ":employ_retainer";
         return CardBuilder.create(id)
                 .name("Trophy: Retainers")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .gameAction(playUnattachedTrophy(0))
                 .providedGameAction(GameActionDefinitionBuilder.create(employId)
@@ -831,7 +831,7 @@ public final class MasterShard6TrophyHelpers {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Trophy: Revered")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .attributeEffect(Attributes.BLEED_AMOUNT, 2,
                         host -> host != null
@@ -857,7 +857,7 @@ public final class MasterShard6TrophyHelpers {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Trophy: Safe Passage")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .hostImmuneToOtherPlayerActions(true)
                 .gameAction(playUnattachedTrophy(0));
@@ -881,7 +881,7 @@ public final class MasterShard6TrophyHelpers {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Trophy: Wealth")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trophy()
                 .gameAction(playUnattachedTrophy(0))
                 .alternateCostSource(trophyWealthAlternateCostSource(id))
@@ -1099,7 +1099,7 @@ public final class MasterShard6TrophyHelpers {
             return false;
         }
         Card staticCard = cardView.optionalCard().orElse(null);
-        if (staticCard == null || !MasterCardHelpers.hasCardType(staticCard, TYPE_RETAINER)) {
+        if (staticCard == null || !MasterCardHelpers.hasCardType(staticCard, CardTypes.RETAINER)) {
             return false;
         }
         CardCostCalculator.EffectiveCost eff = nonActionRetainerCost(game, player, host, cardView, staticCard);
@@ -1158,7 +1158,7 @@ public final class MasterShard6TrophyHelpers {
                         || context.payingMinion() == null
                         || context.card() == null
                         || (context.sourceCardView() != null && context.sourceCardView().isInPlay())
-                        || !MasterCardHelpers.hasCardType(context.card(), TYPE_EQUIPMENT)) {
+                        || !MasterCardHelpers.hasCardType(context.card(), CardTypes.EQUIPMENT)) {
                     return 0;
                 }
                 Game game = context.game();
@@ -1250,7 +1250,7 @@ public final class MasterShard6TrophyHelpers {
                 .map(game::getView)
                 .filter(src -> !src.isInPlay())
                 .flatMap(View::optionalCard)
-                .filter(c -> MasterCardHelpers.hasCardType(c, TYPE_EQUIPMENT))
+                .filter(c -> MasterCardHelpers.hasCardType(c, CardTypes.EQUIPMENT))
                 .isPresent();
     }
 }

@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.equipment;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -105,7 +107,6 @@ public final class EquipmentShard2StubHelpersStoT {
     private static final String CARD_SAN_NICOLAS = "101677";
     private static final String CARD_SOUL_GEM_OF_ETRIUS = "101832";
     private static final String CARD_UNLEASH_HELLS_FURY = "102076";
-    private static final String CARD_NON_EQUIP_ALLY = "102326";
 
     // =========================================================================
     // Public Shared Engine Hooks (Soul Gem of Etrius, Sword of Nuln, San Nicolás)
@@ -2172,7 +2173,7 @@ public final class EquipmentShard2StubHelpersStoT {
         return minion == null
                 || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                || CARD_NON_EQUIP_ALLY.equals(minion.optionalString(Attributes.CARD_ID).orElse(null));
+                || WellKnownCards.GRAVEBOUND_DRONE.equals(minion.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
     private static boolean isEquipmentLockedUntilNextRound(CombatView combat, View equip) {

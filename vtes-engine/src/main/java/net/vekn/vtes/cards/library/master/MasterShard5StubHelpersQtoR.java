@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -34,8 +40,6 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 public final class MasterShard5StubHelpersQtoR {
 
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
 
     private static final String REALM_PREY_TURN = "realmPreyTurn";
     private static final String REALM_PREY_LAST_POOL = "realmPreyLastPool";
@@ -59,10 +63,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder quietus(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Quietus")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .disciplineMasterEffects("qui")
                 .gameAction(MasterCardHelpers.disciplineMaster("qui", null));
     }
@@ -82,10 +86,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theRack(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Rack")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.rackPlay())
@@ -134,7 +138,7 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ravager(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -143,7 +147,7 @@ public final class MasterShard5StubHelpersQtoR {
                 && hasClan(Clan.KIASYD).test(game, v);
         return CardBuilder.create(id)
                 .name("Ravager")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.KIASYD)
                 .actionModifier(new ActionModifier() {
                     @Override
@@ -203,10 +207,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ravnosCache(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Ravnos Cache")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.RAVNOS)
@@ -233,10 +237,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ravnosCarnival(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Ravnos Carnival")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.RAVNOS)
@@ -260,10 +264,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theRealmOfTheBlackSun(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Realm of the Black Sun")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.MINISTRY)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -367,10 +371,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder rebel(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Rebel")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .archetype()
                 .gameAction(StandardGameActions.archetypeMaster(false, true));
@@ -388,7 +392,7 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder recruitment(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.searchCryptToUncontrolledMaster(id, "Recruitment", 2, Card::isVampire, 0);
     }
 
@@ -404,10 +408,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder redeemTheLostSoul(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Redeem the Lost Soul")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -456,11 +460,11 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder redline(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Redline")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())
@@ -566,11 +570,11 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder regarhagansHold(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Regarhagan's Hold")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .poolCost(2)
                 .usesCounters(Attributes.POOL)
                 .costModifier(new CostModifier() {
@@ -729,7 +733,7 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder regenerativeBlood(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -738,7 +742,7 @@ public final class MasterShard5StubHelpersQtoR {
                 && hasClan(Clan.SAMEDI).test(game, v);
         return CardBuilder.create(id)
                 .name("Regenerative Blood")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.SAMEDI)
                 .poolCost(1)
@@ -784,7 +788,7 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder regent(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -794,7 +798,7 @@ public final class MasterShard5StubHelpersQtoR {
                 && hasMinCapacity(8).test(game, v);
         return CardBuilder.create(id)
                 .name("Regent")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(1)
                 .transfersOnDiablerieToSect(Sect.SABBAT)
@@ -876,7 +880,7 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder remover(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -886,7 +890,7 @@ public final class MasterShard5StubHelpersQtoR {
                 && notHasAttachedCard(id).test(game, v);
         return CardBuilder.create(id)
                 .name("Remover")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -945,10 +949,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder research(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Research")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1005,7 +1009,7 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder respectedRepresentative(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -1018,7 +1022,7 @@ public final class MasterShard5StubHelpersQtoR {
                 && hasMinCapacity(4).test(game, v);
         return CardBuilder.create(id)
                 .name("Respected Representative")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .attributeEffect(Attributes.TITLE, Title.PRIMOGEN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1060,10 +1064,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder retribution(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Retribution")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1107,10 +1111,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder rogue(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Rogue")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1175,10 +1179,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theRoseFoundation(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Rose Foundation")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -1267,10 +1271,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ruinsOfCharizel(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Ruins of Charizel")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.BAALI)
@@ -1372,10 +1376,10 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theRumorMillTabloidNewspaper(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Rumor Mill, Tabloid Newspaper")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -1398,11 +1402,11 @@ public final class MasterShard5StubHelpersQtoR {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder rotschreck(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("R\u00f6tschreck")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .frenzy()
                 .attributeEffect(Attributes.DOES_NOT_UNLOCK, 1)
                 .trigger(TriggerDefinitionBuilder.create(id + ":burn_on_unlock")

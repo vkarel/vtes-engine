@@ -73,13 +73,8 @@ public final class EquipmentShard2StubHelpersTtoZ {
      */
     public static final String WOODEN_STAKE_COMBAT_ID = "woodenStakeCombatId";
 
-    private static final String CARD_VIAL_ZAPATHASURA = "102391";
     private static final String CARD_ZAIRE_RIVER_FERRY = "102203";
     private static final String CARD_TARGET_RETAINER_AIM = "101941:aim";
-    private static final String HAVEN_SUBTYPE = "Haven";
-    private static final String MASTER_TYPE = "Master";
-    private static final String RETAINER_TYPE = "Retainer";
-    private static final String VEHICLE_SUBTYPE = "Vehicle";
     private static final List<String> SORTED_VAMPIRE_DISCIPLINES = Disciplines.VAMPIRE_DISCIPLINES.stream()
             .sorted(Comparator.naturalOrder())
             .toList();
@@ -163,7 +158,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
 
         return CardBuilder.create(id)
                 .name("Tinglestripe")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .disciplines("myt")
                 .notGun()
                 .weapon(WeaponDefinition.builder(primary2R)
@@ -267,9 +262,9 @@ public final class EquipmentShard2StubHelpersTtoZ {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Unlicensed Taxicab")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .vehicle()
-                .subtype(VEHICLE_SUBTYPE)
+                .subtype(CardSubtypes.VEHICLE)
                 .actionModifier(LibraryActionModifiers.attachedHuntOrRecruitOrEmployStealth(1))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -505,7 +500,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
 
         return CardBuilder.create(id)
                 .name("Vial of Zapathasura's Vitae")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .clan(Clan.RAVNOS)
                 .poolCost(1)
                 .unique()
@@ -600,7 +595,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
      */
     public static void onVialOfZapathasuraBurned(Game game, View permanent) {
         if (game == null || permanent == null
-                || !CARD_VIAL_ZAPATHASURA.equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))) {
+                || !WellKnownCards.VIAL_OF_ZAPATHASURA.equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))) {
             return;
         }
         UUID bearerId = permanent.optionalId(Attributes.ATTACHED_TO)
@@ -675,7 +670,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
                         if (opp == null) {
                             return Optional.empty();
                         }
-                        if (opp.optionalCard().map(c -> LibraryCardSupport.hasCardType(c, RETAINER_TYPE)).orElse(false)) {
+                        if (opp.optionalCard().map(c -> LibraryCardSupport.hasCardType(c, CardTypes.RETAINER)).orElse(false)) {
                             return Optional.of("Waxen Poetica is not usable against a retainer");
                         }
                         if (isAlly().test(game, opp)
@@ -761,7 +756,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
                             CardView top = active.library().getFirst();
                             top.set(Attributes.PRIVATE_PEEK_VIEWER, stone.controllerId());
                             boolean isMaster = top.optionalCard()
-                                    .map(c -> LibraryCardSupport.hasCardType(c, MASTER_TYPE))
+                                    .map(c -> LibraryCardSupport.hasCardType(c, CardTypes.MASTER))
                                     .orElse(false);
                             stone.set(WEIRDING_STONE_PEEKED_MASTER, isMaster ? top.id() : null);
                         })))
@@ -950,12 +945,12 @@ public final class EquipmentShard2StubHelpersTtoZ {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Zaire River Ferry")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .clan(Clan.LASOMBRA)
                 .bloodCost(2)
                 .unique()
                 .location()
-                .subtype(HAVEN_SUBTYPE)
+                .subtype(CardSubtypes.HAVEN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -1172,7 +1167,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
             return Optional.empty();
         }
         boolean isMaster = top.optionalCard()
-                .map(c -> LibraryCardSupport.hasCardType(c, MASTER_TYPE))
+                .map(c -> LibraryCardSupport.hasCardType(c, CardTypes.MASTER))
                 .orElse(false);
         return isMaster ? Optional.of(top) : Optional.empty();
     }
@@ -1258,7 +1253,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
     private static BiPredicate<Game, View> hasAttachedHaven() {
         return (game, minion) -> minion != null && minion.attachedViews().stream()
                 .anyMatch(att -> att.isInPlay() && !att.isAnyContested()
-                        && att.optionalCard().map(c -> c.hasSubtype(HAVEN_SUBTYPE)).orElse(false));
+                        && att.optionalCard().map(c -> c.hasSubtype(CardSubtypes.HAVEN)).orElse(false));
     }
 
     private static boolean isUsableUnlockedLasombraLocation(Game game, View provider, View subject) {

@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -366,7 +368,7 @@ public final class MasterCardsCtoD {
     private static CardBuilder carthageRemembered(String id) {
         return CardBuilder.create(id)
                 .name("Carthage Remembered")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.BRUJAH)
                 .poolCost(1)
                 .attributeEffect(new AttributeEffect() {

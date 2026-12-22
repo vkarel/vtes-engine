@@ -1,5 +1,9 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -648,9 +652,7 @@ public final class ActionCardsMtoO {
                         .usable(isReadyAndUnlocked())));
     }
 
-    private static final String OPTION_BURN = "burn";
 
-    private static final String OPTION_KEEP = "keep";
 
     private static GameActionDefinitionBuilder attachToTargetWithLevelAction(
             BiPredicate<View, View> targetFilter, int stealth, int bloodCost, String level,
@@ -1047,7 +1049,7 @@ public final class ActionCardsMtoO {
                 && v.optionalCard().map(ActionCardsMtoO::isFreeOrCostOne).orElse(false);
         return CardBuilder.create(id)
                 .name("New Management")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .delayReplacementAfterAction()
                         .action(ActionDefinition.builder()
@@ -1251,7 +1253,7 @@ public final class ActionCardsMtoO {
                                 .resolveAction((game, action) -> {
                                     PlayerView ctrl = action.actingPlayer();
                                     ActionCardHelpers.gainPool(ctrl, 1);
-                                    if (OPTION_BURN.equals(action.optionalString(Attributes.OPTION).orElse(OPTION_KEEP))
+                                    if (OptionTokens.BURN.equalsIgnoreCase(action.optionalString(Attributes.OPTION).orElse(OptionTokens.KEEP))
                                             && game.view().edgeHolderId().map(ctrl.id()::equals).orElse(false)) {
                                         game.view().clearEdge();
                                         ActionCardHelpers.gainPool(ctrl, 1);
@@ -1259,8 +1261,8 @@ public final class ActionCardsMtoO {
                                 }))
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .options(List.of(
-                                        new ArgumentPromptSpec.OptionItem(OPTION_KEEP, "Keep the Edge"),
-                                        new ArgumentPromptSpec.OptionItem(OPTION_BURN, "Burn the Edge for +1 pool")))
+                                        new ArgumentPromptSpec.OptionItem(OptionTokens.KEEP, "Keep the Edge"),
+                                        new ArgumentPromptSpec.OptionItem(OptionTokens.BURN, "Burn the Edge for +1 pool")))
                                 .build())
                         .assignable(vampireOfClan(Clan.SAMEDI))
                         .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.hasTheEdge())));

@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.modifier;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -2060,7 +2062,6 @@ public final class ModifierCardsAtoG {
         add(cards, ModifierCardHelpers.kholo("100874", "Guruhi Kholo", "Guruhi"));
     }
 
-    private static final String AM_COMBAT_TYPE = "Action Modifier / Combat";
 
     private static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
 
@@ -2373,7 +2374,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder bloodAwakening(String id) {
         return CardBuilder.create(id)
                 .name("Blood Awakening")
-                .type(ModifierCardHelpers.AM_REACT_TYPE)
+                .type(CardTypes.ACTION_MODIFIER_REACTION)
                 .disciplines("qui")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2457,7 +2458,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder burningTouch(String id) {
         return CardBuilder.create(id)
                 .name("Burning Touch")
-                .type(AM_COMBAT_TYPE)
+                .type(CardTypes.ACTION_MODIFIER_COMBAT)
                 .disciplines("val tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":tha_strike")
@@ -2525,7 +2526,7 @@ public final class ModifierCardsAtoG {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Circumspect Revelation")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, eff) -> action.failCurrentBlock()))
@@ -2553,7 +2554,7 @@ public final class ModifierCardsAtoG {
         };
         return CardBuilder.create(id)
                 .name("Claiming the Body")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("san")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2598,7 +2599,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder command(String id) {
         return CardBuilder.create(id)
                 .name("Command")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("dom")
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -2690,7 +2691,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder councilOfSeraphim(String id) {
         return CardBuilder.create(id)
                 .name("Council of Seraphim")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .seraph()
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2727,7 +2728,7 @@ public final class ModifierCardsAtoG {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("CrimethInc.")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .sect(Sect.ANARCH)
                 .disciplines("pro qui tha")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2852,7 +2853,7 @@ public final class ModifierCardsAtoG {
                 });
         return CardBuilder.create(id)
                 .name("Day Operation")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("for")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2876,7 +2877,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder deadlySecrets(String id) {
         return CardBuilder.create(id)
                 .name("Deadly Secrets")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .clan("Nosferatu")
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2932,7 +2933,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder deedTheHeartsDesire(String id) {
         return CardBuilder.create(id)
                 .name("Deed the Heart's Desire")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("qui")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2984,7 +2985,7 @@ public final class ModifierCardsAtoG {
         };
         return CardBuilder.create(id)
                 .name("Devil-Channel: Throat")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .reflex()
                 .frenzy()
                 .disciplines("abo")
@@ -3017,7 +3018,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder dirtyLittleSecrets(String id) {
         return CardBuilder.create(id)
                 .name("Dirty Little Secrets")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .clan("Nosferatu antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -3064,7 +3065,7 @@ public final class ModifierCardsAtoG {
         String combatBuffId = id + ":combat_buff";
         return CardBuilder.create(id)
                 .name("Divine Image")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("ser")
                 .bloodCost(1)
                 .combatEffect(CombatEffectDefinition.builder(combatBuffId)
@@ -3108,7 +3109,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder domainOfEvernight(String id) {
         return CardBuilder.create(id)
                 .name("Domain of Evernight")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("tem obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -3330,7 +3331,7 @@ public final class ModifierCardsAtoG {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Esteem")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
@@ -3349,7 +3350,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder excellentThirst(String id) {
         return CardBuilder.create(id)
                 .name("Excellent Thirst")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .sect(Sect.LAIBON)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -3422,7 +3423,7 @@ public final class ModifierCardsAtoG {
         };
         return CardBuilder.create(id)
                 .name("Fae Contortion")
-                .type(AM_COMBAT_TYPE)
+                .type(CardTypes.ACTION_MODIFIER_COMBAT)
                 .reflex()
                 .disciplines("myt obt")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3494,7 +3495,7 @@ public final class ModifierCardsAtoG {
     private static CardBuilder forceOfPersonality(String id) {
         return CardBuilder.create(id)
                 .name("Force of Personality")
-                .type(AM_COMBAT_TYPE)
+                .type(CardTypes.ACTION_MODIFIER_COMBAT)
                 .disciplines("pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3693,7 +3694,7 @@ public final class ModifierCardsAtoG {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("The Guruhi Are the Land")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .clan("Guruhi")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()

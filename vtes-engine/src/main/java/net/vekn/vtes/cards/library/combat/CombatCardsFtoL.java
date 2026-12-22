@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -885,7 +887,7 @@ public final class CombatCardsFtoL {
     private static CardBuilder fataAmria(String id) {
         return CardBuilder.create(id)
                 .name("Fata Amria")
-                .type(CombatCardHelpers.COMBAT_REACT_TYPE)
+                .type(CardTypes.COMBAT_REACTION)
                 .disciplines("chi")
                 .bloodCost(1)
                 .attributeEffect(new AttributeEffect() {
@@ -1228,7 +1230,7 @@ public final class CombatCardsFtoL {
     private static CardBuilder fractura(String id) {
         return CardBuilder.create(id)
                 .name("Fractura")
-                .type(CombatCardHelpers.COMBAT_TYPE)
+                .type(CardTypes.COMBAT)
                 .disciplines("str cel")
                 .bloodCost("X")
                 .combatEffect(CombatEffectDefinition.builder(id + ":lim")
@@ -1483,7 +1485,7 @@ public final class CombatCardsFtoL {
     private static CardBuilder groaningCorpse(String id) {
         return CardBuilder.create(id)
                 .name("Groaning Corpse")
-                .type(CombatCardHelpers.COMBAT_TYPE)
+                .type(CardTypes.COMBAT)
                 .disciplines("thn")
                 .bloodCost("X")
                 .gameAction(CombatCardHelpers.discOption_Wave15(

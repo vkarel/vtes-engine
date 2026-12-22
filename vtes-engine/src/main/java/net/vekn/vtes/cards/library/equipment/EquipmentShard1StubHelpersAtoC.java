@@ -110,8 +110,6 @@ public final class EquipmentShard1StubHelpersAtoC {
     private static final String CARD_BUNDI = "100267";
     private static final String CARD_CAMERA_PHONE = "100287";
     private static final String CARD_CANOPIC_JAR = "100291";
-    private static final String HAVEN_SUBTYPE = "Haven";
-    private static final String CARD_NON_EQUIP_ALLY = "102326";
 
     private EquipmentShard1StubHelpersAtoC() {
     }
@@ -132,7 +130,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Agate Talisman")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -234,7 +232,7 @@ public final class EquipmentShard1StubHelpersAtoC {
 
         return CardBuilder.create(id)
                 .name("Ambulance")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .vehicle()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -347,7 +345,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("An Anarch Manifesto")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -548,7 +546,7 @@ public final class EquipmentShard1StubHelpersAtoC {
 
         return CardBuilder.create(id)
                 .name("Baleful Doll")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .unique()
                 .disciplines("nec")
                 .bloodCost(1)
@@ -967,11 +965,11 @@ public final class EquipmentShard1StubHelpersAtoC {
                 && isMinion().test(game, v)
                 && !v.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 && !v.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                && !CARD_NON_EQUIP_ALLY.equals(v.optionalString(Attributes.CARD_ID).orElse(null));
+                && !WellKnownCards.GRAVEBOUND_DRONE.equals(v.optionalString(Attributes.CARD_ID).orElse(null));
 
         return CardBuilder.create(id)
                 .name("Bloodstone")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int blockerInterceptDelta(
@@ -1060,8 +1058,8 @@ public final class EquipmentShard1StubHelpersAtoC {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Body Bag")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
-                .subtype(HAVEN_SUBTYPE)
+                .type(CardTypes.EQUIPMENT)
+                .subtype(CardSubtypes.HAVEN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -1227,7 +1225,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         String interceptEffectId = id + ":aus_intercept_effect";
         return CardBuilder.create(id)
                 .name("Bowl of Convergence")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .unique()
                 .attributeEffect(Attributes.INTERCEPT, 1,
                         host -> host != null && hasDiscipline("aus").test(host.game(), host))
@@ -1415,7 +1413,7 @@ public final class EquipmentShard1StubHelpersAtoC {
 
         return CardBuilder.create(id)
                 .name("Canopic Jar")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .disciplines("ser")
                 .actionModifier(new ActionModifier() {
                     @Override
@@ -1566,7 +1564,7 @@ public final class EquipmentShard1StubHelpersAtoC {
 
         return CardBuilder.create(id)
                 .name("Chalice of Kinship")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .unique()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2278,7 +2276,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                     .map(game::getView)
                     .filter(src -> !CARD_CAMERA_PHONE.equals(src.optionalString(Attributes.CARD_ID).orElse(null)))
                     .map(src -> src.optionalCard()
-                            .map(c -> EquipmentCardHelpers.EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE))
+                            .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE))
                                     && !c.isLocation())
                             .orElse(false))
                     .orElse(false);
@@ -2341,7 +2339,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         return (game, subject) -> subject != null && subject.attachedViews().stream()
                 .anyMatch(att -> att.isInPlay()
                         && !att.isAnyContested()
-                        && att.optionalCard().map(c -> c.hasSubtype(HAVEN_SUBTYPE)).orElse(false));
+                        && att.optionalCard().map(c -> c.hasSubtype(CardSubtypes.HAVEN)).orElse(false));
     }
 
     private static BiPredicate<Game, View> controlsReadyVampireWithTitle(Title... titles) {

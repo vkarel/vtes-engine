@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -37,7 +39,6 @@ public final class MasterCardHelpers {
     private MasterCardHelpers() {
     }
 
-    static final String MASTER_TYPE = "Master";
 
     static final List<ArgumentPromptSpec.OptionItem> VAMPIRE_DISCIPLINE_OPTIONS = List.of(
                     Disciplines.ABOMBWE, Disciplines.ANIMALISM, Disciplines.AUSPEX, Disciplines.BLOOD_SORCERY,
@@ -550,7 +551,7 @@ public final class MasterCardHelpers {
             Clan actionRequiredClan) {
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .subtype("Contract");
         if (trifle) {
             cb.trifle();
@@ -638,7 +639,7 @@ public final class MasterCardHelpers {
         Clan requiredClan = parseClanOrThrow(clan);
         return CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(clan)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -937,7 +938,7 @@ public final class MasterCardHelpers {
         Objects.requireNonNull(initialBloodSupplier, "initialBloodSupplier is null");
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .investment()
                 .usesCounters(Attributes.BLOOD)
                 .burnsAtZeroBlood();
@@ -1042,7 +1043,7 @@ public final class MasterCardHelpers {
             boolean trophy) {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE);
+                .type(CardTypes.MASTER);
         if (clan != null) {
             b.clan(clan);
         }
@@ -1128,7 +1129,7 @@ public final class MasterCardHelpers {
         String discName = DisciplineHelper.toDiscipline(disciplineCode);
         return CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(clan)
                 .poolCost(1)
@@ -1340,7 +1341,7 @@ public final class MasterCardHelpers {
             int initialBlood) {
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE);
+                .type(CardTypes.MASTER);
         if (poolCost > 0) {
             cb.poolCost(poolCost);
         }
@@ -1392,7 +1393,7 @@ public final class MasterCardHelpers {
             boolean allowRetainers) {
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .location();
         if (unique) {
             cb.unique();
@@ -1593,7 +1594,7 @@ public final class MasterCardHelpers {
                 && (targetSect == null || hasSect(targetSect).test(game, v));
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
-                .type(MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location();
         if (requiredClan != null) {

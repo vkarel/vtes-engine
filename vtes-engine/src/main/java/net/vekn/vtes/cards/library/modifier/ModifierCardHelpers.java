@@ -1,5 +1,9 @@
 package net.vekn.vtes.cards.library.modifier;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -30,15 +34,11 @@ public final class ModifierCardHelpers {
     private ModifierCardHelpers() {
     }
 
-    static final String ACTION_MODIFIER_TYPE = "Action Modifier";
 
-    static final String AM_REACT_TYPE = "Action Modifier / Reaction";
 
-    static final String AM_TYPE = "Action Modifier";
 
     static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
 
-    static final String ORUN_CARD_ID = "101331";
 
     static BiPredicate<Game, View> afterSuccessfulAction() {
         return (game, subject) -> game.view().currentAction()
@@ -113,7 +113,7 @@ public final class ModifierCardHelpers {
         }
         return (int) subject.attachedViews().stream()
                 .filter(v -> v.isInPlay() && !v.isContested())
-                .filter(v -> ORUN_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> WellKnownCards.ORUN.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .count();
     }
 
@@ -324,7 +324,7 @@ public final class ModifierCardHelpers {
     static CardBuilder modifierCard(String id, String name, String disciplines, int bloodCost) {
         Objects.requireNonNull(id, "Card id is null");
         Objects.requireNonNull(name, "Card name is null");
-        CardBuilder b = CardBuilder.create(id).name(name).type(ACTION_MODIFIER_TYPE);
+        CardBuilder b = CardBuilder.create(id).name(name).type(CardTypes.ACTION_MODIFIER);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
@@ -398,7 +398,6 @@ public final class ModifierCardHelpers {
         }
     }
 
-    static final String AYE_CARD_ID = "100120";
 
     /**
      * Returns all ready, unlocked, uncontested {@code Aye} ({@code 100120}) cards attached to {@code subject}.
@@ -414,7 +413,7 @@ public final class ModifierCardHelpers {
                 .filter(v -> v.isInPlay()
                         && !v.isContested()
                         && !v.optionalBoolean(Attributes.LOCKED, false)
-                        && AYE_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && WellKnownCards.AYE.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .toList();
     }
 

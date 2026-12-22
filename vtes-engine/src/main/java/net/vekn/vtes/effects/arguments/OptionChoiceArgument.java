@@ -15,16 +15,6 @@ import java.util.function.Function;
  */
 public final class OptionChoiceArgument implements GameActionArgument {
 
-    /**
-     * Canonical affirmative option token for binary yes/no prompts.
-     */
-    public static final String OPT_YES = "YES";
-
-    /**
-     * Canonical negative/decline option token for binary yes/no prompts.
-     */
-    public static final String OPT_NO = "NO";
-
     private final String name;
     private final String description;
     private final ArgumentPromptSpec.OptionDomain domain;
@@ -60,29 +50,29 @@ public final class OptionChoiceArgument implements GameActionArgument {
     }
 
     /**
-     * Creates a fluent builder pre-configured with canonical {@link #OPT_YES} / {@link #OPT_NO}
+     * Creates a fluent builder pre-configured with canonical {@link OptionTokens#YES} / {@link OptionTokens#NO}
      * options in {@link ArgumentPromptSpec.OptionDomain#CUSTOM}.
      *
      * @param name     target attribute/argument name, must not be null
-     * @param yesLabel human-readable label for {@link #OPT_YES}
-     * @param noLabel  human-readable label for {@link #OPT_NO}
+     * @param yesLabel human-readable label for {@link OptionTokens#YES}
+     * @param noLabel  human-readable label for {@link OptionTokens#NO}
      * @return pre-configured builder allowing additional customization (e.g. description or prompted player)
      */
     public static Builder yesNoBuilder(String name, String yesLabel, String noLabel) {
         return builder(name, ArgumentPromptSpec.OptionDomain.CUSTOM)
                 .options(List.of(
-                        new ArgumentPromptSpec.OptionItem(OPT_YES, yesLabel),
-                        new ArgumentPromptSpec.OptionItem(OPT_NO, noLabel)));
+                        new ArgumentPromptSpec.OptionItem(OptionTokens.YES, yesLabel),
+                        new ArgumentPromptSpec.OptionItem(OptionTokens.NO, noLabel)));
     }
 
     /**
      * Convenience factory creating a single-choice binary yes/no {@link OptionChoiceArgument}
-     * backed by {@link #OPT_YES} and {@link #OPT_NO}.
+     * backed by {@link OptionTokens#YES} and {@link OptionTokens#NO}.
      *
      * @param name        target attribute/argument name, must not be null
      * @param description human-readable prompt description
-     * @param yesLabel    human-readable label for {@link #OPT_YES}
-     * @param noLabel     human-readable label for {@link #OPT_NO}
+     * @param yesLabel    human-readable label for {@link OptionTokens#YES}
+     * @param noLabel     human-readable label for {@link OptionTokens#NO}
      * @return configured yes/no choice argument
      */
     public static OptionChoiceArgument yesNo(String name, String description, String yesLabel, String noLabel) {
@@ -92,23 +82,23 @@ public final class OptionChoiceArgument implements GameActionArgument {
     }
 
     /**
-     * Returns {@code true} when {@code choice} equals {@link #OPT_YES} (ignoring surrounding
+     * Returns {@code true} when {@code choice} equals {@link OptionTokens#YES} (ignoring surrounding
      * whitespace and case).
      *
      * @param choice raw option string, may be {@code null}
-     * @return {@code true} if {@code choice} represents {@link #OPT_YES}
+     * @return {@code true} if {@code choice} represents {@link OptionTokens#YES}
      */
     public static boolean isYes(String choice) {
-        return choice != null && OPT_YES.equalsIgnoreCase(choice.trim());
+        return choice != null && OptionTokens.YES.equalsIgnoreCase(choice.trim());
     }
 
     /**
      * Returns {@code true} when the option attribute {@code attributeName} on {@code view}
-     * equals {@link #OPT_YES}, defaulting to {@code false} if absent.
+     * equals {@link OptionTokens#YES}, defaulting to {@code false} if absent.
      *
      * @param view          entity view storing the option attribute, may be {@code null}
      * @param attributeName option attribute name, must not be null
-     * @return {@code true} if the stored choice represents {@link #OPT_YES}
+     * @return {@code true} if the stored choice represents {@link OptionTokens#YES}
      */
     public static boolean isYes(View view, String attributeName) {
         return isYes(view, attributeName, false);
@@ -116,12 +106,12 @@ public final class OptionChoiceArgument implements GameActionArgument {
 
     /**
      * Returns {@code true} when the option attribute {@code attributeName} on {@code view}
-     * equals {@link #OPT_YES}, falling back to {@code defaultIfAbsent} when absent.
+     * equals {@link OptionTokens#YES}, falling back to {@code defaultIfAbsent} when absent.
      *
      * @param view            entity view storing the option attribute, may be {@code null}
      * @param attributeName   option attribute name, must not be null
      * @param defaultIfAbsent fallback result when the view or attribute is absent
-     * @return {@code true} if the stored choice represents {@link #OPT_YES}
+     * @return {@code true} if the stored choice represents {@link OptionTokens#YES}
      */
     public static boolean isYes(View view, String attributeName, boolean defaultIfAbsent) {
         Objects.requireNonNull(attributeName, "attributeName is null");

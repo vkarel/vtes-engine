@@ -1,5 +1,9 @@
 package net.vekn.vtes.cards.library.reaction;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -894,7 +898,6 @@ public final class ReactionCardsLtoZ {
         add(cards, wrongAndCrosswise("102197"));
     }
 
-    private static final String AYE_CARD_ID = "100121";
 
     private static BiPredicate<Game, View> actingMinionIsYoungerVampire() {
         return (game, subject) -> game.view().currentAction()
@@ -1018,7 +1021,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder legacyOfPower(String id) {
         return CardBuilder.create(id)
                 .name("Legacy of Power")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction())
@@ -1076,7 +1079,7 @@ public final class ReactionCardsLtoZ {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Lost in Translation")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1104,7 +1107,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder loyalist(String id) {
         return CardBuilder.create(id)
                 .name("Loyalist")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .clan("Ventrue antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1139,7 +1142,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder mentalMaze(String id) {
         return CardBuilder.create(id)
                 .name("Mental Maze")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("obf")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1190,7 +1193,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder ministry(String id) {
         return CardBuilder.create(id)
                 .name("Ministry")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1223,7 +1226,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder minorIrritation(String id) {
         return CardBuilder.create(id)
                 .name("Minor Irritation")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onlyWhenBlocked()
@@ -1244,7 +1247,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder mistakenIdentity(String id) {
         return CardBuilder.create(id)
                 .name("Mistaken Identity")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1313,7 +1316,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder netwar(String id) {
         return CardBuilder.create(id)
                 .name("Netwar")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.ANARCH)
                 .disciplines("aus chi dem")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1365,7 +1368,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder openDossier(String id) {
         return CardBuilder.create(id)
                 .name("Open Dossier")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(1)
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
@@ -1400,7 +1403,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder ophidianGaze(String id) {
         return CardBuilder.create(id)
                 .name("Ophidian Gaze")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("pre ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1471,7 +1474,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder peacemaker(String id) {
         return CardBuilder.create(id)
                 .name("Peacemaker")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("obe pre")
                 .combatEffect(CombatEffectDefinition.builder(id + ":str1")
                         .duration(CombatEffectDuration.COMBAT)
@@ -1545,7 +1548,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder poisonPill(String id) {
         return CardBuilder.create(id)
                 .name("Poison Pill")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onReferendumResolved((game, ref, eff) -> {
@@ -1577,7 +1580,7 @@ public final class ReactionCardsLtoZ {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Political Backlash")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> StandardGameActions.payPool(
@@ -1597,7 +1600,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder powerOfAll(String id) {
         return CardBuilder.create(id)
                 .name("Power of All")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.ANARCH)
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1658,7 +1661,7 @@ public final class ReactionCardsLtoZ {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Predator's Communion")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .reflex()
                 .disciplines("abo")
                 .gameAction(LibraryCardSupport.reflexCancelFrenzyAction("abo"))
@@ -1693,7 +1696,7 @@ public final class ReactionCardsLtoZ {
                         Set.of("Action Modifier"), Set.of("chi", "obf")));
         return CardBuilder.create(id)
                 .name("Pseudo-Blindness")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("chi")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1737,7 +1740,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder pullingStrings(String id) {
         return CardBuilder.create(id)
                 .name("Pulling Strings")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("dom")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1816,7 +1819,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder readTheWinds(String id) {
         return CardBuilder.create(id)
                 .name("Read the Winds")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("ani aus")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1882,7 +1885,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder revelationOfDespair(String id) {
         return CardBuilder.create(id)
                 .name("Revelation of Despair")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1914,7 +1917,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder rewindTime(String id) {
         return CardBuilder.create(id)
                 .name("Rewind Time")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("pre tem")
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1966,7 +1969,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder saltOfThoth(String id) {
         return CardBuilder.create(id)
                 .name("Salt of Thoth")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .clan("Tremere")
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2022,7 +2025,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder savannahRunner(String id) {
         return CardBuilder.create(id)
                 .name("Savannah Runner")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.LAIBON)
                 .disciplines("cel")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2040,7 +2043,7 @@ public final class ReactionCardsLtoZ {
                         .assignable(allOf(vampireOfSect(Sect.LAIBON), vampireWithSuperior("cel")))
                         .usable(allOf(isReadyToReact(), not(isBlockingMinion()), hasActiveAction(),
                                 (game, subj) -> (!isLocked().test(game, subj)
-                                        || LibraryCardSupport.findUnlockedAttachedByCardId(subj, AYE_CARD_ID).isPresent())
+                                        || LibraryCardSupport.findUnlockedAttachedByCardId(subj, WellKnownCards.AYE).isPresent())
                                         && hasOtherReadyLockedLaibon(game, subj))))
                 .gameAction(ReactionShard2StubHelpers.savannahRunnerChooseLockAction());
     }
@@ -2056,7 +2059,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder scobax(String id) {
         return CardBuilder.create(id)
                 .name("Scobax")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("pre str")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2092,7 +2095,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder scryTheHearthstone(String id) {
         return CardBuilder.create(id)
                 .name("Scry the Hearthstone")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("tha vis")
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
@@ -2136,7 +2139,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder setsCall(String id) {
         return CardBuilder.create(id)
                 .name("Set's Call")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("ser")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2188,7 +2191,7 @@ public final class ReactionCardsLtoZ {
                 ReactionCardHelpers.actingMinionMatches((game, actor) -> !ReactionCardHelpers.hasAttachedCardId(actor, id)));
         return CardBuilder.create(id)
                 .name("Shattered Mirror")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("dem")
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -2278,7 +2281,7 @@ public final class ReactionCardsLtoZ {
                 ReactionShard2StubHelpers::canPlayAllBlockerReactions);
         return CardBuilder.create(id)
                 .name("Shilmulo Deception")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("chi")
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.ROUND)
@@ -2318,7 +2321,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder sinsOfTheCauchemar(String id) {
         return CardBuilder.create(id)
                 .name("Sins of the Cauchemar")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("aus")
                 .bloodCost(1)
                 .attributeEffect(new AttributeEffect() {
@@ -2436,7 +2439,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder speakWithSpirits(String id) {
         return CardBuilder.create(id)
                 .name("Speak with Spirits")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("spi ani")
                 .actionEffectDefinition(ReactionShard2StubHelpers.SPEAK_WITH_SPIRITS_INTERCEPT_EFFECT)
                 .providedGameAction(ReactionShard2StubHelpers.speakWithSpiritsInterceptAction())
@@ -2490,7 +2493,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder strix(String id) {
         return CardBuilder.create(id)
                 .name("Strix")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("str")
                 .bloodCost(1)
                 .burnOption()
@@ -2559,7 +2562,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder taintedVitae(String id) {
         return CardBuilder.create(id)
                 .name("Tainted Vitae")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .clan("Ministry")
                 .bloodCost(2)
                 .actionModifier(ReactionShard2StubHelpers.taintedVitaeActionModifier())
@@ -2602,7 +2605,7 @@ public final class ReactionCardsLtoZ {
                         .orElse(false));
         return CardBuilder.create(id)
                 .name("Taking the Skin: Vulture")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .subtype("Skin")
                 .reflex()
                 .disciplines("abo")
@@ -2732,7 +2735,7 @@ public final class ReactionCardsLtoZ {
                 .allMatch(v -> hasSect(Sect.LAIBON).test(game, v));
         return CardBuilder.create(id)
                 .name("Terra Incognita")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.LAIBON)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2773,7 +2776,7 @@ public final class ReactionCardsLtoZ {
         BiPredicate<Game, View> nonAnarchActing = ReactionCardHelpers.actingMinionMatches(not(hasSect(Sect.ANARCH)));
         return CardBuilder.create(id)
                 .name("The Mole")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.ANARCH)
                 .disciplines("ani cel dom")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2816,7 +2819,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder theirMastersVoice(String id) {
         return CardBuilder.create(id)
                 .name("Their Master's Voice")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .clan("Tremere / Tremere antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2866,7 +2869,7 @@ public final class ReactionCardsLtoZ {
                         .isPresent();
         return CardBuilder.create(id)
                 .name("Touch of Pain")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("pot")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2900,7 +2903,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder treachery(String id) {
         return CardBuilder.create(id)
                 .name("Treachery")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2954,7 +2957,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder undyingThirst(String id) {
         return CardBuilder.create(id)
                 .name("Undying Thirst")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .clan("Baali")
                 .burnOption()
                 .actionModifier(ReactionShard2StubHelpers.undyingThirstActionModifier())
@@ -3001,7 +3004,7 @@ public final class ReactionCardsLtoZ {
         };
         return CardBuilder.create(id)
                 .name("Unseen Hibernation")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .reflex()
                 .disciplines("abo")
                 .bloodCost(1)
@@ -3039,7 +3042,7 @@ public final class ReactionCardsLtoZ {
         String supCombatId = id + ":sup_combat";
         return CardBuilder.create(id)
                 .name("Veil of Silence")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("qui")
                 .bloodCost(1)
                 .combatEffect(CombatEffectDefinition.builder(infCombatId)
@@ -3087,7 +3090,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder veiledSight(String id) {
         return CardBuilder.create(id)
                 .name("Veiled Sight")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("chi")
                 .bloodCost(2)
                 .combatEffect(CombatEffectDefinition.builder(id + ":steal")
@@ -3135,7 +3138,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder vendetta(String id) {
         return CardBuilder.create(id)
                 .name("Vendetta")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .clan("Brujah antitribu")
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -3248,7 +3251,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder voiceOfMadness(String id) {
         return CardBuilder.create(id)
                 .name("Voice of Madness")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("dem")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3283,7 +3286,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder voicesOfTheCastle(String id) {
         return CardBuilder.create(id)
                 .name("Voices of the Castle")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("vis tha")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -3386,7 +3389,7 @@ public final class ReactionCardsLtoZ {
     private static CardBuilder wrongAndCrosswise(String id) {
         return CardBuilder.create(id)
                 .name("Wrong and Crosswise")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("dem")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()

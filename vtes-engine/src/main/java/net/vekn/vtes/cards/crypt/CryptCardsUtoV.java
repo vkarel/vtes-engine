@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.crypt;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -1043,20 +1045,8 @@ public final class CryptCardsUtoV {
                 .providedGameAction(vulturePostEquipVehicleUnlock()));
     }
 
-    /**
-     * KRCG card ID for {@code Aye} ({@code Umdava} {@code 201406}).
-     */
-    private static final String CARD_AYE = "100120";
 
-    /**
-     * KRCG card ID for {@code Blood Doll} ({@code Vassily Taltos} {@code 201431}).
-     */
-    private static final String CARD_BLOOD_DOLL = "100199";
 
-    /**
-     * KRCG card ID for {@code Orun} ({@code Umdava} {@code 201406}).
-     */
-    private static final String CARD_ORUN = "101331";
 
     /**
      * KRCG card ID for {@code Tajdid} ({@code Ur-Shulgi} {@code 201413}).
@@ -1304,13 +1294,13 @@ public final class CryptCardsUtoV {
         }
         List<UUID> result = new ArrayList<>();
         ctrl.library().stream()
-                .filter(c -> CARD_AYE.equals(c.optionalString(Attributes.CARD_ID).orElse(null))
-                        || CARD_ORUN.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(c -> WellKnownCards.AYE.equals(c.optionalString(Attributes.CARD_ID).orElse(null))
+                        || WellKnownCards.ORUN.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
                 .map(View::id)
                 .forEach(result::add);
         ctrl.ashHeap().stream()
-                .filter(c -> CARD_AYE.equals(c.optionalString(Attributes.CARD_ID).orElse(null))
-                        || CARD_ORUN.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(c -> WellKnownCards.AYE.equals(c.optionalString(Attributes.CARD_ID).orElse(null))
+                        || WellKnownCards.ORUN.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
                 .map(View::id)
                 .forEach(result::add);
         return result;
@@ -1342,7 +1332,7 @@ public final class CryptCardsUtoV {
                 .filter(View::isInPlay)
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> v.optionalCard()
-                        .map(c -> c.isHuntingGround() || CARD_BLOOD_DOLL.equals(c.id()))
+                        .map(c -> c.isHuntingGround() || WellKnownCards.BLOOD_DOLL.equals(c.id()))
                         .orElse(false))
                 .map(View::id)
                 .toList();
@@ -2191,7 +2181,7 @@ public final class CryptCardsUtoV {
                         .resolveAction((game, action) -> action.targetCard()
                                 .filter(c -> c.isInPlay() && !c.isAnyContested())
                                 .filter(c -> c.optionalCard()
-                                        .map(card -> card.isHuntingGround() || CARD_BLOOD_DOLL.equals(card.id()))
+                                        .map(card -> card.isHuntingGround() || WellKnownCards.BLOOD_DOLL.equals(card.id()))
                                         .orElse(false))
                                 .ifPresent(View::burn)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)

@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.equipment;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -34,7 +36,6 @@ public final class EquipmentCardHelpers {
 
     static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
 
-    static final String EQUIPMENT_TYPE = "Equipment";
 
     static final Set<CombatRange> LONG_ONLY = Set.of(CombatRange.LONG);
 
@@ -51,7 +52,7 @@ public final class EquipmentCardHelpers {
             BiConsumer<Game, ActionView> afterEquip) {
         CardBuilder builder = CardBuilder.create(id)
                 .name(name)
-                .type(LibraryCardSupport.EQUIPMENT_TYPE);
+                .type(CardTypes.EQUIPMENT);
         if (poolCost > 0) {
             builder.poolCost(poolCost);
         }
@@ -106,7 +107,7 @@ public final class EquipmentCardHelpers {
             java.util.function.BiConsumer<Game, View> onEquipSuccess) {
         CardBuilder builder = CardBuilder.create(id)
                 .name(name)
-                .type(EQUIPMENT_TYPE);
+                .type(CardTypes.EQUIPMENT);
         if (poolCost > 0) {
             builder.poolCost(poolCost);
         }

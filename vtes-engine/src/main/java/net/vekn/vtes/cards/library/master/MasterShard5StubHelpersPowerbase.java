@@ -1,5 +1,13 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -40,11 +48,6 @@ import static net.vekn.vtes.cards.library.LibraryMasterHelpers.armBlackThroneFor
  */
 public final class MasterShard5StubHelpersPowerbase {
 
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
-    private static final String OPTION_BURN = "BURN";
-    private static final String OPTION_DECLINE = "DECLINE";
-    private static final String PATH_POWER_INNER_VOICE = "Power and the Inner Voice";
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
 
     private MasterShard5StubHelpersPowerbase() {
     }
@@ -62,10 +65,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerStructure(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Power Structure")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.LASOMBRA)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(Clan.LASOMBRA)))
@@ -131,13 +134,13 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseBarranquilla(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String unlockKey = id + ":unlock_gain";
         BiPredicate<Game, View> readySabbat = allOf(isReady(), vampireOfSect(Sect.SABBAT),
                 (g, v) -> !v.isAnyContested());
         return CardBuilder.create(id)
                 .name("Powerbase: Barranquilla")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -243,11 +246,11 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseBerlin(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String stealId = id + ":steal";
         return CardBuilder.create(id)
                 .name("Powerbase: Berlin")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.VENTRUE)
@@ -366,12 +369,12 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseCapeVerde(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> giovanniOrLaibon = anyOf(
                 vampireOfClan(Clan.GIOVANNI), vampireOfSect(Sect.LAIBON));
         return CardBuilder.create(id)
                 .name("Powerbase: Cape Verde")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.GIOVANNI)
@@ -496,11 +499,11 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseChicago(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String unlockKey = id + ":unlock";
         return CardBuilder.create(id)
                 .name("Powerbase: Chicago")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -588,14 +591,14 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseLosAngeles(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> readyLockedAnarch = (game, v) -> isReady().test(game, v)
                 && !v.isAnyContested()
                 && v.optionalBoolean(Attributes.LOCKED, false)
                 && hasSect(Sect.ANARCH).test(game, v);
         return CardBuilder.create(id)
                 .name("Powerbase: Los Angeles")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -684,13 +687,13 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseLuanda(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String enterCombatId = id + ":enter_combat";
         String grantedKey = id + ":granted";
         String usedKey = id + ":rush_used";
         return CardBuilder.create(id)
                 .name("Powerbase: Luanda")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .sect(Sect.LAIBON)
@@ -813,14 +816,14 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseMadrid(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String addKey = id + ":add_counter";
         BiPredicate<Game, View> titledSabbat = allOf(
                 isReady(), isVampire(), hasSect(Sect.SABBAT), isTitled(),
                 (g, v) -> !v.isAnyContested());
         return CardBuilder.create(id)
                 .name("Powerbase: Madrid")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -934,10 +937,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseMexicoCity(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Powerbase: Mexico City")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(2)
@@ -1016,11 +1019,11 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseMontreal(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String useKey = id + ":use";
         return CardBuilder.create(id)
                 .name("Powerbase: Montreal")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -1086,10 +1089,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseMunich(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Powerbase: Munich")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.HECATA)
@@ -1114,10 +1117,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseNewYork(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Powerbase: New York")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -1201,10 +1204,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseRome(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Powerbase: Rome")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .usesCounters()
@@ -1332,10 +1335,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseSavannah(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Powerbase: Savannah")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -1406,10 +1409,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseTshwane(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Powerbase: Tshwane")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .sect(Sect.LAIBON)
@@ -1493,11 +1496,11 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseWashingtonDc(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String unlockKey = id + ":unlock";
         return CardBuilder.create(id)
                 .name("Powerbase: Washington, D.C.")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -1602,11 +1605,11 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder powerbaseZurich(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String addBloodId = id + ":add_blood";
         return CardBuilder.create(id)
                 .name("Powerbase: Z\u00fcrich")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -1715,10 +1718,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder presence(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Presence")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .disciplineMasterEffects("pre")
                 .gameAction(MasterCardHelpers.disciplineMaster("pre", null));
     }
@@ -1739,12 +1742,12 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder priorityContract(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String enterCombatId = id + ":enter_combat";
         String gainPoolPromptId = id + ":gain_pool";
         return CardBuilder.create(id)
                 .name("Priority Contract")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .subtype("Contract")
                 .unique()
                 .trifle()
@@ -1850,13 +1853,13 @@ public final class MasterShard5StubHelpersPowerbase {
                                 .description("Choose whether to burn Priority Contract to gain 3 pool")
                                 .options(List.of(
                                         new ArgumentPromptSpec.OptionItem(
-                                                OPTION_BURN, "Burn Priority Contract (+3 pool)"),
+                                                OptionTokens.BURN, "Burn Priority Contract (+3 pool)"),
                                         new ArgumentPromptSpec.OptionItem(
-                                                OPTION_DECLINE, "Do not burn Priority Contract")))
+                                                OptionTokens.DECLINE, "Do not burn Priority Contract")))
                                 .build())
                         .evaluate((game, av) -> {
                             View contract = av.subject().orElse(null);
-                            if (!OPTION_BURN.equals(av.optionalString(Attributes.OPTION).orElse(OPTION_DECLINE))) {
+                            if (!OptionTokens.BURN.equals(av.optionalString(Attributes.OPTION).orElse(OptionTokens.DECLINE))) {
                                 if (contract != null && contract.isInPlay()
                                         && contract.attachedTo().map(h -> !h.isInPlay()).orElse(false)) {
                                     StandardGameActions.burnPermanentToAshHeap(game, contract);
@@ -1899,18 +1902,18 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder privilegedPosition(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Privileged Position")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .path(PATH_POWER_INNER_VOICE)
+                .type(CardTypes.MASTER)
+                .path(EngineConstants.PATH_POWER_AND_THE_INNER_VOICE)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(
                         0,
                         controlsMinionsMatching(2, allOf(
                                 isReady(),
                                 isVampire(),
-                                hasPath(PATH_POWER_INNER_VOICE),
+                                hasPath(EngineConstants.PATH_POWER_AND_THE_INNER_VOICE),
                                 (g, v) -> !v.isAnyContested()))));
     }
 
@@ -1928,10 +1931,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder propheciesOfGehenna(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Prophecies of Gehenna")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":peek_and_give")
@@ -2003,10 +2006,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder protean(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Protean")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .disciplineMasterEffects("pro")
                 .gameAction(MasterCardHelpers.disciplineMaster("pro", null));
     }
@@ -2025,10 +2028,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder protectedResources(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Protected Resources")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(2)
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(2, null))
                 .trigger(TriggerDefinitionBuilder.create(id + ":burn_after_bleed")
@@ -2070,7 +2073,7 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder protractedInvestment(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.investmentMaster(id, "Protracted Investment", 2, null, (g, av) -> 5);
     }
 
@@ -2089,11 +2092,11 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder proxyKissed(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Proxy Kissed")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .clan(Clan.GIOVANNI)
                 .attributeEffect(StandardGameActions.disciplineLevelEffect(Disciplines.POTENCE, "Proxy Kissed"))
                 .attributeEffect(StandardGameActions.disciplineLevelEffect(Disciplines.FORTITUDE, "Proxy Kissed"))
@@ -2142,11 +2145,11 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder purchasePact(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String burnId = id + ":burn";
         return CardBuilder.create(id)
                 .name("Purchase Pact")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .referendumDefinition(MasterCardHelpers.referendumBurnMasterDef(burnId + ":ref", 0))
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(
@@ -2211,10 +2214,10 @@ public final class MasterShard5StubHelpersPowerbase {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder pereLachaiseFrance(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("P\u00e8re Lachaise, France")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(3)

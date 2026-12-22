@@ -1562,10 +1562,6 @@ public final class CryptCardsAmToAz {
      */
     public static final String AZIZ_STATUS_COUNTERS = "azizStatusCounters";
 
-    /**
-     * KRCG card ID for {@code Orun} ({@code Arriette Sylla} {@code 200141}).
-     */
-    private static final String CARD_ORUN = "101331";
 
     /**
      * Builds the polling-step vote boost of {@code Amaravati} ({@code 200065}): burn 2 blood to
@@ -3154,7 +3150,7 @@ public final class CryptCardsAmToAz {
                 }
                 boolean hasOrun = actingMinion.attachedViews().stream()
                         .anyMatch(att -> att.isInPlay()
-                                && CARD_ORUN.equals(
+                                && WellKnownCards.ORUN.equals(
                                 att.optionalString(Attributes.CARD_ID).orElse(null)));
                 return hasOrun ? 0 : -1;
             }

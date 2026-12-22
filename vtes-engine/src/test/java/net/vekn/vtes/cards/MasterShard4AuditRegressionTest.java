@@ -2,6 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.cards.library.master.MasterShard4StubHelpersM;
+import net.vekn.vtes.effects.arguments.OptionTokens;
 import net.vekn.vtes.cards.library.master.MasterShard4StubHelpersNtoO;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
@@ -1741,7 +1742,7 @@ class MasterShard4AuditRegressionTest {
         t2.advanceToNextUnlock(t2.bob());
         assertThat(t2.game().view().currentGameAction().orElseThrow().definition().id())
                 .isEqualTo(MasterShard4StubHelpersNtoO.OBSESSION_UNLOCK_CHOICE);
-        t2.provideArg(t2.bob(), Attributes.OPTION, MasterShard4StubHelpersNtoO.OPT_OBSESSION_BURN_BLOOD);
+        t2.provideArg(t2.bob(), Attributes.OPTION, OptionTokens.BURN_BLOOD);
         t2.passCancelWindow();
         assertThat(torAnti.blood()).isEqualTo(3);
         assertThat(torAnti.optionalBoolean(Attributes.LOCKED, false)).isFalse();

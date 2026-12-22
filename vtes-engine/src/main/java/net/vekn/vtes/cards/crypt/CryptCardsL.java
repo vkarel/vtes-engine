@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.crypt;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -1547,10 +1549,6 @@ public final class CryptCardsL {
 
     private static final Set<CombatRange> BOTH_RANGES = EnumSet.of(CombatRange.CLOSE, CombatRange.LONG);
 
-    /**
-     * KRCG card ID for {@code Eye of Hazimel} ({@code Lambach (ADV)} {@code 200811}).
-     */
-    private static final String CARD_EYE_OF_HAZIMEL = "100678";
 
     /**
      * Serialized action attribute storing the library copy moved to ash heap by Lord Ephraim Wainwright.
@@ -2379,7 +2377,7 @@ public final class CryptCardsL {
                         .entityTypes(EntityType.CARD)
                         .regions(Region.LIBRARY)
                         .candidates(av -> av.subject()
-                                .map(l -> findLibraryCardsById(av.game(), l.controllerId(), CARD_EYE_OF_HAZIMEL))
+                                .map(l -> findLibraryCardsById(av.game(), l.controllerId(), WellKnownCards.EYE_OF_HAZIMEL))
                                 .orElse(List.of()))
                         .build())
                 .assignable(isVampire())
@@ -2388,7 +2386,7 @@ public final class CryptCardsL {
                         isActivePlayer(),
                         isReadyAndUnlocked(),
                         (game, subject) -> !subject.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
-                                && !findLibraryCardsById(game, subject.controllerId(), CARD_EYE_OF_HAZIMEL).isEmpty()));
+                                && !findLibraryCardsById(game, subject.controllerId(), WellKnownCards.EYE_OF_HAZIMEL).isEmpty()));
     }
 
     /**

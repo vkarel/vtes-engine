@@ -1,5 +1,9 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.*;
 import net.vekn.vtes.cards.library.LibraryActionModifiers;
@@ -41,13 +45,6 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 public final class MasterShard5StubHelpersP1 {
 
-    private static final String CARD_AYE = "100120";
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
-    private static final String OPT_DECLINE = "DECLINE";
-    private static final String OPT_GAIN = "GAIN";
-    private static final String OPT_INTERCEPT = "INTERCEPT";
-    private static final String OPT_STEALTH = "STEALTH";
-    private static final String OPT_USE = "USE";
 
     private MasterShard5StubHelpersP1() {
     }
@@ -61,10 +58,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder palaceHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Palace Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.GURUHI)
                 .poolCost(1)
                 .unique()
@@ -84,10 +81,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder palavraSagradaRioDeJaneiro(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Palavra Sagrada, Rio de Janeiro")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.CAITIFF)
@@ -124,10 +121,10 @@ public final class MasterShard5StubHelpersP1 {
                                     List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
                                     UUID chosenCaitiff = av.optionalId(Attributes.TARGET_MINION).orElse(null);
                                     if (canPalavraGrantStealth(av.game(), av.controllerId(), chosenCaitiff, false)) {
-                                        items.add(new ArgumentPromptSpec.OptionItem(OPT_STEALTH, "+1 stealth"));
+                                        items.add(new ArgumentPromptSpec.OptionItem(OptionTokens.STEALTH, "+1 stealth"));
                                     }
                                     if (canPalavraGrantIntercept(av.game(), av.controllerId(), chosenCaitiff, false)) {
-                                        items.add(new ArgumentPromptSpec.OptionItem(OPT_INTERCEPT, "+1 intercept"));
+                                        items.add(new ArgumentPromptSpec.OptionItem(OptionTokens.INTERCEPT, "+1 intercept"));
                                     }
                                     return items;
                                 })
@@ -152,7 +149,7 @@ public final class MasterShard5StubHelpersP1 {
                             String mode = av.optionalString(Attributes.OPTION)
                                     .orElse("")
                                     .toUpperCase(Locale.ROOT);
-                            if (OPT_INTERCEPT.equals(mode)) {
+                            if (OptionTokens.INTERCEPT.equals(mode)) {
                                 if (!canPalavraGrantIntercept(game, ctrlId, caitiff.id(), false)) {
                                     return;
                                 }
@@ -160,7 +157,7 @@ public final class MasterShard5StubHelpersP1 {
                                 action.set(Attributes.INTERCEPT,
                                         action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
                                 action.resetBlockAttemptPasses();
-                            } else if (OPT_STEALTH.equals(mode)) {
+                            } else if (OptionTokens.STEALTH.equals(mode)) {
                                 if (!canPalavraGrantStealth(game, ctrlId, caitiff.id(), false)) {
                                     return;
                                 }
@@ -181,10 +178,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder pallaGrande(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Palla Grande")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.TOREADOR_ANTITRIBU)
                 .usesCounters()
@@ -265,18 +262,18 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder pallid(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && anyOf(isReady(), isInTorpor()).test(game, v)
                 && vampireOfSect(Sect.LAIBON).test(game, v)
-                && !hasAttachedCard(v, CARD_AYE)
+                && !hasAttachedCard(v, WellKnownCards.AYE)
                 && !hasAttachedCard(v, id);
 
         return CardBuilder.create(id)
                 .name("Pallid")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .attributeEffect(Attributes.STEALTH, -1)
                 .trigger(TriggerDefinitionBuilder.create(id + ":burn_on_aye")
                         .name("Pallid: Burn If Host Gains Aye")
@@ -286,7 +283,7 @@ public final class MasterShard5StubHelpersP1 {
                         .effect((game, trigger, context) -> trigger.source(game)
                                 .filter(src -> isActiveInPlayPermanent(game, src))
                                 .filter(src -> src.attachedTo()
-                                        .filter(host -> host.isInPlay() && hasAttachedCard(host, CARD_AYE))
+                                        .filter(host -> host.isInPlay() && hasAttachedCard(host, WellKnownCards.AYE))
                                         .isPresent())
                                 .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
                 .gameAction(GameActionDefinitionBuilder.create(id)
@@ -344,10 +341,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder papillon(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Papillon")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .huntingGround()
@@ -376,10 +373,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder paragon(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Paragon")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.VENTRUE)
                 .referendumModifier(new ReferendumModifier() {
@@ -470,10 +467,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder parisOperaHouse(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Paris Opera House")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.DAUGHTER_OF_CACOPHONY)
@@ -597,10 +594,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder parkHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Park Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.RAVNOS)
                 .poolCost(2)
                 .unique()
@@ -618,10 +615,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theParthenon(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Parthenon")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(2)
@@ -636,7 +633,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfBlood(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Blood", Clan.BANU_HAQIM, "qui", false);
     }
@@ -648,7 +645,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfBone(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Bone", "Giovanni", "nec", false);
     }
@@ -665,7 +662,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder pathOfDeathAndTheSoul(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String searchId = id + ":search";
         GameActionDefinition searchPrompt = GameActionDefinitionBuilder.create(searchId)
                 .name("Path of Death and the Soul: Search Discipline Master Card")
@@ -676,8 +673,8 @@ public final class MasterShard5StubHelpersP1 {
                                 Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose whether to lock Path of Death and the Soul")
                         .options(List.of(
-                                new ArgumentPromptSpec.OptionItem(OPT_USE, "Lock Path of Death and the Soul"),
-                                new ArgumentPromptSpec.OptionItem(OPT_DECLINE, "Decline")))
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.USE, "Lock Path of Death and the Soul"),
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.DECLINE, "Decline")))
                         .build())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose a Master: Discipline card from your library, ash heap, or hand (or none to fail to find)")
@@ -685,7 +682,7 @@ public final class MasterShard5StubHelpersP1 {
                         .regions(Region.LIBRARY, Region.ASH_HEAP, Region.HAND)
                         .selections(0, 1)
                         .candidates(av -> {
-                            if (!OPT_USE.equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
+                            if (!OptionTokens.USE.equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
                                 return List.of();
                             }
                             return eligiblePathOfDeathDisciplineCards(av.game(), av.controllerId());
@@ -697,7 +694,7 @@ public final class MasterShard5StubHelpersP1 {
                         .regions(Region.READY)
                         .selections(0, 1)
                         .candidates(av -> {
-                            if (!OPT_USE.equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
+                            if (!OptionTokens.USE.equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
                                 return List.of();
                             }
                             CardView chosenCard = av.optionalId(Attributes.TARGET_CARD)
@@ -707,7 +704,7 @@ public final class MasterShard5StubHelpersP1 {
                         })
                         .build())
                 .evaluate((game, av) -> {
-                    if (!OPT_USE.equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(OPT_DECLINE))) {
+                    if (!OptionTokens.USE.equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(OptionTokens.DECLINE))) {
                         return;
                     }
                     UUID ctrlId = av.controllerId();
@@ -751,7 +748,7 @@ public final class MasterShard5StubHelpersP1 {
 
         return CardBuilder.create(id)
                 .name("Path of Death and the Soul")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(searchPrompt)
@@ -810,10 +807,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder pathOfEvilRevelations(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Path of Evil Revelations")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_infernal")
@@ -886,7 +883,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfHarmony(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Harmony", "Ahrimane", "spi", false);
     }
@@ -903,7 +900,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfLilith(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String tortureId = id + ":torture";
         GameActionDefinition torturePrompt = GameActionDefinitionBuilder.create(tortureId)
                 .name("The Path of Lilith: Lock to Place Torture Counter")
@@ -940,7 +937,7 @@ public final class MasterShard5StubHelpersP1 {
 
         return CardBuilder.create(id)
                 .name("The Path of Lilith")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(torturePrompt)
@@ -1048,7 +1045,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfMetamorphosis(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Metamorphosis", "Tzimisce", "vic", false);
     }
@@ -1060,7 +1057,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfNight(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Night", Clan.LASOMBRA, "obt", false);
     }
@@ -1072,7 +1069,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfParadox(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Paradox", Clan.RAVNOS, "chi", false);
     }
@@ -1084,7 +1081,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfRetribution(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Retribution", "Salubri antitribu", "val", false);
     }
@@ -1096,7 +1093,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfService(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Service", "Gargoyle", "vis", true);
     }
@@ -1114,11 +1111,11 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfTears(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String obeahName = DisciplineHelper.toDiscipline("obe");
         return CardBuilder.create(id)
                 .name("The Path of Tears")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .pathSubtype()
                 .clan(Clan.SALUBRI)
                 .poolCost(1)
@@ -1177,7 +1174,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfTheFeralHeart(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of the Feral Heart", "Gangrel antitribu", "pro", false);
     }
@@ -1193,7 +1190,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder pathOfTheVoid(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String upkeepId = id + ":unlock_upkeep";
         BiPredicate<Game, View> validHost = (game, v) -> v != null
                 && v.isInPlay()
@@ -1226,7 +1223,7 @@ public final class MasterShard5StubHelpersP1 {
                             .flatMap(cid -> MasterCardHelpers.findCardView(game, cid))
                             .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
                                     && ctrl.id().equals(c.ownerId())
-                                    && c.optionalCard().map(card -> MasterCardHelpers.hasCardType(card, MasterCardHelpers.MASTER_TYPE))
+                                    && c.optionalCard().map(card -> MasterCardHelpers.hasCardType(card, CardTypes.MASTER))
                                     .orElse(false))
                             .orElse(null);
                     if (chosenMaster != null) {
@@ -1240,7 +1237,7 @@ public final class MasterShard5StubHelpersP1 {
 
         return CardBuilder.create(id)
                 .name("Path of the Void")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .pathSubtype()
                 .poolCost(1)
@@ -1359,7 +1356,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder thePathOfTyphon(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
                 id, "The Path of Typhon", "Ministry", "ser", false);
     }
@@ -1374,10 +1371,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder pentexLovesYou(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Pentex\u2122 Loves You!")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(2)
@@ -1463,7 +1460,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder pentexSubversion(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validTarget = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -1471,7 +1468,7 @@ public final class MasterShard5StubHelpersP1 {
                 && isMinion().test(game, v);
         return CardBuilder.create(id)
                 .name("Pentex\u2122 Subversion")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(2)
                 .actionModifier(LibraryActionModifiers.attachedHostCannotBlock())
@@ -1526,10 +1523,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder perfectionist(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Perfectionist")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .archetype()
                 .gameAction(StandardGameActions.archetypeMaster(true, false))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":gain_blood")
@@ -1541,12 +1538,12 @@ public final class MasterShard5StubHelpersP1 {
                                         Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .description("Choose whether to gain 1 blood from Perfectionist")
                                 .options(List.of(
-                                        new ArgumentPromptSpec.OptionItem(OPT_GAIN, "Gain 1 blood"),
-                                        new ArgumentPromptSpec.OptionItem(OPT_DECLINE, "Decline")))
+                                        new ArgumentPromptSpec.OptionItem(OptionTokens.GAIN, "Gain 1 blood"),
+                                        new ArgumentPromptSpec.OptionItem(OptionTokens.DECLINE, "Decline")))
                                 .build())
                         .evaluate((game, av) -> {
-                            String choice = av.optionalString(Attributes.OPTION).orElse(OPT_DECLINE);
-                            if (OPT_GAIN.equalsIgnoreCase(choice)) {
+                            String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.DECLINE);
+                            if (OptionTokens.GAIN.equalsIgnoreCase(choice)) {
                                 View arch = av.provider().orElse(null);
                                 View actor = av.subject().orElse(null);
                                 if (arch != null
@@ -1574,10 +1571,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder personalInvolvement(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Personal Involvement")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1644,10 +1641,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder piper(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Piper")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1692,10 +1689,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder playingForKeeps(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Playing for Keeps")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost("X")
                 .banned()
@@ -1737,10 +1734,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder poachersHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Poacher's Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .nonUnique()
                 .location()
                 .huntingGround()
@@ -1756,10 +1753,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder policeDepartment(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Police Department")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -1791,10 +1788,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder politicalHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Political Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.LASOMBRA)
                 .poolCost(2)
                 .unique()
@@ -1814,10 +1811,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder politicalSeizure(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Political Seizure")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.LASOMBRA)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1861,10 +1858,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder portHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Port Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.ISHTARRI)
                 .poolCost(2)
                 .unique()
@@ -1884,7 +1881,7 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder portoDeSantos(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String chooseCryptId = id + ":choose_crypt";
         GameActionDefinition chooseCryptPrompt = GameActionDefinitionBuilder.create(chooseCryptId)
                 .name("Porto de Santos: Move 1 of Top 3 Crypt Cards to Uncontrolled")
@@ -1928,7 +1925,7 @@ public final class MasterShard5StubHelpersP1 {
 
         return CardBuilder.create(id)
                 .name("Porto de Santos")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .oncePerGame()
                 .providedGameAction(chooseCryptPrompt)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1960,10 +1957,10 @@ public final class MasterShard5StubHelpersP1 {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder potence(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Potence")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .disciplineMasterEffects("pot")
                 .gameAction(MasterCardHelpers.disciplineMaster("pot", null));
     }
@@ -2140,7 +2137,7 @@ public final class MasterShard5StubHelpersP1 {
         if (actor == null || !actor.isInPlay() || actor.isAnyContested()) {
             return false;
         }
-        boolean actorQualifies = (isVampire().test(game, actor) && !hasAttachedCard(actor, CARD_AYE))
+        boolean actorQualifies = (isVampire().test(game, actor) && !hasAttachedCard(actor, WellKnownCards.AYE))
                 || isZombie(actor);
         if (!actorQualifies) {
             return false;
@@ -2315,7 +2312,7 @@ public final class MasterShard5StubHelpersP1 {
         }
         return ctrl.hand().stream()
                 .filter(c -> c.optionalCard()
-                        .map(card -> MasterCardHelpers.hasCardType(card, MasterCardHelpers.MASTER_TYPE))
+                        .map(card -> MasterCardHelpers.hasCardType(card, CardTypes.MASTER))
                         .orElse(false))
                 .map(View::id)
                 .toList();

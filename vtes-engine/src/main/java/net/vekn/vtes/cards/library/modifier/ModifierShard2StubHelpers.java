@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.modifier;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -40,7 +42,6 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class ModifierShard2StubHelpers {
 
-    private static final String AYE_CARD_ID = "100120";
     private static final String FORCE_OF_WILL_CARD_ID = "100759";
 
     private ModifierShard2StubHelpers() {
@@ -1635,7 +1636,7 @@ final class ModifierShard2StubHelpers {
         return (int) subject.attachedViews().stream()
                 .filter(v -> v.isInPlay()
                         && !v.isAnyContested()
-                        && AYE_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && WellKnownCards.AYE.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .count();
     }
 

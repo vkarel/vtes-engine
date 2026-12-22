@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.political;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -309,7 +311,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder regainingTheUpperHand(String id) {
         return CardBuilder.create(id)
                 .name("Regaining the Upper Hand")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(PoliticalReferendumActions.anyActivePlayerTargetArgument(
@@ -331,7 +333,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder reinforcements(String id) {
         return CardBuilder.create(id)
                 .name("Reinforcements")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(PoliticalCardHelpers.anyActivePlayersArg())
@@ -364,7 +366,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder reinsOfPower(String id) {
         return CardBuilder.create(id)
                 .name("Reins of Power")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .onStart((game, ref) -> game.view().set(PoliticalCardHelpers.PLAYED_ONCE_PREFIX + id, true))
@@ -428,7 +430,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder rumorsOfGehenna(String id) {
         return CardBuilder.create(id)
                 .name("Rumors of Gehenna")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(PoliticalCardHelpers.anyActivePlayersArg())
@@ -478,7 +480,7 @@ public final class PoliticalCardsRtoZ {
                 anyOf(isReady(), isInTorpor()), vampireOfSect(Sect.SABBAT), not(PoliticalCardHelpers.isInquisitor()));
         return CardBuilder.create(id)
                 .name("Sabbat Inquisitor")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .attributeEffect(NumericAttributeEffect.delta(
                         Attributes.BLEED_AMOUNT, 1, "Sabbat Inquisitor (+1 bleed)"))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -539,7 +541,7 @@ public final class PoliticalCardsRtoZ {
         BiPredicate<Game, View> targetFilter = allOf(isReady(), vampireOfSect(Sect.SABBAT));
         return CardBuilder.create(id)
                 .name("Sabbat Priest")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -565,7 +567,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder sabbatThreat(String id) {
         return CardBuilder.create(id)
                 .name("Sabbat Threat")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(PoliticalCardHelpers.anyActivePlayersArg())
@@ -634,7 +636,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder sacrifice(String id) {
         return CardBuilder.create(id)
                 .name("Sacrifice")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -677,7 +679,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder scourge(String id) {
         return CardBuilder.create(id)
                 .name("Scourge")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -743,7 +745,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder screwTheMasquerade(String id) {
         return CardBuilder.create(id)
                 .name("Screw the Masquerade!")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(PoliticalReferendumActions.anyActivePlayerTargetArgument(
@@ -772,7 +774,7 @@ public final class PoliticalCardsRtoZ {
                 not(isSeraph()), hasMinCapacity(6));
         return CardBuilder.create(id)
                 .name("Seraph")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .onStart((game, ref) -> ref.restrictVoterSects(Sect.SABBAT))
@@ -803,7 +805,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder snipeHunt(String id) {
         return CardBuilder.create(id)
                 .name("Snipe Hunt")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .resolvePassed((game, ref) -> {
@@ -841,7 +843,7 @@ public final class PoliticalCardsRtoZ {
         BiPredicate<Game, View> targetFilter = allOf(isReady(), vampireOfSect(Sect.ANARCH));
         return CardBuilder.create(id)
                 .name("Sweeper")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .title(Title.BARON)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
@@ -893,7 +895,7 @@ public final class PoliticalCardsRtoZ {
         String burnRefId = id + ":burn_ref:ref";
         return CardBuilder.create(id)
                 .name("Templar")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .referendumDefinition(ReferendumDefinition.builder(burnRefId)
                         .resolvePassed((game, ref) -> ref.action()
                                 .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD)
@@ -967,7 +969,7 @@ public final class PoliticalCardsRtoZ {
                 && c.get(Card.TYPE).contains("Retainer")).orElse(false));
         return CardBuilder.create(id)
                 .name("The Secret Must Be Kept")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINIONS)
@@ -1047,7 +1049,7 @@ public final class PoliticalCardsRtoZ {
         BiPredicate<Game, View> readyCaitiff = allOf(isReady(), vampireOfClan(Clan.CAITIFF));
         return CardBuilder.create(id)
                 .name("Tradition Upheld")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1121,7 +1123,7 @@ public final class PoliticalCardsRtoZ {
         BiPredicate<Game, View> targetFilter = allOf(isReady(), isVampire());
         return CardBuilder.create(id)
                 .name("Tribunal Judgment")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1152,7 +1154,7 @@ public final class PoliticalCardsRtoZ {
         BiPredicate<Game, View> targetFilter = allOf(isReady(), isMinion(), not(isRedList()));
         return CardBuilder.create(id)
                 .name("Trumped-Up Charges")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .onStart((game, ref) -> {
@@ -1198,7 +1200,7 @@ public final class PoliticalCardsRtoZ {
         String blockedFlag = "veles_hunt_locked_" + id;
         return CardBuilder.create(id)
                 .name("Veles' Hunt")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .clan("Gangrel")
                 .poolCost(3)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1233,7 +1235,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder warrant(String id) {
         return CardBuilder.create(id)
                 .name("Warrant")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1303,7 +1305,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder watchtowerGreatestFall(String id) {
         return CardBuilder.create(id)
                 .name("Watchtower: Greatest Fall")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .watchtower()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1370,7 +1372,7 @@ public final class PoliticalCardsRtoZ {
         BiPredicate<Game, View> readyJusticar = allOf(isReady(), vampireWithTitle(Title.JUSTICAR));
         return CardBuilder.create(id)
                 .name("Wrath of the Inner Circle")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .attributeEffect(Attributes.CAPACITY, -1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
@@ -1404,7 +1406,7 @@ public final class PoliticalCardsRtoZ {
     private static CardBuilder yearOfFortune(String id) {
         return CardBuilder.create(id)
                 .name("Year of Fortune")
-                .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_PLAYERS)

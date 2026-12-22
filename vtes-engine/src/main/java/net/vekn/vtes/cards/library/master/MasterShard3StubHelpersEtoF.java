@@ -1,5 +1,9 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -34,15 +38,8 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 public final class MasterShard3StubHelpersEtoF {
 
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
-    private static final String SUBTYPE_NOD_FRAGMENT = "Nod fragment";
 
-    private static final String PATH_CATHARI = "Cathari";
 
-    private static final String TYPE_EQUIPMENT = "Equipment";
-    private static final String TYPE_EVENT = "Event";
-    private static final String TYPE_RETAINER = "Retainer";
 
     private MasterShard3StubHelpersEtoF() {
     }
@@ -59,9 +56,9 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ebonyFoxHunt(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return MasterCardHelpers.masterCard(id, "Ebony Fox Hunt", null, 1, false, false, false, false)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
                         .assignable(isPlayer())
@@ -90,10 +87,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ecoterrorists(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Ecoterrorists")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.GANGREL)
@@ -110,10 +107,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder effectiveManagement(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Effective Management")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -135,10 +132,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder elderLibrary(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Elder Library")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .location()
                 .poolCost(1)
                 .unique()
@@ -154,10 +151,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder elysianFields(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Elysian Fields")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.LASOMBRA)
@@ -179,10 +176,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder elysiumSforzescoCastle(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Elysium: Sforzesco Castle")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(1)
@@ -233,11 +230,11 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder elysiumTheArboretum(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String burnId = id + ":burn";
         return CardBuilder.create(id)
                 .name("Elysium: The Arboretum")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -289,10 +286,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder elysiumThePalaceOfVersailles(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Elysium: The Palace of Versailles")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(2)
@@ -337,11 +334,11 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder emergencyPreparations(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Emergency Preparations")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .name("Emergency Preparations: Burn 1 Pool to Cancel Gehenna Card")
                         .masterOutOfTurnPlayableOnOwnTurn()
@@ -402,10 +399,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ennoiasTheater(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Ennoia's Theater")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan("Gangrel / Gangrel antitribu")
@@ -469,7 +466,7 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ephor(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = allOf(
                 isVampire(),
                 hasClan(Clan.VENTRUE),
@@ -478,7 +475,7 @@ public final class MasterShard3StubHelpersEtoF {
                 (g, v) -> !v.isAnyContested());
         return CardBuilder.create(id)
                 .name("Ephor")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.VENTRUE)
                 .poolCost(1)
@@ -545,10 +542,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theErciyesFragments(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("The Erciyes Fragments")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(StandardGameActions.locationPlay(0, null))
                 .trigger(TriggerDefinitionBuilder.create(id + ":leave_play")
@@ -658,10 +655,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder esgrima(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Esgrima")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .trifle()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -731,14 +728,14 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder theEternalsOfSirius(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> uncontrolledBigMinistry = (game, v) -> isVampire().test(game, v)
                 && hasClan(Clan.MINISTRY).test(game, v)
                 && inRegion(Region.UNCONTROLLED).test(game, v)
                 && MasterCardHelpers.capacityOf(v) >= 9;
         return CardBuilder.create(id)
                 .name("The Eternals of Sirius")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(4)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .name("The Eternals of Sirius: Gain 5 Pool")
@@ -796,12 +793,12 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder extremisBoon(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String bidId = id + ":bid";
         return CardBuilder.create(id)
                 .name("Extremis Boon")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .boon()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
@@ -896,10 +893,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder failsafe(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Failsafe")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .trifle()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -915,10 +912,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fame(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Fame")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -988,10 +985,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder familyGathering(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Family Gathering")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .clan(Clan.HECATA)
                 .gameAction(StandardGameActions.familyGatheringPlay());
@@ -1007,7 +1004,7 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fearOfMekhet(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String moveId = id + ":move";
         BiPredicate<Game, View> playTarget = allOf(
                 isVampire(),
@@ -1016,7 +1013,7 @@ public final class MasterShard3StubHelpersEtoF {
                 vampireWithTitle(Title.JUSTICAR, Title.INNER_CIRCLE));
         return CardBuilder.create(id)
                 .name("Fear of Mekhet")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1078,14 +1075,14 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder feralSpirit(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = allOf(
                 isVampire(),
                 anyOf(hasClan(Clan.GANGREL), hasClan(Clan.GANGREL_ANTITRIBU)),
                 anyOf(isReady(), isInTorpor()));
         return CardBuilder.create(id)
                 .name("Feral Spirit")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .attributeEffect(stringOverrideEffect(Attributes.CLAN, "Ahrimane", "Clan Ahrimane from Feral Spirit"))
                 .attributeEffect(EnumAttributeEffect.set(Attributes.SECT, Sect.SABBAT, "Sabbat from Feral Spirit"))
                 .disciplineEffect("spi")
@@ -1102,11 +1099,11 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder ferraille(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String votesId = id + ":votes";
         return CardBuilder.create(id)
                 .name("Ferraille")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.MINISTRY)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.MINISTRY)))
@@ -1159,10 +1156,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder festivoDelloEstinto(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Festivo dello Estinto")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(1)
                 .actionModifier(new ActionModifier() {
                     @Override
@@ -1230,10 +1227,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fetishClubHuntingGround(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Fetish Club Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.TOREADOR_ANTITRIBU)
                 .poolCost(2)
                 .unique()
@@ -1254,10 +1251,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder filchwaresPawnShop(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Filchware's Pawn Shop")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .trifle()
@@ -1295,12 +1292,12 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder flamesOfInsurrection(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String burnId = id + ":burn";
         String addBloodId = id + ":add_blood";
         return CardBuilder.create(id)
                 .name("Flames of Insurrection")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .sect(Sect.ANARCH)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyVampireOfSect(Sect.ANARCH)))
@@ -1393,10 +1390,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fleshforgeChamber(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Fleshforge Chamber")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.TZIMISCE)
@@ -1430,10 +1427,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder forestOfShadows(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Forest of Shadows")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.MALKAVIAN)
@@ -1498,10 +1495,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fortitude(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Fortitude")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .disciplineMasterEffects("for")
                 .gameAction(StandardGameActions.disciplineMaster("for"));
     }
@@ -1515,10 +1512,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fortschrittLibrary(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Fortschritt Library")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1572,10 +1569,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fortuneTellerShop(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Fortune Teller Shop")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.RAVNOS)
@@ -1634,11 +1631,11 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder forwardMomentum(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Forward Momentum")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .path(PATH_CATHARI)
+                .type(CardTypes.MASTER)
+                .path(EngineConstants.PATH_CATHARI)
                 .unique()
                 .usesCounters()
                 .gameAction(StandardGameActions.locationPlay(
@@ -1647,7 +1644,7 @@ public final class MasterShard3StubHelpersEtoF {
                                 isReady(),
                                 isVampire(),
                                 (g, v) -> !v.isAnyContested(),
-                                hasPath(PATH_CATHARI)))))
+                                hasPath(EngineConstants.PATH_CATHARI)))))
                 .providedGameAction(StandardGameActions.forwardMomentumUnlock());
     }
 
@@ -1660,10 +1657,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder foundationExhibit(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Foundation Exhibit")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.TOREADOR_ANTITRIBU)
@@ -1712,11 +1709,11 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fragmentOfTheBookOfNod(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Fragment of the Book of Nod")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_NOD_FRAGMENT)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.NOD_FRAGMENT)
                 .unique()
                 .gameAction(StandardGameActions.locationPlay(0, null))
                 .providedGameAction(StandardGameActions.fragmentDraw())
@@ -1736,10 +1733,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder framingAnAncientGrudge(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Framing an Ancient Grudge")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.VENTRUE_ANTITRIBU)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1785,12 +1782,12 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder frenzy(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         String effectId = id + ":effect";
         return CardBuilder.create(id)
                 .name("Frenzy")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .frenzy()
                 .combatEffect(CombatEffectDefinition.builder(effectId)
                         .duration(CombatEffectDuration.ROUND)
@@ -1848,10 +1845,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder fromASinkingShip(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("From a Sinking Ship")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1877,8 +1874,8 @@ public final class MasterShard3StubHelpersEtoF {
                                             StandardGameActions.transferPermanentControl(game, minion, ctrl);
                                             for (View att : List.copyOf(minion.attachedViews())) {
                                                 if (att.isInPlay() && att.optionalCard()
-                                                        .map(c -> MasterCardHelpers.hasCardType(c, TYPE_EQUIPMENT)
-                                                                || MasterCardHelpers.hasCardType(c, TYPE_RETAINER))
+                                                        .map(c -> MasterCardHelpers.hasCardType(c, CardTypes.EQUIPMENT)
+                                                                || MasterCardHelpers.hasCardType(c, CardTypes.RETAINER))
                                                         .orElse(false)) {
                                                     att.set(Attributes.CONTROLLER, ctrl.id());
                                                     game.checkContest(att);
@@ -1903,10 +1900,10 @@ public final class MasterShard3StubHelpersEtoF {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder frontalAssault(String id) {
-        Objects.requireNonNull(id, ERR_CARD_ID_NULL);
+        Objects.requireNonNull(id, EngineConstants.ERR_CARD_ID_NULL);
         return CardBuilder.create(id)
                 .name("Frontal Assault")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(StandardGameActions.locationPlay(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":enter_combat")
                         .name("Frontal Assault: Enter Combat with Prey's Minion")
@@ -2650,7 +2647,7 @@ public final class MasterShard3StubHelpersEtoF {
         }
         Card card = cv.optionalCard().orElse(null);
         if (card == null
-                || !MasterCardHelpers.hasCardType(card, TYPE_EQUIPMENT)
+                || !MasterCardHelpers.hasCardType(card, CardTypes.EQUIPMENT)
                 || card.isLocation()
                 || isPlayedOncePerGame(game, card.id())
                 || !LibraryCardSupport.canReceiveEquipmentOrRetainer(game, cv, actor)) {
@@ -2773,7 +2770,7 @@ public final class MasterShard3StubHelpersEtoF {
     }
 
     private static boolean isGehennaEventCard(Card card) {
-        return card != null && card.isGehenna() && MasterCardHelpers.hasCardType(card, TYPE_EVENT);
+        return card != null && card.isGehenna() && MasterCardHelpers.hasCardType(card, CardTypes.EVENT);
     }
 
     private static List<CardView> gehennaEventsInLibrary(PlayerView player) {

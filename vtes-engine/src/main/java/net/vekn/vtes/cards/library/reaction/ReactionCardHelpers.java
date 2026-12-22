@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.reaction;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -28,7 +30,6 @@ public final class ReactionCardHelpers {
     private ReactionCardHelpers() {
     }
 
-    static final String REACTION_TYPE = "Reaction";
 
     static BiPredicate<Game, View> actingMinionIsAllyOrYounger() {
         return (game, subject) -> game.view().currentAction()
@@ -91,7 +92,7 @@ public final class ReactionCardHelpers {
     static CardBuilder reactionCard(String id, String name, String disciplines, int bloodCost) {
         Objects.requireNonNull(id, "Card id is null");
         Objects.requireNonNull(name, "Card name is null");
-        CardBuilder b = CardBuilder.create(id).name(name).type(REACTION_TYPE);
+        CardBuilder b = CardBuilder.create(id).name(name).type(CardTypes.REACTION);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }

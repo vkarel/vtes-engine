@@ -602,11 +602,11 @@ class TypedGameActionArgumentsTest {
                 ga.argumentPromptSpec().orElseThrow();
         assertThat(spec.domain()).isEqualTo(ArgumentPromptSpec.OptionDomain.CUSTOM);
         assertThat(spec.options()).containsExactly(
-                new ArgumentPromptSpec.OptionItem(OptionChoiceArgument.OPT_YES, "Take the Edge"),
-                new ArgumentPromptSpec.OptionItem(OptionChoiceArgument.OPT_NO, "Decline"));
-        assertThat(yesNo.validate(ga, new ArgumentValue.OptionsValue(List.of(OptionChoiceArgument.OPT_YES)))).isTrue();
+                new ArgumentPromptSpec.OptionItem(OptionTokens.YES, "Take the Edge"),
+                new ArgumentPromptSpec.OptionItem(OptionTokens.NO, "Decline"));
+        assertThat(yesNo.validate(ga, new ArgumentValue.OptionsValue(List.of(OptionTokens.YES)))).isTrue();
         assertThat(yesNo.validate(ga, new ArgumentValue.OptionsValue(List.of("yes")))).isTrue();
-        assertThat(yesNo.validate(ga, new ArgumentValue.OptionsValue(List.of(OptionChoiceArgument.OPT_NO)))).isTrue();
+        assertThat(yesNo.validate(ga, new ArgumentValue.OptionsValue(List.of(OptionTokens.NO)))).isTrue();
         assertThat(yesNo.validate(ga, new ArgumentValue.OptionsValue(List.of("MAYBE")))).isFalse();
 
         OptionChoiceArgument prompted = OptionChoiceArgument.yesNoBuilder(Attributes.OPTION, "Yes", "No")
@@ -616,16 +616,16 @@ class TypedGameActionArgumentsTest {
         prompted.evaluate(ga);
         assertThat(ga.optionalId(Attributes.ARGUMENT_PROMPT_PLAYER)).contains(t.bob().id());
 
-        assertThat(OptionChoiceArgument.isYes(OptionChoiceArgument.OPT_YES)).isTrue();
+        assertThat(OptionChoiceArgument.isYes(OptionTokens.YES)).isTrue();
         assertThat(OptionChoiceArgument.isYes("  yes ")).isTrue();
-        assertThat(OptionChoiceArgument.isYes(OptionChoiceArgument.OPT_NO)).isFalse();
+        assertThat(OptionChoiceArgument.isYes(OptionTokens.NO)).isFalse();
         assertThat(OptionChoiceArgument.isYes((String) null)).isFalse();
 
         assertThat(OptionChoiceArgument.isYes(ga, Attributes.OPTION)).isFalse();
         assertThat(OptionChoiceArgument.isYes(ga, Attributes.OPTION, true)).isTrue();
-        ga.set(Attributes.OPTION, OptionChoiceArgument.OPT_YES);
+        ga.set(Attributes.OPTION, OptionTokens.YES);
         assertThat(OptionChoiceArgument.isYes(ga, Attributes.OPTION)).isTrue();
-        ga.set(Attributes.OPTION, OptionChoiceArgument.OPT_NO);
+        ga.set(Attributes.OPTION, OptionTokens.NO);
         assertThat(OptionChoiceArgument.isYes(ga, Attributes.OPTION, true)).isFalse();
         assertThat(OptionChoiceArgument.isYes(null, Attributes.OPTION, true)).isTrue();
     }

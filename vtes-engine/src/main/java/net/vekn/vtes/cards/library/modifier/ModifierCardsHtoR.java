@@ -1246,7 +1246,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder heartsDesire(String id) {
         return CardBuilder.create(id)
                 .name("Heart's Desire")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("aus chi")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1412,7 +1412,7 @@ public final class ModifierCardsHtoR {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Inspire Greatness")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("pot pre")
                 .bloodCost(1)
                 .combatEffect(CombatEffectDefinition.builder(str1Id)
@@ -1479,7 +1479,7 @@ public final class ModifierCardsHtoR {
                 .build();
         return CardBuilder.create(id)
                 .name("Into Thin Air")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("obf")
                 .actionEffectDefinition(burnInterceptEff)
                 .providedGameAction(burnIntercept)
@@ -1518,7 +1518,7 @@ public final class ModifierCardsHtoR {
                 && ModifierCardHelpers.inPoliticalPollingReferendum(game);
         return CardBuilder.create(id)
                 .name("Knotted Cord")
-                .type(ModifierCardHelpers.AM_REACT_TYPE)
+                .type(CardTypes.ACTION_MODIFIER_REACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, eff) -> eff.optionalId(Attributes.TARGET_MINION)
@@ -1668,7 +1668,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder makeAnExample(String id) {
         return CardBuilder.create(id)
                 .name("Make an Example")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .clan("Guruhi")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -1738,7 +1738,7 @@ public final class ModifierCardsHtoR {
                 .build();
         return CardBuilder.create(id)
                 .name("Masca")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("str obf")
                 .bloodCost(1)
                 .combatEffect(addStrikeDef)
@@ -1807,7 +1807,7 @@ public final class ModifierCardsHtoR {
         };
         return CardBuilder.create(id)
                 .name("Memory Rift")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .sect(Sect.ANARCH)
                 .disciplines("dem obf pre")
                 .combatEffect(sceDef)
@@ -1871,7 +1871,7 @@ public final class ModifierCardsHtoR {
         String noSceId = id + ":no_sce";
         return CardBuilder.create(id)
                 .name("Mind of the Wilds")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("ani aus")
                 .combatEffect(CombatEffectDefinition.builder(manId)
                         .duration(CombatEffectDuration.ROUND)
@@ -1956,7 +1956,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder mirrorsVisage(String id) {
         return CardBuilder.create(id)
                 .name("Mirror's Visage")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("chi")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2092,7 +2092,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder nightshades(String id) {
         return CardBuilder.create(id)
                 .name("Nightshades")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("obt")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -2124,7 +2124,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder notoriousBrutality(String id) {
         return CardBuilder.create(id)
                 .name("Notorious Brutality")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .sect(Sect.SABBAT)
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2181,7 +2181,7 @@ public final class ModifierCardsHtoR {
                 .isPresent();
         return CardBuilder.create(id)
                 .name("Patterns in the Chaos")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("dem")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -2296,7 +2296,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder powerOfOne(String id) {
         return CardBuilder.create(id)
                 .name("Power of One")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .sect(Sect.ANARCH)
                 .disciplines("obt pot pre")
                 .bloodCost(1)
@@ -2340,7 +2340,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder predatorsMastery(String id) {
         return CardBuilder.create(id)
                 .name("Predator's Mastery")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .reflex()
                 .disciplines("abo")
                 .gameAction(LibraryCardSupport.reflexCancelFrenzyAction("abo"))
@@ -2539,7 +2539,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder propagandaOfTheDeed(String id) {
         return CardBuilder.create(id)
                 .name("Propaganda of the Deed")
-                .type(ModifierCardHelpers.ACTION_MODIFIER_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -2641,7 +2641,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder psalmOfTheDamned(String id) {
         return CardBuilder.create(id)
                 .name("Psalm of the Damned")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("mal pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -2690,7 +2690,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder psychomachia(String id) {
         return CardBuilder.create(id)
                 .name("Psychomachia")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("dai pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2736,7 +2736,7 @@ public final class ModifierCardsHtoR {
                 && ModifierCardHelpers.inPoliticalPollingReferendum(game);
         return CardBuilder.create(id)
                 .name("Quicksilver Contemplation")
-                .type(ModifierCardHelpers.AM_REACT_TYPE)
+                .type(CardTypes.ACTION_MODIFIER_REACTION)
                 .disciplines("aus tem")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2786,7 +2786,7 @@ public final class ModifierCardsHtoR {
     private static CardBuilder randomPatterns(String id) {
         return CardBuilder.create(id)
                 .name("Random Patterns")
-                .type(ModifierCardHelpers.AM_REACT_TYPE)
+                .type(CardTypes.ACTION_MODIFIER_REACTION)
                 .disciplines("aus dem")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2817,7 +2817,7 @@ public final class ModifierCardsHtoR {
         BiPredicate<Game, View> oncePerTurn = (game, subject) -> !game.view().isUsedThisTurn("rc:" + id);
         return CardBuilder.create(id)
                 .name("Recurring Contemplation")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("tem pre")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -2880,7 +2880,7 @@ public final class ModifierCardsHtoR {
                 MasterLocationActions.countAttachedCards(subject, id) == 0;
         return CardBuilder.create(id)
                 .name("Repulsion")
-                .type(ModifierCardHelpers.AM_TYPE)
+                .type(CardTypes.ACTION_MODIFIER)
                 .disciplines("obe pre")
                 .attributeEffect(Attributes.STEALTH, 1)
                 .combatEffect(CombatEffectDefinition.builder(longManId)

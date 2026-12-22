@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -31,13 +33,10 @@ public final class CombatCardHelpers {
 
     static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
 
-    static final String COMBAT_REACT_TYPE = "Combat / Reaction";
 
-    static final String COMBAT_TYPE = "Combat";
 
     static final Set<CombatRange> LONG_ONLY = Set.of(CombatRange.LONG);
 
-    static final String RETAINER_TYPE = "Retainer";
 
     static void addBlood(View minion, int amount) {
         if (amount > 0) {
@@ -373,7 +372,7 @@ public final class CombatCardHelpers {
     static CardBuilder combatCard(String id, String name, String disciplines, int bloodCost) {
         Objects.requireNonNull(id, "Card id is null");
         Objects.requireNonNull(name, "Card name is null");
-        CardBuilder b = CardBuilder.create(id).name(name).type(COMBAT_TYPE);
+        CardBuilder b = CardBuilder.create(id).name(name).type(CardTypes.COMBAT);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
@@ -388,7 +387,7 @@ public final class CombatCardHelpers {
             boolean frenzy, boolean reflex, boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
-                .type(COMBAT_TYPE);
+                .type(CardTypes.COMBAT);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
@@ -421,7 +420,7 @@ public final class CombatCardHelpers {
             boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
-                .type(COMBAT_TYPE);
+                .type(CardTypes.COMBAT);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
@@ -452,7 +451,7 @@ public final class CombatCardHelpers {
             boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
-                .type(COMBAT_TYPE);
+                .type(CardTypes.COMBAT);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
@@ -469,7 +468,7 @@ public final class CombatCardHelpers {
     }
 
     static CardBuilder combatCard_Wave9(String id, String name, String disciplines, int bloodCost) {
-        CardBuilder builder = CardBuilder.create(id).name(name).type(COMBAT_TYPE);
+        CardBuilder builder = CardBuilder.create(id).name(name).type(CardTypes.COMBAT);
         if (disciplines != null && !disciplines.isBlank()) {
             builder.disciplines(disciplines);
         }
@@ -482,7 +481,7 @@ public final class CombatCardHelpers {
     static List<CardView> combatCardsInAshHeap(PlayerView player) {
         return player.ashHeap().stream()
                 .filter(c -> c.optionalCard().map(cd -> cd.get(Card.TYPE) != null
-                        && cd.get(Card.TYPE).contains(COMBAT_TYPE)).orElse(false))
+                        && cd.get(Card.TYPE).contains(CardTypes.COMBAT)).orElse(false))
                 .toList();
     }
 
@@ -1322,7 +1321,7 @@ public final class CombatCardHelpers {
     static List<View> retainersOf(View host) {
         return host.attachedViews().stream()
                 .filter(a -> a.isInPlay() && !a.isContested()
-                        && a.optionalCard().map(c -> RETAINER_TYPE.equalsIgnoreCase(c.get(Card.TYPE))).orElse(false))
+                        && a.optionalCard().map(c -> CardTypes.RETAINER.equalsIgnoreCase(c.get(Card.TYPE))).orElse(false))
                 .toList();
     }
 

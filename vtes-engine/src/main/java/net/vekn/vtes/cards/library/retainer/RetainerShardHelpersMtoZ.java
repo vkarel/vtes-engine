@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.retainer;
 
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -37,8 +43,6 @@ import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.*;
  */
 public final class RetainerShardHelpersMtoZ {
 
-    private static final String OPTION_BURN_BLOOD = "BURN_BLOOD";
-    private static final String OPTION_BURN_CARTER = "BURN_CARTER";
 
     private RetainerShardHelpersMtoZ() {
     }
@@ -88,8 +92,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder marijavaGhoul(String id) {
         return CardBuilder.create(id)
                 .name("Marijava Ghoul")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .bloodCost(2)
                 .life(2)
                 .attributeEffect(stealthForDisciplineAction(Disciplines.PRESENCE, "Marijava Ghoul"))
@@ -108,8 +112,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder masquer(String id) {
         return CardBuilder.create(id)
                 .name("Masquer")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_WRAITH)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.WRAITH)
                 .disciplines("nec")
                 .bloodCost(1)
                 .life(1)
@@ -159,8 +163,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder mrWinthrop(String id) {
         return CardBuilder.create(id)
                 .name("Mr. Winthrop")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .unique()
                 .life(1)
                 .attributeEffect(Attributes.INTERCEPT, 1)
@@ -178,8 +182,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder murderOfCrows(String id) {
         return CardBuilder.create(id)
                 .name("Murder of Crows")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .disciplines("ani")
                 .bloodCost(1)
                 .life(1)
@@ -202,8 +206,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder narSheptha(String id) {
         return CardBuilder.create(id)
                 .name("Nar-Sheptha")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_WRAITH)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.WRAITH)
                 .unique()
                 .clan(Clan.BANU_HAQIM)
                 .poolCost(1)
@@ -231,8 +235,8 @@ public final class RetainerShardHelpersMtoZ {
                         .orElse(false));
         return CardBuilder.create(id)
                 .name("Omael Kuman")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .clan(Clan.BANU_HAQIM)
                 .unique()
                 .poolCost(1)
@@ -278,8 +282,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder owlCompanion(String id) {
         return CardBuilder.create(id)
                 .name("Owl Companion")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .disciplines("ani")
                 .life(1)
                 .superiorLife(2)
@@ -316,8 +320,8 @@ public final class RetainerShardHelpersMtoZ {
 
         return CardBuilder.create(id)
                 .name("Priestess of Sekhmet")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .clan(Clan.MINISTRY)
                 .bloodCost(1)
                 .life(1)
@@ -392,8 +396,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder raptor(String id) {
         return CardBuilder.create(id)
                 .name("Raptor")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .disciplines("ani")
                 .bloodCost(2)
                 .life(1)
@@ -415,8 +419,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder ravenSpy(String id) {
         return CardBuilder.create(id)
                 .name("Raven Spy")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .disciplines("ani")
                 .bloodCost(1)
                 .life(1)
@@ -439,8 +443,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder razorBat(String id) {
         return CardBuilder.create(id)
                 .name("Razor Bat")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GARGOYLE_CREATURE)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GARGOYLE_CREATURE)
                 .clan(Clan.GARGOYLE)
                 .poolCost(2)
                 .life(2)
@@ -462,8 +466,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder redcapWilder(String id) {
         return CardBuilder.create(id)
                 .name("Redcap Wilder")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_CHANGELING)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.CHANGELING)
                 .disciplines("myt")
                 .bloodCost(2)
                 .life(2)
@@ -498,8 +502,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder resplendentProtector(String id) {
         return CardBuilder.create(id)
                 .name("Resplendent Protector")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .clan(Clan.TOREADOR)
                 .life(1)
                 .combatEffect(CombatEffectDefinition.builder(id + ":prevent")
@@ -525,8 +529,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder revenant(String id) {
         return CardBuilder.create(id)
                 .name("Revenant")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .clan(Clan.TZIMISCE)
                 .bloodCost(1)
                 .life(2)
@@ -547,8 +551,8 @@ public final class RetainerShardHelpersMtoZ {
         String unlockId = id + ":unlock";
         return CardBuilder.create(id)
                 .name("Robert Carter")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .unique()
                 .bloodCost(1)
                 .life(1)
@@ -572,10 +576,10 @@ public final class RetainerShardHelpersMtoZ {
                                             .orElse(false);
                                     if (canPay) {
                                         items.add(new ArgumentPromptSpec.OptionItem(
-                                                OPTION_BURN_BLOOD, "Employer burns 1 blood"));
+                                                OptionTokens.BURN_BLOOD, "Employer burns 1 blood"));
                                     }
                                     items.add(new ArgumentPromptSpec.OptionItem(
-                                            OPTION_BURN_CARTER, "Burn Robert Carter"));
+                                            OptionTokens.BURN_CARTER, "Burn Robert Carter"));
                                     return items;
                                 })
                                 .build())
@@ -592,9 +596,9 @@ public final class RetainerShardHelpersMtoZ {
                                 && subject.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> av.provider().ifPresent(carter -> {
                             carter.markUsedThisTurn(unlockId);
-                            String choice = av.optionalString(Attributes.OPTION).orElse(OPTION_BURN_CARTER);
+                            String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.BURN_CARTER);
                             View emp = carter.attachedTo().orElse(null);
-                            if (OPTION_BURN_BLOOD.equals(choice)
+                            if (OptionTokens.BURN_BLOOD.equals(choice)
                                     && emp != null
                                     && emp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(emp, 1);
@@ -616,8 +620,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder shade(String id) {
         return CardBuilder.create(id)
                 .name("Shade")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_DEMON)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.DEMON)
                 .disciplines("obt")
                 .bloodCost(1)
                 .life(2)
@@ -640,8 +644,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder shaman(String id) {
         return CardBuilder.create(id)
                 .name("Shaman")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MAGE)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MAGE)
                 .sect(Sect.LAIBON)
                 .unique()
                 .bloodCost(1)
@@ -675,8 +679,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder spiritualProtector(String id) {
         return CardBuilder.create(id)
                 .name("Spiritual Protector")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_WRAITH)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.WRAITH)
                 .unique()
                 .clan(Clan.GIOVANNI)
                 .bloodCost(3)
@@ -701,8 +705,8 @@ public final class RetainerShardHelpersMtoZ {
                 && isReady().test(game, v);
         return CardBuilder.create(id)
                 .name("Stone Dog")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GARGOYLE_CREATURE)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GARGOYLE_CREATURE)
                 .clan(Clan.GARGOYLE)
                 .poolCost(3)
                 .life(4)
@@ -777,8 +781,8 @@ public final class RetainerShardHelpersMtoZ {
 
         return CardBuilder.create(id)
                 .name("Swarm")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .sect(Sect.LAIBON)
                 .bloodCost(1)
                 .life(1)
@@ -846,8 +850,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder szlachtaAssistant(String id) {
         return CardBuilder.create(id)
                 .name("Szlachta Assistant")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .clan(Clan.TZIMISCE)
                 .life(2)
                 .alternateCostSource(szlachtaAssistantAlternateCostSource(id))
@@ -910,7 +914,7 @@ public final class RetainerShardHelpersMtoZ {
     private static boolean isTzimisceGhoulAlly(Card card) {
         return card != null
                 && card.isAlly()
-                && card.hasSubtype(SUBTYPE_GHOUL)
+                && card.hasSubtype(CardSubtypes.GHOUL)
                 && Clan.TZIMISCE.displayName().equalsIgnoreCase(card.get(Card.CLAN));
     }
 
@@ -970,8 +974,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder szlachtaBodyguard(String id) {
         return CardBuilder.create(id)
                 .name("Szlachta Bodyguard")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .clan(Clan.TZIMISCE)
                 .bloodCost(1)
                 .life(2)
@@ -1101,8 +1105,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder tashaMorgan(String id) {
         return CardBuilder.create(id)
                 .name("Tasha Morgan")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .unique()
                 .life(1)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1)
@@ -1122,9 +1126,9 @@ public final class RetainerShardHelpersMtoZ {
                 && isReady().test(game, v);
         return CardBuilder.create(id)
                 .name("Twisted Bloodhound")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .path("Caine")
-                .subtype(SUBTYPE_GHOUL)
+                .subtype(CardSubtypes.GHOUL)
                 .poolCost(1)
                 .life(3)
                 .gameAction(employRetainerAction(0, 1, 3, null,
@@ -1157,8 +1161,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder vengefulSpirit(String id) {
         return CardBuilder.create(id)
                 .name("Vengeful Spirit")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_WRAITH)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.WRAITH)
                 .clan(Clan.HARBINGER_OF_SKULLS)
                 .bloodCost(1)
                 .life(2)
@@ -1179,8 +1183,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder wolfCompanion(String id) {
         return CardBuilder.create(id)
                 .name("Wolf Companion")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .disciplines("ani")
                 .bloodCost(1)
                 .life(2)
@@ -1204,8 +1208,8 @@ public final class RetainerShardHelpersMtoZ {
     private static CardBuilder zombie(String id) {
         return CardBuilder.create(id)
                 .name("Zombie")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ZOMBIE)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ZOMBIE)
                 .clan(Clan.GIOVANNI)
                 .bloodCost(1)
                 .life(2)

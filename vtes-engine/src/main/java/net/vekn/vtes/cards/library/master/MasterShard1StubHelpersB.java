@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -58,12 +64,6 @@ public final class MasterShard1StubHelpersB {
     private static final String BLESSING_OF_THE_BEAST_LOADED = "blessingOfTheBeastLoaded";
     private static final String BLOOD_TURNIP_LAST_COMBAT = "bloodTurnipLastCombatId";
     private static final String CARD_BLESSING_OF_THE_BEAST = "100184";
-    private static final String EQUIPMENT_TYPE = "Equipment";
-    private static final String PATH_DEATH_AND_THE_SOUL = "Death and the Soul";
-    private static final String SUBTYPE_CHANGELING = "Changeling";
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
-    private static final String SUBTYPE_WRAITH = "Wraith";
-    private static final String SUBTYPE_ZOMBIE = "Zombie";
 
     private MasterShard1StubHelpersB() {
     }
@@ -84,11 +84,11 @@ public final class MasterShard1StubHelpersB {
                 isAlly(),
                 (game, subject) -> subject != null
                         && subject.optionalCard()
-                        .map(c -> c.hasSubtype(SUBTYPE_CHANGELING))
+                        .map(c -> c.hasSubtype(CardSubtypes.CHANGELING))
                         .orElse(false));
         return CardBuilder.create(id)
                 .name("Black Forest Base")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .sect(Sect.SABBAT)
@@ -145,7 +145,7 @@ public final class MasterShard1StubHelpersB {
         String loadId = id + ":load";
         return CardBuilder.create(id)
                 .name("Black Market Cache")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.RAVNOS)
@@ -220,7 +220,7 @@ public final class MasterShard1StubHelpersB {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("The Black Throne")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.BANU_HAQIM)
@@ -292,7 +292,7 @@ public final class MasterShard1StubHelpersB {
         String upkeepId = id + ":upkeep";
         return CardBuilder.create(id)
                 .name("Bleeding the Vine")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(1)
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(1, null))
@@ -383,7 +383,7 @@ public final class MasterShard1StubHelpersB {
                 && vampireWithAllSuperior("for", "nec").test(game, v);
         return CardBuilder.create(id)
                 .name("Blessed Resilience")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -436,7 +436,7 @@ public final class MasterShard1StubHelpersB {
                 && MasterLocationActions.countAttachedCards(v, id) < 1;
         return CardBuilder.create(id)
                 .name("Blessing of the Beast")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.AHRIMANE)
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -543,7 +543,7 @@ public final class MasterShard1StubHelpersB {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Blessings of the Loa")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.SAMEDI)
                 .burnOption()
@@ -669,7 +669,7 @@ public final class MasterShard1StubHelpersB {
         BiPredicate<Game, View> controlledInPlayVamp = allOf(isVampire(), anyOf(isReady(), isInTorpor()));
         return CardBuilder.create(id)
                 .name("Blood Doll")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .usable(controlsMinionMatching(controlledInPlayVamp))
@@ -748,7 +748,7 @@ public final class MasterShard1StubHelpersB {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Blood Puppy")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -845,7 +845,7 @@ public final class MasterShard1StubHelpersB {
         BiPredicate<Game, View> anyInPlayMinion = allOf(isMinion(), anyOf(isReady(), isInTorpor()));
         return CardBuilder.create(id)
                 .name("Blood Turnip")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -925,7 +925,7 @@ public final class MasterShard1StubHelpersB {
                 vampireOfClan(Clan.SALUBRI_ANTITRIBU));
         return CardBuilder.create(id)
                 .name("Blooding by the Code")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.SALUBRI_ANTITRIBU)
                 .poolCost(1)
                 .disciplineEffect(Disciplines.VALEREN)
@@ -979,7 +979,7 @@ public final class MasterShard1StubHelpersB {
         BiPredicate<Game, View> readyVamp = allOf(isVampire(), isReady());
         return CardBuilder.create(id)
                 .name("Bounty")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1117,7 +1117,7 @@ public final class MasterShard1StubHelpersB {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Bravo")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .archetype()
                 .gameAction(StandardGameActions.archetypeMaster());
     }
@@ -1136,7 +1136,7 @@ public final class MasterShard1StubHelpersB {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("The British Museum, London")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .poolCost(2)
@@ -1209,7 +1209,7 @@ public final class MasterShard1StubHelpersB {
      * @return {@code true} when {@code card} is an eligible equipment card
      */
     public static boolean isBritishMuseumEligibleEquipment(Card card) {
-        if (card == null || !MasterCardHelpers.hasCardType(card, EQUIPMENT_TYPE)) {
+        if (card == null || !MasterCardHelpers.hasCardType(card, CardTypes.EQUIPMENT)) {
             return false;
         }
         return card.weaponDefinition().isEmpty()
@@ -1233,7 +1233,7 @@ public final class MasterShard1StubHelpersB {
         String cancelStealId = id + ":cancel_steal";
         return CardBuilder.create(id)
                 .name("Brothers Grimm")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(counterId)
@@ -1321,7 +1321,7 @@ public final class MasterShard1StubHelpersB {
         String lockKey = id + ":lock";
         return CardBuilder.create(id)
                 .name("Brujah Debate")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .clan(Clan.BRUJAH)
                 .poolCost(1)
                 .combatModifier(LibraryActionModifiers.brujahDebateStrength())
@@ -1390,8 +1390,8 @@ public final class MasterShard1StubHelpersB {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Brujah Frenzy")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .frenzy()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
@@ -1565,15 +1565,15 @@ public final class MasterShard1StubHelpersB {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Burial Site Hunting Ground")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .path(PATH_DEATH_AND_THE_SOUL)
+                .type(CardTypes.MASTER)
+                .path(EngineConstants.PATH_DEATH_AND_THE_SOUL)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
                 .gameAction(StandardGameActions.huntingGroundPlay(
                         2,
-                        controlsMinionMatching(allOf(isReady(), isVampire(), hasPath(PATH_DEATH_AND_THE_SOUL)))))
+                        controlsMinionMatching(allOf(isReady(), isVampire(), hasPath(EngineConstants.PATH_DEATH_AND_THE_SOUL)))))
                 .providedGameAction(GameActionDefinitionBuilder.create()
                         .use()
                         .description("Ready Path of Death and the Soul vampire gains 1 blood or Wraith/Zombie ally gains 1 life")
@@ -1620,7 +1620,7 @@ public final class MasterShard1StubHelpersB {
         }
         return game.view().player(playerId).library().stream()
                 .filter(c -> c.optionalCard()
-                        .map(card -> MasterCardHelpers.hasCardType(card, EQUIPMENT_TYPE) && !card.isUnique())
+                        .map(card -> MasterCardHelpers.hasCardType(card, CardTypes.EQUIPMENT) && !card.isUnique())
                         .orElse(false))
                 .map(View::id)
                 .toList();
@@ -1647,7 +1647,7 @@ public final class MasterShard1StubHelpersB {
             boolean valid = equip.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
                     && player.id().equals(equip.ownerId())
                     && equip.optionalCard()
-                    .map(c -> MasterCardHelpers.hasCardType(c, EQUIPMENT_TYPE) && !c.isUnique())
+                    .map(c -> MasterCardHelpers.hasCardType(c, CardTypes.EQUIPMENT) && !c.isUnique())
                     .orElse(false);
             if (valid) {
                 equip.moveTo(Region.REMOVED);
@@ -1705,7 +1705,7 @@ public final class MasterShard1StubHelpersB {
         }
         boolean hasOutOfTurnSubtype = current.provider()
                 .flatMap(View::optionalCard)
-                .map(c -> c.hasSubtype(SUBTYPE_OUT_OF_TURN))
+                .map(c -> c.hasSubtype(CardSubtypes.OUT_OF_TURN))
                 .orElse(false);
         if (hasOutOfTurnSubtype) {
             return false;
@@ -2012,7 +2012,7 @@ public final class MasterShard1StubHelpersB {
         }
         return game.view().player(playerId).hand().stream()
                 .filter(c -> c.optionalCard()
-                        .map(card -> MasterCardHelpers.MASTER_TYPE.equalsIgnoreCase(card.get(Card.TYPE)))
+                        .map(card -> CardTypes.MASTER.equalsIgnoreCase(card.get(Card.TYPE)))
                         .orElse(false))
                 .map(View::id)
                 .toList();
@@ -2043,7 +2043,7 @@ public final class MasterShard1StubHelpersB {
                 || discardCard.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND
                 || !stealer.id().equals(discardCard.controllerId())
                 || !discardCard.optionalCard()
-                .map(c -> MasterCardHelpers.MASTER_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                .map(c -> CardTypes.MASTER.equalsIgnoreCase(c.get(Card.TYPE)))
                 .orElse(false)) {
             return;
         }
@@ -2083,7 +2083,7 @@ public final class MasterShard1StubHelpersB {
                     && discardCard.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
                     && currentCtrl.id().equals(discardCard.controllerId())
                     && discardCard.optionalCard()
-                    .map(c -> MasterCardHelpers.MASTER_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                    .map(c -> CardTypes.MASTER.equalsIgnoreCase(c.get(Card.TYPE)))
                     .orElse(false)) {
                 currentCtrl.discardCard(discardCard);
                 game.reconcile();
@@ -2183,13 +2183,13 @@ public final class MasterShard1StubHelpersB {
     }
 
     private static boolean isBurialSiteVampire(Game game, View v) {
-        return isVampire().test(game, v) && hasPath(PATH_DEATH_AND_THE_SOUL).test(game, v);
+        return isVampire().test(game, v) && hasPath(EngineConstants.PATH_DEATH_AND_THE_SOUL).test(game, v);
     }
 
     private static boolean isBurialSiteWraithOrZombieAlly(Game game, View v) {
         return isAlly().test(game, v)
                 && v.optionalCard()
-                .map(c -> c.hasSubtype(SUBTYPE_WRAITH) || c.hasSubtype(SUBTYPE_ZOMBIE))
+                .map(c -> c.hasSubtype(CardSubtypes.WRAITH) || c.hasSubtype(CardSubtypes.ZOMBIE))
                 .orElse(false);
     }
 

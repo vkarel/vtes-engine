@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.political;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -32,7 +34,6 @@ public final class PoliticalCardHelpers {
 
     static final String PLAYED_ONCE_PREFIX = "playedOnce:";
 
-    static final String POLITICAL_ACTION_TYPE = "Political Action";
 
     static final String SABBAT_INQUISITOR_ID = "101666";
 
@@ -103,7 +104,7 @@ public final class PoliticalCardHelpers {
     static CardBuilder clanAcceptanceToCamarilla(String id, String name, String clan) {
         return CardBuilder.create(id)
                 .name(name)
-                .type(POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .resolvePassed((game, ref) -> {
@@ -136,7 +137,7 @@ public final class PoliticalCardHelpers {
         Objects.requireNonNull(clan, "Clan is null");
         return CardBuilder.create(id)
                 .name(clan + " Justicar")
-                .type(POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .unique()
                 .attributeEffect(Attributes.TITLE, Title.JUSTICAR)
                 .gameAction(PoliticalReferendumActions.clanJusticarAction(clan));
@@ -178,7 +179,7 @@ public final class PoliticalCardHelpers {
                 });
         return CardBuilder.create(id)
                 .name("Crusade: " + city)
-                .type(POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .city(city)
                 .attributeEffect(Attributes.TITLE, Title.ARCHBISHOP)
                 .attributeEffect(Attributes.CITY, city)
@@ -328,7 +329,7 @@ public final class PoliticalCardHelpers {
         }
         return CardBuilder.create(id)
                 .name("Praxis Seizure: " + city)
-                .type(POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .city(city)
                 .attributeEffect(Attributes.TITLE, Title.PRINCE)
                 .attributeEffect(Attributes.CITY, city)
@@ -431,7 +432,7 @@ public final class PoliticalCardHelpers {
             BiConsumer<Game, ReferendumView> resolvePassed) {
         return CardBuilder.create(id)
                 .name(name)
-                .type(POLITICAL_ACTION_TYPE)
+                .type(CardTypes.POLITICAL_ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder().resolvePassed(resolvePassed))
                         .assignable(assignable)

@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -776,7 +778,7 @@ public final class ActionCardsP {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested())
                 .filter(v -> isAlly().test(game, v) || v.optionalCard()
-                        .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(ActionCardHelpers.RETAINER_TYPE))
+                        .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(CardTypes.RETAINER))
                         .orElse(false))
                 .toList();
     }
@@ -1287,7 +1289,7 @@ public final class ActionCardsP {
         BiPredicate<Game, View> redListMinion = allOf(isMinion(), isReady(), isRedList());
         return CardBuilder.create(id)
                 .name("Priority Shift")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1616,7 +1618,7 @@ public final class ActionCardsP {
     private static CardBuilder purification(String id) {
         return CardBuilder.create(id)
                 .name("Purification")
-                .type(ActionCardHelpers.ACTION_REACT_TYPE)
+                .type(CardTypes.ACTION_REACTION)
                 .disciplines("qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()

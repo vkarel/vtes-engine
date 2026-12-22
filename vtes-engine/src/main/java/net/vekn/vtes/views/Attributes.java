@@ -4448,4 +4448,10 @@ public interface Attributes {
      * host resolves simultaneous damage first ({@code [LSJ 20090617-2]}).
      */
     String ILOMBA_DAMAGE_ORDER = "ilombaDamageOrder";
+
+    /**
+     * Turn-scoped boolean marker set on a permanent when it unlocks normally during its
+     * controller's unlock phase.
+     */
+    String UNLOCKED_NORMALLY_THIS_TURN = "unlockedNormallyThisTurn";
 }

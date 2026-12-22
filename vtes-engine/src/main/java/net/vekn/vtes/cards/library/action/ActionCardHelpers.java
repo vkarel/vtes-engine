@@ -1,5 +1,8 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -28,24 +31,15 @@ public final class ActionCardHelpers {
     private ActionCardHelpers() {
     }
 
-    static final String ACTION_COMBAT_TYPE = "Action / Combat";
 
-    static final String ACTION_REACT_TYPE = "Action / Reaction";
 
-    static final String ACTION_TYPE = "Action";
 
     static final String CHOIR_CARD_ID = "100345";
-
-    static final String EQUIPMENT_TYPE = "Equipment";
-
-    static final String ORUN_ID = "101331";
-
-    static final String RETAINER_TYPE = "Retainer";
 
     static CardBuilder actionCard(String id, String name, String disciplines, int bloodCost) {
         Objects.requireNonNull(id, "Card id is null");
         Objects.requireNonNull(name, "Card name is null");
-        CardBuilder b = CardBuilder.create(id).name(name).type(ACTION_TYPE);
+        CardBuilder b = CardBuilder.create(id).name(name).type(CardTypes.ACTION);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
@@ -60,7 +54,7 @@ public final class ActionCardHelpers {
             boolean unique, boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
-                .type(ACTION_TYPE);
+                .type(CardTypes.ACTION);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
@@ -90,7 +84,7 @@ public final class ActionCardHelpers {
             boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
-                .type(ACTION_TYPE);
+                .type(CardTypes.ACTION);
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
@@ -122,7 +116,7 @@ public final class ActionCardHelpers {
             boolean burnOption) {
         CardBuilder builder = CardBuilder.create(id)
                 .name(name)
-                .type(ACTION_TYPE);
+                .type(CardTypes.ACTION);
         if (disciplines != null && !disciplines.isBlank()) {
             builder.disciplines(disciplines);
         }
@@ -489,7 +483,7 @@ public final class ActionCardHelpers {
     static int countUnlockedOrun(View subject) {
         return (int) subject.attachedViews().stream()
                 .filter(v -> v.isInPlay()
-                        && ORUN_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && WellKnownCards.ORUN.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && !v.optionalBoolean(Attributes.LOCKED, false))
                 .count();
     }
@@ -738,20 +732,20 @@ public final class ActionCardHelpers {
 
     static boolean isEquipment_ActionWave14(View v) {
         return v != null && v.isInPlay() && !v.isContested()
-                && v.optionalCard().map(c -> LibraryCardSupport.EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE))
+                && v.optionalCard().map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE))
                 && !Boolean.parseBoolean(c.get(Card.LOCATION))).orElse(false);
     }
 
     static boolean isRetainer(View v) {
         return v != null && v.isInPlay() && !v.isContested()
-                && v.optionalCard().map(c -> RETAINER_TYPE.equalsIgnoreCase(c.get(Card.TYPE))).orElse(false);
+                && v.optionalCard().map(c -> CardTypes.RETAINER.equalsIgnoreCase(c.get(Card.TYPE))).orElse(false);
     }
 
     static int lockAllUnlockedOrun(View subject) {
         int count = 0;
         for (View v : subject.attachedViews()) {
             if (v.isInPlay()
-                    && ORUN_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                    && WellKnownCards.ORUN.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                     && !v.optionalBoolean(Attributes.LOCKED, false)) {
                 v.set(Attributes.LOCKED, true);
                 count++;

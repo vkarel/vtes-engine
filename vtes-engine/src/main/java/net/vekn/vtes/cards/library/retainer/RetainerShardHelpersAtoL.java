@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.retainer;
 
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -43,9 +49,6 @@ import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.*;
  */
 public final class RetainerShardHelpersAtoL {
 
-    private static final String OPTION_DAMAGE = "DAMAGE";
-    private static final String OPTION_ILOMBA_FIRST = "ILOMBA_FIRST";
-    private static final String OPTION_HOST_FIRST = "HOST_FIRST";
 
     private RetainerShardHelpersAtoL() {
     }
@@ -97,7 +100,7 @@ public final class RetainerShardHelpersAtoL {
         String usageKey = id + ":boost";
         return CardBuilder.create(id)
                 .name("Camarilla Vitae Slave")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .clan("Lasombra")
                 .bloodCost(2)
                 .life(1)
@@ -146,8 +149,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder chariggerTheAxe(String id) {
         return CardBuilder.create(id)
                 .name("Charigger, The Axe")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_WRAITH)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.WRAITH)
                 .unique()
                 .clan("Giovanni")
                 .life(1)
@@ -217,8 +220,8 @@ public final class RetainerShardHelpersAtoL {
         String unlockDamageId = id + ":unlock_damage";
         return CardBuilder.create(id)
                 .name("Charnas the Imp")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_DEMON)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.DEMON)
                 .clan("Tremere")
                 .bloodCost(1)
                 .life(1)
@@ -296,8 +299,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder childlingMuse(String id) {
         return CardBuilder.create(id)
                 .name("Childling Muse")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_CHANGELING)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.CHANGELING)
                 .clan("Malkavian")
                 .poolCost(1)
                 .life(1)
@@ -338,8 +341,8 @@ public final class RetainerShardHelpersAtoL {
         };
         return CardBuilder.create(id)
                 .name("Corpse Balloon")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .life(1)
                 .disciplines("vic")
                 .attributeEffect(supIntercept)
@@ -371,8 +374,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder corpseMinion(String id) {
         return CardBuilder.create(id)
                 .name("Corpse Minion")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .clan("Tremere")
                 .poolCost(1)
                 .life(1)
@@ -410,9 +413,9 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder cryptsSons(String id) {
         return CardBuilder.create(id)
                 .name("Crypt's Sons")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .sect(Sect.ANARCH)
-                .subtype(SUBTYPE_MORTAL)
+                .subtype(CardSubtypes.MORTAL)
                 .life(3)
                 .unique()
                 .poolCost(1)
@@ -460,8 +463,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder dhabiRevenant(String id) {
         return CardBuilder.create(id)
                 .name("D'habi Revenant")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .clan("Baali")
                 .life(2)
                 .burnOption()
@@ -477,8 +480,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder dogPack(String id) {
         return CardBuilder.create(id)
                 .name("Dog Pack")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .life(1)
                 .clan("Gangrel")
                 .poolCost(2)
@@ -494,9 +497,9 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder dreadMastiff(String id) {
         return CardBuilder.create(id)
                 .name("Dread Mastiff")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .path("Caine")
-                .subtype(SUBTYPE_ANIMAL)
+                .subtype(CardSubtypes.ANIMAL)
                 .life(2)
                 .disciplines("ani")
                 .bloodCost(1)
@@ -525,8 +528,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder dumaRafiki(String id) {
         return CardBuilder.create(id)
                 .name("Duma Rafiki")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .clan("Akunanse")
                 .bloodCost(1)
                 .life(2)
@@ -565,7 +568,7 @@ public final class RetainerShardHelpersAtoL {
                                     UUID hostId = duma != null ? duma.attachedToId().orElse(null) : null;
                                     List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
                                     items.add(new ArgumentPromptSpec.OptionItem(
-                                            OPTION_DAMAGE, "Inflict 1 damage on the opposing minion"));
+                                            OptionTokens.DAMAGE, "Inflict 1 damage on the opposing minion"));
                                     if (combat != null && hostId != null && combat.isCombatant(hostId)) {
                                         for (View weapon : opposingWeaponsForDumaRafiki(game, combat, hostId)) {
                                             items.add(new ArgumentPromptSpec.OptionItem(
@@ -591,9 +594,9 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder elephantGuardian(String id) {
         return CardBuilder.create(id)
                 .name("Elephant Guardian")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .sect(Sect.LAIBON)
-                .subtype(SUBTYPE_ANIMAL)
+                .subtype(CardSubtypes.ANIMAL)
                 .bloodCost(1)
                 .life(3)
                 .maxOnePerMinion()
@@ -609,8 +612,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder faithfulServant(String id) {
         return CardBuilder.create(id)
                 .name("Faithful Servant")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .bloodCost(2)
                 .life(1)
                 .retainerTorporActive()
@@ -643,8 +646,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder feralHound(String id) {
         return CardBuilder.create(id)
                 .name("Feral Hound")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .clan("Ravnos")
                 .disciplines("ani")
                 .life(1)
@@ -721,8 +724,8 @@ public final class RetainerShardHelpersAtoL {
         String usageKey = id + ":peek";
         return CardBuilder.create(id)
                 .name("Fortune Teller")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .clan("Ravnos")
                 .bloodCost(1)
                 .life(1)
@@ -763,8 +766,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder ghoulEscort(String id) {
         return CardBuilder.create(id)
                 .name("Ghoul Escort")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .life(4)
                 .gameAction(employRetainerAction(0, 0, 4, null, isVampire(), isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":escape")
@@ -813,9 +816,9 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder ghoulMessenger(String id) {
         return CardBuilder.create(id)
                 .name("Ghoul Messenger")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .sect(Sect.LAIBON)
-                .subtype(SUBTYPE_GHOUL)
+                .subtype(CardSubtypes.GHOUL)
                 .life(1)
                 .gameAction(employRetainerAction(0, 0, 1, null, vampireOfSect(Sect.LAIBON), isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":deliver")
@@ -896,8 +899,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder ghoulRetainer(String id) {
         return CardBuilder.create(id)
                 .name("Ghoul Retainer")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_GHOUL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.GHOUL)
                 .poolCost(2)
                 .life(2)
                 .strength(1)
@@ -935,7 +938,7 @@ public final class RetainerShardHelpersAtoL {
                                     View host = ret != null ? ret.attachedTo().orElse(null) : null;
                                     List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
                                     items.add(new ArgumentPromptSpec.OptionItem(
-                                            OPTION_DAMAGE, "Inflict 1 damage at close range"));
+                                            OptionTokens.DAMAGE, "Inflict 1 damage at close range"));
                                     if (combat != null && host != null && combat.isCombatant(host.id())) {
                                         for (View weapon : eligibleGhoulRetainerWeapons(game, combat, host)) {
                                             items.add(new ArgumentPromptSpec.OptionItem(
@@ -961,8 +964,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder giuseppeGravedigger(String id) {
         return CardBuilder.create(id)
                 .name("Giuseppe, Gravedigger")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .clan("Giovanni")
                 .unique()
                 .life(1)
@@ -978,7 +981,7 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder hatchTheViper(String id) {
         return CardBuilder.create(id)
                 .name("Hatch the Viper")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .disciplines("pro ser")
                 .bloodCost(1)
                 .life(1)
@@ -1005,7 +1008,7 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder homunculus(String id) {
         return CardBuilder.create(id)
                 .name("Homunculus")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .disciplines("pro")
                 .life(1)
                 .superiorLife(2)
@@ -1040,9 +1043,9 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder ilomba(String id) {
         return CardBuilder.create(id)
                 .name("Ilomba")
-                .type(RETAINER_TYPE)
+                .type(CardTypes.RETAINER)
                 .sect(Sect.LAIBON)
-                .subtype(SUBTYPE_ANIMAL)
+                .subtype(CardSubtypes.ANIMAL)
                 .life(1)
                 .maxOnePerMinion()
                 .hostTakesRetainerLoss()
@@ -1077,12 +1080,12 @@ public final class RetainerShardHelpersAtoL {
                                 .description("Choose whether to resolve damage to Ilomba or its employer first")
                                 .options(List.of(
                                         new ArgumentPromptSpec.OptionItem(
-                                                OPTION_ILOMBA_FIRST, "Resolve damage to Ilomba first"),
+                                                OptionTokens.ILOMBA_FIRST, "Resolve damage to Ilomba first"),
                                         new ArgumentPromptSpec.OptionItem(
-                                                OPTION_HOST_FIRST, "Resolve damage to the employer first")))
+                                                OptionTokens.HOST_FIRST, "Resolve damage to the employer first")))
                                 .build())
                         .evaluate((game, av) -> game.view().currentCombat().ifPresent(combat -> {
-                            String choice = av.optionalString(Attributes.OPTION).orElse(OPTION_ILOMBA_FIRST);
+                            String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.ILOMBA_FIRST);
                             combat.set(Attributes.ILOMBA_DAMAGE_ORDER, choice);
                         })));
     }
@@ -1095,8 +1098,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder infernalFamiliar(String id) {
         return CardBuilder.create(id)
                 .name("Infernal Familiar")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_DEMON)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.DEMON)
                 .disciplines("tha")
                 .bloodCost(2)
                 .life(2)
@@ -1141,8 +1144,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder jsSimmonsEsq(String id) {
         return CardBuilder.create(id)
                 .name("J. S. Simmons, Esq.")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .unique()
                 .life(1)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1)
@@ -1157,8 +1160,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder jackal(String id) {
         return CardBuilder.create(id)
                 .name("Jackal")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_ANIMAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.ANIMAL)
                 .disciplines("ani")
                 .bloodCost(1)
                 .life(1)
@@ -1177,8 +1180,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder jackieTherman(String id) {
         return CardBuilder.create(id)
                 .name("Jackie Therman")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .unique()
                 .life(1)
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
@@ -1198,8 +1201,8 @@ public final class RetainerShardHelpersAtoL {
     private static CardBuilder malajitChandramouli(String id) {
         return CardBuilder.create(id)
                 .name("Malajit Chandramouli")
-                .type(RETAINER_TYPE)
-                .subtype(SUBTYPE_MORTAL)
+                .type(CardTypes.RETAINER)
+                .subtype(CardSubtypes.MORTAL)
                 .unique()
                 .poolCost(1)
                 .life(1)

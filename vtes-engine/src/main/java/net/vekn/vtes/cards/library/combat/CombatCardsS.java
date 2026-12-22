@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -1190,7 +1192,7 @@ public final class CombatCardsS {
     private static CardBuilder shapeMastery(String id) {
         return CardBuilder.create(id)
                 .name("Shape Mastery")
-                .type(CombatCardHelpers.COMBAT_REACT_TYPE)
+                .type(CardTypes.COMBAT_REACTION)
                 .disciplines("pro")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
@@ -1789,7 +1791,7 @@ public final class CombatCardsS {
     private static CardBuilder summonSpiritBeast(String id) {
         return CardBuilder.create(id)
                 .name("Summon Spirit Beast")
-                .type(CombatCardHelpers.COMBAT_REACT_TYPE)
+                .type(CardTypes.COMBAT_REACTION)
                 .disciplines("ani spi")
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1878,7 +1880,7 @@ public final class CombatCardsS {
     private static CardBuilder supernaturalResistance(String id) {
         return CardBuilder.create(id)
                 .name("Supernatural Resistance")
-                .type(CombatCardHelpers.COMBAT_REACT_TYPE)
+                .type(CardTypes.COMBAT_REACTION)
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction()

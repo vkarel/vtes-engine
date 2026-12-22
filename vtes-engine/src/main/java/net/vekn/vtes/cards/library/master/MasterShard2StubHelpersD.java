@@ -1,5 +1,13 @@
 package net.vekn.vtes.cards.library.master;
 
+import net.vekn.vtes.effects.EngineConstants;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
+import net.vekn.vtes.effects.arguments.OptionTokens;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -47,14 +55,6 @@ public final class MasterShard2StubHelpersD {
      */
     public static final String DANSE_MACABRE_UNLOCK_ACTION = "100491:unlock";
 
-    private static final String OPTION_ADD = "ADD";
-    private static final String OPTION_DECLINE = "DECLINE";
-    private static final String OPTION_UNLOCK = "UNLOCK";
-    private static final String PATH_DEATH_AND_THE_SOUL = "Death and the Soul";
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
-    private static final String SUBTYPE_ZOMBIE = "Zombie";
-    private static final String TYPE_ALLY = "Ally";
-    private static final String TYPE_RETAINER = "Retainer";
     private static final String KIND_CONTROL_CHANGE = "CONTROL_CHANGE";
     private static final String KIND_COMBAT = "COMBAT";
 
@@ -75,14 +75,14 @@ public final class MasterShard2StubHelpersD {
         String addCounterId = id + ":add_counter";
         return CardBuilder.create(id)
                 .name("Cursed Abattoir")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .path(PATH_DEATH_AND_THE_SOUL)
+                .type(CardTypes.MASTER)
+                .path(EngineConstants.PATH_DEATH_AND_THE_SOUL)
                 .unique()
                 .location()
                 .usesCounters()
                 .gameAction(StandardGameActions.locationPlay(
                         0,
-                        controlsMinionMatching(allOf(isReady(), isVampire(), hasPath(PATH_DEATH_AND_THE_SOUL)))))
+                        controlsMinionMatching(allOf(isReady(), isVampire(), hasPath(EngineConstants.PATH_DEATH_AND_THE_SOUL)))))
                 .providedGameAction(StandardGameActions.cursedAbattoirBleed())
                 .providedGameAction(optionalCounterPromptAction(
                         addCounterId,
@@ -105,10 +105,10 @@ public final class MasterShard2StubHelpersD {
                                     }
                                     boolean isZombieAllyOrRetainer = game.getView(burnedId)
                                             .optionalCard()
-                                            .map(c -> (MasterCardHelpers.hasCardType(c, TYPE_ALLY)
-                                                    || MasterCardHelpers.hasCardType(c, TYPE_RETAINER))
-                                                    && (c.hasSubtype(SUBTYPE_ZOMBIE)
-                                                    || SUBTYPE_ZOMBIE.equalsIgnoreCase(c.get(Card.SUBTYPE))))
+                                            .map(c -> (MasterCardHelpers.hasCardType(c, CardTypes.ALLY)
+                                                    || MasterCardHelpers.hasCardType(c, CardTypes.RETAINER))
+                                                    && (c.hasSubtype(CardSubtypes.ZOMBIE)
+                                                    || CardSubtypes.ZOMBIE.equalsIgnoreCase(c.get(Card.SUBTYPE))))
                                             .orElse(false);
                                     if (isZombieAllyOrRetainer) {
                                         StandardGameActions.openFollowUpPrompt(
@@ -140,7 +140,7 @@ public final class MasterShard2StubHelpersD {
                 && MasterCardHelpers.capacityOf(v) < 5;
         return CardBuilder.create(id)
                 .name("The Damned")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -187,7 +187,7 @@ public final class MasterShard2StubHelpersD {
         String unlockId = id + ":unlock";
         return CardBuilder.create(id)
                 .name("Danse Macabre")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -226,8 +226,8 @@ public final class MasterShard2StubHelpersD {
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .description("Choose whether to burn 1 blood to unlock via Danse Macabre")
                                 .options(List.of(
-                                        new ArgumentPromptSpec.OptionItem(OPTION_UNLOCK, "Burn 1 blood to unlock"),
-                                        new ArgumentPromptSpec.OptionItem(OPTION_DECLINE, "Decline")))
+                                        new ArgumentPromptSpec.OptionItem(OptionTokens.UNLOCK, "Burn 1 blood to unlock"),
+                                        new ArgumentPromptSpec.OptionItem(OptionTokens.DECLINE, "Decline")))
                                 .build())
                         .evaluate((game, av) -> resolveDanseMacabreUnlock(game, av)));
     }
@@ -279,8 +279,8 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Dark Influences")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
@@ -326,7 +326,7 @@ public final class MasterShard2StubHelpersD {
         String addCounterId = id + ":add_counter";
         return CardBuilder.create(id)
                 .name("Dead Pool")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.LASOMBRA)
                 .usesCounters()
@@ -398,7 +398,7 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Deal with the Devil")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -425,7 +425,7 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Demonstration")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.VENTRUE_ANTITRIBU)
                 .poolCost(1)
@@ -474,7 +474,7 @@ public final class MasterShard2StubHelpersD {
                 && isVampire().test(game, v);
         return CardBuilder.create(id)
                 .name("Depravity")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(1)
                 .attributeEffect(Attributes.STRENGTH, 1)
@@ -519,7 +519,7 @@ public final class MasterShard2StubHelpersD {
         String combatCarryoverId = id + ":combat_hand_size";
         return CardBuilder.create(id)
                 .name("Destilaria Estrela da Para\u00edba")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .clan(Clan.NOSFERATU)
@@ -583,7 +583,7 @@ public final class MasterShard2StubHelpersD {
                 && vampireOfClan(Clan.LASOMBRA).test(game, v);
         return CardBuilder.create(id)
                 .name("Detection")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .attributeEffect(Attributes.DOES_NOT_UNLOCK, 1)
                 .attributeEffect(MasterCardHelpers.booleanTrueEffect(
                         Attributes.CANNOT_CAST_VOTES_OR_BALLOTS,
@@ -667,7 +667,7 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Development")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .trifle()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -712,8 +712,8 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("The Diamond Thunderbolt")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
                         .assignable(isPlayer())
@@ -739,8 +739,8 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Direct Intervention")
-                .type(MasterCardHelpers.MASTER_TYPE)
-                .subtype(SUBTYPE_OUT_OF_TURN)
+                .type(CardTypes.MASTER)
+                .subtype(CardSubtypes.OUT_OF_TURN)
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
@@ -794,7 +794,7 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Dis Pater")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .clan(Clan.GIOVANNI)
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(Clan.GIOVANNI)))
@@ -840,7 +840,7 @@ public final class MasterShard2StubHelpersD {
                 && MasterLocationActions.countAttachedCards(v, id) < 1;
         return CardBuilder.create(id)
                 .name("Dominion")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int blockAttemptBloodCost(
@@ -895,7 +895,7 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Double Spiral Corporation")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, null))
@@ -976,7 +976,7 @@ public final class MasterShard2StubHelpersD {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Dreams of the Sphinx")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .unique()
                 .poolCost(1)
                 .usesCounters()
@@ -1069,7 +1069,7 @@ public final class MasterShard2StubHelpersD {
         String discardPromptId = id + ":discard";
         return CardBuilder.create(id)
                 .name("Drop Point Network")
-                .type(MasterCardHelpers.MASTER_TYPE)
+                .type(CardTypes.MASTER)
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1132,12 +1132,12 @@ public final class MasterShard2StubHelpersD {
                 .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description(promptDescription)
                         .options(List.of(
-                                new ArgumentPromptSpec.OptionItem(OPTION_ADD, "Add 1 counter"),
-                                new ArgumentPromptSpec.OptionItem(OPTION_DECLINE, "Decline")))
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.ADD, "Add 1 counter"),
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.DECLINE, "Decline")))
                         .build())
                 .evaluate((game, av) -> {
                     String opt = av.mandatoryString(Attributes.OPTION).toUpperCase(Locale.ROOT);
-                    if (!OPTION_ADD.equals(opt)) {
+                    if (!OptionTokens.ADD.equals(opt)) {
                         return;
                     }
                     View target = av.optionalId(Attributes.TARGET_CARD)
@@ -1183,7 +1183,7 @@ public final class MasterShard2StubHelpersD {
 
     private static void resolveDanseMacabreUnlock(Game game, GameActionView av) {
         String opt = av.mandatoryString(Attributes.OPTION).toUpperCase(Locale.ROOT);
-        if (!OPTION_UNLOCK.equals(opt)) {
+        if (!OptionTokens.UNLOCK.equals(opt)) {
             return;
         }
         View actor = av.subject().orElse(null);

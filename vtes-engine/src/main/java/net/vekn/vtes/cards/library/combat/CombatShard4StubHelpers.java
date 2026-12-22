@@ -32,7 +32,6 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 public final class CombatShard4StubHelpers {
 
-    private static final String UNLOCKED_NORMALLY_THIS_TURN = "unlockedNormallyThisTurn";
 
     private CombatShard4StubHelpers() {
     }
@@ -1579,11 +1578,11 @@ public final class CombatShard4StubHelpers {
      */
     public static void resolvePutrefactionUnlockBurn(Game game, GameActionView av) {
         av.subject().ifPresent(host -> {
-            boolean unlockedNormally = host.optionalBoolean(UNLOCKED_NORMALLY_THIS_TURN, false);
+            boolean unlockedNormally = host.optionalBoolean(Attributes.UNLOCKED_NORMALLY_THIS_TURN, false);
             boolean currentlyLocked = host.optionalBoolean(Attributes.LOCKED, false);
             if (unlockedNormally || currentlyLocked) {
                 host.set(Attributes.LOCKED, true);
-                host.set(UNLOCKED_NORMALLY_THIS_TURN, (String) null);
+                host.set(Attributes.UNLOCKED_NORMALLY_THIS_TURN, (String) null);
             }
         });
         av.provider().ifPresent(p -> {

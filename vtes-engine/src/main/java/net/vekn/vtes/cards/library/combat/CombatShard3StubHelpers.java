@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Disciplines;
@@ -28,8 +30,6 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 public final class CombatShard3StubHelpers {
 
-    private static final String AYE_CARD_ID = "100120";
-    private static final String UNLOCKED_NORMALLY_THIS_TURN = "unlockedNormallyThisTurn";
 
     private CombatShard3StubHelpers() {
     }
@@ -119,11 +119,11 @@ public final class CombatShard3StubHelpers {
                     .filter(game::hasView)
                     .map(game::getView)
                     .ifPresent(host -> {
-                        boolean unlockedNormally = host.optionalBoolean(UNLOCKED_NORMALLY_THIS_TURN, false);
+                        boolean unlockedNormally = host.optionalBoolean(Attributes.UNLOCKED_NORMALLY_THIS_TURN, false);
                         boolean currentlyLocked = host.optionalBoolean(Attributes.LOCKED, false);
                         if (unlockedNormally || currentlyLocked) {
                             host.set(Attributes.LOCKED, true);
-                            host.set(UNLOCKED_NORMALLY_THIS_TURN, (String) null);
+                            host.set(Attributes.UNLOCKED_NORMALLY_THIS_TURN, (String) null);
                         }
                         host.markUsedThisTurn("100706:unlock_burn");
                     });
@@ -1943,7 +1943,7 @@ public final class CombatShard3StubHelpers {
                 .candidates(av -> av.subject()
                         .map(s -> s.attachedViews().stream()
                                 .filter(v -> v.isInPlay() && !v.isContested()
-                                        && AYE_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                        && WellKnownCards.AYE.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                                         && !v.optionalBoolean(Attributes.LOCKED, false))
                                 .map(View::id)
                                 .toList())
@@ -1967,7 +1967,7 @@ public final class CombatShard3StubHelpers {
             UUID chosenAyeId = eff.optionalId(Attributes.TARGET_CARD).orElse(null);
             Optional<View> aye = vamp.attachedViews().stream()
                     .filter(v -> v.isInPlay() && !v.isContested()
-                            && AYE_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && WellKnownCards.AYE.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                             && !v.optionalBoolean(Attributes.LOCKED, false)
                             && (chosenAyeId == null || chosenAyeId.equals(v.id())))
                     .findFirst()

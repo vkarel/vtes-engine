@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -544,7 +546,7 @@ public final class ActionCardsR {
     private static List<View> equipmentOn(View subject) {
         return subject.attachedViews().stream()
                 .filter(v -> v.isInPlay() && v.optionalCard()
-                        .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(ActionCardHelpers.EQUIPMENT_TYPE))
+                        .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(CardTypes.EQUIPMENT))
                         .orElse(false))
                 .toList();
     }
@@ -743,7 +745,7 @@ public final class ActionCardsR {
     private static CardBuilder recruitmentExercise(String id) {
         return CardBuilder.create(id)
                 .name("Recruitment Exercise")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1069,7 +1071,7 @@ public final class ActionCardsR {
                 && !actor.controllerId().equals(v.controllerId());
         return CardBuilder.create(id)
                 .name("Rumble")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .combatEffect(CombatEffectDefinition.builder(id + ":combat")
                         .duration(CombatEffectDuration.COMBAT)
                         .onAttach((game, combat, eff) -> eff.subject().ifPresent(s -> {

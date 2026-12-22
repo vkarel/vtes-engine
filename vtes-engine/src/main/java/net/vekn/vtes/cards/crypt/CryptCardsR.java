@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.crypt;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -993,20 +995,12 @@ public final class CryptCardsR {
      */
     public static final String REG_DRISCOLL_EQUIPPED_CARD = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("regDriscollEquippedCard");
 
-    /**
-     * Card ID of {@code Eye of Hazimel} (excluded from Reg Driscoll per {@code [LSJ 20020211]}).
-     */
-    private static final String CARD_EYE_OF_HAZIMEL = "100678";
 
     /**
      * Card ID of {@code Purchase Pact} checked by {@code Radu Bistri} ({@code 201150}).
      */
     private static final String CARD_PURCHASE_PACT = "101520";
 
-    /**
-     * Card ID of {@code Bomb} checked by {@code Rico Loco} ({@code 201189}).
-     */
-    private static final String CARD_BOMB = "100233";
 
     /**
      * Choice argument key for {@code Raphael Catarari} ({@code 201164}) blood adjustment.
@@ -1549,7 +1543,7 @@ public final class CryptCardsR {
                             // [LSJ 20020211] [LSJ 20060221]: Exclude Eye of Hazimel & location-equipment (e.g. Palatial Estate).
                             if (srcView != null && srcCard != null
                                     && "Equipment".equalsIgnoreCase(srcCard.get(Card.TYPE))
-                                    && !CARD_EYE_OF_HAZIMEL.equals(srcCard.id())
+                                    && !WellKnownCards.EYE_OF_HAZIMEL.equals(srcCard.id())
                                     && !srcCard.isLocation()
                                     && srcView.isInPlay()
                                     && reg.id().equals(srcView.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
@@ -2710,12 +2704,12 @@ public final class CryptCardsR {
         }
         List<UUID> out = new ArrayList<>();
         for (CardView c : ctrl.hand()) {
-            if (CARD_BOMB.equals(c.optionalString(Attributes.CARD_ID).orElse(null))) {
+            if (WellKnownCards.BOMB.equals(c.optionalString(Attributes.CARD_ID).orElse(null))) {
                 out.add(c.id());
             }
         }
         for (CardView c : ctrl.ashHeap()) {
-            if (CARD_BOMB.equals(c.optionalString(Attributes.CARD_ID).orElse(null))) {
+            if (WellKnownCards.BOMB.equals(c.optionalString(Attributes.CARD_ID).orElse(null))) {
                 out.add(c.id());
             }
         }
@@ -2725,7 +2719,7 @@ public final class CryptCardsR {
     private static Optional<View> findAttachedBomb(View rico) {
         return rico.attachedViews().stream()
                 .filter(v -> v.isInPlay() && !v.isAnyContested())
-                .filter(v -> CARD_BOMB.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> WellKnownCards.BOMB.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .findFirst();
     }
 

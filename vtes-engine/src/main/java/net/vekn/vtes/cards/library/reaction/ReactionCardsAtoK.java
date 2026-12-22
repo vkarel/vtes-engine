@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.reaction;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -633,7 +635,7 @@ public final class ReactionCardsAtoK {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Army of Apparitions")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("chi")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -692,7 +694,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder aversion(String id) {
         return CardBuilder.create(id)
                 .name("Aversion")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("val cel")
                 .bloodCost(1)
                 .attributeEffect(new AttributeEffect() {
@@ -781,7 +783,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder babble(String id) {
         return CardBuilder.create(id)
                 .name("Babble")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("dem")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -829,7 +831,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder bindTheNightWalker(String id) {
         return CardBuilder.create(id)
                 .name("Bind the Night-Walker")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
@@ -860,7 +862,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder blackSunrise(String id) {
         return CardBuilder.create(id)
                 .name("Black Sunrise")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("qui")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ReactionCardHelpers.unlockAndAttemptBlockEffect())
@@ -885,7 +887,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder bloodstormOfChorazin(String id) {
         return CardBuilder.create(id)
                 .name("Bloodstorm of Chorazin")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .clan("Baali")
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -965,7 +967,7 @@ public final class ReactionCardsAtoK {
                         .orElse(false));
         return CardBuilder.create(id)
                 .name("Burnt Offerings")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("aus")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1001,7 +1003,7 @@ public final class ReactionCardsAtoK {
                         && ActionModifier.sameBloodBrotherCircleForSanguinus(s, v));
         return CardBuilder.create(id)
                 .name("Camaraderie")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("san")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1038,7 +1040,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder carBomb(String id) {
         return CardBuilder.create(id)
                 .name("Car Bomb")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.ANARCH)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1109,7 +1111,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder cardinalSinFailureOfMission(String id) {
         return CardBuilder.create(id)
                 .name("Cardinal Sin: Failure of Mission")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1169,7 +1171,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder cardinalSinInsubordination(String id) {
         return CardBuilder.create(id)
                 .name("Cardinal Sin: Insubordination")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction())
                         .endOfCombat()
@@ -1203,7 +1205,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder conflictOfInterests(String id) {
         return CardBuilder.create(id)
                 .name("Conflict of Interests")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .usableInStandaloneReferendum())
@@ -1250,7 +1252,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder confusionOfTheEye(String id) {
         return CardBuilder.create(id)
                 .name("Confusion of the Eye")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("obf")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1344,7 +1346,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder darksight(String id) {
         return CardBuilder.create(id)
                 .name("Darksight")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("obt")
                 .bloodCost(1)
                 .attributeEffect(new AttributeEffect() {
@@ -1426,7 +1428,7 @@ public final class ReactionCardsAtoK {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Detect Authority")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.ANARCH)
                 .disciplines("ani ser tha")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1537,7 +1539,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder diabolicLure(String id) {
         return CardBuilder.create(id)
                 .name("Diabolic Lure")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("aus dai")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1651,7 +1653,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder elderKindredNetwork(String id) {
         return CardBuilder.create(id)
                 .name("Elder Kindred Network")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .clan("Ventrue")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1812,7 +1814,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder eludingTheArmsOfMorpheus(String id) {
         return CardBuilder.create(id)
                 .name("Eluding the Arms of Morpheus")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ReactionCardHelpers.unlockAndAttemptBlockEffect())
@@ -1857,7 +1859,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder extortion(String id) {
         return CardBuilder.create(id)
                 .name("Extortion")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("ser")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1911,7 +1913,7 @@ public final class ReactionCardsAtoK {
                                     .flatMap(hid -> LibraryCardSupport.findView_ReactionWave18(game, hid))
                                     .map(host -> host.isInPlay()
                                             && subject.id().equals(host.controllerId())
-                                            && host.optionalBoolean("unlockedNormallyThisTurn", false))
+                                            && host.optionalBoolean(Attributes.UNLOCKED_NORMALLY_THIS_TURN, false))
                                     .orElse(false);
                         })
                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
@@ -1978,7 +1980,7 @@ public final class ReactionCardsAtoK {
         String manId = id + ":maneuver";
         return CardBuilder.create(id)
                 .name("Eyes of the Beast")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("pro")
                 .attributeEffect(Attributes.STEALTH, -1)
                 .combatEffect(CombatEffectDefinition.builder(manId)
@@ -2086,7 +2088,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder faerieWards(String id) {
         return CardBuilder.create(id)
                 .name("Faerie Wards")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("myt aus")
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2131,7 +2133,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder familialBond(String id) {
         return CardBuilder.create(id)
                 .name("Familial Bond")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2157,7 +2159,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder fastReaction(String id) {
         return CardBuilder.create(id)
                 .name("Fast Reaction")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("aus")
                 .combatEffect(CombatEffectDefinition.builder(id + ":no_strike_r1")
                         .duration(CombatEffectDuration.ROUND)
@@ -2204,7 +2206,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder fillip(String id) {
         return CardBuilder.create(id)
                 .name("Fillip")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .wakesSubject()
@@ -2256,7 +2258,7 @@ public final class ReactionCardsAtoK {
                         .orElse(false));
         return CardBuilder.create(id)
                 .name("Final Loosening")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.ANARCH)
                 .disciplines("aus dem for")
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2327,7 +2329,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder followTheBlood(String id) {
         return CardBuilder.create(id)
                 .name("Follow the Blood")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .combatEffect(CombatEffectDefinition.builder(id + ":man_or_press")
                         .duration(CombatEffectDuration.UNTIL_USED)
                         .initialUses(1)
@@ -2376,7 +2378,7 @@ public final class ReactionCardsAtoK {
                         .orElse(false));
         return CardBuilder.create(id)
                 .name("Foul Blood")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("qui")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2419,7 +2421,7 @@ public final class ReactionCardsAtoK {
                 .orElse(false);
         return CardBuilder.create(id)
                 .name("Friend of Mine")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.ANARCH)
                 .disciplines("for nec obt")
                 .bloodCost(1)
@@ -2454,7 +2456,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder funeralWake(String id) {
         return CardBuilder.create(id)
                 .name("Funeral Wake")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("nec")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2604,7 +2606,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder glareOfLies(String id) {
         return CardBuilder.create(id)
                 .name("Glare of Lies")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("aus obe")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2648,7 +2650,7 @@ public final class ReactionCardsAtoK {
         String manId = id + ":man";
         return CardBuilder.create(id)
                 .name("Guardian Vigil")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .sect(Sect.ANARCH)
                 .disciplines("aus cel for")
                 .combatEffect(CombatEffectDefinition.builder(manId)
@@ -2695,7 +2697,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder hardCase(String id) {
         return CardBuilder.create(id)
                 .name("Hard Case")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("for")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2760,7 +2762,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder hideTheHeart(String id) {
         return CardBuilder.create(id)
                 .name("Hide the Heart")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("val aus")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2810,7 +2812,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder ignisFatuus(String id) {
         return CardBuilder.create(id)
                 .name("Ignis Fatuus")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("chi")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2852,7 +2854,7 @@ public final class ReactionCardsAtoK {
                         .orElse(false));
         return CardBuilder.create(id)
                 .name("Immaculate Vitae")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("qui")
                 .bloodCost(2)
                 .actionModifier(ReactionShard1StubHelpers.immaculateVitaeActionModifier())
@@ -2894,7 +2896,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder internalRecursion(String id) {
         return CardBuilder.create(id)
                 .name("Internal Recursion")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("pre tem")
                 .bloodCost(1)
                 .combatEffect(CombatEffectDefinition.builder(id + ":sce")
@@ -2966,7 +2968,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder ironHeart(String id) {
         return CardBuilder.create(id)
                 .name("Iron Heart")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .disciplines("pot pre")
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2997,7 +2999,7 @@ public final class ReactionCardsAtoK {
     private static CardBuilder irregularProtocol(String id) {
         return CardBuilder.create(id)
                 .name("Irregular Protocol")
-                .type(ReactionCardHelpers.REACTION_TYPE)
+                .type(CardTypes.REACTION)
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()

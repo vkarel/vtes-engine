@@ -1,5 +1,11 @@
 package net.vekn.vtes.cards.library.equipment;
 
+import net.vekn.vtes.cards.WellKnownCards;
+
+import net.vekn.vtes.cards.CardSubtypes;
+
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -13,6 +19,7 @@ import net.vekn.vtes.effects.*;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionTokens;
 import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.*;
 import net.vekn.vtes.effects.standard.StandardGameActions;
@@ -166,19 +173,12 @@ public final class EquipmentShard1StubHelpersKtoR {
      */
     public static final String RUINS_VILLERS_USED_COMBAT_ID = "ruinsVillersUsedCombatId";
 
-    private static final String CARD_AYE = "100120";
-    private static final String CARD_ORUN = "101331";
     private static final String CARD_MARTINELLIS_RING = "101174";
     private static final String CARD_LIVING_WOOD_STAFF = "101115";
     private static final String CARD_POKER = "101408";
     private static final String CARD_POLARIS_COACH = "101409";
     private static final String CARD_LIGHT_INTENSIFYING_GOGGLES = "101106";
     private static final String CARD_MOKOLE_BLOOD = "101232";
-    private static final String CARD_FORBIDDEN_EQUIP_ALLY = "102326";
-    private static final String REACTION_TYPE = "Reaction";
-    private static final String RETAINER_TYPE = "Retainer";
-    private static final String HAVEN_SUBTYPE = "Haven";
-    private static final String MORTAL_SUBTYPE = "Mortal";
 
     private static final Set<String> ORB_DISCIPLINES = Set.of(
             Disciplines.AUSPEX, Disciplines.CHIMERSTRY, Disciplines.DOMINATE,
@@ -320,7 +320,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                             return CostDelta.ZERO;
                         }
                         boolean isReaction = ctx.actionType() == GameActionType.REACTION
-                                || LibraryCardSupport.hasCardType(ctx.card(), REACTION_TYPE);
+                                || LibraryCardSupport.hasCardType(ctx.card(), CardTypes.REACTION);
                         if (!isReaction || !cardRequiresDiscipline(
                                 ctx.card(), ctx.gameActionDefinition(), Disciplines.AUSPEX, "aus")) {
                             return CostDelta.ZERO;
@@ -906,7 +906,7 @@ public final class EquipmentShard1StubHelpersKtoR {
 
         return CardBuilder.create(id)
                 .name("Living Wood Staff")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .unique()
                 .clan("Avenger")
                 .convictionCost("X")
@@ -1246,7 +1246,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Mokol\u00e9 Blood")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .unique()
                 .clan("Ministry")
                 .poolCost(1)
@@ -1444,7 +1444,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                             monocle.set(MONOCLE_USED_ROUND, currentRound(game));
                             av.optionalId(Attributes.TARGET_PLAYER)
                                     .ifPresent(pid -> monocle.set(MONOCLE_LAST_QUESTION_TARGET, pid));
-                            String answer = av.optionalString(Attributes.OPTION).orElse(OptionChoiceArgument.OPT_NO);
+                            String answer = av.optionalString(Attributes.OPTION).orElse(OptionTokens.NO);
                             monocle.set(MONOCLE_LAST_ANSWER, answer);
                             game.view().appendCurrentActionLogDetail("Monocle of Clarity answered: " + answer);
                         })));
@@ -1609,7 +1609,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                                         String cid = c.optionalString(Attributes.CARD_ID).orElse(null);
                                         return (r == Region.LIBRARY || r == Region.ASH_HEAP)
                                                 && player.id().equals(c.ownerId())
-                                                && (CARD_AYE.equals(cid) || CARD_ORUN.equals(cid));
+                                                && (WellKnownCards.AYE.equals(cid) || WellKnownCards.ORUN.equals(cid));
                                     })
                                     .ifPresent(chosen -> {
                                         boolean fromLib = chosen.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY;
@@ -1635,7 +1635,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         for (List<CardView> zone : List.of(player.library(), player.ashHeap())) {
             zone.stream().filter(c -> {
                 String cid = c.optionalString(Attributes.CARD_ID).orElse(null);
-                return CARD_AYE.equals(cid) || CARD_ORUN.equals(cid);
+                return WellKnownCards.AYE.equals(cid) || WellKnownCards.ORUN.equals(cid);
             }).map(View::id).forEach(result::add);
         }
         return result;
@@ -1715,7 +1715,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                             return CostDelta.ZERO;
                         }
                         boolean isReaction = ctx.actionType() == GameActionType.REACTION
-                                || LibraryCardSupport.hasCardType(ctx.card(), REACTION_TYPE);
+                                || LibraryCardSupport.hasCardType(ctx.card(), CardTypes.REACTION);
                         boolean requiresOrb = ORB_DISCIPLINES.stream().anyMatch(d -> ctx.card().get(d) != null)
                                 || (ctx.gameActionDefinition() != null
                                 && ctx.gameActionDefinition().requiredDisciplines().stream()
@@ -1909,10 +1909,10 @@ public final class EquipmentShard1StubHelpersKtoR {
             return false;
         }
         Card card = cardView.optionalCard().orElse(null);
-        if (card == null || !EquipmentCardHelpers.EQUIPMENT_TYPE.equalsIgnoreCase(card.get(Card.TYPE))
+        if (card == null || !CardTypes.EQUIPMENT.equalsIgnoreCase(card.get(Card.TYPE))
                 || card.isLocation() || card.isUnique()
                 || (Boolean.parseBoolean(card.get(Card.VEHICLE)) && hasAttachedVehicle().test(game, bearer))
-                || (card.hasSubtype(HAVEN_SUBTYPE) && hasAttachedHaven(bearer))
+                || (card.hasSubtype(CardSubtypes.HAVEN) && hasAttachedHaven(bearer))
                 || forbidsCardOnBearer(game, bearer, card)
                 || card.gameActions(game).noneMatch(ga -> ga.isAssignable(game, bearer))) {
             return false;
@@ -2038,9 +2038,9 @@ public final class EquipmentShard1StubHelpersKtoR {
         Objects.requireNonNull(id, "Card id is null");
         return CardBuilder.create(id)
                 .name("Polaris Coach")
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
+                .type(CardTypes.EQUIPMENT)
                 .vehicle()
-                .subtype(HAVEN_SUBTYPE)
+                .subtype(CardSubtypes.HAVEN)
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -2773,15 +2773,15 @@ public final class EquipmentShard1StubHelpersKtoR {
             return true;
         }
         Card card = v.optionalCard().orElse(null);
-        if (card == null || !MORTAL_SUBTYPE.equalsIgnoreCase(card.get(Card.SUBTYPE))) {
+        if (card == null || !CardSubtypes.MORTAL.equalsIgnoreCase(card.get(Card.SUBTYPE))) {
             return false;
         }
-        return isAlly().test(game, v) || RETAINER_TYPE.equalsIgnoreCase(card.get(Card.TYPE));
+        return isAlly().test(game, v) || CardTypes.RETAINER.equalsIgnoreCase(card.get(Card.TYPE));
     }
 
     private static void inflictUnpreventableDamageOnMortal(Game game, View target, int amount) {
         Card card = target.optionalCard().orElse(null);
-        if (card != null && RETAINER_TYPE.equalsIgnoreCase(card.get(Card.TYPE))) {
+        if (card != null && CardTypes.RETAINER.equalsIgnoreCase(card.get(Card.TYPE))) {
             int next = Math.max(0, target.optionalInteger(Attributes.LIFE, 0) - amount);
             target.set(Attributes.LIFE, next);
             if (next <= 0) {
@@ -2934,7 +2934,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     private static CardBuilder simpleSingleEquipBuilder(
             String id, String name, int poolCost, int bloodCost, boolean location, String clan,
             BiPredicate<Game, View> assignable, BiConsumer<Game, ActionView> afterEquip) {
-        CardBuilder b = CardBuilder.create(id).name(name).type(EquipmentCardHelpers.EQUIPMENT_TYPE);
+        CardBuilder b = CardBuilder.create(id).name(name).type(CardTypes.EQUIPMENT);
         if (poolCost > 0) {
             b.poolCost(poolCost);
         }
@@ -2968,7 +2968,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     private static CardBuilder baseVehicleBuilder(
             String id, String name, int poolCost, BiConsumer<Game, ActionView> onEquipAction) {
         CardBuilder builder = CardBuilder.create(id).name(name)
-                .type(EquipmentCardHelpers.EQUIPMENT_TYPE).vehicle();
+                .type(CardTypes.EQUIPMENT).vehicle();
         if (poolCost > 0) {
             builder.poolCost(poolCost);
         }
@@ -3097,13 +3097,13 @@ public final class EquipmentShard1StubHelpersKtoR {
         return minion == null
                 || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                || CARD_FORBIDDEN_EQUIP_ALLY.equals(minion.optionalString(Attributes.CARD_ID).orElse(null));
+                || WellKnownCards.GRAVEBOUND_DRONE.equals(minion.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
     private static boolean hasAttachedHaven(View minion) {
         return minion != null && minion.attachedViews().stream()
                 .anyMatch(v -> v.isInPlay() && !v.isAnyContested()
-                        && v.optionalCard().map(c -> c.hasSubtype(HAVEN_SUBTYPE)).orElse(false));
+                        && v.optionalCard().map(c -> c.hasSubtype(CardSubtypes.HAVEN)).orElse(false));
     }
 
     private static boolean hasActiveEquipment(Game game, View host, String cardId) {

@@ -116,7 +116,7 @@ public final class StandardTriggers {
     }
 
     private static void unlockControlledPermanents(PlayerView player) {
-        player.controlledPermanents().forEach(v -> v.set("unlockedNormallyThisTurn", (String) null));
+        player.controlledPermanents().forEach(v -> v.set(Attributes.UNLOCKED_NORMALLY_THIS_TURN, (String) null));
         player.controlledPermanents().stream()
                 .filter(v -> v.isInPlay() && v.optionalBoolean(Attributes.LOCKED, false))
                 .forEach(StandardTriggers::attemptNormalUnlock);
@@ -166,7 +166,7 @@ public final class StandardTriggers {
                 }
             }
             v.set(Attributes.LOCKED, false);
-            v.set("unlockedNormallyThisTurn", true);
+            v.set(Attributes.UNLOCKED_NORMALLY_THIS_TURN, true);
         }
     }
 

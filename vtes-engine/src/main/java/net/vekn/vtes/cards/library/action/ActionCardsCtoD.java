@@ -1,5 +1,7 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardTypes;
+
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
@@ -1240,7 +1242,7 @@ public final class ActionCardsCtoD {
                         return !wraith;
                     }
                     boolean retainer = v.optionalCard()
-                            .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(ActionCardHelpers.RETAINER_TYPE))
+                            .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(CardTypes.RETAINER))
                             .orElse(false);
                     if (retainer) {
                         return !wraith;
@@ -1297,7 +1299,7 @@ public final class ActionCardsCtoD {
     private static CardBuilder chronicleOfTheLostTribe(String id) {
         return CardBuilder.create(id)
                 .name("Chronicle of the Lost Tribe")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .unique()
                 .attributeEffect(Attributes.HAND_SIZE, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1519,7 +1521,7 @@ public final class ActionCardsCtoD {
     private static CardBuilder commandTheLegion(String id) {
         return CardBuilder.create(id)
                 .name("Command the Legion")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .disciplines("dom")
                 .bloodCost("X")
                 .gameAction(commandTheLegionAction(false))
@@ -1918,7 +1920,7 @@ public final class ActionCardsCtoD {
                                             int discarded = 0;
                                             for (CardView card : List.copyOf(target.hand())) {
                                                 boolean allyOrRet = card.optionalCard()
-                                                        .map(c -> c.isAlly() || ActionCardHelpers.RETAINER_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                                                        .map(c -> c.isAlly() || CardTypes.RETAINER.equalsIgnoreCase(c.get(Card.TYPE)))
                                                         .orElse(false);
                                                 if (allyOrRet) {
                                                     card.moveTo(Region.ASH_HEAP);
@@ -1991,7 +1993,7 @@ public final class ActionCardsCtoD {
                 && notHasAttachedCard(id).test(game, v);
         return CardBuilder.create(id)
                 .name("Defender of the Haven")
-                .type(ActionCardHelpers.ACTION_TYPE)
+                .type(CardTypes.ACTION)
                 .clan("Tremere / Tremere antitribu")
                 .bloodCost(1)
                 .attributeEffect(Attributes.INTERCEPT, 2, host -> host != null
